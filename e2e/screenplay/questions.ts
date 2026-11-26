@@ -1,4 +1,5 @@
 import type { Locator } from '@playwright/test';
+import { type Scan, scanForBarriers } from './accessibility';
 import type { Actor, Question } from './actor';
 import { parseRoomPath } from '../../src/domain/room/roomPath';
 
@@ -61,7 +62,7 @@ export function ReceiptCounts({ page }: Actor): Locator {
 
 /** When the receipt was paid, as the room's bar shows it under the receipt's title. */
 export function PaidAt({ page }: Actor): Locator {
-  return page.getByRole('button', { name: /^Restaurant details for / }).getByText(/\d{4}/);
+  return page.getByRole('button', { name: /\(restaurant details\)$/ }).getByText(/\d{4}/);
 }
 
 /** The restaurant details dialog for the receipt titled `title`. */
@@ -77,4 +78,9 @@ export function OpenRoomId({ page }: Actor): string {
   const id = parseRoomPath(new URL(page.url()).pathname);
   if (id === null) throw new Error(`No room is open at ${page.url()}.`);
   return id;
+}
+
+/** The accessibility barriers an automated check finds in what the actor sees now. */
+export function BarriersOnScreen({ page }: Actor): Promise<Scan> {
+  return scanForBarriers(page);
 }

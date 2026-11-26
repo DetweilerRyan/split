@@ -44,6 +44,13 @@ An end-to-end test checks a journey that a person or an assistant takes through 
 - **Write each scenario that opens the app to pass twice.** `playwright.config.ts` runs it twice in Chromium: once as it is, and once with `Temporal` deleted, as on an iPhone.
 - **Tag a scenario that opens no browser `@no-browser`,** such as one that only calls the MCP server. The run without `Temporal` skips it.
 
+### Scanning for accessibility barriers
+
+- **Every passing scenario is scanned where each actor ends it.** `actorCalled` in `e2e/screenplay/fixtures.ts` scans each actor's page with axe's WCAG 2.0 to 2.2 A and AA rules, and fails the scenario on a barrier. Change the rules only in [`e2e/screenplay/accessibility.ts`](../../../e2e/screenplay/accessibility.ts), which holds the configuration.
+- **Scan a screen a journey passes through with `Then <actor> finds no accessibility barriers on the screen`,** after a task that waits for that screen, such as an open window. [`use-the-room-without-barriers.feature`](../../../e2e/features/use-the-room-without-barriers.feature) scans each of the room's windows. When the app gets a new window, add it to that feature's examples.
+- **Fix a barrier a scan finds, in the same change.** Don't `exclude()` an element or disable a rule to pass. If one can't be fixed there, ask the owner. The agreed way to record it is a snapshot of its rule and the elements it hit, as Playwright's guide shows. `disableRules()` is for a short time only, with an issue.
+- **Checks axe can't decide don't fail a scenario.** They're attached to its report as "accessibility checks to do by eye", such as contrast over a blurred background. Look at them when you change what they name.
+
 ### When one fails
 
 In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) applies as written. In feature testing conventions, [Steps and the Screenplay](feature-testing-conventions.md#steps-and-the-screenplay) says what fails, and what to do, for each of these:
