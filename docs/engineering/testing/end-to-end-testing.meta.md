@@ -24,4 +24,36 @@ Researched on 2026-11-21 and settled on [#55](https://github.com/DetweilerRyan/s
 - **A scenario that opens no browser runs once,** tagged `@no-browser`. A scenario that only calls the MCP server has no page to remove `Temporal` from, so its second run repeated the first. An independent review of #183's first pull request found it.
 - **Runs against Vercel previews are deferred** to [#56](https://github.com/DetweilerRyan/split/issues/56).
 
+## Accessibility scans
+
+Researched on 2026-11-26 and settled on [#72](https://github.com/DetweilerRyan/split/issues/72). The owner approved `@axe-core/playwright` on 2026-11-25 ([comment](https://github.com/DetweilerRyan/split/issues/72#issuecomment-7177782952)), and accepted the revised recommendations the next day ([comment](https://github.com/DetweilerRyan/split/issues/72#issuecomment-7181036500)).
+
+- **`@axe-core/playwright` 4.14.0,** pinned because 4.14.1 was under the two-week minimum.
+  - **Its own dependency:** it resolves `axe-core ~4.14.0` to 4.14.1, published 2026-11-16, ten days before it was added. The two-week rule is written for the package you add, not what it pulls in.
+  - **Licence and network:** both are MPL-2.0. axe runs inside the page, so the suite stays offline.
+  - **Why:** Playwright's own [accessibility guide](https://playwright.dev/docs/accessibility-testing) uses it. Lint, through oxlint's `jsx-a11y` (#67), sees only static JSX. axe checks the rendered page: contrast, target size, and names computed at run time.
+  - **Not taken:** `axe-core` in Vitest component tests. That's a second package in a second role, needing its own approval, though it would scan each modal without a journey to reach it.
+- **One configuration, and a scan where each actor ends a scenario,** as a catch-all.
+  - **Why:** Playwright's guide puts shared `AxeBuilder` configuration in a fixture.
+  - **Not enough on its own:** no source recommends scanning only where a test ends. The guide, and [a state-based guide](https://cursa.app/en/path/front-end/run-state-based-accessibility-scans-with-playwright), say to scan each state that matters after waiting for it, so the windows have their own scenarios.
+  - **Skipped for a failed scenario,** which is reported for that failure already.
+  - **Run in both projects,** with and without `Temporal`, since the second run loads the same pages on the polyfill. A `@no-browser` scenario has no page to scan.
+- **The window scenarios open each window through the room,** as people do, and scan it while it's open.
+  - **Not taken:** scanning a window in isolation with `include()`. It would miss how the window and the page behind it fit together, such as the backdrop.
+  - **The identity window's opener:** the app bar names whoever the room knows you as, or asks "Who are you?", so the task accepts either. That's narrower than the note above that no stable name finds the button.
+- **WCAG 2.0, 2.1 and 2.2 at A and AA; no `best-practice` yet.**
+  - **Why:** Playwright's example uses the WCAG 2.0 and 2.1 tags, matching Accessibility Insights. `wcag22aa` is the common addition for a WCAG 2.2 AA target ([Pa11y #666](https://www.github.com/pa11y/pa11y/issues/666)), and it adds target size, which matters on a phone. Every source treats `best-practice` as opt-in.
+  - **Reopen when:** the WCAG set has passed for a while. Then try `best-practice`, whose `region` rule wants all content in landmarks.
+- **A barrier fails the run,** as a lint warning fails lint. The message lists each rule, its help link and the elements it hit, so CI's output says what to fix.
+  - **Known issues, if one can't be fixed:** Playwright's guide recommends snapshotting a fingerprint of each violation, its rule id and targets, not the whole violations array. It calls `exclude()` simpler but coarse, since it skips every rule for an element and everything inside it. Lullabot's Playwright package moved to [a committed baseline](https://lullabot.github.io/playwright-drupal/1.7.4/working-with-tests/accessibility-tests/) for the same reason.
+  - **Not built yet:** the first runs found three barriers, and all were fixable, so there's no snapshot to keep.
+- **Undecided results are attached, not failed.**
+  - **Why:** axe returns a check it can't settle as `incomplete`, such as contrast it can't measure, and those need a person ([why contrast changes outside a real browser](https://dev.to/jangwook_kim_e31e7291ad98/why-color-contrast-disappears-when-you-put-axe-core-in-ci-2ak8)).
+  - **On the first run,** the only one was the app bar badge's decorative `·`, over its blurred background.
+- **What the first runs found and fixed:**
+  - **Label in Name (WCAG 2.5.3):** the app bar's restaurant button was named "Restaurant details for …", which left out the date and meal it shows. It's now named by what it shows, followed by a hidden "(restaurant details)".
+  - **Contrast (1.4.3):** the room id in the restaurant window was `text-slate-400` on white, about 2.6:1. It's now `text-slate-500`.
+  - **Target size (2.5.8):** the identity window's remove buttons were 22px. They're now 30px.
+- **Automated checks are a floor.** Deque reports that its axe-core rules found [57% of issues by volume](https://www.deque.com/blog/automated-testing-study-identifies-57-percent-of-digital-accessibility-issues) in 2021, covering 16 of WCAG 2.1 AA's 50 criteria. Deque sells axe tools, so treat the figure with care. The component tests check focus, Escape and keyboard behaviour, such as `ModalDialog`'s do.
+
 Why features are written in Gherkin with a Screenplay, linted and formatted, and why unused steps fail lint, moved with the rules to [feature testing conventions' sidecar](feature-testing-conventions.meta.md).
