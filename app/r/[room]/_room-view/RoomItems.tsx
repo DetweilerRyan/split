@@ -27,7 +27,7 @@ export type ItemsStore = {
 };
 
 /** Whether the items are being claimed or edited; only editing has an editor to show. */
-export type ItemsMode =
+type ItemsMode =
   | { readonly kind: 'claiming' }
   | { readonly kind: 'editing'; readonly editor: ReactNode };
 
@@ -54,25 +54,27 @@ export function RoomItems({ store, you, mode }: RoomItemsProps) {
         filter={filter}
         onFilter={setFilter}
       />
-      {mode.kind === 'editing' && mode.editor}
-      <ItemList
-        items={snapshot.items}
-        participants={snapshot.participants}
-        activeId={you?.id ?? null}
-        editing={mode.kind === 'editing'}
-        currency={math.currency}
-        filter={filter}
-        onClaim={(itemId, participantId) => store.toggleClaim(itemId, participantId)}
-        onClaimAll={(itemId, participants, claimed) =>
-          store.setClaims(
-            itemId,
-            participants.map((person) => person.id),
-            claimed,
-          )
-        }
-        onUpdate={(itemId, field, value) => store.updateItem(itemId, field, value)}
-        onDelete={(itemId) => store.deleteItem(itemId)}
-      />
+      <div className="space-y-4">
+        {mode.kind === 'editing' && mode.editor}
+        <ItemList
+          items={snapshot.items}
+          participants={snapshot.participants}
+          activeId={you?.id ?? null}
+          editing={mode.kind === 'editing'}
+          currency={math.currency}
+          filter={filter}
+          onClaim={(itemId, participantId) => store.toggleClaim(itemId, participantId)}
+          onClaimAll={(itemId, participants, claimed) =>
+            store.setClaims(
+              itemId,
+              participants.map((person) => person.id),
+              claimed,
+            )
+          }
+          onUpdate={(itemId, field, value) => store.updateItem(itemId, field, value)}
+          onDelete={(itemId) => store.deleteItem(itemId)}
+        />
+      </div>
     </div>
   );
 }

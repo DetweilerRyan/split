@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test';
 import type { Actor, Question } from './actor';
+import { parseRoomPath } from '../../src/sync/seedCodec';
 
 const linkPattern = /https?:\/\/\S+/;
 
@@ -51,4 +52,14 @@ export function TotalsFor(person: string): Question<Locator> {
 /** The receipt's title, as the room shows it. */
 export function ReceiptTitle(title: string): Question<Locator> {
   return ({ page }) => page.getByRole('heading', { name: title, exact: true });
+}
+
+/** The receipt's restaurant details dialog. */
+export function ReceiptDetails({ page }: Actor): Locator {
+  return page.getByRole('dialog');
+}
+
+/** The id of the room the actor's page has open, read from its path as the app reads it. */
+export function OpenRoomId({ page }: Actor): string {
+  return parseRoomPath(new URL(page.url()).pathname) ?? 'no room';
 }

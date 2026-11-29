@@ -40,3 +40,8 @@ export function Claim(item: string): Task {
       .click();
   };
 }
+
+/** Opens the receipt's restaurant details from the app bar. */
+export async function OpenReceiptDetails(actor: Actor): Promise<void> {
+  await actor.page.getByRole('button', { name: /^Restaurant details for / }).click();
+}

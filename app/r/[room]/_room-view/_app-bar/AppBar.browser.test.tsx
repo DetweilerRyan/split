@@ -88,6 +88,11 @@ describe('AppBar', () => {
 
   it('sits where its caller places it, keeping its own look', async () => {
     const { banner } = await renderBar({ className: 'sticky top-0' });
-    await expect.element(banner).toHaveClass('sticky', 'top-0', 'border-b', 'bg-white/95');
+    await expect.element(banner).toHaveStyle({ position: 'sticky', borderBottomWidth: '1px' });
+  });
+
+  it("lets its caller's classes win over its own", async () => {
+    const { banner } = await renderBar({ className: 'border-b-0' });
+    await expect.element(banner).toHaveStyle({ borderBottomWidth: '0px' });
   });
 });

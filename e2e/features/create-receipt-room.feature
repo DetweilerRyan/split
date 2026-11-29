@@ -15,6 +15,12 @@ Feature: Create a receipt room through the MCP server
     And Alice sees "Burger" priced at "$12.00" and unclaimed
     And Alice sees "Fries" priced at "$4.00" and unclaimed
 
+  Scenario: The receipt's details name the room the link opened
+    When Claude creates a receipt room
+    And Alice opens the room link Claude was given
+    And Alice opens the receipt's details
+    Then Alice sees the room the link opened named in the details
+
   Scenario: A receipt with a duplicated item id is refused
     Given Claude gave "Fries" the same id as "Burger"
     When Claude creates a receipt room
