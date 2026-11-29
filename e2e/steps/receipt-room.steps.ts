@@ -3,12 +3,20 @@ import type { DataTable } from 'playwright-bdd';
 import { Given, Then, When } from '../screenplay/fixtures';
 import {
   ItemRow,
+  OpenRoomId,
+  ReceiptDetails,
   ReceiptTitle,
   ToolCallFailed,
   ToolResultText,
   TotalsFor,
 } from '../screenplay/questions';
-import { Claim, CreateReceiptRoom, JoinRoomOf, OpenRoomLinkFrom } from '../screenplay/tasks';
+import {
+  Claim,
+  CreateReceiptRoom,
+  JoinRoomOf,
+  OpenReceiptDetails,
+  OpenRoomLinkFrom,
+} from '../screenplay/tasks';
 
 Given(
   '{word} has read a receipt from {string} for {string} and {string}:',
@@ -130,5 +138,17 @@ Then(
     const actor = actorCalled(assistant);
     expect(actor.answer(ToolCallFailed(actor))).toBe(true);
     expect(actor.answer(ToolResultText(actor))).toContain(reason);
+  },
+);
+
+When("{word} opens the receipt's details", async ({ actorCalled }, person: string) => {
+  await actorCalled(person).attemptsTo(OpenReceiptDetails);
+});
+
+Then(
+  '{word} sees the room the link opened named in the details',
+  async ({ actorCalled }, person: string) => {
+    const actor = actorCalled(person);
+    await expect(actor.answer(ReceiptDetails)).toContainText(`room: ${actor.answer(OpenRoomId)}`);
   },
 );

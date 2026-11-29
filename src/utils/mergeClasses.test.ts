@@ -11,7 +11,7 @@ describe('mergeClasses', () => {
   });
 
   it('skips empty and missing classes', () => {
-    expect(mergeClasses('card', undefined, false, null, '', 'grid')).toBe('card grid');
+    expect(mergeClasses('card', undefined, '', 'grid')).toBe('card grid');
   });
 
   it('gives an empty string when there are no classes', () => {

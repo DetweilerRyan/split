@@ -33,9 +33,9 @@ A container is a component whose job is to call hooks and render components a ca
 - **Make a slot an element,** typed `ReactNode`, when the container only places what the caller rendered, or decides only whether to show it. It's the least powerful seam, as the conventions' [least power rule](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) asks. `children` is an element slot too.
 - **Make a slot a render function** only when the container renders the component with props it computes. Type it as a function of only those props, such as `(props: { readonly title: string; readonly onShare: () => void }) => ReactNode`.
 - **A render function only returns elements of components defined outside it, and calls no hooks.** The container may call it conditionally, and the React Compiler may skip a call, so a hook inside it breaks React's rules of hooks. A component created inside it would remount on every render, losing its state.
-- **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. That's why each custom hook a container calls gets a test of its own, as [Component and hook testing](testing/component-and-hook-testing.md) says.
+- **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
 - **Take the container's store and services as props,** typed by interfaces it declares, each of which must fit its hooks' own narrower ones. That holds whether it calls them or hands them to its hooks.
-- **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller. It gets no browser test of its own: only the end-to-end tests run it.
+- **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller.
 - **Render the real components in the composition root's render functions.** Add there any props the container doesn't compute, so the container's slot types needn't list them.
 - **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} store={store} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
 - **A container may import a context that a slot's component reads,** to provide it. It may import it from the component's own module, since the context doesn't fill the slot.
@@ -56,16 +56,19 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - **Keep UI state in the lowest component that uses it,** and lift it only when a sibling needs it too.
   - **Type props `readonly`,** and never change a prop or the snapshot in place.
 - **[Least power](code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job):**
-  - **Prefer an element slot to a render function,** as [Containers](#containers) says, and a `className` to a variant.
+  - **Prefer an element slot to a render function,** as [Containers](#containers) says.
+  - **Prefer a `className` to a variant** where the caller only places the component.
   - **Choose what to render with JSX conditions, or a `switch` over a union.** Don't look up a component in a table by key.
   - **A `switch` that only picks a class string** may become a table of plain values.
 - **[Earned complexity](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it):**
   - **Add a prop, variant or slot when a current caller needs it,** not one you expect.
   - **Render the real components until a collaboration test earns slots,** as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
-  - **Keep a component beside its one user.** It moves to `src/components/` only once two folders import it, which `npm run lint` checks.
+  - **Take an element, or `children`, for content a component only places,** such as an editor shown inside a list. That's plain composition, not a slot a test must earn.
+  - **Keep a component beside its one user,** and move it only as [Code layout](code-layout.md) says.
 - **[Deep modules](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour):**
   - **A component's interface is its props, the contexts it reads, and what the user sees and does.** Test it through those.
-  - **Keep props few, and give each value a component reads a prop of its own,** such as a title, or a count it shows. Compute the rest inside the component, rather than in each caller.
+  - **Give each value a component reads a prop of its own,** such as a title, or a count it shows. A component that reads most of the snapshot, such as to compute the receipt's totals, takes the whole snapshot.
+  - **Compute what a component shows inside it,** rather than in each caller, so its props stay few.
   - **Don't pass a `Pick` of the snapshot.** It narrows only the type: the component still gets the whole snapshot, and renders again whenever any of it changes.
   - **Remove a component that only forwards its props** to another, so callers use the one it wraps.
   - **A container wires, and a component presents.** Split a component when two people would ask to change it for different reasons, such as the receipt's rules and the screen's design.
@@ -75,9 +78,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - **Write a component's states as a discriminated union prop,** not booleans and optional props that could contradict each other.
   - **Don't make a caller choose what a component does with a literal `true` or `false`.** Take a variant named by a union member, or write two components. A boolean passed through from data is fine.
   - **Parse what the user types where it enters,** in the form's handler, and pass the parsed value to the store.
-  - **Type every optional property `?: T | undefined`,** a prop or an option object's, since `exactOptionalPropertyTypes` is on. A caller can then pass on a value that may be missing.
-  - **Keep `?: T` only where code checks whether the property is there,** such as with `in`, or by spreading it over defaults. Say why in a comment.
-  - **Don't add `| undefined` to an optional parameter.** The setting doesn't apply to parameters.
+  - **Type an optional prop as [Optional properties](types-and-schemas.md#optional-properties) says.**
 
 ## Changing this document
 

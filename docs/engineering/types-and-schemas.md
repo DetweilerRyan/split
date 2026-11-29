@@ -73,6 +73,14 @@ To meet both:
 - **In oxCrap, read an oxc-parser AST field through `complexity.ts`'s parsers,** since oxCrap imports no zod: `parseNode`, `parseNodes`, `parseList` and `parseName` for a field the parser always fills, which throw if it doesn't, and `isNode` and `isNamed` for one it may not.
 - **When no check is possible,** such as a library's declared type that's wrong, disable the rule on that line with a reason, as [`AGENTS.md`](../../AGENTS.md#definition-of-done) requires.
 
+## Optional properties
+
+`exactOptionalPropertyTypes` is on, so `?: T` accepts a missing property but not an explicit `undefined`.
+
+- **Type every optional property `?: T | undefined`,** a component's prop or an option object's. A caller can then pass on a value that may be missing.
+- **Keep `?: T` only where code checks whether the property is there,** such as with `in`, or by spreading it over defaults. Say why in a comment.
+- **Don't add `| undefined` to an optional parameter.** The setting doesn't apply to parameters.
+
 ## Changing this document
 
 The reasons for these rules and the decisions behind them are in [types-and-schemas.meta.md](types-and-schemas.meta.md). Read it only when changing or questioning a rule here.

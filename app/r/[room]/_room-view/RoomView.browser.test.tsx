@@ -1,5 +1,5 @@
 import { use } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
@@ -24,8 +24,9 @@ const plitvice = PRESETS.plitvice;
 
 function FakeAppBar(props: PropsOf<'appBar'>) {
   return (
-    <header className={props.className}>
+    <header>
       <h1>{props.title}</h1>
+      <p>Placed by {props.className}</p>
       <p>You are {props.you?.id ?? 'nobody'}</p>
       <p>{props.editing ? 'Editing' : 'Not editing'}</p>
       <button onClick={props.onIdentity}>Who am I</button>
@@ -174,6 +175,12 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
+  // A toast clears after `TOAST_MS`; frozen timers keep it up for as long as a test checks it.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('RoomView', () => {
@@ -197,9 +204,9 @@ describe('RoomView', () => {
     await expect.element(screen.getByText('Items for p-alex, not editing')).toBeVisible();
   });
 
-  it('sticks the app bar to the top of the page', async () => {
+  it('sticks the app bar to the top of the page, above the content', async () => {
     const { screen } = await renderRoom();
-    await expect.element(screen.getByRole('banner')).toHaveClass('sticky', 'top-0');
+    await expect.element(screen.getByText('Placed by sticky top-0 z-20')).toBeVisible();
   });
 
   it('opens the identity picker from the app bar, and gives the app bar and the items who you pick', async () => {

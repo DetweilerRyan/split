@@ -6,6 +6,6 @@ import { twMerge } from 'tailwind-merge';
  * are skipped. A component passes its own classes first and the ones it's given last, so a caller's
  * layout classes win.
  */
-export function mergeClasses(...classes: readonly (string | false | null | undefined)[]): string {
+export function mergeClasses(...classes: readonly (string | undefined)[]): string {
   return twMerge(...classes);
 }
