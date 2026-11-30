@@ -9,7 +9,7 @@ async function renderDialog(toast = '') {
   const onClose = vi.fn();
   const clickedBehind = vi.fn();
   const screen = await render(
-    <ToastContext value={toast}>
+    <ToastContext value={{ message: toast, pause: vi.fn(), resume: vi.fn() }}>
       <button onClick={clickedBehind}>Behind the dialog</button>
       <ModalDialog labelledBy="title" onClose={onClose}>
         <h2 id="title">Share this room</h2>
