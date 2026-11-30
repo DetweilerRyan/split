@@ -29,6 +29,7 @@ Feature: Listing every function's score
       CRAP findings:
       - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
       """
+    And Dana sees nothing on standard error
 
   Scenario: With no findings, the list comes before the usual line, and the check passes
     Given Dana has a function "grade" with complexity 6 in "src/grade.ts"
@@ -94,3 +95,4 @@ Feature: Listing every function's score
       CRAP findings:
       - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
       """
+    And Dana sees nothing on standard error
