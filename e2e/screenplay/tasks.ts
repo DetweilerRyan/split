@@ -21,6 +21,13 @@ export function OpenRoomLinkFrom(assistant: Actor): Task {
   };
 }
 
+/** Opens the app's home page, with no link, and waits for it to open a new room. */
+export async function OpenTheAppWithoutALink(actor: Actor): Promise<void> {
+  const page = await actor.browseTheWeb();
+  await page.goto('/');
+  await page.waitForURL(/\/r\/[^/]+$/);
+}
+
 /** Opens the room another actor is in, as if they had shared its link, and waits to connect. */
 export function JoinRoomOf(host: Actor): Task {
   return async (actor) => {
