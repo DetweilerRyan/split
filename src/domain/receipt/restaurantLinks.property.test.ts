@@ -70,7 +70,9 @@ function padded(line: fc.Arbitrary<string>) {
 }
 
 describe('websiteSchema', () => {
-  it('decodes a website line as its trimmed text, and the link parseWebsiteLink gives it', () => {
+  // An agreement check: it works out its answer through parseWebsiteLink, as the codec does. The
+  // example tests in restaurantLinks.test.ts pin the answers themselves.
+  it('agrees with parseWebsiteLink on the link of a website line, trimmed', () => {
     const website = fc.oneof(fc.domain(), webUrl);
     fc.assert(
       fc.property(padded(website), (line) => {
@@ -96,7 +98,8 @@ describe('websiteSchema', () => {
     );
   });
 
-  it('decodes only a line that links to a web address on a named host', () => {
+  // An agreement check, as above.
+  it('agrees with parseWebsiteLink on which lines decode, once trimmed', () => {
     fc.assert(
       fc.property(padded(websiteLine), (line) => {
         const decoded = websiteSchema.safeDecode(line);

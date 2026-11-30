@@ -20,7 +20,9 @@ const written = fc
   .map(([before, digit, after]) => `${before}${digit}${after}`);
 
 describe('parsedFieldSchema', () => {
-  it('reads text that holds something either as its decoded value, or as written', () => {
+  // An agreement check: it works out its answer through the codec, as the schema does. The
+  // example tests in parsedField.test.ts pin the answers themselves.
+  it('agrees with the codec on text that holds something, keeping what it refuses as written', () => {
     fc.assert(
       fc.property(written, (text) => {
         const decoded = wholeNumber.safeDecode(text);
