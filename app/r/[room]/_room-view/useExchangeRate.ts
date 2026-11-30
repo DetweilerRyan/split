@@ -36,18 +36,13 @@ type Reply = Awaited<ReturnType<FetchRate>>;
 type RateState = Pick<RoomSnapshot, 'currency' | 'displayCurrency' | 'rate' | 'rateDate'>;
 
 /**
- * The last refresh the person asked for, and the room's rate it's about, `about`: the rate it
- * started from while it's out or when it failed, and the rate it left the room with otherwise.
+ * How the last refresh the person asked for ended, and the room's rate it's about, `about`: the
+ * rate it started from when it failed, and the rate it left the room with otherwise.
  */
-type RefreshRecord =
-  | { readonly status: 'idle' }
-  | {
-      readonly status: 'refreshing' | 'failed' | 'updated' | 'unchanged';
-      readonly about: RateState;
-    };
-
-/** How a refresh ended, when it ended for the rate the room still has. */
-type RefreshEnd = Exclude<RefreshRecord, { readonly status: 'idle' }>;
+type RefreshEnd = {
+  readonly status: 'failed' | 'updated' | 'unchanged';
+  readonly about: RateState;
+};
 
 /** When this device last got a rate from the provider, `at`, and the room's rate then, `about`. */
 type CheckRecord = { readonly at: number; readonly about: RateState };
@@ -71,28 +66,30 @@ function sameRateState(a: RateState, b: RateState): boolean {
 }
 
 /**
- * What to show of refreshing while the room has `current`. The last refresh and the checked time
- * each show only while the room still has the rate they're about, so any change to the rate, by
- * anyone, clears them, and a refresh still out for a rate the room no longer has shows nothing.
+ * What to show of refreshing while the room has `current` and refreshes are out for the rates in
+ * `out`. A refresh shows as out only while one is out for the rate the room has now. How the last
+ * one ended, and the checked time, each show only while the room still has the rate they're about,
+ * so any change to the rate, by anyone, clears them.
  */
 function refreshStatus(
-  record: RefreshRecord,
+  ended: RefreshEnd | null,
   checked: CheckRecord | null,
+  out: readonly RateState[],
   current: RateState,
 ): RefreshStatus {
-  const status =
-    record.status !== 'idle' && sameRateState(record.about, current) ? record.status : 'idle';
   const checkedAt = checked !== null && sameRateState(checked.about, current) ? checked.at : null;
+  if (out.some((rate) => sameRateState(rate, current))) return { status: 'refreshing', checkedAt };
+  const status = ended !== null && sameRateState(ended.about, current) ? ended.status : 'idle';
   return { status, checkedAt };
 }
 
 /**
- * Whether to send a refresh of the room's rate `started`, while the refresh that's out, if any,
- * started from `pending`: only when the rate converts, and isn't already being refreshed.
+ * Whether to send a refresh of the room's rate `started`, while refreshes are out for the rates in
+ * `out`: only when the rate converts, and isn't already being refreshed.
  */
-function sendsRefresh(started: RateState, pending: RateState | null): boolean {
+function sendsRefresh(started: RateState, out: readonly RateState[]): boolean {
   if (!converts(started.currency, started.displayCurrency)) return false;
-  return pending === null || !sameRateState(pending, started);
+  return !out.some((rate) => sameRateState(rate, started));
 }
 
 /**
@@ -118,13 +115,14 @@ export function useExchangeRate(
   now: Clock,
   showToast: (message: string) => void,
 ) {
-  const [record, setRecord] = useState<RefreshRecord>({ status: 'idle' });
+  const [ended, setEnded] = useState<RefreshEnd | null>(null);
   const [checked, setChecked] = useState<CheckRecord | null>(null);
-  const refresh = refreshStatus(record, checked, snapshot);
-  // The room's rate the refresh that's out started from, or null. Kept in a ref so a second press,
-  // even before the next render, sends no second request for the same rate. It's the request's
-  // token too: a reply clears it only when no later refresh, for another rate, has replaced it.
-  const pending = useRef<RateState | null>(null);
+  // The room's rates that refreshes are out for, one per request, each removed when its request
+  // ends however it ends. The ref lets a second press, even before the next render, send no second
+  // request for the same rate; the state, which always holds the same list, is what renders.
+  const outNow = useRef<readonly RateState[]>([]);
+  const [out, setOut] = useState<readonly RateState[]>([]);
+  const refresh = refreshStatus(ended, checked, out, snapshot);
 
   // Shows the receipt in `code`, at the rate `fetchRate` gets from `base`.
   async function showIn(code: string, base: string, fetchRate: FetchRate) {
@@ -148,10 +146,10 @@ export function useExchangeRate(
   // still written to the room; React ignores the rest.
   async function refreshRate() {
     const started = rateState(store.getSnapshot());
-    if (!sendsRefresh(started, pending.current)) return;
+    if (!sendsRefresh(started, outNow.current)) return;
     const { currency: base, displayCurrency: code } = started;
-    pending.current = started;
-    setRecord({ status: 'refreshing', about: started });
+    outNow.current = [...outNow.current, started];
+    setOut(outNow.current);
     let reply: Reply;
     try {
       reply = await rates.refresh(base, code);
@@ -159,15 +157,16 @@ export function useExchangeRate(
       // A refresh that throws, as a network can, failed just as one that gives no rate did.
       reply = null;
     } finally {
-      if (pending.current === started) pending.current = null;
+      outNow.current = outNow.current.filter((rate) => rate !== started);
+      setOut(outNow.current);
     }
-    const ended = refreshEnded(started, rateState(store.getSnapshot()), reply);
-    if (ended === null) return;
-    if (ended.status === 'updated') {
-      store.setExchangeRate(code, ended.about.rate, ended.about.rateDate);
+    const end = refreshEnded(started, rateState(store.getSnapshot()), reply);
+    if (end === null) return;
+    if (end.status === 'updated') {
+      store.setExchangeRate(code, end.about.rate, end.about.rateDate);
     }
-    if (ended.status !== 'failed') setChecked({ at: now(), about: ended.about });
-    setRecord(ended);
+    if (end.status !== 'failed') setChecked({ at: now(), about: end.about });
+    setEnded(end);
   }
 
   // A new receipt currency needs a new rate to the display currency.

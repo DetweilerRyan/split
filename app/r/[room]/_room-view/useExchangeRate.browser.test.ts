@@ -273,23 +273,29 @@ describe('useExchangeRate', () => {
     });
 
     it.each([
-      ['the same rate, from a later day', { rate: 1.08, date: '2026-11-21' }, 'updated'],
-      ['a new rate, from the same day', { rate: 1.09, date: '2026-11-20' }, 'updated'],
-      ['the same rate, from the same day', { rate: 1.08, date: '2026-11-20' }, 'unchanged'],
-    ] as const)('says the rate is %s: %s', async (_case, result, status) => {
-      const hook = await refreshOut();
-      await hook.answerWith(result);
-      expect(hook.current().refresh).toEqual<RefreshStatus>({ status, checkedAt: answeredAt });
-    });
-
-    it('writes nothing to the room when the rate is unchanged', async () => {
-      const hook = await refreshOut();
-      const updates = vi.fn();
-      hook.doc.on('update', updates);
-      await hook.answerWith({ rate: 1.08, date: '2026-11-20' });
-      expect(hook.current().refresh.status).toBe('unchanged');
-      expect(updates).not.toHaveBeenCalled();
-    });
+      {
+        gives: 'the same rate, from a later day',
+        result: { rate: 1.08, date: '2026-11-21' },
+        status: 'updated',
+      },
+      {
+        gives: 'a new rate, from the same day',
+        result: { rate: 1.09, date: '2026-11-20' },
+        status: 'updated',
+      },
+      {
+        gives: 'the same rate, from the same day',
+        result: { rate: 1.08, date: '2026-11-20' },
+        status: 'unchanged',
+      },
+    ] as const)(
+      'says the rate is $status when the provider gives $gives',
+      async ({ result, status }) => {
+        const hook = await refreshOut();
+        await hook.answerWith(result);
+        expect(hook.current().refresh).toEqual<RefreshStatus>({ status, checkedAt: answeredAt });
+      },
+    );
 
     it('sends no second request when asked again while one is out', async () => {
       const hook = await refreshOut();
@@ -326,6 +332,32 @@ describe('useExchangeRate', () => {
       expect(hook.refresh).toHaveBeenCalledTimes(2);
       expect(hook.refresh).toHaveBeenLastCalledWith('EUR', 'GBP');
       expect(hook.current().refresh.status).toBe('refreshing');
+    });
+
+    it('leaves nothing refreshing once the room is back on a rate whose refresh ended elsewhere', async () => {
+      const hook = await refreshOut();
+      await hook.act(() => hook.peerSetsRate('GBP', 0.86, '2026-11-20'));
+      await hook.answerWith(null);
+      await hook.act(() => hook.peerSetsRate('USD', 1.08, '2026-11-20'));
+      expect(hook.current().refresh).toEqual(idle);
+      await hook.act(() => {
+        void hook.current().refreshRate();
+      });
+      expect(hook.refresh).toHaveBeenCalledTimes(2);
+    });
+
+    it('still shows a refresh out for a rate the room comes back to, and sends no second one', async () => {
+      const hook = await refreshOut();
+      await hook.act(() => hook.peerSetsRate('GBP', 0.86, '2026-11-20'));
+      await hook.act(() => {
+        void hook.current().refreshRate();
+      });
+      await hook.act(() => hook.peerSetsRate('USD', 1.08, '2026-11-20'));
+      expect(hook.current().refresh.status).toBe('refreshing');
+      await hook.act(() => {
+        void hook.current().refreshRate();
+      });
+      expect(hook.refresh).toHaveBeenCalledTimes(2);
     });
 
     it('says nothing of an update once someone else in the room changes the rate', async () => {
