@@ -103,7 +103,9 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright(),
+            // The same locale and time zone on every machine, so a test can expect a time written
+            // as the person reads it, such as "2:05 PM", from a fixed instant.
+            provider: playwright({ contextOptions: { locale: 'en-US', timezoneId: 'UTC' } }),
             instances: [{ browser: 'chromium' }],
           },
         },
