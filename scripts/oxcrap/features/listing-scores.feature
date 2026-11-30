@@ -1,5 +1,5 @@
 Feature: Listing every function's score
-  With --verbose, or -v, the check also lists every function it scored, by file and in source
+  With --verbose, the check also lists every function it scored, by file and in source
   order, so a developer can see what each one scored and that it was scored at all. The findings,
   and whether the check passes, stay as they are.
 
@@ -33,7 +33,7 @@ Feature: Listing every function's score
   Scenario: With no findings, the list comes before the usual line, and the check passes
     Given Dana has a function "grade" with complexity 6 in "src/grade.ts"
     And Dana's tests ran all of "src/grade.ts"
-    When Dana runs "oxcrap -v --coverage coverage.json src"
+    When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check passes
     And Dana sees:
       """
@@ -47,7 +47,7 @@ Feature: Listing every function's score
     Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
     And Dana has written "// @crap-allow CRAP 156, complexity 12. One per rate." above "grade" in "src/grade.ts"
     And Dana's tests ran none of "src/grade.ts"
-    When Dana runs "oxcrap -v --coverage coverage.json src"
+    When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check passes
     And Dana sees:
       """
@@ -57,7 +57,7 @@ Feature: Listing every function's score
   Scenario: Files with no functions say so
     Given Dana has a file "src/keep.ts" with no functions
     And Dana's tests ran none of "src/keep.ts"
-    When Dana runs "oxcrap -v --coverage coverage.json src"
+    When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check passes
     And Dana sees:
       """
