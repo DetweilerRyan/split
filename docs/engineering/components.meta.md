@@ -48,11 +48,12 @@ The reasons for [Components](components.md)' rules.
 - **Each bullet applies a principle, and links to it rather than restating it,** so the principle stays the one source of its reason.
 - **The applications are React's usual ones:** deriving state during render, and not mirroring props into state, are what React's docs advise in [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) and [Choosing the State Structure](https://react.dev/learn/choosing-the-state-structure).
 
-## A component formats a parsed value, and never parses one
+## A component formats a parsed value, and never parses one while it renders
 
 - **Asked for by the owner** on [#183](https://github.com/DetweilerRyan/split/issues/183#the-rule), after noticing that `RestaurantModal` parses the purchase date at render. `AppBar` parsed the same value again, by its own call, and the dialog turned the website and phone into `URL`s at render.
 - **Reason:** a value parsed at render is parsed again on every render, by every component that shows it. Each can drift to its own rule. Parsed once where it enters, it reaches every component with one type and one rule, as _honest types_ asks.
 - **Formatting stays in the component,** since how a date or an amount reads on screen is the UI's decision, not a business rule.
+- **The ban is on parsing while it renders, not in a handler.** The owner's decision of 2026-11-30, [recorded on #183](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294551530), bans parse calls only in a component's or hook's top level. A form's handler parses what the user types, as the rule before this one asks. The first wording, "never parses one", read as banning that too. An independent review of #183's first pull request found the conflict.
 
 ## Review against this document
 
