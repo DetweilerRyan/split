@@ -26,6 +26,9 @@ jobs:
       options: --user 1001
     env:
       NEXT_TELEMETRY_DISABLED: '1'
+      # An IANA time zone, as #183 asks: Node 26's Temporal throws when it formats a date under a
+      # POSIX zone such as EST5.
+      TZ: Etc/UTC
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

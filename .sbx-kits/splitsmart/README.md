@@ -22,6 +22,8 @@ On every start the script also provisions headless Chromium for the [browser tes
 - It installs the system libraries Chromium needs, through `sudo` and Playwright's `install-deps`, only while `ldd` reports one missing. The sandbox image lacks about a hundred packages on a first start.
 - It checks that the browser launches and renders a page (`scripts/check-browser.ts`).
 
+The kit also sets `TZ=Etc/UTC` for the agent's shells, by adding it once to `/etc/sandbox-persistent.sh`. The dev container sets the same zone. Node 26's `Temporal` throws when it formats a date under a POSIX zone such as `EST5`.
+
 Later starts skip the download and apt, and the log says so (`Headless Chromium is already installed.`). `SplitSmart setup complete` appears only once the launch check passes. If it fails, the log names any library still missing.
 
 ```sh
