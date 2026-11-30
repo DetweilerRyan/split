@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, type PointerEvent, useContext, useEffect, useRef } from 'react';
 
 /** The room's toast: its message, `''` when there is none, and what holds it up while hovered. */
 export type ToastState = {
@@ -9,11 +9,14 @@ export type ToastState = {
   readonly resume: () => void;
 };
 
-function stays() {
+function noop() {
   return undefined;
 }
 
-export const ToastContext = createContext<ToastState>({ message: '', pause: stays, resume: stays });
+/** What the toast reads of a pointer that enters or leaves it. */
+type Pointer = Readonly<Pick<PointerEvent, 'pointerType'>>;
+
+export const ToastContext = createContext<ToastState>({ message: '', pause: noop, resume: noop });
 
 /**
  * Shows the room's toast message. An open modal dialog makes the rest of the page inert and covers
@@ -22,19 +25,47 @@ export const ToastContext = createContext<ToastState>({ message: '', pause: stay
  *
  * The status region is always there, empty while there's no message, so a screen reader is
  * listening before a message arrives, and reads all of each one.
+ *
+ * Only a mouse holds the message up. A tap sends the pointer in but sends it out only when the
+ * person taps elsewhere, so it would hold the message indefinitely. A toast that unmounts while
+ * it holds the message, such as one in a dialog closed from the keyboard, lets it clear again.
  */
 export function Toast() {
   const { message, pause, resume } = useContext(ToastContext);
+  const holding = useRef(false);
+  // The latest `resume`, so unmounting calls it, while a re-render with a new one doesn't.
+  const latestResume = useRef(resume);
+  useEffect(() => {
+    latestResume.current = resume;
+  });
+  useEffect(
+    () => () => {
+      if (holding.current) latestResume.current();
+    },
+    [],
+  );
+
+  function hold({ pointerType }: Pointer) {
+    if (pointerType !== 'mouse') return;
+    holding.current = true;
+    pause();
+  }
+
+  function release({ pointerType }: Pointer) {
+    if (pointerType !== 'mouse') return;
+    holding.current = false;
+    resume();
+  }
+
   return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Hovering only holds the message up; it activates nothing, so the region stays a status.
     <div
       className="fixed bottom-4 right-4"
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is a notice.
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      onMouseEnter={pause}
-      onMouseLeave={resume}
+      onPointerEnter={hold}
+      onPointerLeave={release}
     >
       {message !== '' && (
         <p className="rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white shadow-lg">
