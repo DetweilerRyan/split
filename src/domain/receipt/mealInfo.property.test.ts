@@ -3,33 +3,31 @@ import { describe, expect, it } from 'vitest';
 import { parsePurchasedAt } from './mealInfo';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
 
-/** The first local moment of a year, including years below 100, which `new Date(y, …)` maps to 19xx. */
-function startOfYear(year: number) {
-  const date = new Date(2000, 0, 1);
-  date.setFullYear(year, 0, 1);
-  return date;
+/** How many days a month has, worked out from the calendar rather than from the code under test. */
+function daysIn(year: number, month: number) {
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  if (month === 2) return leap ? 29 : 28;
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
 }
 
 /**
  * A moment on a receipt, as the local date and time a person would read off it. Years below 100
- * get their own share of runs, since a uniform date from year 1 would rarely land in them.
+ * get their own share of runs, since a uniform year from 1 would rarely land in them.
  */
 const moment = fc
-  .oneof(
-    fc.date({ min: startOfYear(1900), max: new Date(9999, 11, 31), noInvalidDate: true }),
-    fc.date({
-      min: startOfYear(1),
-      max: new Date(startOfYear(100).getTime() - 1),
-      noInvalidDate: true,
+  .record({
+    year: fc.oneof(fc.integer({ min: 1900, max: 9999 }), fc.integer({ min: 1, max: 99 })),
+    month: fc.integer({ min: 1, max: 12 }),
+  })
+  .chain(({ year, month }) =>
+    fc.record({
+      year: fc.constant(year),
+      month: fc.constant(month),
+      day: fc.integer({ min: 1, max: daysIn(year, month) }),
+      hour: fc.integer({ min: 0, max: 23 }),
+      minute: fc.integer({ min: 0, max: 59 }),
     }),
-  )
-  .map((date) => ({
-    year: date.getFullYear(),
-    month: date.getMonth() + 1,
-    day: date.getDate(),
-    hour: date.getHours(),
-    minute: date.getMinutes(),
-  }));
+  );
 
 function pad(value: number, width = 2) {
   return String(value).padStart(width, '0');
@@ -71,26 +69,18 @@ function write({
   return `${before}${date}${clock}${after}`;
 }
 
-/** How many days a month has, worked out from the calendar rather than from the code under test. */
-function daysIn(year: number, month: number) {
-  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-  if (month === 2) return leap ? 29 : 28;
-  return [4, 6, 9, 11].includes(month) ? 30 : 31;
-}
-
 describe('parsePurchasedAt', () => {
   it('reads back the local date, and the time when one is written', () => {
     fc.assert(
       fc.property(written, (w) => {
         const parsed = parsePurchasedAt(write(w));
         expect(parsed).not.toBeNull();
-        const date = parsed?.date as Date;
         expect(parsed?.hasTime).toBe(w.time !== null);
-        expect(date.getFullYear()).toBe(w.moment.year);
-        expect(date.getMonth() + 1).toBe(w.moment.month);
-        expect(date.getDate()).toBe(w.moment.day);
-        expect(date.getHours()).toBe(w.time !== null ? w.moment.hour : 0);
-        expect(date.getMinutes()).toBe(w.time !== null ? w.moment.minute : 0);
+        expect(parsed?.date.year).toBe(w.moment.year);
+        expect(parsed?.date.month).toBe(w.moment.month);
+        expect(parsed?.date.day).toBe(w.moment.day);
+        expect(parsed?.date.hour).toBe(w.time !== null ? w.moment.hour : 0);
+        expect(parsed?.date.minute).toBe(w.time !== null ? w.moment.minute : 0);
       }),
     );
   });

@@ -7,11 +7,11 @@ function readBack(value: string) {
   if (parsed === null) return null;
   const { date, hasTime } = parsed;
   return {
-    year: date.getFullYear(),
-    month: date.getMonth() + 1,
-    day: date.getDate(),
-    hour: date.getHours(),
-    minute: date.getMinutes(),
+    year: date.year,
+    month: date.month,
+    day: date.day,
+    hour: date.hour,
+    minute: date.minute,
     hasTime,
   };
 }
