@@ -1,0 +1,84 @@
+// Classes, object literals and nested functions, which name and nest functions differently.
+
+export enum Status {
+  Open = 'open',
+  Settled = 'settled',
+}
+
+export abstract class Ledger<Entry extends { readonly cents: number }> {
+  static readonly empty = 0;
+  #entries: Entry[] = [];
+  protected status = Status.Open;
+
+  constructor(private readonly owner: string) {
+    if (owner.trim() === '') throw new Error('A ledger needs an owner.');
+  }
+
+  get total(): number {
+    return this.#entries.reduce((sum, entry) => sum + entry.cents, Ledger.empty);
+  }
+
+  set settled(value: boolean) {
+    this.status = value ? Status.Settled : Status.Open;
+  }
+
+  add(entry: Entry): this {
+    if (this.status === Status.Settled) return this;
+    this.#entries = [...this.#entries, entry];
+    return this;
+  }
+
+  abstract label(entry: Entry): string;
+
+  async *page(size: number) {
+    for (let start = 0; start < this.#entries.length; start += size) {
+      yield this.#entries.slice(start, start + size);
+    }
+  }
+
+  static of<E extends { readonly cents: number }>(owner: string, label: (entry: E) => string) {
+    return new (class extends Ledger<E> {
+      label(entry: E) {
+        return label(entry);
+      }
+    })(owner);
+  }
+}
+
+export const handlers = {
+  open(id: string) {
+    return id.length > 0 ? `open:${id}` : 'open';
+  },
+  close: (id: string, force = false) => (force || id !== '' ? `close:${id}` : undefined),
+  async retry(times: number, run: () => Promise<boolean>) {
+    for (let attempt = 0; attempt < times; attempt++) {
+      if (await run()) return attempt;
+    }
+    return -1;
+  },
+  ['computed' + 'Name']: function (value?: number) {
+    return value ?? 0;
+  },
+};
+
+export function outer(values: readonly number[]) {
+  function inner(value: number) {
+    return value < 0 ? -value : value;
+  }
+  const scaled = values.map((value) => {
+    const half = (n: number) => (n % 2 === 0 ? n / 2 : n);
+    return half(inner(value));
+  });
+  return (() => {
+    if (scaled.length === 0) return 0;
+    return Math.max(...scaled);
+  })();
+}
+
+export const memo = ((cache: Map<string, number>) => (key: string, make: () => number) => {
+  const hit = cache.get(key);
+  if (hit !== undefined) return hit;
+  const made = make();
+  cache.set(key, made);
+  return made;
+})(new Map());

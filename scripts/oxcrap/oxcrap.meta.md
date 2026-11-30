@@ -323,7 +323,7 @@ The owner asked to "nest it into it's own folder scripts/crap/ and decompose the
 
 #### Reformatting checks
 
-[`functions.real.test.ts`](functions.real.test.ts) takes each of the 40 files oxCrap scores in `src/` and `app/` and changes only its layout:
+[`functions.real.test.ts`](functions.real.test.ts) takes each fixture in [`reformat-fixtures/`](reformat-fixtures/) and changes only its layout:
 
 - a blank line before every line;
 - an unrelated comment before every line;
@@ -333,7 +333,10 @@ It checks that each function's complexity, which functions a `@crap-allow` match
 
 - **Inserted lines skip JSX and template literals,** where a new line would change the code's text rather than its layout. The test finds those ranges with oxc-parser.
 - **Names aren't compared.** A function's name comes from its source text, such as `seed.items.forEach callback`, so a reflow can change it. It only labels a finding. Two callbacks became `(anonymous)` under the 40-column reflow, which this accepts.
-- **The files are read by path, as data.** The test imports nothing from outside oxCrap's folder, but it does depend on this repository's code. A copy of oxCrap lifted out would point it at other code, or drop it.
+- **Fixtures of its own, not the app's code.** Until [#204](https://github.com/DetweilerRyan/split/issues/204) it read the 40 files oxCrap scores in `src/` and `app/`. So an app change could fail a tooling test, a path filter on tooling changes couldn't see that before merge ([#203](https://github.com/DetweilerRyan/split/pull/203)), and a copy of oxCrap lifted out would have to point it at other code. The owner, in a session on 2026-11-30: "i'm not a fan of the oxCrap real tests actually running against the source code in this repo." They chose fixtures over generating code with fast-check, which would need a grammar for JSX, TSX types and comments, and over deleting the test, which found the limitation below.
+  - **What the fixtures cover** is what the app's files did: JSX and fragments, handlers in JSX attributes, TSX generics and types, template literals, multi-byte text, hooks, classes and object methods, nested functions and IIFEs. They add what the app's files didn't have: `@crap-allow` comments in each form, including the wrapped callback below, and two that fail. A test in the same file checks those comments match and fail as written, so the reformatting checks don't pass on fixtures with nothing to compare.
+  - **Not covered:** a `@crap-allow` comment in a JSX attribute or above a class or object property, which a reflow can detach, as below.
+  - **Named `<name>.ts.txt` or `<name>.tsx.txt`,** so lint, formatting, type checking and `oxcrap:tooling` leave them alone; as `.ts` files they would need React types, and oxCrap would score them with no coverage.
 - **It found a real limitation.**
   - **The case:** a `@crap-allow` comment applied only to a function starting on the next code line. When oxfmt wrapped a call so its callback started a line later, the comment in `src/store/seedCodec.ts` (`src/sync/seedCodec.ts` since #94) detached.
   - **The decision:** the owner chose to widen the match ([decision](https://github.com/DetweilerRyan/split/issues/65#issuecomment-7107043936)): "option 1". When no function starts on that line, the comment applies to the one outermost function in the statement that does. Two such functions stay an error.

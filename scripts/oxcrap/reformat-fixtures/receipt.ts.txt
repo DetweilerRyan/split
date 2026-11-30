@@ -1,0 +1,86 @@
+// Receipt arithmetic, with the branching and syntax real domain code reaches for.
+
+export type Line =
+  | { readonly kind: 'item'; readonly name: string; readonly cents: number; readonly qty?: number }
+  | { readonly kind: 'tax'; readonly rate: number }
+  | { readonly kind: 'tip'; readonly percent: number }
+  | { readonly kind: 'discount'; readonly cents: number; readonly code?: string };
+
+export interface Receipt {
+  readonly lines: readonly Line[];
+  readonly currency: string;
+  readonly note?: string;
+}
+
+const CODES = /^[A-Z]{3}\d{0,2}$/u;
+
+export function subtotal(receipt: Receipt): number {
+  let total = 0;
+  for (const line of receipt.lines) {
+    switch (line.kind) {
+      case 'item':
+        total += line.cents * (line.qty ?? 1);
+        break;
+      case 'discount':
+        if (line.code !== undefined && !CODES.test(line.code)) continue;
+        total -= line.cents;
+        break;
+      default:
+        break;
+    }
+  }
+  return Math.max(total, 0);
+}
+
+export function extras(receipt: Receipt, base = subtotal(receipt)) {
+  const found = { tax: 0, tip: 0 };
+  receipt.lines.forEach((line) => {
+    if (line.kind === 'tax') found.tax += Math.round(base * line.rate);
+    else if (line.kind === 'tip') found.tip ||= Math.round((base * line.percent) / 100);
+  });
+  return found;
+}
+
+export const describe = (receipt: Receipt): string => {
+  const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: receipt.currency });
+  const names = receipt.lines
+    .filter((line): line is Extract<Line, { kind: 'item' }> => line.kind === 'item')
+    .map((line) => line.name.trim())
+    .join(', ');
+  return `Receipt: ${names || '(empty)'}
+Subtotal: ${money.format(subtotal(receipt) / 100)}
+Note: ${receipt.note?.replaceAll('\n', ' ') ?? '—'} ${[1, 2].map((n) => n * 2).join('')}`;
+};
+
+export async function parseReceipt(text: string): Promise<Receipt | undefined> {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (typeof value !== 'object' || value === null || !('lines' in value)) return undefined;
+    return value as Receipt;
+  } catch (error) {
+    console.warn(error instanceof Error ? error.message : String(error));
+    return undefined;
+  } finally {
+    await Promise.resolve();
+  }
+}
+
+export function* splitEvenly(cents: number, ways: number) {
+  const share = Math.floor(cents / ways);
+  let remainder = cents - share * ways;
+  for (let i = 0; i < ways; i++) {
+    yield share + (remainder-- > 0 ? 1 : 0);
+  }
+}
+
+export function owed(receipt: Receipt, claims: ReadonlyMap<string, readonly string[]>) {
+  const totals = new Map<string, number>();
+  for (const [person, items] of claims) {
+    const mine = receipt.lines.filter((line) => line.kind === 'item' && items.includes(line.name));
+    totals.set(
+      person,
+      mine.reduce((sum, line) => (line.kind === 'item' ? sum + line.cents * (line.qty ?? 1) : sum), 0),
+    );
+  }
+  return totals;
+}
