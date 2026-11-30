@@ -54,7 +54,21 @@ Feature: Listing every function's score
       - src/grade.ts:2 grade: CRAP 156, complexity 12, coverage 0%, over the limits, allowed by its @crap-allow comment
       """
 
-  Scenario: Files with no functions say so
+  Scenario: A function whose comment's numbers are out of date is listed as over the limits, not allowed
+    Given Dana has a function "grade" with complexity 13 in "src/grade.ts"
+    And Dana has written "// @crap-allow CRAP 156, complexity 12. One per rate." above "grade" in "src/grade.ts"
+    And Dana's tests ran none of "src/grade.ts"
+    When Dana runs "oxcrap --verbose --coverage coverage.json src"
+    Then Dana's check fails
+    And Dana sees:
+      """
+      CRAP scores:
+      - src/grade.ts:2 grade: CRAP 182, complexity 13, coverage 0%, over the limits
+      
+      CRAP findings:
+      """
+
+  Scenario: When no function was scored, the list says so
     Given Dana has a file "src/keep.ts" with no functions
     And Dana's tests ran none of "src/keep.ts"
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
