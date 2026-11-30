@@ -130,7 +130,7 @@ function FakeSeedModal(props: PropsOf<'seedModal'>) {
 }
 
 function FakeToast() {
-  const message = use(ToastContext);
+  const { message } = use(ToastContext);
   return message !== '' ? <output>{message}</output> : null;
 }
 

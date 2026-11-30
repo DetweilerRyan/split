@@ -51,4 +51,26 @@ describe('useToast', () => {
     await hook.act(() => hook.result.current.showToast('Summary copied.'));
     expect(hook.result.current.message).toBe('Summary copied.');
   });
+
+  it('holds the message up while paused, then clears it after the time it had left', async () => {
+    vi.useFakeTimers();
+    const hook = await renderHook(() => useToast());
+    await hook.act(() => hook.result.current.showToast('Room link copied.'));
+    await hook.act(() => vi.advanceTimersByTime(1000));
+    await hook.act(() => hook.result.current.pause());
+    await hook.act(() => vi.advanceTimersByTime(TOAST_MS * 2));
+    expect(hook.result.current.message).toBe('Room link copied.');
+    await hook.act(() => hook.result.current.resume());
+    await hook.act(() => vi.advanceTimersByTime(TOAST_MS - 1000 - 1));
+    expect(hook.result.current.message).toBe('Room link copied.');
+    await hook.act(() => vi.advanceTimersByTime(1));
+    expect(hook.result.current.message).toBe('');
+  });
+
+  it('starts nothing when resumed with no message paused', async () => {
+    vi.useFakeTimers();
+    const hook = await renderHook(() => useToast());
+    await hook.act(() => hook.result.current.resume());
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

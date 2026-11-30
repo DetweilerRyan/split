@@ -184,7 +184,7 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
           })}
         </aside>
       </main>
-      <ToastContext value={toast.message}>
+      <ToastContext value={toast}>
         {identity.pickerOpen &&
           slots.identityModal({
             participants: snapshot.participants,
