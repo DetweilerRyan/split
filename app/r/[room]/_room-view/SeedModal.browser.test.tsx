@@ -7,14 +7,14 @@ import { SeedModal } from './SeedModal';
 
 const plitvice = PRESETS.plitvice;
 
-async function renderModal(open = true) {
+async function renderModal() {
   const handlers = {
     onClose: vi.fn(),
     onImport: vi.fn(),
     onPreset: vi.fn(),
     onBlankRoom: vi.fn(),
   };
-  const screen = await render(<SeedModal open={open} {...handlers} />);
+  const screen = await render(<SeedModal {...handlers} />);
   const field = screen.getByRole('textbox', {
     name: 'Paste seed JSON, compressed seed, or share link',
   });
@@ -100,10 +100,5 @@ describe('SeedModal', () => {
     const { screen, onClose } = await renderModal();
     await userEvent.click(screen.getByRole('button', { name: 'Close seed dialog' }));
     expect(onClose).toHaveBeenCalledOnce();
-  });
-
-  it('shows nothing while closed', async () => {
-    const { screen } = await renderModal(false);
-    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
   });
 });

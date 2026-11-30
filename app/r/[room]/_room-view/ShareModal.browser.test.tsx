@@ -7,7 +7,7 @@ const url = 'https://split.example/r/split-r1';
 
 async function renderModal(props: Partial<Parameters<typeof ShareModal>[0]> = {}) {
   const handlers = { onClose: vi.fn(), onCopy: vi.fn() };
-  const screen = await render(<ShareModal open url={url} {...handlers} {...props} />);
+  const screen = await render(<ShareModal url={url} {...handlers} {...props} />);
   return { screen, ...handlers };
 }
 
@@ -20,11 +20,6 @@ describe('ShareModal', () => {
     await expect
       .element(dialog.getByRole('img', { name: 'QR code for the room link' }))
       .toBeVisible();
-  });
-
-  it('shows nothing while closed', async () => {
-    const { screen } = await renderModal({ open: false });
-    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('copies the link from its button', async () => {

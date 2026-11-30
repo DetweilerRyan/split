@@ -6,17 +6,15 @@ import { decodeSeed } from '@/sync/seedCodec';
 import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 
 type SeedModalProps = {
-  readonly open: boolean;
   readonly onClose: () => void;
   readonly onImport: (seed: ReceiptSeed, forceReset: boolean) => void;
   readonly onPreset: (seed: ReceiptSeed) => void;
   readonly onBlankRoom: () => void;
 };
 
-export function SeedModal({ open, onClose, onImport, onPreset, onBlankRoom }: SeedModalProps) {
+export function SeedModal({ onClose, onImport, onPreset, onBlankRoom }: SeedModalProps) {
   const [text, setText] = useState('');
   const [forceReset, setForceReset] = useState(true);
-  if (!open) return null;
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();

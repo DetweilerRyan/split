@@ -15,10 +15,10 @@ const noDetails = {
   mealType: '',
 };
 
-async function renderModal(details: Partial<typeof noDetails> = {}, open = true) {
+async function renderModal(details: Partial<typeof noDetails> = {}) {
   const onClose = vi.fn();
   const screen = await render(
-    <RestaurantModal open={open} {...noDetails} {...details} roomId={roomId} onClose={onClose} />,
+    <RestaurantModal {...noDetails} {...details} roomId={roomId} onClose={onClose} />,
   );
   return { screen, onClose, dialog: screen.getByRole('dialog', { name: 'Trattoria Da Enzo' }) };
 }
@@ -78,10 +78,5 @@ describe('RestaurantModal', () => {
     const { screen, onClose } = await renderModal();
     await userEvent.click(screen.getByRole('button', { name: 'Close restaurant details' }));
     expect(onClose).toHaveBeenCalledOnce();
-  });
-
-  it('shows nothing while closed', async () => {
-    const { screen } = await renderModal({}, false);
-    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
   });
 });

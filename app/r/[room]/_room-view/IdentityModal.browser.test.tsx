@@ -10,7 +10,7 @@ const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 }
 async function renderModal(props: Partial<Parameters<typeof IdentityModal>[0]> = {}) {
   const handlers = { onClose: vi.fn(), onSelect: vi.fn(), onAdd: vi.fn(), onRemove: vi.fn() };
   const screen = await render(
-    <IdentityModal open participants={[alex, sam]} activeId={null} {...handlers} {...props} />,
+    <IdentityModal participants={[alex, sam]} activeId={null} {...handlers} {...props} />,
   );
   return { screen, ...handlers };
 }
@@ -75,10 +75,5 @@ describe('IdentityModal', () => {
     await userEvent.click(screen.getByRole('dialog'), { position: { x: -8, y: -8 }, force: true });
     // The browser fires `close` in a task after the tap, so retry until it has.
     await expect.poll(() => onClose.mock.calls.length).toBe(2);
-  });
-
-  it('shows nothing while closed', async () => {
-    const { screen } = await renderModal({ open: false });
-    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
   });
 });
