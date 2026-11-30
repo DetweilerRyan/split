@@ -49,7 +49,9 @@ export function RoomItems({ store, you, mode }: RoomItemsProps) {
     <div className="space-y-3">
       <UnclaimedBanner
         items={snapshot.items}
+        participants={snapshot.participants}
         total={math.itemsSubtotal}
+        unclaimed={math.unclaimedSubtotal}
         currency={math.currency}
         filter={filter}
         onFilter={setFilter}
@@ -62,6 +64,7 @@ export function RoomItems({ store, you, mode }: RoomItemsProps) {
           activeId={you?.id ?? null}
           editing={mode.kind === 'editing'}
           currency={math.currency}
+          total={math.itemsSubtotal}
           filter={filter}
           onClaim={(itemId, participantId) => store.toggleClaim(itemId, participantId)}
           onClaimAll={(itemId, participants, claimed) =>

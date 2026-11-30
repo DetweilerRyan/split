@@ -22,6 +22,8 @@ export type ReceiptMath = {
   readonly exponent: number;
   readonly displayCurrency: string | null;
   readonly itemsSubtotal: number;
+  /** The part of itemsSubtotal in items no participant claims, as isClaimed decides. */
+  readonly unclaimedSubtotal: number;
   readonly cardTotal: number;
   readonly grandTotal: number;
   readonly effectiveRate: number | null;
@@ -70,6 +72,19 @@ export type ItemShare = {
   readonly minor: number;
 };
 
+/** The participants who claim an item, in the participants' order. */
+function claimantsOf(item: ReceiptItem, participants: readonly Participant[]) {
+  return participants.filter((person) => item.claims[person.id] === true);
+}
+
+/**
+ * Whether one of `participants` claims the item. A claim by anyone else, such as someone who has
+ * left the room, doesn't count, as no one is charged for it.
+ */
+export function isClaimed(item: ReceiptItem, participants: readonly Participant[]): boolean {
+  return claimantsOf(item, participants).length > 0;
+}
+
 /**
  * Splits the item at `itemIndex` of a receipt equally between the participants who claim it, in
  * minor units of `currency`, as computeReceiptMath charges them. Leftover units go to claimants in
@@ -84,7 +99,7 @@ export function splitItemMinor(
   currency: string,
 ): readonly ItemShare[] {
   const itemMinor = toMinor(item.eur, currency);
-  const claimants = participants.filter((person) => item.claims[person.id] === true);
+  const claimants = claimantsOf(item, participants);
   if (claimants.length === 0) return [];
   const base = Math.floor(itemMinor / claimants.length);
   const extra = itemMinor - base * claimants.length;
@@ -121,9 +136,10 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
     };
   });
 
-  const itemsSubtotalMinor = snapshot.items.reduce(
-    (sum, item) => sum + toMinor(item.eur, currency),
-    0,
+  const itemsSubtotalMinor = subtotalMinor(snapshot.items, currency);
+  const unclaimedSubtotalMinor = subtotalMinor(
+    snapshot.items.filter((item) => !isClaimed(item, snapshot.participants)),
+    currency,
   );
   const people = Object.values(perPerson);
   const cardTipMinor = toMinor(snapshot.cardTipEur, currency);
@@ -173,12 +189,18 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
     exponent: exp,
     displayCurrency: conversion.kind === 'converting' ? conversion.displayCurrency : null,
     itemsSubtotal: fromMinor(itemsSubtotalMinor, currency),
+    unclaimedSubtotal: fromMinor(unclaimedSubtotalMinor, currency),
     cardTotal,
     grandTotal: fromMinor(cardTotalMinor + cashTipMinor, currency),
     effectiveRate: conversion.kind === 'converting' ? conversion.effectiveRate : null,
     isEstimatedRate: conversion.kind === 'converting' ? conversion.isEstimatedRate : true,
     perPerson,
   };
+}
+
+/** The items' amounts added up in minor units of `currency`, each rounded to a minor unit first. */
+function subtotalMinor(items: readonly ReceiptItem[], currency: string) {
+  return items.reduce((sum, item) => sum + toMinor(item.eur, currency), 0);
 }
 
 /** Whether a receipt's totals are shown in another currency, and at what rate. */

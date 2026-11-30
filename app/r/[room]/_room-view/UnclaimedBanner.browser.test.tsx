@@ -4,7 +4,8 @@ import { render } from 'vitest-browser-react';
 import { type ReceiptItem, itemIdSchema, participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { UnclaimedBanner } from './UnclaimedBanner';
 
-const alex = participantIdSchema.parse('p-alex');
+const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
+const gone = participantIdSchema.parse('p-gone');
 
 function item(id: string, eur: number, claimed: boolean): ReceiptItem {
   return {
@@ -13,7 +14,7 @@ function item(id: string, eur: number, claimed: boolean): ReceiptItem {
     en: '',
     eur,
     order: 0,
-    claims: claimed ? { [alex]: true } : {},
+    claims: claimed ? { [alex.id]: true } : {},
   };
 }
 
@@ -23,7 +24,9 @@ async function renderBanner(props: Partial<Parameters<typeof UnclaimedBanner>[0]
   const screen = await render(
     <UnclaimedBanner
       items={items}
+      participants={[alex]}
       total={14}
+      unclaimed={4}
       currency="EUR"
       filter="all"
       onFilter={onFilter}
@@ -40,14 +43,46 @@ describe('UnclaimedBanner', () => {
   });
 
   it('says all is claimed once every item has a claim', async () => {
-    const { screen } = await renderBanner({ items: [item('item-0', 10, true)], total: 10 });
+    const { screen } = await renderBanner({
+      items: [item('item-0', 10, true)],
+      total: 10,
+      unclaimed: 0,
+    });
     await expect.element(screen.getByText('All claimed')).toBeVisible();
   });
 
   it('counts a claim that is off as no claim', async () => {
-    const off = { ...item('item-0', 10, false), claims: { [alex]: false } };
-    const { screen } = await renderBanner({ items: [off], total: 10 });
+    const off = { ...item('item-0', 10, false), claims: { [alex.id]: false } };
+    const { screen } = await renderBanner({ items: [off], total: 10, unclaimed: 10 });
     await expect.element(screen.getByText('€10.00 unclaimed')).toBeVisible();
+  });
+
+  it('shows how much of the total is claimed', async () => {
+    const items = [item('item-0', 12, true), item('item-1', 4, false)];
+    const { screen } = await renderBanner({ items, total: 16, unclaimed: 4 });
+    await expect
+      .element(screen.getByRole('progressbar', { name: 'Claimed' }))
+      .toHaveAttribute('aria-valuenow', '75');
+  });
+
+  it('counts a claim by someone no longer in the room as no claim', async () => {
+    const left = { ...item('item-0', 10, false), claims: { [gone]: true } };
+    const { screen } = await renderBanner({ items: [left], total: 10, unclaimed: 10 });
+    await expect.element(screen.getByText('€10.00 unclaimed')).toBeVisible();
+    await expect
+      .element(screen.getByRole('progressbar', { name: 'Claimed' }))
+      .toHaveAttribute('aria-valuenow', '0');
+  });
+
+  it('shows the unclaimed total it is given, rounded to whole yen', async () => {
+    const halfYen = [item('item-0', 1.5, false), item('item-1', 1.5, false)];
+    const { screen } = await renderBanner({
+      items: halfYen,
+      total: 4,
+      unclaimed: 4,
+      currency: 'JPY',
+    });
+    await expect.element(screen.getByText('¥4 unclaimed')).toBeVisible();
   });
 
   it('chooses each filter from its button', async () => {

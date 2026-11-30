@@ -23,6 +23,15 @@ const bread: ReceiptItem = {
   order: 1,
   claims: { [sam.id]: true },
 };
+const gone = participantIdSchema.parse('p-gone');
+const cake: ReceiptItem = {
+  id: itemIdSchema.parse('item-3'),
+  name: 'Cake',
+  en: '',
+  eur: 5,
+  order: 3,
+  claims: { [gone]: true },
+};
 const water: ReceiptItem = {
   id: itemIdSchema.parse('item-2'),
   name: 'Water',
@@ -41,6 +50,7 @@ async function renderList(props: Partial<Parameters<typeof ItemList>[0]> = {}) {
       activeId={alex.id}
       editing={false}
       currency="EUR"
+      total={17}
       filter="all"
       {...handlers}
       {...props}
@@ -72,6 +82,22 @@ describe('ItemList', () => {
     await expect.element(row('Water')).toBeVisible();
     await expect.element(row('Tortilla')).not.toBeInTheDocument();
     await expect.element(row('Bread')).not.toBeInTheDocument();
+  });
+
+  it('shows an item claimed only by someone no longer in the room under the unclaimed filter', async () => {
+    const { row } = await renderList({ items: [tortilla, cake], filter: 'unclaimed' });
+    await expect.element(row('Cake')).toBeVisible();
+    await expect.element(row('Tortilla')).not.toBeInTheDocument();
+  });
+
+  it('shows the total it is given, rounded as the receipt rounds it', async () => {
+    const halfYen = [
+      { ...water, eur: 1.5 },
+      { ...bread, eur: 1.5 },
+    ];
+    const { screen } = await renderList({ items: halfYen, currency: 'JPY', total: 4 });
+    const list = screen.getByRole('region', { name: 'Receipt items' });
+    await expect.element(list.getByText('¥4', { exact: true })).toBeVisible();
   });
 
   it('shows only your items under the mine filter', async () => {

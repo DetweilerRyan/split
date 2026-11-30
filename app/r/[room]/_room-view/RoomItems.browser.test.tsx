@@ -36,6 +36,18 @@ describe('RoomItems', () => {
     await expect.element(screen.getByText('€13.00 unclaimed')).toBeVisible();
   });
 
+  it('totals the list and the unclaimed amount as the receipt rounds each item', async () => {
+    // Each item rounds to ¥2, so the receipt's items come to ¥4, not the ¥3 their prices add up to.
+    const store = new ReceiptStore(new Y.Doc());
+    store.setMeta('currency', 'JPY');
+    store.addItem('Gum', '', 1.5);
+    store.addItem('Mint', '', 1.5);
+    const screen = await render(<RoomItems store={store} you={null} mode={{ kind: 'claiming' }} />);
+    const list = screen.getByRole('region', { name: 'Receipt items' });
+    await expect.element(list.getByText('¥4', { exact: true })).toBeVisible();
+    await expect.element(screen.getByText('¥4 unclaimed')).toBeVisible();
+  });
+
   it('claims an item for you when you tap it, and saves it to the room', async () => {
     const { screen, item } = await renderItems();
     await userEvent.click(screen.getByRole('button', { name: 'Pizza', exact: true }));

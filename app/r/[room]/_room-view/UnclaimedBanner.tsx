@@ -1,9 +1,15 @@
-import type { ReceiptItem } from '@/domain/receipt/roomSnapshot';
+import type { Participant, ReceiptItem } from '@/domain/receipt/roomSnapshot';
 import { formatMoney } from '@/domain/money/currency';
+import { isClaimed } from '@/domain/receipt/math';
 
 type UnclaimedBannerProps = {
   readonly items: readonly ReceiptItem[];
+  /** The room's participants, whose claims are the ones that count. */
+  readonly participants: readonly Participant[];
+  /** The items' total, in major units of the currency. */
   readonly total: number;
+  /** The part of `total` no participant has claimed, in major units of the currency. */
+  readonly unclaimed: number;
   readonly currency: string;
   readonly filter: 'all' | 'unclaimed' | 'mine';
   readonly onFilter: (filter: 'all' | 'unclaimed' | 'mine') => void;
@@ -11,16 +17,15 @@ type UnclaimedBannerProps = {
 
 export function UnclaimedBanner({
   items,
+  participants,
   total,
+  unclaimed,
   currency,
   filter,
   onFilter,
 }: UnclaimedBannerProps) {
-  const claimed = items.reduce((sum, item) => {
-    return sum + (Object.values(item.claims).some(Boolean) ? item.eur : 0);
-  }, 0);
-  const percent = total > 0 ? Math.min(100, Math.round((claimed / total) * 100)) : 100;
-  const unclaimed = items.filter((item) => !Object.values(item.claims).some(Boolean));
+  const percent = total > 0 ? Math.min(100, Math.round(((total - unclaimed) / total) * 100)) : 100;
+  const anyUnclaimed = items.some((item) => !isClaimed(item, participants));
   function formatAmount(amount: number) {
     return formatMoney(amount, currency);
   }
@@ -28,13 +33,19 @@ export function UnclaimedBanner({
   return (
     <section className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-56 flex-1 items-center gap-3">
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+        <div
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A <progress> can't animate its fill, as this bar's transition-all does.
+          role="progressbar"
+          aria-label="Claimed"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200"
+        >
           <div className="h-full bg-emerald-500 transition-all" style={{ width: `${percent}%` }} />
         </div>
         <span className="rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900">
-          {unclaimed.length > 0
-            ? `${formatAmount(unclaimed.reduce((sum, item) => sum + item.eur, 0))} unclaimed`
-            : 'All claimed'}
+          {anyUnclaimed ? `${formatAmount(unclaimed)} unclaimed` : 'All claimed'}
         </span>
       </div>
       <div className="flex gap-1 rounded-xl bg-slate-200 p-1">
