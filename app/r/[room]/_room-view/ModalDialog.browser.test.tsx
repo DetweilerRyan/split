@@ -93,6 +93,21 @@ describe('ModalDialog', () => {
     await expect.poll(() => onClose.mock.calls.length).toBe(1);
   });
 
+  it('fits the viewport and scrolls when its content is taller than the viewport', async () => {
+    const screen = await render(
+      <ModalDialog labelledBy="title" onClose={vi.fn()}>
+        <h2 id="title">Seed and receipt presets</h2>
+        <div style={{ height: `${window.innerHeight * 2}px` }} />
+      </ModalDialog>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Seed and receipt presets' });
+    await expect.element(dialog).toBeVisible();
+    const element = dialog.element();
+    expect(getComputedStyle(element).overflowY).toBe('auto');
+    expect(element.scrollHeight).toBeGreaterThan(element.clientHeight);
+    expect(element.getBoundingClientRect().height).toBeLessThanOrEqual(window.innerHeight);
+  });
+
   it('shows the room’s toast inside itself, above its backdrop', async () => {
     const { dialog } = await renderDialog('Room link copied.');
     await expect.element(dialog.getByRole('status')).toHaveTextContent('Room link copied.');

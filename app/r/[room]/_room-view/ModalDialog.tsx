@@ -4,8 +4,6 @@ import { Toast } from './Toast';
 type ModalDialogProps = {
   /** The id of the heading that names the dialog. */
   readonly labelledBy: string;
-  /** Classes added to the `modal-card` ones. */
-  readonly className?: string;
   /** Called when the person closes the dialog with Escape or by tapping outside it. */
   readonly onClose: () => void;
   /**
@@ -22,13 +20,7 @@ type ModalDialogProps = {
  * that `src/polyfills/dialogClosedBy.ts` loads where the browser lacks it. Whichever way it closes,
  * focus returns to where it was when the dialog opened.
  */
-export function ModalDialog({
-  labelledBy,
-  className = '',
-  onClose,
-  discardWarning,
-  children,
-}: ModalDialogProps) {
+export function ModalDialog({ labelledBy, onClose, discardWarning, children }: ModalDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   // A layout effect's cleanup runs before React removes the dialog from the page. `close()` then
   // returns focus to the opener, which it doesn't do for a dialog already removed.
@@ -41,7 +33,7 @@ export function ModalDialog({
   return (
     <dialog
       ref={ref}
-      className={`modal-card ${className}`}
+      className="modal-card"
       aria-labelledby={labelledBy}
       closedby="any"
       // Chrome lets the page cancel `cancel` only once per user activation, and Escape isn't one.
