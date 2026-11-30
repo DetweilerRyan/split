@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { purchasedAtSchema } from './purchasedAt';
+import { type PurchasedAt, purchasedAtSchema } from './purchasedAt';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
 
 const FIRST_DAY = Temporal.PlainDate.from('0001-01-01');
@@ -62,6 +62,74 @@ function write({ moment: m, time, before, after }: Writing) {
   return `${before}${date}${clock}${after}`;
 }
 
+/** Whether this `Temporal` has the calendar `id`. */
+function knowsCalendar(id: string) {
+  try {
+    Temporal.PlainDate.from('2026-01-01').withCalendar(id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The ISO calendar and others, each with its own years, that this `Temporal` has. The polyfill
+ * iPhones load has only the ISO and Gregorian calendars.
+ */
+const calendar = fc.constantFrom(
+  ...[
+    'iso8601',
+    'gregory',
+    'hebrew',
+    'roc',
+    'buddhist',
+    'japanese',
+    'islamic-civil',
+    'persian',
+    'chinese',
+  ].filter(knowsCalendar),
+);
+
+/**
+ * A purchase time as code might hold one, in any calendar and in any year `Temporal` holds, with
+ * years 0001 to 9999 and the years just outside them given their own share of runs.
+ */
+const anyPurchaseTime = fc
+  .record({
+    isoYear: fc.oneof(
+      fc.integer({ min: 1, max: 9999 }),
+      fc.integer({ min: -5, max: 5 }),
+      fc.integer({ min: 9995, max: 10_600 }),
+      fc.integer({ min: -271_820, max: 275_759 }),
+    ),
+    month: fc.integer({ min: 1, max: 12 }),
+    day: fc.integer({ min: 1, max: 28 }),
+    hour: fc.integer({ min: 0, max: 23 }),
+    minute: fc.integer({ min: 0, max: 59 }),
+    second: fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 59 })),
+    calendar,
+    hasTime: fc.boolean(),
+  })
+  .map(({ isoYear, month, day, hour, minute, second, calendar: id, hasTime }): PurchasedAt => {
+    const dateTime = Temporal.PlainDateTime.from({
+      year: isoYear,
+      month,
+      day,
+      hour,
+      minute,
+      second,
+    }).withCalendar(id);
+    return hasTime
+      ? { kind: 'dateTime', dateTime }
+      : { kind: 'date', date: dateTime.toPlainDate() };
+  });
+
+/** A purchase time as text that names its calendar, so two can be compared whole. */
+function named(value: PurchasedAt) {
+  const temporal = value.kind === 'date' ? value.date : value.dateTime;
+  return `${value.kind} ${temporal.toString({ calendarName: 'always' })}`;
+}
+
 /** How many days a month has, worked out from the calendar rather than from Temporal. */
 function daysIn(year: number, month: number) {
   const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -114,6 +182,17 @@ describe('purchasedAtSchema', () => {
                 value.kind === 'dateTime' &&
                 again.dateTime.equals(value.dateTime),
         ).toBe(true);
+      }),
+    );
+  });
+
+  it('decodes what it encodes as the same value, or refuses to encode it, in any calendar', () => {
+    fc.assert(
+      fc.property(anyPurchaseTime, (value) => {
+        const encoded = purchasedAtSchema.safeEncode(value);
+        if (encoded.success) {
+          expect(named(purchasedAtSchema.decode(encoded.data))).toBe(named(value));
+        }
       }),
     );
   });

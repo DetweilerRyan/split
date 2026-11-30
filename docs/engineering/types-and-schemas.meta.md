@@ -84,6 +84,8 @@ Each decodes what the app accepted before it, so no stored value that read befor
 
 - **`CurrencyCode`:** as `isValidCurrency` decides, which is any three ASCII letters `Intl.NumberFormat` takes as a currency, in any case. It's upper case once decoded.
 - **Purchase time:** as `parsePurchasedAt` in `mealInfo.ts` read it, including a space for the `T` and ignoring what follows the minutes. A union of a `Temporal.PlainDate` and a `Temporal.PlainDateTime`, each with its `kind`, says which was written, where `parsePurchasedAt` used a `Date` with a `hasTime` flag.
+  - **It encodes only a value in the ISO calendar, in a year from 0001 to 9999,** by the check the rate date makes, now shared in `src/utils/isoDate.ts`. It had checked the year but not the calendar.
+  - **What that let through:** a Hebrew, ROC or Buddhist value encoded with a `[u-ca=…]` annotation, which decode then ignored or refused. ISO year 0 or 10500, held in such a calendar, encoded too. An independent review of #183's first pull request found it.
 - **Rate date:** `zt.plainDate()`, which also reads other ISO 8601 forms, such as `20261130`. Each encodes as `YYYY-MM-DD`. A date in another calendar, or outside years 0001 to 9999, doesn't decode, since it couldn't encode as `YYYY-MM-DD`.
 - **Website:** as `parseWebsiteLink` reads the trimmed text, adding `https://` when no scheme is written. It encodes to the text, not the URL's `href`, a choice #183 left to its first pull request.
   - **Reason:** the receipt prints `daenzoal29.com`, and the restaurant dialog shows the text it's given. Encoding the `href` would store `https://daenzoal29.com/` on the first write, and change what every peer sees.

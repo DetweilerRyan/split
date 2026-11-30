@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { parsedFieldSchema } from '@/utils/schemas/parsedField';
 import { type PurchasedAt, purchasedAtSchema } from './purchasedAt';
 
+/** Whether this `Temporal` has the calendar `id`. */
+function knowsCalendar(id: string) {
+  try {
+    Temporal.PlainDate.from('2026-01-01').withCalendar(id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The purchase time as the text it encodes to, so a test can compare it whole. */
 function written(value: PurchasedAt) {
   return { kind: value.kind, text: purchasedAtSchema.encode(value) };
@@ -67,6 +77,25 @@ describe('purchasedAtSchema', () => {
   it('refuses to encode a time with seconds, which it could not decode again', () => {
     const dateTime = Temporal.PlainDateTime.from('2026-11-24T19:45:30');
     expect(() => purchasedAtSchema.encode({ kind: 'dateTime', dateTime })).toThrow();
+  });
+
+  // Found by an independent review of #183's first pull request: these encoded with a calendar
+  // annotation or a six-digit year, which decode refused or read as another day. The polyfill
+  // iPhones load has only the ISO and Gregorian calendars, so it runs only the Gregorian row.
+  it.each(
+    [
+      ['in the Gregorian calendar', '2026-11-24', 'gregory'],
+      ['in the Hebrew calendar', '2026-11-24', 'hebrew'],
+      ['in the ROC calendar', '2026-11-24', 'roc'],
+      ['in the Buddhist calendar', '2026-11-24', 'buddhist'],
+      ['in ISO year 0, in the Buddhist calendar', '0000-06-01', 'buddhist'],
+      ['in ISO year 10500, in the ROC calendar', '+010500-06-01', 'roc'],
+    ].filter(([, , calendar]) => knowsCalendar(calendar ?? '')),
+  )('refuses to encode a date %s, which it could not decode again', (_kind, iso, calendar) => {
+    const date = Temporal.PlainDate.from(iso).withCalendar(calendar);
+    expect(purchasedAtSchema.safeEncode({ kind: 'date', date }).success).toBe(false);
+    const dateTime = date.toPlainDateTime({ hour: 19, minute: 45 });
+    expect(purchasedAtSchema.safeEncode({ kind: 'dateTime', dateTime }).success).toBe(false);
   });
 
   it('keeps a purchase time that does not decode as it was written', () => {

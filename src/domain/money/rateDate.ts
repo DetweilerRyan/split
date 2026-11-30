@@ -1,13 +1,6 @@
 import type { z } from 'zod';
 import { zt } from 'zod-temporal';
-
-/**
- * Whether `date` encodes as `YYYY-MM-DD`: in the ISO calendar, which adds no annotation, and in a
- * year written with four digits.
- */
-function isWrittenPlainly(date: Temporal.PlainDate): boolean {
-  return date.calendarId === 'iso8601' && date.year >= 1 && date.year <= 9999;
-}
+import { writesAsIsoDate } from '@/utils/isoDate';
 
 /**
  * The day an exchange rate is from, decoded from ISO 8601 text such as `2026-11-30` to a
@@ -16,7 +9,7 @@ function isWrittenPlainly(date: Temporal.PlainDate): boolean {
  */
 export const rateDateSchema = zt
   .plainDate()
-  .refine(isWrittenPlainly, { error: 'must be an ISO date in a year from 0001 to 9999' });
+  .refine(writesAsIsoDate, { error: 'must be an ISO date in a year from 0001 to 9999' });
 
 /** The day an exchange rate is from. */
 export type RateDate = z.infer<typeof rateDateSchema>;
