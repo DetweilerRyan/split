@@ -1,4 +1,4 @@
-import { act, use } from 'react';
+import { use } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -177,17 +177,14 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
   return { screen, button, dialog, navigate, clipboard };
 }
 
-// Advances the fake timers inside React's `act`, so a clear they fire has rendered before the next
-// check: otherwise a check that the message is still shown passes before React renders. Rendering
-// and `userEvent` need no `act`, but advancing timers does. Like `vitest-browser-react`'s own `act`,
-// it marks the page as an `act` environment only while it runs.
+// Advances the fake timers, then waits a frame, which isn't faked, so a clear they fire has
+// rendered before the next check: otherwise a check that the message is still shown passes before
+// React renders it.
 async function advanceTimers(ms: number) {
-  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
-  try {
-    await act(() => vi.advanceTimersByTime(ms));
-  } finally {
-    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
-  }
+  vi.advanceTimersByTime(ms);
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
 }
 
 beforeEach(() => {
