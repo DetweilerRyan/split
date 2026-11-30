@@ -108,6 +108,11 @@ describe('ItemList', () => {
     await expect.element(row('Water')).not.toBeInTheDocument();
   });
 
+  it('shows none of the items under the mine filter for someone no longer in the room', async () => {
+    const { screen } = await renderList({ items: [cake], filter: 'mine', activeId: gone });
+    await expect.element(screen.getByText('No items match this filter.')).toBeVisible();
+  });
+
   it('shows no items under the mine filter before you choose who you are', async () => {
     const { screen } = await renderList({ filter: 'mine', activeId: null });
     await expect.element(screen.getByText('No items match this filter.')).toBeVisible();

@@ -111,10 +111,26 @@ describe('ItemRow', () => {
       await expect.element(screen.getByText('¥600 each')).toBeVisible();
     });
 
-    it('goes by the shares it’s given, not by a claim from someone no longer in the room', async () => {
-      const gone = participantIdSchema.parse('p-gone');
-      const { screen } = await renderRow({ item: { ...tortilla, claims: { [gone]: true } } });
+    it('goes by the shares it’s given, not by the claims on the item', async () => {
+      const { screen } = await renderRow({
+        item: { ...tortilla, claims: { [alex.id]: true, [sam.id]: true } },
+        shares: [],
+      });
       await expect.element(screen.getByText('Unclaimed')).toBeVisible();
+      await expect.element(screen.getByRole('button', { name: 'All', exact: true })).toBeVisible();
+      await expect
+        .element(screen.getByRole('button', { name: 'Alex', exact: true }))
+        .toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('marks the people whose shares it shows as pressed', async () => {
+      const { screen } = await renderRow({ shares: [{ participant: alex, minor: 1200 }] });
+      await expect
+        .element(screen.getByRole('button', { name: 'Alex', exact: true }))
+        .toHaveAttribute('aria-pressed', 'true');
+      await expect
+        .element(screen.getByRole('button', { name: 'Sam', exact: true }))
+        .toHaveAttribute('aria-pressed', 'false');
     });
 
     it('claims it for everyone from All when someone hasn’t claimed it', async () => {
