@@ -19,7 +19,7 @@ Feature: Listing every function's score
     And Dana's tests ran all of "src/rate.ts"
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check fails
-    And Dana sees:
+    And Dana sees exactly:
       """
       CRAP scores:
       - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%, over the limits
@@ -27,7 +27,7 @@ Feature: Listing every function's score
       - src/rate.ts:5 round: CRAP 1, complexity 1, coverage 100%
       
       CRAP findings:
-      - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10).
+      - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
       """
 
   Scenario: With no findings, the list comes before the usual line, and the check passes
@@ -35,7 +35,7 @@ Feature: Listing every function's score
     And Dana's tests ran all of "src/grade.ts"
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check passes
-    And Dana sees:
+    And Dana sees exactly:
       """
       CRAP scores:
       - src/grade.ts:1 grade: CRAP 6, complexity 6, coverage 100%
@@ -49,9 +49,12 @@ Feature: Listing every function's score
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check passes
-    And Dana sees:
+    And Dana sees exactly:
       """
+      CRAP scores:
       - src/grade.ts:2 grade: CRAP 156, complexity 12, coverage 0%, over the limits, allowed by its @crap-allow comment
+      
+      No CRAP findings.
       """
 
   Scenario: A function whose comment's numbers are out of date is listed as over the limits, not allowed
@@ -60,12 +63,13 @@ Feature: Listing every function's score
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check fails
-    And Dana sees:
+    And Dana sees exactly:
       """
       CRAP scores:
       - src/grade.ts:2 grade: CRAP 182, complexity 13, coverage 0%, over the limits
       
       CRAP findings:
+      - src/grade.ts:1 grade: CRAP 182, complexity 13, coverage 0%, but its @crap-allow comment says CRAP 156, complexity 12. Update the comment to `// @crap-allow CRAP 182, complexity 13.`, and check its reason still holds.
       """
 
   Scenario: When no function was scored, the list says so
@@ -73,7 +77,7 @@ Feature: Listing every function's score
     And Dana's tests ran none of "src/keep.ts"
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check passes
-    And Dana sees:
+    And Dana sees exactly:
       """
       CRAP scores: no functions to score.
       
@@ -85,4 +89,8 @@ Feature: Listing every function's score
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
-    And Dana doesn't see "CRAP scores:"
+    And Dana sees exactly:
+      """
+      CRAP findings:
+      - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
+      """
