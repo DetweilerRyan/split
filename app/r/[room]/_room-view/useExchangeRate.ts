@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { ReceiptStore } from '@/sync/useReceiptStore';
 
@@ -16,11 +16,45 @@ export type RateService = {
   readonly refresh: FetchRate;
 };
 
-/** Whether the last refresh the person asked for failed, for the rate the room still has. */
-export type RefreshStatus = 'ok' | 'failed';
+/**
+ * What the last refresh the person asked for shows: nothing, a request still out, or how it ended.
+ * `checkedAt` is when this device got the rate, in milliseconds since the epoch.
+ */
+export type RefreshStatus =
+  | { readonly status: 'idle' }
+  | { readonly status: 'refreshing' }
+  | { readonly status: 'failed' }
+  | { readonly status: 'updated' | 'unchanged'; readonly checkedAt: number };
 
 /** The part of the room a rate belongs to: the two currencies, and the rate between them. */
 type RateState = Pick<RoomSnapshot, 'currency' | 'displayCurrency' | 'rate' | 'rateDate'>;
+
+/** How a refresh ended, with the room's rate it's about, `about`. */
+type RefreshOutcome =
+  | { readonly status: 'failed'; readonly about: RateState }
+  | {
+      readonly status: 'updated' | 'unchanged';
+      readonly about: RateState;
+      readonly checkedAt: number;
+    };
+
+/** What the hook keeps between renders about the last refresh. */
+type RefreshRecord =
+  | { readonly status: 'idle' }
+  | { readonly status: 'refreshing' }
+  | RefreshOutcome;
+
+const idle = { status: 'idle' } as const;
+
+/** The time now. The one place this module reads the clock. */
+function now(): Date {
+  return new Date();
+}
+
+/** Whether showing the receipt, kept in `base`, in `code` needs a rate between them. */
+function converts(base: string, code: string): boolean {
+  return code !== '' && code !== base;
+}
 
 function rateState({ currency, displayCurrency, rate, rateDate }: RateState): RateState {
   return { currency, displayCurrency, rate, rateDate };
@@ -35,9 +69,44 @@ function sameRateState(a: RateState, b: RateState): boolean {
   );
 }
 
-/** Failed while the room still has the rate a refresh failed for, `failedFor`; ok otherwise. */
-function refreshStatus(failedFor: RateState | null, current: RateState): RefreshStatus {
-  return failedFor !== null && sameRateState(failedFor, current) ? 'failed' : 'ok';
+/**
+ * What to show of the last refresh. How it ended shows only while the room still has the rate it
+ * was about, so any change to the rate, by anyone, clears it.
+ */
+function refreshStatus(record: RefreshRecord, current: RateState): RefreshStatus {
+  switch (record.status) {
+    case 'idle':
+    case 'refreshing':
+      return record;
+    case 'failed':
+      return sameRateState(record.about, current) ? { status: 'failed' } : idle;
+    case 'updated':
+    case 'unchanged':
+      return sameRateState(record.about, current)
+        ? { status: record.status, checkedAt: record.checkedAt }
+        : idle;
+    default: {
+      const unhandled: never = record;
+      return unhandled;
+    }
+  }
+}
+
+/**
+ * How a refresh asked for at the room's rate `started` ended, now that the room has `current` and
+ * the provider gave `result`, at `checkedAt`. An answer that arrives after the room's rate changed
+ * is for a rate the room no longer has, so it says nothing.
+ */
+function refreshEnded(
+  started: RateState,
+  current: RateState,
+  result: Awaited<ReturnType<FetchRate>>,
+  checkedAt: number,
+): RefreshRecord {
+  if (!sameRateState(started, current)) return idle;
+  if (result === null) return { status: 'failed', about: started };
+  const about = { ...started, rate: result.rate, rateDate: result.date };
+  return { status: sameRateState(started, about) ? 'unchanged' : 'updated', about, checkedAt };
 }
 
 /**
@@ -50,14 +119,16 @@ export function useExchangeRate(
   rates: RateService,
   showToast: (message: string) => void,
 ) {
-  // The room's rate when the last refresh the person asked for failed, or null. The refresh counts
-  // as failed only while the room still has that rate, so any change to it, by anyone, clears it.
-  const [failedFor, setFailedFor] = useState<RateState | null>(null);
-  const refresh = refreshStatus(failedFor, snapshot);
+  const [record, setRecord] = useState<RefreshRecord>(idle);
+  const refresh = refreshStatus(record, snapshot);
+  // The refresh that's out, or null. Kept in a ref so a second press, even before the next render,
+  // sends no second request; aborted when the editor goes, so a late reply changes nothing.
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
 
   // Shows the receipt in `code`, at the rate `fetchRate` gets from `base`.
   async function showIn(code: string, base: string, fetchRate: FetchRate) {
-    if (code === '' || code === base) {
+    if (!converts(base, code)) {
       store.setExchangeRate('', 0, '');
       return;
     }
@@ -71,22 +142,24 @@ export function useExchangeRate(
     return showIn(code, snapshot.currency, rates.get);
   }
 
-  // Asks the provider again for the rate to the display currency. The rate shown stays until a new
-  // one arrives, and stays if none does. An answer that arrives after the room's rate changed is
-  // ignored: it's for a rate the room no longer has.
+  // Asks the provider again for the rate to the display currency, unless a refresh is already out.
+  // The rate shown stays until a new one arrives, and stays if none does, or if the answer is for a
+  // rate the room no longer has.
   async function refreshRate() {
     const started = rateState(store.getSnapshot());
     const { currency: base, displayCurrency: code } = started;
-    if (code === '' || code === base) return;
+    if (pending.current !== null || !converts(base, code)) return;
+    const request = new AbortController();
+    pending.current = request;
+    setRecord({ status: 'refreshing' });
     const result = await rates.refresh(base, code);
-    if (!sameRateState(started, store.getSnapshot())) return;
-    if (result === null) {
-      setFailedFor(started);
-      return;
+    if (request.signal.aborted) return;
+    pending.current = null;
+    const ended = refreshEnded(started, store.getSnapshot(), result, now().getTime());
+    if (ended.status === 'updated') {
+      store.setExchangeRate(code, ended.about.rate, ended.about.rateDate);
     }
-    // A new rate clears the failure, but one equal to the rate the room has wouldn't on its own.
-    setFailedFor(null);
-    store.setExchangeRate(code, result.rate, result.date);
+    setRecord(ended);
   }
 
   // A new receipt currency needs a new rate to the display currency.
@@ -97,7 +170,7 @@ export function useExchangeRate(
 
   // A rate typed by hand is dated today.
   function setRate(rate: number) {
-    store.setExchangeRate(snapshot.displayCurrency, rate, new Date().toISOString().slice(0, 10));
+    store.setExchangeRate(snapshot.displayCurrency, rate, now().toISOString().slice(0, 10));
   }
 
   return { refresh, changeDisplayCurrency, refreshRate, changeCurrency, setRate } as const;
