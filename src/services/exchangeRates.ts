@@ -88,6 +88,9 @@ const browserSources: RateSources = {
   fetch: (url) => fetch(url),
 };
 
+/** When a rate is asked for: `now` in epoch ms, which defaults to the current time. */
+type RateOptions = { readonly now?: number };
+
 /**
  * Gets a base->quote rate. Fresh cached values are used first; on network failure a stale
  * cached value is returned. Resolves to null when no rate is available (e.g. offline).
@@ -95,20 +98,50 @@ const browserSources: RateSources = {
 export async function getExchangeRate(
   baseCode: string,
   quoteCode: string,
-  { force = false, now = Date.now() }: { readonly force?: boolean; readonly now?: number } = {},
+  { now = Date.now() }: RateOptions = {},
   sources: RateSources = browserSources,
 ): Promise<ExchangeRate | null> {
   const base = normalizeCurrency(baseCode);
   const quote = normalizeCurrency(quoteCode);
-  if (base === quote) return { base, quote, rate: 1, date: '', fetchedAt: now };
+  if (base === quote) return sameCurrency(base, now);
+  const cached = await sources.cache.read(`${base}:${quote}`);
+  if (isFresh(cached, now)) return cached;
+  return fetchOrCached(base, quote, cached, now, sources);
+}
 
-  const key = `${base}:${quote}`;
-  const cached = await sources.cache.read(key);
-  if (!force && isFresh(cached, now)) return cached;
+/**
+ * Gets a base->quote rate from the provider, even when a fresh one is cached. On network failure
+ * the cached value is returned. Resolves to null when no rate is available (e.g. offline).
+ */
+export async function refreshExchangeRate(
+  baseCode: string,
+  quoteCode: string,
+  { now = Date.now() }: RateOptions = {},
+  sources: RateSources = browserSources,
+): Promise<ExchangeRate | null> {
+  const base = normalizeCurrency(baseCode);
+  const quote = normalizeCurrency(quoteCode);
+  if (base === quote) return sameCurrency(base, now);
+  const cached = await sources.cache.read(`${base}:${quote}`);
+  return fetchOrCached(base, quote, cached, now, sources);
+}
 
+/** The rate from a currency to itself, which needs no provider. */
+function sameCurrency(code: string, now: number): ExchangeRate {
+  return { base: code, quote: code, rate: 1, date: '', fetchedAt: now };
+}
+
+/** The provider's rate, which is cached; or `cached` when the provider gives none. */
+async function fetchOrCached(
+  base: string,
+  quote: string,
+  cached: ExchangeRate | null,
+  now: number,
+  sources: RateSources,
+): Promise<ExchangeRate | null> {
   try {
     const fresh = await requestRate(sources.fetch, base, quote, now);
-    await sources.cache.write(key, fresh);
+    await sources.cache.write(`${base}:${quote}`, fresh);
     return fresh;
   } catch {
     return cached;

@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type ExchangeRate, type RateSources, RATE_TTL_MS, getExchangeRate } from './exchangeRates';
+import {
+  type ExchangeRate,
+  type RateSources,
+  RATE_TTL_MS,
+  getExchangeRate,
+  refreshExchangeRate,
+} from './exchangeRates';
 
 const NOW = Date.UTC(2026, 10, 25, 12);
 
@@ -105,13 +111,6 @@ describe('getExchangeRate', () => {
       await getExchangeRate('EUR', 'USD', { now: NOW }, fakes);
       expect(fakes.fetch).not.toHaveBeenCalled();
     });
-
-    it('asks the network anyway when forced to', async () => {
-      const fakes = sources(online, { 'EUR:USD': cachedRate });
-      await expect(
-        getExchangeRate('EUR', 'USD', { force: true, now: NOW }, fakes),
-      ).resolves.toEqual(fetchedRate);
-    });
   });
 
   describe('fetching a rate', () => {
@@ -208,5 +207,46 @@ describe('getExchangeRate', () => {
       await expect(getExchangeRate('EUR', 'USD', { now: NOW }, fakes)).resolves.toBe(null);
       expect(fakes.cache.write).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('refreshExchangeRate', () => {
+  it('asks the network, and caches its rate, even with a fresh rate in the cache', async () => {
+    const fakes = sources(online, { 'EUR:USD': cachedRate });
+    await expect(refreshExchangeRate('eur', 'usd', { now: NOW }, fakes)).resolves.toEqual(
+      fetchedRate,
+    );
+    expect(fakes.cache.write).toHaveBeenCalledExactlyOnceWith('EUR:USD', fetchedRate);
+  });
+
+  it('is 1 between a currency and itself, asking neither the cache nor the network', async () => {
+    const fakes = sources(online);
+    await expect(refreshExchangeRate('JPY', 'jpy', { now: NOW }, fakes)).resolves.toEqual({
+      base: 'JPY',
+      quote: 'JPY',
+      rate: 1,
+      date: '',
+      fetchedAt: NOW,
+    });
+    expect(fakes.cache.read).not.toHaveBeenCalled();
+    expect(fakes.fetch).not.toHaveBeenCalled();
+  });
+
+  it('falls back on the cached rate when offline', async () => {
+    const fakes = sources(offline, { 'EUR:USD': cachedRate });
+    await expect(refreshExchangeRate('EUR', 'USD', { now: NOW }, fakes)).resolves.toEqual(
+      cachedRate,
+    );
+  });
+
+  it('uses the current time when given none', async () => {
+    vi.useFakeTimers({ now: NOW });
+    try {
+      await expect(refreshExchangeRate('EUR', 'USD', {}, sources(online))).resolves.toEqual(
+        fetchedRate,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

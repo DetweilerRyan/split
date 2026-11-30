@@ -2,19 +2,24 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { ReceiptStore, useReceiptStore } from '@/sync/useReceiptStore';
-import { type FetchRate, useExchangeRate } from './useExchangeRate';
+import { type FetchRate, type RateService, useExchangeRate } from './useExchangeRate';
 
 function fetchesRate(rate: number, date: string) {
   return vi.fn<FetchRate>(() => Promise.resolve({ rate, date }));
 }
 
-async function setup(fetchRate: FetchRate) {
+/** Rates that `get` gives; `refresh` gives none. */
+function getsOnly(get: FetchRate): RateService {
+  return { get, refresh: vi.fn<FetchRate>() };
+}
+
+async function setup(rates: RateService) {
   const store = new ReceiptStore(new Y.Doc());
   store.setMeta('currency', 'EUR');
   const showToast = vi.fn();
   const hook = await renderHook(() => {
     const snapshot = useReceiptStore(store);
-    return useExchangeRate(store, snapshot, fetchRate, showToast);
+    return useExchangeRate(store, snapshot, rates, showToast);
   });
   function current() {
     return hook.result.current;
@@ -28,10 +33,12 @@ async function setup(fetchRate: FetchRate) {
 
 describe('useExchangeRate', () => {
   it('shows the receipt in the currency chosen, at the rate fetched from the receipt currency', async () => {
-    const fetchRate = fetchesRate(1.08, '2026-11-20');
-    const hook = await setup(fetchRate);
+    const get = fetchesRate(1.08, '2026-11-20');
+    const refresh = fetchesRate(1.09, '2026-11-21');
+    const hook = await setup({ get, refresh });
     await hook.act(() => hook.current().changeDisplayCurrency('USD'));
-    expect(fetchRate).toHaveBeenCalledExactlyOnceWith('EUR', 'USD', { force: false });
+    expect(get).toHaveBeenCalledExactlyOnceWith('EUR', 'USD');
+    expect(refresh).not.toHaveBeenCalled();
     await expect.poll(hook.rate).toEqual({
       currency: 'EUR',
       displayCurrency: 'USD',
@@ -40,16 +47,25 @@ describe('useExchangeRate', () => {
     });
   });
 
-  it('fetches the rate afresh when asked to', async () => {
-    const fetchRate = fetchesRate(1.08, '2026-11-20');
-    const hook = await setup(fetchRate);
-    await hook.act(() => hook.current().changeDisplayCurrency('USD', true));
-    expect(fetchRate).toHaveBeenCalledExactlyOnceWith('EUR', 'USD', { force: true });
+  it('refreshes the rate to the display currency, from the receipt currency, when asked to', async () => {
+    const get = fetchesRate(1.08, '2026-11-20');
+    const refresh = fetchesRate(1.09, '2026-11-21');
+    const hook = await setup({ get, refresh });
+    await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
+    await hook.act(() => hook.current().refreshRate());
+    expect(refresh).toHaveBeenCalledExactlyOnceWith('EUR', 'USD');
+    expect(get).not.toHaveBeenCalled();
+    await expect.poll(hook.rate).toEqual({
+      currency: 'EUR',
+      displayCurrency: 'USD',
+      rate: 1.09,
+      rateDate: '2026-11-21',
+    });
   });
 
   it('shows the receipt currency only, with no rate, when no rate can be fetched', async () => {
     const fetchRate = vi.fn<FetchRate>(() => Promise.resolve(null));
-    const hook = await setup(fetchRate);
+    const hook = await setup(getsOnly(fetchRate));
     await hook.act(() => hook.current().changeDisplayCurrency('USD'));
     await expect
       .poll(() => hook.showToast.mock.calls)
@@ -64,7 +80,7 @@ describe('useExchangeRate', () => {
 
   it('stops converting, without fetching, when the display currency is cleared or is the receipt currency', async () => {
     const fetchRate = fetchesRate(1.08, '2026-11-20');
-    const hook = await setup(fetchRate);
+    const hook = await setup(getsOnly(fetchRate));
     await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
     await hook.act(() => hook.current().changeDisplayCurrency('EUR'));
     expect(hook.rate()).toEqual({ currency: 'EUR', displayCurrency: '', rate: 0, rateDate: '' });
@@ -76,10 +92,10 @@ describe('useExchangeRate', () => {
 
   it('fetches the rate from the new receipt currency when the receipt currency changes', async () => {
     const fetchRate = fetchesRate(1.27, '2026-11-21');
-    const hook = await setup(fetchRate);
+    const hook = await setup(getsOnly(fetchRate));
     await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
     await hook.act(() => hook.current().changeCurrency('GBP'));
-    expect(fetchRate).toHaveBeenCalledExactlyOnceWith('GBP', 'USD', { force: false });
+    expect(fetchRate).toHaveBeenCalledExactlyOnceWith('GBP', 'USD');
     await expect.poll(hook.rate).toEqual({
       currency: 'GBP',
       displayCurrency: 'USD',
@@ -90,7 +106,7 @@ describe('useExchangeRate', () => {
 
   it('fetches no rate when the receipt currency changes while it is shown in its own currency', async () => {
     const fetchRate = fetchesRate(1.27, '2026-11-21');
-    const hook = await setup(fetchRate);
+    const hook = await setup(getsOnly(fetchRate));
     await hook.act(() => hook.current().changeCurrency('GBP'));
     expect(hook.rate()).toEqual({ currency: 'GBP', displayCurrency: '', rate: 0, rateDate: '' });
     expect(fetchRate).not.toHaveBeenCalled();
@@ -99,7 +115,7 @@ describe('useExchangeRate', () => {
   it('uses the rate typed in, dated today', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-24T12:00:00Z'));
-    const hook = await setup(fetchesRate(1.08, '2026-11-20'));
+    const hook = await setup(getsOnly(fetchesRate(1.08, '2026-11-20')));
     await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
     await hook.act(() => hook.current().setRate(1.1));
     vi.useRealTimers();

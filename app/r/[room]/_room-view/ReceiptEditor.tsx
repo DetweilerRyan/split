@@ -1,5 +1,5 @@
 import { EditReceiptDrawer } from './EditReceiptDrawer';
-import { type FetchRate, useExchangeRate } from './useExchangeRate';
+import { type RateService, useExchangeRate } from './useExchangeRate';
 import { type ReceiptStore, useReceiptStore } from '@/sync/useReceiptStore';
 
 type ReceiptEditorProps = {
@@ -9,22 +9,23 @@ type ReceiptEditorProps = {
     'subscribe' | 'getSnapshot' | 'setMeta' | 'setExchangeRate' | 'addItem'
   >;
   /** Gets the rate to the currency the receipt is shown in. */
-  readonly fetchRate: FetchRate;
+  readonly rates: RateService;
   /** Tells the person something, such as that a rate is unavailable offline. */
   readonly notify: (message: string) => void;
 };
 
 /** Editing the receipt: its details, currencies, exchange rate and new items. */
-export function ReceiptEditor({ store, fetchRate, notify }: ReceiptEditorProps) {
+export function ReceiptEditor({ store, rates, notify }: ReceiptEditorProps) {
   const snapshot = useReceiptStore(store);
-  const rates = useExchangeRate(store, snapshot, fetchRate, notify);
+  const exchange = useExchangeRate(store, snapshot, rates, notify);
   return (
     <EditReceiptDrawer
       snapshot={snapshot}
       onMeta={(key, value) => store.setMeta(key, value)}
-      onCurrency={rates.changeCurrency}
-      onDisplayCurrency={(code, force) => void rates.changeDisplayCurrency(code, force)}
-      onRate={rates.setRate}
+      onCurrency={exchange.changeCurrency}
+      onDisplayCurrency={(code) => void exchange.changeDisplayCurrency(code)}
+      onRefreshRate={() => void exchange.refreshRate()}
+      onRate={exchange.setRate}
       onAddItem={(name, en, eur) => store.addItem(name, en, eur)}
     />
   );
