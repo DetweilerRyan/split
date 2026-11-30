@@ -39,18 +39,19 @@ A test that fakes a child component, store or service also follows [Collaboratio
 
 ## Which project a test belongs in
 
-The app's tests use [Vitest](https://vitest.dev/), with three [projects](https://vitest.dev/guide/projects) in [`vitest.config.ts`](../../../vitest.config.ts). A test's file name decides its project. `npm test` runs all three. Only `unit` and `browser` count towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).
+The app's tests use [Vitest](https://vitest.dev/), with four [projects](https://vitest.dev/guide/projects) in [`vitest.config.ts`](../../../vitest.config.ts). A test's file name decides its project, except for `polyfill`, which reruns tests from `unit`. `npm test` runs all four. Only `unit` and `browser` count towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).
 
 Two kinds of test sit outside these projects:
 
 - a journey through the whole running app is an [end-to-end test](end-to-end-testing.md);
 - a test of the repository's own dev tools is a [tooling test](tooling-testing.md).
 
-| Project   | File name                                               | Runs in                               | Put here                                                                                                                                      |
-| :-------- | :------------------------------------------------------ | :------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browser` | `<module>.browser.test.ts`, `<module>.browser.test.tsx` | headless Chromium, through Playwright | every test of a React component or hook; its own rules are in [component and hook testing](component-and-hook-testing.md)                     |
-| `real`    | `<module>.real.test.ts`                                 | Node                                  | a test that runs real programs or touches the file system; its own rules are in [real testing](real-testing.md)                               |
-| `unit`    | `<module>.test.ts`, `<module>.test.tsx`                 | jsdom                                 | everything else: logic with no React, such as math, seed codecs, stores and server code; its own rules are in [unit testing](unit-testing.md) |
+| Project    | File name                                               | Runs in                                   | Put here                                                                                                                                      |
+| :--------- | :------------------------------------------------------ | :---------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browser`  | `<module>.browser.test.ts`, `<module>.browser.test.tsx` | headless Chromium, through Playwright     | every test of a React component or hook; its own rules are in [component and hook testing](component-and-hook-testing.md)                     |
+| `real`     | `<module>.real.test.ts`                                 | Node                                      | a test that runs real programs or touches the file system; its own rules are in [real testing](real-testing.md)                               |
+| `unit`     | `<module>.test.ts`, `<module>.test.tsx`                 | jsdom                                     | everything else: logic with no React, such as math, seed codecs, stores and server code; its own rules are in [unit testing](unit-testing.md) |
+| `polyfill` | `src/domain/**/<module>.test.ts`, also run by `unit`    | Node, with temporal-polyfill's `Temporal` | nothing of its own: it reruns the domain's unit tests on the polyfill that iPhones load                                                       |
 
 - **Name a [property test](property-testing.md) `<module>.property.test.ts`.** It runs in the project its module's other tests run in: `unit` for the app, `tooling-unit` for tooling.
 - **Make each test file a sidecar.** Put it beside the one module it covers, and name it after that module, with the suffix the table gives:
