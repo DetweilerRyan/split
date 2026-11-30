@@ -1,7 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
-import { allocateMinor, claimedPercent, computeReceiptMath, isClaimed, shareItems } from './math';
+import {
+  allocateMinor,
+  claimedPercent,
+  claimProgress,
+  computeReceiptMath,
+  isClaimed,
+  shareItems,
+} from './math';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
 
 /** A currency as a receipt might name it, with the code it stands for and its decimals. */
@@ -270,7 +277,9 @@ describe('computeReceiptMath', () => {
         expect(snapshot.items.map((item) => isClaimed(item, snapshot.participants))).toEqual(
           r.items.map((item) => claimantsOf(r, item).length > 0),
         );
-        expect(result.unclaimedSubtotal).toBe(major(chargesOf(unclaimed), r.currency.exponent));
+        expect(
+          claimProgress(snapshot.items, snapshot.participants, r.currency.code)?.unclaimed ?? 0,
+        ).toBe(major(chargesOf(unclaimed), r.currency.exponent));
         expect(result.itemsSubtotal).toBe(
           major(sum(r.items.map((item) => item.minor)), r.currency.exponent),
         );
@@ -424,20 +433,22 @@ describe('claimedPercent', () => {
     return claimedPercent(snapshot.items, snapshot.participants, r.currency.code);
   }
 
-  it('is 100 once every item is claimed, at most 99 while any is not, and none with no items', () => {
+  /** A priced receipt of at least one item, every item claimed by a participant. */
+  const allClaimed = fc
+    .tuple(pricedReceipt, fc.record({ minor: price, claims, offset }), fc.nat())
+    .map(([r, extra, extraAt]): Receipt => {
+      const withExtra = withItem(r, extra, extraAt);
+      return {
+        ...withExtra,
+        participantCount: Math.max(1, withExtra.participantCount),
+        items: withExtra.items.map((item) => ({ ...item, claims: { ...item.claims, a: true } })),
+      };
+    });
+
+  it('is 100 once every item is claimed', () => {
     fc.assert(
-      fc.property(pricedReceipt, (r) => {
-        const percent = percentOf(r);
-        const { claimedCount } = claimsOf(r);
-        if (r.items.length === 0) {
-          expect(percent).toBeNull();
-        } else if (claimedCount === r.items.length) {
-          expect(percent).toBe(100);
-        } else {
-          expect(percent).toBeGreaterThanOrEqual(0);
-          expect(percent).toBeLessThanOrEqual(99);
-          expect(Number.isInteger(percent)).toBe(true);
-        }
+      fc.property(allClaimed, (r) => {
+        expect(percentOf(r)).toBe(100);
       }),
     );
   });

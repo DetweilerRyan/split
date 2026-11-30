@@ -1,6 +1,13 @@
 import { assert, describe, expect, it } from 'vitest';
 import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
-import { claimedPercent, computeReceiptMath, isClaimed, shareItems, splitItemMinor } from './math';
+import {
+  claimedPercent,
+  claimProgress,
+  computeReceiptMath,
+  isClaimed,
+  shareItems,
+  splitItemMinor,
+} from './math';
 
 const ryan = participantIdSchema.parse('p-ryan');
 const jameson = participantIdSchema.parse('p-jameson');
@@ -370,41 +377,46 @@ describe('isClaimed', () => {
   });
 });
 
-describe('unclaimedSubtotal', () => {
+describe('claimProgress', () => {
+  function unclaimedOf(snap: RoomSnapshot) {
+    return claimProgress(snap.items, snap.participants, snap.currency)?.unclaimed;
+  }
+
   it('adds up the items no participant claims, leaving out a claim by someone who left', () => {
     const snap = makeSnapshot('USD', [10, 4, 2.5], [['a'], [], []]);
     const gone = participantIdSchema.parse('p-gone');
     const [first, second, third] = snap.items;
     assert(first !== undefined && second !== undefined && third !== undefined, 'three items');
-    const result = computeReceiptMath({
-      ...snap,
-      items: [first, second, { ...third, claims: { [gone]: true } }],
-    });
-    expect(result.unclaimedSubtotal).toBe(6.5);
+    expect(
+      unclaimedOf({ ...snap, items: [first, second, { ...third, claims: { [gone]: true } }] }),
+    ).toBe(6.5);
   });
 
   it("doesn't take an unclaimed discount off the unclaimed charges", () => {
     // Pizza €20 claimed, Drinks €10 unclaimed, Coupon −€20 unclaimed.
     const snap = makeSnapshot('EUR', [20, 10, -20], [['a'], [], []]);
-    expect(computeReceiptMath(snap).unclaimedSubtotal).toBe(10);
+    expect(unclaimedOf(snap)).toBe(10);
   });
 
   it('is nothing while only a discount is unclaimed', () => {
     const snap = makeSnapshot('EUR', [10, -3], [['a'], []]);
-    expect(computeReceiptMath(snap).unclaimedSubtotal).toBe(0);
+    expect(unclaimedOf(snap)).toBe(0);
+  });
+
+  it('is none with no items', () => {
+    expect(claimProgress([], [], 'EUR')).toBeNull();
   });
 
   it('is nothing when every item is claimed', () => {
     const snap = makeSnapshot('USD', [10, 4], [['a'], ['b', 'c']]);
-    expect(computeReceiptMath(snap).unclaimedSubtotal).toBe(0);
+    expect(unclaimedOf(snap)).toBe(0);
   });
 
   it('rounds each item to whole yen before adding, as the items subtotal does', () => {
     // Two items at ¥1.5 each round to ¥2, so they come to ¥4, not ¥3.
     const snap = makeSnapshot('JPY', [1.5, 1.5], [[], []]);
-    const result = computeReceiptMath(snap);
-    expect(result.itemsSubtotal).toBe(4);
-    expect(result.unclaimedSubtotal).toBe(4);
+    expect(computeReceiptMath(snap).itemsSubtotal).toBe(4);
+    expect(unclaimedOf(snap)).toBe(4);
   });
 });
 

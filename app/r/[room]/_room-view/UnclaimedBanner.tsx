@@ -1,14 +1,12 @@
 import { useId } from 'react';
 import type { Participant, ReceiptItem } from '@/domain/receipt/roomSnapshot';
 import { formatMoney } from '@/domain/money/currency';
-import { claimedPercent } from '@/domain/receipt/math';
+import { claimProgress } from '@/domain/receipt/math';
 
 type UnclaimedBannerProps = {
   readonly items: readonly ReceiptItem[];
   /** The room's participants, whose claims are the ones that count. */
   readonly participants: readonly Participant[];
-  /** The part of the items' total no participant has claimed, in major units of the currency. */
-  readonly unclaimed: number;
   readonly currency: string;
   readonly filter: 'all' | 'unclaimed' | 'mine';
   readonly onFilter: (filter: 'all' | 'unclaimed' | 'mine') => void;
@@ -17,12 +15,11 @@ type UnclaimedBannerProps = {
 export function UnclaimedBanner({
   items,
   participants,
-  unclaimed,
   currency,
   filter,
   onFilter,
 }: UnclaimedBannerProps) {
-  const percent = claimedPercent(items, participants, currency);
+  const progress = claimProgress(items, participants, currency);
   const statusId = useId();
   function formatAmount(amount: number) {
     return formatMoney(amount, currency);
@@ -36,22 +33,23 @@ export function UnclaimedBanner({
             The fill slides to a new value where the browser transitions it (Chrome, Safari), and
             jumps in Firefox, which sizes the fill in layout. Each prefixed pseudo-element is its
             own rule, since a browser drops a rule holding a selector it doesn't know. */}
-        {percent !== null && (
+        {progress !== null && (
           <>
             <progress
               aria-label="Claimed"
               aria-describedby={statusId}
               max={100}
-              value={percent}
+              value={progress.percent}
               className="h-2 flex-1 appearance-none overflow-hidden rounded-full border-0 bg-slate-200 [&::-moz-progress-bar]:bg-emerald-500 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-emerald-500 [&::-webkit-progress-value]:transition-all"
             />
-            {/* ml-auto holds the chip at the end of its row, whatever width the bar takes. */}
             <span
               id={statusId}
-              className="ml-auto rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900"
+              className="rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900"
             >
-              {/* claimedPercent reaches 100 only once every item is claimed. */}
-              {percent === 100 ? 'All claimed' : `${formatAmount(unclaimed)} unclaimed`}
+              {/* The percent reaches 100 only once every item is claimed. */}
+              {progress.percent === 100
+                ? 'All claimed'
+                : `${formatAmount(progress.unclaimed)} unclaimed`}
             </span>
           </>
         )}
