@@ -33,17 +33,15 @@ export function UnclaimedBanner({
   return (
     <section className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-56 flex-1 items-center gap-3">
-        <div
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A <progress> can't animate its fill, as this bar's transition-all does.
-          role="progressbar"
+        {/* The fill slides to a new value where the browser transitions it (Chrome, Safari), and
+            jumps in Firefox, which sizes the fill in layout. Each prefixed pseudo-element is its
+            own rule, since a browser drops a rule holding a selector it doesn't know. */}
+        <progress
           aria-label="Claimed"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200"
-        >
-          <div className="h-full bg-emerald-500 transition-all" style={{ width: `${percent}%` }} />
-        </div>
+          max={100}
+          value={percent}
+          className="h-2 flex-1 appearance-none overflow-hidden rounded-full border-0 bg-slate-200 [&::-moz-progress-bar]:bg-emerald-500 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-emerald-500 [&::-webkit-progress-value]:transition-all"
+        />
         <span className="rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900">
           {anyUnclaimed ? `${formatAmount(unclaimed)} unclaimed` : 'All claimed'}
         </span>
