@@ -50,7 +50,6 @@ export function RoomItems({ store, you, mode }: RoomItemsProps) {
       <UnclaimedBanner
         items={snapshot.items}
         participants={snapshot.participants}
-        total={math.itemsSubtotal}
         unclaimed={math.unclaimedSubtotal}
         currency={math.currency}
         filter={filter}

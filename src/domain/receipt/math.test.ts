@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from 'vitest';
 import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
-import { computeReceiptMath, isClaimed, shareItems, splitItemMinor } from './math';
+import { claimedPercent, computeReceiptMath, isClaimed, shareItems, splitItemMinor } from './math';
 
 const ryan = participantIdSchema.parse('p-ryan');
 const jameson = participantIdSchema.parse('p-jameson');
@@ -394,5 +394,50 @@ describe('unclaimedSubtotal', () => {
     const result = computeReceiptMath(snap);
     expect(result.itemsSubtotal).toBe(4);
     expect(result.unclaimedSubtotal).toBe(4);
+  });
+});
+
+describe('claimedPercent', () => {
+  function percentOf(
+    amounts: readonly number[],
+    claimants: readonly (readonly ('a' | 'b' | 'c')[])[],
+    currency = 'EUR',
+  ) {
+    const snap = makeSnapshot(currency, amounts, claimants);
+    return claimedPercent(snap.items, snap.participants, currency);
+  }
+
+  it('is the claimed share of the total, rounded down', () => {
+    expect(percentOf([12, 4], [['a'], []])).toBe(75);
+    expect(percentOf([2, 1], [['a'], []])).toBe(66);
+  });
+
+  it('stays at 99 while a few cents of the total are unclaimed', () => {
+    expect(percentOf([9.96, 0.04], [['a'], []])).toBe(99);
+  });
+
+  it('stays at 99 while a free item is unclaimed, though all the money is claimed', () => {
+    expect(percentOf([10, 0], [['a'], []])).toBe(99);
+  });
+
+  it('is 100 once every item is claimed', () => {
+    expect(percentOf([10, 4], [['a'], ['b', 'c']])).toBe(100);
+  });
+
+  it('is 0 while a discount someone claimed is all that is claimed', () => {
+    expect(percentOf([10, -3], [[], ['a']])).toBe(0);
+  });
+
+  it('measures the share of items claimed when every item is free', () => {
+    expect(percentOf([0, 0, 0], [['a'], [], []])).toBe(33);
+  });
+
+  it('measures the share of items claimed when a discount takes the total below zero', () => {
+    expect(percentOf([5, 2, -10], [['a'], [], []])).toBe(33);
+    expect(percentOf([5, -10], [['a'], ['b']])).toBe(100);
+  });
+
+  it('is null when there are no items', () => {
+    expect(percentOf([], [])).toBeNull();
   });
 });
