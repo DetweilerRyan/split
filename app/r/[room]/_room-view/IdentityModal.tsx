@@ -4,7 +4,6 @@ import { ModalDialog } from './ModalDialog';
 import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 
 type IdentityModalProps = {
-  readonly open: boolean;
   readonly participants: readonly Participant[];
   readonly activeId: ParticipantId | null;
   readonly onClose: () => void;
@@ -14,7 +13,6 @@ type IdentityModalProps = {
 };
 
 export function IdentityModal({
-  open,
   participants,
   activeId,
   onClose,
@@ -23,7 +21,6 @@ export function IdentityModal({
   onRemove,
 }: IdentityModalProps) {
   const [name, setName] = useState('');
-  if (!open) return null;
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();

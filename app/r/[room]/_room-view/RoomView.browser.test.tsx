@@ -14,7 +14,8 @@ import { type RoomSlots, RoomView } from './RoomView';
 // Each fake shows what RoomView gives it, and offers a button for each callback it's handed, so
 // these tests check only how RoomView wires its slots and hooks together. Each slot's component
 // and each hook has tests of its own, so what a hook does with a call is checked here only far
-// enough to tell which handler the call reached.
+// enough to tell which handler the call reached. The identity and seed fakes keep a field's text
+// as their state, as the real dialogs do, so a test can see whether it survives closing.
 type PropsOf<Slot extends keyof RoomSlots> = RoomSlots[Slot] extends (props: infer Props) => unknown
   ? Readonly<Props>
   : never;
@@ -81,11 +82,11 @@ function FakeSeedCard(props: PropsOf<'seedCard'>) {
 }
 
 function FakeIdentityModal(props: PropsOf<'identityModal'>) {
-  if (!props.open) return null;
   return (
     <dialog open aria-label="Identity">
       <FakeToast />
       <p>Picking among {props.participants.length} people</p>
+      <input aria-label="Name" />
       <button onClick={() => props.onSelect(participantIdSchema.parse('p-sam'))}>Pick Sam</button>
       <button onClick={() => props.onAdd('Jamie')}>Join as Jamie</button>
       <button onClick={() => props.onRemove(participantIdSchema.parse('p-sam'))}>Remove Sam</button>
@@ -95,7 +96,6 @@ function FakeIdentityModal(props: PropsOf<'identityModal'>) {
 }
 
 function FakeRestaurantModal(props: PropsOf<'restaurantModal'>) {
-  if (!props.open) return null;
   return (
     <dialog open aria-label="Details">
       <FakeToast />
@@ -106,7 +106,6 @@ function FakeRestaurantModal(props: PropsOf<'restaurantModal'>) {
 }
 
 function FakeShareModal(props: PropsOf<'shareModal'>) {
-  if (!props.open) return null;
   return (
     <dialog open aria-label="Share">
       <FakeToast />
@@ -118,10 +117,10 @@ function FakeShareModal(props: PropsOf<'shareModal'>) {
 }
 
 function FakeSeedModal(props: PropsOf<'seedModal'>) {
-  if (!props.open) return null;
   return (
     <dialog open aria-label="Seed">
       <FakeToast />
+      <textarea aria-label="Seed text" />
       <button onClick={() => props.onImport(plitvice, true)}>Import Plitvice</button>
       <button onClick={() => props.onPreset(plitvice)}>Load Plitvice</button>
       <button onClick={props.onBlankRoom}>Blank room</button>
@@ -232,6 +231,15 @@ describe('RoomView', () => {
     await expect.element(dialog('Identity')).not.toBeInTheDocument();
   });
 
+  it('opens the identity picker afresh, without the name typed before it closed', async () => {
+    const { button, dialog } = await renderRoom();
+    await button('Who am I');
+    await userEvent.fill(dialog('Identity').getByRole('textbox', { name: 'Name' }), 'Jamie');
+    await button('Close identity');
+    await button('Who am I');
+    await expect.element(dialog('Identity').getByRole('textbox', { name: 'Name' })).toHaveValue('');
+  });
+
   it("opens the restaurant's details from the app bar, and closes them", async () => {
     const { button, dialog } = await renderRoom();
     await button('Details');
@@ -307,6 +315,17 @@ describe('RoomView', () => {
     expect(parseRoomPath(navigate.mock.calls[0]?.[0] ?? '')).not.toBeNull();
     await button('Close seed');
     await expect.element(dialog('Seed')).not.toBeInTheDocument();
+  });
+
+  it('opens the seed dialog afresh, without the text pasted before it closed', async () => {
+    const { button, dialog } = await renderRoom();
+    await button('Seed / presets');
+    await userEvent.fill(dialog('Seed').getByRole('textbox', { name: 'Seed text' }), 'not a seed');
+    await button('Close seed');
+    await button('Seed / presets');
+    await expect
+      .element(dialog('Seed').getByRole('textbox', { name: 'Seed text' }))
+      .toHaveValue('');
   });
 
   it('leaves its toast to an open dialog, which shows it', async () => {

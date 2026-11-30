@@ -9,7 +9,10 @@ import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/
 import type { RoomId } from '@/domain/room/roomId';
 import { useReceiptStore } from '@/sync/useReceiptStore';
 
-/** What a dialog's slot is given; its dialog also shows the toast, which the page hides meanwhile. */
+/**
+ * What a dialog's slot is given. The room renders it only while it's open, so its state resets when
+ * it closes. Its dialog also shows the toast, which the page hides meanwhile.
+ */
 type DialogProps = { readonly onClose: () => void };
 
 /**
@@ -59,7 +62,6 @@ export type RoomSlots = {
   }) => ReactNode;
   readonly identityModal: (
     props: DialogProps & {
-      readonly open: boolean;
       readonly participants: readonly Participant[];
       readonly activeId: ParticipantId | null;
       readonly onSelect: (id: ParticipantId) => void;
@@ -69,7 +71,6 @@ export type RoomSlots = {
   ) => ReactNode;
   readonly restaurantModal: (
     props: DialogProps & {
-      readonly open: boolean;
       readonly title: string;
       readonly purchasedAt: string;
       readonly mealType: string;
@@ -80,14 +81,12 @@ export type RoomSlots = {
   ) => ReactNode;
   readonly shareModal: (
     props: DialogProps & {
-      readonly open: boolean;
       readonly url: string;
       readonly onCopy: () => void;
     },
   ) => ReactNode;
   readonly seedModal: (
     props: DialogProps & {
-      readonly open: boolean;
       readonly onImport: (seed: ReceiptSeed, forceReset: boolean) => void;
       readonly onPreset: (seed: ReceiptSeed) => void;
       readonly onBlankRoom: () => void;
@@ -186,38 +185,38 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
         </aside>
       </main>
       <ToastContext value={toast.message}>
-        {slots.identityModal({
-          open: identity.pickerOpen,
-          participants: snapshot.participants,
-          activeId: identity.activeId,
-          onClose: identity.closePicker,
-          onSelect: identity.choose,
-          onAdd: identity.add,
-          onRemove: identity.remove,
-        })}
-        {slots.restaurantModal({
-          open: detailsOpen,
-          title: snapshot.title,
-          purchasedAt: snapshot.purchasedAt,
-          mealType: snapshot.mealType,
-          address: snapshot.address,
-          phone: snapshot.phone,
-          website: snapshot.website,
-          onClose: () => setDetailsOpen(false),
-        })}
-        {slots.shareModal({
-          open: sharing.open,
-          url: sharing.url,
-          onClose: sharing.closeDialog,
-          onCopy: sharing.copyLink,
-        })}
-        {slots.seedModal({
-          open: seed.open,
-          onClose: seed.closeDialog,
-          onImport: seed.importSeed,
-          onPreset: seed.loadPreset,
-          onBlankRoom: seed.newBlankRoom,
-        })}
+        {identity.pickerOpen &&
+          slots.identityModal({
+            participants: snapshot.participants,
+            activeId: identity.activeId,
+            onClose: identity.closePicker,
+            onSelect: identity.choose,
+            onAdd: identity.add,
+            onRemove: identity.remove,
+          })}
+        {detailsOpen &&
+          slots.restaurantModal({
+            title: snapshot.title,
+            purchasedAt: snapshot.purchasedAt,
+            mealType: snapshot.mealType,
+            address: snapshot.address,
+            phone: snapshot.phone,
+            website: snapshot.website,
+            onClose: () => setDetailsOpen(false),
+          })}
+        {sharing.open &&
+          slots.shareModal({
+            url: sharing.url,
+            onClose: sharing.closeDialog,
+            onCopy: sharing.copyLink,
+          })}
+        {seed.open &&
+          slots.seedModal({
+            onClose: seed.closeDialog,
+            onImport: seed.importSeed,
+            onPreset: seed.loadPreset,
+            onBlankRoom: seed.newBlankRoom,
+          })}
         {!dialogOpen && slots.toast}
       </ToastContext>
     </div>

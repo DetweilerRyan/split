@@ -1,3 +1,4 @@
+import { StrictMode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -22,6 +23,37 @@ async function renderDialog(toast = '') {
     clickedBehind,
     dialog: screen.getByRole('dialog', { name: 'Share this room' }),
   };
+}
+
+/** A page that opens the dialog from a button, and closes it from a button inside it. */
+function Opener({ onClose }: { readonly onClose: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Share</button>
+      {open && (
+        <ModalDialog
+          labelledBy="title"
+          onClose={() => {
+            onClose();
+            setOpen(false);
+          }}
+        >
+          <h2 id="title">Share this room</h2>
+          <button onClick={() => setOpen(false)}>Done</button>
+        </ModalDialog>
+      )}
+    </>
+  );
+}
+
+async function renderOpener(mode: 'strict' | 'plain' = 'plain') {
+  const onClose = vi.fn();
+  const page = <Opener onClose={onClose} />;
+  const screen = await render(mode === 'strict' ? <StrictMode>{page}</StrictMode> : page);
+  const opener = screen.getByRole('button', { name: 'Share' });
+  await userEvent.click(opener);
+  return { screen, opener, onClose };
 }
 
 describe('ModalDialog', () => {
@@ -65,5 +97,22 @@ describe('ModalDialog', () => {
     const { dialog } = await renderDialog('Room link copied.');
     await expect.element(dialog.getByRole('status')).toHaveTextContent('Room link copied.');
     await expect.element(dialog.getByRole('status')).toBeVisible();
+  });
+
+  it('returns focus to the button that opened it when a button inside it closes it', async () => {
+    const { screen, opener, onClose } = await renderOpener();
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+    await expect.element(opener).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('stays open through React’s development-mode double effect', async () => {
+    const { screen, onClose } = await renderOpener('strict');
+    const dialog = screen.getByRole('dialog', { name: 'Share this room' });
+    // A tap inside it gives the browser time to fire the double effect's `close`.
+    await userEvent.click(dialog.getByRole('heading', { name: 'Share this room' }));
+    await expect.element(dialog).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

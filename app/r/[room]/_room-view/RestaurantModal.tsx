@@ -15,7 +15,6 @@ type RestaurantDetails = {
 };
 
 type RestaurantModalProps = RestaurantDetails & {
-  readonly open: boolean;
   readonly roomId: RoomId;
   readonly onClose: () => void;
 };
@@ -61,8 +60,7 @@ function detailRows(details: RestaurantDetails) {
   return rows;
 }
 
-export function RestaurantModal({ open, roomId, onClose, ...details }: RestaurantModalProps) {
-  if (!open) return null;
+export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModalProps) {
   const rows = detailRows(details);
 
   return (

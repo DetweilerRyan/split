@@ -70,8 +70,21 @@ The owner asked for web research on seven questions the review left open, and ch
 - **Separate props, not a `Pick`.** React's docs allow either for style ([Passing Props](https://react.dev/learn/passing-props-to-a-component)), but for rendering they advise "the minimum necessary information in its props. For example, it could accept individual values instead of a whole object" ([memo](https://react.dev/reference/react/memo)). Redux's style guide says the same of selectors.
 - **A constant for a value that's the same in every deploy.** The twelve-factor app says such config "does not vary between deploys, and so is best done in the code" ([Config](https://12factor.net/config)). Testing Library tests time with fake timers ([Using Fake Timers](https://testing-library.com/docs/using-fake-timers/)). Seemann's "Primitives are dependencies, too" ([Primitive Dependencies](https://blog.ploeh.dk/2012/07/02/PrimitiveDependencies/)) is why one that varies goes with the services.
 - **`| undefined` on every optional property** moved to [Types and schemas](types-and-schemas.md#optional-properties), with its reasons in [its sidecar](types-and-schemas.meta.md#optional-properties).
-- **Dialogs, an `open` prop or conditional rendering,** went to [#177](https://github.com/DetweilerRyan/split/issues/177) rather than a rule here.
+- **Dialogs, an `open` prop or conditional rendering,** went to [#177](https://github.com/DetweilerRyan/split/issues/177), which [A dialog is rendered only while it's open](#a-dialog-is-rendered-only-while-its-open) settles.
 - **Simple collaborators** are defined in [collaboration testing conventions' sidecar](testing/collaboration-testing-conventions.meta.md#when-a-collaboration-test-earns-its-cost).
+
+## A dialog is rendered only while it's open
+
+- **The owner chose that a dialog's state resets when it closes,** on #177 ([recorded](https://github.com/DetweilerRyan/split/issues/177#issuecomment-7287420524)), after the research there ([comment](https://github.com/DetweilerRyan/split/issues/177#issuecomment-7226027694)).
+- **React keeps state while a component is rendered.** Its docs say "React preserves a component's state for as long as it's being rendered at its position in the UI tree" ([Preserving and Resetting State](https://react.dev/learn/preserving-and-resetting-state)). A dialog that rendered `null` while closed kept its typed text, so the next opening showed it.
+- **The libraries agree.** Radix, Headless UI, MUI and React Aria unmount a dialog's content while it's closed. Users report state that outlives closing as a bug ([MUI #16325](https://github.com/mui/material-ui/issues/16325)).
+- **No `open` prop,** since a dialog that's rendered is open, as the room's modal dialog already was. A caller then can't render a closed dialog.
+- **Not taken:** keeping `open` and remounting the dialog with a `key` ([Radix discussion #1518](https://github.com/radix-ui/primitives/discussions/1518)), which hides the reset in each caller.
+- **Focus returns to the opener,** as the WAI-ARIA dialog pattern asks ([Dialog (Modal) Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)).
+  - Escape and a tap outside call the browser's `close()`, which restores focus.
+  - Closing by a button unmounts the dialog, and a test found focus then went to the page's body.
+  - So the modal dialog calls `close()` in a layout effect's cleanup, before React removes it. A `close()` after React removed it didn't restore focus.
+  - React's development-mode double effect then fires a stale `close` event, which the modal dialog ignores while it's open again.
 
 ## What would reopen this
 
