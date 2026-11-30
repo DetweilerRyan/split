@@ -30,12 +30,30 @@ describe('parsedFieldSchema', () => {
     expect(field.parse(7)).toStrictEqual({ kind: 'invalid', raw: '7' });
   });
 
-  it.each([true, {}, [1], { toString: () => '42' }])(
-    'keeps %j, which is neither text nor a number, as invalid with no text',
-    (value) => {
-      expect(field.parse(value)).toStrictEqual({ kind: 'invalid', raw: '' });
-    },
-  );
+  it.each([
+    [true, 'true'],
+    [false, 'false'],
+    [{}, '{}'],
+    [[1, 'two'], '[1,"two"]'],
+    [{ amount: 42, note: 'tip' }, '{"amount":42,"note":"tip"}'],
+    [{ toString: () => '42' }, '{}'],
+  ])('keeps %j, which a peer stored where text belongs, as its JSON', (value, raw) => {
+    expect(field.parse(value)).toStrictEqual({ kind: 'invalid', raw });
+  });
+
+  it('keeps a Temporal value a peer stored as the JSON it writes', () => {
+    expect(field.parse(Temporal.PlainDate.from('2026-11-30'))).toStrictEqual({
+      kind: 'invalid',
+      raw: '"2026-11-30"',
+    });
+  });
+
+  it.each([
+    [BigInt(10), '10'],
+    [{ big: BigInt(10) }, '[object Object]'],
+  ])('keeps %s, which JSON cannot write, as String gives it', (value, raw) => {
+    expect(field.parse(value)).toStrictEqual({ kind: 'invalid', raw });
+  });
 
   it('reads a missing key in an object schema as nothing written', () => {
     const meta = z.object({ count: field });
