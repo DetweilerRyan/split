@@ -18,6 +18,11 @@ async function renderToast(message: string) {
   const pause = vi.fn();
   const resume = vi.fn();
   const screen = await render(page({ message, pause, resume }));
+  // The mouse stays where the last test left it, which may be where this toast now sits, and the
+  // browser can then send it the pointer. So each test starts with the pointer elsewhere.
+  await userEvent.hover(screen.getByRole('button', { name: 'Elsewhere' }));
+  pause.mockClear();
+  resume.mockClear();
   return { screen, pause, resume, status: screen.getByRole('status') };
 }
 
