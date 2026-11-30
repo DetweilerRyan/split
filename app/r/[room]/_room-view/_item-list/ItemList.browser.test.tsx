@@ -90,7 +90,7 @@ describe('ItemList', () => {
     await expect.element(row('Tortilla')).not.toBeInTheDocument();
   });
 
-  it('shows the total it is given, rounded as the receipt rounds it', async () => {
+  it('shows the total it is given, not the sum of the prices', async () => {
     const halfYen = [
       { ...water, eur: 1.5 },
       { ...bread, eur: 1.5 },
