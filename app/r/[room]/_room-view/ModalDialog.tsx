@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Toast } from './Toast';
 
 type ModalDialogProps = {
@@ -44,15 +44,19 @@ export function ModalDialog({
       className={`modal-card ${className}`}
       aria-labelledby={labelledBy}
       closedby="any"
-      // React's development-mode double effect closes the dialog and opens it again, and the
-      // browser still fires that `close` afterwards. It's stale once the dialog is open again.
-      // Escape and a tap outside send `cancel` first, which the browser lets the page cancel once
-      // the person has interacted with it.
+      // Chrome lets the page cancel `cancel` only once per user activation, and Escape isn't one.
+      // So while there's something to lose, Escape asks here, and stops the browser's close.
+      onKeyDown={(event) => askOnEscape(event, discardWarning)}
+      // A tap outside sends `cancel`, as the `closedby` polyfill does, and the browser lets the
+      // page cancel it after the person has interacted with it. An Escape the key handler
+      // stopped sends none.
       onCancel={(event) => {
         if (discardWarning !== undefined && event.cancelable && !window.confirm(discardWarning)) {
           event.preventDefault();
         }
       }}
+      // React's development-mode double effect closes the dialog and opens it again, and the
+      // browser still fires that `close` afterwards. It's stale once the dialog is open again.
       onClose={(event) => {
         if (!event.currentTarget.open) onClose();
       }}
@@ -61,4 +65,11 @@ export function ModalDialog({
       <Toast />
     </dialog>
   );
+}
+
+/** On Escape, asks the discard warning if there is one, and closes the dialog only if they agree. */
+function askOnEscape(event: KeyboardEvent<HTMLDialogElement>, discardWarning: string | undefined) {
+  if (discardWarning === undefined || event.key !== 'Escape') return;
+  event.preventDefault();
+  if (window.confirm(discardWarning)) event.currentTarget.close();
 }
