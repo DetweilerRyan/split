@@ -30,18 +30,6 @@ capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
       startup:
-        # An IANA time zone for the agent's shells, as #183 asks: Node 26's Temporal throws when it
-        # formats a date under a POSIX zone such as EST5, which a sandbox can inherit. The sandbox
-        # sources /etc/sandbox-persistent.sh before each command; the line is added only once.
-        - description: Set an IANA time zone for the agent's shells
-          user: '1000'
-          command: |
-            set -eu
-            file=/etc/sandbox-persistent.sh
-            line='export TZ=Etc/UTC'
-            if [ -w "$file" ] && ! grep -qxF "$line" "$file"; then
-              printf '%s\n' "$line" >> "$file"
-            fi
         - description: Install SplitSmart dependencies and headless Chromium from the workspace lockfile
           user: '1000'
           env: [WORKSPACE_DIR]
@@ -50,6 +38,19 @@ capabilities:
             mkdir -p /home/agent/.cache
             exec > /home/agent/.cache/splitsmart-kit.log 2>&1
             echo "Starting SplitSmart setup at $(date -u)"
+            # An IANA time zone for the agent's shells, as #183 asks: Node 26's Temporal throws
+            # when it formats a date under a POSIX zone such as EST5, which a sandbox can inherit.
+            # The sandbox sources this file before each command; the line is added only once. It's
+            # set here, after the log starts, so the log says when the file can't be written.
+            tz_file=/etc/sandbox-persistent.sh
+            tz_line='export TZ=Etc/UTC'
+            if grep -qxF "$tz_line" "$tz_file" 2>/dev/null; then
+              :
+            elif [ -w "$tz_file" ]; then
+              printf '%s\n' "$tz_line" >> "$tz_file"
+            else
+              echo "WARNING: $tz_file isn't writable, so the agent's shells keep their own TZ."
+            fi
             : "${WORKSPACE_DIR:?No workspace was supplied to the sandbox}"
             tries=0
             until [ -f "$WORKSPACE_DIR/scripts/prepare-sandbox.sh" ]; do
