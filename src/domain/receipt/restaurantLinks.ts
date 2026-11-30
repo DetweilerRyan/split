@@ -7,7 +7,7 @@ import type { ReadonlyURL } from '@/utils/types/readonlyURL';
  * `daenzoal29.com` over https. `null` for anything else a receipt's website line might hold, such as
  * an email address, another scheme, or a note.
  */
-export function parseWebsiteLink(website: string): URL | null {
+export function parseWebsiteLink(website: string): ReadonlyURL | null {
   let url: URL;
   try {
     // `URL.parse` would do without the try, but Safari only has it from 18.
@@ -88,7 +88,7 @@ export const phoneSchema = z.codec(
 export type Phone = z.infer<typeof phoneSchema>;
 
 /** A Google Maps search for the restaurant, by its name and the address on the receipt. */
-export function mapsLink(restaurant: string, address: string): URL {
+export function mapsLink(restaurant: string, address: string): ReadonlyURL {
   const url = new URL('https://www.google.com/maps/search/');
   url.searchParams.set('api', '1');
   url.searchParams.set('query', `${restaurant} ${address}`);
@@ -96,6 +96,6 @@ export function mapsLink(restaurant: string, address: string): URL {
 }
 
 /** A link that calls the receipt's phone number, keeping only its digits and a leading `+`. */
-export function phoneLink(phone: string): URL {
+export function phoneLink(phone: string): ReadonlyURL {
   return new URL(`tel:${phone.replace(/[^\d+]/g, '')}`);
 }

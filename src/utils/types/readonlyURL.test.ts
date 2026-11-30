@@ -11,9 +11,49 @@ describe('ReadonlyURL', () => {
     expect(url.searchParams.toString()).toBe('lang=en&lang=it');
   });
 
+  it('iterates its query', () => {
+    const url: ReadonlyURL = new URL('https://example.com/menu?lang=en&page=2');
+    const { searchParams } = url;
+    const each: (readonly [string, string])[] = [];
+    searchParams.forEach((value, key) => each.push([key, value]));
+    expect({
+      size: searchParams.size,
+      each,
+      keys: [...searchParams.keys()],
+      values: [...searchParams.values()],
+      entries: [...searchParams.entries()],
+      spread: [...searchParams],
+    }).toStrictEqual({
+      size: 2,
+      each: [
+        ['lang', 'en'],
+        ['page', '2'],
+      ],
+      keys: ['lang', 'page'],
+      values: ['en', '2'],
+      entries: [
+        ['lang', 'en'],
+        ['page', '2'],
+      ],
+      spread: [
+        ['lang', 'en'],
+        ['page', '2'],
+      ],
+    });
+  });
+
   it('offers no method that changes the query', () => {
     expectTypeOf<keyof ReadonlyURL['searchParams']>().toEqualTypeOf<
-      'get' | 'getAll' | 'has' | 'toString'
+      | 'get'
+      | 'getAll'
+      | 'has'
+      | 'toString'
+      | 'size'
+      | 'forEach'
+      | 'keys'
+      | 'values'
+      | 'entries'
+      | typeof Symbol.iterator
     >();
   });
 

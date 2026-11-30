@@ -3,6 +3,7 @@ import { ModalDialog } from './ModalDialog';
 import { formatPurchaseTime, parsePurchasedAt } from '@/domain/receipt/mealInfo';
 import { mapsLink, parseWebsiteLink, phoneLink } from '@/domain/receipt/restaurantLinks';
 import type { RoomId } from '@/domain/room/roomId';
+import type { ReadonlyURL } from '@/utils/types/readonlyURL';
 
 /** What the receipt says about the restaurant. */
 type RestaurantDetails = {
@@ -23,7 +24,7 @@ type DetailRow = {
   readonly icon: typeof MapPin;
   readonly label: string;
   readonly value: string;
-  readonly link: URL | null;
+  readonly link: ReadonlyURL | null;
 };
 
 /** The restaurant details the receipt has, in the order the dialog lists them. */
