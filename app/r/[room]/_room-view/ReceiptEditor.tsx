@@ -1,5 +1,5 @@
 import { EditReceiptDrawer } from './EditReceiptDrawer';
-import { type RateService, useExchangeRate } from './useExchangeRate';
+import { type Clock, type RateService, useExchangeRate } from './useExchangeRate';
 import { type ReceiptStore, useReceiptStore } from '@/sync/useReceiptStore';
 
 type ReceiptEditorProps = {
@@ -10,14 +10,16 @@ type ReceiptEditorProps = {
   >;
   /** Gets the rate to the currency the receipt is shown in. */
   readonly rates: RateService;
+  /** Tells the time: when a rate was checked, and the day a typed rate is from. */
+  readonly now: Clock;
   /** Tells the person something, such as that a rate is unavailable offline. */
   readonly notify: (message: string) => void;
 };
 
 /** Editing the receipt: its details, currencies, exchange rate and new items. */
-export function ReceiptEditor({ store, rates, notify }: ReceiptEditorProps) {
+export function ReceiptEditor({ store, rates, now, notify }: ReceiptEditorProps) {
   const snapshot = useReceiptStore(store);
-  const exchange = useExchangeRate(store, snapshot, rates, notify);
+  const exchange = useExchangeRate(store, snapshot, rates, now, notify);
   return (
     <EditReceiptDrawer
       snapshot={snapshot}

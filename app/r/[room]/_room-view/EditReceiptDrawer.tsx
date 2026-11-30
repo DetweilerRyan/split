@@ -13,8 +13,11 @@ function refreshFailedMessage({ rate, rateDate }: Pick<RoomSnapshot, 'rate' | 'r
 }
 
 /** What the live region says of the last refresh, for the rate the room has. */
-function refreshMessage(refresh: RefreshStatus, rate: Pick<RoomSnapshot, 'rate' | 'rateDate'>) {
-  switch (refresh.status) {
+function refreshMessage(
+  status: RefreshStatus['status'],
+  rate: Pick<RoomSnapshot, 'rate' | 'rateDate'>,
+) {
+  switch (status) {
     case 'idle':
       return '';
     case 'refreshing':
@@ -26,20 +29,88 @@ function refreshMessage(refresh: RefreshStatus, rate: Pick<RoomSnapshot, 'rate' 
     case 'unchanged':
       return 'Rate unchanged';
     default: {
-      const unhandled: never = refresh;
+      const unhandled: never = status;
       return unhandled;
     }
   }
 }
 
+/** The live region's look: amber for a failure, which needs the person's attention; slate otherwise. */
+function refreshMessageClass(status: RefreshStatus['status']) {
+  return status === 'failed' ? 'font-semibold text-amber-800' : 'text-slate-600';
+}
+
 /** The time of day, in the person's locale, such as 14:05 or 2:05 PM. */
 const timeOfDay = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 
-/** When this device last got the rate, to show beside the rate's date, or nothing. */
-function checkedNote(refresh: RefreshStatus) {
-  return refresh.status === 'updated' || refresh.status === 'unchanged'
-    ? ` · Checked ${timeOfDay.format(refresh.checkedAt)}`
-    : '';
+type RateFieldProps = {
+  readonly snapshot: RoomSnapshot;
+  readonly refresh: RefreshStatus;
+  readonly onRefreshRate: () => void;
+  readonly onRate: (rate: number) => void;
+};
+
+/**
+ * The rate to the display currency, which the person types or refreshes, with when it was last
+ * checked and what the last refresh did.
+ */
+function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps) {
+  const rateId = useId();
+  const checkedId = useId();
+  const refreshMessageId = useId();
+  return (
+    <div className="space-y-1">
+      {/* The field's name is the label alone: the checked time and the refresh's outcome
+          describe it, and the button has a name of its own. */}
+      <div className="field-label">
+        <p>
+          <label htmlFor={rateId}>
+            Rate (1 {snapshot.currency} = ? {snapshot.displayCurrency})
+            {snapshot.rateDate !== '' ? ` · ${snapshot.rateDate}` : ''}
+          </label>
+          {refresh.checkedAt !== null && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span id={checkedId}>{`Checked ${timeOfDay.format(refresh.checkedAt)}`}</span>
+            </>
+          )}
+        </p>
+        <span className="flex gap-2">
+          <input
+            id={rateId}
+            className="input"
+            type="number"
+            min="0"
+            step="any"
+            aria-describedby={
+              refresh.checkedAt !== null ? `${refreshMessageId} ${checkedId}` : refreshMessageId
+            }
+            value={snapshot.rate !== 0 ? snapshot.rate : ''}
+            onChange={(event) => onRate(numberOrZero(event.target.value))}
+          />
+          {/* Stays focusable while a refresh is out, so focus isn't lost, and ignores presses. */}
+          <button
+            className="button-secondary aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-white"
+            type="button"
+            aria-disabled={refresh.status === 'refreshing' ? true : undefined}
+            onClick={() => {
+              if (refresh.status !== 'refreshing') onRefreshRate();
+            }}
+          >
+            {refresh.status === 'refreshing' ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </span>
+      </div>
+      <p
+        id={refreshMessageId}
+        className={`text-xs ${refreshMessageClass(refresh.status)}`}
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {refreshMessage(refresh.status, snapshot)}
+      </p>
+    </div>
+  );
 }
 
 type EditReceiptDrawerProps = {
@@ -51,7 +122,7 @@ type EditReceiptDrawerProps = {
   readonly onCurrency: (code: string) => void;
   readonly onDisplayCurrency: (code: string) => void;
   readonly onRefreshRate: () => void;
-  /** The last refresh the person asked for: still out, or how it ended. */
+  /** The last refresh the person asked for, still out or how it ended, and when it last worked. */
   readonly refresh: RefreshStatus;
   readonly onRate: (rate: number) => void;
   readonly onAddItem: (name: string, en: string, eur: number) => void;
@@ -70,7 +141,6 @@ export function EditReceiptDrawer({
   const [name, setName] = useState('');
   const [english, setEnglish] = useState('');
   const [price, setPrice] = useState('');
-  const refreshMessageId = useId();
 
   const currencies = listCurrencies();
   const step = 10 ** -currencyExponent(snapshot.currency);
@@ -131,43 +201,12 @@ export function EditReceiptDrawer({
           </select>
         </label>
         {snapshot.displayCurrency !== '' && (
-          <div className="space-y-1">
-            <label className="field-label">
-              Rate (1 {snapshot.currency} = ? {snapshot.displayCurrency})
-              {snapshot.rateDate !== '' ? ` · ${snapshot.rateDate}` : ''}
-              {checkedNote(refresh)}
-              <span className="flex gap-2">
-                <input
-                  className="input"
-                  type="number"
-                  min="0"
-                  step="any"
-                  aria-describedby={refreshMessageId}
-                  value={snapshot.rate !== 0 ? snapshot.rate : ''}
-                  onChange={(event) => onRate(numberOrZero(event.target.value))}
-                />
-                {/* Stays focusable while a refresh is out, so focus isn't lost, and ignores presses. */}
-                <button
-                  className="button-secondary aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-white"
-                  type="button"
-                  aria-disabled={refresh.status === 'refreshing' ? true : undefined}
-                  onClick={() => {
-                    if (refresh.status !== 'refreshing') onRefreshRate();
-                  }}
-                >
-                  {refresh.status === 'refreshing' ? 'Refreshing…' : 'Refresh'}
-                </button>
-              </span>
-            </label>
-            <p
-              id={refreshMessageId}
-              className="text-xs font-semibold text-amber-800"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              {refreshMessage(refresh, snapshot)}
-            </p>
-          </div>
+          <RateField
+            snapshot={snapshot}
+            refresh={refresh}
+            onRefreshRate={onRefreshRate}
+            onRate={onRate}
+          />
         )}
         <label className="field-label">
           Bank charge (display currency)

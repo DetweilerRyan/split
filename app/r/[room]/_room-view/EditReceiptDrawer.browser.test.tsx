@@ -25,14 +25,14 @@ const receipt: RoomSnapshot = {
   peers: [],
 };
 
-const failed: RefreshStatus = { status: 'failed' };
+const failed: RefreshStatus = { status: 'failed', checkedAt: null };
 
 /** Shown in dollars at 1.08, the rate looked up on 6 March. */
 const inDollars = { displayCurrency: 'USD', rate: 1.08, rateDate: '2026-03-06' } as const;
 
 async function renderDrawer(
   details: Partial<RoomSnapshot> = {},
-  refresh: RefreshStatus = { status: 'idle' },
+  refresh: RefreshStatus = { status: 'idle', checkedAt: null },
 ) {
   const handlers = {
     onMeta: vi.fn(),
@@ -197,23 +197,26 @@ describe('EditReceiptDrawer: converting shares', () => {
 });
 
 describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
-  // 14:05 UTC on 30 November 2026, in the time of day this browser's locale writes.
+  // 14:05 UTC on 30 November 2026. The browser tests run in en-US, in UTC.
   const checkedAt = Date.UTC(2026, 10, 30, 14, 5);
-  const checkedTime = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(checkedAt);
+  const rateName = 'Rate (1 EUR = ? USD) · 2026-03-06';
 
   it('keeps the button focusable but unavailable, and says it is refreshing', async () => {
-    const { screen } = await renderDrawer(inDollars, { status: 'refreshing' });
+    const { screen } = await renderDrawer(inDollars, { status: 'refreshing', checkedAt: null });
     const button = screen.getByRole('button', { name: 'Refreshing…' });
     await expect.element(button).toHaveAttribute('aria-disabled', 'true');
     await expect.element(button).not.toHaveAttribute('disabled');
     await expect.element(button).not.toHaveAttribute('aria-busy');
-    await expect
-      .element(screen.getByRole('spinbutton', { name: /^Rate/ }))
-      .toHaveAccessibleDescription('Refreshing exchange rate…');
+    const rate = screen.getByRole('spinbutton', { name: /^Rate/ });
+    await expect.element(rate).toHaveAccessibleDescription('Refreshing exchange rate…');
+    await expect.element(rate).toHaveAccessibleName(rateName);
   });
 
   it('ignores a press while refreshing', async () => {
-    const { screen, onRefreshRate } = await renderDrawer(inDollars, { status: 'refreshing' });
+    const { screen, onRefreshRate } = await renderDrawer(inDollars, {
+      status: 'refreshing',
+      checkedAt: null,
+    });
     await userEvent.click(screen.getByRole('spinbutton', { name: /^Rate/ }));
     await userEvent.tab();
     await expect.element(screen.getByRole('button', { name: 'Refreshing…' })).toHaveFocus();
@@ -226,9 +229,10 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
     await expect
       .element(screen.getByRole('button', { name: 'Refresh' }))
       .not.toHaveAttribute('aria-disabled');
-    await expect
-      .element(screen.getByRole('spinbutton', { name: /^Rate/ }))
-      .toHaveAccessibleDescription('');
+    const rate = screen.getByRole('spinbutton', { name: /^Rate/ });
+    await expect.element(rate).toHaveAccessibleDescription('');
+    await expect.element(rate).toHaveAccessibleName(rateName);
+    await expect.element(screen.getByText(/Checked/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -237,18 +241,39 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
   ] as const)('says the rate is %s, politely, and when it was checked', async (status, message) => {
     const { screen } = await renderDrawer(inDollars, { status, checkedAt });
     await expect.element(screen.getByText(message)).toHaveAttribute('aria-live', 'polite');
-    await expect
-      .element(screen.getByRole('spinbutton', { name: /^Rate/ }))
-      .toHaveAccessibleDescription(message);
-    await expect
-      .element(screen.getByRole('spinbutton', { name: /^Rate/ }))
-      .toHaveAccessibleName(`Rate (1 EUR = ? USD) · 2026-03-06 · Checked ${checkedTime} Refresh`);
+    await expect.element(screen.getByText('Checked 2:05 PM')).toBeVisible();
+    const rate = screen.getByRole('spinbutton', { name: /^Rate/ });
+    await expect.element(rate).toHaveAccessibleDescription(`${message} Checked 2:05 PM`);
+    await expect.element(rate).toHaveAccessibleName(rateName);
     await expect
       .element(screen.getByRole('button', { name: 'Refresh' }))
       .not.toHaveAttribute('aria-disabled');
   });
 
-  it('shows no checked time after a refresh failed', async () => {
+  it('keeps the checked time while another refresh is out', async () => {
+    const { screen } = await renderDrawer(inDollars, { status: 'refreshing', checkedAt });
+    await expect.element(screen.getByText('Checked 2:05 PM')).toBeVisible();
+    const rate = screen.getByRole('spinbutton', { name: /^Rate/ });
+    await expect
+      .element(rate)
+      .toHaveAccessibleDescription('Refreshing exchange rate… Checked 2:05 PM');
+    await expect.element(rate).toHaveAccessibleName(rateName);
+  });
+
+  it('keeps the checked time beside a later refresh that failed', async () => {
+    const { screen } = await renderDrawer(inDollars, { status: 'failed', checkedAt });
+    await expect.element(screen.getByText('Checked 2:05 PM')).toBeVisible();
+    await expect
+      .element(screen.getByText("Couldn't refresh – showing the rate from 2026-03-06."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole('spinbutton', { name: /^Rate/ }))
+      .toHaveAccessibleDescription(
+        "Couldn't refresh – showing the rate from 2026-03-06. Checked 2:05 PM",
+      );
+  });
+
+  it('shows no checked time when no refresh of this rate has worked', async () => {
     const { screen } = await renderDrawer(inDollars, failed);
     await expect.element(screen.getByText(/Checked/)).not.toBeInTheDocument();
   });

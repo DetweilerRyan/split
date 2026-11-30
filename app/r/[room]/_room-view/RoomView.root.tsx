@@ -16,15 +16,23 @@ import { useRoomProvider } from './useRoomProvider';
 import type { RoomId } from '@/domain/room/roomId';
 import { getExchangeRate, refreshExchangeRate } from '@/services/exchangeRates';
 
-/** The exchange-rate service the editor gets rates from. */
-const rates = { get: getExchangeRate, refresh: refreshExchangeRate };
+/** The real clock: the one place the room reads the time. */
+function now() {
+  return Date.now();
+}
+
+/** The exchange-rate service the editor gets rates from, which tells the time by `now`. */
+const rates = {
+  get: (base: string, quote: string) => getExchangeRate(base, quote, { now: now() }),
+  refresh: (base: string, quote: string) => refreshExchangeRate(base, quote, { now: now() }),
+};
 
 /**
  * Renders the real components into `RoomView`'s slots. TypeScript checks here that each
  * component accepts what its slot passes; contract tests check it uses them. What a component
  * needs that the room doesn't compute is added here, so `RoomView` never sees it: the
  * restaurant dialog's `roomId`, the store the items and the editor read and change, and the
- * editor's exchange-rate service.
+ * editor's exchange-rate service and clock.
  */
 function roomSlots(
   roomId: RoomId,
@@ -33,7 +41,7 @@ function roomSlots(
   return {
     appBar: (props) => <AppBar {...props} />,
     items: (props) => <RoomItems {...props} store={store} />,
-    editor: (props) => <ReceiptEditor {...props} store={store} rates={rates} />,
+    editor: (props) => <ReceiptEditor {...props} store={store} rates={rates} now={now} />,
     summary: (props) => <ReceiptSummary {...props} />,
     people: (props) => <ParticipantCards {...props} />,
     seedCard: (props) => <SeedCard {...props} />,
