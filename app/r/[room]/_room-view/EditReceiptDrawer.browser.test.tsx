@@ -198,7 +198,7 @@ describe('EditReceiptDrawer: converting shares', () => {
 
 describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
   // 14:05 UTC on 30 November 2026. The browser tests run in en-US, in UTC.
-  const checkedAt = Date.UTC(2026, 10, 30, 14, 5);
+  const checkedAt = Temporal.Instant.from('2026-11-30T14:05Z').epochMilliseconds;
   const rateName = 'Rate (1 EUR = ? USD) · 2026-03-06';
 
   it('keeps the button focusable but unavailable, and says it is refreshing', async () => {

@@ -104,7 +104,8 @@ function stateFile(root: string, session: string) {
   mkdirSync(folder, { recursive: true });
   for (const name of readdirSync(folder)) {
     const path = join(folder, name);
-    if (Date.now() - statSync(path).mtimeMs > KEEP_MS) rmSync(path, { force: true });
+    if (Temporal.Now.instant().epochMilliseconds - statSync(path).mtimeMs > KEEP_MS)
+      rmSync(path, { force: true });
   }
   return join(folder, session.replace(/[^\w-]/g, '_'));
 }

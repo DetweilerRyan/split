@@ -64,7 +64,8 @@ export function runsTests(path: string, covered: string): Task {
 /** Makes `path` look changed after the test run, by moving its time a minute later. */
 export function changesAfterTheTests(path: string): Task {
   return (actor) => {
-    const later = new Date(Date.now() + 60_000);
+    // utimesSync takes seconds since the epoch.
+    const later = Temporal.Now.instant().add({ minutes: 1 }).epochMilliseconds / 1000;
     utimesSync(join(actor.project, path), later, later);
   };
 }

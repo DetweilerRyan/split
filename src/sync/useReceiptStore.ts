@@ -267,7 +267,9 @@ export class ReceiptStore {
   }
 
   addItem(name: string, en: string, eur: number): void {
-    const id = itemIdSchema.parse(`item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+    const id = itemIdSchema.parse(
+      `item-${Temporal.Now.instant().epochMilliseconds}-${Math.random().toString(36).slice(2, 7)}`,
+    );
     const item = new Y.Map<unknown>();
     item.set('id', id);
     item.set('order', this.items.size);

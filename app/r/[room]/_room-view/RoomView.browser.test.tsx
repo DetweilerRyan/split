@@ -297,7 +297,7 @@ describe('RoomView', () => {
     await expect.element(editor).not.toBeInTheDocument();
   });
 
-  // Only `setTimeout` and `clearTimeout` are fake here, so the hook's `Date.now()` is real: a pause
+  // Only `setTimeout` and `clearTimeout` are fake here, so the hook's `performance.now()` is real: a pause
   // leaves a few real milliseconds less than `TOAST_MS`, which advancing by `TOAST_MS` covers.
   it('holds the toast up while its toast pauses it, and lets it clear once resumed', async () => {
     const { screen, button } = await renderRoom();

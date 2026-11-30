@@ -19,7 +19,7 @@ import { getExchangeRate, refreshExchangeRate } from '@/services/exchangeRates';
 
 /** The real clock, which the receipt editor and its exchange rates tell the time by. */
 function now() {
-  return Date.now();
+  return Temporal.Now.instant().epochMilliseconds;
 }
 
 /** The exchange-rate service the editor gets rates from, which tells the time by `now`. */
