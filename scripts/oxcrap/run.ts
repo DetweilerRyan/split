@@ -40,7 +40,7 @@ export type Outcome = {
 };
 
 export const USAGE =
-  'Usage: node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [-v] [<path>...]';
+  'Usage: node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [--verbose] [<path>...]';
 
 function toPosix(path: string) {
   return path.split(sep).join('/');
@@ -260,7 +260,7 @@ function score(host: Host, args: readonly string[]): Outcome {
       config: { type: 'string', short: 'c' },
       coverage: { type: 'string' },
       'help-url': { type: 'string' },
-      verbose: { type: 'boolean', short: 'v' },
+      verbose: { type: 'boolean' },
     },
   });
   const configPath = configFile(host, optionValue(values.config));

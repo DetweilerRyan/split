@@ -108,26 +108,33 @@ describe('run', () => {
     });
   });
 
-  it('with --verbose or -v, prints every function’s score before the findings', () => {
+  it('with --verbose, prints every function’s score before the findings', () => {
     const { files, times } = project({ '/repo/src/rate.ts': branchy('rate', 2) }, [
       '/repo/src/rate.ts',
     ]);
     const quiet = oxcrap(['--coverage', 'coverage.json', 'src'], files, times);
     const scores =
       'CRAP scores:\n- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%, over the limits\n- src/rate.ts:1 rate: CRAP 2, complexity 2, coverage 100%\n';
-    for (const flag of ['--verbose', '-v']) {
-      expect(oxcrap([flag, '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
-        ...quiet,
-        stdout: [scores],
-      });
-    }
+    expect(oxcrap(['--verbose', '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
+      ...quiet,
+      stdout: [scores],
+    });
+  });
+
+  it('refuses -v, which Node tools read as --version, rather than guessing', () => {
+    const { files, times } = project();
+    expect(oxcrap(['-v', '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
+      status: 1,
+      stdout: [],
+      stderr: [expect.stringContaining("Unknown option '-v'")],
+    });
   });
 
   it('with --verbose and no findings, prints the scores, then that there are none', () => {
     const { files, times } = project({ '/repo/src/grade.ts': branchy('grade', 6) }, [
       '/repo/src/grade.ts',
     ]);
-    expect(oxcrap(['-v', '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
+    expect(oxcrap(['--verbose', '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
       status: 0,
       stdout: [
         'CRAP scores:\n- src/grade.ts:1 grade: CRAP 6, complexity 6, coverage 100%\n',

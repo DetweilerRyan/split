@@ -267,7 +267,10 @@ The project's Claude Code Stop hook runs `npm run oxcrap:app` or `npm run oxcrap
 - **It came from [#173](https://github.com/DetweilerRyan/split/issues/173).** On #169, checking that new code was scored meant reading the coverage report by hand: a composition root at 0% unit coverage and an uncovered callback both passed, under the limits, so neither showed in the output.
 - **The list is by file, in source order,** not worst first, since its purpose is to check that a given function was scored. Findings still print last, as before.
 - **One line per function,** in the words findings already use (`name: CRAP n, complexity n, coverage n%`), so it's easy to grep and reads the same as a finding.
-- **It goes to standard output,** before `No CRAP findings.`, and findings stay on standard error, so `--verbose` changes only what's printed, never the exit status.
+- **No `-v` short form,** though the issue asked for one if it fit. Node, npm and ESLint read `-v` as `--version` ([Node](https://nodejs.org/api/cli.html), [npm](https://docs.npmjs.com/cli/v10/using-npm/config), [ESLint](https://eslint.org/docs/latest/use/command-line-interface)), and [clig.dev](https://clig.dev/) warns that `-v` "can often mean either verbose or version". Tools that do take `-v` for verbose, such as ruff, pair it with `-V` for version. oxCrap refuses `-v` as an unknown option rather than guess.
+- **File order matches some tools and not others:** [gocyclo](https://github.com/fzipp/gocyclo) and crap4j list worst first, while [cargo-crap](https://docs.rs/crate/cargo-crap/0.4.1/source/README.md) offers `--sort file` as the order that stays stable across runs, and [radon](https://radon.readthedocs.io/en/latest/commandline.html) lets you choose. A `--sort` option is the addition to make if worst first is ever wanted.
+- **A flag, not a config option,** follows [clig.dev](https://clig.dev/): settings that vary per run are flags, and settings stable across a project go in its config file.
+- **It goes to standard output,** before `No CRAP findings.`, as [clig.dev](https://clig.dev/) puts a command's primary output, and findings stay on standard error, as they were. `--verbose` changes only what's printed, never the exit status.
 
 ### What an independent review changed
 

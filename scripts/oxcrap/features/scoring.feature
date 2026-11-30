@@ -62,6 +62,6 @@ Feature: Scoring functions
     When Dana runs "oxcrap src"
     Then Dana sees:
       """
-      Usage: node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [-v] [<path>...]
+      Usage: node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [--verbose] [<path>...]
       Give the coverage report with --coverage, or as "coverage" in .oxcraprc.json.
       """

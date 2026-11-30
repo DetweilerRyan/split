@@ -55,7 +55,7 @@ CRAP rewards coverage, so it is only as honest as the tests behind it. A test th
 ## Usage
 
 ```sh
-node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [-v] [<path>...]
+node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [--verbose] [<path>...]
 ```
 
 | Argument                  | Meaning                                                                                                                                                                                                                                    |
@@ -63,7 +63,7 @@ node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <u
 | `-c`, `--config <config>` | The config file to read. Without it, oxCrap reads `.oxcraprc.json` or `.oxcraprc.jsonc` from the current directory if there is one, and uses the defaults if not.                                                                          |
 | `--coverage <report>`     | The istanbul JSON coverage report, such as `coverage/coverage-final.json`, from a test run of the code as it is now. Overrides the config's `coverage`; one of the two is needed.                                                          |
 | `--help-url <url>`        | Where to get help when there are findings, as commitlint's `helpUrl` is: a URL, shown as it is, or a path from the current directory, which must exist. Printed as `Get help: <url>` under the findings. Overrides the config's `helpUrl`. |
-| `-v`, `--verbose`         | Also list every function scored, with its numbers, before the findings, as [Output](#output) shows. The findings and the exit status don't change.                                                                                         |
+| `--verbose`               | Also list every function scored, with its numbers, before the findings, as [Output](#output) shows. The findings and the exit status don't change.                                                                                         |
 | `<path>...`               | Folders or files to score, from the current directory, in place of the config's `files`. A folder means every JavaScript and TypeScript file in it.                                                                                        |
 
 Run your tests with coverage first, then oxCrap. With Vitest, for example:
