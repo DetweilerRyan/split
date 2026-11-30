@@ -96,16 +96,22 @@ describe('ModalDialog', () => {
   it('fits the viewport and scrolls when its content is taller than the viewport', async () => {
     const screen = await render(
       <ModalDialog labelledBy="title" onClose={vi.fn()}>
-        <h2 id="title">Seed and receipt presets</h2>
+        <h2 id="title">Long dialog</h2>
+        {/* Opening the dialog focuses its first button, which would otherwise scroll to the end. */}
+        <button>At the start</button>
         <div style={{ height: `${window.innerHeight * 2}px` }} />
+        <button>At the end</button>
       </ModalDialog>,
     );
-    const dialog = screen.getByRole('dialog', { name: 'Seed and receipt presets' });
-    await expect.element(dialog).toBeVisible();
-    const element = dialog.element();
-    expect(getComputedStyle(element).overflowY).toBe('auto');
-    expect(element.scrollHeight).toBeGreaterThan(element.clientHeight);
-    expect(element.getBoundingClientRect().height).toBeLessThanOrEqual(window.innerHeight);
+    const dialog = screen.getByRole('dialog', { name: 'Long dialog' });
+    const end = dialog.getByRole('button', { name: 'At the end' });
+    await expect.element(dialog).toBeInViewport({ ratio: 1 });
+    await expect.element(end).not.toBeInViewport();
+    // A dialog that hides its overflow can still be scrolled from code, so this checks the person
+    // can scroll it too.
+    expect(getComputedStyle(dialog.element()).overflowY).toBe('auto');
+    dialog.element().scrollTop = dialog.element().scrollHeight;
+    await expect.element(end).toBeInViewport();
   });
 
   it('shows the room’s toast inside itself, above its backdrop', async () => {
