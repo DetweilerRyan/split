@@ -24,3 +24,12 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
   - **Guard:** `vitest.config.browser.test.ts` checks a component compiles to the compiler's memo cache (`const $ = _c(<slots>)`). With the plugin line removed it fails, and every other test still passes.
   - **Reopen when:** Vitest moves to Vite 8; plugin-react can then move to 6.x.
   - **The case that showed why it matters:** with the compiler on, it memoized a `localStorage` read in `useActiveIdentity` on inputs that didn't include storage. See [#37](https://github.com/DetweilerRyan/split/pull/37#discussion_r4649234960).
+
+## A file of its own for a fresh page
+
+- **Asked for by the owner on #185** ([recorded](https://github.com/DetweilerRyan/split/pull/185#issuecomment-7288727751)): "fix the test isolation so double-Escape tests fail alone".
+- **The case:** a test that presses Escape, answers No, and presses Escape again failed on the broken code only when run alone. Run with the rest of its file, it passed.
+  - Chrome lets a page cancel a dialog's `cancel` once per user activation. A click in an earlier test, on the page behind or outside the dialog, left activation behind, and that let the broken code pass.
+  - Bisecting found the earlier tests that click; ones that only type or press keys didn't hide it.
+- **A page can't drop its activation,** and `vitest-browser-react`'s cleanup only unmounts what was rendered. Vitest gives each file its own page, so a file of its own is the reset.
+- **The name keeps the module's** and adds a topic, as `<module>.property.test.ts` does, so the file stays the module's sidecar.

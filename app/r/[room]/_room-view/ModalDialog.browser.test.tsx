@@ -149,24 +149,6 @@ describe('ModalDialog', () => {
     confirm.mockRestore();
   });
 
-  it('asks again on a second Escape, and stays open when the person says no both times', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const onClose = vi.fn();
-    const screen = await render(
-      <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning="Discard your draft?">
-        <h2 id="draft-title">Draft</h2>
-        <textarea aria-label="Draft text" />
-      </ModalDialog>,
-    );
-    await userEvent.fill(screen.getByRole('textbox', { name: 'Draft text' }), 'Half a receipt');
-    await userEvent.keyboard('{Escape}');
-    await userEvent.keyboard('{Escape}');
-    expect(confirm).toHaveBeenCalledTimes(2);
-    await expect.element(screen.getByRole('dialog', { name: 'Draft' })).toBeVisible();
-    expect(onClose).not.toHaveBeenCalled();
-    confirm.mockRestore();
-  });
-
   it('asks before a tap outside discards what it holds, and stays open when the person says no', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const onClose = vi.fn();

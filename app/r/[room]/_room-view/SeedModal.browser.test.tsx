@@ -112,20 +112,6 @@ describe('SeedModal', () => {
     confirm.mockRestore();
   });
 
-  it('asks again on a second Escape, and stays open when the person says no both times', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const { screen, field, onClose } = await renderModal();
-    await userEvent.fill(field, encodeSeed(plitvice));
-    await userEvent.keyboard('{Escape}');
-    await userEvent.keyboard('{Escape}');
-    expect(confirm).toHaveBeenCalledTimes(2);
-    await expect
-      .element(screen.getByRole('dialog', { name: 'Seed and receipt presets' }))
-      .toBeVisible();
-    expect(onClose).not.toHaveBeenCalled();
-    confirm.mockRestore();
-  });
-
   it('closes on Escape without asking while nothing is pasted', async () => {
     const confirm = vi.spyOn(window, 'confirm');
     const { field, onClose } = await renderModal();
