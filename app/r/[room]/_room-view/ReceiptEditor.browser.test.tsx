@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
@@ -117,6 +117,78 @@ describe('ReceiptEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await expect.element(rate).toHaveValue(1.09);
     expect(network).toHaveBeenCalledTimes(2);
+  });
+
+  describe('while a refresh is out, and once it ends', () => {
+    // 14:05 UTC on 30 November 2026, when the provider answers the refresh.
+    const answeredAt = Date.UTC(2026, 10, 30, 14, 5);
+    const answeredTime = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(
+      answeredAt,
+    );
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Converts to dollars, then presses refresh, which the provider answers with `rate` when told. */
+    async function refreshOut(rate: number) {
+      const editor = await renderEditor();
+      const { screen, network } = editor;
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+        'USD',
+      );
+      const rateField = screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? USD\)/ });
+      await expect.element(rateField).toHaveValue(1.08);
+      const response = Promise.withResolvers<Awaited<ReturnType<RateSources['fetch']>>>();
+      network.mockReturnValue(response.promise);
+      await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      function answer() {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(answeredAt);
+        response.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ date: '2026-11-20', rates: { USD: rate } }),
+        });
+      }
+      return { ...editor, rateField, answer };
+    }
+
+    it('says it is refreshing, and sends no second request when pressed again', async () => {
+      const { screen, network, rateField, answer } = await refreshOut(1.09);
+      const button = screen.getByRole('button', { name: 'Refreshing…' });
+      await expect.element(button).toHaveAttribute('aria-disabled', 'true');
+      await expect.element(rateField).toHaveAccessibleDescription('Refreshing exchange rate…');
+      await userEvent.keyboard('{Enter}');
+      await expect.element(button).toHaveFocus();
+      expect(network).toHaveBeenCalledTimes(2);
+      answer();
+      await expect.element(rateField).toHaveValue(1.09);
+      expect(network).toHaveBeenCalledTimes(2);
+    });
+
+    it('says the rate was updated, and when it was checked', async () => {
+      const { screen, rateField, answer } = await refreshOut(1.09);
+      answer();
+      await expect.element(rateField).toHaveAccessibleDescription('Rate updated');
+      await expect.element(rateField).toHaveValue(1.09);
+      await expect
+        .element(rateField)
+        .toHaveAccessibleName(
+          `Rate (1 EUR = ? USD) · 2026-11-20 · Checked ${answeredTime} Refresh`,
+        );
+      await expect
+        .element(screen.getByRole('button', { name: 'Refresh' }))
+        .not.toHaveAttribute('aria-disabled');
+    });
+
+    it('says the rate is unchanged when the provider gives the same one', async () => {
+      const { rateField, answer } = await refreshOut(1.08);
+      answer();
+      await expect.element(rateField).toHaveAccessibleDescription('Rate unchanged');
+      await expect.element(rateField).toHaveAccessibleName(new RegExp(`Checked ${answeredTime}`));
+    });
   });
 
   it('keeps the rate you type', async () => {

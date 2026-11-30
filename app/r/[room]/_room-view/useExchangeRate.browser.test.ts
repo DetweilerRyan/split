@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { ReceiptStore, useReceiptStore } from '@/sync/useReceiptStore';
@@ -53,9 +53,18 @@ async function setup(rates: RateService) {
   async function failRefresh() {
     await hook.act(() => store.setExchangeRate('USD', 1.08, '2026-11-20'));
     await hook.act(() => current().refreshRate());
-    expect(current().refresh).toBe<RefreshStatus>('failed');
+    expect(current().refresh).toEqual<RefreshStatus>({ status: 'failed' });
   }
-  return { act: hook.act, current, rate, store, showToast, peerSetsRate, failRefresh };
+  return {
+    act: hook.act,
+    unmount: hook.unmount,
+    current,
+    rate,
+    store,
+    showToast,
+    peerSetsRate,
+    failRefresh,
+  };
 }
 
 describe('useExchangeRate', () => {
@@ -96,7 +105,7 @@ describe('useExchangeRate', () => {
     const hook = await setup({ get, refresh });
     await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
     await hook.act(() => hook.current().refreshRate());
-    expect(hook.current().refresh).toBe('failed');
+    expect(hook.current().refresh).toEqual<RefreshStatus>({ status: 'failed' });
     expect(hook.rate()).toEqual({
       currency: 'EUR',
       displayCurrency: 'USD',
@@ -115,9 +124,9 @@ describe('useExchangeRate', () => {
     const hook = await setup({ get, refresh });
     await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
     await hook.act(() => hook.current().refreshRate());
-    expect(hook.current().refresh).toBe('failed');
+    expect(hook.current().refresh).toEqual<RefreshStatus>({ status: 'failed' });
     await hook.act(() => hook.current().refreshRate());
-    expect(hook.current().refresh).toBe('ok');
+    expect(hook.current().refresh.status).toBe('updated');
     expect(hook.rate().rate).toBe(1.09);
   });
 
@@ -129,7 +138,7 @@ describe('useExchangeRate', () => {
     const hook = await setup({ get: fetchesRate(1.08, '2026-11-20'), refresh });
     await hook.failRefresh();
     await hook.act(() => hook.current().refreshRate());
-    expect(hook.current().refresh).toBe<RefreshStatus>('ok');
+    expect(hook.current().refresh.status).toBe('unchanged');
   });
 
   it('clears a failed refresh when someone else in the room changes the rate', async () => {
@@ -137,7 +146,7 @@ describe('useExchangeRate', () => {
     await hook.failRefresh();
     await hook.act(() => hook.peerSetsRate('USD', 1.1, '2026-11-21'));
     expect(hook.rate().rate).toBe(1.1);
-    expect(hook.current().refresh).toBe<RefreshStatus>('ok');
+    expect(hook.current().refresh).toEqual<RefreshStatus>({ status: 'idle' });
   });
 
   it.each([
@@ -148,7 +157,7 @@ describe('useExchangeRate', () => {
     const hook = await setup(getsOnly(fetchesRate(0.86, '2026-11-21')));
     await hook.failRefresh();
     await hook.act(() => change(hook.current()));
-    expect(hook.current().refresh).toBe<RefreshStatus>('ok');
+    expect(hook.current().refresh).toEqual<RefreshStatus>({ status: 'idle' });
   });
 
   describe('when the room changes while a refresh is out', () => {
@@ -166,7 +175,7 @@ describe('useExchangeRate', () => {
         answer.resolve(null);
         await refreshing;
       });
-      expect(hook.current().refresh).toBe<RefreshStatus>('ok');
+      expect(hook.current().refresh).toEqual<RefreshStatus>({ status: 'idle' });
     });
 
     it('ignores a refresh that succeeds after the receipt currency changed', async () => {
@@ -188,6 +197,100 @@ describe('useExchangeRate', () => {
         displayCurrency: 'USD',
         rate: 1.27,
         rateDate: '2026-11-21',
+      });
+    });
+  });
+
+  describe('while a refresh is out, and once it ends', () => {
+    // 14:05 UTC on 30 November 2026, when the refresh's answer arrives.
+    const answeredAt = new Date('2026-11-30T14:05:00Z');
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Shows the receipt in dollars at 1.08, and asks for a refresh that answers when told. */
+    async function refreshOut() {
+      const { refresh, answer } = refreshAnsweredLater();
+      const hook = await setup({ get: fetchesRate(1.08, '2026-11-20'), refresh });
+      await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
+      let refreshing = Promise.resolve();
+      await hook.act(() => {
+        refreshing = hook.current().refreshRate();
+      });
+      async function answerWith(result: Awaited<ReturnType<FetchRate>>) {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(answeredAt);
+        await hook.act(async () => {
+          answer.resolve(result);
+          await refreshing;
+        });
+      }
+      return { ...hook, refresh, answerWith };
+    }
+
+    it('is refreshing until the answer arrives, then says the rate was updated, and when', async () => {
+      const hook = await refreshOut();
+      expect(hook.current().refresh).toEqual<RefreshStatus>({ status: 'refreshing' });
+      await hook.answerWith({ rate: 1.09, date: '2026-11-21' });
+      expect(hook.current().refresh).toEqual<RefreshStatus>({
+        status: 'updated',
+        checkedAt: answeredAt.getTime(),
+      });
+    });
+
+    it.each([
+      ['the same rate, from a later day', { rate: 1.08, date: '2026-11-21' }, 'updated'],
+      ['a new rate, from the same day', { rate: 1.09, date: '2026-11-20' }, 'updated'],
+      ['the same rate, from the same day', { rate: 1.08, date: '2026-11-20' }, 'unchanged'],
+    ] as const)('says the rate is %s: %s', async (_case, result, status) => {
+      const hook = await refreshOut();
+      await hook.answerWith(result);
+      expect(hook.current().refresh).toEqual<RefreshStatus>({
+        status,
+        checkedAt: answeredAt.getTime(),
+      });
+    });
+
+    it('sends no second request when asked again while one is out', async () => {
+      const hook = await refreshOut();
+      await hook.act(() => hook.current().refreshRate());
+      expect(hook.refresh).toHaveBeenCalledOnce();
+      await hook.answerWith({ rate: 1.09, date: '2026-11-21' });
+      expect(hook.current().refresh.status).toBe('updated');
+      expect(hook.rate().rate).toBe(1.09);
+    });
+
+    it('stops refreshing, and says so, when the refresh fails', async () => {
+      const hook = await refreshOut();
+      await hook.answerWith(null);
+      expect(hook.current().refresh).toEqual<RefreshStatus>({ status: 'failed' });
+    });
+
+    it('stops refreshing, and says nothing of it, when the room changed while it was out', async () => {
+      const hook = await refreshOut();
+      await hook.act(() => hook.peerSetsRate('USD', 1.1, '2026-11-21'));
+      expect(hook.current().refresh).toEqual<RefreshStatus>({ status: 'refreshing' });
+      await hook.answerWith({ rate: 1.09, date: '2026-11-22' });
+      expect(hook.current().refresh).toEqual<RefreshStatus>({ status: 'idle' });
+    });
+
+    it('says nothing of an update once someone else in the room changes the rate', async () => {
+      const hook = await refreshOut();
+      await hook.answerWith({ rate: 1.09, date: '2026-11-21' });
+      await hook.act(() => hook.peerSetsRate('USD', 1.1, '2026-11-22'));
+      expect(hook.current().refresh).toEqual<RefreshStatus>({ status: 'idle' });
+    });
+
+    it('leaves the room as it is when the editor goes before the answer arrives', async () => {
+      const hook = await refreshOut();
+      await hook.unmount();
+      await hook.answerWith({ rate: 1.09, date: '2026-11-21' });
+      expect(hook.rate()).toEqual({
+        currency: 'EUR',
+        displayCurrency: 'USD',
+        rate: 1.08,
+        rateDate: '2026-11-20',
       });
     });
   });
