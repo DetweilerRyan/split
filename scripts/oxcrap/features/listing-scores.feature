@@ -1,0 +1,74 @@
+Feature: Listing every function's score
+  With --verbose, or -v, the check also lists every function it scored, by file and in source
+  order, so a developer can see what each one scored and that it was scored at all. The findings,
+  and whether the check passes, stay as they are.
+
+  Scenario: Every function is listed by file and line, with its numbers, before the findings
+    Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
+    And Dana has a file "src/rate.ts":
+      """
+      export function rate(n: number) {
+        return n > 0 ? n : 0;
+      }
+      
+      export function round(n: number) {
+        return Math.round(n);
+      }
+      """
+    And Dana's tests ran none of "src/grade.ts"
+    And Dana's tests ran all of "src/rate.ts"
+    When Dana runs "oxcrap --verbose --coverage coverage.json src"
+    Then Dana's check fails
+    And Dana sees:
+      """
+      CRAP scores:
+      - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%, over the limits
+      - src/rate.ts:1 rate: CRAP 2, complexity 2, coverage 100%
+      - src/rate.ts:5 round: CRAP 1, complexity 1, coverage 100%
+      
+      CRAP findings:
+      - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10).
+      """
+
+  Scenario: With no findings, the list comes before the usual line, and the check passes
+    Given Dana has a function "grade" with complexity 6 in "src/grade.ts"
+    And Dana's tests ran all of "src/grade.ts"
+    When Dana runs "oxcrap -v --coverage coverage.json src"
+    Then Dana's check passes
+    And Dana sees:
+      """
+      CRAP scores:
+      - src/grade.ts:1 grade: CRAP 6, complexity 6, coverage 100%
+      
+      No CRAP findings.
+      """
+
+  Scenario: A function over the limits that its comment allows is listed as allowed
+    Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
+    And Dana has written "// @crap-allow CRAP 156, complexity 12. One per rate." above "grade" in "src/grade.ts"
+    And Dana's tests ran none of "src/grade.ts"
+    When Dana runs "oxcrap -v --coverage coverage.json src"
+    Then Dana's check passes
+    And Dana sees:
+      """
+      - src/grade.ts:2 grade: CRAP 156, complexity 12, coverage 0%, over the limits, allowed by its @crap-allow comment
+      """
+
+  Scenario: Files with no functions say so
+    Given Dana has a file "src/keep.ts" with no functions
+    And Dana's tests ran none of "src/keep.ts"
+    When Dana runs "oxcrap -v --coverage coverage.json src"
+    Then Dana's check passes
+    And Dana sees:
+      """
+      CRAP scores: no functions to score.
+      
+      No CRAP findings.
+      """
+
+  Scenario: Without --verbose, only the findings are printed
+    Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
+    And Dana's tests ran none of "src/grade.ts"
+    When Dana runs "oxcrap --coverage coverage.json src"
+    Then Dana's check fails
+    And Dana doesn't see "CRAP scores:"

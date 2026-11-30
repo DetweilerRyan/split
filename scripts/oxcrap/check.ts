@@ -1,5 +1,5 @@
 // The CRAP rules: which functions are over the limits, and which @crap-allow comments no longer
-// match their function.
+// match their function; and, for --verbose, how every function scored.
 import type { Allow, Finding } from './allow.ts';
 import type { Limits } from './config.ts';
 import type { Fn } from './functions.ts';
@@ -26,6 +26,14 @@ function describe(s: Scored) {
   return `${s.fn.name}: ${numbers(s)}, coverage ${Math.round(s.coverage * 100)}%`;
 }
 
+// The score is compared as it's printed and written in @crap-allow comments: to one decimal place.
+function overLimit(s: Scored, limits: Limits) {
+  return round(s.crap) > limits.crap || s.fn.complexity > limits.complexity;
+}
+function matches(s: Scored, allow: Allow) {
+  return round(s.crap) === allow.crap && s.fn.complexity === allow.complexity;
+}
+
 function order(a: Finding, b: Finding) {
   // Stryker disable next-line EqualityOperator: the files differ by here, so `<=` is the same as `<`.
   return a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1;
@@ -37,27 +45,23 @@ function order(a: Finding, b: Finding) {
  * is within the limits.
  */
 export function check(scored: readonly Scored[], allowed: ReadonlyMap<Fn, Allow>, limits: Limits) {
-  // The score is compared as it's printed and written in @crap-allow comments: to one decimal place.
-  function overLimit(s: Scored) {
-    return round(s.crap) > limits.crap || s.fn.complexity > limits.complexity;
-  }
   const problems: Finding[] = [];
   for (const s of scored) {
     const allow = allowed.get(s.fn);
     if (allow !== undefined) {
       const at = { file: allow.file, line: allow.line };
-      if (!overLimit(s)) {
+      if (!overLimit(s, limits)) {
         problems.push({
           ...at,
           message: `${describe(s)}. It's within the limits now, so delete its @crap-allow comment.`,
         });
-      } else if (round(s.crap) !== allow.crap || s.fn.complexity !== allow.complexity) {
+      } else if (!matches(s, allow)) {
         problems.push({
           ...at,
           message: `${describe(s)}, but its @crap-allow comment says CRAP ${allow.crap}, complexity ${allow.complexity}. Update the comment to \`// @crap-allow ${numbers(s)}.\`, and check its reason still holds.`,
         });
       }
-    } else if (overLimit(s)) {
+    } else if (overLimit(s, limits)) {
       problems.push({
         file: s.file,
         line: s.fn.start.line,
@@ -66,4 +70,27 @@ export function check(scored: readonly Scored[], allowed: ReadonlyMap<Fn, Allow>
     }
   }
   return problems.sort(order);
+}
+
+/** How a function stands against the limits, as --verbose prints it after its numbers. */
+function standing(s: Scored, allow: Allow | undefined, limits: Limits) {
+  if (!overLimit(s, limits)) return '';
+  if (allow !== undefined && matches(s, allow)) {
+    return ', over the limits, allowed by its @crap-allow comment';
+  }
+  return ', over the limits';
+}
+
+/**
+ * Every function's score, by file and in source order, for --verbose: its numbers, and whether
+ * it's over the limits or allowed to be.
+ */
+export function scores(scored: readonly Scored[], allowed: ReadonlyMap<Fn, Allow>, limits: Limits) {
+  return scored
+    .map((s) => ({
+      file: s.file,
+      line: s.fn.start.line,
+      message: `${describe(s)}${standing(s, allowed.get(s.fn), limits)}`,
+    }))
+    .toSorted(order);
 }

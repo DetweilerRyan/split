@@ -5,7 +5,7 @@
 import { dirname, isAbsolute, join, posix as posixPath, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Allow, type Finding, findAllows } from './allow.ts';
-import { check, crapOf, type Scored } from './check.ts';
+import { check, crapOf, type Scored, scores } from './check.ts';
 import { CODE_FILES, CONFIG_NAMES, type Config, merge, parseConfig } from './config.ts';
 import { coverageOf, newerThan, parseReport, type Report } from './coverage.ts';
 import { type Fn, moduleExports, parse } from './functions.ts';
@@ -40,7 +40,7 @@ export type Outcome = {
 };
 
 export const USAGE =
-  'Usage: node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [<path>...]';
+  'Usage: node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [-v] [<path>...]';
 
 function toPosix(path: string) {
   return path.split(sep).join('/');
@@ -208,7 +208,10 @@ function coverageByPath(
   return byPath;
 }
 
-/** Every finding in `sources`: the @crap-allow comments' problems, then the scores'. */
+/**
+ * Every finding in `sources`, the @crap-allow comments' problems then the scores', and every
+ * function's score, for --verbose.
+ */
 function findings(
   host: Host,
   sources: readonly string[],
@@ -237,7 +240,10 @@ function findings(
     for (const [fn, allow] of allows.allowed) allowed.set(fn, allow);
     problems.push(...allows.problems);
   }
-  return [...problems, ...check(scored, allowed, config.limits)];
+  return {
+    problems: [...problems, ...check(scored, allowed, config.limits)],
+    scores: scores(scored, allowed, config.limits),
+  };
 }
 
 /** A command-line option's value, reading an empty one, as `--coverage=` gives, as not given. */
@@ -254,6 +260,7 @@ function score(host: Host, args: readonly string[]): Outcome {
       config: { type: 'string', short: 'c' },
       coverage: { type: 'string' },
       'help-url': { type: 'string' },
+      verbose: { type: 'boolean', short: 'v' },
     },
   });
   const configPath = configFile(host, optionValue(values.config));
@@ -276,8 +283,19 @@ function score(host: Host, args: readonly string[]): Outcome {
     return isAbsolute(file) ? file : join(root, file);
   }
   const report = readReport(host, coverage, files.matched.map(absolute));
-  const problems = findings(host, files.scored.map(absolute), report, coverage, config);
-  return outcome(problems, help);
+  const found = findings(host, files.scored.map(absolute), report, coverage, config);
+  return printed(found, help, values.verbose);
+}
+
+/** The findings' outcome, with every function's score before it when --verbose was given. */
+function printed(
+  found: { readonly problems: readonly Finding[]; readonly scores: readonly Finding[] },
+  help: string | undefined,
+  verbose: boolean | undefined,
+): Outcome {
+  const result = outcome(found.problems, help);
+  if (verbose !== true) return result;
+  return { ...result, stdout: [listing(found.scores), ...result.stdout] };
 }
 
 /** The extensions and index files a relative import may leave off, in the order tried. */
@@ -310,6 +328,13 @@ function exportsAt(host: Host, path: string | undefined, modules: Map<string, Ex
   if (path === undefined) return undefined;
   if (!modules.has(path)) modules.set(path, moduleExports(path, host.read(path)));
   return modules.get(path);
+}
+
+/** What --verbose prints before the findings: every function's score, then a blank line. */
+export function listing(scored: readonly Finding[]) {
+  if (scored.length === 0) return 'CRAP scores: no functions to score.\n';
+  const lines = scored.map((s) => `- ${s.file}:${s.line} ${s.message}`);
+  return `CRAP scores:\n${lines.join('\n')}\n`;
 }
 
 /** What to print for `problems`, and the status: 1 with findings, 0 without. */

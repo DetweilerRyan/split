@@ -262,6 +262,13 @@ The project's Claude Code Stop hook runs `npm run oxcrap:app` or `npm run oxcrap
 - **A path is checked on every run,** findings or not, and refused if the file is missing, so a moved or misspelled document can't go unnoticed. It's read from the config's folder (or from the current directory with `--help-url`), like the other paths, and printed from the current directory, so it points to the right file wherever oxCrap runs. `guide` had been printed as written, the only path option that wasn't resolved.
 - **This repository's `.oxcraprc.json` points it at `docs/engineering/testing/crap-testing-practices.md`,** a path, so it's checked to exist.
 
+### `--verbose`
+
+- **It came from [#173](https://github.com/DetweilerRyan/split/issues/173).** On #169, checking that new code was scored meant reading the coverage report by hand: a composition root at 0% unit coverage and an uncovered callback both passed, under the limits, so neither showed in the output.
+- **The list is by file, in source order,** not worst first, since its purpose is to check that a given function was scored. Findings still print last, as before.
+- **One line per function,** in the words findings already use (`name: CRAP n, complexity n, coverage n%`), so it's easy to grep and reads the same as a finding.
+- **It goes to standard output,** before `No CRAP findings.`, and findings stay on standard error, so `--verbose` changes only what's printed, never the exit status.
+
 ### What an independent review changed
 
 A review by a subagent with none of the building session's context ([findings](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7087852542)) led to these fixes:
@@ -387,6 +394,8 @@ It checks that each function's complexity, which functions a `@crap-allow` match
 - **A blocking hook:** #63 chose advice inside the session and a gate in CI.
 - **Other ways to enforce the import rule:** in [dependency direction's sidecar](../../docs/engineering/dependency-direction.meta.md#options-not-taken).
 - **Mutation testing:** deferred. Revisit Stryker for `src/domain/receipt/math.ts` (in `src/utils/` until #94) and `src/sync/seedCodec.ts` with `src/domain/receipt/receiptSeed.ts` (one `src/store/seedCodec.ts` until #94) in its own issue.
+- **A `verbose` option in the config,** beside the flag: it's for an occasional check, not every run ([#173](https://github.com/DetweilerRyan/split/issues/173)).
+- **Machine-readable output, such as `--format json`:** left for a later issue, until a use for it turns up ([#173](https://github.com/DetweilerRyan/split/issues/173)).
 
 ## What would reopen this
 
