@@ -9,6 +9,9 @@
   "workspaceFolder": "${localWorkspaceFolder}",
   "mounts": ["source=/run/sandbox/source,target=/run/sandbox/source,type=bind,readonly"],
   "forwardPorts": [3000],
+  // An IANA time zone, as the sandbox kit sets: Node 26's Temporal throws when it formats a date
+  // under a POSIX zone such as EST5.
+  "containerEnv": { "TZ": "Etc/UTC" },
   "postCreateCommand": "sh scripts/prepare-sandbox.sh",
   "customizations": {
     "vscode": {

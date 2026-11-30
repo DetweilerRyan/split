@@ -30,6 +30,18 @@ capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
       startup:
+        # An IANA time zone for the agent's shells, as #183 asks: Node 26's Temporal throws when it
+        # formats a date under a POSIX zone such as EST5, which a sandbox can inherit. The sandbox
+        # sources /etc/sandbox-persistent.sh before each command; the line is added only once.
+        - description: Set an IANA time zone for the agent's shells
+          user: '1000'
+          command: |
+            set -eu
+            file=/etc/sandbox-persistent.sh
+            line='export TZ=Etc/UTC'
+            if [ -w "$file" ] && ! grep -qxF "$line" "$file"; then
+              printf '%s\n' "$line" >> "$file"
+            fi
         - description: Install SplitSmart dependencies and headless Chromium from the workspace lockfile
           user: '1000'
           env: [WORKSPACE_DIR]
@@ -49,6 +61,7 @@ capabilities:
               sleep 2
             done
             cd "$WORKSPACE_DIR"
+            export TZ=Etc/UTC
             sh scripts/prepare-sandbox.sh
             echo "SplitSmart setup complete"
   - type: com.docker.sandbox/agent-context@1
