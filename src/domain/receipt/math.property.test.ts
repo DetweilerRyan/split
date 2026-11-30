@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
-import { allocateMinor, computeReceiptMath } from './math';
+import { allocateMinor, computeReceiptMath, isClaimed } from './math';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
 
 /** A currency as a receipt might name it, with the code it stands for and its decimals. */
@@ -238,6 +238,25 @@ describe('computeReceiptMath', () => {
           );
         });
         expect(Object.keys(result.perPerson)).toEqual(ids.slice(0, r.participantCount).map(idOf));
+      }),
+    );
+  });
+
+  it("counts as unclaimed exactly the items no participant claims, a stranger's claim aside", () => {
+    fc.assert(
+      fc.property(receipt, (r) => {
+        const snapshot = snapshotOf(r);
+        const result = computeReceiptMath(snapshot);
+        const unclaimed = r.items.filter((item) => claimantsOf(r, item).length === 0);
+        expect(snapshot.items.map((item) => isClaimed(item, snapshot.participants))).toEqual(
+          r.items.map((item) => claimantsOf(r, item).length > 0),
+        );
+        expect(result.unclaimedSubtotal).toBe(
+          major(sum(unclaimed.map((item) => item.minor)), r.currency.exponent),
+        );
+        expect(result.itemsSubtotal).toBe(
+          major(sum(r.items.map((item) => item.minor)), r.currency.exponent),
+        );
       }),
     );
   });
