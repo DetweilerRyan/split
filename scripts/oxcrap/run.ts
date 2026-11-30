@@ -330,10 +330,18 @@ function exportsAt(host: Host, path: string | undefined, modules: Map<string, Ex
   return modules.get(path);
 }
 
+/**
+ * A finding as compilers print theirs, `file:line:column: message`, which editors and CI problem
+ * matchers recognise. Its column counts from 1, as GNU's standards ask.
+ */
+function located(finding: Finding) {
+  return `${finding.file}:${finding.line}:${finding.column + 1}: ${finding.message}`;
+}
+
 /** What --verbose prints before the findings: every function's score, then a blank line. */
 export function listing(scored: readonly Finding[]) {
   if (scored.length === 0) return 'CRAP scores: no functions to score.\n';
-  const lines = scored.map((s) => `- ${s.file}:${s.line} ${s.message}`);
+  const lines = scored.map(located);
   return `CRAP scores:\n${lines.join('\n')}\n`;
 }
 
@@ -343,7 +351,7 @@ export function listing(scored: readonly Finding[]) {
  */
 export function outcome(problems: readonly Finding[], help: string | undefined): Outcome {
   if (problems.length === 0) return { status: 0, stdout: ['No CRAP findings.'], stderr: [] };
-  const lines = problems.map((f) => `- ${f.file}:${f.line} ${f.message}`);
+  const lines = problems.map(located);
   const stdout = [`CRAP findings:\n${lines.join('\n')}`];
   if (help !== undefined) stdout.push(`\nGet help: ${help}`);
   return { status: 1, stdout, stderr: [] };

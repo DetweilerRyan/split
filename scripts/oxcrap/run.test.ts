@@ -91,7 +91,7 @@ describe('run', () => {
     expect(oxcrap(['--coverage', 'coverage.json', 'src'], files, times)).toEqual({
       status: 1,
       stdout: [
-        'CRAP findings:\n- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.',
+        'CRAP findings:\nsrc/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.',
       ],
       stderr: [],
     });
@@ -114,11 +114,27 @@ describe('run', () => {
     ]);
     const quiet = oxcrap(['--coverage', 'coverage.json', 'src'], files, times);
     const scores =
-      'CRAP scores:\n- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%, over the limits\n- src/rate.ts:1 rate: CRAP 2, complexity 2, coverage 100%\n';
+      'CRAP scores:\nsrc/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%, over the limits\nsrc/rate.ts:1:8: rate: CRAP 2, complexity 2, coverage 100%\n';
     expect(oxcrap(['--verbose', '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
       ...quiet,
       stdout: [scores, ...quiet.stdout],
     });
+  });
+
+  it('tells functions on one line apart by their columns, counted from 1', () => {
+    const { files, times } = project({
+      '/repo/src/pair.ts': 'export const pair = [(n: number) => n, (n: number) => -n];\n',
+    });
+    const [scores] = oxcrap(
+      ['--verbose', '--coverage', 'coverage.json', 'src'],
+      files,
+      times,
+    ).stdout;
+    const pair = scores?.split('\n').filter((line) => line.startsWith('src/pair.ts'));
+    expect(pair?.map((line) => line.slice(0, line.indexOf(': ') + 2))).toEqual([
+      'src/pair.ts:1:22: ',
+      'src/pair.ts:1:40: ',
+    ]);
   });
 
   it('refuses -v, which Node tools read as --version, rather than guessing', () => {
@@ -137,7 +153,7 @@ describe('run', () => {
     expect(oxcrap(['--verbose', '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
       status: 0,
       stdout: [
-        'CRAP scores:\n- src/grade.ts:1 grade: CRAP 6, complexity 6, coverage 100%\n',
+        'CRAP scores:\nsrc/grade.ts:1:8: grade: CRAP 6, complexity 6, coverage 100%\n',
         'No CRAP findings.',
       ],
       stderr: [],
@@ -172,7 +188,7 @@ describe('run', () => {
       '/repo/coverage.json': report({ '/repo/web/src/grade.ts': files['/repo/web/src/grade.ts'] }),
     };
     expect(oxcrap(['-c', 'web/crap.json'], all, { '/repo/coverage.json': 2 }).stdout[0]).toContain(
-      '- web/src/grade.ts:1 grade: CRAP 156',
+      'web/src/grade.ts:1:8: grade: CRAP 156',
     );
   });
 
@@ -248,13 +264,13 @@ describe('run', () => {
     const scored = oxcrap(['--coverage', 'coverage.json', 'src/grade.ts'], files, times);
     const listed = scored.stdout[0]?.split('\n').slice(1);
     expect(listed).toHaveLength(1);
-    expect(listed?.[0]).toMatch(/^- src\/grade\.ts:1 grade: /);
+    expect(listed?.[0]).toMatch(/^src\/grade\.ts:1:8: grade: /);
   });
 
   it('scores every code file when the folder named on the command line is the one it scores', () => {
     const { files, times } = project();
     const listed = oxcrap(['--coverage', 'coverage.json', '.'], files, times).stdout[0];
-    expect(listed).toContain('- src/grade.ts:1 grade: ');
+    expect(listed).toContain('src/grade.ts:1:8: grade: ');
   });
 
   it('scores only the code files in a folder named on the command line', () => {
@@ -266,7 +282,7 @@ describe('run', () => {
     const scored = oxcrap(['--coverage', 'coverage.json', 'src'], files, times);
     const listed = scored.stdout[0]?.split('\n').slice(1);
     expect(listed).toHaveLength(1);
-    expect(listed?.[0]).toMatch(/^- src\/grade\.ts:1 grade: /);
+    expect(listed?.[0]).toMatch(/^src\/grade\.ts:1:8: grade: /);
   });
 
   it('refuses a missing report, one older than the code, and one covering none of it', () => {
@@ -300,7 +316,7 @@ describe('run', () => {
       '/repo/coverage.json': 2,
     });
     expect(scored.stdout[0]).toContain(
-      '- src/grade.ts:2 grade: CRAP 132, complexity 11, coverage 0%',
+      'src/grade.ts:2:8: grade: CRAP 132, complexity 11, coverage 0%',
     );
   });
 
@@ -337,7 +353,7 @@ describe('run', () => {
     expect(oxcrap(args, files, times).status).toBe(0);
     const noReason = allowed.replace(' Kept as it is.', '');
     expect(oxcrap(args, { ...files, '/repo/src/grade.ts': noReason }, times).stdout).toEqual([
-      'CRAP findings:\n- src/grade.ts:1 The @crap-allow comment for grade gives no reason.',
+      'CRAP findings:\nsrc/grade.ts:1:1: The @crap-allow comment for grade gives no reason.',
     ]);
   });
 
@@ -346,7 +362,7 @@ describe('run', () => {
       '/repo/src/rank.ts',
     ]);
     expect(oxcrap(['--coverage', 'coverage.json', 'src'], files, times).stdout).toEqual([
-      expect.stringMatching(/^CRAP findings:\n- src\/grade\.ts:1 grade: CRAP 156, [^\n]*$/),
+      expect.stringMatching(/^CRAP findings:\nsrc\/grade\.ts:1:8: grade: CRAP 156, [^\n]*$/),
     ]);
   });
 
@@ -478,10 +494,10 @@ describe('listing', () => {
     expect(listing([])).toBe('CRAP scores: no functions to score.\n');
     expect(
       listing([
-        { file: 'a.ts', line: 1, message: 'm' },
-        { file: 'b.ts', line: 2, message: 'n' },
+        { file: 'a.ts', line: 1, column: 0, message: 'm' },
+        { file: 'b.ts', line: 2, column: 4, message: 'n' },
       ]),
-    ).toBe('CRAP scores:\n- a.ts:1 m\n- b.ts:2 n\n');
+    ).toBe('CRAP scores:\na.ts:1:1: m\nb.ts:2:5: n\n');
   });
 });
 
@@ -493,14 +509,14 @@ describe('isUrl and outcome', () => {
   });
 
   it('prints the help line only with findings and a help value', () => {
-    const finding = { file: 'a.ts', line: 1, message: 'm' };
-    expect(outcome([finding], undefined).stdout).toEqual(['CRAP findings:\n- a.ts:1 m']);
+    const finding = { file: 'a.ts', line: 1, column: 4, message: 'm' };
+    expect(outcome([finding], undefined).stdout).toEqual(['CRAP findings:\na.ts:1:5: m']);
     expect(outcome([finding, { ...finding, line: 2 }], undefined).stdout).toEqual([
-      'CRAP findings:\n- a.ts:1 m\n- a.ts:2 m',
+      'CRAP findings:\na.ts:1:5: m\na.ts:2:5: m',
     ]);
     expect(outcome([finding], 'HELP.md')).toEqual({
       status: 1,
-      stdout: ['CRAP findings:\n- a.ts:1 m', '\nGet help: HELP.md'],
+      stdout: ['CRAP findings:\na.ts:1:5: m', '\nGet help: HELP.md'],
       stderr: [],
     });
     expect(outcome([], 'HELP.md')).toEqual({

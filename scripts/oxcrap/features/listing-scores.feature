@@ -22,12 +22,12 @@ Feature: Listing every function's score
     And Dana sees exactly:
       """
       CRAP scores:
-      - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%, over the limits
-      - src/rate.ts:1 rate: CRAP 2, complexity 2, coverage 100%
-      - src/rate.ts:5 round: CRAP 1, complexity 1, coverage 100%
+      src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%, over the limits
+      src/rate.ts:1:8: rate: CRAP 2, complexity 2, coverage 100%
+      src/rate.ts:5:8: round: CRAP 1, complexity 1, coverage 100%
       
       CRAP findings:
-      - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
+      src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
       """
     And Dana sees nothing on standard error
 
@@ -39,7 +39,7 @@ Feature: Listing every function's score
     And Dana sees exactly:
       """
       CRAP scores:
-      - src/grade.ts:1 grade: CRAP 6, complexity 6, coverage 100%
+      src/grade.ts:1:8: grade: CRAP 6, complexity 6, coverage 100%
       
       No CRAP findings.
       """
@@ -53,7 +53,7 @@ Feature: Listing every function's score
     And Dana sees exactly:
       """
       CRAP scores:
-      - src/grade.ts:2 grade: CRAP 156, complexity 12, coverage 0%, over the limits, allowed by its @crap-allow comment
+      src/grade.ts:2:8: grade: CRAP 156, complexity 12, coverage 0%, over the limits, allowed by its @crap-allow comment
       
       No CRAP findings.
       """
@@ -67,10 +67,10 @@ Feature: Listing every function's score
     And Dana sees exactly:
       """
       CRAP scores:
-      - src/grade.ts:2 grade: CRAP 182, complexity 13, coverage 0%, over the limits
+      src/grade.ts:2:8: grade: CRAP 182, complexity 13, coverage 0%, over the limits
       
       CRAP findings:
-      - src/grade.ts:1 grade: CRAP 182, complexity 13, coverage 0%, but its @crap-allow comment says CRAP 156, complexity 12. Update the comment to `// @crap-allow CRAP 182, complexity 13.`, and check its reason still holds.
+      src/grade.ts:1:1: grade: CRAP 182, complexity 13, coverage 0%, but its @crap-allow comment says CRAP 156, complexity 12. Update the comment to `// @crap-allow CRAP 182, complexity 13.`, and check its reason still holds.
       """
 
   Scenario: When no function was scored, the list says so
@@ -93,6 +93,6 @@ Feature: Listing every function's score
     And Dana sees exactly:
       """
       CRAP findings:
-      - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
+      src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
       """
     And Dana sees nothing on standard error

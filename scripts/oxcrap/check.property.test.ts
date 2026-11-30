@@ -112,7 +112,13 @@ function scoredFor(g: Generated, index: number): Scored {
 
 /** The comment above `g`, if its standing has one. */
 function allowFor(g: Generated): Allow | undefined {
-  const comment = { file: g.file, line: g.line, lastLine: g.line, reason: 'A reason.' };
+  const comment = {
+    file: g.file,
+    line: g.line,
+    column: 0,
+    lastLine: g.line,
+    reason: 'A reason.',
+  };
   switch (g.standing) {
     case 'within':
     case 'over':

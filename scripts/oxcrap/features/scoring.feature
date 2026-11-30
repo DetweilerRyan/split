@@ -11,7 +11,7 @@ Feature: Scoring functions
     And Dana sees exactly:
       """
       CRAP findings:
-      - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
+      src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
       
       Get help: HELP.md
       """
@@ -33,7 +33,7 @@ Feature: Scoring functions
     And Dana's tests ran none of "src/deep/rank.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
-    And Dana sees "- src/deep/rank.ts:1 rank: CRAP 156"
+    And Dana sees "src/deep/rank.ts:1:8: rank: CRAP 156"
     And Dana doesn't see "rankTest"
     And Dana doesn't see "lib:"
     And Dana doesn't see "built:"
@@ -50,7 +50,11 @@ Feature: Scoring functions
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage ../coverage.json ." in "src"
     Then Dana's check fails
-    And Dana sees "- grade.ts:1 grade: CRAP 156"
+    And Dana sees exactly:
+      """
+      CRAP findings:
+      grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
+      """
 
   Scenario: A single file named on the command line is the only one scored
     Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
@@ -58,7 +62,7 @@ Feature: Scoring functions
     And Dana's tests ran none of "src/grade.ts"
     And Dana's tests ran none of "src/rank.ts"
     When Dana runs "oxcrap --coverage coverage.json src/grade.ts"
-    Then Dana sees "- src/grade.ts:1 grade: CRAP 156"
+    Then Dana sees "src/grade.ts:1:8: grade: CRAP 156"
     And Dana doesn't see "rank"
 
   Scenario: A path that doesn't exist is an error

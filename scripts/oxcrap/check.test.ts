@@ -11,7 +11,8 @@ function scored(name: string, complexity: number, coverage: number, line = 1): S
     name,
     complexity,
     offset: { start: 0, end: 0 },
-    start: { line, column: 0 },
+    // After `export `, so a test can tell the function's column from its comment's.
+    start: { line, column: 7 },
     end: { line: line + 8, column: 1 },
     parents: [],
     passedToCall: false,
@@ -23,6 +24,7 @@ function allowFor(crap: number, complexity: number, line = 1): Allow {
   return {
     file: 'src/a.ts',
     line,
+    column: 0,
     lastLine: line,
     crap,
     complexity,
@@ -131,8 +133,21 @@ describe('check', () => {
       {
         file: 'src/allowed.ts',
         line: 8,
+        column: 0,
         message:
           "a: CRAP 20, complexity 4, coverage 0%. It's within the limits now, so delete its @crap-allow comment.",
+      },
+    ]);
+  });
+
+  it('reports a function over the limits at its own line and column', () => {
+    expect(check([scored('a', 12, 0, 3)], new Map(), limits)).toEqual([
+      {
+        file: 'src/a.ts',
+        line: 3,
+        column: 7,
+        message:
+          'a: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.',
       },
     ]);
   });
@@ -161,31 +176,39 @@ describe('scores', () => {
         limits,
       ),
     ).toEqual([
-      { file: 'src/a.ts', line: 5, message: 'within: CRAP 4, complexity 4, coverage 100%' },
+      {
+        file: 'src/a.ts',
+        line: 5,
+        column: 7,
+        message: 'within: CRAP 4, complexity 4, coverage 100%',
+      },
       {
         file: 'src/a.ts',
         line: 20,
+        column: 7,
         message: 'over: CRAP 156, complexity 12, coverage 0%, over the limits',
       },
       {
         file: 'src/a.ts',
         line: 40,
+        column: 7,
         message:
           'allowed: CRAP 156, complexity 12, coverage 0%, over the limits, allowed by its @crap-allow comment',
       },
       {
         file: 'src/a.ts',
         line: 60,
+        column: 7,
         message: 'stale: CRAP 182, complexity 13, coverage 0%, over the limits',
       },
-      { file: 'src/b.ts', line: 1, message: 'b: CRAP 3, complexity 3, coverage 100%' },
+      { file: 'src/b.ts', line: 1, column: 7, message: 'b: CRAP 3, complexity 3, coverage 100%' },
     ]);
   });
 
   it('lists a function within the limits with a @crap-allow comment as within them', () => {
     const s = scored('a', 4, 0);
     expect(scores([s], new Map([[s.fn, allowFor(20, 4)]]), limits)).toEqual([
-      { file: 'src/a.ts', line: 1, message: 'a: CRAP 20, complexity 4, coverage 0%' },
+      { file: 'src/a.ts', line: 1, column: 7, message: 'a: CRAP 20, complexity 4, coverage 0%' },
     ]);
   });
 

@@ -1,11 +1,22 @@
 // Reads the `@crap-allow` comments in a parsed file and matches each to the function it's above.
 import type { Comment, Fn, Parsed } from './functions.ts';
 
-export type Finding = { readonly file: string; readonly line: number; readonly message: string };
+/**
+ * Something to print about a place in a file: a 1-based line and a 0-based column in UTF-16
+ * units, as a function's `Position` gives them.
+ */
+export type Finding = {
+  readonly file: string;
+  readonly line: number;
+  readonly column: number;
+  readonly message: string;
+};
 export type Allow = {
   readonly file: string;
-  /** The comment's first and last lines. */
+  /** The comment's first line, and its column there. */
   readonly line: number;
+  readonly column: number;
+  /** The comment's last line. */
   readonly lastLine: number;
   readonly crap: number;
   readonly complexity: number;
@@ -120,8 +131,8 @@ export function findAllows(file: string, source: string, parsed: Parsed) {
   for (const comment of parsed.comments) {
     const text = commentText(comment);
     if (!DIRECTIVE.test(text)) continue;
-    const line = parsed.position(comment.start).line;
-    const at = { file, line };
+    const { line, column } = parsed.position(comment.start);
+    const at = { file, line, column };
     const match = FORMAT.exec(text);
     if (match === null) {
       problems.push({ ...at, message: `This @crap-allow comment isn’t in the form ${FORM}.` });
@@ -142,8 +153,7 @@ export function findAllows(file: string, source: string, parsed: Parsed) {
       problems.push({ ...at, message: `The @crap-allow comment for ${fn.name} gives no reason.` });
     }
     allowed.set(fn, {
-      file,
-      line,
+      ...at,
       lastLine: parsed.position(comment.end).line,
       crap: Number(match[1]),
       complexity: Number(match[2]),

@@ -122,12 +122,14 @@ oxCrap's config follows oxlint's and oxfmt's:
 
 **The report goes to standard output:** the `--verbose` list, then the findings or `No CRAP findings.`, then the `Get help:` line. **Standard error carries only a problem that stops the run,** such as a missing report.
 
-With no findings, it prints `No CRAP findings.` Otherwise it lists each finding with its file and line, and says what to do about it:
+**Each line about a function reads `file:line:column: message`,** the form compilers print, which editors and CI problem matchers recognise. The column counts from 1, in UTF-16 code units. A finding about a `@crap-allow` comment points at the comment.
+
+With no findings, it prints `No CRAP findings.` Otherwise it lists each finding, and says what to do about it:
 
 ```text
 CRAP findings:
-- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
-- src/rate.ts:1 rate: CRAP 182, complexity 13, coverage 0%, but its @crap-allow comment says CRAP 156, complexity 12. Update the comment to `// @crap-allow CRAP 182, complexity 13.`, and check its reason still holds.
+src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
+src/rate.ts:1:1: rate: CRAP 182, complexity 13, coverage 0%, but its @crap-allow comment says CRAP 156, complexity 12. Update the comment to `// @crap-allow CRAP 182, complexity 13.`, and check its reason still holds.
 
 Get help: docs/crap.md
 ```
@@ -136,15 +138,17 @@ With `--verbose`, it first lists every function it scored, by file and in source
 
 ```text
 CRAP scores:
-- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%, over the limits
-- src/rate.ts:1 rate: CRAP 2, complexity 2, coverage 100%
-- src/rate.ts:5 round: CRAP 1, complexity 1, coverage 100%
+src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%, over the limits
+src/rate.ts:1:8: rate: CRAP 2, complexity 2, coverage 100%
+src/rate.ts:5:8: round: CRAP 1, complexity 1, coverage 100%
 
 CRAP findings:
-- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
+src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
 ```
 
 With `nestedFunctions` set to `"enclosing"`, the default, a nested function isn't listed on its own; with `"own"`, it is.
+
+**Leave out `--verbose` where a problem matcher reads the output,** since its lines are in the same form as the findings and would match too.
 
 A function inside another is named with the functions around it, such as `RoomView > changeDisplayCurrency`. An unnamed one is named by what it's assigned to, the call it's passed to (`items.forEach callback`), or its JSX attribute (`onClick`). One that's called where it's written, such as an IIFE with or without brackets, is `(anonymous)`.
 
