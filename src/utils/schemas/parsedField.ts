@@ -17,18 +17,30 @@ function isBlank(input: unknown): boolean {
 }
 
 /**
- * `input` as the text it was written as. A number reads as its digits; anything else that isn't
- * text, such as an object a peer stored, reads as `''`, never as `"[object Object]"`.
+ * `input` as text a person can read, so a value a peer stored where text belongs stays visible
+ * rather than being hidden and then written over. Text reads as itself, an object, array or
+ * boolean as its JSON, never as `"[object Object]"`, and anything else, such as a number, as
+ * `String` gives it.
  */
 function rawText(input: unknown): string {
   if (typeof input === 'string') return input;
-  return typeof input === 'number' ? String(input) : '';
+  if (typeof input === 'boolean' || (typeof input === 'object' && input !== null)) {
+    try {
+      return JSON.stringify(input);
+    } catch {
+      // An object JSON can't write, such as one holding a bigint, reads as `String` gives it.
+    }
+  }
+  return String(input);
 }
 
 /**
  * A schema that reads any value through `codec` as a `ParsedField`, and never fails. A blank value
  * reads as `empty`, a value the codec decodes as `valid`, and anything else as `invalid`, keeping
  * its raw text. The key may be missing, so it fits in an object schema read from storage.
+ *
+ * It only reads: its transform runs one way, so `encode` on it throws. Write a value through the
+ * bare codec, with `codec.encode(value)`.
  */
 export function parsedFieldSchema<T extends z.ZodType>(codec: T) {
   return z
