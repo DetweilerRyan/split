@@ -83,12 +83,32 @@ describe('UnclaimedBanner', () => {
       .toHaveAttribute('value', '50');
   });
 
-  it('measures the share of items claimed when a discount takes the total below zero', async () => {
-    const items = [item('item-0', 5, true), item('item-1', 2, false), item('item-2', -10, false)];
-    const { screen } = await renderBanner({ items, unclaimed: -8 });
+  it('leaves an unclaimed discount out of the bar', async () => {
+    // Pizza €20 claimed, Drinks €10 unclaimed, Coupon −€20 unclaimed: €20 of the €30 charged.
+    const items = [item('item-0', 20, true), item('item-1', 10, false), item('item-2', -20, false)];
+    const { screen } = await renderBanner({ items, unclaimed: 10 });
     await expect
       .element(screen.getByRole('progressbar', { name: 'Claimed' }))
-      .toHaveAttribute('value', '33');
+      .toHaveAttribute('value', '66');
+    await expect.element(screen.getByText('€10.00 unclaimed')).toBeVisible();
+  });
+
+  it('holds the bar short of full, and not all claimed, while only a discount is unclaimed', async () => {
+    const items = [item('item-0', 10, true), item('item-1', -3, false)];
+    const { screen } = await renderBanner({ items, unclaimed: 0 });
+    await expect
+      .element(screen.getByRole('progressbar', { name: 'Claimed' }))
+      .toHaveAttribute('value', '99');
+    await expect.element(screen.getByText('€0.00 unclaimed')).toBeVisible();
+    await expect.element(screen.getByText('All claimed')).not.toBeInTheDocument();
+  });
+
+  it('measures the share of items claimed when every item is free or a discount', async () => {
+    const items = [item('item-0', 0, true), item('item-1', -10, false)];
+    const { screen } = await renderBanner({ items, unclaimed: 0 });
+    await expect
+      .element(screen.getByRole('progressbar', { name: 'Claimed' }))
+      .toHaveAttribute('value', '50');
   });
 
   it('fills the bar when every free item is claimed', async () => {
@@ -99,15 +119,28 @@ describe('UnclaimedBanner', () => {
       .toHaveAttribute('value', '100');
   });
 
-  it('shows no bar when the receipt has no items', async () => {
+  it('shows neither bar nor claimed status when the receipt has no items', async () => {
     const { screen } = await renderBanner({ items: [], unclaimed: 0 });
     await expect.element(screen.getByRole('progressbar')).not.toBeInTheDocument();
+    await expect.element(screen.getByText('All claimed')).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/\d unclaimed$/)).not.toBeInTheDocument();
   });
 
   it('counts a claim by someone no longer in the room as no claim', async () => {
     const left = { ...item('item-0', 10, false), claims: { [gone]: true } };
     const { screen } = await renderBanner({ items: [left], unclaimed: 10 });
     await expect.element(screen.getByText('€10.00 unclaimed')).toBeVisible();
+  });
+
+  it('leaves a claim by someone no longer in the room out of the bar', async () => {
+    const left = { ...item('item-1', 10, false), claims: { [gone]: true } };
+    const { screen } = await renderBanner({
+      items: [item('item-0', 10, true), left],
+      unclaimed: 10,
+    });
+    await expect
+      .element(screen.getByRole('progressbar', { name: 'Claimed' }))
+      .toHaveAttribute('value', '50');
   });
 
   it('still shows an unclaimed item that costs nothing, rather than all claimed', async () => {

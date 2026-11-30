@@ -22,7 +22,10 @@ export type ReceiptMath = {
   readonly exponent: number;
   readonly displayCurrency: string | null;
   readonly itemsSubtotal: number;
-  /** The part of itemsSubtotal in items no participant claims, as isClaimed decides. */
+  /**
+   * The amounts of the items priced above zero that no participant claims, as isClaimed decides.
+   * An unclaimed discount isn't taken off it.
+   */
   readonly unclaimedSubtotal: number;
   readonly cardTotal: number;
   readonly grandTotal: number;
@@ -93,10 +96,11 @@ export function isClaimed(item: ReceiptItem, participants: readonly Participant[
 
 /**
  * How much of a receipt's items `participants` claim, as a whole percent for a progress bar, or
- * null when there are no items. When the items come to more than zero, it's the claimed items'
- * share of that total, in minor units of `currency`. Otherwise, such as with only free items or a
- * discount, it's the share of the items that are claimed. It rounds down, and stays at 99 at most
- * while any item is unclaimed, so it reaches 100 only once every item is claimed.
+ * null when there are no items. It's the claimed share of the items priced above zero, in minor
+ * units of `currency`, so a discount line counts toward neither the claimed amount nor the total.
+ * With no item priced above zero, such as only free items or discounts, it's the share of the
+ * items that are claimed. It rounds down, and stays at 99 at most while any item, a discount
+ * included, is unclaimed, so it reaches 100 only once every item is claimed.
  */
 export function claimedPercent(
   items: readonly ReceiptItem[],
@@ -106,12 +110,12 @@ export function claimedPercent(
   if (items.length === 0) return null;
   const unclaimed = items.filter((item) => !isClaimed(item, participants));
   if (unclaimed.length === 0) return 100;
-  const totalMinor = subtotalMinor(items, currency);
+  const totalMinor = chargesMinor(items, currency);
   const percent =
     totalMinor > 0
-      ? floorPercent(totalMinor - subtotalMinor(unclaimed, currency), totalMinor)
+      ? floorPercent(totalMinor - chargesMinor(unclaimed, currency), totalMinor)
       : floorPercent(items.length - unclaimed.length, items.length);
-  return Math.min(99, Math.max(0, percent));
+  return Math.min(99, percent);
 }
 
 /** `part` as a whole percent of `whole`, rounded down. Both are integers, and `whole` is positive. */
@@ -187,7 +191,7 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
   });
 
   const itemsSubtotalMinor = subtotalMinor(snapshot.items, currency);
-  const unclaimedSubtotalMinor = subtotalMinor(
+  const unclaimedSubtotalMinor = chargesMinor(
     snapshot.items.filter((item) => !isClaimed(item, snapshot.participants)),
     currency,
   );
@@ -251,6 +255,14 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
 /** The items' amounts added up in minor units of `currency`, each rounded to a minor unit first. */
 function subtotalMinor(items: readonly ReceiptItem[], currency: string) {
   return items.reduce((sum, item) => sum + toMinor(item.eur, currency), 0);
+}
+
+/**
+ * The amounts of the items priced above zero added up, as subtotalMinor adds them, leaving out
+ * free items and discount lines.
+ */
+function chargesMinor(items: readonly ReceiptItem[], currency: string) {
+  return items.reduce((sum, item) => sum + Math.max(0, toMinor(item.eur, currency)), 0);
 }
 
 /** Whether a receipt's totals are shown in another currency, and at what rate. */

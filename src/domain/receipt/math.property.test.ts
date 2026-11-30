@@ -64,17 +64,16 @@ const claims = fc.record(
 
 const minor = fc.integer({ min: 0, max: 1_000_000 });
 
+/**
+ * How far past its rounded value an item's amount is written, up to 0.45 of a minor unit, as a
+ * receipt might, so every amount still rounds to its `minor`.
+ */
+const offset = fc.double({ min: 0, max: 0.45, noNaN: true });
+
 const receipt = fc.record({
   currency: receiptCurrency,
   participantCount: fc.integer({ min: 0, max: ids.length }),
-  // `offset` writes an amount up to 0.45 of a minor unit past its rounded value, as a receipt
-  // might, so every amount still rounds to `minor`.
-  items: fc.array(
-    fc.record({ minor, claims, offset: fc.double({ min: 0, max: 0.45, noNaN: true }) }),
-    {
-      maxLength: 6,
-    },
-  ),
+  items: fc.array(fc.record({ minor, claims, offset }), { maxLength: 6 }),
   cardTipMinor: fc.oneof(fc.constant(0), minor),
   cashTipMinor: fc.oneof(fc.constant(0), minor),
   display: displayCurrency,
@@ -132,6 +131,26 @@ function claimantsOf(r: Receipt, item: Receipt['items'][number]) {
 function sum(values: readonly number[]) {
   return values.reduce((total, value) => total + value, 0);
 }
+
+/** The amounts of the items priced above zero, added up: what the receipt charges before discounts. */
+function chargesOf(items: Receipt['items']) {
+  return sum(items.map((item) => Math.max(0, item.minor)));
+}
+
+/** A price as a receipt might list it: free, a charge, or a discount. */
+const price = fc.oneof(
+  fc.constant(0),
+  minor,
+  minor.map((amount) => -amount),
+);
+
+/** A receipt whose items may be free or discounts, so its total may be zero or below. */
+const pricedReceipt = fc
+  .tuple(receipt, fc.array(price, { minLength: 6, maxLength: 6 }))
+  .map(([r, prices]): Receipt => ({
+    ...r,
+    items: r.items.map((item, index) => ({ ...item, minor: prices[index] ?? 0 })),
+  }));
 
 describe('allocateMinor', () => {
   const weights = fc.array(fc.oneof(fc.constant(0), fc.integer({ min: 1, max: 1_000_000 })), {
@@ -242,18 +261,16 @@ describe('computeReceiptMath', () => {
     );
   });
 
-  it("counts as unclaimed exactly the items no participant claims, a stranger's claim aside", () => {
+  it("counts as unclaimed the charges no participant claims, a stranger's claim and discounts aside", () => {
     fc.assert(
-      fc.property(receipt, (r) => {
+      fc.property(pricedReceipt, (r) => {
         const snapshot = snapshotOf(r);
         const result = computeReceiptMath(snapshot);
         const unclaimed = r.items.filter((item) => claimantsOf(r, item).length === 0);
         expect(snapshot.items.map((item) => isClaimed(item, snapshot.participants))).toEqual(
           r.items.map((item) => claimantsOf(r, item).length > 0),
         );
-        expect(result.unclaimedSubtotal).toBe(
-          major(sum(unclaimed.map((item) => item.minor)), r.currency.exponent),
-        );
+        expect(result.unclaimedSubtotal).toBe(major(chargesOf(unclaimed), r.currency.exponent));
         expect(result.itemsSubtotal).toBe(
           major(sum(r.items.map((item) => item.minor)), r.currency.exponent),
         );
@@ -336,27 +353,68 @@ describe('shareItems', () => {
 });
 
 describe('claimedPercent', () => {
-  /** A price as a receipt might list it: free, a charge, or a discount. */
-  const price = fc.oneof(
-    fc.constant(0),
-    minor,
-    minor.map((amount) => -amount),
+  /** Claims that name no participant: each absent or off, and perhaps a stranger's, which doesn't count. */
+  const noClaims = fc.record(
+    {
+      a: fc.constant(false),
+      b: fc.constant(false),
+      c: fc.constant(false),
+      d: fc.constant(false),
+      stranger: fc.boolean(),
+    },
+    { requiredKeys: [] },
   );
 
-  /** A receipt whose items may be free or discounts, so its total may be zero or below. */
-  const pricedReceipt = fc
-    .tuple(receipt, fc.array(price, { minLength: 6, maxLength: 6 }))
-    .map(([r, prices]): Receipt => ({
-      ...r,
-      items: r.items.map((item, index) => ({ ...item, minor: prices[index] ?? 0 })),
-    }));
+  /** `r` with `item` put in among its items, at `at` counted round them. */
+  function withItem(r: Receipt, item: Receipt['items'][number], at: number): Receipt {
+    const index = at % (r.items.length + 1);
+    return { ...r, items: [...r.items.slice(0, index), item, ...r.items.slice(index)] };
+  }
 
-  /** What the generator knows of a receipt: its total and claimed amount, and how many items are claimed. */
+  /** A priced receipt with an item priced above zero, claimed or not, and an item no participant claims. */
+  const chargedAndUnclaimed = fc
+    .tuple(
+      pricedReceipt,
+      fc.record({ minor: fc.integer({ min: 1, max: 1_000_000 }), claims, offset }),
+      fc.record({ minor: price, claims: noClaims, offset }),
+      fc.nat(),
+      fc.nat(),
+    )
+    .map(([r, charge, unclaimed, chargeAt, unclaimedAt]) =>
+      withItem(withItem(r, charge, chargeAt), unclaimed, unclaimedAt),
+    );
+
+  /** A receipt of at least one item, each free or a discount, so none is priced above zero. */
+  const noCharges = fc
+    .tuple(
+      receipt,
+      fc.array(
+        fc.oneof(
+          fc.constant(0),
+          minor.map((amount) => -amount),
+        ),
+        {
+          minLength: 7,
+          maxLength: 7,
+        },
+      ),
+      fc.record({ claims, offset }),
+      fc.nat(),
+    )
+    .map(([r, prices, extra, extraAt]) =>
+      withItem(
+        { ...r, items: r.items.map((item, index) => ({ ...item, minor: prices[index] ?? 0 })) },
+        { ...extra, minor: prices[6] ?? 0 },
+        extraAt,
+      ),
+    );
+
+  /** What the generator knows of a receipt: its charges, the claimed part of them, and how many items are claimed. */
   function claimsOf(r: Receipt) {
     const claimed = r.items.filter((item) => claimantsOf(r, item).length > 0);
     return {
-      totalMinor: sum(r.items.map((item) => item.minor)),
-      claimedMinor: sum(claimed.map((item) => item.minor)),
+      chargesMinor: chargesOf(r.items),
+      claimedChargesMinor: chargesOf(claimed),
       claimedCount: claimed.length,
     };
   }
@@ -384,24 +442,22 @@ describe('claimedPercent', () => {
     );
   });
 
-  it('never overstates the claimed share of a total above zero, and rounds it down', () => {
+  it('is the claimed share of the charges, leaving discounts out, rounded down and short of 100', () => {
     fc.assert(
-      fc.property(pricedReceipt, (r) => {
-        const { totalMinor, claimedMinor, claimedCount } = claimsOf(r);
-        if (totalMinor <= 0 || claimedCount === r.items.length) return;
-        const exact = (claimedMinor * 100) / totalMinor;
+      fc.property(chargedAndUnclaimed, (r) => {
+        const { chargesMinor, claimedChargesMinor } = claimsOf(r);
+        const exact = Math.min(99, (claimedChargesMinor * 100) / chargesMinor);
         const percent = percentOf(r) ?? NaN;
-        expect(percent).toBeLessThanOrEqual(Math.max(0, exact));
-        expect(percent).toBeGreaterThan(Math.min(99, exact) - 1);
+        expect(percent).toBeLessThanOrEqual(exact);
+        expect(percent).toBeGreaterThan(exact - 1);
       }),
     );
   });
 
-  it('measures the share of items claimed, rounded down, when the total is zero or below', () => {
+  it('measures the share of items claimed, rounded down, when no item is priced above zero', () => {
     fc.assert(
-      fc.property(pricedReceipt, (r) => {
-        const { totalMinor, claimedCount } = claimsOf(r);
-        if (totalMinor > 0 || r.items.length === 0) return;
+      fc.property(noCharges, (r) => {
+        const { claimedCount } = claimsOf(r);
         const exact = (claimedCount * 100) / r.items.length;
         const percent = percentOf(r) ?? NaN;
         expect(percent).toBeLessThanOrEqual(exact);

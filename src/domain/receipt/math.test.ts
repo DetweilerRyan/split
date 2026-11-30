@@ -383,6 +383,17 @@ describe('unclaimedSubtotal', () => {
     expect(result.unclaimedSubtotal).toBe(6.5);
   });
 
+  it("doesn't take an unclaimed discount off the unclaimed charges", () => {
+    // Pizza €20 claimed, Drinks €10 unclaimed, Coupon −€20 unclaimed.
+    const snap = makeSnapshot('EUR', [20, 10, -20], [['a'], [], []]);
+    expect(computeReceiptMath(snap).unclaimedSubtotal).toBe(10);
+  });
+
+  it('is nothing while only a discount is unclaimed', () => {
+    const snap = makeSnapshot('EUR', [10, -3], [['a'], []]);
+    expect(computeReceiptMath(snap).unclaimedSubtotal).toBe(0);
+  });
+
   it('is nothing when every item is claimed', () => {
     const snap = makeSnapshot('USD', [10, 4], [['a'], ['b', 'c']]);
     expect(computeReceiptMath(snap).unclaimedSubtotal).toBe(0);
@@ -428,13 +439,35 @@ describe('claimedPercent', () => {
     expect(percentOf([10, -3], [[], ['a']])).toBe(0);
   });
 
+  it('leaves a discount out of both the claimed amount and the total', () => {
+    // Pizza €20 claimed, Drinks €10 unclaimed, Coupon −€20 unclaimed: €20 of the €30 charged.
+    expect(percentOf([20, 10, -20], [['a'], [], []])).toBe(66);
+  });
+
+  it('stays at 99 while only a discount is unclaimed', () => {
+    expect(percentOf([10, -3], [['a'], []])).toBe(99);
+  });
+
+  it('counts in whole units of a currency with no minor unit', () => {
+    expect(percentOf([1.5, 1.5], [['a'], []], 'JPY')).toBe(50);
+  });
+
+  it('counts an amount that rounds to no yen as free, measuring the share of items claimed', () => {
+    expect(percentOf([0.4, 0.2, 0.2], [['a'], [], []], 'JPY')).toBe(33);
+  });
+
   it('measures the share of items claimed when every item is free', () => {
     expect(percentOf([0, 0, 0], [['a'], [], []])).toBe(33);
   });
 
-  it('measures the share of items claimed when a discount takes the total below zero', () => {
-    expect(percentOf([5, 2, -10], [['a'], [], []])).toBe(33);
+  it('measures the claimed share of the charges when a discount takes the total below zero', () => {
+    expect(percentOf([5, 2, -10], [['a'], [], []])).toBe(71);
     expect(percentOf([5, -10], [['a'], ['b']])).toBe(100);
+  });
+
+  it('measures the share of items claimed when every item is free or a discount', () => {
+    expect(percentOf([0, -10], [['a'], []])).toBe(50);
+    expect(percentOf([-5, -10, 0], [[], ['b'], []])).toBe(33);
   });
 
   it('is null when there are no items', () => {
