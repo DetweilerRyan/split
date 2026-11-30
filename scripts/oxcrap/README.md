@@ -77,7 +77,7 @@ node scripts/oxcrap/oxcrap.ts --coverage coverage/coverage-final.json src
 
 **It exits with 0** when there are no findings, and **with 1** when there are findings or it can't run: a missing or invalid config, a missing help file, a missing or stale report, a report that covers none of the files being scored, a missing path, no files to score, or a file that doesn't parse.
 
-**Set `set -o pipefail` before piping its output,** such as through `| grep` or `| tee`. Without it, the pipeline exits with the last command's status, not oxCrap's.
+**Run `set -o pipefail` before piping its output,** such as through `| grep` or `| tee`. Without it, the pipeline exits with the last command's status, not oxCrap's.
 
 ## Configuration
 
@@ -120,7 +120,7 @@ oxCrap's config follows oxlint's and oxfmt's:
 
 ### Output
 
-**The report goes to standard output:** the `--verbose` list, then the findings or `No CRAP findings.`, then the `Get help:` line. **Standard error carries only a problem that stops the run,** such as a missing report.
+**The report goes to standard output:** the `--verbose` list, then the findings or `No CRAP findings.`, then, with findings, the `Get help:` line if a help URL is set. **Standard error carries only a problem that stops the run,** such as a missing report.
 
 **Each line about a function reads `file:line:column: message`,** the form compilers print, which editors and CI problem matchers recognise. The column counts from 1, in UTF-16 code units. A finding about a `@crap-allow` comment points at the comment.
 
