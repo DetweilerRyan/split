@@ -1,6 +1,13 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { loadTemporalPolyfill } from '@/polyfills/temporal';
+
+// Each loader installs the Temporal polyfill, where the browser lacks `Temporal`, before it
+// imports its chunk, so no app code runs without it. A failed download rejects the loader, as a
+// failed chunk does, so the route's error boundary reports either. Keep the chunk's `import()` the
+// loader's only one: Next's `dynamic` transform records the `import()` it finds there.
+// Nothing this module imports statically may reach `Temporal`: scripts/check-entry-imports.ts.
 
 function loading() {
   return (
@@ -8,12 +15,24 @@ function loading() {
   );
 }
 
-export const RoomEntry = dynamic(() => import('@/components/RoomEntry'), { ssr: false, loading });
-export const IngestEntry = dynamic(() => import('./ingest/_ingest-entry/IngestEntry'), {
-  ssr: false,
-  loading,
-});
-export const RoomViewRoot = dynamic(() => import('./r/[room]/_room-view/RoomView.root'), {
-  ssr: false,
-  loading,
-});
+export const RoomEntry = dynamic(
+  async () => {
+    await loadTemporalPolyfill();
+    return import('@/components/RoomEntry');
+  },
+  { ssr: false, loading },
+);
+export const IngestEntry = dynamic(
+  async () => {
+    await loadTemporalPolyfill();
+    return import('./ingest/_ingest-entry/IngestEntry');
+  },
+  { ssr: false, loading },
+);
+export const RoomViewRoot = dynamic(
+  async () => {
+    await loadTemporalPolyfill();
+    return import('./r/[room]/_room-view/RoomView.root');
+  },
+  { ssr: false, loading },
+);
