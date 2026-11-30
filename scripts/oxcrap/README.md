@@ -140,7 +140,7 @@ CRAP findings:
 - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
 ```
 
-With the default `nestedFunctions` counting, a nested function counts towards the one around it and isn't listed on its own.
+With `nestedFunctions` set to `"enclosing"`, the default, a nested function isn't listed on its own; with `"own"`, it is.
 
 A function inside another is named with the functions around it, such as `RoomView > changeDisplayCurrency`. An unnamed one is named by what it's assigned to, the call it's passed to (`items.forEach callback`), or its JSX attribute (`onClick`). One that's called where it's written, such as an IIFE with or without brackets, is `(anonymous)`.
 
