@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Copy, X } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
 import { qrSvgPath } from '@/utils/qr';
@@ -10,7 +9,7 @@ type ShareModalProps = {
 };
 
 export function ShareModal({ url, onClose, onCopy }: ShareModalProps) {
-  const qr = useMemo(() => qrSvgPath(url), [url]);
+  const qr = qrSvgPath(url);
 
   return (
     <ModalDialog labelledBy="share-title" onClose={onClose}>
