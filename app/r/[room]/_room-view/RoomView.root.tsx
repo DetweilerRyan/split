@@ -16,7 +16,7 @@ import { useRoomProvider } from './useRoomProvider';
 import type { RoomId } from '@/domain/room/roomId';
 import { getExchangeRate, refreshExchangeRate } from '@/services/exchangeRates';
 
-/** The real clock: the one place the room reads the time. */
+/** The real clock, which the receipt editor and its exchange rates tell the time by. */
 function now() {
   return Date.now();
 }
