@@ -106,7 +106,11 @@ export async function getExchangeRate(
   if (base === quote) return sameCurrency(base, now);
   const cached = await sources.cache.read(`${base}:${quote}`);
   if (isFresh(cached, now)) return cached;
-  return fetchOrCached(base, quote, cached, now, sources);
+  try {
+    return await fetchAndCache(base, quote, now, sources);
+  } catch {
+    return cached;
+  }
 }
 
 /**
@@ -123,7 +127,11 @@ export async function refreshExchangeRate(
   const base = normalizeCurrency(baseCode);
   const quote = normalizeCurrency(quoteCode);
   if (base === quote) return sameCurrency(base, now);
-  return fetchOrCached(base, quote, null, now, sources);
+  try {
+    return await fetchAndCache(base, quote, now, sources);
+  } catch {
+    return null;
+  }
 }
 
 /** The rate from a currency to itself, which needs no provider. */
@@ -131,21 +139,16 @@ function sameCurrency(code: string, now: number): ExchangeRate {
   return { base: code, quote: code, rate: 1, date: '', fetchedAt: now };
 }
 
-/** The provider's rate, which is cached; or `cached` when the provider gives none. */
-async function fetchOrCached(
+/** The provider's rate, once it's cached. Throws when the provider gives none or it can't be cached. */
+async function fetchAndCache(
   base: string,
   quote: string,
-  cached: ExchangeRate | null,
   now: number,
   sources: RateSources,
-): Promise<ExchangeRate | null> {
-  try {
-    const fresh = await requestRate(sources.fetch, base, quote, now);
-    await sources.cache.write(`${base}:${quote}`, fresh);
-    return fresh;
-  } catch {
-    return cached;
-  }
+): Promise<ExchangeRate> {
+  const fresh = await requestRate(sources.fetch, base, quote, now);
+  await sources.cache.write(`${base}:${quote}`, fresh);
+  return fresh;
 }
 
 /** Whether a cached rate is younger than RATE_TTL_MS, so it's used without asking the provider. */

@@ -1,8 +1,16 @@
-import { useState, type SubmitEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { Plus } from 'lucide-react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { currencyExponent, currencyLabel, listCurrencies } from '@/domain/money/currency';
 import { numberOrZero } from '@/utils/schemas/numberOrZero';
+import type { RefreshStatus } from './useExchangeRate';
+
+/** Says a refresh failed, and what rate the room is left with. */
+function refreshFailedMessage({ rate, rateDate }: Pick<RoomSnapshot, 'rate' | 'rateDate'>) {
+  if (rate === 0) return "Couldn't get a rate – type one, or refresh when you're online.";
+  if (rateDate === '') return "Couldn't refresh – showing the rate you have.";
+  return `Couldn't refresh – showing the rate from ${rateDate}.`;
+}
 
 type EditReceiptDrawerProps = {
   readonly snapshot: RoomSnapshot;
@@ -14,7 +22,7 @@ type EditReceiptDrawerProps = {
   readonly onDisplayCurrency: (code: string) => void;
   readonly onRefreshRate: () => void;
   /** Whether the last refresh failed, so the rate shown is the one from before. */
-  readonly refresh: 'ok' | 'failed';
+  readonly refresh: RefreshStatus;
   readonly onRate: (rate: number) => void;
   readonly onAddItem: (name: string, en: string, eur: number) => void;
 };
@@ -32,6 +40,7 @@ export function EditReceiptDrawer({
   const [name, setName] = useState('');
   const [english, setEnglish] = useState('');
   const [price, setPrice] = useState('');
+  const refreshMessageId = useId();
 
   const currencies = listCurrencies();
   const step = 10 ** -currencyExponent(snapshot.currency);
@@ -92,30 +101,34 @@ export function EditReceiptDrawer({
           </select>
         </label>
         {snapshot.displayCurrency !== '' && (
-          <label className="field-label">
-            Rate (1 {snapshot.currency} = ? {snapshot.displayCurrency})
-            {snapshot.rateDate !== '' ? ` · ${snapshot.rateDate}` : ''}
-            <span className="flex gap-2">
-              <input
-                className="input"
-                type="number"
-                min="0"
-                step="any"
-                value={snapshot.rate !== 0 ? snapshot.rate : ''}
-                onChange={(event) => onRate(numberOrZero(event.target.value))}
-              />
-              <button className="button-secondary" type="button" onClick={() => onRefreshRate()}>
-                Refresh
-              </button>
-            </span>
-            {refresh === 'failed' && (
-              <span className="text-xs font-semibold text-amber-800">
-                {snapshot.rateDate !== ''
-                  ? `Couldn't refresh – showing the rate from ${snapshot.rateDate}.`
-                  : "Couldn't refresh – showing the last rate."}
+          <div className="space-y-1">
+            <label className="field-label">
+              Rate (1 {snapshot.currency} = ? {snapshot.displayCurrency})
+              {snapshot.rateDate !== '' ? ` · ${snapshot.rateDate}` : ''}
+              <span className="flex gap-2">
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  step="any"
+                  aria-describedby={refreshMessageId}
+                  value={snapshot.rate !== 0 ? snapshot.rate : ''}
+                  onChange={(event) => onRate(numberOrZero(event.target.value))}
+                />
+                <button className="button-secondary" type="button" onClick={() => onRefreshRate()}>
+                  Refresh
+                </button>
               </span>
-            )}
-          </label>
+            </label>
+            <p
+              id={refreshMessageId}
+              className="text-xs font-semibold text-amber-800"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              {refresh === 'failed' ? refreshFailedMessage(snapshot) : ''}
+            </p>
+          </div>
         )}
         <label className="field-label">
           Bank charge (display currency)

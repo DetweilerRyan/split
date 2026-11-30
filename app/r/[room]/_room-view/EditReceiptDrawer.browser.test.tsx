@@ -3,6 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { EditReceiptDrawer } from './EditReceiptDrawer';
+import type { RefreshStatus } from './useExchangeRate';
 
 const receipt: RoomSnapshot = {
   title: 'Trattoria Da Enzo',
@@ -27,7 +28,7 @@ const receipt: RoomSnapshot = {
 /** Shown in dollars at 1.08, the rate looked up on 6 March. */
 const inDollars = { displayCurrency: 'USD', rate: 1.08, rateDate: '2026-03-06' } as const;
 
-async function renderDrawer(details: Partial<RoomSnapshot> = {}, refresh: 'ok' | 'failed' = 'ok') {
+async function renderDrawer(details: Partial<RoomSnapshot> = {}, refresh: RefreshStatus = 'ok') {
   const handlers = {
     onMeta: vi.fn(),
     onCurrency: vi.fn(),
@@ -145,6 +146,29 @@ describe('EditReceiptDrawer: converting shares', () => {
     await expect
       .element(screen.getByText("Couldn't refresh – showing the rate from 2026-03-06."))
       .toBeVisible();
+  });
+
+  it('says a refresh failed, and keeps the rate it has, when that rate has no day', async () => {
+    const { screen } = await renderDrawer({ ...inDollars, rateDate: '' }, 'failed');
+    await expect
+      .element(screen.getByText("Couldn't refresh – showing the rate you have."))
+      .toBeVisible();
+  });
+
+  it('asks for a rate when a refresh failed and there is none', async () => {
+    const { screen } = await renderDrawer({ displayCurrency: 'USD' }, 'failed');
+    await expect
+      .element(screen.getByText("Couldn't get a rate – type one, or refresh when you're online."))
+      .toBeVisible();
+  });
+
+  it('describes the rate field with a failed refresh, which stays out of its name', async () => {
+    const { screen } = await renderDrawer(inDollars, 'failed');
+    const rate = screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? USD\)/ });
+    await expect
+      .element(rate)
+      .toHaveAccessibleDescription("Couldn't refresh – showing the rate from 2026-03-06.");
+    await expect.element(rate).not.toHaveAccessibleName(/Couldn't refresh/);
   });
 
   it('says nothing of refreshing while the last refresh worked', async () => {

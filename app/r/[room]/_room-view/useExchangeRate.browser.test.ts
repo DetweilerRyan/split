@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { ReceiptStore, useReceiptStore } from '@/sync/useReceiptStore';
-import { type FetchRate, type RateService, useExchangeRate } from './useExchangeRate';
+import {
+  type FetchRate,
+  type RateService,
+  type RefreshStatus,
+  useExchangeRate,
+} from './useExchangeRate';
 
 function fetchesRate(rate: number, date: string) {
   return vi.fn<FetchRate>(() => Promise.resolve({ rate, date }));
@@ -10,11 +15,20 @@ function fetchesRate(rate: number, date: string) {
 
 /** Rates that `get` gives; `refresh` gives none. */
 function getsOnly(get: FetchRate): RateService {
-  return { get, refresh: vi.fn<FetchRate>() };
+  return { get, refresh: vi.fn<FetchRate>(() => Promise.resolve(null)) };
 }
 
+/** A refresh that answers only when the test says, so the room can change while it's out. */
+function refreshAnsweredLater() {
+  const answer = Promise.withResolvers<Awaited<ReturnType<FetchRate>>>();
+  return { refresh: vi.fn<FetchRate>(() => answer.promise), answer };
+}
+
+type Exchange = ReturnType<typeof useExchangeRate>;
+
 async function setup(rates: RateService) {
-  const store = new ReceiptStore(new Y.Doc());
+  const doc = new Y.Doc();
+  const store = new ReceiptStore(doc);
   store.setMeta('currency', 'EUR');
   const showToast = vi.fn();
   const hook = await renderHook(() => {
@@ -28,7 +42,20 @@ async function setup(rates: RateService) {
     const { currency, displayCurrency, rate, rateDate } = store.getSnapshot();
     return { currency, displayCurrency, rate, rateDate };
   }
-  return { act: hook.act, current, rate, store, showToast };
+  // Another person in the room, whose changes reach this one as they would over the network.
+  function peerSetsRate(displayCurrency: string, rate: number, rateDate: string) {
+    const peerDoc = new Y.Doc();
+    Y.applyUpdate(peerDoc, Y.encodeStateAsUpdate(doc));
+    new ReceiptStore(peerDoc).setExchangeRate(displayCurrency, rate, rateDate);
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(peerDoc));
+  }
+  // Shows the receipt in dollars at 1.08, and has a refresh of that rate fail.
+  async function failRefresh() {
+    await hook.act(() => store.setExchangeRate('USD', 1.08, '2026-11-20'));
+    await hook.act(() => current().refreshRate());
+    expect(current().refresh).toBe<RefreshStatus>('failed');
+  }
+  return { act: hook.act, current, rate, store, showToast, peerSetsRate, failRefresh };
 }
 
 describe('useExchangeRate', () => {
@@ -92,6 +119,77 @@ describe('useExchangeRate', () => {
     await hook.act(() => hook.current().refreshRate());
     expect(hook.current().refresh).toBe('ok');
     expect(hook.rate().rate).toBe(1.09);
+  });
+
+  it('clears a failed refresh once a later refresh gives the same rate', async () => {
+    const refresh = vi
+      .fn<FetchRate>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ rate: 1.08, date: '2026-11-20' });
+    const hook = await setup({ get: fetchesRate(1.08, '2026-11-20'), refresh });
+    await hook.failRefresh();
+    await hook.act(() => hook.current().refreshRate());
+    expect(hook.current().refresh).toBe<RefreshStatus>('ok');
+  });
+
+  it('clears a failed refresh when someone else in the room changes the rate', async () => {
+    const hook = await setup(getsOnly(fetchesRate(1.08, '2026-11-20')));
+    await hook.failRefresh();
+    await hook.act(() => hook.peerSetsRate('USD', 1.1, '2026-11-21'));
+    expect(hook.rate().rate).toBe(1.1);
+    expect(hook.current().refresh).toBe<RefreshStatus>('ok');
+  });
+
+  it.each([
+    ['the display currency changes', (exchange: Exchange) => exchange.changeDisplayCurrency('GBP')],
+    ['the receipt currency changes', (exchange: Exchange) => exchange.changeCurrency('GBP')],
+    ['a rate is typed', (exchange: Exchange) => exchange.setRate(1.1)],
+  ])('clears a failed refresh when %s', async (_case, change) => {
+    const hook = await setup(getsOnly(fetchesRate(0.86, '2026-11-21')));
+    await hook.failRefresh();
+    await hook.act(() => change(hook.current()));
+    expect(hook.current().refresh).toBe<RefreshStatus>('ok');
+  });
+
+  describe('when the room changes while a refresh is out', () => {
+    it('ignores a refresh that fails after the receipt currency changed', async () => {
+      const { refresh, answer } = refreshAnsweredLater();
+      const hook = await setup({ get: fetchesRate(1.27, '2026-11-21'), refresh });
+      await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
+      let refreshing = Promise.resolve();
+      await hook.act(() => {
+        refreshing = hook.current().refreshRate();
+      });
+      await hook.act(() => hook.current().changeCurrency('GBP'));
+      await expect.poll(() => hook.rate().rate).toBe(1.27);
+      await hook.act(async () => {
+        answer.resolve(null);
+        await refreshing;
+      });
+      expect(hook.current().refresh).toBe<RefreshStatus>('ok');
+    });
+
+    it('ignores a refresh that succeeds after the receipt currency changed', async () => {
+      const { refresh, answer } = refreshAnsweredLater();
+      const hook = await setup({ get: fetchesRate(1.27, '2026-11-21'), refresh });
+      await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
+      let refreshing = Promise.resolve();
+      await hook.act(() => {
+        refreshing = hook.current().refreshRate();
+      });
+      await hook.act(() => hook.current().changeCurrency('GBP'));
+      await expect.poll(() => hook.rate().rate).toBe(1.27);
+      await hook.act(async () => {
+        answer.resolve({ rate: 1.09, date: '2026-11-22' });
+        await refreshing;
+      });
+      expect(hook.rate()).toEqual({
+        currency: 'GBP',
+        displayCurrency: 'USD',
+        rate: 1.27,
+        rateDate: '2026-11-21',
+      });
+    });
   });
 
   it('shows the receipt currency only, with no rate, when no rate can be fetched', async () => {
