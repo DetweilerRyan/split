@@ -25,6 +25,7 @@ describe('findAllows', () => {
           name: 'grade',
           file: 'example.tsx',
           line: 1,
+          column: 0,
           lastLine: 1,
           crap: 156,
           complexity: 12,
@@ -33,6 +34,21 @@ describe('findAllows', () => {
       ],
       problems: [],
     });
+  });
+
+  it('places a comment, and its problem, at the comment’s own line and column', () => {
+    const code =
+      'function grade(items) {\n  // @crap-allow CRAP 2, complexity 2.\n  return items.map((n) => (n ? 1 : 0));\n}\n';
+    const result = findAllows('example.tsx', code, parse('example.tsx', code, SEPARATELY));
+    expect([...result.allowed.values()]).toMatchObject([{ line: 2, column: 2 }]);
+    expect(result.problems).toEqual([
+      {
+        file: 'example.tsx',
+        line: 2,
+        column: 2,
+        message: 'The @crap-allow comment for grade > items.map callback gives no reason.',
+      },
+    ]);
   });
 
   it('reads a block comment’s reason across its lines', () => {

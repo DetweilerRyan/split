@@ -49,7 +49,7 @@ export function check(scored: readonly Scored[], allowed: ReadonlyMap<Fn, Allow>
   for (const s of scored) {
     const allow = allowed.get(s.fn);
     if (allow !== undefined) {
-      const at = { file: allow.file, line: allow.line };
+      const at = { file: allow.file, line: allow.line, column: allow.column };
       if (!overLimit(s, limits)) {
         problems.push({
           ...at,
@@ -64,7 +64,7 @@ export function check(scored: readonly Scored[], allowed: ReadonlyMap<Fn, Allow>
     } else if (overLimit(s, limits)) {
       problems.push({
         file: s.file,
-        line: s.fn.start.line,
+        ...s.fn.start,
         message: `${describe(s)}. Over the limits (CRAP ${limits.crap}, complexity ${limits.complexity}). To leave it, add \`// @crap-allow ${numbers(s)}. <reason>\` directly above it.`,
       });
     }
@@ -89,7 +89,7 @@ export function scores(scored: readonly Scored[], allowed: ReadonlyMap<Fn, Allow
   return scored
     .map((s) => ({
       file: s.file,
-      line: s.fn.start.line,
+      ...s.fn.start,
       message: `${describe(s)}${standing(s, allowed.get(s.fn), limits)}`,
     }))
     .toSorted(order);

@@ -27,7 +27,7 @@ Feature: Counting what branches
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
-    And Dana sees "- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%."
+    And Dana sees "src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%."
     And Dana doesn't see "items.map callback"
 
   Scenario: With nested functions scored on their own, the callback is the one over the limits
@@ -56,8 +56,8 @@ Feature: Counting what branches
       """
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap"
-    Then Dana sees "- src/grade.ts:2 grade > items.map callback: CRAP 156, complexity 12, coverage 0%."
-    And Dana doesn't see "src/grade.ts:1 grade:"
+    Then Dana sees "src/grade.ts:2:20: grade > items.map callback: CRAP 156, complexity 12, coverage 0%."
+    And Dana doesn't see "src/grade.ts:1:8: grade:"
 
   Scenario: The config can turn off counting default values
     Given Dana has a file "src/grade.ts":
@@ -85,7 +85,7 @@ Feature: Counting what branches
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
-    And Dana sees "- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%."
+    And Dana sees "src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%."
 
   Scenario: Default values count by default
     Given Dana has a file "src/grade.ts":
@@ -97,7 +97,7 @@ Feature: Counting what branches
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
-    And Dana sees "- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%."
+    And Dana sees "src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%."
 
   Scenario: The config can turn off counting ?.
     Given Dana has a file "src/grade.ts":
@@ -135,7 +135,7 @@ Feature: Counting what branches
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
-    And Dana sees "- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%."
+    And Dana sees "src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%."
 
   Scenario: The config can count a whole switch once
     Given Dana has a file "src/grade.ts":
@@ -204,7 +204,7 @@ Feature: Counting what branches
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
-    And Dana sees "- src/grade.ts:2 grade: CRAP 132, complexity 11, coverage 0%."
+    And Dana sees "src/grade.ts:2:8: grade: CRAP 132, complexity 11, coverage 0%."
 
   Scenario: Reading a table of plain values adds nothing
     Given Dana has a file "src/grade.ts":

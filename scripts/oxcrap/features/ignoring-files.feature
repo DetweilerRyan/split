@@ -17,7 +17,7 @@ Feature: Leaving files out
       """
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap"
-    Then Dana sees "- src/grade.ts:1 grade: CRAP 156"
+    Then Dana sees "src/grade.ts:1:8: grade: CRAP 156"
     And Dana doesn't see "types:"
     And Dana doesn't see "api:"
 
@@ -78,6 +78,6 @@ Feature: Leaving files out
       """
     And Dana's tests ran none of "src/keep.gen.ts"
     When Dana runs "oxcrap"
-    Then Dana sees "- src/keep.gen.ts:1 kept: CRAP 156"
+    Then Dana sees "src/keep.gen.ts:1:8: kept: CRAP 156"
     And Dana doesn't see "old:"
     And Dana doesn't see "generated:"

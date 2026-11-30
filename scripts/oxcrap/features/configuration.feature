@@ -18,7 +18,7 @@ Feature: Configuring the check
     And Dana's tests ran none of "lib/grade.ts"
     When Dana runs "oxcrap"
     Then Dana's check fails
-    And Dana sees "- lib/grade.ts:1 grade: CRAP 156"
+    And Dana sees "lib/grade.ts:1:8: grade: CRAP 156"
     And Dana doesn't see "ignored"
     And Dana sees "Get help: HELP.md"
 
@@ -32,7 +32,7 @@ Feature: Configuring the check
     And Dana's tests ran none of "web/src/grade.ts"
     When Dana runs "oxcrap --config web/crap.json"
     Then Dana's check fails
-    And Dana sees "- web/src/grade.ts:1 grade: CRAP 156"
+    And Dana sees "web/src/grade.ts:1:8: grade: CRAP 156"
     And Dana doesn't see "elsewhere"
 
   Scenario: Files are named from the folder the check runs in, wherever its config is
@@ -43,7 +43,11 @@ Feature: Configuring the check
       """
     And Dana's tests ran none of "web/src/grade.ts"
     When Dana runs "oxcrap -c crap.json" in "web"
-    Then Dana sees "- src/grade.ts:1 grade: CRAP 156"
+    Then Dana sees exactly:
+      """
+      CRAP findings:
+      src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
+      """
 
   Scenario Outline: A files glob with ".." in it is refused
     Given Dana has a file "src/keep.ts" with no functions
@@ -115,7 +119,7 @@ Feature: Configuring the check
       """
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json --help-url B.md src"
-    Then Dana sees "- src/grade.ts:1 grade: CRAP 156"
+    Then Dana sees "src/grade.ts:1:8: grade: CRAP 156"
     And Dana sees "Get help: B.md"
 
   Scenario: A config file that doesn't exist is an error

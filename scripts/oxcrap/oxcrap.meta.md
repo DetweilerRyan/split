@@ -266,13 +266,13 @@ The project's Claude Code Stop hook runs `npm run oxcrap:app` or `npm run oxcrap
 
 - **It came from [#173](https://github.com/DetweilerRyan/split/issues/173).** On #169, checking that new code was scored meant reading the coverage report by hand: a composition root at 0% unit coverage and an uncovered callback both passed, under the limits, so neither showed in the output.
 - **The list is by file, in source order,** not worst first, since its purpose is to check that a given function was scored. Findings still print last, as before.
-- **One line per function,** in the words findings already use (`name: CRAP n, complexity n, coverage n%`), so it's easy to grep and reads the same as a finding.
+- **One line per function,** in the words findings already use (`name: CRAP n, complexity n, coverage n%`), so it's easy to grep and reads the same as a finding. Since [#198](https://github.com/DetweilerRyan/split/issues/198), both take the form in [the line format](#the-line-format).
 - **No `-v` short form,** though the issue asked for one if it fit. Node, npm and ESLint read `-v` as `--version` ([Node](https://nodejs.org/api/cli.html), [npm](https://docs.npmjs.com/cli/v10/using-npm/config), [ESLint](https://eslint.org/docs/latest/use/command-line-interface)), and [clig.dev](https://clig.dev/) warns that `-v` "can often mean either verbose or version". Tools that do take `-v` for verbose, such as ruff, pair it with `-V` for version. oxCrap refuses `-v` as an unknown option rather than guess.
 - **File order matches some tools and not others:** [gocyclo](https://github.com/fzipp/gocyclo) and crap4j list worst first, while [cargo-crap](https://docs.rs/crate/cargo-crap/0.4.1/source/README.md) offers `--sort file` as the order that stays stable across runs, and [radon](https://radon.readthedocs.io/en/latest/commandline.html) lets you choose. A `--sort` option is the addition to make if worst first is ever wanted.
 - **A flag, not a config option,** follows [clig.dev](https://clig.dev/): settings that vary per run are flags, and settings stable across a project go in its config file.
 - **It goes to standard output,** before `No CRAP findings.`, as [clig.dev](https://clig.dev/) puts a command's primary output. Findings stayed on standard error until [#199](https://github.com/DetweilerRyan/split/issues/199) moved them; see [standard output and standard error](#standard-output-and-standard-error). `--verbose` changes only what's printed, never the exit status.
 - **Its scenarios check the whole output** with `sees exactly:`, which compares standard output followed by standard error, so they pin the order of the list and the findings as well as each line. The other scenarios still check for a part of the output with `sees:`. The owner chose this, from options that included recording each stream apart ([feedback](https://github.com/DetweilerRyan/split/pull/197#issuecomment-7294366203)).
-- **The `- ` before each line, and findings on standard error, stayed as they were.** The research for this flag found the `file:line: message` form compilers use, and linters printing findings on standard output. The owner kept both for this change and filed them as [#198](https://github.com/DetweilerRyan/split/issues/198) and [#199](https://github.com/DetweilerRyan/split/issues/199). #199 has since moved the findings to standard output.
+- **The `- ` before each line, and findings on standard error, stayed as they were.** The research for this flag found the `file:line: message` form compilers use, and linters printing findings on standard output. The owner kept both for this change and filed them as [#198](https://github.com/DetweilerRyan/split/issues/198) and [#199](https://github.com/DetweilerRyan/split/issues/199). Both have since changed: see [standard output and standard error](#standard-output-and-standard-error) and [the line format](#the-line-format).
 
 ### Standard output and standard error
 
@@ -288,6 +288,19 @@ The project's Claude Code Stop hook runs `npm run oxcrap:app` or `npm run oxcrap
 - **The README says to set `pipefail` before piping,** since a pipeline otherwise exits with its last command's status, and `| grep` would hide a failing check.
 - **The Stop hook and CI needed no change.** [`stop-hook.ts`](../stop-hook.ts) joins standard output and standard error, so it shows the same text. CI reads only `npm run oxcrap`'s exit status.
 - **Scenarios that care which stream a line is on** say the other stream is empty, with `sees nothing on standard output` or `sees nothing on standard error`. `sees exactly:` still reads both streams, standard output first.
+
+### The line format
+
+- **Every line about a function reads `file:line:column: message`, with no `- ` before it** ([#198](https://github.com/DetweilerRyan/split/issues/198)). That covers the findings and the `--verbose` list, in the same form, with `: ` after the location. It was `- file:line message`, which the bullet kept from matching the form editors, terminals and CI problem matchers recognise.
+- **GNU's coding standards set out the form,** `sourcefile:lineno:column: message`, with columns counting from 1 ([Formatting Error Messages](https://www.gnu.org/prep/standards/html_node/Errors.html)). lizard's warnings use it too.
+- **It has a column,** unlike the issue's proposal, which judged a function's line enough to find it.
+  - **Several functions often share a line in TypeScript,** such as two arrows. With `nestedFunctions: "own"`, only the column tells their lines apart.
+  - **Comparable tools print one:** tsc, oxlint's `-f unix`, ruff's concise output and gocyclo.
+  - **oxCrap keeps columns from 0, in UTF-16 units,** as a function's `Position` holds them, and adds 1 only where it prints one.
+  - **A function's column is where its node starts:** the `function` keyword of a declaration, after any `export`, or an arrow's parameters.
+- **A finding about a `@crap-allow` comment points at the comment,** at its first line and its column there, as it already did by line.
+- **The `CRAP findings:` and `CRAP scores:` headings stay.** A VS Code single-line problem matcher skips lines that don't match, and VS Code's `$go` matcher, `^([^:]*: )?((.:)?[^:]*):(\d+)(:(\d+))?: (.*)$`, matches this form.
+- **`--verbose` lines match a problem matcher too,** so a CI matcher shouldn't run on `--verbose` output. None is built here; the README says to leave `--verbose` out where one reads the output.
 
 ### What an independent review changed
 
