@@ -7,7 +7,7 @@ import {
   refreshExchangeRate,
 } from './exchangeRates';
 
-const NOW = Date.UTC(2026, 10, 25, 12);
+const NOW = Temporal.Instant.from('2026-11-25T12:00Z').epochMilliseconds;
 
 const cachedRate: ExchangeRate = {
   base: 'EUR',

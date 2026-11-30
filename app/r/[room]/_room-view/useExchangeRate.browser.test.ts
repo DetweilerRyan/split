@@ -10,9 +10,9 @@ import {
 } from './useExchangeRate';
 
 // 12:00 UTC on 24 November 2026, when the hook first renders.
-const openedAt = Date.UTC(2026, 10, 24, 12, 0);
+const openedAt = Temporal.Instant.from('2026-11-24T12:00Z').epochMilliseconds;
 // 14:05 UTC on 30 November 2026, when a refresh's answer arrives.
-const answeredAt = Date.UTC(2026, 10, 30, 14, 5);
+const answeredAt = Temporal.Instant.from('2026-11-30T14:05Z').epochMilliseconds;
 
 const idle: RefreshStatus = { status: 'idle', checkedAt: null };
 const failed: RefreshStatus = { status: 'failed', checkedAt: null };

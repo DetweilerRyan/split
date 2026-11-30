@@ -12,7 +12,7 @@ import {
 import { ReceiptStore } from '@/sync/useReceiptStore';
 
 // 14:00 UTC on 30 November 2026, when the editor opens. The browser tests run in en-US, in UTC.
-const openedAt = Date.UTC(2026, 10, 30, 14, 0);
+const openedAt = Temporal.Instant.from('2026-11-30T14:00Z').epochMilliseconds;
 
 /** A clock that tells the time the test sets. */
 function fakeClock(start: number) {
@@ -140,7 +140,7 @@ describe('ReceiptEditor', () => {
 
   describe('while a refresh is out, and once it ends', () => {
     // 14:05 UTC on 30 November 2026, when the provider answers the refresh.
-    const answeredAt = Date.UTC(2026, 10, 30, 14, 5);
+    const answeredAt = Temporal.Instant.from('2026-11-30T14:05Z').epochMilliseconds;
 
     /** Converts to dollars, then presses refresh, which the provider answers with `rate` when told. */
     async function refreshOut(rate: number) {

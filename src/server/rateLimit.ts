@@ -13,11 +13,16 @@ function makeRoom(windowMs: number, now: number) {
   if (hits.size >= MAX_KEYS && oldest.done !== true) hits.delete(oldest.value);
 }
 
+/**
+ * Whether `key` has had `limit` hits in the last `windowMs`, counting this one if not. `now` is
+ * in milliseconds on a monotonic clock, `performance.now()` by default: the window needs only
+ * elapsed time, and the server's Node may have no `Temporal`.
+ */
 export function isRateLimited(
   key: string,
   limit = 30,
   windowMs = 60_000,
-  now = Date.now(),
+  now = performance.now(),
 ): boolean {
   if (hits.size >= MAX_KEYS) makeRoom(windowMs, now);
   const recent = (hits.get(key) ?? []).filter((time) => now - time < windowMs);

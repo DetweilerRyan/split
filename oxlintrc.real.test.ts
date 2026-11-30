@@ -19,6 +19,11 @@ function lint(files: Readonly<Record<string, string>>) {
   const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-oxlint-'));
   onTestFinished(() => rmSync(cwd, { recursive: true }));
   copyFileSync(config, join(cwd, '.oxlintrc.json'));
+  // The app's libraries, so type-aware rules know `Temporal`'s types, as in the repository.
+  writeFileSync(
+    join(cwd, 'tsconfig.json'),
+    JSON.stringify({ compilerOptions: { lib: ['dom', 'esnext'], strict: true } }),
+  );
   mkdirSync(join(cwd, 'scripts'));
   symlinkSync(plugins, join(cwd, 'scripts/lint'));
   for (const [path, content] of Object.entries(files)) {
@@ -163,7 +168,7 @@ function readRefusals(folder: string, names: readonly string[], rule: string) {
 const browser = ['navigator', 'window', 'document', 'location'];
 const storageGlobals = ['localStorage', 'sessionStorage', 'indexedDB'];
 const effects = ['fetch', 'setTimeout', 'setInterval'];
-const hiddenInputs = ['Date.now()', 'Math.random()'];
+const hiddenInputs = ['Temporal.Now.instant()', 'Math.random()'];
 
 describe('.oxlintrc.json’s code design principle checks', () => {
   it('refuses the browser’s globals, its storage, timers and Proxy in src/domain/', () => {
@@ -182,11 +187,10 @@ describe('.oxlintrc.json’s code design principle checks', () => {
     });
   });
 
-  it('lets src/domain/ use a parameter named like a global, and other Date and Math members', () => {
+  it('lets src/domain/ use a parameter named like a global, and other Temporal and Math members', () => {
     const allowed = [
       "['here'].map((location) => location)",
-      'new Date(0)',
-      'Date.UTC(2026, 0, 1)',
+      "Temporal.PlainDate.from('2026-01-01')",
       'Math.max(1, 2)',
     ];
 
@@ -199,6 +203,36 @@ describe('.oxlintrc.json’s code design principle checks', () => {
     expect(lint({ ...readsOf('src/sync', all), ...readsOf('app', all) })).toEqual({
       status: 0,
       problems: [],
+    });
+  });
+
+  it('refuses Date anywhere, as a value, through globalThis or window, or as a type', () => {
+    const banned = {
+      'app/now.ts': 'export const now = Date.now();\n',
+      'src/domain/epoch.ts': 'export const epoch = new Date(0);\n',
+      'src/sync/global.ts': 'export const D = globalThis.Date;\n',
+      'scripts/window.ts': 'export const D = window.Date;\n',
+      'src/services/type.ts': 'export type When = { readonly at: Date };\n',
+      'e2e/domain-global.ts': 'export const D = globalThis.Date;\n',
+    };
+
+    expect(lint(banned)).toEqual({
+      status: 1,
+      problems: [
+        'app/now.ts:1 [eslint(no-restricted-globals)]',
+        'e2e/domain-global.ts:1 [eslint(no-restricted-properties)]',
+        'scripts/window.ts:1 [eslint(no-restricted-properties)]',
+        'src/domain/epoch.ts:1 [eslint(no-restricted-globals)]',
+        'src/services/type.ts:1 [typescript(no-restricted-types)]',
+        'src/sync/global.ts:1 [eslint(no-restricted-properties)]',
+      ],
+    });
+  });
+
+  it('refuses Date through globalThis in src/domain/, whose override replaces the bans', () => {
+    expect(lint({ 'src/domain/global.ts': 'export const D = globalThis.Date;\n' })).toEqual({
+      status: 1,
+      problems: ['src/domain/global.ts:1 [eslint(no-restricted-properties)]'],
     });
   });
 

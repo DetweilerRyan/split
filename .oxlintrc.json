@@ -67,7 +67,11 @@
     "typescript/no-namespace": "error",
     "typescript/no-non-null-asserted-nullish-coalescing": "error",
     "typescript/no-require-imports": "error",
-    "typescript/no-restricted-types": "error",
+    // #183: dates are Temporal's. A library that hands over a Date gets a line-level exception.
+    "typescript/no-restricted-types": [
+      "error",
+      { "types": { "Date": { "message": "Use Temporal." } } }
+    ],
     "typescript/no-unnecessary-boolean-literal-compare": "error",
     "typescript/no-unnecessary-qualifier": "error",
     "typescript/no-unnecessary-template-expression": "error",
@@ -107,8 +111,9 @@
     // `var` is state that outlives every call. src/sync/, where long-lived state lives, is exempt
     // in an override below.
     "functional/no-module-let": "error",
-    // Least power (#116): no `eval`, `new Function` or `Proxy`. The src/domain/ override repeats
-    // Proxy, since an override's options replace these rather than adding to them.
+    // Least power (#116): no `eval`, `new Function` or `Proxy`. #183: no `Date`, which Temporal
+    // replaces, however it's reached. The src/domain/ override repeats Proxy and the Date bans,
+    // since an override's options replace these rather than adding to them.
     "no-eval": "error",
     "no-new-func": "error",
     "no-restricted-globals": [
@@ -116,7 +121,13 @@
       {
         "name": "Proxy",
         "message": "Write the behaviour out as plain functions: a Proxy hides what a property access does (least power, docs/engineering/code-design-principles.md)."
-      }
+      },
+      { "name": "Date", "message": "Use Temporal." }
+    ],
+    "no-restricted-properties": [
+      "error",
+      { "object": "globalThis", "property": "Date", "message": "Use Temporal." },
+      { "object": "window", "property": "Date", "message": "Use Temporal." }
     ],
     // Deep modules (#116): a barrel file only passes another module's exports through. A
     // threshold of 0 reports every `export *`, not only one that loads over 100 modules.
@@ -241,7 +252,8 @@
           }
         ],
         // Core and shell (#116): no effects or hidden inputs in the domain. The browser's globals
-        // and timers, and the clock and randomness, are the shell's, passed in as arguments.
+        // and timers, and the clock and randomness, are the shell's, passed in as arguments. The
+        // clock is Temporal.Now, since #183 bans Date everywhere, as the top-level rules do.
         "no-restricted-globals": [
           "error",
           {
@@ -287,20 +299,23 @@
           {
             "name": "setInterval",
             "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
-          }
+          },
+          { "name": "Date", "message": "Use Temporal." }
         ],
         "no-restricted-properties": [
           "error",
           {
-            "object": "Date",
-            "property": "now",
+            "object": "Temporal",
+            "property": "Now",
             "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "object": "Math",
             "property": "random",
             "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
-          }
+          },
+          { "object": "globalThis", "property": "Date", "message": "Use Temporal." },
+          { "object": "window", "property": "Date", "message": "Use Temporal." }
         ],
         "react/jsx-filename-extension": ["error", { "extensions": [] }]
       }

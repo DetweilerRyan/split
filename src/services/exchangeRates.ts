@@ -98,7 +98,7 @@ type RateOptions = { readonly now?: number };
 export async function getExchangeRate(
   baseCode: string,
   quoteCode: string,
-  { now = Date.now() }: RateOptions = {},
+  { now = Temporal.Now.instant().epochMilliseconds }: RateOptions = {},
   sources: RateSources = browserSources,
 ): Promise<ExchangeRate | null> {
   const base = normalizeCurrency(baseCode);
@@ -121,7 +121,7 @@ export async function getExchangeRate(
 export async function refreshExchangeRate(
   baseCode: string,
   quoteCode: string,
-  { now = Date.now() }: RateOptions = {},
+  { now = Temporal.Now.instant().epochMilliseconds }: RateOptions = {},
   sources: RateSources = browserSources,
 ): Promise<ExchangeRate | null> {
   const base = normalizeCurrency(baseCode);

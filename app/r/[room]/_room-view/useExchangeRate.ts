@@ -180,7 +180,10 @@ export function useExchangeRate(
     store.setExchangeRate(
       snapshot.displayCurrency,
       rate,
-      new Date(now()).toISOString().slice(0, 10),
+      Temporal.Instant.fromEpochMilliseconds(now())
+        .toZonedDateTimeISO('UTC')
+        .toPlainDate()
+        .toString(),
     );
   }
 
