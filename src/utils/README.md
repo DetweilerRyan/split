@@ -6,6 +6,7 @@ Generic helpers with no business rules: each knows nothing about receipts, money
 | :----------------------------------- | :------------------------------------------------------------------- |
 | [`qr.ts`](qr.ts)                     | Drawing a QR code as an SVG path, such as for a room's link          |
 | [`mergeClasses.ts`](mergeClasses.ts) | Joining a component's own classes with the layout classes it's given |
+| [`isoDate.ts`](isoDate.ts)           | Checking that a `Temporal` date writes as plain ISO 8601 text        |
 | [`types/`](types/README.md)          | Generic type helpers, indexed in their own README                    |
 | [`schemas/`](schemas/README.md)      | Generic zod schemas, indexed in their own README                     |
 
