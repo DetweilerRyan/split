@@ -90,6 +90,61 @@ describe('check-entry-imports', () => {
     });
   });
 
+  it('fails a page that loads app code through a next/dynamic loader of its own', () => {
+    const result = check({
+      'app/r/[room]/_room-view/RoomView.root.tsx':
+        "import { roomPath } from '@/domain/roomPath';\nexport default function RoomViewRoot() { return roomPath; }\n",
+      'app/ingest/page.tsx': [
+        "import dynamic from 'next/dynamic';",
+        "const RoomViewRoot = dynamic(() => import('../r/[room]/_room-view/RoomView.root'));",
+        'export default function P() { return <RoomViewRoot />; }',
+        '',
+      ].join('\n'),
+    });
+
+    expect(result).toEqual({
+      status: 1,
+      stdout: '',
+      stderr:
+        "app/ingest/page.tsx imports '../r/[room]/_room-view/RoomView.root' with import(), which may load it before the Temporal polyfill. Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. A route file may import() only app/RoomApp or a module in src/polyfills/.\n",
+    });
+  });
+
+  it('passes a page that imports RoomApp or a polyfill loader with import()', () => {
+    const result = check({
+      'app/page.tsx': [
+        "import dynamic from 'next/dynamic';",
+        "const Entry = dynamic(() => import('./RoomApp').then(({ Entry }) => Entry));",
+        "export const polyfill = () => import('@/polyfills/temporal');",
+        'export default function P() { return <Entry />; }',
+        '',
+      ].join('\n'),
+    });
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it("fails a loader in RoomApp that doesn't await the polyfill before its import()", () => {
+    const result = check({
+      'app/RoomApp.tsx': [
+        "'use client';",
+        "import dynamic from 'next/dynamic';",
+        "import { loadTemporalPolyfill } from '@/polyfills/temporal';",
+        "export const Entry = dynamic(async () => { await loadTemporalPolyfill(); return import('./_entry/Entry'); }, { ssr: false });",
+        "export const Other = dynamic(async () => { void loadTemporalPolyfill(); return import('./_entry/Entry'); }, { ssr: false });",
+        '',
+      ].join('\n'),
+    });
+
+    expect(result).toEqual({
+      status: 1,
+      stdout: '',
+      stderr:
+        "app/RoomApp.tsx:5 has a next/dynamic loader that doesn't await loadTemporalPolyfill() before its import(), so its chunk may run without Temporal. Write the loader as an async function written in place, which awaits loadTemporalPolyfill() before it imports.\n",
+    });
+  });
+
   it('passes a type-only import of app code, which runs nothing', () => {
     const result = check({
       'app/page.tsx':
