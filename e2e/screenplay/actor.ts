@@ -1,6 +1,7 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import type { z } from 'zod';
 import type { receiptSeedSchema } from '../../src/domain/receipt/receiptSeed';
+import type { ReadonlyURL } from '../../src/utils/types/readonlyURL';
 import { connectToMcpServer, type McpSession, type ToolResult } from './mcp';
 
 /** Something an actor does, made of interactions with the abilities the actor has. */
@@ -18,7 +19,7 @@ export type Notes = {
 // SplitSmart is designed for phones first, so every actor browses on one.
 const phone = { ...devices['Pixel 7'], locale: 'en-US' };
 
-function isLocal(url: URL): boolean {
+function isLocal(url: ReadonlyURL): boolean {
   return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 }
 

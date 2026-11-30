@@ -158,7 +158,7 @@
           // Yjs's shared types, which change in place by design: Y.Doc, and Y.Map, declared YMap.
           { "from": "package", "package": "yjs", "name": ["Doc", "YMap"] },
           // The DOM's and the language's own types, which TypeScript's lib declares mutable.
-          { "from": "lib", "name": ["Error", "Request", "URL", "StorageEvent"] },
+          { "from": "lib", "name": ["Error", "Request", "StorageEvent"] },
           // oxlint's plugin types, which the local lint rules take as oxlint gives them: any node
           // (declared Node$1), the node kinds a rule visits, and a rule for RuleTester.
           {
