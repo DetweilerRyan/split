@@ -34,6 +34,13 @@ Feature: Scoring functions
     And Dana doesn't see "lib:"
     And Dana doesn't see "built:"
 
+  Scenario: A folder named like a glob character class is searched like any other
+    Given Dana has a function "view" with complexity 12 in "app/r/[room]/view.ts"
+    And Dana's tests ran none of "app/r/[room]/view.ts"
+    When Dana runs "oxcrap --coverage coverage.json app"
+    Then Dana's check fails
+    And Dana sees "- app/r/[room]/view.ts:1 view: CRAP 156"
+
   Scenario: Files are named from the folder the check runs in
     Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
     And Dana's tests ran none of "src/grade.ts"

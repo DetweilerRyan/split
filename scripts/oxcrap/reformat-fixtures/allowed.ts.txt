@@ -1,0 +1,58 @@
+// Allow comments in each place one can go, and comments that fail. The numbers don't match
+// anything: a reformatting check compares which functions match, not the scores.
+
+type Line = { readonly kind: string; readonly cents: number; readonly note?: string };
+
+const SAMPLE: readonly Line[] = [{ kind: 'item', cents: 450, note: '#2 extra cheese' }];
+const isPriced = (line: Line) => line.cents !== 0;
+
+// @crap-allow CRAP 42, complexity 7. One branch per kind of line.
+export function classify(line: Line): string {
+  if (line.kind === 'item') return 'item';
+  if (line.kind === 'tax') return 'tax';
+  if (line.kind === 'tip') return 'tip';
+  if (line.kind === 'fee') return 'fee';
+  if (line.kind === 'discount') return 'discount';
+  return line.cents < 0 ? 'credit' : 'other';
+}
+
+/* @crap-allow CRAP 56, complexity 8. Each currency rounds its own way; splitting it would
+   scatter the rounding rules across files. */
+export const round = (cents: number, currency: string): number => {
+  if (currency === 'JPY') return Math.round(cents / 100) * 100;
+  if (currency === 'CHF') return Math.round(cents / 5) * 5;
+  return cents > 0 ? Math.floor(cents) : Math.ceil(cents);
+};
+
+// A callback passed to a call: a 40-column reflow moves it to the line below the statement's.
+// @crap-allow CRAP 30, complexity 6. The callback is the whole loop body.
+export const notes = SAMPLE.filter(isPriced).flatMap((line, index) => {
+  if (line.note === undefined) return [];
+  if (line.note.startsWith('#')) return [`${index}: ${line.note.slice(1)}`];
+  return line.cents > 0 ? [line.note] : [];
+});
+
+// @crap-allow CRAP 33, complexity 6. Validation reads best as one list of checks.
+// oxlint-disable-next-line max-params -- each part of a line is its own argument here.
+export function valid(kind: string, cents: number, note: string, max: number, min = 0) {
+  if (kind === '') return false;
+  if (cents > max || cents < min) return false;
+  return note.length < 200 && !note.includes('\u0000');
+}
+
+// @crap-allow CRAP 31, complexity 6.
+export function noReason(value: number) {
+  if (value > 10) return 'big';
+  if (value > 5) return 'medium';
+  return value > 0 ? 'small' : 'none';
+}
+
+// @crap-allow these numbers are missing.
+export function badForm(value: string) {
+  return value === '' ? undefined : value;
+}
+
+// A comment that mentions @crap-allow without starting with it is prose, not an allow.
+export default function plain(value: number) {
+  return value * 2;
+}

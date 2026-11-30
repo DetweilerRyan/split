@@ -1,0 +1,71 @@
+'use client';
+
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+
+type Person = { readonly id: string; readonly name: string; readonly emoji?: string };
+
+interface Props {
+  readonly people: readonly Person[];
+  readonly currency: 'EUR' | 'JPY' | 'USD';
+  readonly onClaim: (personId: string, itemId: string) => void;
+  readonly footer?: ReactNode;
+}
+
+const first = <T,>(items: readonly T[]): T | undefined => items[0];
+
+/** Shows who owes what. Multi-byte text: 🍕 für Zoë, ¥1,200 の割り勘, naïve café. */
+export function SplitSummary({ people, currency, onClaim, footer }: Props) {
+  const [selected, setSelected] = useState<string | null>(first(people)?.id ?? null);
+  const [filter, setFilter] = useState('');
+
+  useEffect(() => {
+    if (selected !== null && !people.some((person) => person.id === selected)) {
+      setSelected(null);
+    }
+  }, [people, selected]);
+
+  const visible = useMemo(
+    () =>
+      people.filter((person) =>
+        filter === '' ? true : person.name.toLowerCase().includes(filter.toLowerCase()),
+      ),
+    [people, filter],
+  );
+
+  if (people.length === 0) return <p className="empty">Nobody here yet — invite someone 👋</p>;
+
+  return (
+    <>
+      <label>
+        Filter
+        <input value={filter} onChange={(event) => setFilter(event.target.value)} />
+      </label>
+      <ul className={`people ${selected === null ? 'none-selected' : 'has-selected'}`}>
+        {visible.map((person) => (
+          <li key={person.id} aria-current={person.id === selected ? 'true' : undefined}>
+            <button
+              type="button"
+              onClick={() => {
+                setSelected(person.id);
+                if (person.emoji) onClaim(person.id, `${person.emoji}-${currency}`);
+              }}
+            >
+              {person.emoji ?? '🙂'} {person.name}
+            </button>
+            {person.id === selected && <span className="badge">Selected · {currency}</span>}
+          </li>
+        ))}
+      </ul>
+      {footer ?? <small>Totals in {currency === 'JPY' ? '円' : currency}</small>}
+    </>
+  );
+}
+
+export default function Page({ params }: { readonly params: { readonly room: string } }) {
+  const label = params.room.length > 12 ? `${params.room.slice(0, 12)}…` : params.room;
+  return (
+    <main data-room={label}>
+      <SplitSummary people={[]} currency="EUR" onClaim={() => undefined} />
+    </main>
+  );
+}

@@ -1,0 +1,41 @@
+import { useState } from 'react';
+
+type Field = { readonly name: string; readonly value: string; readonly required?: boolean };
+
+// @crap-allow CRAP 72, complexity 9. One branch per form field; splitting it would scatter
+// the form's validation.
+export function RestaurantForm({ fields }: { readonly fields: readonly Field[] }) {
+  const [errors, setErrors] = useState<readonly string[]>([]);
+  const check = () =>
+    setErrors(
+      fields.flatMap((field) =>
+        field.required === true && field.value.trim() === '' ? [`${field.name} is required`] : [],
+      ),
+    );
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        check();
+      }}
+    >
+      {fields.map((field) =>
+        field.name === 'tip' ? (
+          <input key={field.name} type="number" defaultValue={field.value} />
+        ) : field.name === 'notes' ? (
+          <textarea key={field.name} defaultValue={field.value} />
+        ) : (
+          <input key={field.name} defaultValue={field.value} required={field.required} />
+        ),
+      )}
+      {errors.length > 0 && (
+        <ul role="alert">
+          {errors.map((error) => (
+            <li key={error}>⚠️ {error}</li>
+          ))}
+        </ul>
+      )}
+      <button type="submit">Speichern · 保存</button>
+    </form>
+  );
+}

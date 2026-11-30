@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,38 +16,28 @@ import {
 } from './complexity.ts';
 import { parse } from './functions.ts';
 
-// Reformatting checks on this repository's own code: changing only a file's layout must change no
-// function's complexity, and no @crap-allow comment's match. Real code reaches syntax that
-// hand-written examples don't, such as JSX, TSX types and multi-byte text, so this catches
-// position and comment-handling bugs the unit tests can't. The files are read from the repository
-// by path, as data, not imported.
-const root = fileURLToPath(new URL('../..', import.meta.url));
-const oxfmt = join(root, 'node_modules/.bin/oxfmt');
+// Reformatting checks: changing only a file's layout must change no function's complexity, and no
+// @crap-allow comment's match. The fixtures in reformat-fixtures/ are written like real code, with
+// syntax that the unit tests' short examples don't reach together, such as JSX, TSX types and
+// multi-byte text, so this catches position and comment-handling bugs the unit tests can't. Each
+// is `<name>.ts.txt` or `<name>.tsx.txt`, so lint, formatting, type checking and the CRAP score
+// leave it alone; the test drops the `.txt` to name it.
+const fixtures = fileURLToPath(new URL('reformat-fixtures', import.meta.url));
+const oxfmt = fileURLToPath(new URL('../../node_modules/.bin/oxfmt', import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), 'oxcrap-reformat-'));
 
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
-/** The code files oxCrap scores in this repository, as git sees them. */
-function sourceFiles() {
-  const listed = spawnSync(
-    'git',
-    [
-      'ls-files',
-      '--',
-      ':(glob)src/**/*.ts',
-      ':(glob)src/**/*.tsx',
-      ':(glob)app/**/*.ts',
-      ':(glob)app/**/*.tsx',
-    ],
-    {
-      cwd: root,
-      encoding: 'utf8',
-    },
-  );
-  return listed.stdout
-    .split('\n')
-    .filter((file) => file !== '' && !/\.test\.tsx?$/.test(file))
+/** The fixtures' file names, without `.txt`. */
+function fixtureFiles() {
+  return readdirSync(fixtures)
+    .filter((name) => name.endsWith('.txt'))
+    .map((name) => name.slice(0, -'.txt'.length))
     .sort();
+}
+
+function fixture(file: string) {
+  return readFileSync(join(fixtures, `${file}.txt`), 'utf8');
 }
 
 /**
@@ -121,15 +111,33 @@ const transforms: readonly (readonly [string, (file: string, source: string) => 
   ['oxfmt, at 40 columns with tabs', reformat],
 ];
 
-const files = sourceFiles();
+const files = fixtureFiles();
 
-describe('reformatting this repository’s code', () => {
-  it('finds the code to check', () => {
-    // Files directly in app/ too, which a plain pathspec's ** would miss, and a route folder whose
-    // name is a glob character class.
-    expect(files).toContain('app/layout.tsx');
-    expect(files).toContain('app/r/[room]/_room-view/RoomView.tsx');
-    expect(files.length).toBeGreaterThan(30);
+describe('reformatting code', () => {
+  it('checks fixtures whose @crap-allow comments match and fail as written', () => {
+    const file = 'allowed.ts';
+    const source = fixture(file);
+    const parsed = parse(file, source, COUNT_ALL);
+    const allows = findAllows(file, source, parsed);
+
+    expect(files).toEqual([
+      'allowed-component.tsx',
+      'allowed.ts',
+      'classes.ts',
+      'component.tsx',
+      'receipt.ts',
+    ]);
+    expect(parsed.functions.filter((fn) => allows.allowed.has(fn)).map((fn) => fn.name)).toEqual([
+      'classify',
+      'round',
+      'SAMPLE.filter(isPriced).flatMap callback',
+      'valid',
+      'noReason',
+    ]);
+    expect(allows.problems.map((problem) => problem.message)).toEqual([
+      'The @crap-allow comment for noReason gives no reason.',
+      'This @crap-allow comment isn’t in the form `// @crap-allow CRAP <score>, complexity <n>. <reason>`.',
+    ]);
   });
 
   // Under the default counting, and with each function on its own, so nested functions'
@@ -140,7 +148,7 @@ describe('reformatting this repository’s code', () => {
   ] as const)('%s', (_, counting) => {
     describe.each(transforms)('%s', (_, transform) => {
       it.each(files)('changes nothing oxCrap sees in %s', (file) => {
-        const source = readFileSync(join(root, file), 'utf8');
+        const source = fixture(file);
         const before = shape(file, source, counting);
         expect(shape(file, transform(file, source), counting)).toEqual(before);
       });
