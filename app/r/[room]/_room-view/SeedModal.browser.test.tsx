@@ -101,4 +101,24 @@ describe('SeedModal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close seed dialog' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  it('asks before Escape discards a pasted receipt', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { field, onClose } = await renderModal();
+    await userEvent.fill(field, encodeSeed(plitvice));
+    await userEvent.keyboard('{Escape}');
+    expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard the receipt you pasted?');
+    expect(onClose).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it('closes on Escape without asking while nothing is pasted', async () => {
+    const confirm = vi.spyOn(window, 'confirm');
+    const { field, onClose } = await renderModal();
+    await userEvent.click(field);
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => onClose.mock.calls.length).toBe(1);
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
 });
