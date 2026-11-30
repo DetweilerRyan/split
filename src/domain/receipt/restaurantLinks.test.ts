@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mapsLink, parseWebsiteLink, phoneLink } from './restaurantLinks';
+import { parsedFieldSchema } from '@/utils/schemas/parsedField';
+import {
+  mapsLink,
+  parseWebsiteLink,
+  phoneLink,
+  phoneSchema,
+  websiteSchema,
+} from './restaurantLinks';
 
 describe('parseWebsiteLink', () => {
   it('links a bare domain over https', () => {
@@ -36,5 +43,84 @@ describe('phoneLink', () => {
   it('calls the number with only its digits and its leading +', () => {
     expect(phoneLink('+39 06 581 2260').href).toBe('tel:+39065812260');
     expect(phoneLink('(06) 581-2260').href).toBe('tel:065812260');
+  });
+});
+
+describe('websiteSchema', () => {
+  it('decodes a bare domain as its text, linked over https', () => {
+    const website = websiteSchema.decode('daenzoal29.com');
+    expect({ text: website.text, href: website.url.href }).toStrictEqual({
+      text: 'daenzoal29.com',
+      href: 'https://daenzoal29.com/',
+    });
+  });
+
+  it('trims the text it keeps', () => {
+    const website = websiteSchema.decode('  HTTP://DaEnzoAl29.com/menu \n');
+    expect({ text: website.text, href: website.url.href }).toStrictEqual({
+      text: 'HTTP://DaEnzoAl29.com/menu',
+      href: 'http://daenzoal29.com/menu',
+    });
+  });
+
+  it.each([
+    'info@daenzoal29.com',
+    'mailto:info@daenzoal29.com',
+    'Ask at the till',
+    'localhost',
+    '',
+  ])('refuses %j, which parseWebsiteLink links nothing for', (text) => {
+    expect(websiteSchema.safeDecode(text).error?.issues[0]?.message).toBe(
+      'must be a website, such as daenzoal29.com or https://daenzoal29.com/menu',
+    );
+  });
+
+  it('encodes a website as the text it was written as', () => {
+    expect(websiteSchema.encode(websiteSchema.decode(' daenzoal29.com/menu '))).toBe(
+      'daenzoal29.com/menu',
+    );
+  });
+
+  it('refuses to encode a website whose URL is not the one its text links to', () => {
+    const { url } = websiteSchema.decode('daenzoal29.com');
+    const other = websiteSchema.decode('example.com');
+    expect(() => websiteSchema.encode({ ...other, url })).toThrow();
+  });
+
+  it('keeps a website line that does not decode as it was written', () => {
+    expect(parsedFieldSchema(websiteSchema).parse('info@daenzoal29.com')).toStrictEqual({
+      kind: 'invalid',
+      raw: 'info@daenzoal29.com',
+    });
+  });
+});
+
+describe('phoneSchema', () => {
+  it.each([
+    ['+39 06 581 2260', '+39 06 581 2260'],
+    [' (06) 581-2260\n', '(06) 581-2260'],
+    ['Tel. 112', 'Tel. 112'],
+  ])('decodes %j as the trimmed number %j', (text, phone) => {
+    expect(phoneSchema.decode(text)).toBe(phone);
+  });
+
+  it.each(['', '   ', 'n/a', 'ask the waiter', '+'])(
+    'refuses %j, which holds no digit to dial',
+    (text) => {
+      expect(phoneSchema.safeDecode(text).error?.issues[0]?.message).toBe(
+        'must be a phone number, with at least one digit',
+      );
+    },
+  );
+
+  it('encodes a phone number as its text', () => {
+    expect(phoneSchema.encode(phoneSchema.decode(' 06 581 2260 '))).toBe('06 581 2260');
+  });
+
+  it('keeps a phone line that does not decode as it was written', () => {
+    expect(parsedFieldSchema(phoneSchema).parse('n/a')).toStrictEqual({
+      kind: 'invalid',
+      raw: 'n/a',
+    });
   });
 });

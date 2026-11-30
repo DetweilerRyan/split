@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localeCurrency } from './currency';
+import { currencyCodeSchema, localeCurrency } from './currency';
 
 describe('localeCurrency', () => {
   it('gives the currency of the region a language tag names', () => {
@@ -21,5 +21,34 @@ describe('localeCurrency', () => {
   it('falls back to USD for a string that is not a language tag', () => {
     expect(localeCurrency('')).toBe('USD');
     expect(localeCurrency('not a tag')).toBe('USD');
+  });
+});
+
+describe('currencyCodeSchema', () => {
+  it.each([
+    ['EUR', 'EUR'],
+    ['eur', 'EUR'],
+    ['Jpy', 'JPY'],
+  ])('decodes %j as the upper-case code %j', (written, code) => {
+    expect(currencyCodeSchema.decode(written)).toBe(code);
+  });
+
+  it.each(['', 'EU', 'EURO', ' EUR', 'EUR ', 'E1R', '€€€', 'ÉUR'])(
+    'refuses %j, which is not an ISO 4217 code',
+    (written) => {
+      expect(currencyCodeSchema.safeDecode(written).error?.issues[0]?.message).toBe(
+        'must be an ISO 4217 currency code',
+      );
+    },
+  );
+
+  it('encodes a code as its upper-case text', () => {
+    expect(currencyCodeSchema.encode(currencyCodeSchema.decode('kwd'))).toBe('KWD');
+  });
+
+  it('falls back to a default when a stored code does not decode', () => {
+    const stored = currencyCodeSchema.catch(currencyCodeSchema.decode('USD'));
+    expect(stored.parse('not a code')).toBe('USD');
+    expect(stored.parse(42)).toBe('USD');
   });
 });
