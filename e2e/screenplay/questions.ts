@@ -54,12 +54,17 @@ export function ReceiptTitle(title: string): Question<Locator> {
   return ({ page }) => page.getByRole('heading', { name: title, exact: true });
 }
 
-/** The receipt's restaurant details dialog. */
-export function ReceiptDetails({ page }: Actor): Locator {
-  return page.getByRole('dialog');
+/** The restaurant details dialog for the receipt titled `title`. */
+export function ReceiptDetails(title: string): Question<Locator> {
+  return ({ page }) => page.getByRole('dialog', { name: title, exact: true });
 }
 
-/** The id of the room the actor's page has open, read from its path as the app reads it. */
+/**
+ * The id of the room the actor has open, read from the page's address as the app reads it. The
+ * link an assistant is given holds only the receipt: the app makes the room when the link opens.
+ */
 export function OpenRoomId({ page }: Actor): string {
-  return parseRoomPath(new URL(page.url()).pathname) ?? 'no room';
+  const id = parseRoomPath(new URL(page.url()).pathname);
+  if (id === null) throw new Error(`No room is open at ${page.url()}.`);
+  return id;
 }

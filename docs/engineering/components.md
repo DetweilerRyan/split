@@ -30,7 +30,7 @@ Who decides where a component sits, and who decides how it looks. A component th
 A container is a component whose job is to call hooks and render components a caller passes in. It's code whose job is wiring, so [Collaboration testing conventions](testing/collaboration-testing-conventions.md) say when it earns a collaboration test and how to invert its dependencies. These rules are those conventions for React.
 
 - **Take what the caller passes in through a `slots` prop,** as MUI names such a prop.
-- **Make a slot an element,** typed `ReactNode`, when the container only places what the caller rendered, or decides only whether to show it. It's the least powerful seam, as the conventions' [least power rule](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) asks. `children` is an element slot too.
+- **Make a slot an element,** typed `ReactNode`, when the container only places what the caller rendered, or decides only whether to show it. It's the least powerful seam, as the conventions' [least power rule](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) asks.
 - **Make a slot a render function** only when the container renders the component with props it computes. Type it as a function of only those props, such as `(props: { readonly title: string; readonly onShare: () => void }) => ReactNode`.
 - **A render function only returns elements of components defined outside it, and calls no hooks.** The container may call it conditionally, and the React Compiler may skip a call, so a hook inside it breaks React's rules of hooks. A component created inside it would remount on every render, losing its state.
 - **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
@@ -57,13 +57,13 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - **Type props `readonly`,** and never change a prop or the snapshot in place.
 - **[Least power](code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job):**
   - **Prefer an element slot to a render function,** as [Containers](#containers) says.
-  - **Prefer a `className` to a variant** where the caller only places the component.
+  - **Prefer a `className` to a variant** where the caller only places the component, as [Layout](#layout) says.
   - **Choose what to render with JSX conditions, or a `switch` over a union.** Don't look up a component in a table by key.
   - **A `switch` that only picks a class string** may become a table of plain values.
 - **[Earned complexity](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it):**
   - **Add a prop, variant or slot when a current caller needs it,** not one you expect.
   - **Render the real components until a collaboration test earns slots,** as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
-  - **Take an element, or `children`, for content a component only places,** such as an editor shown inside a list. That's plain composition, not a slot a test must earn.
+  - **Take an element, or `children`, for content a component only places,** such as an editor it shows between two of its parts. That's plain composition, not a seam a collaboration test must earn.
   - **Keep a component beside its one user,** and move it only as [Code layout](code-layout.md) says.
 - **[Deep modules](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour):**
   - **A component's interface is its props, the contexts it reads, and what the user sees and does.** Test it through those.

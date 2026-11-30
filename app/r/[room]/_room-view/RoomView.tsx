@@ -70,7 +70,12 @@ export type RoomSlots = {
   readonly restaurantModal: (
     props: DialogProps & {
       readonly open: boolean;
-      readonly snapshot: RoomSnapshot;
+      readonly title: string;
+      readonly purchasedAt: string;
+      readonly mealType: string;
+      readonly address: string;
+      readonly phone: string;
+      readonly website: string;
     },
   ) => ReactNode;
   readonly shareModal: (
@@ -192,7 +197,12 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
         })}
         {slots.restaurantModal({
           open: detailsOpen,
-          snapshot,
+          title: snapshot.title,
+          purchasedAt: snapshot.purchasedAt,
+          mealType: snapshot.mealType,
+          address: snapshot.address,
+          phone: snapshot.phone,
+          website: snapshot.website,
           onClose: () => setDetailsOpen(false),
         })}
         {slots.shareModal({

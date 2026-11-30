@@ -1,13 +1,21 @@
 import { CalendarDays, Globe, MapPin, Phone, Utensils, X } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
-import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { formatPurchaseTime, parsePurchasedAt } from '@/domain/receipt/mealInfo';
 import { mapsLink, parseWebsiteLink, phoneLink } from '@/domain/receipt/restaurantLinks';
 import type { RoomId } from '@/domain/room/roomId';
 
-type RestaurantModalProps = {
+/** What the receipt says about the restaurant. */
+type RestaurantDetails = {
+  readonly title: string;
+  readonly purchasedAt: string;
+  readonly mealType: string;
+  readonly address: string;
+  readonly phone: string;
+  readonly website: string;
+};
+
+type RestaurantModalProps = RestaurantDetails & {
   readonly open: boolean;
-  readonly snapshot: RoomSnapshot;
   readonly roomId: RoomId;
   readonly onClose: () => void;
 };
@@ -20,9 +28,9 @@ type DetailRow = {
 };
 
 /** The restaurant details the receipt has, in the order the dialog lists them. */
-function detailRows(snapshot: RoomSnapshot) {
+function detailRows(details: RestaurantDetails) {
   const rows: DetailRow[] = [];
-  const purchase = parsePurchasedAt(snapshot.purchasedAt);
+  const purchase = parsePurchasedAt(details.purchasedAt);
   if (purchase !== null) {
     const { day, time } = formatPurchaseTime(purchase);
     rows.push({
@@ -32,36 +40,36 @@ function detailRows(snapshot: RoomSnapshot) {
       link: null,
     });
   }
-  if (snapshot.mealType !== '') {
-    rows.push({ icon: Utensils, label: 'Meal', value: snapshot.mealType, link: null });
+  if (details.mealType !== '') {
+    rows.push({ icon: Utensils, label: 'Meal', value: details.mealType, link: null });
   }
-  if (snapshot.address !== '') {
-    const link = mapsLink(snapshot.title, snapshot.address);
-    rows.push({ icon: MapPin, label: 'Address', value: snapshot.address, link });
+  if (details.address !== '') {
+    const link = mapsLink(details.title, details.address);
+    rows.push({ icon: MapPin, label: 'Address', value: details.address, link });
   }
-  if (snapshot.phone !== '') {
+  if (details.phone !== '') {
     rows.push({
       icon: Phone,
       label: 'Phone',
-      value: snapshot.phone,
-      link: phoneLink(snapshot.phone),
+      value: details.phone,
+      link: phoneLink(details.phone),
     });
   }
-  const website = snapshot.website.trim();
+  const website = details.website.trim();
   if (website !== '')
     rows.push({ icon: Globe, label: 'Website', value: website, link: parseWebsiteLink(website) });
   return rows;
 }
 
-export function RestaurantModal({ open, snapshot, roomId, onClose }: RestaurantModalProps) {
+export function RestaurantModal({ open, roomId, onClose, ...details }: RestaurantModalProps) {
   if (!open) return null;
-  const rows = detailRows(snapshot);
+  const rows = detailRows(details);
 
   return (
     <ModalDialog labelledBy="restaurant-title" onClose={onClose}>
       <div className="flex items-start justify-between gap-2">
         <h2 id="restaurant-title" className="text-lg font-extrabold">
-          {snapshot.title}
+          {details.title}
         </h2>
         <button
           aria-label="Close restaurant details"

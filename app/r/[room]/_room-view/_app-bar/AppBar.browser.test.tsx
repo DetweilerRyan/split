@@ -92,7 +92,9 @@ describe('AppBar', () => {
   });
 
   it("lets its caller's classes win over its own", async () => {
-    const { banner } = await renderBar({ className: 'border-b-0' });
-    await expect.element(banner).toHaveStyle({ borderBottomWidth: '0px' });
+    // The stylesheet puts `bg-slate-50` before the bar's own `bg-white/95`, so it wins only if
+    // the bar drops its own background for the caller's.
+    const { banner } = await renderBar({ className: 'bg-slate-50' });
+    await expect.element(banner).toHaveStyle({ backgroundColor: 'rgb(248, 250, 252)' });
   });
 });

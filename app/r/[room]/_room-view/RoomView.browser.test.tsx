@@ -24,9 +24,8 @@ const plitvice = PRESETS.plitvice;
 
 function FakeAppBar(props: PropsOf<'appBar'>) {
   return (
-    <header>
+    <header className={props.className}>
       <h1>{props.title}</h1>
-      <p>Placed by {props.className}</p>
       <p>You are {props.you?.id ?? 'nobody'}</p>
       <p>{props.editing ? 'Editing' : 'Not editing'}</p>
       <button onClick={props.onIdentity}>Who am I</button>
@@ -100,7 +99,7 @@ function FakeRestaurantModal(props: PropsOf<'restaurantModal'>) {
   return (
     <dialog open aria-label="Details">
       <FakeToast />
-      <p>Details of {props.snapshot.title}</p>
+      <p>Details of {props.title}</p>
       <button onClick={props.onClose}>Close details</button>
     </dialog>
   );
@@ -206,7 +205,9 @@ describe('RoomView', () => {
 
   it('sticks the app bar to the top of the page, above the content', async () => {
     const { screen } = await renderRoom();
-    await expect.element(screen.getByText('Placed by sticky top-0 z-20')).toBeVisible();
+    await expect
+      .element(screen.getByRole('banner'))
+      .toHaveStyle({ position: 'sticky', top: '0px', zIndex: '20' });
   });
 
   it('opens the identity picker from the app bar, and gives the app bar and the items who you pick', async () => {

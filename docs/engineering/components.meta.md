@@ -4,7 +4,7 @@ The reasons for [Components](components.md)' rules.
 
 ## Layout: where the rules came from
 
-- **The container lays out its slots, and a slot's component owns only what's inside its border,** as the owner asked on #169 ([recorded](https://github.com/DetweilerRyan/split/pull/169#issuecomment-7221567617)): "I want RoomView to be responsible for the layout (not their styling) of it's constituent slots and the real components that fill the slots should have zero responsiblitie of their own layout (margin padding display ect) aroudn their root element", then "RoomViewRoot [the container, then named `RoomViewRoot`] owns layout not RoomView", and "padding should be the responsitibity of the component iteself and should be considere'd internal layout since it's inside the border and boxshadow".
+- **The container lays out its slots, and a slot's component owns only what's inside its border,** as the owner asked on #169 ([recorded](https://github.com/DetweilerRyan/split/pull/169#issuecomment-7221567617)): "I want RoomView to be responsible for the layout (not their styling) of it's constituent slots and the real components that fill the slots should have zero responsiblitie of their own layout (margin padding display ect) aroudn their root element", then "RoomViewRoot [then the container's name; now `RoomView`] owns layout not RoomView", and "padding should be the responsitibity of the component iteself and should be considere'd internal layout since it's inside the border and boxshadow".
   - **The component owns its root's whole `display`,** as the owner chose on #169 ([recorded](https://github.com/DetweilerRyan/split/pull/169#issuecomment-7223464456)), after research. The owner's first message had listed display among what a component mustn't own around its root.
   - **Padding with no border around it is spacing outside the component,** so the banner, which has none, lost its padding to its caller's spacing.
   - **`mergeClasses` wraps `tailwind-merge` 2.6.1,** which the owner approved on #169, so a caller's utility wins over a component's own one it conflicts with. It's behind one helper so it can be swapped, as the owner said: "since it's behind a mergeClasses facad we'll be able to change it out without having to update a lot of code". Tailwind v4, and `tailwind-merge`'s 3.x line, are [#172](https://github.com/DetweilerRyan/split/issues/172).
@@ -52,6 +52,13 @@ The reasons for [Components](components.md)' rules.
 
 - **Asked for by the owner on #169** ([recorded](https://github.com/DetweilerRyan/split/pull/169#issuecomment-7225318267)), after a review of the room's code against this document: "go with your recommendation".
 - **A `className` only when a caller places the component:** the rule first read as applying to every component, so every slot component of the room took one, and only the app bar was given one. Earned complexity asks for a prop a current caller needs.
+
+## Second review
+
+Found in independent reviews of #169 and of #181, and applied as the owner decided on #181 ([recorded](https://github.com/DetweilerRyan/split/pull/181#issuecomment-7284535000)).
+
+- **A component that reads most of the snapshot takes all of it,** such as one that computes the receipt's totals. Listing most of the snapshot's fields as props would cost more than it saves. It renders again whenever the snapshot changes, which the totals need anyway. A component that reads a few fields, such as the restaurant dialog's six, takes them as separate props.
+- **An element for content a component only places is plain composition,** not a seam a collaboration test must earn. React's docs sanction passing JSX as children and as props ([Passing JSX as children](https://react.dev/learn/passing-props-to-a-component#passing-jsx-as-children)), and the component never calls into it. The room's items take the editor this way.
 
 ## Research into the review's open questions
 

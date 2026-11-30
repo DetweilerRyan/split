@@ -146,9 +146,11 @@ When("{word} opens the receipt's details", async ({ actorCalled }, person: strin
 });
 
 Then(
-  '{word} sees the room the link opened named in the details',
-  async ({ actorCalled }, person: string) => {
+  "{word} sees the open room's id in the details of {string}",
+  async ({ actorCalled }, person: string, title: string) => {
     const actor = actorCalled(person);
-    await expect(actor.answer(ReceiptDetails)).toContainText(`room: ${actor.answer(OpenRoomId)}`);
+    await expect(actor.answer(ReceiptDetails(title))).toContainText(
+      `room: ${actor.answer(OpenRoomId)}`,
+    );
   },
 );
