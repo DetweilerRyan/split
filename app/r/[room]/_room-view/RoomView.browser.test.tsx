@@ -1,4 +1,4 @@
-import { use } from 'react';
+import { act, use } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -10,6 +10,7 @@ import { roomIdSchema } from '@/domain/room/roomId';
 import { parseRoomPath } from '@/sync/seedCodec';
 import { ReceiptStore } from '@/sync/useReceiptStore';
 import { type RoomSlots, RoomView } from './RoomView';
+import { TOAST_MS } from './useToast';
 
 // Each fake shows what RoomView gives it, and offers a button for each callback it's handed, so
 // these tests check only how RoomView wires its slots and hooks together. Each slot's component
@@ -130,8 +131,14 @@ function FakeSeedModal(props: PropsOf<'seedModal'>) {
 }
 
 function FakeToast() {
-  const { message } = use(ToastContext);
-  return message !== '' ? <output>{message}</output> : null;
+  const { message, pause, resume } = use(ToastContext);
+  return (
+    <>
+      {message !== '' && <output>{message}</output>}
+      <button onClick={pause}>Pause toast</button>
+      <button onClick={resume}>Resume toast</button>
+    </>
+  );
 }
 
 const fakeSlots: RoomSlots = {
@@ -168,6 +175,19 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
     return screen.getByRole('dialog', { name });
   }
   return { screen, button, dialog, navigate, clipboard };
+}
+
+// Advances the fake timers inside React's `act`, so a clear they fire has rendered before the next
+// check: otherwise a check that the message is still shown passes before React renders. Rendering
+// and `userEvent` need no `act`, but advancing timers does. Like `vitest-browser-react`'s own `act`,
+// it marks the page as an `act` environment only while it runs.
+async function advanceTimers(ms: number) {
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+  try {
+    await act(() => vi.advanceTimersByTime(ms));
+  } finally {
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
+  }
 }
 
 beforeEach(() => {
@@ -278,6 +298,20 @@ describe('RoomView', () => {
     await button('Edit');
     await expect.element(screen.getByText('Not editing')).toBeVisible();
     await expect.element(editor).not.toBeInTheDocument();
+  });
+
+  // Only `setTimeout` and `clearTimeout` are fake here, so the hook's `Date.now()` is real: a pause
+  // leaves a few real milliseconds less than `TOAST_MS`, which advancing by `TOAST_MS` covers.
+  it('holds the toast up while its toast pauses it, and lets it clear once resumed', async () => {
+    const { screen, button } = await renderRoom();
+    await button('Copy summary');
+    await expect.element(screen.getByRole('status')).toHaveTextContent('Summary copied.');
+    await button('Pause toast');
+    await advanceTimers(TOAST_MS * 2);
+    await expect.element(screen.getByRole('status')).toHaveTextContent('Summary copied.');
+    await button('Resume toast');
+    await advanceTimers(TOAST_MS);
+    await expect.element(screen.getByRole('status')).not.toBeInTheDocument();
   });
 
   it("shows the editor's notices as the room's toast", async () => {

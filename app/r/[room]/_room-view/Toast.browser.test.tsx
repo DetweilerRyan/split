@@ -1,20 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { Toast, ToastContext } from './Toast';
+import { Toast, ToastContext, type ToastState } from './Toast';
+
+function page(toast: ToastState) {
+  return (
+    <>
+      <button>Elsewhere</button>
+      <ToastContext value={toast}>
+        <Toast />
+      </ToastContext>
+    </>
+  );
+}
 
 async function renderToast(message: string) {
   const pause = vi.fn();
   const resume = vi.fn();
-  const screen = await render(
-    <>
-      <button>Elsewhere</button>
-      <ToastContext value={{ message, pause, resume }}>
-        <Toast />
-      </ToastContext>
-    </>,
-  );
+  const screen = await render(page({ message, pause, resume }));
   return { screen, pause, resume, status: screen.getByRole('status') };
+}
+
+// `userEvent` moves only a mouse, so a touch or pen pointer is dispatched by hand. React makes
+// `pointerenter` and `pointerleave` from the `pointerover` and `pointerout` that bubble to its root.
+function pointer(type: 'pointerover' | 'pointerout', pointerType: string) {
+  return new PointerEvent(type, { bubbles: true, pointerType });
 }
 
 describe('Toast', () => {
@@ -36,5 +46,33 @@ describe('Toast', () => {
     expect(pause).toHaveBeenCalledOnce();
     await userEvent.hover(screen.getByRole('button', { name: 'Elsewhere' }));
     expect(resume).toHaveBeenCalledOnce();
+  });
+
+  it.each(['touch', 'pen'])(
+    'lets a %s pointer pass over without holding the message up',
+    async (pointerType) => {
+      const { status, pause, resume } = await renderToast('Room link copied.');
+      const text = status.getByText('Room link copied.').element();
+      text.dispatchEvent(pointer('pointerover', pointerType));
+      text.dispatchEvent(pointer('pointerout', pointerType));
+      expect(pause).not.toHaveBeenCalled();
+      expect(resume).not.toHaveBeenCalled();
+    },
+  );
+
+  it('lets the message clear when it unmounts while the pointer holds it, with the latest resume', async () => {
+    const { screen, status, pause, resume } = await renderToast('Room link copied.');
+    await userEvent.hover(status.getByText('Room link copied.'));
+    const latestResume = vi.fn();
+    await screen.rerender(page({ message: 'Room link copied.', pause, resume: latestResume }));
+    await screen.unmount();
+    expect(resume).not.toHaveBeenCalled();
+    expect(latestResume).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the message alone when it unmounts with nothing held', async () => {
+    const { screen, resume } = await renderToast('Room link copied.');
+    await screen.unmount();
+    expect(resume).not.toHaveBeenCalled();
   });
 });
