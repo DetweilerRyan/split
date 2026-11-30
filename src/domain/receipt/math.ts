@@ -122,6 +122,8 @@ export type ClaimProgress = {
    * in major units of the currency. An unclaimed discount isn't taken off it.
    */
   readonly unclaimed: number;
+  /** How many items no participant claims, discounts and free items included. */
+  readonly unclaimedItems: number;
 };
 
 /**
@@ -135,11 +137,12 @@ export function claimProgress(
 ): ClaimProgress | null {
   const percent = claimedPercent(items, participants, currency);
   if (percent === null) return null;
-  const unclaimedMinor = chargesMinor(
-    items.filter((item) => !isClaimed(item, participants)),
-    currency,
-  );
-  return { percent, unclaimed: fromMinor(unclaimedMinor, currency) };
+  const unclaimed = items.filter((item) => !isClaimed(item, participants));
+  return {
+    percent,
+    unclaimed: fromMinor(chargesMinor(unclaimed, currency), currency),
+    unclaimedItems: unclaimed.length,
+  };
 }
 
 /** `part` as a whole percent of `whole`, rounded down. Both are integers, and `whole` is positive. */

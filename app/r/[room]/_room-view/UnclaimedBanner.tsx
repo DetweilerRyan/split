@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { Participant, ReceiptItem } from '@/domain/receipt/roomSnapshot';
 import { formatMoney } from '@/domain/money/currency';
-import { claimProgress } from '@/domain/receipt/math';
+import { type ClaimProgress, claimProgress } from '@/domain/receipt/math';
 
 type UnclaimedBannerProps = {
   readonly items: readonly ReceiptItem[];
@@ -47,9 +47,7 @@ export function UnclaimedBanner({
               className="rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900"
             >
               {/* The percent reaches 100 only once every item is claimed. */}
-              {progress.percent === 100
-                ? 'All claimed'
-                : `${formatAmount(progress.unclaimed)} unclaimed`}
+              {claimedLabel(progress, formatAmount)}
             </span>
           </>
         )}
@@ -67,4 +65,15 @@ export function UnclaimedBanner({
       </div>
     </section>
   );
+}
+
+/**
+ * What the chip says: all claimed, the money still unclaimed, or, when only free items or discounts
+ * are unclaimed, how many items are.
+ */
+function claimedLabel(progress: ClaimProgress, formatAmount: (amount: number) => string): string {
+  if (progress.percent === 100) return 'All claimed';
+  if (progress.unclaimed > 0) return `${formatAmount(progress.unclaimed)} unclaimed`;
+  const count = progress.unclaimedItems;
+  return `${count} ${count === 1 ? 'item' : 'items'} unclaimed`;
 }
