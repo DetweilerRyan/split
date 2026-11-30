@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Allow } from './allow.ts';
-import { check, crapOf, type Scored } from './check.ts';
+import { check, crapOf, type Scored, scores } from './check.ts';
 import type { Fn } from './functions.ts';
 
 const limits = { crap: 30, complexity: 10 } as const;
@@ -142,5 +142,63 @@ describe('check', () => {
     expect(messages(check([s], new Map([[s.fn, allowFor(156, 13)]]), limits))).toEqual([
       'a: CRAP 156, complexity 12, coverage 0%, but its @crap-allow comment says CRAP 156, complexity 13. Update the comment to `// @crap-allow CRAP 156, complexity 12.`, and check its reason still holds.',
     ]);
+  });
+});
+
+describe('scores', () => {
+  it('lists every function by file and line, saying which are over the limits or allowed', () => {
+    const allowedFn = scored('allowed', 12, 0, 40);
+    const staleFn = scored('stale', 13, 0, 60);
+    const inB = { ...scored('b', 3, 1, 1), file: 'src/b.ts' };
+    const allowed = new Map([
+      [allowedFn.fn, allowFor(156, 12, 39)],
+      [staleFn.fn, allowFor(156, 12, 59)],
+    ]);
+    expect(
+      scores(
+        [inB, staleFn, allowedFn, scored('over', 12, 0, 20), scored('within', 4, 1, 5)],
+        allowed,
+        limits,
+      ),
+    ).toEqual([
+      { file: 'src/a.ts', line: 5, message: 'within: CRAP 4, complexity 4, coverage 100%' },
+      {
+        file: 'src/a.ts',
+        line: 20,
+        message: 'over: CRAP 156, complexity 12, coverage 0%, over the limits',
+      },
+      {
+        file: 'src/a.ts',
+        line: 40,
+        message:
+          'allowed: CRAP 156, complexity 12, coverage 0%, over the limits, allowed by its @crap-allow comment',
+      },
+      {
+        file: 'src/a.ts',
+        line: 60,
+        message: 'stale: CRAP 182, complexity 13, coverage 0%, over the limits',
+      },
+      { file: 'src/b.ts', line: 1, message: 'b: CRAP 3, complexity 3, coverage 100%' },
+    ]);
+  });
+
+  it('lists a function within the limits with a @crap-allow comment as within them', () => {
+    const s = scored('a', 4, 0);
+    expect(scores([s], new Map([[s.fn, allowFor(20, 4)]]), limits)).toEqual([
+      { file: 'src/a.ts', line: 1, message: 'a: CRAP 20, complexity 4, coverage 0%' },
+    ]);
+  });
+
+  it('uses the limits it’s given, as the findings do', () => {
+    const s = { ...scored('a', 5, 0), crap: 30.06 };
+    expect(scores([s], new Map(), limits)[0]?.message).toBe(
+      'a: CRAP 30.1, complexity 5, coverage 0%, over the limits',
+    );
+    expect(scores([s], new Map(), { crap: 50, complexity: 4 })[0]?.message).toBe(
+      'a: CRAP 30.1, complexity 5, coverage 0%, over the limits',
+    );
+    expect(scores([s], new Map(), { crap: 50, complexity: 10 })[0]?.message).toBe(
+      'a: CRAP 30.1, complexity 5, coverage 0%',
+    );
   });
 });

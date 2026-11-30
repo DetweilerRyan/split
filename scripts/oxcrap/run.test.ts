@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { CODE_FILES } from './config.ts';
-import { type Host, isUrl, outcome, outside, resolveImport, run, USAGE } from './run.ts';
+import { type Host, isUrl, listing, outcome, outside, resolveImport, run, USAGE } from './run.ts';
 
 // run.ts over files in memory. The feature contract in features/ checks the real program end to
 // end; these check the same rules from the inside, so they count towards oxCrap's own coverage.
@@ -104,6 +104,35 @@ describe('run', () => {
     expect(oxcrap(['--coverage', 'coverage.json', 'src'], files, times)).toEqual({
       status: 0,
       stdout: ['No CRAP findings.'],
+      stderr: [],
+    });
+  });
+
+  it('with --verbose or -v, prints every function’s score before the findings', () => {
+    const { files, times } = project({ '/repo/src/rate.ts': branchy('rate', 2) }, [
+      '/repo/src/rate.ts',
+    ]);
+    const quiet = oxcrap(['--coverage', 'coverage.json', 'src'], files, times);
+    const scores =
+      'CRAP scores:\n- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%, over the limits\n- src/rate.ts:1 rate: CRAP 2, complexity 2, coverage 100%\n';
+    for (const flag of ['--verbose', '-v']) {
+      expect(oxcrap([flag, '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
+        ...quiet,
+        stdout: [scores],
+      });
+    }
+  });
+
+  it('with --verbose and no findings, prints the scores, then that there are none', () => {
+    const { files, times } = project({ '/repo/src/grade.ts': branchy('grade', 6) }, [
+      '/repo/src/grade.ts',
+    ]);
+    expect(oxcrap(['-v', '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
+      status: 0,
+      stdout: [
+        'CRAP scores:\n- src/grade.ts:1 grade: CRAP 6, complexity 6, coverage 100%\n',
+        'No CRAP findings.',
+      ],
       stderr: [],
     });
   });
@@ -434,6 +463,18 @@ describe('outside', () => {
     ['src/c:x', false],
   ])('%s → %s', (path, expected) => {
     expect(outside(path)).toBe(expected);
+  });
+});
+
+describe('listing', () => {
+  it('lists each score on a line under a heading, or says there were none, then a blank line', () => {
+    expect(listing([])).toBe('CRAP scores: no functions to score.\n');
+    expect(
+      listing([
+        { file: 'a.ts', line: 1, message: 'm' },
+        { file: 'b.ts', line: 2, message: 'n' },
+      ]),
+    ).toBe('CRAP scores:\n- a.ts:1 m\n- b.ts:2 n\n');
   });
 });
 

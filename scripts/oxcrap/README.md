@@ -55,7 +55,7 @@ CRAP rewards coverage, so it is only as honest as the tests behind it. A test th
 ## Usage
 
 ```sh
-node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [<path>...]
+node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [-v] [<path>...]
 ```
 
 | Argument                  | Meaning                                                                                                                                                                                                                                    |
@@ -63,6 +63,7 @@ node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <u
 | `-c`, `--config <config>` | The config file to read. Without it, oxCrap reads `.oxcraprc.json` or `.oxcraprc.jsonc` from the current directory if there is one, and uses the defaults if not.                                                                          |
 | `--coverage <report>`     | The istanbul JSON coverage report, such as `coverage/coverage-final.json`, from a test run of the code as it is now. Overrides the config's `coverage`; one of the two is needed.                                                          |
 | `--help-url <url>`        | Where to get help when there are findings, as commitlint's `helpUrl` is: a URL, shown as it is, or a path from the current directory, which must exist. Printed as `Get help: <url>` under the findings. Overrides the config's `helpUrl`. |
+| `-v`, `--verbose`         | Also list every function scored, with its numbers, before the findings, as [Output](#output) shows. The findings and the exit status don't change.                                                                                         |
 | `<path>...`               | Folders or files to score, from the current directory, in place of the config's `files`. A folder means every JavaScript and TypeScript file in it.                                                                                        |
 
 Run your tests with coverage first, then oxCrap. With Vitest, for example:
@@ -126,6 +127,20 @@ CRAP findings:
 
 Get help: docs/crap.md
 ```
+
+With `--verbose`, it first lists every function it scored, by file and in source order, one per line, so you can check what a function scored and that it was scored at all. A function over the limits says so, and one its `@crap-allow` comment allows says that too. The findings follow as usual:
+
+```text
+CRAP scores:
+- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%, over the limits
+- src/rate.ts:1 rate: CRAP 2, complexity 2, coverage 100%
+- src/rate.ts:5 round: CRAP 1, complexity 1, coverage 100%
+
+CRAP findings:
+- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
+```
+
+With the default `nestedFunctions` counting, a nested function counts towards the one around it and isn't listed on its own.
 
 A function inside another is named with the functions around it, such as `RoomView > changeDisplayCurrency`. An unnamed one is named by what it's assigned to, the call it's passed to (`items.forEach callback`), or its JSX attribute (`onClick`). One that's called where it's written, such as an IIFE with or without brackets, is `(anonymous)`.
 
