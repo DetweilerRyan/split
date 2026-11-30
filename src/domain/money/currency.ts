@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export const DEFAULT_CURRENCY = 'USD';
 
 const COMMON_CURRENCIES = [
@@ -104,6 +106,26 @@ export function isValidCurrency(code: unknown): code is string {
     return false;
   }
 }
+
+const ISO_4217 = 'must be an ISO 4217 currency code';
+
+/**
+ * An ISO 4217 currency code, as `isValidCurrency` decides, decoded from text in any case to upper
+ * case, and encoded as that upper-case text. A currency is chosen from a list, so a field that
+ * holds one falls back to a default when it doesn't decode, rather than keeping what was stored.
+ */
+export const currencyCodeSchema = z.codec(
+  z.string().refine(isValidCurrency, { error: ISO_4217 }),
+  z
+    .string()
+    .regex(/^[A-Z]{3}$/, { error: ISO_4217 })
+    .refine(isValidCurrency, { error: ISO_4217 })
+    .brand<'CurrencyCode'>(),
+  { decode: (code) => code.toUpperCase(), encode: (code) => code },
+);
+
+/** An upper-case ISO 4217 code that has been checked. Only decoding produces one. */
+export type CurrencyCode = z.infer<typeof currencyCodeSchema>;
 
 /** Returns an upper-case ISO 4217 code, falling back to USD for missing/invalid values. */
 export function normalizeCurrency(code: unknown): string {

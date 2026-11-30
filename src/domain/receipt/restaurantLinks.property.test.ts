@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { parseWebsiteLink } from './restaurantLinks';
+import { parseWebsiteLink, phoneSchema, websiteSchema } from './restaurantLinks';
 
 /** A scheme written in any mix of cases, as a receipt might print it. */
 function anyCase(scheme: string) {
@@ -56,6 +56,90 @@ describe('parseWebsiteLink', () => {
     fc.assert(
       fc.property(written, ({ url, written }) => {
         expect(parseWebsiteLink(written)?.href).toBe(new URL(url).href);
+      }),
+    );
+  });
+});
+
+/** White space a receipt's line, or a person typing it, might leave around it. */
+const space = fc.constantFrom('', ' ', '\t', '\n  ', '\u00a0');
+
+/** A line with white space around it, as it might be stored or typed. */
+function padded(line: fc.Arbitrary<string>) {
+  return fc.tuple(space, line, space).map(([before, text, after]) => `${before}${text}${after}`);
+}
+
+describe('websiteSchema', () => {
+  it('decodes a website line as its trimmed text, and the link parseWebsiteLink gives it', () => {
+    const website = fc.oneof(fc.domain(), webUrl);
+    fc.assert(
+      fc.property(padded(website), (line) => {
+        const decoded = websiteSchema.decode(line);
+        expect({ text: decoded.text, href: decoded.url.href }).toStrictEqual({
+          text: line.trim(),
+          href: parseWebsiteLink(line.trim())?.href,
+        });
+      }),
+    );
+  });
+
+  it('decodes what it encodes as the same website', () => {
+    fc.assert(
+      fc.property(padded(fc.oneof(fc.domain(), webUrl)), (line) => {
+        const website = websiteSchema.decode(line);
+        const again = websiteSchema.decode(websiteSchema.encode(website));
+        expect({ text: again.text, href: again.url.href }).toStrictEqual({
+          text: website.text,
+          href: website.url.href,
+        });
+      }),
+    );
+  });
+
+  it('decodes only a line that links to a web address on a named host', () => {
+    fc.assert(
+      fc.property(padded(websiteLine), (line) => {
+        const decoded = websiteSchema.safeDecode(line);
+        expect(decoded.success).toBe(parseWebsiteLink(line.trim()) !== null);
+      }),
+    );
+  });
+});
+
+/** The characters a phone line holds besides its numerals. */
+const notANumeral = fc.constantFrom(' ', '+', '-', '(', ')', '.', '/', 'T', 'e', 'l', ':');
+
+/** A phone line with at least one numeral, as a receipt might print it. */
+const phoneLine = fc
+  .tuple(
+    fc.string({ unit: notANumeral }),
+    fc.integer({ min: 0, max: 9 }),
+    fc.string({ unit: fc.oneof(notANumeral, fc.integer({ min: 0, max: 9 }).map(String)) }),
+  )
+  .map(([before, numeral, rest]) => `${before}${numeral}${rest}`);
+
+describe('phoneSchema', () => {
+  it('decodes a line with a numeral as its trimmed text', () => {
+    fc.assert(
+      fc.property(padded(phoneLine), (line) => {
+        expect(phoneSchema.decode(line)).toBe(line.trim());
+      }),
+    );
+  });
+
+  it('decodes what it encodes as the same number', () => {
+    fc.assert(
+      fc.property(padded(phoneLine), (line) => {
+        const phone = phoneSchema.decode(line);
+        expect(phoneSchema.decode(phoneSchema.encode(phone))).toBe(phone);
+      }),
+    );
+  });
+
+  it('refuses a line with no numeral to dial', () => {
+    fc.assert(
+      fc.property(padded(fc.string({ unit: notANumeral })), (line) => {
+        expect(phoneSchema.safeDecode(line).success).toBe(false);
       }),
     );
   });

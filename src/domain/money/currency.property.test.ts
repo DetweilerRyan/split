@@ -1,6 +1,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { isValidCurrency, localeCurrency, normalizeCurrency, toMinor, fromMinor } from './currency';
+import {
+  currencyCodeSchema,
+  isValidCurrency,
+  localeCurrency,
+  normalizeCurrency,
+  toMinor,
+  fromMinor,
+} from './currency';
 
 /** A string written in any mix of cases. */
 function anyCase(text: string) {
@@ -132,6 +139,41 @@ describe('localeCurrency', () => {
     fc.assert(
       fc.property(fc.string(), (text) => {
         expect(isValidCurrency(localeCurrency(text))).toBe(true);
+      }),
+    );
+  });
+});
+
+describe('currencyCodeSchema', () => {
+  it('decodes a three-letter code in any case as its upper case, and encodes that back', () => {
+    fc.assert(
+      fc.property(threeLetters, (written) => {
+        const code = currencyCodeSchema.decode(written);
+        expect(code).toBe(written.toUpperCase());
+        expect(currencyCodeSchema.encode(code)).toBe(written.toUpperCase());
+      }),
+    );
+  });
+
+  it('decodes what it encodes as the same code', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          threeLetters,
+          knownCurrency.chain(({ code }) => anyCase(code)),
+        ),
+        (written) => {
+          const code = currencyCodeSchema.decode(written);
+          expect(currencyCodeSchema.decode(currencyCodeSchema.encode(code))).toBe(code);
+        },
+      ),
+    );
+  });
+
+  it('refuses anything that is not three letters', () => {
+    fc.assert(
+      fc.property(notACode, (value) => {
+        expect(currencyCodeSchema.safeParse(value).success).toBe(false);
       }),
     );
   });
