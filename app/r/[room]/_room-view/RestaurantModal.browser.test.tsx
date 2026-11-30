@@ -1,37 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { RestaurantModal } from './RestaurantModal';
 
 const roomId = roomIdSchema.parse('split-enzo');
 
-const noDetails: RoomSnapshot = {
+const noDetails = {
   title: 'Trattoria Da Enzo',
   address: '',
   phone: '',
   website: '',
   purchasedAt: '',
   mealType: '',
-  cardTipEur: 0,
-  cashTipEur: 0,
-  bankUsd: 0,
-  currency: 'EUR',
-  displayCurrency: '',
-  rate: 0,
-  rateDate: '',
-  participants: [],
-  items: [],
-  connection: { provider: 'WebRTC', status: 'connected' },
-  peers: [],
 };
 
-async function renderModal(details: Partial<RoomSnapshot> = {}, open = true) {
+async function renderModal(details: Partial<typeof noDetails> = {}, open = true) {
   const onClose = vi.fn();
-  const snapshot = { ...noDetails, ...details };
   const screen = await render(
-    <RestaurantModal open={open} snapshot={snapshot} roomId={roomId} onClose={onClose} />,
+    <RestaurantModal open={open} {...noDetails} {...details} roomId={roomId} onClose={onClose} />,
   );
   return { screen, onClose, dialog: screen.getByRole('dialog', { name: 'Trattoria Da Enzo' }) };
 }
