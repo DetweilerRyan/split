@@ -293,7 +293,7 @@ The project's Claude Code Stop hook runs `npm run oxcrap:app` or `npm run oxcrap
 
 - **Every line about a function reads `file:line:column: message`, with no `- ` before it** ([#198](https://github.com/DetweilerRyan/split/issues/198)). That covers the findings and the `--verbose` list, in the same form, with `: ` after the location. It was `- file:line name: message`, which the bullet kept from matching the form editors, terminals and CI problem matchers recognise.
 - **GNU's coding standards set out the form,** `sourcefile:lineno:column: message`, with columns counting from 1 ([Formatting Error Messages](https://www.gnu.org/prep/standards/html_node/Errors.html)). lizard's warnings use it too.
-- **It has a column,** unlike the issue's proposal, which judged a function's line enough to find it.
+- **It has a column,** unlike the issue's proposal, which judged a function's line enough to find it. The research below settled it, and the owner can overrule it on [#201](https://github.com/DetweilerRyan/split/pull/201).
   - **Several functions often share a line in TypeScript,** such as two arrows. With `nestedFunctions: "own"`, only the column tells their lines apart.
   - **Comparable tools print one:** tsc, oxlint's `-f unix`, ruff's concise output and gocyclo.
   - **oxCrap keeps columns from 0, in UTF-16 units,** as a function's `Position` holds them, and adds 1 only where it prints one.
