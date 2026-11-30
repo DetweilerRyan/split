@@ -33,15 +33,23 @@ export function parsePurchasedAt(value: string): PurchaseTime | null {
   }
 }
 
+/**
+ * The purchase time's day and time of day, in the person's locale. Each format names UTC, though a
+ * plain date or time has no zone and reads the same in any: native `Temporal` throws when the
+ * default zone is one it doesn't recognise, such as `TZ=EST5`, an empty `TZ` or `TZ=:/etc/localtime`.
+ */
 export function formatPurchaseTime({ date, hasTime }: PurchaseTime) {
   const day = date.toPlainDate().toLocaleString(undefined, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    timeZone: 'UTC',
   });
   const time = hasTime
-    ? date.toPlainTime().toLocaleString(undefined, { hour: 'numeric', minute: '2-digit' })
+    ? date
+        .toPlainTime()
+        .toLocaleString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })
     : '';
   return { day, time };
 }

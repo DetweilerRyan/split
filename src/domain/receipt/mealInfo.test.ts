@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { parsePurchasedAt } from './mealInfo';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { formatPurchaseTime, parsePurchasedAt } from './mealInfo';
 
 /** The local date and time a parsed purchase time holds, as a person would read it. */
 function readBack(value: string) {
@@ -74,5 +74,25 @@ describe('parsePurchasedAt', () => {
     ['minute 60', '2026-01-01 23:60'],
   ])('reads nothing from an impossible time: %s', (_kind, value) => {
     expect(parsePurchasedAt(value)).toBeNull();
+  });
+});
+
+describe('formatPurchaseTime', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const purchase = { date: Temporal.PlainDateTime.from('2026-11-24T19:45'), hasTime: true };
+
+  it.each([
+    ['a zone Temporal does not recognise', 'EST5'],
+    ['no zone', ''],
+    ['a path to the zone file', ':/etc/localtime'],
+    ['a zone fourteen hours ahead of UTC', 'Pacific/Kiritimati'],
+  ])('formats the time as written when the default time zone is %s', (_zone, zone) => {
+    vi.stubEnv('TZ', 'UTC');
+    const inUtc = formatPurchaseTime(purchase);
+    vi.stubEnv('TZ', zone);
+    expect(formatPurchaseTime(purchase)).toStrictEqual(inUtc);
   });
 });
