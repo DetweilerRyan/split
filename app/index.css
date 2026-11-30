@@ -47,12 +47,13 @@ body {
   }
 
   /* A modal <dialog>, which the browser centres and scrolls when it's taller than the screen. Its
-     width keeps a 1rem gutter on a phone, so there is always an outside to tap. */
+     width keeps a 1rem gutter on a phone, so there is always an outside to tap. Overscroll stays
+     inside it and its backdrop, so the page behind doesn't scroll on iOS. */
   .modal-card {
-    @apply w-[calc(100%-2rem)] max-w-lg rounded-3xl border border-slate-200 bg-white p-5 text-inherit shadow-2xl;
+    @apply w-[calc(100%-2rem)] max-w-lg overscroll-contain rounded-3xl border border-slate-200 bg-white p-5 text-inherit shadow-2xl;
   }
 
   .modal-card::backdrop {
-    @apply bg-slate-900/60 backdrop-blur-sm;
+    @apply overscroll-contain bg-slate-900/60 backdrop-blur-sm;
   }
 }

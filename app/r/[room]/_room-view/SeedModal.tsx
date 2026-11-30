@@ -36,7 +36,12 @@ export function SeedModal({ onClose, onImport, onPreset, onBlankRoom }: SeedModa
   }
 
   return (
-    <ModalDialog labelledBy="seed-title" className="max-h-[90vh] overflow-y-auto" onClose={onClose}>
+    <ModalDialog
+      labelledBy="seed-title"
+      className="max-h-[90vh] overflow-y-auto"
+      onClose={onClose}
+      discardWarning={text.trim() !== '' ? 'Discard the receipt you pasted?' : undefined}
+    >
       <div className="flex items-start justify-between">
         <div>
           <h2 id="seed-title" className="text-lg font-extrabold">

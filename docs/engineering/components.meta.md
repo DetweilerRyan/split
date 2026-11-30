@@ -86,6 +86,13 @@ The owner asked for web research on seven questions the review left open, and ch
   - So the modal dialog calls `close()` in a layout effect's cleanup, before React removes it. A `close()` after React removed it didn't restore focus.
   - React's development-mode double effect then fires a stale `close` event, which the modal dialog ignores while it's open again.
 
+## A dialog asks before losing input
+
+- **Asked for by the owner on [#185](https://github.com/DetweilerRyan/split/pull/185)**, after research into the review points: "apply these changes to their prs". Rendering a dialog only while it's open made an accidental tap outside lose a pasted receipt.
+- **Design systems agree a dialog holding unsaved input shouldn't close on an outside tap without asking.** Primer: "if the Dialog contains a form that can have unsaved changes, the backdrop won't dismiss the Dialog" ([Dialog guidelines](https://primer.style/product/components/dialog/guidelines)). Apple's HIG asks people to confirm before a sheet with unsaved changes is dismissed ([Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)).
+- **Asking, not refusing to close:** the HTML spec's own example cancels the dialog's `cancel` event when there's unsaved data ([close requests](https://html.spec.whatwg.org/multipage/interaction.html)). The `closedby` polyfill sends a cancellable `cancel` too, so it works where Safari lacks `closedby`.
+- **Not taken:** turning off a tap outside for every dialog with a field. The identity dialog's name is short enough to type again.
+
 ## What would reopen this
 
 - **Tailwind gains outer-only display utilities,** or a caller keeps needing to change a component's outer type.

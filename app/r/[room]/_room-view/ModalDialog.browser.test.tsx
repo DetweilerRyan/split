@@ -115,4 +115,36 @@ describe('ModalDialog', () => {
     await expect.element(dialog).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('asks before Escape discards what it holds, and stays open when the person says no', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const onClose = vi.fn();
+    const screen = await render(
+      <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning="Discard your draft?">
+        <h2 id="draft-title">Draft</h2>
+        <textarea aria-label="Draft text" />
+      </ModalDialog>,
+    );
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Draft text' }), 'Half a receipt');
+    await userEvent.keyboard('{Escape}');
+    expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
+    await expect.element(screen.getByRole('dialog', { name: 'Draft' })).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it('closes on Escape once the person agrees to discard what it holds', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const onClose = vi.fn();
+    const screen = await render(
+      <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning="Discard your draft?">
+        <h2 id="draft-title">Draft</h2>
+        <textarea aria-label="Draft text" />
+      </ModalDialog>,
+    );
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Draft text' }), 'Half a receipt');
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => onClose.mock.calls.length).toBe(1);
+    confirm.mockRestore();
+  });
 });

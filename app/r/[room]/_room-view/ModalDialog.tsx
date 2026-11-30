@@ -8,6 +8,11 @@ type ModalDialogProps = {
   readonly className?: string;
   /** Called when the person closes the dialog with Escape or by tapping outside it. */
   readonly onClose: () => void;
+  /**
+   * Asked before Escape or a tap outside closes the dialog, while it holds something the person
+   * would lose. The dialog stays open if they say no.
+   */
+  readonly discardWarning?: string | undefined;
   readonly children: ReactNode;
 };
 
@@ -17,7 +22,13 @@ type ModalDialogProps = {
  * that `src/polyfills/dialogClosedBy.ts` loads where the browser lacks it. Whichever way it closes,
  * focus returns to where it was when the dialog opened.
  */
-export function ModalDialog({ labelledBy, className = '', onClose, children }: ModalDialogProps) {
+export function ModalDialog({
+  labelledBy,
+  className = '',
+  onClose,
+  discardWarning,
+  children,
+}: ModalDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   // A layout effect's cleanup runs before React removes the dialog from the page. `close()` then
   // returns focus to the opener, which it doesn't do for a dialog already removed.
@@ -35,6 +46,13 @@ export function ModalDialog({ labelledBy, className = '', onClose, children }: M
       closedby="any"
       // React's development-mode double effect closes the dialog and opens it again, and the
       // browser still fires that `close` afterwards. It's stale once the dialog is open again.
+      // Escape and a tap outside send `cancel` first, which the browser lets the page cancel once
+      // the person has interacted with it.
+      onCancel={(event) => {
+        if (discardWarning !== undefined && event.cancelable && !window.confirm(discardWarning)) {
+          event.preventDefault();
+        }
+      }}
       onClose={(event) => {
         if (!event.currentTarget.open) onClose();
       }}
