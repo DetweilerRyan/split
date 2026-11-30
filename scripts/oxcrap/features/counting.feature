@@ -57,7 +57,7 @@ Feature: Counting what branches
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap"
     Then Dana sees "src/grade.ts:2:20: grade > items.map callback: CRAP 156, complexity 12, coverage 0%."
-    And Dana doesn't see "src/grade.ts:1:8: grade:"
+    And Dana doesn't see ": grade: CRAP"
 
   Scenario: The config can turn off counting default values
     Given Dana has a file "src/grade.ts":

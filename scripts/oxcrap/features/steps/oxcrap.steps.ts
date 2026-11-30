@@ -113,8 +113,8 @@ Then('{word} sees:', ({ actorCalled }, name: string, text: string) => {
 
 // The whole output, both streams, in the order the run's output is read: standard output, then
 // standard error. A scenario that cares which stream a line is on adds a step below that says
-// the other stream is empty. A DocString can't end in a newline, so the step adds the one the last line ends
-// with.
+// the other stream is empty. A DocString can't end in a newline, so the step adds the one the
+// last line ends with.
 Then('{word} sees exactly:', ({ actorCalled }, name: string, text: string) => {
   expect(actorCalled(name).answer(theOutput)).toBe(`${text}\n`);
 });

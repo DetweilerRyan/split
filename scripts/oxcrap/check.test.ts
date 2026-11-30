@@ -24,7 +24,7 @@ function allowFor(crap: number, complexity: number, line = 1): Allow {
   return {
     file: 'src/a.ts',
     line,
-    column: 0,
+    column: 2,
     lastLine: line,
     crap,
     complexity,
@@ -133,7 +133,7 @@ describe('check', () => {
       {
         file: 'src/allowed.ts',
         line: 8,
-        column: 0,
+        column: 2,
         message:
           "a: CRAP 20, complexity 4, coverage 0%. It's within the limits now, so delete its @crap-allow comment.",
       },

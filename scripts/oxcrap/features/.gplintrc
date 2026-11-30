@@ -37,7 +37,8 @@
         "\\b(allow|check|complexity|config|coverage|files|functions)\\.ts\\b",
         "\\b(findAllows|parseConfig|parseReport|coverageOf|crapOf|findFiles|newerThan)\\b",
         "\\w\\(\\)",
-        // How the test runs the check.
+        // How the test runs the check. "standard output" and "standard error" stay allowed: which
+        // stream a line goes to is part of the contract, as the README's Output section says.
         "\\bstd(out|err)\\b",
         "\\bspawn(s|ed)?\\b",
         "\\bexit ?code\\b",
