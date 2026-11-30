@@ -9,10 +9,11 @@ export type Task = (actor: Actor) => void;
 /** Something an actor finds out. */
 export type Question<T> = (actor: Actor) => T;
 
-/** What one run of the check gave back. */
+/** What one run of the check gave back: its exit status, and what it printed on each stream. */
 export type Run = {
   readonly status: number | null;
-  readonly output: string;
+  readonly stdout: string;
+  readonly stderr: string;
 };
 
 /** A file's share of a test run: every statement in it ran, or none did. */
@@ -82,7 +83,7 @@ export function createActor(name: string): Actor {
       env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
     });
     if (result.error !== undefined) throw result.error;
-    return { status: result.status, output: `${result.stdout}${result.stderr}` };
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr };
   }
 
   function remember<K extends keyof Notes>(key: K, value: Notes[K]): void {

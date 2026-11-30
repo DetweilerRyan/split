@@ -8,11 +8,14 @@ Feature: Scoring functions
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json --help-url HELP.md src"
     Then Dana's check fails
-    And Dana sees:
+    And Dana sees exactly:
       """
+      CRAP findings:
       - src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
+      
+      Get help: HELP.md
       """
-    And Dana sees "Get help: HELP.md"
+    And Dana sees nothing on standard error
 
   Scenario: A function the tests run all of passes
     Given Dana has a function "grade" with complexity 6 in "src/grade.ts"
@@ -20,6 +23,7 @@ Feature: Scoring functions
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check passes
     And Dana sees "No CRAP findings."
+    And Dana sees nothing on standard error
 
   Scenario: A folder's files are scored, but not its tests, node_modules or dot-folders
     Given Dana has a function "rank" with complexity 12 in "src/deep/rank.ts"
@@ -61,7 +65,9 @@ Feature: Scoring functions
     Given Dana has a file "src/keep.ts" with no functions
     And Dana's tests ran none of "src/keep.ts"
     When Dana runs "oxcrap --coverage coverage.json lib"
-    Then Dana sees "No file or folder at lib."
+    Then Dana's check fails
+    And Dana sees "No file or folder at lib."
+    And Dana sees nothing on standard output
 
   Scenario: With no coverage report given, the check says how to give one
     Given Dana has a file "src/keep.ts" with no functions

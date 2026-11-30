@@ -77,6 +77,8 @@ node scripts/oxcrap/oxcrap.ts --coverage coverage/coverage-final.json src
 
 **It exits with 0** when there are no findings, and **with 1** when there are findings or it can't run: a missing or invalid config, a missing help file, a missing or stale report, a report that covers none of the files being scored, a missing path, no files to score, or a file that doesn't parse.
 
+**Set `set -o pipefail` before piping its output,** such as through `| grep` or `| tee`. Without it, the pipeline exits with the last command's status, not oxCrap's.
+
 ## Configuration
 
 oxCrap's config follows oxlint's and oxfmt's:
@@ -117,6 +119,8 @@ oxCrap's config follows oxlint's and oxfmt's:
 - **The config is checked against [`configuration_schema.json`](configuration_schema.json),** the schema editors use. An option oxCrap doesn't know, or a value of the wrong kind, is an error naming the option, and every problem is reported at once, so a typo can't quietly fall back to a default. So is a config whose `files` match nothing.
 
 ### Output
+
+**The report goes to standard output:** the `--verbose` list, then the findings or `No CRAP findings.`, then the `Get help:` line. **Standard error carries only a problem that stops the run,** such as a missing report.
 
 With no findings, it prints `No CRAP findings.` Otherwise it lists each finding with its file and line, and says what to do about it:
 

@@ -90,10 +90,10 @@ describe('run', () => {
     const { files, times } = project();
     expect(oxcrap(['--coverage', 'coverage.json', 'src'], files, times)).toEqual({
       status: 1,
-      stdout: [],
-      stderr: [
+      stdout: [
         'CRAP findings:\n- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.',
       ],
+      stderr: [],
     });
   });
 
@@ -117,7 +117,7 @@ describe('run', () => {
       'CRAP scores:\n- src/grade.ts:1 grade: CRAP 156, complexity 12, coverage 0%, over the limits\n- src/rate.ts:1 rate: CRAP 2, complexity 2, coverage 100%\n';
     expect(oxcrap(['--verbose', '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
       ...quiet,
-      stdout: [scores],
+      stdout: [scores, ...quiet.stdout],
     });
   });
 
@@ -149,7 +149,7 @@ describe('run', () => {
       '/repo/.oxcraprc.json': '{ "coverage": "coverage.json", "helpUrl": "HELP.md" }',
       '/repo/HELP.md': '# Help',
     });
-    expect(oxcrap([], files, times).stderr.at(-1)).toBe('\nGet help: HELP.md');
+    expect(oxcrap([], files, times).stdout.at(-1)).toBe('\nGet help: HELP.md');
   });
 
   it('reads an empty -c, --coverage or --help-url as not given', () => {
@@ -157,7 +157,7 @@ describe('run', () => {
       '/repo/.oxcraprc.json': '{ "coverage": "coverage.json", "helpUrl": "HELP.md" }',
       '/repo/HELP.md': '# Help',
     });
-    expect(oxcrap(['-c', '', '--coverage', '', '--help-url', ''], files, times).stderr.at(-1)).toBe(
+    expect(oxcrap(['-c', '', '--coverage', '', '--help-url', ''], files, times).stdout.at(-1)).toBe(
       '\nGet help: HELP.md',
     );
   });
@@ -171,7 +171,7 @@ describe('run', () => {
       ...files,
       '/repo/coverage.json': report({ '/repo/web/src/grade.ts': files['/repo/web/src/grade.ts'] }),
     };
-    expect(oxcrap(['-c', 'web/crap.json'], all, { '/repo/coverage.json': 2 }).stderr[0]).toContain(
+    expect(oxcrap(['-c', 'web/crap.json'], all, { '/repo/coverage.json': 2 }).stdout[0]).toContain(
       '- web/src/grade.ts:1 grade: CRAP 156',
     );
   });
@@ -187,7 +187,7 @@ describe('run', () => {
       '/repo/coverage.json': report({ '/repo/web/src/grade.ts': files['/repo/web/src/grade.ts'] }),
     };
     const args = ['-c', 'web/crap.json', '--help-url', 'HELP.md'];
-    expect(oxcrap(args, all, { '/repo/coverage.json': 2 }).stderr.at(-1)).toBe(
+    expect(oxcrap(args, all, { '/repo/coverage.json': 2 }).stdout.at(-1)).toBe(
       '\nGet help: HELP.md',
     );
   });
@@ -196,7 +196,7 @@ describe('run', () => {
     const { files, times } = project();
     const args = ['--coverage', 'coverage.json', 'src'];
     expect(
-      oxcrap([...args, '--help-url', 'https://example.com/crap'], files, times).stderr.at(-1),
+      oxcrap([...args, '--help-url', 'https://example.com/crap'], files, times).stdout.at(-1),
     ).toBe('\nGet help: https://example.com/crap');
     expect(oxcrap([...args, '--help-url', 'NOPE.md'], files, times).stderr).toEqual([
       'No help file at NOPE.md, which --help-url names.',
@@ -246,14 +246,14 @@ describe('run', () => {
   it('scores only a single file named on the command line', () => {
     const { files, times } = project({ '/repo/src/rank.ts': branchy('rank', 12) });
     const scored = oxcrap(['--coverage', 'coverage.json', 'src/grade.ts'], files, times);
-    const listed = scored.stderr[0]?.split('\n').slice(1);
+    const listed = scored.stdout[0]?.split('\n').slice(1);
     expect(listed).toHaveLength(1);
     expect(listed?.[0]).toMatch(/^- src\/grade\.ts:1 grade: /);
   });
 
   it('scores every code file when the folder named on the command line is the one it scores', () => {
     const { files, times } = project();
-    const listed = oxcrap(['--coverage', 'coverage.json', '.'], files, times).stderr[0];
+    const listed = oxcrap(['--coverage', 'coverage.json', '.'], files, times).stdout[0];
     expect(listed).toContain('- src/grade.ts:1 grade: ');
   });
 
@@ -264,7 +264,7 @@ describe('run', () => {
       '/repo/src/notes.md': '# Notes',
     });
     const scored = oxcrap(['--coverage', 'coverage.json', 'src'], files, times);
-    const listed = scored.stderr[0]?.split('\n').slice(1);
+    const listed = scored.stdout[0]?.split('\n').slice(1);
     expect(listed).toHaveLength(1);
     expect(listed?.[0]).toMatch(/^- src\/grade\.ts:1 grade: /);
   });
@@ -299,7 +299,7 @@ describe('run', () => {
     const scored = oxcrap(['--coverage', 'coverage.json', 'src'], files, {
       '/repo/coverage.json': 2,
     });
-    expect(scored.stderr[0]).toContain(
+    expect(scored.stdout[0]).toContain(
       '- src/grade.ts:2 grade: CRAP 132, complexity 11, coverage 0%',
     );
   });
@@ -327,7 +327,7 @@ describe('run', () => {
       ...host(upper, times),
       caseInsensitive: true,
     });
-    expect(scored.stderr[0]).toContain('coverage 100%');
+    expect(scored.stdout[0]).toContain('coverage 100%');
   });
 
   it('honours a @crap-allow comment, and reports a problem with one', () => {
@@ -336,7 +336,7 @@ describe('run', () => {
     const args = ['--coverage', 'coverage.json', 'src'];
     expect(oxcrap(args, files, times).status).toBe(0);
     const noReason = allowed.replace(' Kept as it is.', '');
-    expect(oxcrap(args, { ...files, '/repo/src/grade.ts': noReason }, times).stderr).toEqual([
+    expect(oxcrap(args, { ...files, '/repo/src/grade.ts': noReason }, times).stdout).toEqual([
       'CRAP findings:\n- src/grade.ts:1 The @crap-allow comment for grade gives no reason.',
     ]);
   });
@@ -345,7 +345,7 @@ describe('run', () => {
     const { files, times } = project({ '/repo/src/rank.ts': branchy('rank', 6) }, [
       '/repo/src/rank.ts',
     ]);
-    expect(oxcrap(['--coverage', 'coverage.json', 'src'], files, times).stderr).toEqual([
+    expect(oxcrap(['--coverage', 'coverage.json', 'src'], files, times).stdout).toEqual([
       expect.stringMatching(/^CRAP findings:\n- src\/grade\.ts:1 grade: CRAP 156, [^\n]*$/),
     ]);
   });
@@ -494,10 +494,15 @@ describe('isUrl and outcome', () => {
 
   it('prints the help line only with findings and a help value', () => {
     const finding = { file: 'a.ts', line: 1, message: 'm' };
-    expect(outcome([finding], undefined).stderr).toEqual(['CRAP findings:\n- a.ts:1 m']);
-    expect(outcome([finding, { ...finding, line: 2 }], undefined).stderr).toEqual([
+    expect(outcome([finding], undefined).stdout).toEqual(['CRAP findings:\n- a.ts:1 m']);
+    expect(outcome([finding, { ...finding, line: 2 }], undefined).stdout).toEqual([
       'CRAP findings:\n- a.ts:1 m\n- a.ts:2 m',
     ]);
+    expect(outcome([finding], 'HELP.md')).toEqual({
+      status: 1,
+      stdout: ['CRAP findings:\n- a.ts:1 m', '\nGet help: HELP.md'],
+      stderr: [],
+    });
     expect(outcome([], 'HELP.md')).toEqual({
       status: 0,
       stdout: ['No CRAP findings.'],

@@ -337,16 +337,22 @@ export function listing(scored: readonly Finding[]) {
   return `CRAP scores:\n${lines.join('\n')}\n`;
 }
 
-/** What to print for `problems`, and the status: 1 with findings, 0 without. */
+/**
+ * What to print for `problems`, and the status: 1 with findings, 0 without. Either way it's the
+ * report, so it goes to standard output; standard error is for a problem that stops the run.
+ */
 export function outcome(problems: readonly Finding[], help: string | undefined): Outcome {
   if (problems.length === 0) return { status: 0, stdout: ['No CRAP findings.'], stderr: [] };
   const lines = problems.map((f) => `- ${f.file}:${f.line} ${f.message}`);
-  const stderr = [`CRAP findings:\n${lines.join('\n')}`];
-  if (help !== undefined) stderr.push(`\nGet help: ${help}`);
-  return { status: 1, stdout: [], stderr };
+  const stdout = [`CRAP findings:\n${lines.join('\n')}`];
+  if (help !== undefined) stdout.push(`\nGet help: ${help}`);
+  return { status: 1, stdout, stderr: [] };
 }
 
-/** Runs oxCrap with `args` over `host`. A problem that stops the run is printed, with status 1. */
+/**
+ * Runs oxCrap with `args` over `host`. A problem that stops the run is printed on standard error,
+ * with status 1.
+ */
 export function run(args: readonly string[], host: Host): Outcome {
   try {
     return score(host, args);
