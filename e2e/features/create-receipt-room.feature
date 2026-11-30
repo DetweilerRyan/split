@@ -15,6 +15,12 @@ Feature: Create a receipt room through the MCP server
     And Alice sees "Burger" priced at "$12.00" and unclaimed
     And Alice sees "Fries" priced at "$4.00" and unclaimed
 
+  Scenario: The room shows when the receipt was paid
+    Given Claude read that the receipt was paid at "2026-11-24T19:45"
+    When Claude creates a receipt room
+    And Alice opens the room link Claude was given
+    Then Alice sees the receipt was paid on "Tue, Nov 24, 2026 · 7:45 PM"
+
   Scenario: The receipt's details name the room that's open
     When Claude creates a receipt room
     And Alice opens the room link Claude was given

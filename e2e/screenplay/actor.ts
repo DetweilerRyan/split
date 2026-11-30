@@ -40,8 +40,25 @@ export type Actor = {
   readonly exit: () => Promise<void>;
 };
 
-/** A new actor called `name`, who browses `baseURL` in a context of their own on `browser`. */
-export function createActor(name: string, browser: Browser, baseURL: string): Actor {
+/** How an actor's browser differs from the browser Playwright launched. */
+export type BrowserTraits = {
+  /**
+   * The browser has no `Temporal`, as Safari and every iOS browser don't, so the app loads its
+   * polyfill. Playwright's Chromium has it built in, so it's removed before any page script runs.
+   */
+  readonly lacksTemporal: boolean;
+};
+
+/**
+ * A new actor called `name`, who browses `baseURL` in a context of their own on `browser`, with
+ * `traits`.
+ */
+export function createActor(
+  name: string,
+  browser: Browser,
+  baseURL: string,
+  traits: BrowserTraits,
+): Actor {
   let page: Page | undefined;
   let mcp: McpSession | undefined;
   const notes = new Map<keyof Notes, Notes[keyof Notes]>();
@@ -62,6 +79,9 @@ export function createActor(name: string, browser: Browser, baseURL: string): Ac
         (url) => !isLocal(url),
         (route) => route.abort('blockedbyclient'),
       );
+      if (traits.lacksTemporal) {
+        await context.addInitScript(() => Reflect.deleteProperty(globalThis, 'Temporal'));
+      }
       page = await context.newPage();
     }
     return page;

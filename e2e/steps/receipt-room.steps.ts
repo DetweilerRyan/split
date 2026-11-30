@@ -4,6 +4,7 @@ import { Given, Then, When } from '../screenplay/fixtures';
 import {
   ItemRow,
   OpenRoomId,
+  PaidAt,
   ReceiptDetails,
   ReceiptTitle,
   ToolCallFailed,
@@ -73,6 +74,14 @@ Given(
   },
 );
 
+Given(
+  '{word} read that the receipt was paid at {string}',
+  ({ actorCalled }, assistant: string, purchasedAt: string) => {
+    const actor = actorCalled(assistant);
+    actor.remember('receipt', { ...actor.recall('receipt'), purchasedAt });
+  },
+);
+
 When(
   /^(\w+) (?:creates|has created) a receipt room$/,
   async ({ actorCalled }, assistant: string) => {
@@ -138,6 +147,13 @@ Then(
     const actor = actorCalled(assistant);
     expect(actor.answer(ToolCallFailed(actor))).toBe(true);
     expect(actor.answer(ToolResultText(actor))).toContain(reason);
+  },
+);
+
+Then(
+  '{word} sees the receipt was paid on {string}',
+  async ({ actorCalled }, person: string, when: string) => {
+    await expect(actorCalled(person).answer(PaidAt)).toHaveText(when);
   },
 );
 

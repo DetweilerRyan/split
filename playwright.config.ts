@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
+import type { CastOptions } from './e2e/screenplay/fixtures';
 
 // End-to-end acceptance tests: Gherkin features in e2e/features, run by Playwright Test through
 // playwright-bdd. docs/engineering/testing/end-to-end-testing.md says how to write them. Both servers
@@ -12,7 +13,7 @@ const testDir = defineBddConfig({
   steps: ['e2e/screenplay/fixtures.ts', 'e2e/steps/*.ts'],
 });
 
-export default defineConfig({
+export default defineConfig<object, CastOptions>({
   testDir,
   outputDir: 'test-results/e2e',
   forbidOnly: Boolean(process.env.CI),
@@ -21,6 +22,12 @@ export default defineConfig({
     baseURL: `http://localhost:${appPort}`,
     trace: 'retain-on-failure',
   },
+  projects: [
+    { name: 'chromium' },
+    // Every scenario again in a browser without `Temporal`, as on an iPhone, so the app's
+    // polyfill path (src/polyfills/temporal.ts) runs end to end on every run.
+    { name: 'without-temporal', use: { browserLacksTemporal: true } },
+  ],
   webServer: [
     {
       // y-webrtc's own signaling server, so peers find each other without the public ones.

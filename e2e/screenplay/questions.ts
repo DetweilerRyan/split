@@ -54,6 +54,11 @@ export function ReceiptTitle(title: string): Question<Locator> {
   return ({ page }) => page.getByRole('heading', { name: title, exact: true });
 }
 
+/** When the receipt was paid, as the room's bar shows it under the receipt's title. */
+export function PaidAt({ page }: Actor): Locator {
+  return page.getByRole('button', { name: /^Restaurant details for / }).getByText(/\d{4}/);
+}
+
 /** The restaurant details dialog for the receipt titled `title`. */
 export function ReceiptDetails(title: string): Question<Locator> {
   return ({ page }) => page.getByRole('dialog', { name: title, exact: true });
