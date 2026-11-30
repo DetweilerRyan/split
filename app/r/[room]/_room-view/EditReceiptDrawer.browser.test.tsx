@@ -27,7 +27,7 @@ const receipt: RoomSnapshot = {
 /** Shown in dollars at 1.08, the rate looked up on 6 March. */
 const inDollars = { displayCurrency: 'USD', rate: 1.08, rateDate: '2026-03-06' } as const;
 
-async function renderDrawer(details: Partial<RoomSnapshot> = {}) {
+async function renderDrawer(details: Partial<RoomSnapshot> = {}, refresh: 'ok' | 'failed' = 'ok') {
   const handlers = {
     onMeta: vi.fn(),
     onCurrency: vi.fn(),
@@ -37,7 +37,7 @@ async function renderDrawer(details: Partial<RoomSnapshot> = {}) {
     onAddItem: vi.fn(),
   };
   const screen = await render(
-    <EditReceiptDrawer snapshot={{ ...receipt, ...details }} {...handlers} />,
+    <EditReceiptDrawer snapshot={{ ...receipt, ...details }} refresh={refresh} {...handlers} />,
   );
   return { screen, ...handlers };
 }
@@ -138,6 +138,18 @@ describe('EditReceiptDrawer: converting shares', () => {
     await expect.element(rate).toHaveValue(1.08);
     await userEvent.fill(rate, '1.1');
     expect(onRate).toHaveBeenLastCalledWith(1.1);
+  });
+
+  it('says a refresh failed, and which day the rate shown is from', async () => {
+    const { screen } = await renderDrawer(inDollars, 'failed');
+    await expect
+      .element(screen.getByText("Couldn't refresh – showing the rate from 2026-03-06."))
+      .toBeVisible();
+  });
+
+  it('says nothing of refreshing while the last refresh worked', async () => {
+    const { screen } = await renderDrawer(inDollars);
+    await expect.element(screen.getByText(/Couldn't refresh/)).not.toBeInTheDocument();
   });
 
   it('leaves the rate empty, with no day, until there is one', async () => {

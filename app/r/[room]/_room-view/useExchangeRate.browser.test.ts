@@ -63,6 +63,37 @@ describe('useExchangeRate', () => {
     });
   });
 
+  it('keeps the rate it has, and says the refresh failed, when no new rate can be fetched', async () => {
+    const get = fetchesRate(1.08, '2026-11-20');
+    const refresh = vi.fn<FetchRate>(() => Promise.resolve(null));
+    const hook = await setup({ get, refresh });
+    await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
+    await hook.act(() => hook.current().refreshRate());
+    expect(hook.current().refresh).toBe('failed');
+    expect(hook.rate()).toEqual({
+      currency: 'EUR',
+      displayCurrency: 'USD',
+      rate: 1.08,
+      rateDate: '2026-11-20',
+    });
+    expect(hook.showToast).not.toHaveBeenCalled();
+  });
+
+  it('clears a failed refresh once a later refresh succeeds', async () => {
+    const get = fetchesRate(1.08, '2026-11-20');
+    const refresh = vi
+      .fn<FetchRate>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ rate: 1.09, date: '2026-11-21' });
+    const hook = await setup({ get, refresh });
+    await hook.act(() => hook.store.setExchangeRate('USD', 1.08, '2026-11-20'));
+    await hook.act(() => hook.current().refreshRate());
+    expect(hook.current().refresh).toBe('failed');
+    await hook.act(() => hook.current().refreshRate());
+    expect(hook.current().refresh).toBe('ok');
+    expect(hook.rate().rate).toBe(1.09);
+  });
+
   it('shows the receipt currency only, with no rate, when no rate can be fetched', async () => {
     const fetchRate = vi.fn<FetchRate>(() => Promise.resolve(null));
     const hook = await setup(getsOnly(fetchRate));

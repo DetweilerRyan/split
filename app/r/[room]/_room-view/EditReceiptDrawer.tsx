@@ -13,6 +13,8 @@ type EditReceiptDrawerProps = {
   readonly onCurrency: (code: string) => void;
   readonly onDisplayCurrency: (code: string) => void;
   readonly onRefreshRate: () => void;
+  /** Whether the last refresh failed, so the rate shown is the one from before. */
+  readonly refresh: 'ok' | 'failed';
   readonly onRate: (rate: number) => void;
   readonly onAddItem: (name: string, en: string, eur: number) => void;
 };
@@ -23,6 +25,7 @@ export function EditReceiptDrawer({
   onCurrency,
   onDisplayCurrency,
   onRefreshRate,
+  refresh,
   onRate,
   onAddItem,
 }: EditReceiptDrawerProps) {
@@ -105,6 +108,13 @@ export function EditReceiptDrawer({
                 Refresh
               </button>
             </span>
+            {refresh === 'failed' && (
+              <span className="text-xs font-semibold text-amber-800">
+                {snapshot.rateDate !== ''
+                  ? `Couldn't refresh – showing the rate from ${snapshot.rateDate}.`
+                  : "Couldn't refresh – showing the last rate."}
+              </span>
+            )}
           </label>
         )}
         <label className="field-label">

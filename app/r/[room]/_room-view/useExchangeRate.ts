@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { ReceiptStore } from '@/sync/useReceiptStore';
 
@@ -11,7 +12,7 @@ export type FetchRate = (
 export type RateService = {
   /** Gets a rate, from the cache while it's fresh, as `getExchangeRate` does. */
   readonly get: FetchRate;
-  /** Gets a rate from the provider even when one is cached, as `refreshExchangeRate` does. */
+  /** Gets a rate from the provider even when one is cached, or null when it can't. */
   readonly refresh: FetchRate;
 };
 
@@ -25,6 +26,9 @@ export function useExchangeRate(
   rates: RateService,
   showToast: (message: string) => void,
 ) {
+  // Whether the last refresh the person asked for failed. Any other change to the rate clears it.
+  const [refresh, setRefresh] = useState<'ok' | 'failed'>('ok');
+
   // Shows the receipt in `code`, at the rate `fetchRate` gets from `base`.
   async function showIn(code: string, base: string, fetchRate: FetchRate) {
     if (code === '' || code === base) {
@@ -38,24 +42,36 @@ export function useExchangeRate(
   }
 
   function changeDisplayCurrency(code: string) {
+    setRefresh('ok');
     return showIn(code, snapshot.currency, rates.get);
   }
 
-  // Asks the provider again for the rate to the display currency.
-  function refreshRate() {
-    return showIn(snapshot.displayCurrency, snapshot.currency, rates.refresh);
+  // Asks the provider again for the rate to the display currency. The rate shown stays until a new
+  // one arrives, and stays if none does.
+  async function refreshRate() {
+    const { currency: base, displayCurrency: code } = snapshot;
+    if (code === '' || code === base) return;
+    const result = await rates.refresh(base, code);
+    if (result === null) {
+      setRefresh('failed');
+      return;
+    }
+    store.setExchangeRate(code, result.rate, result.date);
+    setRefresh('ok');
   }
 
   // A new receipt currency needs a new rate to the display currency.
   function changeCurrency(code: string) {
+    setRefresh('ok');
     store.setMeta('currency', code);
     if (snapshot.displayCurrency !== '') void showIn(snapshot.displayCurrency, code, rates.get);
   }
 
   // A rate typed by hand is dated today.
   function setRate(rate: number) {
+    setRefresh('ok');
     store.setExchangeRate(snapshot.displayCurrency, rate, new Date().toISOString().slice(0, 10));
   }
 
-  return { changeDisplayCurrency, refreshRate, changeCurrency, setRate } as const;
+  return { refresh, changeDisplayCurrency, refreshRate, changeCurrency, setRate } as const;
 }

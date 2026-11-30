@@ -110,8 +110,9 @@ export async function getExchangeRate(
 }
 
 /**
- * Gets a base->quote rate from the provider, even when a fresh one is cached. On network failure
- * the cached value is returned. Resolves to null when no rate is available (e.g. offline).
+ * Gets a base->quote rate from the provider, even when a fresh one is cached, and caches it.
+ * Resolves to null when the provider gives none (e.g. offline), so the caller can say the refresh
+ * failed and keep the rate it has.
  */
 export async function refreshExchangeRate(
   baseCode: string,
@@ -122,8 +123,7 @@ export async function refreshExchangeRate(
   const base = normalizeCurrency(baseCode);
   const quote = normalizeCurrency(quoteCode);
   if (base === quote) return sameCurrency(base, now);
-  const cached = await sources.cache.read(`${base}:${quote}`);
-  return fetchOrCached(base, quote, cached, now, sources);
+  return fetchOrCached(base, quote, null, now, sources);
 }
 
 /** The rate from a currency to itself, which needs no provider. */
