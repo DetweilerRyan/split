@@ -6,6 +6,7 @@ import { ItemRow } from './ItemRow';
 
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
 const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 } as const;
+const kim = { id: participantIdSchema.parse('p-kim'), name: 'Kim', colorIdx: 2 } as const;
 
 const tortilla: ReceiptItem = {
   id: itemIdSchema.parse('item-0'),
@@ -21,6 +22,7 @@ async function renderRow(props: Partial<Parameters<typeof ItemRow>[0]> = {}) {
   const screen = await render(
     <ItemRow
       item={tortilla}
+      shares={[]}
       participants={[alex, sam]}
       activeId={alex.id}
       editing={false}
@@ -69,27 +71,55 @@ describe('ItemRow', () => {
     });
 
     it('says one person has it alone', async () => {
-      const { screen } = await renderRow({ item: { ...tortilla, claims: { [alex.id]: true } } });
+      const { screen } = await renderRow({ shares: [{ participant: alex, minor: 1200 }] });
       await expect.element(screen.getByText('Solo')).toBeVisible();
     });
 
-    it('says what each person pays when several share it', async () => {
+    it('says what each person pays when several share it equally', async () => {
       const { screen } = await renderRow({
-        item: { ...tortilla, claims: { [alex.id]: true, [sam.id]: true } },
+        shares: [
+          { participant: alex, minor: 600 },
+          { participant: sam, minor: 600 },
+        ],
       });
       await expect.element(screen.getByText('€6.00 each')).toBeVisible();
     });
 
-    it('counts only claims that are on', async () => {
+    it('says each person’s exact share, in order, when it doesn’t divide evenly', async () => {
       const { screen } = await renderRow({
-        item: { ...tortilla, claims: { [alex.id]: true, [sam.id]: false } },
+        item: { ...tortilla, eur: 10 },
+        participants: [alex, sam, kim],
+        shares: [
+          { participant: alex, minor: 333 },
+          { participant: sam, minor: 334 },
+          { participant: kim, minor: 333 },
+        ],
       });
-      await expect.element(screen.getByText('Solo')).toBeVisible();
+      await expect
+        .element(screen.getByText('Alex €3.33 · Sam €3.34 · Kim €3.33', { exact: true }))
+        .toBeVisible();
+    });
+
+    it('says what each person pays in the receipt’s currency', async () => {
+      const { screen } = await renderRow({
+        currency: 'JPY',
+        shares: [
+          { participant: alex, minor: 600 },
+          { participant: sam, minor: 600 },
+        ],
+      });
+      await expect.element(screen.getByText('¥600 each')).toBeVisible();
+    });
+
+    it('goes by the shares it’s given, not by a claim from someone no longer in the room', async () => {
+      const gone = participantIdSchema.parse('p-gone');
+      const { screen } = await renderRow({ item: { ...tortilla, claims: { [gone]: true } } });
+      await expect.element(screen.getByText('Unclaimed')).toBeVisible();
     });
 
     it('claims it for everyone from All when someone hasn’t claimed it', async () => {
       const { screen, onClaimAll } = await renderRow({
-        item: { ...tortilla, claims: { [alex.id]: true } },
+        shares: [{ participant: alex, minor: 1200 }],
       });
       await userEvent.click(screen.getByRole('button', { name: 'All', exact: true }));
       expect(onClaimAll).toHaveBeenCalledExactlyOnceWith('item-0', [alex, sam], true);
@@ -97,7 +127,10 @@ describe('ItemRow', () => {
 
     it('unclaims it for everyone from All when everyone has claimed it', async () => {
       const { screen, onClaimAll } = await renderRow({
-        item: { ...tortilla, claims: { [alex.id]: true, [sam.id]: true } },
+        shares: [
+          { participant: alex, minor: 600 },
+          { participant: sam, minor: 600 },
+        ],
       });
       await userEvent.click(screen.getByRole('button', { name: '✓ All', exact: true }));
       expect(onClaimAll).toHaveBeenCalledExactlyOnceWith('item-0', [alex, sam], false);

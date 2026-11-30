@@ -44,7 +44,7 @@ function personLines(
   ];
   snapshot.items.forEach((item, itemIndex) => {
     const shares = splitItemMinor(item, itemIndex, snapshot.participants, math.currency);
-    const share = shares.find(({ id }) => id === participant.id);
+    const share = shares.find((each) => each.participant.id === participant.id);
     if (share === undefined) return;
     lines.push(
       `  • ${item.name}: ${fmt(fromMinor(share.minor, math.currency))}${shares.length > 1 ? ` (1/${shares.length})` : ''}`,

@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
-import { allocateMinor, computeReceiptMath, isClaimed } from './math';
+import { allocateMinor, computeReceiptMath, isClaimed, shareItems } from './math';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
 
 /** A currency as a receipt might name it, with the code it stands for and its decimals. */
@@ -305,6 +305,51 @@ describe('computeReceiptMath', () => {
           const convertedMinor = (p.converted as number) * 10 ** displayExponent;
           const exact = major(p.totalMinor, r.currency.exponent) * rate * 10 ** displayExponent;
           expect(Math.abs(convertedMinor - exact)).toBeLessThanOrEqual(1.5 + 1e-6 * exact);
+        });
+      }),
+    );
+  });
+});
+
+describe('shareItems', () => {
+  it("shares each item exactly among its claimants, in the participants' order", () => {
+    fc.assert(
+      fc.property(receipt, (r) => {
+        const snapshot = snapshotOf(r);
+        const shared = shareItems(snapshot.items, snapshot.participants, r.currency.code);
+        expect(shared.map(({ item }) => item)).toStrictEqual(snapshot.items);
+        shared.forEach(({ shares }, index) => {
+          const item = r.items[index];
+          expect(item).toBeDefined();
+          if (item === undefined) return;
+          const claimants = claimantsOf(r, item);
+          expect(shares.map(({ participant }) => participant.id)).toEqual(claimants.map(idOf));
+          if (claimants.length === 0) return;
+          expect(sum(shares.map(({ minor }) => minor))).toBe(item.minor);
+          shares.forEach(({ minor }) => {
+            expect(Math.abs(minor - item.minor / claimants.length)).toBeLessThan(1);
+          });
+        });
+      }),
+    );
+  });
+
+  it('charges each person, item by item, what computeReceiptMath charges them', () => {
+    fc.assert(
+      fc.property(receipt, (r) => {
+        const snapshot = snapshotOf(r);
+        const { perPerson, currency } = computeReceiptMath(snapshot);
+        const shares = shareItems(snapshot.items, snapshot.participants, currency).flatMap(
+          (shared) => shared.shares,
+        );
+        snapshot.participants.forEach((person) => {
+          expect(
+            sum(
+              shares
+                .filter(({ participant }) => participant.id === person.id)
+                .map(({ minor }) => minor),
+            ),
+          ).toBe(perPerson[person.id]?.itemsSubtotalMinor);
         });
       }),
     );

@@ -6,10 +6,11 @@ import type {
   ReceiptItem,
 } from '@/domain/receipt/roomSnapshot';
 import { formatMoney } from '@/domain/money/currency';
-import { isClaimed } from '@/domain/receipt/math';
+import { shareItems } from '@/domain/receipt/math';
 import { ItemRow } from './ItemRow';
 
 type ItemListProps = {
+  /** All of the receipt's items, in the receipt's order, which their shares turn on. */
   readonly items: readonly ReceiptItem[];
   readonly participants: readonly Participant[];
   readonly activeId: ParticipantId | null;
@@ -30,12 +31,15 @@ type ItemListProps = {
 
 export function ItemList(props: ItemListProps) {
   const headingId = useId();
-  const visible = props.items.filter((item) => {
-    if (props.filter === 'unclaimed') return !isClaimed(item, props.participants);
-    if (props.filter === 'mine')
-      return props.activeId !== null && item.claims[props.activeId] === true;
-    return true;
-  });
+  // Shared before filtering, as each item's leftover units turn on its place in the whole receipt.
+  const visible = shareItems(props.items, props.participants, props.currency).filter(
+    ({ shares }) => {
+      if (props.filter === 'unclaimed') return shares.length === 0;
+      if (props.filter === 'mine')
+        return shares.some(({ participant }) => participant.id === props.activeId);
+      return true;
+    },
+  );
 
   return (
     <section className="card overflow-hidden" aria-labelledby={headingId}>
@@ -51,10 +55,11 @@ export function ItemList(props: ItemListProps) {
         </span>
       </div>
       {visible.length > 0 ? (
-        visible.map((item) => (
+        visible.map(({ item, shares }) => (
           <ItemRow
             key={item.id}
             item={item}
+            shares={shares}
             participants={props.participants}
             activeId={props.activeId}
             editing={props.editing}

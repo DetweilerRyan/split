@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from 'vitest';
 import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
-import { computeReceiptMath, isClaimed, splitItemMinor } from './math';
+import { computeReceiptMath, isClaimed, shareItems, splitItemMinor } from './math';
 
 const ryan = participantIdSchema.parse('p-ryan');
 const jameson = participantIdSchema.parse('p-jameson');
@@ -242,6 +242,8 @@ describe('splitItemMinor', () => {
     [1, 1, 1, 0],
     [['a', 'b', 'c'], ['a', 'b', 'c'], ['b', 'c'], []],
   );
+  const [a, b, c] = snap.participants;
+  assert(a !== undefined && b !== undefined && c !== undefined, 'the receipt has three people');
   function split(itemIndex: number) {
     const item = snap.items[itemIndex];
     assert(item !== undefined, `the receipt has an item ${itemIndex}`);
@@ -250,24 +252,24 @@ describe('splitItemMinor', () => {
 
   it("gives the leftover cent of an item that doesn't divide evenly to its first claimant", () => {
     expect(split(0)).toEqual([
-      { id: id('a'), minor: 34 },
-      { id: id('b'), minor: 33 },
-      { id: id('c'), minor: 33 },
+      { participant: a, minor: 34 },
+      { participant: b, minor: 33 },
+      { participant: c, minor: 33 },
     ]);
   });
 
   it("gives the next item's leftover cent to the next claimant", () => {
     expect(split(1)).toEqual([
-      { id: id('a'), minor: 33 },
-      { id: id('b'), minor: 34 },
-      { id: id('c'), minor: 33 },
+      { participant: a, minor: 33 },
+      { participant: b, minor: 34 },
+      { participant: c, minor: 33 },
     ]);
   });
 
   it("splits only between an item's claimants, in the participants' order", () => {
     expect(split(2)).toEqual([
-      { id: id('b'), minor: 50 },
-      { id: id('c'), minor: 50 },
+      { participant: b, minor: 50 },
+      { participant: c, minor: 50 },
     ]);
   });
 
@@ -282,6 +284,78 @@ describe('splitItemMinor', () => {
       perPerson[id('b')]?.itemsSubtotalMinor,
       perPerson[id('c')]?.itemsSubtotalMinor,
     ]).toEqual([34 + 33, 33 + 34 + 50, 33 + 33 + 50]);
+  });
+});
+
+describe('shareItems', () => {
+  const snap = makeSnapshot(
+    'USD',
+    [1, 1, 1, 0.1],
+    [['a', 'b', 'c'], ['a', 'b', 'c'], ['b', 'c'], []],
+  );
+  const [a, b, c] = snap.participants;
+  assert(a !== undefined && b !== undefined && c !== undefined, 'the receipt has three people');
+  const [first, second, third, fourth] = snap.items;
+  assert(
+    first !== undefined && second !== undefined && third !== undefined && fourth !== undefined,
+    'the receipt has four items',
+  );
+
+  it("gives each item its claimants' shares, the leftover cent turning with the item's place", () => {
+    expect(shareItems(snap.items, snap.participants, 'USD')).toStrictEqual([
+      {
+        item: first,
+        shares: [
+          { participant: a, minor: 34 },
+          { participant: b, minor: 33 },
+          { participant: c, minor: 33 },
+        ],
+      },
+      {
+        item: second,
+        shares: [
+          { participant: a, minor: 33 },
+          { participant: b, minor: 34 },
+          { participant: c, minor: 33 },
+        ],
+      },
+      {
+        item: third,
+        shares: [
+          { participant: b, minor: 50 },
+          { participant: c, minor: 50 },
+        ],
+      },
+      { item: fourth, shares: [] },
+    ]);
+  });
+
+  it('gives no share to someone no longer in the room', () => {
+    const gone = participantIdSchema.parse('p-gone');
+    const items = [{ ...third, claims: { ...third.claims, [gone]: true } }];
+    expect(shareItems(items, snap.participants, 'USD')).toStrictEqual([
+      {
+        item: items[0],
+        shares: [
+          { participant: b, minor: 50 },
+          { participant: c, minor: 50 },
+        ],
+      },
+    ]);
+  });
+
+  it('charges each person what computeReceiptMath charges them for the items', () => {
+    const { perPerson } = computeReceiptMath(snap);
+    const charged = shareItems(snap.items, snap.participants, 'USD').flatMap(
+      ({ shares }) => shares,
+    );
+    snap.participants.forEach((person) => {
+      expect(
+        charged
+          .filter((share) => share.participant.id === person.id)
+          .reduce((sum, share) => sum + share.minor, 0),
+      ).toBe(perPerson[person.id]?.itemsSubtotalMinor);
+    });
   });
 });
 

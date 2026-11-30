@@ -5,11 +5,14 @@ import type {
   ParticipantId,
   ReceiptItem,
 } from '@/domain/receipt/roomSnapshot';
-import { currencyExponent, formatMoney } from '@/domain/money/currency';
+import { currencyExponent, formatMoney, fromMinor } from '@/domain/money/currency';
+import type { ItemShare } from '@/domain/receipt/math';
 import { numberOrZero } from '@/utils/schemas/numberOrZero';
 
 type ItemRowProps = {
   readonly item: ReceiptItem;
+  /** What each of the item's claimants is charged for it, as the receipt's math splits it. */
+  readonly shares: readonly ItemShare[];
   readonly participants: readonly Participant[];
   readonly activeId: ParticipantId | null;
   readonly editing: boolean;
@@ -28,12 +31,13 @@ type EditorProps = Pick<ItemRowProps, 'item' | 'currency' | 'onUpdate' | 'onDele
 
 type ClaimerProps = Pick<
   ItemRowProps,
-  'item' | 'participants' | 'activeId' | 'currency' | 'onClaim' | 'onClaimAll'
+  'item' | 'shares' | 'participants' | 'activeId' | 'currency' | 'onClaim' | 'onClaimAll'
 >;
 
 /** A receipt line: its fields while the receipt is being edited, and its claims otherwise. */
 export function ItemRow({
   item,
+  shares,
   participants,
   activeId,
   editing,
@@ -49,6 +53,7 @@ export function ItemRow({
   return (
     <ItemClaimer
       item={item}
+      shares={shares}
       participants={participants}
       activeId={activeId}
       currency={currency}
@@ -94,15 +99,16 @@ function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
 
 function ItemClaimer({
   item,
+  shares,
   participants,
   activeId,
   currency,
   onClaim,
   onClaimAll,
 }: ClaimerProps) {
-  const claimedBy = participants.filter((person) => item.claims[person.id] === true);
-  const allClaimed = participants.length > 0 && claimedBy.length === participants.length;
-  const claimedByMe = activeId !== null && item.claims[activeId] === true;
+  const claimants = new Set(shares.map(({ participant }) => participant.id));
+  const allClaimed = participants.length > 0 && claimants.size === participants.length;
+  const claimedByMe = activeId !== null && claimants.has(activeId);
   return (
     <article className="border-b border-slate-100 p-4 last:border-b-0">
       <div className="flex items-start justify-between gap-3">
@@ -135,7 +141,7 @@ function ItemClaimer({
           {participants.map((person) => (
             <button
               key={person.id}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${item.claims[person.id] === true ? 'border-indigo-200 bg-indigo-50 text-indigo-800' : 'border-slate-200 text-slate-500'}`}
+              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${claimants.has(person.id) ? 'border-indigo-200 bg-indigo-50 text-indigo-800' : 'border-slate-200 text-slate-500'}`}
               onClick={() => onClaim(item.id, person.id)}
             >
               {person.name}
@@ -148,17 +154,23 @@ function ItemClaimer({
             {allClaimed ? '✓ All' : 'All'}
           </button>
         </div>
-        <span className="text-xs text-slate-500">
-          {sharing(claimedBy.length, item.eur, currency)}
-        </span>
+        <span className="text-xs text-slate-500">{sharing(shares, currency)}</span>
       </div>
     </article>
   );
 }
 
-/** How the row says the item is shared among the people who claimed it. */
-function sharing(claimants: number, amount: number, currency: string): string {
-  if (claimants === 0) return 'Unclaimed';
-  if (claimants === 1) return 'Solo';
-  return `${formatMoney(amount / claimants, currency)} each`;
+/**
+ * How the row says the item is shared: by no one, by one person alone, equally at one amount each,
+ * or, when the amount doesn't divide evenly, each claimant's exact share in the participants' order.
+ */
+function sharing(shares: readonly ItemShare[], currency: string): string {
+  const [first, second] = shares;
+  if (first === undefined) return 'Unclaimed';
+  if (second === undefined) return 'Solo';
+  function money(minor: number) {
+    return formatMoney(fromMinor(minor, currency), currency);
+  }
+  if (shares.every(({ minor }) => minor === first.minor)) return `${money(first.minor)} each`;
+  return shares.map(({ participant, minor }) => `${participant.name} ${money(minor)}`).join(' · ');
 }

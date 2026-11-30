@@ -68,8 +68,14 @@ function allocate<T>(
 
 /** One claimant's share of an item, in minor units of the receipt currency. */
 export type ItemShare = {
-  readonly id: Participant['id'];
+  readonly participant: Participant;
   readonly minor: number;
+};
+
+/** A receipt item, with what each of its claimants is charged for it. */
+export type SharedItem = {
+  readonly item: ReceiptItem;
+  readonly shares: readonly ItemShare[];
 };
 
 /** The participants who claim an item, in the participants' order. */
@@ -103,10 +109,26 @@ export function splitItemMinor(
   if (claimants.length === 0) return [];
   const base = Math.floor(itemMinor / claimants.length);
   const extra = itemMinor - base * claimants.length;
-  return claimants.map(({ id }, index) => {
+  return claimants.map((participant, index) => {
     const position = (index - (itemIndex % claimants.length) + claimants.length) % claimants.length;
-    return { id, minor: base + (position < extra ? 1 : 0) };
+    return { participant, minor: base + (position < extra ? 1 : 0) };
   });
+}
+
+/**
+ * Each of a receipt's `items`, in order, with its claimants' shares as splitItemMinor splits them
+ * and computeReceiptMath charges them. An item's leftover units turn on its position, so pass all
+ * of the receipt's items in the order the receipt holds them, not a filtered list.
+ */
+export function shareItems(
+  items: readonly ReceiptItem[],
+  participants: readonly Participant[],
+  currency: string,
+): readonly SharedItem[] {
+  return items.map((item, itemIndex) => ({
+    item,
+    shares: splitItemMinor(item, itemIndex, participants, currency),
+  }));
 }
 
 export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
@@ -116,14 +138,14 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
   const perPerson: Record<ParticipantId, { -readonly [K in keyof PersonTotal]: PersonTotal[K] }> =
     {};
 
-  const itemShares = snapshot.items.flatMap((item, itemIndex) =>
-    splitItemMinor(item, itemIndex, snapshot.participants, currency),
+  const itemShares = shareItems(snapshot.items, snapshot.participants, currency).flatMap(
+    ({ shares }) => shares,
   );
   snapshot.participants.forEach((participant) => {
     perPerson[participant.id] = {
       participant,
       itemsSubtotalMinor: itemShares
-        .filter(({ id }) => id === participant.id)
+        .filter((share) => share.participant.id === participant.id)
         .reduce((sum, { minor }) => sum + minor, 0),
       cardTipShareMinor: 0,
       cashTipShareMinor: 0,
