@@ -232,11 +232,9 @@ describe('refreshExchangeRate', () => {
     expect(fakes.fetch).not.toHaveBeenCalled();
   });
 
-  it('falls back on the cached rate when offline', async () => {
+  it('gives no rate when offline, even with one in the cache, so the caller can say it failed', async () => {
     const fakes = sources(offline, { 'EUR:USD': cachedRate });
-    await expect(refreshExchangeRate('EUR', 'USD', { now: NOW }, fakes)).resolves.toEqual(
-      cachedRate,
-    );
+    await expect(refreshExchangeRate('EUR', 'USD', { now: NOW }, fakes)).resolves.toBeNull();
   });
 
   it('uses the current time when given none', async () => {

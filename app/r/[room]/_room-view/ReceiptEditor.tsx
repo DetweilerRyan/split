@@ -25,6 +25,7 @@ export function ReceiptEditor({ store, rates, notify }: ReceiptEditorProps) {
       onCurrency={exchange.changeCurrency}
       onDisplayCurrency={(code) => void exchange.changeDisplayCurrency(code)}
       onRefreshRate={() => void exchange.refreshRate()}
+      refresh={exchange.refresh}
       onRate={exchange.setRate}
       onAddItem={(name, en, eur) => store.addItem(name, en, eur)}
     />
