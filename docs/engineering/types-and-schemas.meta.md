@@ -34,6 +34,21 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 - **What would reopen it:** a deep `extends` hierarchy where checking gets slow. An `interface … extends` with a per-line disable and its reason covers that case.
 - **Applied** on #132: 37 `interface`s, none with an `extends`, rewritten by oxlint's fixer.
 
+## Values with rules
+
+- **Asked for by the owner** in a Claude Code session on 2026-11-30, after noticing that `RestaurantModal` parses the purchase date: "i'd prefer that all state be fully parsed validated and typed (to prove the validation) as early as possible preferably and by default using zod." Filed as [#183](https://github.com/DetweilerRyan/split/issues/183), whose [rule](https://github.com/DetweilerRyan/split/issues/183#the-rule) this section follows.
+- **Reason:** [#183's survey](https://github.com/DetweilerRyan/split/issues/183#what-the-survey-found) found that schemas mostly stopped at "a string", so values were parsed again later, by different rules.
+  - `purchasedAt` was parsed at render by both `AppBar` and `RestaurantModal`.
+  - The website was trimmed in three places.
+  - The currency was normalised in five places, by three rules, and an invalid code silently became USD.
+  - The rate had four rules: positive in the seed, re-checked in hydration, any number in the store, and `> 0` in `math.ts`.
+- **Widened from ids,** whose brands (below) already applied "parse once where it enters". The ids' heading stays, as a subsection, so links to its anchor still work.
+- **A free-text field that doesn't decode keeps its raw text, and an enum-like field falls back.** The owner decided this on 2026-11-30, in [#183's "Decisions made since"](https://github.com/DetweilerRyan/split/issues/183#decisions-made-since). A fallback such as `''` hides what the receipt or a peer wrote, so nobody can see or fix it. An enum-like value that isn't on the list, such as an unknown currency code, is nothing a person can act on. The receipt's math needs a value.
+- **`{ kind: 'empty' }` beside `valid` and `invalid`:** chosen while writing #183's first pull request, not by the owner. A blank field is neither valid nor invalid; the store reads it as `''` today, and the UI shows nothing. Folding it into `invalid` with `raw: ''` would hide a third state inside one kind, which _honest types_ rules out.
+- **`parsedFieldSchema` is a transform, not `.catch()`.** zod 4.6.7's catch callback gets the raw input, as checked for #183, so `.catch` could keep it. A transform reads all three cases in one function, a blank value first, rather than splitting them between a codec and its catch.
+- **The never-parse-in-render rule lives in [components](components.md#code-design-principles),** which owns how a component handles values; this document points to it. A narrow lint rule against parsing in render is planned for #183's second pull request, as the owner decided.
+- **What would reopen it:** a free-text field whose raw text the UI can't show. Or an enum-like field whose stored value a person needs to see.
+
 ## Ids and the strings built from them
 
 - **Branded ids:** asked for by the owner on [#37](https://github.com/DetweilerRyan/split/pull/37#discussion_r4649349619) ("can we use a branded type or a string template type via zod to better type the key?"), filed as [#40](https://github.com/DetweilerRyan/split/issues/40) and done in #42. A brand stops a plain string, or a key built from an id, from being passed where an id is expected.
@@ -46,6 +61,30 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - **"Yes, same PR":** `ItemId` too, parsed at the same entry points. Item ids never had a format, since the app mints `item-<time>-<random>`, presets use `item-0`, and a seed may give any text up to 64 characters, so an item id is any non-empty string up to 64 characters. A seed's empty item id is still accepted and read as `item-<index>`, as before, so no seed valid before is refused, and the schema the MCP tool serves is unchanged.
   - **The rule lives beside `participantId`,** in `src/domain/receipt/roomSnapshot.ts`, which is pure; the warnings are logged in `src/sync/`, the shell, as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks.
   - **What it drops:** a participant stored as `p-`, minted only for a name with no ASCII letter or digit before #100, or under any other id that isn't one, with its claims; an item whose stored id, or its key where the id isn't text, is longer than 64 characters or empty; and a saved identity that isn't a participant id, such as `p-`, which then reads as no saved identity.
+
+## Codecs
+
+- **zod codecs,** from [#183's mechanism](https://github.com/DetweilerRyan/split/issues/183#the-mechanism): one schema per value, `z.codec` in the installed zod 4.6.7, decodes the stored or typed form and encodes it back. The same schema serves reading and writing Yjs, reading a seed, and reading a form, so the rules can't drift apart.
+- **zod-temporal 2.2.1,** approved by the owner on 2026-11-30, as [#183's approved dependencies](https://github.com/DetweilerRyan/split/issues/183#approved-dependencies) record: "i also approve adding zod-temporal." The rate date uses its `zt.plainDate()`. The purchase time's codec uses `z.codec`, since it ignores what follows the minutes, as the app always has. No `zt` codec does that.
+- **Strings at every edge,** from [#183's mechanism](https://github.com/DetweilerRyan/split/issues/183#the-mechanism) and [risks](https://github.com/DetweilerRyan/split/issues/183#risks):
+  - Yjs rejects `Temporal` objects.
+  - `structuredClone`, and so IndexedDB, throws `DataCloneError` on a native `Temporal` object or a `URL`, as checked in Node 26 for this change. A polyfilled `Temporal` object clones to `{}`, silently losing the value.
+  - React's props from a server component to a client one turn a `Temporal` object into a string, with only a development warning.
+- **An output schema accepts only values that decode back to themselves:** this change's reading of the round trip that [property testing](testing/property-testing.md#when-to-write-one) names. Encode then refuses a value its text would lose, such as a purchase time's seconds, rather than dropping it silently.
+- **A plain branded schema still counts as a codec** where the stored form is the domain type, as for ids. Wrapping it in an identity `z.codec` would add code that does nothing.
+
+### The first codecs, on #183
+
+Each decodes what the app accepted before it, so no stored value that read before is refused for a new reason, except as noted.
+
+- **`CurrencyCode`:** as `isValidCurrency` decides, which is any three ASCII letters `Intl.NumberFormat` takes as a currency, in any case. It's upper case once decoded.
+- **Purchase time:** as `parsePurchasedAt` in `mealInfo.ts` read it, including a space for the `T` and ignoring what follows the minutes. A union of a `Temporal.PlainDate` and a `Temporal.PlainDateTime`, each with its `kind`, says which was written, where `parsePurchasedAt` used a `Date` with a `hasTime` flag.
+- **Rate date:** `zt.plainDate()`, which also reads other ISO 8601 forms, such as `20261130`. Each encodes as `YYYY-MM-DD`. A date in another calendar, or outside years 0001 to 9999, doesn't decode, since it couldn't encode as `YYYY-MM-DD`.
+- **Website:** as `parseWebsiteLink` reads the trimmed text, adding `https://` when no scheme is written. It encodes to the text, not the URL's `href`, a choice #183 left to its first pull request.
+  - **Reason:** the receipt prints `daenzoal29.com`, and the restaurant dialog shows the text it's given. Encoding the `href` would store `https://daenzoal29.com/` on the first write, and change what every peer sees.
+  - **So the value keeps both,** the text and its `ReadonlyURL`, and its output check ties the URL to the text. That keeps `decode(encode(x))` equal to `x`.
+- **Phone:** branded, trimmed text with at least one digit. `phoneLink` dials the digits and `+` signs it keeps, so a line with no digit, such as `n/a`, would dial an empty `tel:`. It's the one value that refuses text the app linked before. Not taken: a structured value holding the dial string, which `phoneLink` derives.
+- **Amounts are signed, and a rate is above 0.** The seed's `amount` accepts any finite number, and `numberOrZeroSchema` reads any finite number, with minus zero as 0. The seed and `math.ts` both require a rate above 0. Text is read as `Number` reads it, except that blank text, which `Number` reads as 0, holds no number.
 
 ## Readonly by default
 
@@ -72,6 +111,7 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 - **zod's `.readonly()` also freezes the value it parses,** and JSON Schema marks a readonly schema `readOnly`. In the seed schema's JSON Schema, which the MCP tool `create_receipt_room` serves as its input, `readOnly` would tell a client the field is the server's and not to send it. So `immutable` in `src/domain/receipt/receiptSeed.ts` clears it with `.meta({ readOnly: undefined })`, and the schema the tool serves is unchanged; `receiptSeed.test.ts` checks both.
 - **In-place `.sort` on a local working array stays.** The issue expected `participants.sort(...)` and `items.sort(...)` in the store to become `.toSorted`, but each sorts a local array the function has just built, which decision 3 allows. `toSorted` would also be the app's first ES2023 array method, which older browsers, such as Safari before 16, don't have.
 - **Two checks, since [#132](https://github.com/DetweilerRyan/split/issues/132).** The owner chose "#69's options + allow libraries" and to keep `readonly/types`, [recorded on #132](https://github.com/DetweilerRyan/split/issues/132#issuecomment-7149201686). `prefer-readonly-parameter-types` sees through imported types, but only for parameters. `readonly/types` sees every type a file writes, such as a type alias, an interface's members and a return type, but only the levels written there. Neither replaces the other. Its hits, the `allow` list's reasons and the disables are in [the principles' sidecar](code-design-principles.meta.md#readonly-parameters).
+- **`ReadonlyURL`, and `URL` off the `allow` list,** from [#183's mechanism](https://github.com/DetweilerRyan/split/issues/183#the-mechanism): a `URL` is mutable, so a function given one could change its caller's. `ReadonlyURL` keeps only its reading members, so a real `URL` is held but can't be changed through it. When `URL` came off the list, two end-to-end helpers that took a `URL` took a `ReadonlyURL` instead. The MCP transport takes a mutable `URL`, so it gets a copy.
 - **The sweep, on [#69](https://github.com/DetweilerRyan/split/issues/69):** 487 findings when the rule was turned on. The mutable types that remain are each disabled on their line, with a reason: oxCrap's walks, which fill one list or set in place so deeply nested code keeps one stack frame per level, and a function's complexity, which `countRecursion` adds to through `parents`; oxCrap's cache of imported modules; and the provider cache and Liveblocks client on `globalThis`, which `src/sync/yjsProvider.ts` sets and its test deletes.
 
 ## Indexed reads and `!`

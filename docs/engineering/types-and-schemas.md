@@ -1,6 +1,6 @@
 # Types and schemas
 
-Where TypeScript types and zod schemas are defined, how ids and the strings built from them are typed, how types are kept readonly, and how an indexed read is handled.
+Where types and zod schemas are defined, how codecs parse values with rules, how types stay readonly, and how an indexed read is handled.
 
 ## Where a type lives
 
@@ -23,9 +23,20 @@ Where TypeScript types and zod schemas are defined, how ids and the strings buil
 
 - **Write an object type with `type`, not `interface`,** as `npm run lint` checks with `typescript/consistent-type-definitions`. Where an `interface` would `extends` another, write an intersection, `type B = A & { … }`.
 
-## Ids and the strings built from them
+## Values with rules
 
-- **Give an id that enters the app from a URL, storage or a link a zod brand.** Parse it once where it enters, and pass the branded type from there on. Code past that point takes the branded type, not `string`.
+A value has rules when a business rule decides if it's valid, such as an id, a date, a currency, a URL or an amount.
+
+- **Give each value with rules a domain codec,** in `src/domain/<subject>/` beside the rules about it. [Codecs](#codecs) says how to write one.
+- **Parse the value with its codec where it enters,** such as from storage, a peer, a link, a seed or a form's handler.
+- **Pass the codec's type on from there.** Code past that point takes that type, not `string` or `number`.
+- **In a component, follow [Components](components.md#code-design-principles)' rule on parsed values.**
+- **Read a free-text field that doesn't decode as `{ kind: 'invalid', raw }`,** keeping the text as written, so the person can see and correct it. `parsedFieldSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field this way.
+- **Read an enum-like field that doesn't decode as its fallback,** with `.catch(fallback)` on its codec. An enum-like field is chosen from a list, such as a currency, so it has no text worth keeping.
+
+### Ids and the strings built from them
+
+- **Give an id's schema a zod brand,** so a plain string can't be passed where the id is meant. This holds for an id that enters from a URL, storage or a link.
   - **Where an id is minted, parse what the app builds,** so a new id has the brand without a cast.
   - **A stored participant, item or saved identity whose id doesn't parse is left out** of what the app reads, with a `console.warn` naming it, and the stored data is left as it is. The warning is the shell's: it's logged in `src/sync/`, never in `src/domain/`.
 - **Type a string built from a branded id as a template literal,** and build it with one function that returns that type. Define it beside the code that reads or writes the key.
@@ -36,6 +47,22 @@ Where TypeScript types and zod schemas are defined, how ids and the strings buil
     return `draft:${room}`;
   }
   ```
+
+## Codecs
+
+A codec is a zod schema that converts both ways between a value's stored form and its domain type.
+
+- **Write a value's codec with `z.codec(input, output, { decode, encode })`,** or use a `zt.*` codec from zod-temporal for a `Temporal` value.
+- **Decode turns the stored or typed form into the domain type.** The stored form is a string or a number; the domain type is branded, structured, or a `Temporal` type. Call `schema.decode(value)` on a typed value, or `schema.safeParse(value)` on an `unknown` one.
+- **Encode turns the domain type back into its stored form,** with `schema.encode(value)`. Write a value through its codec, never through `String(value)` or `toString()`.
+- **Let the output schema accept only values that decode back to themselves,** so `decode(encode(x))` equals `x`. Encode then refuses the rest, such as a purchase time with seconds, which its text form drops.
+- **Brand a codec's output when it's a plain string or number,** so only decoding makes one.
+- **Write a plain schema, not `z.codec`, when the stored form is already the domain type,** such as a branded id's string. It still counts as the value's codec.
+- **Store a value's encoded form at every edge,** never its domain type. The edges are:
+  - the room's Yjs document;
+  - JSON;
+  - `structuredClone`, and IndexedDB, which uses it;
+  - React's props from a server component to a client one.
 
 ## Readonly by default
 
