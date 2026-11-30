@@ -5,6 +5,7 @@ import {
   ItemRow,
   OpenRoomId,
   PaidAt,
+  ReceiptCounts,
   ReceiptDetails,
   ReceiptTitle,
   ToolCallFailed,
@@ -17,6 +18,7 @@ import {
   JoinRoomOf,
   OpenReceiptDetails,
   OpenRoomLinkFrom,
+  OpenTheAppWithoutALink,
 } from '../screenplay/tasks';
 
 Given(
@@ -95,6 +97,14 @@ When(
     await actorCalled(person).attemptsTo(OpenRoomLinkFrom(actorCalled(assistant)));
   },
 );
+
+When('{word} opens SplitSmart without a link', async ({ actorCalled }, person: string) => {
+  await actorCalled(person).attemptsTo(OpenTheAppWithoutALink);
+});
+
+Then('{word} sees an empty receipt in a new room', async ({ actorCalled }, person: string) => {
+  await expect(actorCalled(person).answer(ReceiptCounts)).toHaveText('0 people · 0 items');
+});
 
 Given("{word} has joined {word}'s room", async ({ actorCalled }, person: string, host: string) => {
   await actorCalled(person).attemptsTo(JoinRoomOf(actorCalled(host)));

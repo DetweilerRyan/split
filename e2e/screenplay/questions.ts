@@ -54,6 +54,11 @@ export function ReceiptTitle(title: string): Question<Locator> {
   return ({ page }) => page.getByRole('heading', { name: title, exact: true });
 }
 
+/** How many people and items the receipt has, as the room counts them: "2 people · 3 items". */
+export function ReceiptCounts({ page }: Actor): Locator {
+  return page.getByText(/^\d+ people · \d+ items$/);
+}
+
 /** When the receipt was paid, as the room's bar shows it under the receipt's title. */
 export function PaidAt({ page }: Actor): Locator {
   return page.getByRole('button', { name: /^Restaurant details for / }).getByText(/\d{4}/);
