@@ -22,11 +22,6 @@ export type ReceiptMath = {
   readonly exponent: number;
   readonly displayCurrency: string | null;
   readonly itemsSubtotal: number;
-  /**
-   * The amounts of the items priced above zero that no participant claims, as isClaimed decides.
-   * An unclaimed discount isn't taken off it.
-   */
-  readonly unclaimedSubtotal: number;
   readonly cardTotal: number;
   readonly grandTotal: number;
   readonly effectiveRate: number | null;
@@ -118,6 +113,35 @@ export function claimedPercent(
   return Math.min(99, percent);
 }
 
+/** How much of a receipt is claimed: the bar's percent, and the unclaimed amount beside it. */
+export type ClaimProgress = {
+  /** claimedPercent's percent. */
+  readonly percent: number;
+  /**
+   * The amounts of the items priced above zero that no participant claims, as isClaimed decides,
+   * in major units of the currency. An unclaimed discount isn't taken off it.
+   */
+  readonly unclaimed: number;
+};
+
+/**
+ * How much of the receipt is claimed, or null when it has no items. The percent and the amount
+ * come from one place, so the bar and the text beside it can't disagree.
+ */
+export function claimProgress(
+  items: readonly ReceiptItem[],
+  participants: readonly Participant[],
+  currency: string,
+): ClaimProgress | null {
+  const percent = claimedPercent(items, participants, currency);
+  if (percent === null) return null;
+  const unclaimedMinor = chargesMinor(
+    items.filter((item) => !isClaimed(item, participants)),
+    currency,
+  );
+  return { percent, unclaimed: fromMinor(unclaimedMinor, currency) };
+}
+
 /** `part` as a whole percent of `whole`, rounded down. Both are integers, and `whole` is positive. */
 function floorPercent(part: number, whole: number) {
   return Math.floor((part * 100) / whole);
@@ -191,10 +215,6 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
   });
 
   const itemsSubtotalMinor = subtotalMinor(snapshot.items, currency);
-  const unclaimedSubtotalMinor = chargesMinor(
-    snapshot.items.filter((item) => !isClaimed(item, snapshot.participants)),
-    currency,
-  );
   const people = Object.values(perPerson);
   const cardTipMinor = toMinor(snapshot.cardTipEur, currency);
   const cashTipMinor = toMinor(snapshot.cashTipEur, currency);
@@ -243,7 +263,6 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
     exponent: exp,
     displayCurrency: conversion.kind === 'converting' ? conversion.displayCurrency : null,
     itemsSubtotal: fromMinor(itemsSubtotalMinor, currency),
-    unclaimedSubtotal: fromMinor(unclaimedSubtotalMinor, currency),
     cardTotal,
     grandTotal: fromMinor(cardTotalMinor + cashTipMinor, currency),
     effectiveRate: conversion.kind === 'converting' ? conversion.effectiveRate : null,
