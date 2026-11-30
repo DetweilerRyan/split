@@ -6,6 +6,7 @@ import { ItemList } from './ItemList';
 
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
 const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 } as const;
+const kim = { id: participantIdSchema.parse('p-kim'), name: 'Kim', colorIdx: 2 } as const;
 
 const tortilla: ReceiptItem = {
   id: itemIdSchema.parse('item-0'),
@@ -148,5 +149,71 @@ describe('ItemList', () => {
     const { row, onClaim } = await renderList();
     await userEvent.click(row('Water'));
     expect(onClaim).toHaveBeenCalledExactlyOnceWith('item-2', 'p-alex');
+  });
+
+  describe('saying how each row is shared', () => {
+    const dessert: ReceiptItem = {
+      id: itemIdSchema.parse('item-4'),
+      name: 'Dessert',
+      en: '',
+      eur: 10,
+      order: 4,
+      claims: { [alex.id]: true, [sam.id]: true, [kim.id]: true },
+    };
+
+    function shown(props: Partial<Parameters<typeof ItemList>[0]>) {
+      return renderList({ participants: [alex, sam, kim], ...props });
+    }
+
+    it('says no one has an item no one claims', async () => {
+      const { screen } = await shown({ items: [water] });
+      await expect.element(screen.getByText('Unclaimed')).toBeVisible();
+    });
+
+    it('says one person has an item alone', async () => {
+      const { screen } = await shown({ items: [bread] });
+      await expect.element(screen.getByText('Solo')).toBeVisible();
+    });
+
+    it('says what each person pays for an item that divides evenly', async () => {
+      const { screen } = await shown({
+        items: [{ ...tortilla, claims: { [alex.id]: true, [sam.id]: true } }],
+      });
+      await expect.element(screen.getByText('€6.00 each')).toBeVisible();
+    });
+
+    it('says what each person is charged for an item that doesn’t divide evenly', async () => {
+      const { screen } = await shown({ items: [dessert] });
+      await expect
+        .element(screen.getByText('Alex €3.34 · Sam €3.33 · Kim €3.33', { exact: true }))
+        .toBeVisible();
+    });
+
+    it('gives the leftover cent to whoever the receipt charges it to, by the item’s place', async () => {
+      const { screen } = await shown({ items: [water, dessert] });
+      await expect
+        .element(screen.getByText('Alex €3.33 · Sam €3.34 · Kim €3.33', { exact: true }))
+        .toBeVisible();
+    });
+
+    it('keeps each item’s place in the receipt while a filter hides the items before it', async () => {
+      const { screen, row } = await shown({
+        items: [tortilla, dessert],
+        filter: 'mine',
+        activeId: sam.id,
+      });
+      await expect.element(row('Tortilla')).not.toBeInTheDocument();
+      await expect
+        .element(screen.getByText('Alex €3.33 · Sam €3.34 · Kim €3.33', { exact: true }))
+        .toBeVisible();
+    });
+
+    it('doesn’t count a claim by someone no longer in the room', async () => {
+      const { screen } = await shown({
+        items: [cake, { ...bread, claims: { [gone]: true, [sam.id]: true } }],
+      });
+      await expect.element(screen.getByText('Unclaimed')).toBeVisible();
+      await expect.element(screen.getByText('Solo')).toBeVisible();
+    });
   });
 });
