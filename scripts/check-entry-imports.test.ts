@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   isAllowed,
+  isAllowedLazily,
   isChecked,
+  lazyImports,
   problems,
   resolveImport,
   staticImports,
+  unguardedLoaders,
 } from './check-entry-imports.ts';
 
 describe('isChecked', () => {
@@ -78,6 +81,83 @@ describe('staticImports', () => {
   });
 });
 
+describe('lazyImports', () => {
+  it('lists what each import() imports, in any quotes, and leaves out static imports', () => {
+    const source = [
+      "import { a } from './a';",
+      "export const b = () => import('./b');",
+      'export const c = () => import("../c");',
+      'export const d = () => import(`@/d`);',
+    ].join('\n');
+
+    expect(lazyImports('x.ts', source)).toEqual(['./b', '../c', '@/d']);
+  });
+
+  it('gives the text of an import() whose specifier is worked out, which names no file', () => {
+    const source = [
+      'export const e = (name) => import(`./${name}`);',
+      'export const f = (g) => import(g);',
+    ].join('\n');
+
+    expect(lazyImports('x.ts', source)).toEqual(['`./${name}`', 'g']);
+  });
+});
+
+describe('unguardedLoaders', () => {
+  /** RoomApp's imports, then a loader that installs the polyfill first, on lines 3 to 6. */
+  const guarded = [
+    "import dynamic from 'next/dynamic';",
+    "import { loadTemporalPolyfill } from '@/polyfills/temporal';",
+    'export const A = dynamic(async () => {',
+    '  await loadTemporalPolyfill();',
+    "  return import('./a');",
+    '});',
+  ].join('\n');
+
+  it('passes a loader that awaits the polyfill before its import()', () => {
+    const source = `${guarded}\nexport const B = dynamic(async function load() { await loadTemporalPolyfill(); return import('./b'); });\n`;
+
+    expect(unguardedLoaders('app/RoomApp.tsx', source)).toEqual([]);
+  });
+
+  it.each([
+    ['imports without awaiting the polyfill', "async () => import('./b')"],
+    [
+      'calls the polyfill without awaiting it',
+      "async () => { void loadTemporalPolyfill(); return import('./b'); }",
+    ],
+    [
+      'awaits the polyfill after its import()',
+      "async () => { const b = import('./b'); await loadTemporalPolyfill(); return b; }",
+    ],
+    [
+      'awaits the polyfill in the statement that imports',
+      "async () => (await loadTemporalPolyfill(), import('./b'))",
+    ],
+    [
+      'awaits the polyfill on one branch only',
+      "async () => { if (x) await loadTemporalPolyfill(); return import('./b'); }",
+    ],
+    ['awaits something else', "async () => { await loadFonts(); return import('./b'); }"],
+    ['is a function defined elsewhere', 'load'],
+  ])('reports a loader that %s, by its line', (_kind, loader) => {
+    const source = `${guarded}\nexport const B = dynamic(${loader});\n`;
+
+    expect(unguardedLoaders('app/RoomApp.tsx', source)).toEqual([7]);
+  });
+
+  it('follows next/dynamic under any name, and only next/dynamic', () => {
+    const source = [
+      "import lazy from 'next/dynamic';",
+      "import dynamic from './other';",
+      "export const A = lazy(() => import('./a'));",
+      "export const B = dynamic(() => import('./b'));",
+    ].join('\n');
+
+    expect(unguardedLoaders('app/RoomApp.tsx', source)).toEqual([3]);
+  });
+});
+
 describe('resolveImport', () => {
   const files = new Set([
     'app/RoomApp.tsx',
@@ -146,13 +226,35 @@ describe('isAllowed', () => {
   });
 });
 
+describe('isAllowedLazily', () => {
+  it('allows RoomApp, and a polyfill loader', () => {
+    expect(isAllowedLazily({ specifier: '../RoomApp', resolved: 'app/RoomApp.tsx' })).toBe(true);
+    expect(
+      isAllowedLazily({ specifier: '@/polyfills/temporal', resolved: 'src/polyfills/temporal.ts' }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['app code', './_room-view/RoomView.root', 'app/r/[room]/_room-view/RoomView.root.tsx'],
+    ['another module the check covers', './layout', 'app/layout.tsx'],
+    ['a package', 'next/navigation', null],
+    ['a path worked out as it runs', '`./${name}`', null],
+  ])('refuses %s', (_kind, specifier, resolved) => {
+    expect(isAllowedLazily({ specifier, resolved })).toBe(false);
+  });
+});
+
 describe('problems', () => {
+  const nothing = { imports: [], lazyImports: [], unguardedLoaders: [] };
+
   it('passes modules that import only what they may', () => {
     expect(
       problems([
         {
+          ...nothing,
           file: 'app/page.tsx',
           imports: [{ specifier: './RoomApp', resolved: 'app/RoomApp.tsx' }],
+          lazyImports: [{ specifier: './RoomApp', resolved: 'app/RoomApp.tsx' }],
         },
       ]),
     ).toEqual([]);
@@ -162,6 +264,7 @@ describe('problems', () => {
     expect(
       problems([
         {
+          ...nothing,
           file: 'app/r/[room]/page.tsx',
           imports: [
             { specifier: 'next/navigation', resolved: null },
@@ -173,6 +276,29 @@ describe('problems', () => {
     ).toEqual([
       "app/r/[room]/page.tsx imports '@/domain/room/roomPath' statically, so it loads before the Temporal polyfill. Load app code with import() in a loader in app/RoomApp.tsx, which installs the polyfill first. Route files, RoomApp and instrumentation-client.ts import only Next.js, React, stylesheets and the modules scripts/check-entry-imports.ts allows.",
       expect.stringContaining("app/r/[room]/page.tsx imports 'zod-temporal' statically"),
+    ]);
+  });
+
+  it('fails an import() of app code in a route file, and a loader that skips the polyfill', () => {
+    expect(
+      problems([
+        {
+          ...nothing,
+          file: 'app/r/[room]/page.tsx',
+          lazyImports: [
+            { specifier: '../../RoomApp', resolved: 'app/RoomApp.tsx' },
+            {
+              specifier: './_room-view/RoomView.root',
+              resolved: 'app/r/[room]/_room-view/RoomView.root.tsx',
+            },
+          ],
+        },
+        { ...nothing, file: 'app/RoomApp.tsx', unguardedLoaders: [12, 30] },
+      ]),
+    ).toEqual([
+      "app/r/[room]/page.tsx imports './_room-view/RoomView.root' with import(), which may load it before the Temporal polyfill. Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. A route file may import() only app/RoomApp or a module in src/polyfills/.",
+      "app/RoomApp.tsx:12 has a next/dynamic loader that doesn't await loadTemporalPolyfill() before its import(), so its chunk may run without Temporal. Write the loader as an async function written in place, which awaits loadTemporalPolyfill() before it imports.",
+      expect.stringContaining('app/RoomApp.tsx:30 has a next/dynamic loader'),
     ]);
   });
 
