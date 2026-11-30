@@ -62,7 +62,7 @@ describe('UnclaimedBanner', () => {
     const { screen } = await renderBanner({ items, total: 16, unclaimed: 4 });
     await expect
       .element(screen.getByRole('progressbar', { name: 'Claimed' }))
-      .toHaveAttribute('aria-valuenow', '75');
+      .toHaveAttribute('value', '75');
   });
 
   it('counts a claim by someone no longer in the room as no claim', async () => {
@@ -71,7 +71,7 @@ describe('UnclaimedBanner', () => {
     await expect.element(screen.getByText('€10.00 unclaimed')).toBeVisible();
     await expect
       .element(screen.getByRole('progressbar', { name: 'Claimed' }))
-      .toHaveAttribute('aria-valuenow', '0');
+      .toHaveAttribute('value', '0');
   });
 
   it('shows the unclaimed total it is given, rounded to whole yen', async () => {
