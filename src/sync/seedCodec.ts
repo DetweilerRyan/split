@@ -3,7 +3,8 @@ import * as Y from 'yjs';
 import { isValidCurrency, normalizeCurrency } from '../domain/money/currency';
 import { type ReceiptSeed, receiptSeedSchema, validateSeed } from '../domain/receipt/receiptSeed';
 import { findParticipant, itemIdSchema, participantId } from '../domain/receipt/roomSnapshot';
-import { type RoomId, createRoomId, isUuidRoomId, parseRoomId } from '../domain/room/roomId';
+import { type RoomId, createRoomId } from '../domain/room/roomId';
+import { decodeRoomId, encodeRoomId, roomPath } from '../domain/room/roomPath';
 import { storedParticipants } from './storedParticipants';
 
 export type HydrationOptions = {
@@ -18,27 +19,6 @@ export type ParsedIngestUrl = {
 };
 
 export const INGEST_PATH = '/ingest';
-
-/** The room's URL segment: a UUID id base64url-encoded, a legacy id as it is. */
-export function encodeRoomId(roomId: RoomId): string {
-  if (!isUuidRoomId(roomId)) return roomId;
-  return btoa(roomId).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-/** The room id in a URL segment or hash value, encoded or not; `null` when it holds none. */
-export function decodeRoomId(value: string | null): RoomId | null {
-  if (value === null || value === '') return null;
-  const direct = parseRoomId(value);
-  if (direct !== null) return direct;
-  try {
-    const encoded = value.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=');
-    const decoded = parseRoomId(atob(padded));
-    return decoded !== null && isUuidRoomId(decoded) ? decoded : null;
-  } catch {
-    return null;
-  }
-}
 
 export function encodeSeed(seed: ReceiptSeed): string {
   return LZString.compressToEncodedURIComponent(JSON.stringify(seed));
@@ -98,23 +78,6 @@ export function parseIngestUrl(href: string): ParsedIngestUrl | { readonly error
     encodedRoom,
     redirectUrl: `${url.origin}${roomPath(roomId)}`,
   };
-}
-
-export function roomPath(roomId: RoomId): string {
-  return `/r/${encodeRoomId(roomId)}`;
-}
-
-export function decodeRoomSegment(segment: string): RoomId | null {
-  try {
-    return decodeRoomId(decodeURIComponent(segment));
-  } catch {
-    return null;
-  }
-}
-
-export function parseRoomPath(pathname: string): RoomId | null {
-  const segment = /^\/r\/([^/]+)\/?$/.exec(pathname)?.[1];
-  return segment === undefined ? null : decodeRoomSegment(segment);
 }
 
 /** The `sessionStorage` key for a seed waiting to be applied to a room. */

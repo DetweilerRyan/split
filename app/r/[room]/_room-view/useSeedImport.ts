@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { localeCurrency } from '@/domain/money/currency';
 import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import { createRoomId } from '@/domain/room/roomId';
-import { pendingSeedKey, roomPath } from '@/sync/seedCodec';
+import { roomPath } from '@/domain/room/roomPath';
+import { pendingSeedKey } from '@/sync/seedCodec';
 import type { ReceiptStore } from '@/sync/useReceiptStore';
 
 /**

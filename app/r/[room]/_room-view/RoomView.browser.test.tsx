@@ -7,7 +7,7 @@ import { ToastContext } from './Toast';
 import { PRESETS } from '@/data/presets';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
-import { parseRoomPath } from '@/sync/seedCodec';
+import { parseRoomPath } from '@/domain/room/roomPath';
 import { ReceiptStore } from '@/sync/useReceiptStore';
 import { type RoomSlots, RoomView } from './RoomView';
 import { TOAST_MS } from './useToast';

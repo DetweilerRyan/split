@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { isUuidRoomId, type RoomId } from '../domain/room/roomId';
-import { buildIngestUrl, decodeRoomSegment, encodeSeed, pendingSeedKey } from '../sync/seedCodec';
+import { decodeRoomSegment } from '../domain/room/roomPath';
+import { buildIngestUrl, encodeSeed, pendingSeedKey } from '../sync/seedCodec';
 import RoomEntry from './RoomEntry';
 
 // Next's router is mounted only inside a Next app, so the test stands in for it. RoomEntry calls

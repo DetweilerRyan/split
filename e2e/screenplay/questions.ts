@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 import type { Actor, Question } from './actor';
-import { parseRoomPath } from '../../src/sync/seedCodec';
+import { parseRoomPath } from '../../src/domain/room/roomPath';
 
 const linkPattern = /https?:\/\/\S+/;
 

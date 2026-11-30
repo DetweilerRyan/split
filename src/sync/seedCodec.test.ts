@@ -2,40 +2,31 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import {
   buildIngestUrl,
-  decodeRoomId,
   decodeSeed,
-  encodeRoomId,
   encodeSeed,
   hydrateFromSeed,
   parseIngestUrl,
   parseRoomHash,
-  parseRoomPath,
   pendingSeedKey,
-  roomPath,
 } from './seedCodec';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { createRoomId, roomIdSchema } from '../domain/room/roomId';
+import { encodeRoomId, roomPath } from '../domain/room/roomPath';
 import { savedIdentityKey, type SavedIdentityKey } from './savedIdentity';
 import { getRoomProvider, indexedDbName } from './yjsProvider';
 import { ReceiptStore } from './useReceiptStore';
 
-describe('room IDs, paths and ingest links', () => {
-  it('creates opaque URL-safe URN room IDs and decodes them from hashes', () => {
+describe('room hashes and ingest links', () => {
+  it('reads the encoded room id and the seed from a hash', () => {
     const roomId = createRoomId();
-    const encoded = encodeRoomId(roomId);
 
-    expect(roomId).toMatch(/^urn:split:room:[0-9a-f-]{36}$/i);
-    expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/);
-    expect(encoded).not.toContain('=');
-    expect(decodeRoomId(encoded)).toBe(roomId);
-    expect(parseRoomHash(`#room=${encoded}&seed=seed-value`)).toEqual({
+    expect(parseRoomHash(`#room=${encodeRoomId(roomId)}&seed=seed-value`)).toEqual({
       roomId,
       seed: 'seed-value',
     });
   });
 
   it('continues to accept room IDs from existing links', () => {
-    expect(decodeRoomId('split-k3x9')).toBe('split-k3x9');
     expect(parseRoomHash('#room=split-k3x9')).toEqual({
       roomId: 'split-k3x9',
       seed: null,
@@ -43,18 +34,15 @@ describe('room IDs, paths and ingest links', () => {
   });
 
   it('rejects room IDs that the app never generated, such as one typed into an old link', () => {
-    expect(decodeRoomId('split-legacy')).toBeNull();
     expect(parseRoomHash('#room=split-legacy')).toEqual({ roomId: null, seed: null });
-    expect(parseRoomPath('/r/split-legacy')).toBeNull();
-    expect(decodeRoomId('not-a-room')).toBeNull();
   });
 
   it('keeps the pending-seed key the app has always used', () => {
-    const roomId = decodeRoomId('urn:split:room:3f2b1c4d-1111-4222-8333-444455556666')!;
+    const roomId = roomIdSchema.parse('urn:split:room:3f2b1c4d-1111-4222-8333-444455556666');
     expect(pendingSeedKey(roomId)).toBe(
       'splitsmart-ingest-urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
     );
-    expect(pendingSeedKey(decodeRoomId('split-k3x9')!)).toBe('splitsmart-ingest-split-k3x9');
+    expect(pendingSeedKey(roomIdSchema.parse('split-k3x9'))).toBe('splitsmart-ingest-split-k3x9');
   });
 
   it('parses valid uncompressed ingest links from the hash and query string', () => {
@@ -80,16 +68,6 @@ describe('room IDs, paths and ingest links', () => {
       expect(parsed.encodedRoom).not.toContain('=');
       expect(parsed.redirectUrl).toBe(`https://split.detweiler.me/r/${parsed.encodedRoom}`);
     }
-  });
-
-  it('parses and builds /r/<room> paths', () => {
-    const roomId = createRoomId();
-    expect(parseRoomPath(roomPath(roomId))).toBe(roomId);
-    expect(parseRoomPath(`${roomPath(roomId)}/`)).toBe(roomId);
-    expect(parseRoomPath('/r/split-k3x9')).toBe('split-k3x9');
-    expect(parseRoomPath('/r')).toBeNull();
-    expect(parseRoomPath('/r/a/b')).toBeNull();
-    expect(parseRoomPath('/r/%E0%A4%A')).toBeNull();
   });
 
   it('reports malformed JSON and seed validation errors in ingest links', () => {

@@ -8,8 +8,8 @@ import {
   parseIngestUrl,
   parseRoomHash,
   pendingSeedKey,
-  roomPath,
 } from '../sync/seedCodec';
+import { roomPath } from '../domain/room/roomPath';
 import { createRoomId, type RoomId } from '../domain/room/roomId';
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
 
