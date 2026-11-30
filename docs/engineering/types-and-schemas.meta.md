@@ -87,6 +87,9 @@ Each decodes what the app accepted before it, so no stored value that read befor
   - **It encodes only a value in the ISO calendar, in a year from 0001 to 9999,** by the check the rate date makes, now shared in `src/utils/isoDate.ts`. It had checked the year but not the calendar.
   - **What that let through:** a Hebrew, ROC or Buddhist value encoded with a `[u-ca=…]` annotation, which decode then ignored or refused. ISO year 0 or 10500, held in such a calendar, encoded too. An independent review of #183's first pull request found it.
 - **Rate date:** `zt.plainDate()`, which also reads other ISO 8601 forms, such as `20261130`. Each encodes as `YYYY-MM-DD`. A date in another calendar, or outside years 0001 to 9999, doesn't decode, since it couldn't encode as `YYYY-MM-DD`.
+  - **It trims the text first,** as the other codecs do. Found by an independent review of #183's first pull request.
+  - **It's lenient.** A date and time, with or without an offset, decodes to its date, as `zt.plainDate()` reads it. A time in UTC, ending `Z`, doesn't decode, since `Temporal` reads it as an instant.
+  - **A stored rate date that isn't a date now reads as invalid** through this codec, keeping its text. The store had read any text as the date.
 - **Website:** as `parseWebsiteLink` reads the trimmed text, adding `https://` when no scheme is written. It encodes to the text, not the URL's `href`, a choice #183 left to its first pull request.
   - **Reason:** the receipt prints `daenzoal29.com`, and the restaurant dialog shows the text it's given. Encoding the `href` would store `https://daenzoal29.com/` on the first write, and change what every peer sees.
   - **So the value keeps both,** the text and its `ReadonlyURL`, and its output check ties the URL to the text. That keeps `decode(encode(x))` equal to `x`.

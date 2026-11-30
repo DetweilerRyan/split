@@ -38,6 +38,16 @@ describe('rateDateSchema', () => {
     );
   });
 
+  it('decodes a day written YYYY-MM-DD as that day, whatever white space is around it', () => {
+    const space = fc.string({ unit: fc.constantFrom(' ', '\t', '\n', '\r', '\u00a0') });
+    fc.assert(
+      fc.property(day, space, space, (date, before, after) => {
+        const written = `${before}${pad(date.year, 4)}-${pad(date.month)}-${pad(date.day)}${after}`;
+        expect(rateDateSchema.decode(written).equals(date)).toBe(true);
+      }),
+    );
+  });
+
   it('refuses a day the month does not have, and year 0', () => {
     const impossible = fc.oneof(
       fc
