@@ -1,4 +1,4 @@
-import { useRouter } from 'next/navigation';
+import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AppBar } from './_app-bar/AppBar';
 import { IdentityModal } from './IdentityModal';
@@ -14,6 +14,7 @@ import { ShareModal } from './ShareModal';
 import { Toast } from './Toast';
 import { useRoomProvider } from './useRoomProvider';
 import type { RoomId } from '@/domain/room/roomId';
+import { decodeRoomSegment } from '@/domain/room/roomPath';
 import { getExchangeRate, refreshExchangeRate } from '@/services/exchangeRates';
 
 /** The real clock, which the receipt editor and its exchange rates tell the time by. */
@@ -61,10 +62,20 @@ function browserServices(navigate: (path: string) => void): RoomServices {
 }
 
 /**
+ * The room a `/r/<segment>` URL names, or a redirect to `/` when it names none. Each room gets
+ * its own `RoomRoot`, so moving to another room starts it afresh.
+ */
+export default function RoomViewRoot({ segment }: { readonly segment: string }) {
+  const roomId = decodeRoomSegment(segment);
+  if (roomId === null) redirect('/');
+  return <RoomRoot key={roomId} roomId={roomId} />;
+}
+
+/**
  * The room at `roomId`, once its provider has loaded; it suspends until then. It's
  * `RoomView`'s composition root: it passes in the real provider, slots and services.
  */
-export default function RoomViewRoot({ roomId }: { readonly roomId: RoomId }) {
+function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   const router = useRouter();
   const provider = useRoomProvider(roomId);
   const [services] = useState(() => browserServices((path) => router.push(path)));

@@ -1,12 +1,13 @@
 'use client';
 
-import { redirect, useParams } from 'next/navigation';
-import { decodeRoomSegment } from '../../../src/domain/room/roomPath';
+import { useParams } from 'next/navigation';
 import { RoomViewRoot } from '../../RoomApp';
 
+/**
+ * The room at `/r/<room>`. It only passes the raw segment on: `RoomViewRoot` decodes it in its
+ * lazily loaded chunk, after the Temporal polyfill, and redirects to `/` when it names no room.
+ */
 export default function RoomPage() {
   const { room } = useParams<{ readonly room: string }>();
-  const roomId = decodeRoomSegment(room);
-  if (roomId === null) redirect('/');
-  return <RoomViewRoot key={roomId} roomId={roomId} />;
+  return <RoomViewRoot segment={room} />;
 }
