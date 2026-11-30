@@ -403,6 +403,11 @@ describe('claimProgress', () => {
     expect(unclaimedOf(snap)).toBe(0);
   });
 
+  it('counts the items no participant claims, free items and discounts included', () => {
+    const snap = makeSnapshot('EUR', [20, 0, -5, 3], [['a'], [], [], ['b']]);
+    expect(claimProgress(snap.items, snap.participants, snap.currency)?.unclaimedItems).toBe(2);
+  });
+
   it('is none with no items', () => {
     expect(claimProgress([], [], 'EUR')).toBeNull();
   });
