@@ -1,6 +1,6 @@
 # CI
 
-[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs the [definition-of-done checks](../../AGENTS.md#definition-of-done) on every pull request and every push to `main`, in one GitHub Actions job. A failing run blocks merging: the `guard on main branch` ruleset requires the `Definition of done` check, a branch up to date with `main`, a pull request, and a rebase merge. When `main` moves, rebase as [Submitting work](workflow/submitting-work.md#when-main-moves) says, and CI runs again.
+[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs the [definition-of-done checks](../../AGENTS.md#definition-of-done) on every pull request and every push to `main`, in two GitHub Actions jobs. `Definition of done` runs every check but the tooling's real tests (`npm run test:tooling:real`). `Tooling real tests` runs those: on a pull request only when a path they depend on changed, and on `main` always. A failing run blocks merging: the `guard on main branch` ruleset requires the `Definition of done` and `Tooling real tests` checks, a branch up to date with `main`, a pull request, and a rebase merge. When `main` moves, rebase as [Submitting work](workflow/submitting-work.md#when-main-moves) says, and CI runs again.
 
 ## When a run fails
 
@@ -24,7 +24,8 @@
 
 - **Pin each action to a full commit SHA,** with its release tag in a comment: `uses: actions/checkout@<sha> # v7.0.1`. Choose a release published at least two weeks earlier, as [dependencies](dependencies.md#after-approval) says for packages. Resolve the SHA with `gh api repos/<owner>/<action>/commits/<tag> -q .sha`.
 - **Use the standard `ubuntu-latest` runner,** never a larger runner. Larger runners are billed even on a public repository.
-- **Keep the checks in one job.** Split them into parallel jobs only when a measured run shows one check holding the others up, and say which in the pull request.
+- **Keep the checks in the `Definition of done` job,** apart from the tooling's real tests. Split another into its own job only when a measured run shows it holding the others up, or slowed by them, and say which in the pull request.
+- **Keep `Tooling real tests`' path filter whole.** When a real test starts reading a file outside the filter's `PATHS`, or the stop hook's `TOOLING` list gains a path, add it to `PATHS` in the same pull request. Filter with a job step, not with the workflow's `paths:`, which leaves a required check pending when it skips.
 - **Report the run time** in the pull request that changes `ci.yml`: the total, and the steps that changed.
 - **A new action or image is a new dependency.** It needs the owner's approval, as [dependencies](dependencies.md) says.
 

@@ -42,7 +42,8 @@ jobs:
       - name: Tests
         run: npm test
       - name: Tooling tests
-        run: npm run test:tooling
+        # The tooling's real tests run in their own job, below.
+        run: npm run test:tooling:unit && npm run test:tooling:features
       - name: CRAP score
         # Reads the coverage reports the Tests and Tooling tests steps wrote, so it must come after
         # them.
@@ -51,3 +52,43 @@ jobs:
         run: npm run build
       - name: End-to-end tests
         run: npm run test:e2e
+
+  tooling-real:
+    # The rest of the Tooling tests check: the tooling's real tests, which spawn programs and slow
+    # down when they share a runner with the other checks. On a pull request they run only when
+    # a path they depend on changed; on main they always run.
+    name: Tooling real tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request checks out its merge commit, whose first parent is the base branch.
+          fetch-depth: 2
+      - name: Check for tooling changes
+        id: changes
+        env:
+          # The stop hook's TOOLING list (scripts/stop-hook.ts), with the other files the real
+          # tests read: the lockfile, the app's Vitest config and this workflow.
+          PATHS: >-
+            scripts vitest.tooling.config.ts vitest.tooling-real.config.ts .oxlintrc.json
+            .rev-dep.config.jsonc rev-dep.config.real.test.ts oxlintrc.real.test.ts
+            stryker.config.json package.json package-lock.json vitest.config.ts
+            .github/workflows/ci.yml
+        # git diff exits 1 for a change and 128 for an error, so an error runs the tests too.
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- $PATHS; then
+            echo run=true >> "$GITHUB_OUTPUT"
+          else
+            echo "No tooling changes, so the real tests are skipped."
+          fi
+      - if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - if: steps.changes.outputs.run == 'true'
+        run: npm ci
+      - name: Tooling real tests
+        if: steps.changes.outputs.run == 'true'
+        run: npm run test:tooling:real
