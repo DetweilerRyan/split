@@ -4,5 +4,17 @@
  * reading methods. Take it, rather than `URL`, wherever a function reads a URL it doesn't own.
  */
 export type ReadonlyURL = Readonly<Omit<URL, 'searchParams'>> & {
-  readonly searchParams: Pick<URLSearchParams, 'get' | 'getAll' | 'has' | 'toString'>;
+  readonly searchParams: Pick<
+    URLSearchParams,
+    | 'get'
+    | 'getAll'
+    | 'has'
+    | 'toString'
+    | 'size'
+    | 'forEach'
+    | 'keys'
+    | 'values'
+    | 'entries'
+    | typeof Symbol.iterator
+  >;
 };
