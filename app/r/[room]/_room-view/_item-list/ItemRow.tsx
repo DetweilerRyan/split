@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react';
 import { Check, Trash2 } from 'lucide-react';
 import type {
   ItemId,
@@ -142,6 +143,7 @@ function ItemClaimer({
             <button
               key={person.id}
               className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${claimants.has(person.id) ? 'border-indigo-200 bg-indigo-50 text-indigo-800' : 'border-slate-200 text-slate-500'}`}
+              aria-pressed={claimants.has(person.id)}
               onClick={() => onClaim(item.id, person.id)}
             >
               {person.name}
@@ -154,7 +156,7 @@ function ItemClaimer({
             {allClaimed ? '✓ All' : 'All'}
           </button>
         </div>
-        <span className="text-xs text-slate-500">{sharing(shares, currency)}</span>
+        <Sharing shares={shares} currency={currency} />
       </div>
     </article>
   );
@@ -163,14 +165,32 @@ function ItemClaimer({
 /**
  * How the row says the item is shared: by no one, by one person alone, equally at one amount each,
  * or, when the amount doesn't divide evenly, each claimant's exact share in the participants' order.
+ * Each claimant's name and amount stay on one line, and screen readers skip the dots between them.
  */
-function sharing(shares: readonly ItemShare[], currency: string): string {
+function Sharing({
+  shares,
+  currency,
+}: {
+  readonly shares: readonly ItemShare[];
+  readonly currency: string;
+}) {
   const [first, second] = shares;
-  if (first === undefined) return 'Unclaimed';
-  if (second === undefined) return 'Solo';
   function money(minor: number) {
     return formatMoney(fromMinor(minor, currency), currency);
   }
-  if (shares.every(({ minor }) => minor === first.minor)) return `${money(first.minor)} each`;
-  return shares.map(({ participant, minor }) => `${participant.name} ${money(minor)}`).join(' · ');
+  let label: ReactNode;
+  if (first === undefined) label = 'Unclaimed';
+  else if (second === undefined) label = 'Solo';
+  else if (shares.every(({ minor }) => minor === first.minor)) label = `${money(first.minor)} each`;
+  else {
+    label = shares.map(({ participant, minor }, index) => (
+      <Fragment key={participant.id}>
+        {index > 0 && <span aria-hidden="true"> · </span>}
+        <span className="whitespace-nowrap">
+          {participant.name} {money(minor)}
+        </span>
+      </Fragment>
+    ));
+  }
+  return <span className="text-xs text-slate-500">{label}</span>;
 }

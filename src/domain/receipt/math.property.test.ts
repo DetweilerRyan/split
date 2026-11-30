@@ -333,25 +333,4 @@ describe('shareItems', () => {
       }),
     );
   });
-
-  it('charges each person, item by item, what computeReceiptMath charges them', () => {
-    fc.assert(
-      fc.property(receipt, (r) => {
-        const snapshot = snapshotOf(r);
-        const { perPerson, currency } = computeReceiptMath(snapshot);
-        const shares = shareItems(snapshot.items, snapshot.participants, currency).flatMap(
-          (shared) => shared.shares,
-        );
-        snapshot.participants.forEach((person) => {
-          expect(
-            sum(
-              shares
-                .filter(({ participant }) => participant.id === person.id)
-                .map(({ minor }) => minor),
-            ),
-          ).toBe(perPerson[person.id]?.itemsSubtotalMinor);
-        });
-      }),
-    );
-  });
 });

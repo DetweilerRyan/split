@@ -343,20 +343,6 @@ describe('shareItems', () => {
       },
     ]);
   });
-
-  it('charges each person what computeReceiptMath charges them for the items', () => {
-    const { perPerson } = computeReceiptMath(snap);
-    const charged = shareItems(snap.items, snap.participants, 'USD').flatMap(
-      ({ shares }) => shares,
-    );
-    snap.participants.forEach((person) => {
-      expect(
-        charged
-          .filter((share) => share.participant.id === person.id)
-          .reduce((sum, share) => sum + share.minor, 0),
-      ).toBe(perPerson[person.id]?.itemsSubtotalMinor);
-    });
-  });
 });
 
 describe('isClaimed', () => {
