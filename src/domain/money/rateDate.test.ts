@@ -9,6 +9,21 @@ describe('rateDateSchema', () => {
     );
   });
 
+  it.each([' 2026-11-30', '2026-11-30\n', '\t 2026-11-30  '])(
+    'decodes %j, trimming the white space around it',
+    (written) => {
+      expect(rateDateSchema.decode(written).toString()).toBe('2026-11-30');
+    },
+  );
+
+  it.each([
+    ['without dashes', '20261130'],
+    ['with a time', '2026-11-30T23:30'],
+    ['with a time and an offset', '2026-11-30T23:30+05:00'],
+  ])('decodes other ISO 8601 forms as their date: %s', (_kind, written) => {
+    expect(rateDateSchema.decode(written).toString()).toBe('2026-11-30');
+  });
+
   it('decodes a leap day in a leap year', () => {
     expect(rateDateSchema.decode('2028-02-29').toString()).toBe('2028-02-29');
   });
@@ -20,6 +35,7 @@ describe('rateDateSchema', () => {
     ['year 0', '0000-01-01'],
     ['a year past 9999', '+010000-01-01'],
     ['another calendar', '2026-11-30[u-ca=hebrew]'],
+    ['a date and time in UTC, which names an instant', '2026-11-30T23:30Z'],
     ['a date written day first', '30.11.2026'],
     ['no date', 'today'],
   ])('refuses %s', (_kind, written) => {
