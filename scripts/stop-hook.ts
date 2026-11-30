@@ -104,8 +104,10 @@ function stateFile(root: string, session: string) {
   mkdirSync(folder, { recursive: true });
   for (const name of readdirSync(folder)) {
     const path = join(folder, name);
-    if (Temporal.Now.instant().epochMilliseconds - statSync(path).mtimeMs > KEEP_MS)
-      rmSync(path, { force: true });
+    // The time now, in milliseconds since 1970 as `mtimeMs` is. Not `Temporal.Now`: the hook runs
+    // on whatever `node` the host has, which may be older than the Node 26 that has `Temporal`.
+    const now = performance.timeOrigin + performance.now();
+    if (now - statSync(path).mtimeMs > KEEP_MS) rmSync(path, { force: true });
   }
   return join(folder, session.replace(/[^\w-]/g, '_'));
 }

@@ -15,8 +15,8 @@ function makeRoom(windowMs: number, now: number) {
 
 /**
  * Whether `key` has had `limit` hits in the last `windowMs`, counting this one if not. `now` is
- * in milliseconds on a monotonic clock, `performance.now()` by default: the window needs only
- * elapsed time, and the server's Node may have no `Temporal`.
+ * in milliseconds on a monotonic clock, `performance.now()` by default: the window measures only
+ * elapsed time, which a monotonic clock gives even when the system clock is set back.
  */
 export function isRateLimited(
   key: string,
