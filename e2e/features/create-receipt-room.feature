@@ -27,11 +27,13 @@ Feature: Create a receipt room through the MCP server
     And Alice opens the receipt's details
     Then Alice sees the open room's id in the details of "Luigi's"
 
+  @no-browser
   Scenario: A receipt with a duplicated item id is refused
     Given Claude gave "Fries" the same id as "Burger"
     When Claude creates a receipt room
     Then Claude is told the receipt is invalid because "\"item-0\" is duplicated"
 
+  @no-browser
   Scenario: An empty item id that reads as another item's id is refused, saying how to fix it
     Given Claude gave "Burger" the id "item-1"
     And Claude gave "Fries" the id ""

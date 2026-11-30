@@ -24,9 +24,14 @@ export default defineConfig<object, CastOptions>({
   },
   projects: [
     { name: 'chromium' },
-    // Every scenario again in a browser without `Temporal`, as on an iPhone, so the app's
-    // polyfill path (src/polyfills/temporal.ts) runs end to end on every run.
-    { name: 'without-temporal', use: { browserLacksTemporal: true } },
+    // Every scenario that opens the app again, in a browser without `Temporal`, as on an iPhone,
+    // so the app's polyfill path (src/polyfills/temporal.ts) runs end to end on every run. A
+    // scenario tagged @no-browser opens no browser, so a second run would check nothing new.
+    {
+      name: 'without-temporal',
+      use: { browserLacksTemporal: true },
+      grepInvert: /@no-browser/,
+    },
   ],
   webServer: [
     {
