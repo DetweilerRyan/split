@@ -32,6 +32,7 @@ async function renderDrawer(details: Partial<RoomSnapshot> = {}) {
     onMeta: vi.fn(),
     onCurrency: vi.fn(),
     onDisplayCurrency: vi.fn(),
+    onRefreshRate: vi.fn(),
     onRate: vi.fn(),
     onAddItem: vi.fn(),
   };
@@ -118,7 +119,7 @@ describe('EditReceiptDrawer: converting shares', () => {
   });
 
   it('converts to the currency you choose, which is never the receipt currency', async () => {
-    const { screen, onDisplayCurrency } = await renderDrawer();
+    const { screen, onDisplayCurrency, onRefreshRate } = await renderDrawer();
     const convert = screen.getByRole('combobox', { name: 'Convert shares to (optional)' });
     await expect
       .element(convert.getByRole('option', { name: 'USD — US Dollar' }))
@@ -128,6 +129,7 @@ describe('EditReceiptDrawer: converting shares', () => {
       .not.toBeInTheDocument();
     await userEvent.selectOptions(convert, 'USD');
     expect(onDisplayCurrency).toHaveBeenCalledExactlyOnceWith('USD');
+    expect(onRefreshRate).not.toHaveBeenCalled();
   });
 
   it('shows the rate and the day it was looked up, and sets the rate you type', async () => {
@@ -146,9 +148,10 @@ describe('EditReceiptDrawer: converting shares', () => {
   });
 
   it('looks the rate up again when you press refresh', async () => {
-    const { screen, onDisplayCurrency } = await renderDrawer(inDollars);
+    const { screen, onRefreshRate, onDisplayCurrency } = await renderDrawer(inDollars);
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(onDisplayCurrency).toHaveBeenCalledExactlyOnceWith('USD', true);
+    expect(onRefreshRate).toHaveBeenCalledExactlyOnceWith();
+    expect(onDisplayCurrency).not.toHaveBeenCalled();
   });
 });
 

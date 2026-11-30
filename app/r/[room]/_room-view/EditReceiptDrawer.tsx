@@ -11,7 +11,8 @@ type EditReceiptDrawerProps = {
     value: string | number,
   ) => void;
   readonly onCurrency: (code: string) => void;
-  readonly onDisplayCurrency: (code: string, force?: boolean) => void;
+  readonly onDisplayCurrency: (code: string) => void;
+  readonly onRefreshRate: () => void;
   readonly onRate: (rate: number) => void;
   readonly onAddItem: (name: string, en: string, eur: number) => void;
 };
@@ -21,6 +22,7 @@ export function EditReceiptDrawer({
   onMeta,
   onCurrency,
   onDisplayCurrency,
+  onRefreshRate,
   onRate,
   onAddItem,
 }: EditReceiptDrawerProps) {
@@ -99,11 +101,7 @@ export function EditReceiptDrawer({
                 value={snapshot.rate !== 0 ? snapshot.rate : ''}
                 onChange={(event) => onRate(numberOrZero(event.target.value))}
               />
-              <button
-                className="button-secondary"
-                type="button"
-                onClick={() => onDisplayCurrency(snapshot.displayCurrency, true)}
-              >
+              <button className="button-secondary" type="button" onClick={() => onRefreshRate()}>
                 Refresh
               </button>
             </span>

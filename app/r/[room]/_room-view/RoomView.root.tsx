@@ -14,7 +14,10 @@ import { ShareModal } from './ShareModal';
 import { Toast } from './Toast';
 import { useRoomProvider } from './useRoomProvider';
 import type { RoomId } from '@/domain/room/roomId';
-import { getExchangeRate } from '@/services/exchangeRates';
+import { getExchangeRate, refreshExchangeRate } from '@/services/exchangeRates';
+
+/** The exchange-rate service the editor gets rates from. */
+const rates = { get: getExchangeRate, refresh: refreshExchangeRate };
 
 /**
  * Renders the real components into `RoomView`'s slots. TypeScript checks here that each
@@ -30,7 +33,7 @@ function roomSlots(
   return {
     appBar: (props) => <AppBar {...props} />,
     items: (props) => <RoomItems {...props} store={store} />,
-    editor: (props) => <ReceiptEditor {...props} store={store} fetchRate={getExchangeRate} />,
+    editor: (props) => <ReceiptEditor {...props} store={store} rates={rates} />,
     summary: (props) => <ReceiptSummary {...props} />,
     people: (props) => <ParticipantCards {...props} />,
     seedCard: (props) => <SeedCard {...props} />,

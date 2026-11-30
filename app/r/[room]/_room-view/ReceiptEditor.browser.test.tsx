@@ -3,7 +3,12 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { ReceiptEditor } from './ReceiptEditor';
-import { type ExchangeRate, type RateSources, getExchangeRate } from '@/services/exchangeRates';
+import {
+  type ExchangeRate,
+  type RateSources,
+  getExchangeRate,
+  refreshExchangeRate,
+} from '@/services/exchangeRates';
 import { ReceiptStore } from '@/sync/useReceiptStore';
 
 // The editor runs for real over a real store and the real exchange-rate service, which runs over a
@@ -28,13 +33,12 @@ async function renderEditor() {
     },
     fetch: network,
   };
-  function fetchRate(base: string, quote: string, options: { readonly force: boolean }) {
-    return getExchangeRate(base, quote, options, sources);
-  }
+  const rateService = {
+    get: (base: string, quote: string) => getExchangeRate(base, quote, {}, sources),
+    refresh: (base: string, quote: string) => refreshExchangeRate(base, quote, {}, sources),
+  };
   const notify = vi.fn<(message: string) => void>();
-  const screen = await render(
-    <ReceiptEditor store={store} fetchRate={fetchRate} notify={notify} />,
-  );
+  const screen = await render(<ReceiptEditor store={store} rates={rateService} notify={notify} />);
   return { screen, store, network, notify };
 }
 
@@ -95,6 +99,24 @@ describe('ReceiptEditor', () => {
     await expect
       .element(screen.getByRole('spinbutton', { name: /^Rate \(1 GBP = \? USD\)/ }))
       .toHaveValue(1.08);
+  });
+
+  it('fetches the rate again, past the cache, when you press refresh', async () => {
+    const { screen, network } = await renderEditor();
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+      'USD',
+    );
+    const rate = screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? USD\)/ });
+    await expect.element(rate).toHaveValue(1.08);
+    network.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ date: '2026-11-21', rates: { USD: 1.09 } }),
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await expect.element(rate).toHaveValue(1.09);
+    expect(network).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the rate you type', async () => {
