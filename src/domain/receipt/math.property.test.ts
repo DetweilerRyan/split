@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
-import { allocateMinor, computeReceiptMath, isClaimed, shareItems } from './math';
+import { allocateMinor, claimedPercent, computeReceiptMath, isClaimed, shareItems } from './math';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
 
 /** A currency as a receipt might name it, with the code it stands for and its decimals. */
@@ -330,6 +330,82 @@ describe('shareItems', () => {
             expect(Math.abs(minor - item.minor / claimants.length)).toBeLessThan(1);
           });
         });
+      }),
+    );
+  });
+});
+
+describe('claimedPercent', () => {
+  /** A price as a receipt might list it: free, a charge, or a discount. */
+  const price = fc.oneof(
+    fc.constant(0),
+    minor,
+    minor.map((amount) => -amount),
+  );
+
+  /** A receipt whose items may be free or discounts, so its total may be zero or below. */
+  const pricedReceipt = fc
+    .tuple(receipt, fc.array(price, { minLength: 6, maxLength: 6 }))
+    .map(([r, prices]): Receipt => ({
+      ...r,
+      items: r.items.map((item, index) => ({ ...item, minor: prices[index] ?? 0 })),
+    }));
+
+  /** What the generator knows of a receipt: its total and claimed amount, and how many items are claimed. */
+  function claimsOf(r: Receipt) {
+    const claimed = r.items.filter((item) => claimantsOf(r, item).length > 0);
+    return {
+      totalMinor: sum(r.items.map((item) => item.minor)),
+      claimedMinor: sum(claimed.map((item) => item.minor)),
+      claimedCount: claimed.length,
+    };
+  }
+
+  function percentOf(r: Receipt) {
+    const snapshot = snapshotOf(r);
+    return claimedPercent(snapshot.items, snapshot.participants, r.currency.code);
+  }
+
+  it('is 100 once every item is claimed, at most 99 while any is not, and none with no items', () => {
+    fc.assert(
+      fc.property(pricedReceipt, (r) => {
+        const percent = percentOf(r);
+        const { claimedCount } = claimsOf(r);
+        if (r.items.length === 0) {
+          expect(percent).toBeNull();
+        } else if (claimedCount === r.items.length) {
+          expect(percent).toBe(100);
+        } else {
+          expect(percent).toBeGreaterThanOrEqual(0);
+          expect(percent).toBeLessThanOrEqual(99);
+          expect(Number.isInteger(percent)).toBe(true);
+        }
+      }),
+    );
+  });
+
+  it('never overstates the claimed share of a total above zero, and rounds it down', () => {
+    fc.assert(
+      fc.property(pricedReceipt, (r) => {
+        const { totalMinor, claimedMinor, claimedCount } = claimsOf(r);
+        if (totalMinor <= 0 || claimedCount === r.items.length) return;
+        const exact = (claimedMinor * 100) / totalMinor;
+        const percent = percentOf(r) ?? NaN;
+        expect(percent).toBeLessThanOrEqual(Math.max(0, exact));
+        expect(percent).toBeGreaterThan(Math.min(99, exact) - 1);
+      }),
+    );
+  });
+
+  it('measures the share of items claimed, rounded down, when the total is zero or below', () => {
+    fc.assert(
+      fc.property(pricedReceipt, (r) => {
+        const { totalMinor, claimedCount } = claimsOf(r);
+        if (totalMinor > 0 || r.items.length === 0) return;
+        const exact = (claimedCount * 100) / r.items.length;
+        const percent = percentOf(r) ?? NaN;
+        expect(percent).toBeLessThanOrEqual(exact);
+        expect(percent).toBeGreaterThan(exact - 1);
       }),
     );
   });

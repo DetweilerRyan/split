@@ -92,6 +92,34 @@ export function isClaimed(item: ReceiptItem, participants: readonly Participant[
 }
 
 /**
+ * How much of a receipt's items `participants` claim, as a whole percent for a progress bar, or
+ * null when there are no items. When the items come to more than zero, it's the claimed items'
+ * share of that total, in minor units of `currency`. Otherwise, such as with only free items or a
+ * discount, it's the share of the items that are claimed. It rounds down, and stays at 99 at most
+ * while any item is unclaimed, so it reaches 100 only once every item is claimed.
+ */
+export function claimedPercent(
+  items: readonly ReceiptItem[],
+  participants: readonly Participant[],
+  currency: string,
+): number | null {
+  if (items.length === 0) return null;
+  const unclaimed = items.filter((item) => !isClaimed(item, participants));
+  if (unclaimed.length === 0) return 100;
+  const totalMinor = subtotalMinor(items, currency);
+  const percent =
+    totalMinor > 0
+      ? floorPercent(totalMinor - subtotalMinor(unclaimed, currency), totalMinor)
+      : floorPercent(items.length - unclaimed.length, items.length);
+  return Math.min(99, Math.max(0, percent));
+}
+
+/** `part` as a whole percent of `whole`, rounded down. Both are integers, and `whole` is positive. */
+function floorPercent(part: number, whole: number) {
+  return Math.floor((part * 100) / whole);
+}
+
+/**
  * Splits the item at `itemIndex` of a receipt equally between the participants who claim it, in
  * minor units of `currency`, as computeReceiptMath charges them. Leftover units go to claimants in
  * a rotating order that starts one further along for each item, so identical items even out. The

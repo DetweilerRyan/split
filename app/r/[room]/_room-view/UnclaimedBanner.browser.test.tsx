@@ -25,7 +25,6 @@ async function renderBanner(props: Partial<Parameters<typeof UnclaimedBanner>[0]
     <UnclaimedBanner
       items={items}
       participants={[alex]}
-      total={14}
       unclaimed={4}
       currency="EUR"
       filter="all"
@@ -43,37 +42,77 @@ describe('UnclaimedBanner', () => {
   });
 
   it('says all is claimed once every item has a claim', async () => {
-    const { screen } = await renderBanner({
-      items: [item('item-0', 10, true)],
-      total: 10,
-      unclaimed: 0,
-    });
+    const { screen } = await renderBanner({ items: [item('item-0', 10, true)], unclaimed: 0 });
     await expect.element(screen.getByText('All claimed')).toBeVisible();
   });
 
   it('counts a claim that is off as no claim', async () => {
     const off = { ...item('item-0', 10, false), claims: { [alex.id]: false } };
-    const { screen } = await renderBanner({ items: [off], total: 10, unclaimed: 10 });
+    const { screen } = await renderBanner({ items: [off], unclaimed: 10 });
     await expect.element(screen.getByText('€10.00 unclaimed')).toBeVisible();
   });
 
   it('shows how much of the total is claimed', async () => {
     const items = [item('item-0', 12, true), item('item-1', 4, false)];
-    const { screen } = await renderBanner({ items, total: 16, unclaimed: 4 });
+    const { screen } = await renderBanner({ items, unclaimed: 4 });
     await expect
       .element(screen.getByRole('progressbar', { name: 'Claimed' }))
       .toHaveAttribute('value', '75');
   });
 
+  it('keeps the bar short of full while a few cents are unclaimed', async () => {
+    const items = [item('item-0', 9.96, true), item('item-1', 0.04, false)];
+    const { screen } = await renderBanner({ items, unclaimed: 0.04 });
+    const bar = screen.getByRole('progressbar', { name: 'Claimed' });
+    await expect.element(bar).toHaveAttribute('value', '99');
+    await expect.element(bar).toHaveAccessibleDescription('€0.04 unclaimed');
+  });
+
+  it('fills the bar and describes it as all claimed once every item has a claim', async () => {
+    const { screen } = await renderBanner({ items: [item('item-0', 10, true)], unclaimed: 0 });
+    const bar = screen.getByRole('progressbar', { name: 'Claimed' });
+    await expect.element(bar).toHaveAttribute('value', '100');
+    await expect.element(bar).toHaveAccessibleDescription('All claimed');
+  });
+
+  it('measures the share of items claimed when every item is free', async () => {
+    const items = [item('item-0', 0, true), item('item-1', 0, false)];
+    const { screen } = await renderBanner({ items, unclaimed: 0 });
+    await expect
+      .element(screen.getByRole('progressbar', { name: 'Claimed' }))
+      .toHaveAttribute('value', '50');
+  });
+
+  it('measures the share of items claimed when a discount takes the total below zero', async () => {
+    const items = [item('item-0', 5, true), item('item-1', 2, false), item('item-2', -10, false)];
+    const { screen } = await renderBanner({ items, unclaimed: -8 });
+    await expect
+      .element(screen.getByRole('progressbar', { name: 'Claimed' }))
+      .toHaveAttribute('value', '33');
+  });
+
+  it('fills the bar when every free item is claimed', async () => {
+    const items = [item('item-0', 0, true), item('item-1', 0, true)];
+    const { screen } = await renderBanner({ items, unclaimed: 0 });
+    await expect
+      .element(screen.getByRole('progressbar', { name: 'Claimed' }))
+      .toHaveAttribute('value', '100');
+  });
+
+  it('shows no bar when the receipt has no items', async () => {
+    const { screen } = await renderBanner({ items: [], unclaimed: 0 });
+    await expect.element(screen.getByRole('progressbar')).not.toBeInTheDocument();
+  });
+
   it('counts a claim by someone no longer in the room as no claim', async () => {
     const left = { ...item('item-0', 10, false), claims: { [gone]: true } };
-    const { screen } = await renderBanner({ items: [left], total: 10, unclaimed: 10 });
+    const { screen } = await renderBanner({ items: [left], unclaimed: 10 });
     await expect.element(screen.getByText('€10.00 unclaimed')).toBeVisible();
   });
 
   it('still shows an unclaimed item that costs nothing, rather than all claimed', async () => {
     const items = [item('item-0', 10, true), item('item-1', 0, false)];
-    const { screen } = await renderBanner({ items, total: 10, unclaimed: 0 });
+    const { screen } = await renderBanner({ items, unclaimed: 0 });
     await expect.element(screen.getByText('€0.00 unclaimed')).toBeVisible();
   });
 
@@ -81,7 +120,6 @@ describe('UnclaimedBanner', () => {
     const halfYen = [item('item-0', 1.5, false), item('item-1', 1.5, false)];
     const { screen } = await renderBanner({
       items: halfYen,
-      total: 4,
       unclaimed: 4,
       currency: 'JPY',
     });

@@ -1,14 +1,13 @@
+import { useId } from 'react';
 import type { Participant, ReceiptItem } from '@/domain/receipt/roomSnapshot';
 import { formatMoney } from '@/domain/money/currency';
-import { isClaimed } from '@/domain/receipt/math';
+import { claimedPercent, isClaimed } from '@/domain/receipt/math';
 
 type UnclaimedBannerProps = {
   readonly items: readonly ReceiptItem[];
   /** The room's participants, whose claims are the ones that count. */
   readonly participants: readonly Participant[];
-  /** The items' total, in major units of the currency. */
-  readonly total: number;
-  /** The part of `total` no participant has claimed, in major units of the currency. */
+  /** The part of the items' total no participant has claimed, in major units of the currency. */
   readonly unclaimed: number;
   readonly currency: string;
   readonly filter: 'all' | 'unclaimed' | 'mine';
@@ -18,13 +17,13 @@ type UnclaimedBannerProps = {
 export function UnclaimedBanner({
   items,
   participants,
-  total,
   unclaimed,
   currency,
   filter,
   onFilter,
 }: UnclaimedBannerProps) {
-  const percent = total > 0 ? Math.min(100, Math.round(((total - unclaimed) / total) * 100)) : 100;
+  const percent = claimedPercent(items, participants, currency);
+  const statusId = useId();
   const anyUnclaimed = items.some((item) => !isClaimed(item, participants));
   function formatAmount(amount: number) {
     return formatMoney(amount, currency);
@@ -36,13 +35,19 @@ export function UnclaimedBanner({
         {/* The fill slides to a new value where the browser transitions it (Chrome, Safari), and
             jumps in Firefox, which sizes the fill in layout. Each prefixed pseudo-element is its
             own rule, since a browser drops a rule holding a selector it doesn't know. */}
-        <progress
-          aria-label="Claimed"
-          max={100}
-          value={percent}
-          className="h-2 flex-1 appearance-none overflow-hidden rounded-full border-0 bg-slate-200 [&::-moz-progress-bar]:bg-emerald-500 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-emerald-500 [&::-webkit-progress-value]:transition-all"
-        />
-        <span className="rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900">
+        {percent !== null && (
+          <progress
+            aria-label="Claimed"
+            aria-describedby={statusId}
+            max={100}
+            value={percent}
+            className="h-2 flex-1 appearance-none overflow-hidden rounded-full border-0 bg-slate-200 [&::-moz-progress-bar]:bg-emerald-500 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-emerald-500 [&::-webkit-progress-value]:transition-all"
+          />
+        )}
+        <span
+          id={statusId}
+          className="rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900"
+        >
           {anyUnclaimed ? `${formatAmount(unclaimed)} unclaimed` : 'All claimed'}
         </span>
       </div>
