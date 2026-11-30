@@ -3,13 +3,15 @@ import { playwright } from '@vitest/browser-playwright';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// The app's tests, which `npm test` runs, in three projects chosen by file name;
+// The app's tests, which `npm test` runs, in three projects chosen by file name, and a fourth,
+// `polyfill`, that reruns the domain's unit tests on temporal-polyfill;
 // docs/engineering/testing/testing-conventions.md says which a test belongs in.
 // `<module>.browser.test.ts(x)` runs in headless Chromium through Playwright,
 // `<module>.real.test.ts` runs in Node with real programs and files, and every other
 // `<module>.test.ts(x)` runs in jsdom, `<module>.property.test.ts` included. Only the unit and
-// browser projects count towards the coverage report oxCrap reads: `npm test` runs `real` in a
-// second pass with coverage off, as docs/engineering/testing/crap-testing-practices.md says. The tooling tests, in scripts/
+// browser projects count towards the coverage report oxCrap reads: `npm test` runs `real` and
+// `polyfill` in a second pass with coverage off, as docs/engineering/testing/crap-testing-practices.md
+// says. The tooling tests, in scripts/
 // and of root tooling config, are vitest.tooling.config.ts's, which `npm run test:tooling` runs.
 const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
 const realTests = ['**/*.real.test.ts'] as const;
@@ -63,6 +65,18 @@ export default defineConfig({
           // docs/engineering/testing/property-testing.md says when to soak;
           // scripts/property-soak.md, how.
           setupFiles: ['scripts/property-soak.setup.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          // The domain's tests again, with temporal-polyfill's `Temporal` in place of Node's, as
+          // on an iPhone. `npm test` runs it with `real`, since its coverage repeats `unit`'s.
+          name: 'polyfill',
+          environment: 'node',
+          include: ['src/domain/**/*.test.ts'],
+          exclude: [...ignored, ...browserTests, ...realTests],
+          setupFiles: ['scripts/property-soak.setup.ts', 'src/polyfills/temporal.setup.ts'],
         },
       },
       {
