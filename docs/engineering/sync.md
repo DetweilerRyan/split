@@ -7,7 +7,7 @@ How the app reads and changes the room's shared Yjs document, in `src/sync/`. Th
 Any peer in a room can write any value into its Yjs document, so the document is read like any other input from outside the program.
 
 - **Read each Yjs map through a zod schema whose fields never fail,** with `schema.parse(map.toJSON())`. Each schema is `.readonly()`, as [types and schemas](types-and-schemas.md#readonly-by-default) asks.
-- **Read a field with a codec as [types and schemas](types-and-schemas.md#values-with-rules) says.** A free-text field keeps its raw text, and an enum-like field falls back.
+- **Read a field with a codec as [types and schemas](types-and-schemas.md#values-with-rules) says.**
 - **Read a field with no codec through its fallback,** with `storedTextSchema(fallback)` for text and `numberOrZeroSchema` for a number.
 - **Give a key whose schema is `z.unknown()` `.optional()`,** before any `.transform()`. zod 4 otherwise makes the key required, and a map without it fails the whole parse.
 - **Parse an id on its own,** apart from the map's schema. Its fallback is the map's key, and a malformed one is left out with a warning, as #124 decided.
