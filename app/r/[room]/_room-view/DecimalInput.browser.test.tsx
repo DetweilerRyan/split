@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { DecimalInput } from './DecimalInput';
@@ -11,6 +11,15 @@ async function renderInput(value: number | '', accepts: (text: string) => boolea
   const screen = await render(<DecimalInput aria-label="Tip" value={value} onCommit={onCommit} />);
   const field = screen.getByRole('textbox', { name: 'Tip' });
   return { screen, field, onCommit };
+}
+
+/** Hides the page, as switching apps on a phone or closing the tab does, until the test ends. */
+function hidePage() {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+  });
+  document.dispatchEvent(new Event('visibilitychange'));
 }
 
 describe('DecimalInput', () => {
@@ -124,5 +133,34 @@ describe('DecimalInput', () => {
     await expect.element(field).toHaveValue('7.25');
     await expect.element(field).not.toHaveAttribute('aria-invalid');
     await expect.element(screen.getByText(message)).not.toBeInTheDocument();
+  });
+
+  it('commits what you typed when you press Enter', async () => {
+    const { field, onCommit } = await renderInput(4);
+    await userEvent.fill(field, '5');
+    await userEvent.keyboard('{Enter}');
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('5');
+    await expect.element(field).toHaveFocus();
+  });
+
+  it('commits what you typed when the page is hidden, though the field keeps focus', async () => {
+    const { field, onCommit } = await renderInput(4);
+    await userEvent.fill(field, '5');
+    hidePage();
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('5');
+  });
+
+  it('commits what you typed when the page is left', async () => {
+    const { field, onCommit } = await renderInput(4);
+    await userEvent.fill(field, '5');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('5');
+  });
+
+  it('commits nothing when the page is hidden with the text unchanged', async () => {
+    const { field, onCommit } = await renderInput(4);
+    await userEvent.click(field);
+    hidePage();
+    expect(onCommit).not.toHaveBeenCalled();
   });
 });
