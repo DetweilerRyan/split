@@ -18,7 +18,11 @@ A root file's test is tooling when it tests tooling config.
 
 ## How the conventions apply
 
-[Testing conventions](testing-conventions.md) apply as written, and so do [feature testing conventions](feature-testing-conventions.md) to a tool's feature contract, with these for tooling tests:
+[Testing conventions](testing-conventions.md) apply as written, and so do [feature testing conventions](feature-testing-conventions.md) to a tool's feature contract.
+
+A tooling test can also be another kind of test, such as a real test or a property test. **Follow that kind's document too:** the [testing index](README.md) says which, by its "Read when".
+
+These apply to tooling tests:
 
 - **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For a tool, everything its user gets back: the exit status and each message it prints. Here `runTool(args, files)` is a test helper that runs the tool on files in memory:
 
@@ -33,8 +37,6 @@ A root file's test is tooling when it tests tooling config.
 - **Name and place them as [the app's tests](testing-conventions.md#which-project-a-test-belongs-in) are:**
   - a sidecar beside its module, such as `scripts/<tool>.sh` → `scripts/<tool>.real.test.ts`;
   - `.real.` in its name when it runs programs or touches the file system.
-
-- **Give a `.real.test.ts` only fixture or generated data,** as [real testing's test data rules](real-testing.md#test-data) say.
 
 - **For the feature contract of [a deep module that's a program](#a-deep-module-thats-a-program),** feature testing conventions apply with these:
   - **Its screenplay is the tool's own, inside its folder,** so the tool imports nothing from outside it. A [dependency-direction](../dependency-direction.md) rule can enforce that.

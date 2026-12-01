@@ -26,3 +26,10 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 - **Tooling projects in `vitest.config.ts`:** they would run through the app's React Compiler, coverage and alias.
 
 **What would reopen this:** the features growing slow enough to delay the hook, or the first deep module used through code, which needs its own layout and runner.
+
+## Other kinds' documents
+
+- **A tooling test follows every other kind's document that applies to it,** such as real testing's or property testing's. The owner asked for it in a Claude Code session on 2026-12-01: "can you make sure that the tool testing doc does not exclude the reading of the other test documentation".
+- **Why it needed saying:** this document names only the two conventions documents, so it could read as the whole list.
+- **It points to the testing index, not to each kind,** because the index lets a kind's document point only to conventions and practices documents.
+- **Real testing's index row used to exclude tooling tests.** [Its sidecar](real-testing.meta.md#covering-the-toolings-real-tests) records that change.
