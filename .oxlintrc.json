@@ -70,7 +70,13 @@
     // #183: dates are Temporal's. A library that hands over a Date gets a line-level exception.
     "typescript/no-restricted-types": [
       "error",
-      { "types": { "Date": { "message": "Use Temporal." } } }
+      {
+        "types": {
+          "Date": {
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          }
+        }
+      }
     ],
     "typescript/no-unnecessary-boolean-literal-compare": "error",
     "typescript/no-unnecessary-qualifier": "error",
@@ -122,12 +128,28 @@
         "name": "Proxy",
         "message": "Write the behaviour out as plain functions: a Proxy hides what a property access does (least power, docs/engineering/code-design-principles.md)."
       },
-      { "name": "Date", "message": "Use Temporal." }
+      {
+        "name": "Date",
+        "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+      }
     ],
     "no-restricted-properties": [
       "error",
-      { "object": "globalThis", "property": "Date", "message": "Use Temporal." },
-      { "object": "window", "property": "Date", "message": "Use Temporal." }
+      {
+        "object": "globalThis",
+        "property": "Date",
+        "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+      },
+      {
+        "object": "window",
+        "property": "Date",
+        "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+      },
+      {
+        "object": "self",
+        "property": "Date",
+        "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+      }
     ],
     // Deep modules (#116): a barrel file only passes another module's exports through. A
     // threshold of 0 reports every `export *`, not only one that loads over 100 modules.
@@ -300,7 +322,10 @@
             "name": "setInterval",
             "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
-          { "name": "Date", "message": "Use Temporal." }
+          {
+            "name": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          }
         ],
         "no-restricted-properties": [
           "error",
@@ -314,8 +339,21 @@
             "property": "random",
             "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
-          { "object": "globalThis", "property": "Date", "message": "Use Temporal." },
-          { "object": "window", "property": "Date", "message": "Use Temporal." }
+          {
+            "object": "globalThis",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "window",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "self",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          }
         ],
         "react/jsx-filename-extension": ["error", { "extensions": [] }]
       }

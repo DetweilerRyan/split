@@ -206,7 +206,7 @@ describe('.oxlintrc.json’s code design principle checks', () => {
     });
   });
 
-  it('refuses Date anywhere, as a value, through globalThis or window, or as a type', () => {
+  it('refuses Date anywhere, as a value, through globalThis, window or self, or as a type', () => {
     const banned = {
       'app/now.ts': 'export const now = Date.now();\n',
       'src/domain/epoch.ts': 'export const epoch = new Date(0);\n',
@@ -214,6 +214,7 @@ describe('.oxlintrc.json’s code design principle checks', () => {
       'scripts/window.ts': 'export const D = window.Date;\n',
       'src/services/type.ts': 'export type When = { readonly at: Date };\n',
       'e2e/domain-global.ts': 'export const D = globalThis.Date;\n',
+      'src/hooks/self.ts': 'export const D = self.Date;\n',
     };
 
     expect(lint(banned)).toEqual({
@@ -223,16 +224,25 @@ describe('.oxlintrc.json’s code design principle checks', () => {
         'e2e/domain-global.ts:1 [eslint(no-restricted-properties)]',
         'scripts/window.ts:1 [eslint(no-restricted-properties)]',
         'src/domain/epoch.ts:1 [eslint(no-restricted-globals)]',
+        'src/hooks/self.ts:1 [eslint(no-restricted-properties)]',
         'src/services/type.ts:1 [typescript(no-restricted-types)]',
         'src/sync/global.ts:1 [eslint(no-restricted-properties)]',
       ],
     });
   });
 
-  it('refuses Date through globalThis in src/domain/, whose override replaces the bans', () => {
-    expect(lint({ 'src/domain/global.ts': 'export const D = globalThis.Date;\n' })).toEqual({
+  it('refuses Date through globalThis or self in src/domain/, whose override replaces the bans', () => {
+    expect(
+      lint({
+        'src/domain/global.ts': 'export const D = globalThis.Date;\n',
+        'src/domain/self.ts': 'export const D = self.Date;\n',
+      }),
+    ).toEqual({
       status: 1,
-      problems: ['src/domain/global.ts:1 [eslint(no-restricted-properties)]'],
+      problems: [
+        'src/domain/global.ts:1 [eslint(no-restricted-properties)]',
+        'src/domain/self.ts:1 [eslint(no-restricted-properties)]',
+      ],
     });
   });
 

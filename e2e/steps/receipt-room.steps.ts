@@ -18,6 +18,7 @@ import {
   JoinRoomOf,
   OpenReceiptDetails,
   OpenRoomLinkFrom,
+  OpenARoomLinkThatNamesNoRoom,
   OpenTheAppWithoutALink,
 } from '../screenplay/tasks';
 
@@ -100,6 +101,10 @@ When(
 
 When('{word} opens SplitSmart without a link', async ({ actorCalled }, person: string) => {
   await actorCalled(person).attemptsTo(OpenTheAppWithoutALink);
+});
+
+When('{word} opens a room link that names no room', async ({ actorCalled }, person: string) => {
+  await actorCalled(person).attemptsTo(OpenARoomLinkThatNamesNoRoom);
 });
 
 Then('{word} sees an empty receipt in a new room', async ({ actorCalled }, person: string) => {

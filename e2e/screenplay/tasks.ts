@@ -28,6 +28,15 @@ export async function OpenTheAppWithoutALink(actor: Actor): Promise<void> {
   await page.waitForURL(/\/r\/[^/]+$/);
 }
 
+/** Opens a room link whose id isn't a room's, and waits to be sent to a new room instead. */
+export async function OpenARoomLinkThatNamesNoRoom(actor: Actor): Promise<void> {
+  const page = await actor.browseTheWeb();
+  await page.goto('/r/not-a-room');
+  await page.waitForURL(
+    (url) => /^\/r\/[^/]+$/.test(url.pathname) && url.pathname !== '/r/not-a-room',
+  );
+}
+
 /** Opens the room another actor is in, as if they had shared its link, and waits to connect. */
 export function JoinRoomOf(host: Actor): Task {
   return async (actor) => {

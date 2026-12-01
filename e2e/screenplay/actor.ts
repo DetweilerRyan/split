@@ -51,6 +51,21 @@ export type BrowserTraits = {
 };
 
 /**
+ * Throws unless the app in `page` ran on the polyfill's `Temporal`. Without this, a run meant to
+ * lack `Temporal` that kept Chromium's own would pass while testing nothing new. A built-in
+ * function prints as `[native code]`; the polyfill's are JavaScript.
+ */
+async function confirmPolyfilled(page: Page): Promise<void> {
+  const found = await page.evaluate(() => {
+    if (typeof Temporal === 'undefined') return 'no Temporal';
+    const native = Function.prototype.toString.call(Temporal.Now.instant).includes('[native code]');
+    return native ? "Chromium's own Temporal" : 'the polyfill';
+  });
+  if (found !== 'the polyfill')
+    throw new Error(`The app ran with ${found}, so this run without Temporal tested nothing new.`);
+}
+
+/**
  * A new actor called `name`, who browses `baseURL` in a context of their own on `browser`, with
  * `traits`.
  */
@@ -108,8 +123,12 @@ export function createActor(
   }
 
   async function exit(): Promise<void> {
-    await mcp?.close();
-    await page?.context().close();
+    try {
+      if (traits.lacksTemporal && page !== undefined) await confirmPolyfilled(page);
+    } finally {
+      await mcp?.close();
+      await page?.context().close();
+    }
   }
 
   const actor: Actor = {
