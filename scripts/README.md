@@ -1,0 +1,29 @@
+# Scripts
+
+The repository's own tooling: checks, formatters, lint plugins, test helpers and setup. Each row names a script, what runs it, and its documentation. Read a script's documentation before running or changing it.
+
+## Index
+
+| Script                                                               | What it does                                                                             | Run by                                                                                                     | Documentation                                                                    |
+| :------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
+| [`check-browser.ts`](check-browser.ts)                               | Checks that headless Chromium launches and renders a page                                | `prepare-sandbox.sh`                                                                                       | Its header comment                                                               |
+| [`check-entry-imports/`](check-entry-imports/check-entry-imports.ts) | Fails when a module the browser loads before the `Temporal` polyfill reaches app code    | `npm run lint`                                                                                             | [README](check-entry-imports/README.md)                                          |
+| [`check-shared-folders.ts`](check-shared-folders.ts)                 | Fails when fewer than two folders import a module in `src/components/` or `src/hooks/`   | `npm run lint`                                                                                             | Its header comment                                                               |
+| [`check-unused-steps.ts`](check-unused-steps.ts)                     | Fails when no feature uses a step definition                                             | `npm run lint`                                                                                             | Its header comment                                                               |
+| [`format-features.ts`](format-features.ts)                           | Formats Gherkin `.feature` files, or checks them with `--check`                          | `npm run format`, `npm run format:check`                                                                   | Its header comment                                                               |
+| [`lint/functional.ts`](lint/functional.ts)                           | An oxlint plugin with the `functional/*` rules                                           | `npm run lint`, through [`.oxlintrc.json`](../.oxlintrc.json)                                              | Its header comment                                                               |
+| [`lint/property.ts`](lint/property.ts)                               | An oxlint plugin with the `property/*` rules for fast-check property tests               | `npm run lint`, through [`.oxlintrc.json`](../.oxlintrc.json)                                              | [`property.md`](lint/property.md)                                                |
+| [`lint/readonly.ts`](lint/readonly.ts)                               | An oxlint plugin with the `readonly/types` rule                                          | `npm run lint`, through [`.oxlintrc.json`](../.oxlintrc.json)                                              | [`readonly.md`](lint/readonly.md)                                                |
+| [`mutation.ts`](mutation.ts)                                         | Runs Stryker mutation testing on oxCrap                                                  | `npm run test:mutation`, `npm run test:mutation:changed`                                                   | [Mutation testing](../docs/engineering/testing/mutation-testing-practices.md)    |
+| [`oxcrap/`](oxcrap/oxcrap.ts)                                        | oxCrap: scores each function by CRAP and fails on one over the limits                    | `npm run oxcrap`                                                                                           | [README](oxcrap/README.md)                                                       |
+| [`prepare-sandbox.sh`](prepare-sandbox.sh)                           | Installs dependencies and headless Chromium                                              | The [sandbox kit](../.sbx-kits/splitsmart/README.md), the dev container, and you after creating a worktree | [Starting work](../docs/engineering/workflow/starting-work.md#starting-a-branch) |
+| [`property-soak.ts`](property-soak.ts)                               | Soaks property tests for a time budget, or replays a failure, from environment variables | [`property-soak.setup.ts`](property-soak.setup.ts), a Vitest setup file                                    | [`property-soak.md`](property-soak.md)                                           |
+| [`stop-hook.ts`](stop-hook.ts)                                       | Runs the checks a session's changes need when it stops, and gives Claude what fails      | Claude Code, through [`.claude/settings.json`](../.claude/settings.json)                                   | [`stop-hook.md`](stop-hook.md)                                                   |
+
+A script's tests sit beside it. [Testing](../docs/engineering/testing/README.md) says how each kind is named and run.
+
+## Adding a script
+
+1. Give the script a header comment saying what it does, what runs it, and its usage.
+2. Add a row to the index above.
+3. Give it a README beside it when its header can't say enough, and link that from its row.
