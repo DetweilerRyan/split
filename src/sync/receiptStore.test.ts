@@ -6,7 +6,7 @@ import { rateDateSchema } from '../domain/money/rateDate';
 import { computeReceiptMath } from '../domain/receipt/math';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { itemIdSchema, participantIdSchema } from '../domain/receipt/roomSnapshot';
-import { decodeSeed, encodeSeed, hydrateFromSeed } from './seedCodec';
+import { encodeSeed, hydrateFromSeed, readSeed } from './seedCodec';
 import { type ClaimKey, ReceiptStore, claimKey } from './receiptStore';
 
 const alex = participantIdSchema.parse('p-alex');
@@ -45,10 +45,10 @@ describe('Yjs synchronization and seed hydration', () => {
   });
 
   it('merges claims from peers that independently hydrate the same seed', () => {
-    const seedString = encodeSeed(sampleSeed);
-    const seed = decodeSeed(seedString);
-    expect(seed).not.toBeNull();
-    if (seed === null) return;
+    const reading = readSeed(encodeSeed(sampleSeed));
+    expect(reading.kind).toBe('seed');
+    if (reading.kind !== 'seed') return;
+    const { seed } = reading;
 
     const docA = new Y.Doc();
     const docB = new Y.Doc();

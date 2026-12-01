@@ -1,8 +1,13 @@
 import LZString from 'lz-string';
 import * as Y from 'yjs';
-import { isValidCurrency, normalizeCurrency } from '../domain/money/currency';
-import { type ReceiptSeed, receiptSeedSchema, validateSeed } from '../domain/receipt/receiptSeed';
-import { findParticipant, itemIdSchema, participantId } from '../domain/receipt/roomSnapshot';
+import type { z } from 'zod';
+import { DEFAULT_CURRENCY } from '../domain/money/currency';
+import {
+  type ReceiptSeed,
+  formatSeedIssues,
+  receiptSeedSchema,
+} from '../domain/receipt/receiptSeed';
+import { findParticipant, participantId } from '../domain/receipt/roomSnapshot';
 import { type RoomId, createRoomId } from '../domain/room/roomId';
 import { decodeRoomId, encodeRoomId, roomPath } from '../domain/room/roomPath';
 import { storedParticipants } from './storedParticipants';
@@ -18,27 +23,68 @@ export type ParsedIngestUrl = {
   readonly redirectUrl: string;
 };
 
+/** A seed in its stored form, as JSON and links carry it. */
+type StoredSeed = z.input<typeof receiptSeedSchema>;
+
+/**
+ * What reading a seed's text gave: the decoded seed, text that holds no seed at all, or a seed the
+ * schema refuses. Each error says what's wrong, naming each field that doesn't decode.
+ */
+export type SeedReading =
+  | { readonly kind: 'seed'; readonly seed: ReceiptSeed }
+  | { readonly kind: 'unreadable'; readonly error: string }
+  | { readonly kind: 'invalid'; readonly error: string };
+
 export const INGEST_PATH = '/ingest';
 
+/** The seed as JSON text, in its stored form. */
+export function seedJson(seed: ReceiptSeed): string {
+  return JSON.stringify(receiptSeedSchema.encode(seed));
+}
+
 export function encodeSeed(seed: ReceiptSeed): string {
-  return LZString.compressToEncodedURIComponent(JSON.stringify(seed));
+  return LZString.compressToEncodedURIComponent(seedJson(seed));
 }
 
 export function buildIngestUrl(origin: string, seed: ReceiptSeed): string {
-  return `${origin.replace(/\/+$/, '')}${INGEST_PATH}#ingest=${encodeURIComponent(JSON.stringify(seed))}`;
+  return `${origin.replace(/\/+$/, '')}${INGEST_PATH}#ingest=${encodeURIComponent(seedJson(seed))}`;
 }
 
-export function decodeSeed(value: string | null): ReceiptSeed | null {
-  if (value === null || value === '') return null;
-  const content = value.trim();
+/** The value `text` holds as JSON, or as JSON lz-string compressed, or `undefined` for neither. */
+function seedValue(text: string): unknown {
+  const content = text.trim();
   try {
-    const json = content.startsWith('{')
-      ? content
-      : LZString.decompressFromEncodedURIComponent(content);
-    return receiptSeedSchema.safeParse(JSON.parse(json)).data ?? null;
+    return JSON.parse(content);
+  } catch {}
+  // lz-string's type says it returns a string, but it gives `null` or `''` for text it can't read.
+  const json: unknown = LZString.decompressFromEncodedURIComponent(content);
+  if (typeof json !== 'string' || json === '') return undefined;
+  try {
+    return JSON.parse(json);
   } catch {
-    return null;
+    return undefined;
   }
+}
+
+/**
+ * Reads a seed from `text`: JSON, or JSON lz-string compressed, as `seedJson` and `encodeSeed`
+ * write it. The seed is decoded with `receiptSeedSchema`.
+ */
+export function readSeed(text: string): SeedReading {
+  const value = seedValue(text);
+  if (value === undefined) {
+    return { kind: 'unreadable', error: 'The text is neither seed JSON nor a compressed seed.' };
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return { kind: 'invalid', error: 'Seed must be a JSON object.' };
+  }
+  const result = receiptSeedSchema.safeParse(value);
+  return result.success
+    ? { kind: 'seed', seed: result.data }
+    : {
+        kind: 'invalid',
+        error: `Invalid seed: ${formatSeedIssues(result.error.issues).join('; ')}.`,
+      };
 }
 
 export function parseIngestUrl(href: string): ParsedIngestUrl | { readonly error: string } | null {
@@ -55,29 +101,27 @@ export function parseIngestUrl(href: string): ParsedIngestUrl | { readonly error
     : url.searchParams.get('ingest');
   if (rawIngest === null) return null;
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rawIngest);
-  } catch {
-    return { error: 'The ingest link does not contain valid JSON.' };
+  const reading = readSeed(rawIngest);
+  switch (reading.kind) {
+    case 'unreadable':
+      return { error: 'The ingest link does not contain valid JSON.' };
+    case 'invalid':
+      return { error: `Receipt data failed validation: ${reading.error}` };
+    case 'seed': {
+      const roomId = createRoomId();
+      const encodedRoom = encodeRoomId(roomId);
+      return {
+        seed: reading.seed,
+        roomId,
+        encodedRoom,
+        redirectUrl: `${url.origin}${roomPath(roomId)}`,
+      };
+    }
+    default: {
+      const unhandled: never = reading;
+      return unhandled;
+    }
   }
-
-  let seed: ReceiptSeed;
-  try {
-    seed = validateSeed(parsed);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown validation error.';
-    return { error: `Receipt data failed validation: ${message}` };
-  }
-
-  const roomId = createRoomId();
-  const encodedRoom = encodeRoomId(roomId);
-  return {
-    seed,
-    roomId,
-    encodedRoom,
-    redirectUrl: `${url.origin}${roomPath(roomId)}`,
-  };
 }
 
 /** The `sessionStorage` key for a seed waiting to be applied to a room. */
@@ -87,14 +131,27 @@ export function pendingSeedKey(roomId: RoomId): PendingSeedKey {
   return `splitsmart-ingest-${roomId}` as const;
 }
 
+/**
+ * The room an old room link's hash names, and the seed it carries, decoded: `null` for either
+ * when the hash has none, or one that doesn't read.
+ */
 export function parseRoomHash(hash: string): {
   readonly roomId: RoomId | null;
-  readonly seed: string | null;
+  readonly seed: ReceiptSeed | null;
 } {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
-  return { roomId: decodeRoomId(params.get('room')), seed: params.get('seed') };
+  const seedText = params.get('seed');
+  const reading = seedText !== null ? readSeed(seedText) : null;
+  return {
+    roomId: decodeRoomId(params.get('room')),
+    seed: reading?.kind === 'seed' ? reading.seed : null,
+  };
 }
 
+/**
+ * Writes `seed` into the room's document, in its stored form, as `receiptSeedSchema` encodes it.
+ * The seed is already decoded, so nothing here checks it again.
+ */
 export function hydrateFromSeed(
   ydoc: Y.Doc,
   seed: ReceiptSeed,
@@ -104,6 +161,7 @@ export function hydrateFromSeed(
   const participants = ydoc.getMap<Y.Map<unknown>>('participants');
   const meta = ydoc.getMap<unknown>('meta');
   const claims = ydoc.getMap<boolean>('claims');
+  const stored = receiptSeedSchema.encode(seed);
 
   ydoc.transact(() => {
     if (forceReset) {
@@ -113,19 +171,20 @@ export function hydrateFromSeed(
       meta.forEach((_value, key) => meta.delete(key));
     }
 
-    addDetails(meta, seed);
-    addRoster(participants, seed.roster);
-    addItems(items, seed.items, forceReset);
+    addDetails(meta, stored);
+    addRoster(participants, stored.roster);
+    addItems(items, stored.items, forceReset);
   });
 }
 
 /**
  * Stores the seed's details of the room in its `meta` map: its title, address and the rest, tips
  * and currencies. A detail the room already has is kept: `forceReset` clears them all first.
- * A blank address, phone, website, time or meal type is left out, and so are the display
- * currency, rate and rate date when the seed has no valid display currency.
+ * A blank address, phone, website, time or meal type is left out. A missing currency is stored as
+ * USD. The display currency, rate and rate date are stored only when the seed has a display
+ * currency, with a missing rate as 0 and a missing date as `''`.
  */
-function addDetails(meta: Y.Map<unknown>, seed: ReceiptSeed): void {
+function addDetails(meta: Y.Map<unknown>, seed: StoredSeed): void {
   for (const [key, value] of Object.entries({
     title: seed.title,
     ...Object.fromEntries(
@@ -136,12 +195,12 @@ function addDetails(meta: Y.Map<unknown>, seed: ReceiptSeed): void {
     cardTipEur: seed.cardTipEur,
     cashTipEur: seed.cashTipEur,
     bankUsd: seed.bankUsd,
-    currency: normalizeCurrency(seed.currency),
-    ...(isValidCurrency(seed.displayCurrency)
+    currency: seed.currency ?? DEFAULT_CURRENCY,
+    ...(seed.displayCurrency !== undefined
       ? {
-          displayCurrency: seed.displayCurrency.toUpperCase(),
-          rate: Number(seed.rate) > 0 ? Number(seed.rate) : 0,
-          rateDate: typeof seed.rateDate === 'string' ? seed.rateDate : '',
+          displayCurrency: seed.displayCurrency,
+          rate: seed.rate ?? 0,
+          rateDate: seed.rateDate ?? '',
         }
       : {}),
   })) {
@@ -150,17 +209,17 @@ function addDetails(meta: Y.Map<unknown>, seed: ReceiptSeed): void {
 }
 
 /**
- * Stores each of the seed's items in the room's `items` map, under its id, or `item-<index>` when
- * its id is empty. An item the room already has keeps its fields and gets only those it lacks,
+ * Stores each of the seed's items in the room's `items` map, under its id, which decoding filled
+ * in when it was empty. An item the room already has keeps its fields and gets only those it lacks,
  * unless `forceReset` says to replace it. An entry there that isn't a map is left as it is.
  */
 function addItems(
   items: Y.Map<Y.Map<unknown>>,
-  seedItems: ReceiptSeed['items'],
+  seedItems: StoredSeed['items'],
   forceReset: boolean,
 ): void {
   seedItems.forEach((item, index) => {
-    const id = item.id !== '' ? item.id : itemIdSchema.parse(`item-${index}`);
+    const { id } = item;
     let existing = items.get(id);
     if (items.has(id) && !forceReset) {
       if (!(existing instanceof Y.Map)) return;

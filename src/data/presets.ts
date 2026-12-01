@@ -1,6 +1,6 @@
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 
-// Each preset is parsed as a seed, which gives its items' ids their type and checks the rest. Its
+// Each preset is decoded as a seed, which gives its items' ids and amounts their types. Its
 // keys are known, so a test that reads one gets a seed, not a seed that may be missing.
 export const PRESETS = {
   plitvice: receiptSeedSchema.parse({

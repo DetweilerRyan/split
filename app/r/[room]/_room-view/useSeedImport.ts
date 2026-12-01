@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { localeCurrency } from '@/domain/money/currency';
-import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
+import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { createRoomId } from '@/domain/room/roomId';
 import { roomPath } from '@/domain/room/roomPath';
-import { pendingSeedKey } from '@/sync/seedCodec';
+import { pendingSeedKey, seedJson } from '@/sync/seedCodec';
 import type { ReceiptStore } from '@/sync/receiptStore';
 
 /**
@@ -42,7 +42,7 @@ export function useSeedImport(
   // The new room's seed waits in storage until the room loads, as an ingest link's does. Reading
   // `window.sessionStorage` throws where the browser blocks storage, so it's read inside the `try`.
   function newBlankRoom() {
-    const blank: ReceiptSeed = {
+    const blank = receiptSeedSchema.decode({
       title: 'New Receipt',
       cardTipEur: 0,
       cashTipEur: 0,
@@ -50,10 +50,10 @@ export function useSeedImport(
       currency: localeCurrency(language ?? navigator.language),
       roster: [],
       items: [],
-    };
+    });
     const nextRoom = createRoomId();
     try {
-      (storage ?? window.sessionStorage).setItem(pendingSeedKey(nextRoom), JSON.stringify(blank));
+      (storage ?? window.sessionStorage).setItem(pendingSeedKey(nextRoom), seedJson(blank));
     } catch {}
     navigate(roomPath(nextRoom));
   }

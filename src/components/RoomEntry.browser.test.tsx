@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { isUuidRoomId, type RoomId } from '../domain/room/roomId';
 import { decodeRoomSegment } from '../domain/room/roomPath';
-import { buildIngestUrl, encodeSeed, pendingSeedKey } from '../sync/seedCodec';
+import { buildIngestUrl, encodeSeed, pendingSeedKey, seedJson } from '../sync/seedCodec';
 import RoomEntry from './RoomEntry';
 
 // Next's router is mounted only inside a Next app, so the test stands in for it. RoomEntry calls
@@ -23,7 +23,7 @@ const seed = receiptSeedSchema.parse({
 
 /** The hash of the ingest link an assistant builds for `seed`. */
 const ingestHash = new URL(buildIngestUrl('https://split.example', seed)).hash;
-const ingestQuery = `?ingest=${encodeURIComponent(JSON.stringify(seed))}`;
+const ingestQuery = `?ingest=${encodeURIComponent(seedJson(seed))}`;
 
 /** Opens `link`, a query and hash, on the test's page, and puts the page back after the test. */
 function visit(link: string) {
@@ -67,6 +67,25 @@ describe('RoomEntry at the root', () => {
     await render(<RoomEntry />);
     expect(router.replace).toHaveBeenCalledExactlyOnceWith('/r/split-k3x9');
     expect(storedSeed(roomNavigatedTo())).toEqual(seed);
+  });
+
+  it('keeps the receipt of an old room link in its stored form, decoded first (#183)', async () => {
+    const written = { ...receiptSeedSchema.encode(seed), currency: 'eur', website: ' konoba.hr ' };
+    visit(`#room=split-k3x9&seed=${encodeURIComponent(JSON.stringify(written))}`);
+    await render(<RoomEntry />);
+    expect(storedSeed(roomNavigatedTo())).toStrictEqual({
+      ...written,
+      currency: 'EUR',
+      website: 'konoba.hr',
+    });
+  });
+
+  it('opens the room an old room link names, with no receipt when it does not decode', async () => {
+    const email = { ...receiptSeedSchema.encode(seed), website: 'info@konoba.hr' };
+    visit(`#room=split-k3x9&seed=${encodeURIComponent(JSON.stringify(email))}`);
+    await render(<RoomEntry />);
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/r/split-k3x9');
+    expect(window.sessionStorage.length).toBe(0);
   });
 
   it('opens the room an old room link names, with no receipt when it carries none', async () => {
@@ -124,6 +143,20 @@ describe('RoomEntry on the ingest page', () => {
     const screen = await render(<RoomEntry mode="ingest" />);
     await expect
       .element(screen.getByText('This page needs an ingest link containing receipt data.'))
+      .toBeVisible();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('names the field of a receipt that does not decode, and stays put (#183)', async () => {
+    const email = { ...receiptSeedSchema.encode(seed), website: 'info@konoba.hr' };
+    visit(`#ingest=${encodeURIComponent(JSON.stringify(email))}`);
+    const screen = await render(<RoomEntry mode="ingest" />);
+    await expect
+      .element(
+        screen.getByText(
+          'Receipt data failed validation: Invalid seed: website must be a website, such as daenzoal29.com or https://daenzoal29.com/menu.',
+        ),
+      )
       .toBeVisible();
     expect(router.replace).not.toHaveBeenCalled();
   });

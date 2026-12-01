@@ -1,29 +1,106 @@
+import LZString from 'lz-string';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import type { z } from 'zod';
 import {
   buildIngestUrl,
-  decodeSeed,
   encodeSeed,
   hydrateFromSeed,
   parseIngestUrl,
   parseRoomHash,
   pendingSeedKey,
+  readSeed,
+  seedJson,
 } from './seedCodec';
 import { rateDateText } from '../domain/money/rateDate';
-import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
+import { type ReceiptSeed, receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { createRoomId, roomIdSchema } from '../domain/room/roomId';
 import { encodeRoomId, roomPath } from '../domain/room/roomPath';
 import { savedIdentityKey, type SavedIdentityKey } from './savedIdentity';
 import { getRoomProvider, indexedDbName } from './yjsProvider';
 import { ReceiptStore } from './receiptStore';
 
+/** A seed as an agent writes it. */
+type WrittenSeed = z.input<typeof receiptSeedSchema>;
+
+/** `value` as JSON, compressed as a seed is, though it may hold no seed. */
+function compressed(value: unknown): string {
+  return LZString.compressToEncodedURIComponent(JSON.stringify(value));
+}
+
+/** `written` decoded, as a link or the MCP tool hands it on. */
+function decoded(written: WrittenSeed): ReceiptSeed {
+  return receiptSeedSchema.parse(written);
+}
+
+const taco = { id: 'item-0', name: 'Taco (1/2)', en: 'Taco', eur: 5 };
+
+const written = {
+  title: 'Taverna',
+  cardTipEur: 0,
+  cashTipEur: 0,
+  bankUsd: 0,
+  roster: [],
+  items: [taco],
+} satisfies WrittenSeed;
+
+const seed = decoded(written);
+
+/** A seed with a value with rules in each field, each written as its codec doesn't store it. */
+const detailed = {
+  ...written,
+  phone: ' +39 06 1234 ',
+  website: '  daenzoal29.com ',
+  purchasedAt: '2026-11-24 19:30:15',
+  currency: 'eur',
+  displayCurrency: 'usd',
+  rate: 1.08,
+  rateDate: ' 2026-11-30 ',
+  items: [{ id: '', name: 'Pane', en: 'Bread', eur: 2 }],
+} satisfies WrittenSeed;
+
+/** `detailed` as it's stored, each value as its codec writes it. */
+const detailedStored = {
+  ...detailed,
+  phone: '+39 06 1234',
+  website: 'daenzoal29.com',
+  purchasedAt: '2026-11-24T19:30',
+  currency: 'EUR',
+  displayCurrency: 'USD',
+  rateDate: '2026-11-30',
+  items: [{ id: 'item-0', name: 'Pane', en: 'Bread', eur: 2 }],
+};
+
 describe('room hashes and ingest links', () => {
-  it('reads the encoded room id and the seed from a hash', () => {
+  it('reads the encoded room id and the decoded seed from a hash', () => {
     const roomId = createRoomId();
+
+    const parsed = parseRoomHash(`#room=${encodeRoomId(roomId)}&seed=${encodeSeed(seed)}`);
+    expect(parsed).toEqual({ roomId, seed });
+    expect(parsed.seed?.items[0]?.eur).toBe(5);
+  });
+
+  it('decodes the seed in a hash through each value’s codec', () => {
+    const roomId = createRoomId();
+    const hashSeed = encodeURIComponent(JSON.stringify(detailed));
+
+    const parsed = parseRoomHash(`#room=${encodeRoomId(roomId)}&seed=${hashSeed}`);
+    expect(parsed.seed !== null && receiptSeedSchema.encode(parsed.seed)).toStrictEqual(
+      detailedStored,
+    );
+  });
+
+  it('reads no seed from a hash whose seed is not one, or does not decode', () => {
+    const roomId = createRoomId();
+    const email = encodeURIComponent(JSON.stringify({ ...written, website: 'info@taverna.gr' }));
 
     expect(parseRoomHash(`#room=${encodeRoomId(roomId)}&seed=seed-value`)).toEqual({
       roomId,
-      seed: 'seed-value',
+      seed: null,
+    });
+    expect(parseRoomHash(`#room=${encodeRoomId(roomId)}&seed=${email}`)).toEqual({
+      roomId,
+      seed: null,
     });
   });
 
@@ -47,7 +124,7 @@ describe('room hashes and ingest links', () => {
   });
 
   it('parses valid uncompressed ingest links from the hash and query string', () => {
-    const seed = {
+    const given = {
       title: 'Café Ünï – 日本',
       cardTipEur: 0,
       cashTipEur: 1.5,
@@ -55,7 +132,7 @@ describe('room hashes and ingest links', () => {
       roster: [],
       items: [{ id: 'item-0', name: 'Crème brûlée', en: 'Crème brûlée', eur: 6 }],
     };
-    const encodedSeed = encodeURIComponent(JSON.stringify(seed));
+    const encodedSeed = encodeURIComponent(JSON.stringify(given));
 
     for (const href of [
       `https://split.detweiler.me/#ingest=${encodedSeed}`,
@@ -64,7 +141,7 @@ describe('room hashes and ingest links', () => {
       const parsed = parseIngestUrl(href);
       expect(parsed).not.toBeNull();
       if (parsed === null || 'error' in parsed) continue;
-      expect(parsed.seed).toEqual(seed);
+      expect(parsed.seed).toEqual(given);
       expect(parsed.roomId).toMatch(/^urn:split:room:[0-9a-f-]{36}$/i);
       expect(parsed.encodedRoom).not.toContain('=');
       expect(parsed.redirectUrl).toBe(`https://split.detweiler.me/r/${parsed.encodedRoom}`);
@@ -83,15 +160,22 @@ describe('room hashes and ingest links', () => {
         'Receipt data failed validation: Invalid seed: cardTipEur must be a finite number; cashTipEur must be a finite number; bankUsd must be a finite number; roster must be an array of strings; items must be an array.',
     });
   });
-});
 
-const seed = receiptSeedSchema.parse({
-  title: 'Taverna',
-  cardTipEur: 0,
-  cashTipEur: 0,
-  bankUsd: 0,
-  roster: [],
-  items: [{ id: 'item-0', name: 'Taco (1/2)', en: 'Taco', eur: 5 }],
+  it('refuses an ingest link whose website, phone, time or rate date does not decode (#183)', () => {
+    const bad = encodeURIComponent(
+      JSON.stringify({
+        ...written,
+        website: 'info@taverna.gr',
+        phone: 'n/a',
+        purchasedAt: '24/11/2026',
+        rateDate: 'yesterday',
+      }),
+    );
+    expect(parseIngestUrl(`https://example.test/#ingest=${bad}`)).toEqual({
+      error:
+        'Receipt data failed validation: Invalid seed: phone must be a phone number, with at least one digit; website must be a website, such as daenzoal29.com or https://daenzoal29.com/menu; purchasedAt must be a date written YYYY-MM-DD, or a date and time written YYYY-MM-DDTHH:MM; rateDate must be an ISO 8601 date, such as 2026-11-30.',
+    });
+  });
 });
 
 describe('ingest links', () => {
@@ -101,58 +185,122 @@ describe('ingest links', () => {
     const parsed = parseIngestUrl(url);
     expect(parsed !== null && 'seed' in parsed && parsed.seed).toEqual(seed);
   });
+
+  it('carries the seed in its stored form', () => {
+    const url = new URL(buildIngestUrl('https://split.detweiler.me', decoded(detailed)));
+    const carried: unknown = JSON.parse(new URLSearchParams(url.hash.slice(1)).get('ingest') ?? '');
+    expect(carried).toStrictEqual(detailedStored);
+  });
 });
 
-describe('decoding a seed', () => {
-  it('decodes a seed as JSON or compressed', () => {
-    expect(decodeSeed(JSON.stringify(seed))).toEqual(seed);
-    expect(decodeSeed(encodeSeed(seed))).toEqual(seed);
+describe('writing a seed out', () => {
+  it('writes the seed as JSON in its stored form', () => {
+    expect(JSON.parse(seedJson(decoded(detailed)))).toStrictEqual(detailedStored);
+  });
+});
+
+describe('reading a seed', () => {
+  it('reads a seed written as JSON or compressed', () => {
+    expect(readSeed(seedJson(seed))).toEqual({ kind: 'seed', seed });
+    expect(readSeed(encodeSeed(seed))).toEqual({ kind: 'seed', seed });
+    expect(readSeed(`  ${encodeSeed(seed)}\n`)).toEqual({ kind: 'seed', seed });
+  });
+
+  it('decodes each value with rules, and fills in an empty item id', () => {
+    const reading = readSeed(JSON.stringify(detailed));
+    expect(reading.kind === 'seed' && receiptSeedSchema.encode(reading.seed)).toStrictEqual(
+      detailedStored,
+    );
   });
 
   it.each([
-    ['nothing', null],
+    ['nothing', ''],
     ['text that holds no seed', 'not a seed'],
-    ['a seed with only a title and items', JSON.stringify({ title: 'No roster', items: [] })],
-    ['a seed whose item has no price', JSON.stringify({ ...seed, items: [{ id: 'item-0' }] })],
-    ['a compressed seed with no roster', encodeSeed({ ...seed, roster: undefined } as never)],
-    [
-      'a seed whose item id is longer than 64 characters',
-      JSON.stringify({ ...seed, items: [{ ...seed.items[0], id: 'x'.repeat(65) }] }),
-    ],
-  ])('refuses %s', (_, value) => {
-    expect(decodeSeed(value)).toBeNull();
+    ['JSON cut short', '{"title":'],
+  ])('says %s is neither JSON nor a compressed seed', (_, value) => {
+    expect(readSeed(value)).toEqual({
+      kind: 'unreadable',
+      error: 'The text is neither seed JSON nor a compressed seed.',
+    });
   });
 
-  it('accepts an item id of up to 64 characters, and an empty one', () => {
-    const long = { ...seed, items: [{ ...seed.items[0], id: 'x'.repeat(64) }] };
-    const empty = { ...seed, items: [{ ...seed.items[0], id: '' }] };
-    expect(decodeSeed(JSON.stringify(long))).toEqual(long);
-    expect(decodeSeed(JSON.stringify(empty))).toEqual(empty);
+  it.each([
+    ['null', 'null'],
+    ['an array', JSON.stringify([written])],
+    ['a number', '42'],
+  ])('says %s is not a JSON object', (_, value) => {
+    expect(readSeed(value)).toEqual({ kind: 'invalid', error: 'Seed must be a JSON object.' });
+  });
+
+  it.each([
+    [
+      'a seed with only a title and items',
+      JSON.stringify({ title: 'No roster', items: [] }),
+      'cardTipEur must be a finite number; cashTipEur must be a finite number; bankUsd must be a finite number; roster must be an array of strings',
+    ],
+    [
+      'a seed whose item has no price',
+      JSON.stringify({ ...written, items: [{ id: 'item-0' }] }),
+      'items[0].name must be a string; items[0].en must be a string; items[0].eur must be a finite number',
+    ],
+    [
+      'a compressed seed with no roster',
+      compressed({ ...written, roster: undefined }),
+      'roster must be an array of strings',
+    ],
+    [
+      'a seed whose item id is longer than 64 characters',
+      JSON.stringify({ ...written, items: [{ ...taco, id: 'x'.repeat(65) }] }),
+      'items[0].id must be at most 64 characters',
+    ],
+    [
+      'a seed whose website is an email',
+      JSON.stringify({ ...written, website: 'info@taverna.gr' }),
+      'website must be a website, such as daenzoal29.com or https://daenzoal29.com/menu',
+    ],
+    [
+      'a seed whose rate date is not ISO 8601',
+      compressed({ ...written, rateDate: '30/11/2026' }),
+      'rateDate must be an ISO 8601 date, such as 2026-11-30',
+    ],
+  ])('refuses %s, naming each field to correct', (_, value, issues) => {
+    expect(readSeed(value)).toEqual({ kind: 'invalid', error: `Invalid seed: ${issues}.` });
+  });
+
+  it('accepts an item id of up to 64 characters', () => {
+    const long = decoded({ ...written, items: [{ ...taco, id: 'x'.repeat(64) }] });
+    expect(readSeed(seedJson(long))).toEqual({ kind: 'seed', seed: long });
+  });
+
+  it('accepts a blank website, phone, time or rate date, read as not printed', () => {
+    const blank = { ...written, website: '', phone: '  ', purchasedAt: '\t', rateDate: ' ' };
+    const reading = readSeed(JSON.stringify(blank));
+    expect(reading.kind === 'seed' && receiptSeedSchema.encode(reading.seed)).toStrictEqual({
+      ...written,
+      website: '',
+      phone: '',
+      purchasedAt: '',
+      rateDate: '',
+    });
   });
 });
 
 describe('receipt currency in seeds', () => {
-  it('defaults to USD for legacy seeds and keeps an explicit currency', async () => {
-    const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./receiptStore');
-    const Y = await import('yjs');
+  it('stores USD for a seed with no currency, and the code of an explicit one', () => {
     const base = { title: 't', cardTipEur: 0, cashTipEur: 0, bankUsd: 0, roster: [], items: [] };
 
     const legacy = new Y.Doc();
-    hydrateFromSeed(legacy, base);
-    expect(new ReceiptStore(legacy).getSnapshot().currency).toBe('USD');
+    hydrateFromSeed(legacy, decoded(base));
+    expect(legacy.getMap('meta').get('currency')).toBe('USD');
 
     const jpy = new Y.Doc();
-    hydrateFromSeed(jpy, { ...base, currency: 'jpy' });
-    expect(new ReceiptStore(jpy).getSnapshot().currency).toBe('JPY');
+    hydrateFromSeed(jpy, decoded({ ...base, currency: 'jpy' }));
+    expect(jpy.getMap('meta').get('currency')).toBe('JPY');
   });
 });
 
 describe('seed hydration into a room that already has data', () => {
-  it('fills in the fields an item already in the room is missing, and keeps the rest', async () => {
-    const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./receiptStore');
-    const Y = await import('yjs');
+  it('fills in the fields an item already in the room is missing, and keeps the rest', () => {
     const doc = new Y.Doc();
     const stored = new Y.Map<unknown>();
     stored.set('name', 'Edited taco');
@@ -171,13 +319,13 @@ describe('seed hydration into a room that already has data', () => {
     ]);
   });
 
-  it('keeps a display currency and its rate from the seed', async () => {
-    const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./receiptStore');
-    const Y = await import('yjs');
+  it('keeps a display currency and its rate from the seed', () => {
     const doc = new Y.Doc();
 
-    hydrateFromSeed(doc, { ...seed, displayCurrency: 'usd', rate: 1.08, rateDate: '2026-11-01' });
+    hydrateFromSeed(
+      doc,
+      decoded({ ...written, displayCurrency: 'usd', rate: 1.08, rateDate: '2026-11-01' }),
+    );
     const snapshot = new ReceiptStore(doc).getSnapshot();
     expect([snapshot.displayCurrency, snapshot.rate, rateDateText(snapshot.rateDate)]).toEqual([
       'USD',
@@ -190,7 +338,7 @@ describe('seed hydration into a room that already has data', () => {
     const doc = new Y.Doc();
     doc.getMap('meta').set('title', 'Edited title');
 
-    hydrateFromSeed(doc, { ...seed, currency: 'EUR' });
+    hydrateFromSeed(doc, decoded({ ...written, currency: 'EUR' }));
     const snapshot = new ReceiptStore(doc).getSnapshot();
     expect([snapshot.title, snapshot.currency]).toEqual(['Edited title', 'EUR']);
   });
@@ -213,7 +361,7 @@ describe('seed hydration into a room that already has data', () => {
       { id: 'item-1', name: '', en: 'Bread', eur: 2 },
     ];
 
-    hydrateFromSeed(doc, receiptSeedSchema.parse({ ...seed, items }));
+    hydrateFromSeed(doc, decoded({ ...written, items }));
     expect(new ReceiptStore(doc).getSnapshot().items).toEqual([
       {
         id: 'item-0',
@@ -236,10 +384,32 @@ describe('seed hydration into a room that already has data', () => {
 });
 
 describe("the room's details in seeds", () => {
+  it('stores each value in the form its codec writes, as the room reads it (#183)', () => {
+    const doc = new Y.Doc();
+
+    hydrateFromSeed(doc, decoded(detailed));
+    expect(doc.getMap('meta').toJSON()).toStrictEqual({
+      title: 'Taverna',
+      phone: '+39 06 1234',
+      website: 'daenzoal29.com',
+      purchasedAt: '2026-11-24T19:30',
+      cardTipEur: 0,
+      cashTipEur: 0,
+      bankUsd: 0,
+      currency: 'EUR',
+      displayCurrency: 'USD',
+      rate: 1.08,
+      rateDate: '2026-11-30',
+    });
+    expect(doc.getMap('items').toJSON()).toStrictEqual({
+      'item-0': { id: 'item-0', order: 0, name: 'Pane', en: 'Bread', eur: 2 },
+    });
+  });
+
   it('trims each detail, and leaves out one that is blank', () => {
     const doc = new Y.Doc();
 
-    hydrateFromSeed(doc, { ...seed, address: '  1 Main St  ', phone: '   ' });
+    hydrateFromSeed(doc, decoded({ ...written, address: '  1 Main St  ', phone: '   ' }));
     expect(doc.getMap('meta').get('address')).toBe('1 Main St');
     expect(doc.getMap('meta').has('phone')).toBe(false);
     expect(doc.getMap('meta').has('website')).toBe(false);
@@ -248,7 +418,7 @@ describe("the room's details in seeds", () => {
   it('stores a display currency with no rate as rate 0 and no date', () => {
     const doc = new Y.Doc();
 
-    hydrateFromSeed(doc, { ...seed, displayCurrency: 'eur' });
+    hydrateFromSeed(doc, decoded({ ...written, displayCurrency: 'eur' }));
     const meta = doc.getMap('meta');
     expect([meta.get('displayCurrency'), meta.get('rate'), meta.get('rateDate')]).toEqual([
       'EUR',
@@ -260,7 +430,7 @@ describe("the room's details in seeds", () => {
   it('stores no display currency, rate or date when the seed has no display currency', () => {
     const doc = new Y.Doc();
 
-    hydrateFromSeed(doc, { ...seed, rate: 1.08, rateDate: '2026-11-01' });
+    hydrateFromSeed(doc, decoded({ ...written, rate: 1.08, rateDate: '2026-11-01' }));
     const meta = doc.getMap('meta');
     expect(['displayCurrency', 'rate', 'rateDate'].filter((key) => meta.has(key))).toEqual([]);
   });
@@ -271,18 +441,20 @@ describe('seed hydration with forceReset', () => {
     const doc = new Y.Doc();
     hydrateFromSeed(
       doc,
-      receiptSeedSchema.parse({
-        ...seed,
+      decoded({
+        ...written,
         address: '1 Main St',
         roster: ['Sam'],
-        items: [...seed.items, { id: 'item-9', name: 'Flan', en: 'Flan', eur: 3 }],
+        items: [...written.items, { id: 'item-9', name: 'Flan', en: 'Flan', eur: 3 }],
       }),
     );
     doc.getMap('meta').set('title', 'Edited title');
     doc.getMap<Y.Map<unknown>>('items').get('item-0')?.set('name', 'Edited taco');
     doc.getMap('claims').set('item-0::p-sam', true);
 
-    hydrateFromSeed(doc, { ...seed, title: 'Cantina', roster: ['Amy'] }, { forceReset: true });
+    hydrateFromSeed(doc, decoded({ ...written, title: 'Cantina', roster: ['Amy'] }), {
+      forceReset: true,
+    });
     const snapshot = new ReceiptStore(doc).getSnapshot();
     expect(snapshot.title).toBe('Cantina');
     expect(doc.getMap('meta').has('address')).toBe(false);
@@ -302,17 +474,14 @@ describe('seed hydration with forceReset', () => {
 });
 
 describe('item ids in seeds', () => {
-  it('reads an empty item id as item- and its place in the seed', async () => {
-    const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./receiptStore');
-    const Y = await import('yjs');
+  it('stores an item whose id was empty under the id decoding gave it', () => {
     const doc = new Y.Doc();
     const items = [
       { id: 'soup', name: 'Soup', en: 'Soup', eur: 4 },
       { id: '', name: 'Bread', en: 'Bread', eur: 2 },
     ];
 
-    hydrateFromSeed(doc, receiptSeedSchema.parse({ ...seed, items }));
+    hydrateFromSeed(doc, decoded({ ...written, items }));
     expect(new ReceiptStore(doc).getSnapshot().items.map(({ id }) => id)).toEqual([
       'soup',
       'item-1',
@@ -323,22 +492,16 @@ describe('item ids in seeds', () => {
 describe('the roster in seeds', () => {
   const base = { title: 't', cardTipEur: 0, cashTipEur: 0, bankUsd: 0, items: [] };
 
-  it('adds nobody for a roster name with no letter or digit', async () => {
-    const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./receiptStore');
-    const Y = await import('yjs');
+  it('adds nobody for a roster name with no letter or digit', () => {
     const doc = new Y.Doc();
-    hydrateFromSeed(doc, { ...base, roster: ['李', '!!!', 'Мария'] });
+    hydrateFromSeed(doc, decoded({ ...base, roster: ['李', '!!!', 'Мария'] }));
     expect(new ReceiptStore(doc).getSnapshot().participants.map(({ id }) => id)).toEqual([
       'p-李',
       'p-мария',
     ]);
   });
 
-  it('keeps a participant stored under an older id, rather than adding them again', async () => {
-    const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./receiptStore');
-    const Y = await import('yjs');
+  it('keeps a participant stored under an older id, rather than adding them again', () => {
     const doc = new Y.Doc();
     const jose = new Y.Map<unknown>();
     jose.set('id', 'p-jos');
@@ -346,17 +509,14 @@ describe('the roster in seeds', () => {
     jose.set('colorIdx', 0);
     doc.getMap('participants').set('p-jos', jose);
 
-    hydrateFromSeed(doc, { ...base, roster: ['José', 'Sam'] });
+    hydrateFromSeed(doc, decoded({ ...base, roster: ['José', 'Sam'] }));
     expect(new ReceiptStore(doc).getSnapshot().participants.map(({ id }) => id)).toEqual([
       'p-jos',
       'p-sam',
     ]);
   });
 
-  it('adds a roster name stored under p-, since the participant stored there is left out', async () => {
-    const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./receiptStore');
-    const Y = await import('yjs');
+  it('adds a roster name stored under p-, since the participant stored there is left out', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const doc = new Y.Doc();
     const maria = new Y.Map<unknown>();
@@ -365,7 +525,7 @@ describe('the roster in seeds', () => {
     maria.set('colorIdx', 0);
     doc.getMap('participants').set('p-', maria);
 
-    hydrateFromSeed(doc, { ...base, roster: ['Мария'] });
+    hydrateFromSeed(doc, decoded({ ...base, roster: ['Мария'] }));
     expect(new ReceiptStore(doc).getSnapshot().participants.map(({ id }) => id)).toEqual([
       'p-мария',
     ]);

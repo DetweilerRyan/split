@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { receiptSeedSchema, validateSeed } from './receiptSeed';
+import { formatSeedIssues, receiptSeedSchema } from './receiptSeed';
 
 const seed = {
   title: 'Taverna',
@@ -10,20 +10,21 @@ const seed = {
   items: [{ id: 'item-0', name: 'Taco (1/2)', en: 'Taco', eur: 5 }],
 } as const;
 
-describe('validateSeed', () => {
-  it('rejects a seed that is not a JSON object', () => {
-    expect(() => validateSeed(null)).toThrow('Seed must be a JSON object.');
-  });
+/** What the schema says is wrong with `value`, as `formatSeedIssues` writes it: none when it decodes. */
+function problems(value: unknown): readonly string[] {
+  const result = receiptSeedSchema.safeParse(value);
+  return result.success ? [] : formatSeedIssues(result.error.issues);
+}
 
-  it('rejects an array, which is an object to typeof but not a JSON object', () => {
-    expect(() => validateSeed([seed])).toThrow('Seed must be a JSON object.');
-  });
-
+describe('receiptSeedSchema', () => {
   it('reports indexed paths and duplicate ids', () => {
     const bad = { ...seed, items: [seed.items[0], { ...seed.items[0] }, { id: 'x', name: 1 }] };
-    expect(() => validateSeed(bad)).toThrow(
-      /items\[2\]\.name must be a string; items\[2\]\.en must be a string; items\[2\]\.eur must be a finite number; items\[1\]\.id "item-0" is duplicated/,
-    );
+    expect(problems(bad)).toEqual([
+      'items[2].name must be a string',
+      'items[2].en must be a string',
+      'items[2].eur must be a finite number',
+      'items[1].id "item-0" is duplicated: items[0] already uses it; give each item its own id, such as item-0, item-1, … in printed order',
+    ]);
   });
 
   it('refuses an empty id that reads as an earlier item’s id, and says how to fix it (#145)', () => {
@@ -31,9 +32,9 @@ describe('validateSeed', () => {
       { ...seed.items[0], id: 'item-1' },
       { ...seed.items[0], id: '' },
     ];
-    expect(() => validateSeed({ ...seed, items })).toThrow(
+    expect(problems({ ...seed, items })).toEqual([
       'items[1].id is empty, so it is read as "item-1", which items[0] already uses; give each item its own id, such as item-0, item-1, … in printed order',
-    );
+    ]);
   });
 
   it('refuses an id that an earlier empty id reads as (#145)', () => {
@@ -41,30 +42,146 @@ describe('validateSeed', () => {
       { ...seed.items[0], id: '' },
       { ...seed.items[0], id: 'item-0' },
     ];
-    expect(() => validateSeed({ ...seed, items })).toThrow(
-      'items[1].id "item-0" is duplicated: items[0], whose empty id is read as "item-0", already uses it',
-    );
+    expect(problems({ ...seed, items })).toEqual([
+      'items[1].id "item-0" is duplicated: items[0], whose empty id is read as "item-0", already uses it; give each item its own id, such as item-0, item-1, … in printed order',
+    ]);
   });
 
-  it('accepts empty ids that read as different ids', () => {
+  it('reads an empty item id as item- and its place in the seed', () => {
     const items = [
       { ...seed.items[0], id: '' },
       { ...seed.items[0], id: '' },
       { ...seed.items[0], id: 'item-5' },
     ];
-    expect(validateSeed({ ...seed, items }).items).toHaveLength(3);
+    expect(receiptSeedSchema.parse({ ...seed, items }).items.map(({ id }) => id)).toEqual([
+      'item-0',
+      'item-1',
+      'item-5',
+    ]);
   });
 
   it('rejects oversized payloads and non-finite amounts', () => {
     const many = Array.from({ length: 201 }, (_, i) => ({ ...seed.items[0], id: `item-${i}` }));
-    expect(() => validateSeed({ ...seed, items: many })).toThrow(/items must have at most 200/);
-    expect(() => validateSeed({ ...seed, bankUsd: Infinity })).toThrow(
-      /bankUsd must be a finite number/,
-    );
+    expect(problems({ ...seed, items: many })).toEqual(['items must have at most 200 entries']);
+    expect(problems({ ...seed, bankUsd: Infinity })).toEqual(['bankUsd must be a finite number']);
+  });
+
+  it('refuses an amount written as text, which the room would read', () => {
+    expect(problems({ ...seed, cardTipEur: '5' })).toEqual(['cardTipEur must be a finite number']);
+  });
+
+  it.each([
+    [
+      'website',
+      'info@daenzoal29.com',
+      'must be a website, such as daenzoal29.com or https://daenzoal29.com/menu',
+    ],
+    ['phone', 'n/a', 'must be a phone number, with at least one digit'],
+    [
+      'purchasedAt',
+      '24/11/2026',
+      'must be a date written YYYY-MM-DD, or a date and time written YYYY-MM-DDTHH:MM',
+    ],
+    [
+      'purchasedAt',
+      '2026-13-45',
+      'must be a date written YYYY-MM-DD, or a date and time written YYYY-MM-DDTHH:MM',
+    ],
+    ['rateDate', '30/11/2026', 'must be an ISO 8601 date, such as 2026-11-30'],
+    ['rateDate', '2026-02-30', 'must be an ISO 8601 date, such as 2026-11-30'],
+  ])('refuses a %s of %j, naming the field and the form it takes', (field, value, form) => {
+    expect(problems({ ...seed, [field]: value })).toEqual([`${field} ${form}`]);
+  });
+
+  it.each(['website', 'phone', 'purchasedAt', 'rateDate'])(
+    'reads a blank %s as not printed, and writes it as empty text',
+    (field) => {
+      for (const blank of ['', '   ', '\t\n']) {
+        const decoded = receiptSeedSchema.parse({ ...seed, [field]: blank });
+        expect(decoded).toMatchObject({ [field]: '' });
+        expect(receiptSeedSchema.encode(decoded)).toMatchObject({ [field]: '' });
+      }
+    },
+  );
+
+  it('rejects an unknown currency and reads a known one in upper case', () => {
+    expect(problems({ ...seed, currency: 'XXXX' })).toEqual([
+      'currency must be an ISO 4217 currency code',
+    ]);
+    expect(problems({ ...seed, displayCurrency: 'EURO' })).toEqual([
+      'displayCurrency must be an ISO 4217 currency code',
+    ]);
+    expect(receiptSeedSchema.parse({ ...seed, currency: 'kwd' }).currency).toBe('KWD');
+  });
+
+  it('refuses a rate that is not above 0', () => {
+    expect(problems({ ...seed, rate: 0 })).toEqual(['rate must be a positive number']);
+  });
+
+  it('decodes each value with rules through its codec', () => {
+    const decoded = receiptSeedSchema.parse({
+      ...seed,
+      website: ' daenzoal29.com ',
+      phone: ' +39 06 1234 ',
+      purchasedAt: '2026-11-24 19:30',
+      rateDate: '2026-11-30',
+      rate: 1.08,
+    });
+    expect(
+      decoded.website !== undefined && decoded.website !== '' && decoded.website.url.href,
+    ).toBe('https://daenzoal29.com/');
+    expect(decoded.phone).toBe('+39 06 1234');
+    expect(
+      decoded.purchasedAt !== undefined &&
+        decoded.purchasedAt !== '' &&
+        decoded.purchasedAt.kind === 'dateTime' &&
+        decoded.purchasedAt.dateTime.equals(Temporal.PlainDateTime.from('2026-11-24T19:30')),
+    ).toBe(true);
+    expect(
+      decoded.rateDate instanceof Temporal.PlainDate &&
+        decoded.rateDate.equals(Temporal.PlainDate.from('2026-11-30')),
+    ).toBe(true);
+  });
+
+  it('encodes a decoded seed to its stored form, each value as its codec writes it', () => {
+    const written = {
+      title: 'Trattoria',
+      address: 'Via Roma 29',
+      phone: ' +39 06 1234 ',
+      website: '  daenzoal29.com ',
+      purchasedAt: '2026-11-24 19:30:15',
+      mealType: 'Dinner',
+      cardTipEur: -0,
+      cashTipEur: 2.5,
+      bankUsd: 30.12,
+      currency: 'eur',
+      displayCurrency: 'usd',
+      rate: 1.08,
+      rateDate: ' 2026-11-30 ',
+      roster: ['Ana'],
+      items: [
+        { id: '', name: 'Pane', en: 'Bread', eur: 2 },
+        { id: 'pasta', name: 'Cacio e pepe', en: 'Pasta', eur: 16.5 },
+      ],
+    };
+    expect(receiptSeedSchema.encode(receiptSeedSchema.parse(written))).toStrictEqual({
+      ...written,
+      phone: '+39 06 1234',
+      website: 'daenzoal29.com',
+      purchasedAt: '2026-11-24T19:30',
+      cardTipEur: 0,
+      currency: 'EUR',
+      displayCurrency: 'USD',
+      rateDate: '2026-11-30',
+      items: [
+        { id: 'item-0', name: 'Pane', en: 'Bread', eur: 2 },
+        { id: 'pasta', name: 'Cacio e pepe', en: 'Pasta', eur: 16.5 },
+      ],
+    });
   });
 
   it('gives a frozen seed whose type is readonly at each level', () => {
-    const parsed = validateSeed({ ...seed, roster: ['Ana'] });
+    const parsed = receiptSeedSchema.parse({ ...seed, roster: ['Ana'] });
     expect(() => {
       // @ts-expect-error The seed's fields are readonly.
       parsed.title = 'x';
@@ -92,8 +209,9 @@ describe('validateSeed', () => {
   });
 
   // The input the tool served before its schemas were readonly, recorded from that schema (#69).
-  // `.readonly()` must change nothing a client sees: no field, description or limit.
-  it('serves the MCP tool the same input schema as before it was readonly', () => {
+  // `.readonly()` must change nothing a client sees: no field, description or limit. Decoding
+  // through the room's codecs (#183) changed only the website's description: an email is refused.
+  it('serves the MCP tool the input schema it served before it was readonly', () => {
     expect(receiptSeedSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' }))
       .toMatchInlineSnapshot(`
       {
@@ -199,7 +317,7 @@ describe('validateSeed', () => {
             "type": "string",
           },
           "website": {
-            "description": "Restaurant website or email as printed. Omit when not printed.",
+            "description": "Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when not printed, or when only an email is printed.",
             "maxLength": 200,
             "type": "string",
           },
@@ -215,11 +333,5 @@ describe('validateSeed', () => {
         "type": "object",
       }
     `);
-  });
-
-  it('rejects an unknown currency and keeps a known one', () => {
-    const base = { title: 't', cardTipEur: 0, cashTipEur: 0, bankUsd: 0, roster: [], items: [] };
-    expect(() => validateSeed({ ...base, currency: 'XXXX' })).toThrow(/currency/);
-    expect(validateSeed({ ...base, currency: 'KWD' }).currency).toBe('KWD');
   });
 });

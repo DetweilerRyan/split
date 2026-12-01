@@ -2,7 +2,7 @@ import { useState, type SubmitEvent } from 'react';
 import { X } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
 import { PRESETS } from '@/data/presets';
-import { decodeSeed } from '@/sync/seedCodec';
+import { readSeed } from '@/sync/seedCodec';
 import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 
 type SeedModalProps = {
@@ -11,6 +11,8 @@ type SeedModalProps = {
   readonly onPreset: (seed: ReceiptSeed) => void;
   readonly onBlankRoom: () => void;
 };
+
+const CANNOT_PARSE = 'Could not parse seed JSON, compressed seed, or room link.';
 
 export function SeedModal({ onClose, onImport, onPreset, onBlankRoom }: SeedModalProps) {
   const [text, setText] = useState('');
@@ -22,16 +24,22 @@ export function SeedModal({ onClose, onImport, onPreset, onBlankRoom }: SeedModa
   }
 
   function onImportText() {
-    try {
-      const input = text.trim();
-      const urlParams = new URLSearchParams(
-        input.includes('#') ? input.slice(input.indexOf('#') + 1) : input,
+    const input = text.trim();
+    const urlParams = new URLSearchParams(
+      input.includes('#') ? input.slice(input.indexOf('#') + 1) : input,
+    );
+    const reading = readSeed(urlParams.get('seed') ?? input);
+    // A seed the schema refuses says which fields to correct.
+    if (reading.kind !== 'seed') {
+      window.alert(
+        reading.kind === 'invalid' ? `Could not import the seed. ${reading.error}` : CANNOT_PARSE,
       );
-      const seed = decodeSeed(urlParams.get('seed') ?? input);
-      if (seed === null) throw new Error('Invalid seed');
-      onImport(seed, forceReset);
+      return;
+    }
+    try {
+      onImport(reading.seed, forceReset);
     } catch {
-      window.alert('Could not parse seed JSON, compressed seed, or room link.');
+      window.alert(CANNOT_PARSE);
     }
   }
 
