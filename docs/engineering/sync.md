@@ -8,7 +8,7 @@ Any peer in a room can write any value into its Yjs document, so the document is
 
 - **Read each Yjs map through a zod schema whose fields never fail,** with `schema.parse(map.toJSON())`. Each schema is `.readonly()`, as [types and schemas](types-and-schemas.md#readonly-by-default) asks.
 - **Read a field that has a codec through that codec,** as [types and schemas' values with rules](types-and-schemas.md#values-with-rules) says.
-- **Read a field with no codec through its fallback,** with `createStoredTextSchema(fallback)` for text and `numberOrZeroSchema` for a number.
+- **Read a field with no codec through its fallback,** with `storedTextSchema(fallback)` for text and `numberOrZeroSchema` for a number.
 - **Give a key whose schema is `z.unknown()` `.optional()`,** before any `.transform()`. zod 4 otherwise makes the key required, and a map without it fails the whole parse.
 - **Parse an id on its own,** apart from the map's schema. Its fallback is the map's key, and a malformed one is left out with a warning, as #124 decided.
 - **Never write a repaired value back** into the document. A repair written back races the other peers under last-writer-wins, and can erase what they wrote. Repair it in the snapshot only.

@@ -1,12 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { createStoredTextSchema } from './storedText';
+import { storedTextSchema } from './storedText';
 
-describe('createStoredTextSchema', () => {
+describe('storedTextSchema', () => {
   it('reads every non-empty string as it is', () => {
     fc.assert(
       fc.property(fc.string({ minLength: 1 }), fc.string(), (value, fallback) => {
-        expect(createStoredTextSchema(fallback).parse(value)).toBe(value);
+        expect(storedTextSchema(fallback).parse(value)).toBe(value);
       }),
     );
   });
@@ -28,7 +28,7 @@ describe('createStoredTextSchema', () => {
     );
     fc.assert(
       fc.property(notText, fc.string(), (value, fallback) => {
-        expect(createStoredTextSchema(fallback).parse(value)).toBe(fallback);
+        expect(storedTextSchema(fallback).parse(value)).toBe(fallback);
       }),
     );
   });

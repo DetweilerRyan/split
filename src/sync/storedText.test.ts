@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { createStoredTextSchema } from './storedText';
+import { storedTextSchema } from './storedText';
 
-describe('createStoredTextSchema', () => {
+describe('storedTextSchema', () => {
   it('reads a non-empty string as it is', () => {
-    expect(createStoredTextSchema('Receipt').parse('Lunch')).toBe('Lunch');
+    expect(storedTextSchema('Receipt').parse('Lunch')).toBe('Lunch');
   });
 
   it('reads an empty or missing value as the fallback', () => {
-    expect(createStoredTextSchema('Receipt').parse('')).toBe('Receipt');
-    expect(createStoredTextSchema('Receipt').parse(undefined)).toBe('Receipt');
+    expect(storedTextSchema('Receipt').parse('')).toBe('Receipt');
+    expect(storedTextSchema('Receipt').parse(undefined)).toBe('Receipt');
   });
 
   it('reads a value that is not a string as the fallback, not as its stringified form', () => {
-    expect(createStoredTextSchema('Receipt').parse(42)).toBe('Receipt');
-    expect(createStoredTextSchema('Receipt').parse({ title: 'Lunch' })).toBe('Receipt');
+    expect(storedTextSchema('Receipt').parse(42)).toBe('Receipt');
+    expect(storedTextSchema('Receipt').parse({ title: 'Lunch' })).toBe('Receipt');
   });
 });

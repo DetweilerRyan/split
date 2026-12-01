@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createParsedFieldSchema } from '@/utils/schemas/parsedFieldGeneric';
+import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 import {
   mapsLink,
   parseWebsiteLink,
@@ -88,7 +88,7 @@ describe('websiteSchema', () => {
   });
 
   it('keeps a website line that does not decode as it was written', () => {
-    expect(createParsedFieldSchema(websiteSchema).parse('info@daenzoal29.com')).toStrictEqual({
+    expect(parsedFieldGenericSchema(websiteSchema).parse('info@daenzoal29.com')).toStrictEqual({
       kind: 'invalid',
       raw: 'info@daenzoal29.com',
     });
@@ -118,7 +118,7 @@ describe('phoneSchema', () => {
   });
 
   it('keeps a phone line that does not decode as it was written', () => {
-    expect(createParsedFieldSchema(phoneSchema).parse('n/a')).toStrictEqual({
+    expect(parsedFieldGenericSchema(phoneSchema).parse('n/a')).toStrictEqual({
       kind: 'invalid',
       raw: 'n/a',
     });

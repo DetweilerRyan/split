@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createParsedFieldSchema } from '@/utils/schemas/parsedFieldGeneric';
+import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 import { type PurchasedAt, purchasedAtSchema } from './purchasedAt';
 
 /** Whether this `Temporal` has the calendar `id`. */
@@ -103,7 +103,7 @@ describe('purchasedAtSchema', () => {
   });
 
   it('keeps a purchase time that does not decode as it was written', () => {
-    expect(createParsedFieldSchema(purchasedAtSchema).parse('24/11/2026')).toStrictEqual({
+    expect(parsedFieldGenericSchema(purchasedAtSchema).parse('24/11/2026')).toStrictEqual({
       kind: 'invalid',
       raw: '24/11/2026',
     });
