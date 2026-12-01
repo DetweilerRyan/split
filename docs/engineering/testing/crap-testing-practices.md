@@ -11,7 +11,7 @@ oxCrap scores each function in the app and in oxCrap itself, and fails on one th
 **The coverage a CRAP score uses comes from unit tests only:** the `unit` and `browser` projects, property tests included. It never comes from `real` tests, which run real programs and files. Nor does it come from tests that run the whole program: `npm run test:e2e`, or a [feature contract](feature-testing-conventions.md#feature-contracts-for-deep-modules) that runs a deep module's program. Don't add any of their coverage to the report oxCrap reads. For oxCrap, the unit tests are those in [`vitest.tooling.config.ts`](../../../vitest.tooling.config.ts). oxCrap's real tests and feature contract count for none of it. The root [`.oxcraprc.json`](../../../.oxcraprc.json) sets what oxCrap scores in the app, and the limits. For oxCrap itself, [`scripts/oxcrap/.oxcraprc.json`](../../../scripts/oxcrap/.oxcraprc.json) does the same.
 
 - **The Stop hook** gives a Claude Code session its findings as advice. It does so when the session stops with changes to the app or tooling. Its [README](../../../scripts/stop-hook.md) says what it runs and when.
-- **CI** runs `npm test` and the tooling's unit tests, then `npm run oxcrap`, and fails on any finding.
+- **CI** runs `npm test`, then `npm run oxcrap:app`, and `npm run test:tooling`, then `npm run oxcrap:tooling`, and fails on any finding.
 - **`npm run oxcrap`** is one of the definition-of-done checks.
 
 All three run oxCrap on a fresh report, so they print the same findings.
