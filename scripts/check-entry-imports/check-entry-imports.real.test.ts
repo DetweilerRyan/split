@@ -41,7 +41,7 @@ function refusal(file: string, specifier: string) {
     `${file} imports '${specifier}' statically, so it loads before the Temporal polyfill. ` +
     'Load app code with import() in a loader in app/RoomApp.tsx, which installs the polyfill ' +
     'first. Route files, RoomApp and instrumentation-client.ts import only Next.js, React, ' +
-    'stylesheets and the modules scripts/check-entry-imports/check-entry-imports.ts allows.\n'
+    'stylesheets and the modules scripts/check-entry-imports/rules.ts allows.\n'
   );
 }
 
