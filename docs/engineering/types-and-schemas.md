@@ -72,7 +72,7 @@ A generic schema is a function that takes a schema and returns one built on it. 
 
 - **Name a generic schema `<name>GenericSchema`,** such as `parsedFieldGenericSchema`. A call then reads as making a schema from another, not as a schema.
 - **Name any other function that returns a schema with a noun, as zod names its own,** such as `storedTextSchema(fallback)` beside `z.string()`.
-- **Constrain a generic schema's parameter with `T extends z.ZodType`,** and let TypeScript infer what it returns. The schema it makes then keeps the input's types.
+- **Constrain a generic schema's parameter with `T extends z.ZodType`, and leave the function's own return type unwritten,** so the schema it makes keeps the input's types. A type written inside it, such as a transform's result, is a separate choice.
 - **Put a generic schema in `src/utils/schemas/<name>Generic.ts`,** such as `parsedFieldGeneric.ts`, with its tests beside it.
 
 ## Readonly by default
