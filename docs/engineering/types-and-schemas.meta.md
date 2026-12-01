@@ -54,7 +54,7 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - **Why:** the error names the field and the form it expects, so an agent calling the MCP tool can correct the seed.
   - **Not chosen:** keeping the text, which the room would show marked, as decision 1 does for a stored value; and dropping the field.
   - **Unchanged:** a blank value still means not printed. Amounts must be numbers, and currencies ISO 4217 codes, as before.
-  - **The website's description changed,** since an email had been allowed: it now asks for a website and says to leave out an email.
+  - **The website's description no longer offers an email,** since the schema now refuses one.
 - **`{ kind: 'empty' }` beside `valid` and `invalid`:** #183's first pull request proposed it, and the owner confirmed it on #202 ([decision](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7315562760)): "go with option A". A blank field is neither valid nor invalid; it read as `''` before #183's second pull request, and the UI showed nothing. Folding it into `invalid` with `raw: ''` would hide a third state inside one kind, which _honest types_ rules out.
 - **`parsedFieldGenericSchema` is a transform, not `.catch()`.** zod 4.6.7's catch callback gets the raw input, as checked for #183, so `.catch` could keep it. A transform reads all three cases in one function, a blank value first, rather than splitting them between a codec and its catch.
 - **A stored value that isn't text keeps its content as its raw text.** An object, an array or a boolean reads as its JSON, and anything else as `String` gives it.
@@ -80,8 +80,7 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 ## Codecs
 
 - **zod codecs,** from [#183's mechanism](https://github.com/DetweilerRyan/split/issues/183#the-mechanism): one schema per value, `z.codec` in the installed zod 4.6.7, decodes the stored or typed form and encodes it back. The same schema serves reading Yjs since #183's second pull request. Since #183's third, it also serves writing Yjs and reading a form. Since the fourth, it also reads and writes a seed. So the rules can't drift apart.
-- **The seed decodes once, where it enters.** `readSeed` replaced `validateSeed` and `decodeSeed`, which gave different errors. `hydrateFromSeed` writes the seed's encoded form, and no longer checks the currency or the rate again. The empty item id's default moved into the schema.
-- **`blankOrGenericSchema` passes on its codec's messages.** A plain `z.union([z.literal(''), codec])` reports zod's "Invalid input", which names no form to correct, as checked for #183's fourth pull request.
+- **The seed decodes once, where it enters.** `readSeed` replaced `validateSeed`, which threw an error, and `decodeSeed`, which returned `null` for the same seed. `hydrateFromSeed` writes the seed's encoded form, and no longer checks the currency or the rate again. The empty item id's default moved into the schema, so a decoded seed's ids are never empty.
 - **zod-temporal 2.2.1,** approved by the owner on 2026-11-30, as [#183's approved dependencies](https://github.com/DetweilerRyan/split/issues/183#approved-dependencies) record: "i also approve adding zod-temporal." The rate date uses its `zt.plainDate()`. The purchase time's codec uses `z.codec`, since it ignores what follows the minutes, as the app always has. No `zt` codec does that.
 - **Strings at every edge,** from [#183's mechanism](https://github.com/DetweilerRyan/split/issues/183#the-mechanism) and [risks](https://github.com/DetweilerRyan/split/issues/183#risks):
   - Yjs rejects `Temporal` objects.

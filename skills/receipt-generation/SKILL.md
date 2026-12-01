@@ -38,7 +38,12 @@ Read the receipt and produce a seed object with this shape:
 }
 ```
 
-- **Restaurant details:** Copy `address`, `phone`, `website` and the local `purchasedAt` (`YYYY-MM-DDTHH:mm`, or `YYYY-MM-DD` without a time) exactly as printed; omit any that are absent. Never invent them. Put only a website in `website`, such as `daenzoal29.com`, never an email. A link is refused when `website` isn't a website, `phone` has no digit, or `purchasedAt` or `rateDate` isn't in its form. The room header shows the restaurant and time.
+- **Restaurant details:** Copy `address`, `phone` and `website` as printed, without a label such as `Tel:` or `Web:`. Omit any that are absent, and never invent them. The room header shows them.
+- **Website and phone:** Leave out a `website` that isn't a website, such as an email or a social handle. Leave out a `phone` with no digit.
+- **Purchase time:** Write the printed local time as `purchasedAt`, in the form `YYYY-MM-DDTHH:mm`, or `YYYY-MM-DD` without a time. Convert a printed `24/11/2026 19:45` to `2026-11-24T19:45`.
+- **Ambiguous dates:** Read a date such as `03/04/2026` in the restaurant country's order. Omit `purchasedAt` when the order is still unclear.
+- **Refused seeds:** The app refuses a whole seed holding a field not in its form. The MCP tool then returns an error naming the field: correct it and call again.
+- **Where these rules come from:** The field rules here copy the `create_receipt_room` tool's field descriptions in `src/domain/receipt/receiptSeed.ts`, which own them.
 - **Meal type:** Set `mealType` to a short label (for example `Breakfast`, `Lunch`, `Dinner`, `Coffee & snack`, `Birthday dinner`, `Thanksgiving lunch`) to jog participants' memories. Judge it yourself from the time of day, the number of items and what was ordered (drinks vs. entrees, kids' menu, cake or celebratory items, shared platters, large-group sizes), and use the date plus the restaurant's local holidays and customs (for example Christmas Eve, Thanksgiving, Easter, local feast days, or a late lunch being the main meal in some countries) when they fit. Without a printed time, rely on the items and date. Omit `mealType` if there is no reasonable basis; never present a guess as printed on the receipt.
 - **Order and IDs:** Keep the receipt's printed item order. Assign sequential IDs (`item-0`, `item-1`, and so on).
 - **Unroll multi-quantity items:** If a printed line has a quantity greater than 1 (for example, `2.00 x 6.00 = 12.00`), unroll it into `N` separate `1x` entries named `"ITEM NAME (1/2)"`, `"ITEM NAME (2/2)"`, each with the single-unit price (`6.0`), so participants can claim individual units.
