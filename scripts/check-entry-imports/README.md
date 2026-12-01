@@ -29,7 +29,7 @@ Each error names the module, the import, and what to do. To fix one:
 - **Import it lazily** through a `RoomApp` loader that awaits the polyfill, rather than a loader of the route file's own.
 - **Make it a type-only import,** if only its type is needed.
 
-Add a module to `ALLOWED` only when it can't reach `Temporal`. Say why in a comment beside it.
+Add a module to `ALLOWED`, in [`rules.ts`](rules.ts), only when it can't reach `Temporal`. Say why in a comment beside it.
 
 ## Running it by hand
 
@@ -37,9 +37,22 @@ Add a module to `ALLOWED` only when it can't reach `Temporal`. Say why in a comm
 node scripts/check-entry-imports/check-entry-imports.ts
 ```
 
+## How it's built
+
+[`check-entry-imports.ts`](check-entry-imports.ts) only connects [`run.ts`](run.ts) to the real file system and the process. The modules beside it do the work:
+
+| Module                       | What it does                                                                   |
+| :--------------------------- | :----------------------------------------------------------------------------- |
+| [`rules.ts`](rules.ts)       | Lists the checked modules and `ALLOWED`, and decides what each may import      |
+| [`parse.ts`](parse.ts)       | Reads a module's imports, and RoomApp's loaders, from its source               |
+| [`resolve.ts`](resolve.ts)   | Finds the file an import names, as the bundler would                           |
+| [`modules.ts`](modules.ts)   | Gathers the checked modules in a project, with what `parse.ts` reads from each |
+| [`problems.ts`](problems.ts) | Words an error for each import or loader the rules refuse                      |
+| [`run.ts`](run.ts)           | Runs the check on a project, and says what to print and how to exit            |
+
 ## Tests
 
-- **[`check-entry-imports.test.ts`](check-entry-imports.test.ts)** checks its parsing and rules on single modules.
+- **Each module's unit test,** beside it, checks that module alone. `modules.test.ts` and `run.test.ts` read an in-memory project, with no files on disk.
 - **[`check-entry-imports.real.test.ts`](check-entry-imports.real.test.ts)** runs it on throwaway projects built from the fixtures in [`fixtures/`](fixtures/).
   - `base` is a small app laid out as the script expects.
   - Each other folder holds the files one scenario adds or replaces.
@@ -47,4 +60,4 @@ node scripts/check-entry-imports/check-entry-imports.ts
 
 ## Changing this document
 
-The reasons for the check, and the options not taken, are in [check-entry-imports.meta.md](check-entry-imports.meta.md). Read it only when changing or questioning the check.
+The reasons for the check, and the options not taken, are in [README.meta.md](README.meta.md). Read it only when changing or questioning the check.
