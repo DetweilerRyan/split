@@ -8,6 +8,8 @@ import { PRESETS } from '@/data/presets';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { parseRoomPath } from '@/domain/room/roomPath';
+import { currencyCodeSchema } from '@/domain/money/currency';
+import { amountSchema } from '@/domain/money/amount';
 import { ReceiptStore } from '@/sync/receiptStore';
 import { type RoomSlots, RoomView } from './RoomView';
 import { TOAST_MS } from './useToast';
@@ -158,8 +160,8 @@ const fakeSlots: RoomSlots = {
 async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
   const store = new ReceiptStore(new Y.Doc());
   store.setMeta('title', 'Trattoria Da Enzo');
-  store.setMeta('currency', 'EUR');
-  store.addItem('Pizza', '', 10);
+  store.setMeta('currency', currencyCodeSchema.decode('EUR'));
+  store.addItem('Pizza', '', amountSchema.decode(10));
   names.forEach((name) => store.addParticipant(name));
   const provider = { store, setIdentity: vi.fn() };
   const navigate = vi.fn<(path: string) => void>();

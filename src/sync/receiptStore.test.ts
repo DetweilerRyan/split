@@ -1,5 +1,8 @@
 import { afterEach, assert, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { amountSchema, rateSchema } from '../domain/money/amount';
+import { currencyCodeSchema } from '../domain/money/currency';
+import { rateDateSchema } from '../domain/money/rateDate';
 import { computeReceiptMath } from '../domain/receipt/math';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { itemIdSchema, participantIdSchema } from '../domain/receipt/roomSnapshot';
@@ -8,6 +11,11 @@ import { type ClaimKey, ReceiptStore, claimKey } from './receiptStore';
 
 const alex = participantIdSchema.parse('p-alex');
 const sam = participantIdSchema.parse('p-sam');
+
+/** `n` decoded as an amount, as the app writes one. */
+function amount(n: number) {
+  return amountSchema.decode(n);
+}
 
 describe('Yjs synchronization and seed hydration', () => {
   const sampleSeed = receiptSeedSchema.parse({
@@ -87,7 +95,7 @@ describe('hydrating a seed through the store', () => {
       roster: ['Alex'],
       items: [{ id: 'item-0', name: 'Soup', en: 'Soup', eur: 5 }],
     });
-    store.addItem('Bread', '', 3);
+    store.addItem('Bread', '', amount(3));
     store.hydrateSeed(seed);
     expect(store.getSnapshot().title).toBe('Lunch');
     expect(
@@ -106,9 +114,9 @@ describe("reading the room's details", () => {
   function storeWithDetails() {
     const doc = new Y.Doc();
     const store = new ReceiptStore(doc);
-    store.setMeta('cardTipEur', 2);
+    store.setMeta('cardTipEur', amount(2));
     doc.getMap('meta').set('purchasedAt', '2026-11-30');
-    store.addItem('Soup', '', 4);
+    store.addItem('Soup', '', amount(4));
     return { doc, store };
   }
 
@@ -149,6 +157,73 @@ describe("reading the room's details", () => {
     expect(store.getSnapshot().cardTipEur).toStrictEqual({ kind: 'invalid', raw: 'NaN' });
     doc.getMap('meta').set('cardTipEur', null);
     expect(store.getSnapshot().cardTipEur).toStrictEqual({ kind: 'empty' });
+  });
+});
+
+describe("writing the room's details", () => {
+  it('stores an amount as its number', () => {
+    const doc = new Y.Doc();
+    new ReceiptStore(doc).setMeta('cardTipEur', amountSchema.decode('2.5'));
+    expect(doc.getMap('meta').get('cardTipEur')).toBe(2.5);
+  });
+
+  it('stores a currency as its code', () => {
+    const doc = new Y.Doc();
+    new ReceiptStore(doc).setMeta('currency', currencyCodeSchema.decode('eur'));
+    expect(doc.getMap('meta').get('currency')).toBe('EUR');
+  });
+
+  it("stores no display currency, rate or rate date as '', 0 and '', as older versions read them", () => {
+    const doc = new Y.Doc();
+    new ReceiptStore(doc).setExchangeRate(null, null, null);
+    expect(doc.getMap('meta').toJSON()).toStrictEqual({
+      displayCurrency: '',
+      rate: 0,
+      rateDate: '',
+    });
+  });
+
+  it('stores a display currency as its code, a rate as its number and its date as YYYY-MM-DD', () => {
+    const doc = new Y.Doc();
+    new ReceiptStore(doc).setExchangeRate(
+      currencyCodeSchema.decode('USD'),
+      rateSchema.decode(1.08),
+      rateDateSchema.decode('2026-11-30'),
+    );
+    expect(doc.getMap('meta').toJSON()).toStrictEqual({
+      displayCurrency: 'USD',
+      rate: 1.08,
+      rateDate: '2026-11-30',
+    });
+  });
+});
+
+describe('writing an item', () => {
+  it("stores an item's price as its number", () => {
+    const doc = new Y.Doc();
+    const store = new ReceiptStore(doc);
+    store.addItem('Soup', '', amount(4));
+    const [soup] = store.getSnapshot().items;
+    assert(soup !== undefined, 'the room has an item');
+
+    store.updateItem(soup.id, 'eur', amountSchema.decode('12.5'));
+
+    expect(doc.getMap<Y.Map<unknown>>('items').get(soup.id)?.get('eur')).toBe(12.5);
+  });
+
+  it("stores an added item's price as its number", () => {
+    const doc = new Y.Doc();
+    new ReceiptStore(doc).addItem('Soup', 'Soup', amountSchema.decode('4.25'));
+    const [added] = [...doc.getMap<Y.Map<unknown>>('items').entries()];
+    assert(added !== undefined, 'the item was added');
+    const [id, stored] = added;
+    expect(stored.toJSON()).toStrictEqual({
+      id,
+      name: 'Soup',
+      en: 'Soup',
+      eur: 4.25,
+      order: 0,
+    });
   });
 });
 
@@ -194,8 +269,8 @@ describe('removing a participant', () => {
   it("deletes their claims from the room, and keeps everyone else's", () => {
     const doc = new Y.Doc();
     const store = new ReceiptStore(doc);
-    store.addItem('Pizza', '', 10);
-    store.addItem('Bread', '', 3);
+    store.addItem('Pizza', '', amount(10));
+    store.addItem('Bread', '', amount(3));
     const alex = store.addParticipant('Alex');
     const sam = store.addParticipant('Sam');
     const pizza = store.getSnapshot().items.find((item) => item.name === 'Pizza');
@@ -413,7 +488,7 @@ describe('ids stored in the document', () => {
   it('claims with keys built from an item id and a participant id', () => {
     const store = new ReceiptStore(new Y.Doc());
     store.addParticipant('Sam');
-    store.addItem('Soup', 'Soup', 4);
+    store.addItem('Soup', 'Soup', amount(4));
     const [item] = store.getSnapshot().items;
     assert(item !== undefined, 'the item was added');
 

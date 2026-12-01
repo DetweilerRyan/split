@@ -1,3 +1,4 @@
+import type { ReceiptStore } from '@/sync/receiptStore';
 import { useId } from 'react';
 import type {
   ItemId,
@@ -25,7 +26,7 @@ type ItemListProps = {
     participants: readonly Participant[],
     claimed: boolean,
   ) => void;
-  readonly onUpdate: (itemId: ItemId, field: 'name' | 'en' | 'eur', value: string | number) => void;
+  readonly onUpdate: ReceiptStore['updateItem'];
   readonly onDelete: (itemId: ItemId) => void;
 };
 

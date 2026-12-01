@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
-import { amountOrZero, amountSchema, rateSchema } from './amount';
+import { amountFromField, amountOrZero, amountSchema, rateFromField, rateSchema } from './amount';
 
 describe('amountSchema', () => {
   it.each([
@@ -79,4 +79,49 @@ describe('rateSchema', () => {
       raw: '-1',
     });
   });
+});
+
+describe('amountFromField', () => {
+  it.each([
+    ['12.5', 12.5],
+    ['12,50', 12.5],
+    [',5', 0.5],
+    [' 7 ', 7],
+    ['-3', -3],
+    ['0', 0],
+  ])('reads %j as the amount %j', (text, amount) => {
+    expect(amountFromField(text)).toStrictEqual({ kind: 'valid', value: amount });
+  });
+
+  it.each(['', '   '])('reads %j, a blank field, as no amount', (text) => {
+    expect(amountFromField(text)).toStrictEqual({ kind: 'empty' });
+  });
+
+  it.each(['abc', '1.234,56', '1,234.56', '1e3', '12 EUR', '1.2.3'])(
+    'keeps %j, which is no number as a person types one, as it was typed',
+    (text) => {
+      expect(amountFromField(text)).toStrictEqual({ kind: 'invalid', raw: text });
+    },
+  );
+});
+
+describe('rateFromField', () => {
+  it.each([
+    ['1.08', 1.08],
+    ['1,08', 1.08],
+    [',5', 0.5],
+  ])('reads %j as the rate %j', (text, rate) => {
+    expect(rateFromField(text)).toStrictEqual({ kind: 'valid', value: rate });
+  });
+
+  it.each(['', '   ', '0', '0,00'])('reads %j as no rate', (text) => {
+    expect(rateFromField(text)).toStrictEqual({ kind: 'empty' });
+  });
+
+  it.each(['-1.08', 'abc', '1e3', '1.234,56'])(
+    'keeps %j, which is no rate above 0, as it was typed',
+    (text) => {
+      expect(rateFromField(text)).toStrictEqual({ kind: 'invalid', raw: text });
+    },
+  );
 });

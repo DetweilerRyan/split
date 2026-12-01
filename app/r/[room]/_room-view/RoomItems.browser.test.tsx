@@ -4,6 +4,8 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { RoomItems } from './RoomItems';
+import { currencyCodeSchema } from '@/domain/money/currency';
+import { amountSchema } from '@/domain/money/amount';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { ReceiptStore } from '@/sync/receiptStore';
 
@@ -11,9 +13,9 @@ import { ReceiptStore } from '@/sync/receiptStore';
 // person sees and does with the room's items. The banner and the list have tests of their own.
 async function renderItems({ editing = false, signedIn = true, editor = null as ReactNode } = {}) {
   const store = new ReceiptStore(new Y.Doc());
-  store.setMeta('currency', 'EUR');
-  store.addItem('Pizza', '', 10);
-  store.addItem('Bread', '', 3);
+  store.setMeta('currency', currencyCodeSchema.decode('EUR'));
+  store.addItem('Pizza', '', amountSchema.decode(10));
+  store.addItem('Bread', '', amountSchema.decode(3));
   const alex = store.addParticipant('Alex');
   store.addParticipant('Sam');
   const you: Participant | null = signedIn ? alex : null;
@@ -39,9 +41,9 @@ describe('RoomItems', () => {
   it('totals the list and the unclaimed amount as the receipt rounds each item', async () => {
     // Each item rounds to ¥2, so the receipt's items come to ¥4, not the ¥3 their prices add up to.
     const store = new ReceiptStore(new Y.Doc());
-    store.setMeta('currency', 'JPY');
-    store.addItem('Gum', '', 1.5);
-    store.addItem('Mint', '', 1.5);
+    store.setMeta('currency', currencyCodeSchema.decode('JPY'));
+    store.addItem('Gum', '', amountSchema.decode(1.5));
+    store.addItem('Mint', '', amountSchema.decode(1.5));
     const screen = await render(<RoomItems store={store} you={null} mode={{ kind: 'claiming' }} />);
     const list = screen.getByRole('region', { name: 'Receipt items' });
     await expect.element(list.getByText('¥4', { exact: true })).toBeVisible();
