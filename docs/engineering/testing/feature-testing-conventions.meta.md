@@ -11,7 +11,7 @@ Researched on 2026-11-21 and settled on [#55](https://github.com/DetweilerRyan/s
   - **Not taken:** `@cucumber/cucumber` driving Playwright as a library. Cucumber would then run the tests, and Playwright's own reports and traces need plugins.
 - **A Screenplay layer of our own,** chosen by the owner as "option A".
   - **Why:** a receipt is split by several people at once, which is a story about actors. The pattern also lets an actor hold an ability for an interface other than the browser ([Screenplay](testing-conventions.meta.md#screenplay)).
-  - **Not taken: Serenity/JS** 3.49.0, the main TypeScript Screenplay library. Its Playwright packages pin `playwright-core ~1.64.0` while the repository is on 1.65.0, and its Gherkin support runs through Cucumber ([Serenity/JS](testing-conventions.meta.md#serenity-js)).
+  - **Not taken: Serenity/JS** 3.49.0, the main TypeScript Screenplay library. `@serenity-js/playwright-test` pins `@playwright/test ~1.64.0`, and `@serenity-js/playwright` pins `playwright-core ~1.64.0`, while the repository is on 1.65.0, and its Gherkin support runs through Cucumber ([Serenity/JS](testing-conventions.meta.md#serenity-js)).
   - **Not taken: page objects,** which most comparisons find simpler but less reusable once journeys span several users or interfaces.
   - **Reopen when:** the layer grows enough that maintaining it costs more than adopting a library that follows Playwright's releases.
 

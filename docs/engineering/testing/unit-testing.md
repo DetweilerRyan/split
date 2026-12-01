@@ -26,7 +26,8 @@ A test in Vitest's `unit` project, as [the project table](testing-conventions.md
 
 ### Writing one
 
-- **Don't assert on layout or visibility in the `unit` project.** jsdom does no layout, so `toBeVisible` there doesn't reflect what a user would see. Write that test in the `browser` project.
+- **Don't assert on layout or visibility in the `unit` project.** `toBeVisible`, `expect.element` and other DOM matchers exist only in the `browser` project. Write that test there.
+- **Start a test of server code with `// @vitest-environment node`,** so it runs in Node, as the server does, rather than jsdom.
 
 ### When one fails
 

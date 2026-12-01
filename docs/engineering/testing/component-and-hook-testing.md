@@ -53,14 +53,15 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 
 - **Check what a user can see and do.** A component has two users: the person using the app, and the developer rendering it. So a component test works only through the component's props and its rendered output. Don't assert on state, internal functions, how many times something rendered, or CSS classes.
 - **A component's callback props are part of what it shows its developer user.** You may check that `onSelect` was called with the chosen id. Don't check which internal function ran.
-- **Render with `render` from `vitest-browser-react`.** Cleanup is automatic.
+- **Render with `render` from `vitest-browser-react`, and await it.** Cleanup is automatic.
+- **Await `renderHook`, and each `rerender`, `unmount` and `cleanup`, too.** They return promises.
 - **Give a test that needs a fresh page a file of its own,** named `<Component>.<topic>.browser.test.tsx`. Vitest runs a file's tests in one page, so a page's state, such as user activation, carries from test to test. Cleanup doesn't reset it.
 - **Rely on the browser project's setup file for the app's stylesheet,** which `vitest.config.ts` runs before every test, so visibility reflects the real styles. Don't import the stylesheet in a test.
 - **Interact with `userEvent` from `vitest/browser`.** Don't add `@testing-library/user-event`, and don't dispatch DOM events by hand.
 - **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own.
 - **Keep actions, such as clicks, outside the assertion.**
 - **Assert absence with `await expect.element(locator).not.toBeInTheDocument()`.**
-- **Don't wrap calls in React's `act`.** Rendering and `userEvent` already handle it. The one exception is the `act` that `renderHook` returns, which you use to call a hook's own functions.
+- **Don't wrap calls in React's `act`.** `vitest-browser-react` wraps rendering in `act`, and `expect.element` retries until React has updated. The one exception is the `act` that `renderHook` returns, which you use to call a hook's own functions.
 - **Test a hook through the component that uses it.** Use `renderHook` from `vitest-browser-react` instead only in one of these cases:
   - the hook is complex enough that a component would obscure it;
   - several components share it;
