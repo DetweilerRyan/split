@@ -41,6 +41,14 @@ Why [code layout](code-layout.md) puts code where it does, where its layers came
 - **Only outside effects and browser state are arguments.** A pure domain function, such as `createRoomId` or `localeCurrency`, runs the same in a test, so a hook calls it directly. A browser global, such as `sessionStorage` or `location`, defaults to the real one, so callers needn't pass it. Found in review of #93's pull request.
 - **Not taken:** components that own their dialog's state, the other option #93 offered.
 
+### A component or hook apart from what unit tests load
+
+Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react` 5.2.0 drops the React Compiler. A file both projects load then has two transforms, and the merged coverage report can't line them up. The compiler compiles components as well as hooks, so the rule names both, and "loads", since coverage counts a module imported indirectly too, as a review on #213 found.
+
+- **The case:** `useReceiptStore.ts` held the `ReceiptStore` class, tested in `unit`, and its hook, run by `browser` tests. In Node, the uncompiled copy of the hook counted as uncovered, and `npm run oxcrap` failed on CRAP 30.1.
+- **Chosen by the owner on #213** ([recorded](https://github.com/DetweilerRyan/split/pull/213#issuecomment-7319835140)): "keep plain Node and move ReceiptStore into its own module". The class is now in `receiptStore.ts`, and the hook alone in `useReceiptStore.ts`.
+- **Not taken:** a custom environment with Node's globals and Vite's `client` transform. It fixed the coverage in a trial, but loaded packages' browser builds in Node.
+
 ### Code one route or module uses lives beside it
 
 - **The owner, on [#108](https://github.com/DetweilerRyan/split/pull/108#issuecomment-7138995165),** 2026-11-24: "the new hooks are pretty bespoke to RoomView so i don't like putting them in such a generalized locaion as src/hooks. the folder implies reuse yet these new hooks are not likely to be reused. i'd rather defined them colocated with RoomView until and unless they become more widely used. let's avoid hasty abstractions by isolating and encapsolating early/immature decomposed logic/behaviour locally."

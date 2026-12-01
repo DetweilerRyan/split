@@ -54,7 +54,7 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 - **Check what a user can see and do.** A component has two users: the person using the app, and the developer rendering it. So a component test works only through the component's props and its rendered output. Don't assert on state, internal functions, how many times something rendered, or CSS classes.
 - **A component's callback props are part of what it shows its developer user.** You may check that `onSelect` was called with the chosen id. Don't check which internal function ran.
 - **Render with `render` from `vitest-browser-react`, and await it.** Cleanup is automatic.
-- **Await `renderHook`, and each `rerender`, `unmount` and `cleanup`, too.** They return promises.
+- **Await `renderHook`, and each `rerender`, `unmount` and `cleanup`, too.** They return promises, as does the `act` that `renderHook` returns.
 - **Give a test that needs a fresh page a file of its own,** named `<Component>.<topic>.browser.test.tsx`. Vitest runs a file's tests in one page, so a page's state, such as user activation, carries from test to test. Cleanup doesn't reset it.
 - **Rely on the browser project's setup file for the app's stylesheet,** which `vitest.config.ts` runs before every test, so visibility reflects the real styles. Don't import the stylesheet in a test.
 - **Interact with `userEvent` from `vitest/browser`.** Don't add `@testing-library/user-event`, and don't dispatch DOM events by hand.

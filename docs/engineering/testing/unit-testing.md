@@ -2,7 +2,7 @@
 
 ## What this kind of test is
 
-A test in Vitest's `unit` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it. Its file is `<module>.test.ts` or `<module>.test.tsx`, beside the module it covers. An app's `<module>.property.test.ts` runs in this project too.
+A test in Vitest's `unit` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it. Its file is `<module>.test.ts` or `<module>.test.tsx`, beside the module it covers. An app's `<module>.property.test.ts` runs in this project too. A `<module>.browser.test.ts` of code that isn't React follows this document too, as [Writing one](#writing-one) says.
 
 ## How the conventions apply
 
@@ -26,9 +26,10 @@ A test in Vitest's `unit` project, as [the project table](testing-conventions.md
 
 ### Writing one
 
-- **Test code that needs the DOM or another browser API, such as `localStorage`, in the `browser` project.** The `unit` project runs in Node, with no `window` or `document`.
+- **Code that calls the DOM or another browser API itself, such as `localStorage`, can't run in the `unit` project,** which runs in Node. Choose one of these, by the [code design principles](../code-design-principles.md):
+  - **Pass the API in,** when the code decides something around it, as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks. Its `unit` test then passes a fake, as [Replacing external dependencies](testing-conventions.md#replacing-external-dependencies) says.
+  - **Move its test to the `browser` project,** as `<module>.browser.test.ts`, when the code only performs the effect. A fake would then leave nothing of the code's own to check.
 - **Don't assert on layout or visibility in the `unit` project.** `toBeVisible`, `expect.element` and other DOM matchers exist only in the `browser` project.
-- **Keep a React hook out of any module a `unit` test imports.** Put the hook in a module of its own, so its coverage isn't split between two transforms.
 
 ### When one fails
 
