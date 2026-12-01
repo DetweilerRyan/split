@@ -30,6 +30,23 @@ Write one when a test must run a real program or touch the file system, as [the 
 
 [Replacing external dependencies](testing-conventions.md#replacing-external-dependencies) in testing conventions applies as written.
 
+### Test data
+
+These rules apply to every `.real.test.ts`, the tooling's included.
+
+- **Give the program under test only fixture or generated data as input.** Write it in the test, keep it in a fixture file beside the test, or generate it.
+- **Never use the repository's own code or configuration as test data,** whether the test imports it or reads it from disk.
+- **You may run the repository's own module or configuration as the subject under test,** on data the test supplies.
+
+```ts
+// ✅ The repository's lint config, as the subject, on code the test writes
+writeFileSync(join(cwd, 'code.ts'), 'export let count = 0;\n');
+spawnSync(oxlint, ['-c', config, 'code.ts'], { cwd });
+
+// ❌ The app's own code as test data
+spawnSync(oxlint, ['-c', config, 'src/domain/money/currency.ts'], { cwd: root });
+```
+
 ### When one fails
 
 [Fixing a bug](testing-conventions.md#fixing-a-bug) in testing conventions applies as written.

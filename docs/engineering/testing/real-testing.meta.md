@@ -11,6 +11,17 @@ The reasons for [Real testing](real-testing.md)'s rules.
   - **Precedent:** `.real.` names the size property, and matches the `_real.py` tests in the owner's market-research repository, which use real binaries and loopback without the internet.
   - **Not taken:** Google's own `.medium.test.ts`, a term readers would have to look up.
 
+## Test data
+
+- **The owner's rule,** in a Claude Code session on 2026-12-01: "ban real tests from importing code or configuration from this repo as test data. only fixture or generated data should be used as input in real tests." It followed [#204](https://github.com/DetweilerRyan/split/issues/204), where oxCrap's reformatting checks read every file in `src/` and `app/`: "i'm not a fan of the oxCrap real tests actually running against the source code in this repo."
+- **Why:** a real test that reads the app's code fails when the app changes, though the tool didn't. A path filter on tooling changes then can't tell when to run it ([#203](https://github.com/DetweilerRyan/split/pull/203)). And the tool can't be lifted out with its tests.
+- **The subject under test stays allowed.** The ban is on input data. A config's real test, such as `oxlintrc.real.test.ts`, must run that config, or it tests nothing; it runs it on code the test writes. The rule says so, so it isn't read as banning config tests.
+- **`scripts/oxcrap/README.real.test.ts` counts as a subject test.** It checks that oxCrap's README shows the defaults `config.ts` sets. Both are what it checks, and no program processes them as data.
+- **In this document, not testing conventions,** because the owner named it, though most real tests are the tooling's. Testing conventions' "Tests stay offline" applies to every `.real.test.ts` for the same reason. Tooling testing links here, so a session on a tooling test finds the rule.
+- **Tests that broke the rule when it was added:**
+  - `scripts/oxcrap/functions.real.test.ts`, moved to fixtures by [#205](https://github.com/DetweilerRyan/split/pull/205);
+  - `scripts/property-soak.real.test.ts`'s "is loaded by" checks, which run the repository's own property test files: [#207](https://github.com/DetweilerRyan/split/issues/207).
+
 ## Split from testing conventions
 
 - **Split from testing conventions** on #159, as the owner asked in review: "real-teasting.md should be split from this doc" ([comment](https://github.com/DetweilerRyan/split/pull/159#discussion_r4712132812)). It holds the `real` project's definition and this sidecar's naming entry, which was in testing conventions' sidecar.
