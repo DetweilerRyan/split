@@ -57,6 +57,10 @@ describe('purchasedAtSchema', () => {
     ['a date with a two-digit year', '26-11-24'],
     ['text before the date', 'on 2026-11-24'],
     ['a time with no date', '19:45'],
+    ['a day with a digit after it', '2026-11-245'],
+    ['a day run into its time', '2026-11-2419:45'],
+    ['minutes with a digit after them', '2026-11-24T19:455'],
+    ['minutes with a digit after them, after a space', '2026-11-24 19:450'],
   ])('refuses %s', (_kind, text) => {
     expect(purchasedAtSchema.safeDecode(text).error?.issues[0]?.message).toBe(
       'must be a date written YYYY-MM-DD, or a date and time written YYYY-MM-DDTHH:MM',
