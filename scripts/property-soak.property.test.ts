@@ -9,7 +9,7 @@ describe('readSoak', () => {
       fc.property(fc.integer({ min: 1 }), fc.integer(), (seconds, seed) => {
         expect(
           readSoak({ PROPERTY_SOAK_SECONDS: String(seconds), PROPERTY_SEED: String(seed) }),
-        ).toStrictEqual({ seconds, seed, runs: undefined });
+        ).toStrictEqual({ kind: 'budget', seconds, seed });
       }),
     );
   });
@@ -19,7 +19,17 @@ describe('readSoak', () => {
       fc.property(fc.integer(), fc.integer({ min: 1 }), (seed, runs) => {
         expect(
           readSoak({ PROPERTY_SEED: String(seed), PROPERTY_RUNS: String(runs) }),
-        ).toStrictEqual({ seconds: undefined, seed, runs });
+        ).toStrictEqual({ kind: 'runs', seed, runs });
+      }),
+    );
+  });
+
+  it('reads the failing run from every seed and path it is given', () => {
+    fc.assert(
+      fc.property(fc.integer(), fc.array(fc.nat(), { minLength: 1 }), (seed, path) => {
+        expect(
+          readSoak({ PROPERTY_SEED: String(seed), PROPERTY_PATH: path.join(':') }),
+        ).toStrictEqual({ kind: 'path', seed, run: path[0] });
       }),
     );
   });

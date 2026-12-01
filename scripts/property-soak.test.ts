@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readSoak, soakPlugins, soakReport, soakSettings } from './property-soak.ts';
 
-const budget = { seconds: 2, seed: undefined, runs: undefined };
+const budget = { kind: 'budget', seconds: 2, seed: undefined } as const;
 
 const failing: fc.IProperty<unknown> = fc.property(fc.integer({ min: 0, max: 10 }), (n) => {
   expect(n).toBeLessThan(5);
@@ -14,23 +14,44 @@ describe('readSoak', () => {
   it('returns nothing when no soak variable is set, so a normal run is untouched', () => {
     expect(readSoak({})).toBeUndefined();
     expect(
-      readSoak({ PROPERTY_SOAK_SECONDS: '', PROPERTY_SEED: '', PROPERTY_RUNS: '' }),
+      readSoak({
+        PROPERTY_SOAK_SECONDS: '',
+        PROPERTY_SEED: '',
+        PROPERTY_RUNS: '',
+        PROPERTY_PATH: '',
+      }),
     ).toBeUndefined();
   });
 
   it('reads a time budget in seconds, and a seed to soak from', () => {
     expect(readSoak({ PROPERTY_SOAK_SECONDS: '120', PROPERTY_SEED: '-42' })).toStrictEqual({
+      kind: 'budget',
       seconds: 120,
       seed: -42,
-      runs: undefined,
     });
+  });
+
+  it('reads a seed alone', () => {
+    expect(readSoak({ PROPERTY_SEED: '-42' })).toStrictEqual({ kind: 'seed', seed: -42 });
   });
 
   it('reads a seed and the count of runs that reached its failure', () => {
     expect(readSoak({ PROPERTY_SEED: '-42', PROPERTY_RUNS: '359' })).toStrictEqual({
-      seconds: undefined,
+      kind: 'runs',
       seed: -42,
       runs: 359,
+    });
+  });
+
+  it.each([
+    ['48435:3:1', 48_435],
+    ['7', 7],
+    ['0:0', 0],
+  ])('reads the failing run from a seed and the path "%s"', (path, run) => {
+    expect(readSoak({ PROPERTY_SEED: '-42', PROPERTY_PATH: path })).toStrictEqual({
+      kind: 'path',
+      seed: -42,
+      run,
     });
   });
 
@@ -43,26 +64,43 @@ describe('readSoak', () => {
     },
   );
 
+  it.each(['-1', '1:', ':1', '1::2', '1:-2', '1,2', ' 1'])(
+    'refuses a path of "%s", which is not one from a failure report',
+    (value) => {
+      expect(() => readSoak({ PROPERTY_SEED: '1', PROPERTY_PATH: value })).toThrow(
+        `PROPERTY_PATH must be the path from a failure report, such as "48435:3:1", not "${value}".`,
+      );
+    },
+  );
+
   it.each([
     ['PROPERTY_SOAK_SECONDS', '0'],
     ['PROPERTY_SOAK_SECONDS', '-5'],
     ['PROPERTY_RUNS', '0'],
   ])('refuses %s of %s', (name, value) => {
     expect(() => readSoak({ PROPERTY_SEED: '1', [name]: value })).toThrow(
-      `${name} must be more than 0`,
+      `${name} must be more than 0, not ${value}.`,
     );
   });
 
-  it('refuses a count of runs without its seed', () => {
-    expect(() => readSoak({ PROPERTY_RUNS: '359' })).toThrow(
-      'PROPERTY_RUNS replays a failure only with the PROPERTY_SEED it came from.',
+  it.each(['PROPERTY_RUNS', 'PROPERTY_PATH'])('refuses %s without its seed', (name) => {
+    expect(() => readSoak({ [name]: '359' })).toThrow(
+      `${name} replays a failure only with the PROPERTY_SEED it came from.`,
     );
   });
 
-  it('refuses a count of runs with a time budget', () => {
+  it.each(['PROPERTY_RUNS', 'PROPERTY_PATH'])('refuses %s with a time budget', (name) => {
     expect(() =>
-      readSoak({ PROPERTY_SOAK_SECONDS: '120', PROPERTY_SEED: '1', PROPERTY_RUNS: '359' }),
-    ).toThrow('PROPERTY_RUNS replays a set number of runs, so leave out PROPERTY_SOAK_SECONDS.');
+      readSoak({ PROPERTY_SOAK_SECONDS: '120', PROPERTY_SEED: '1', [name]: '359' }),
+    ).toThrow(`${name} replays a failure, so leave out PROPERTY_SOAK_SECONDS.`);
+  });
+
+  it('refuses a path with a count of runs, since each replays the failure', () => {
+    expect(() =>
+      readSoak({ PROPERTY_SEED: '1', PROPERTY_RUNS: '359', PROPERTY_PATH: '358:2' }),
+    ).toThrow(
+      'PROPERTY_PATH and PROPERTY_RUNS each replay a failure, so give one: PROPERTY_PATH is faster.',
+    );
   });
 });
 
@@ -71,17 +109,29 @@ describe('soakSettings', () => {
     expect(soakSettings(budget)).toStrictEqual({ numRuns: Number.POSITIVE_INFINITY });
   });
 
+  it('soaks from a seed under a time budget', () => {
+    expect(soakSettings({ kind: 'budget', seconds: 2, seed: 9 })).toStrictEqual({
+      seed: 9,
+      numRuns: Number.POSITIVE_INFINITY,
+    });
+  });
+
   it('replays the seed for the count of runs that reached the failure', () => {
-    expect(soakSettings({ seconds: undefined, seed: 9, runs: 359 })).toStrictEqual({
+    expect(soakSettings({ kind: 'runs', seed: 9, runs: 359 })).toStrictEqual({
+      seed: 9,
+      numRuns: 359,
+    });
+  });
+
+  it('replays the seed for just enough runs to reach the failing run of a path', () => {
+    expect(soakSettings({ kind: 'path', seed: 9, run: 358 })).toStrictEqual({
       seed: 9,
       numRuns: 359,
     });
   });
 
   it('replays a seed alone with the count the test runs anyway', () => {
-    expect(soakSettings({ seconds: undefined, seed: 9, runs: undefined })).toStrictEqual({
-      seed: 9,
-    });
+    expect(soakSettings({ kind: 'seed', seed: 9 })).toStrictEqual({ seed: 9 });
   });
 });
 
@@ -109,12 +159,12 @@ describe('soakReport', () => {
     ).toBeUndefined();
   });
 
-  it('says how to finish shrinking when the time limit cut it short', () => {
+  it('says how to finish shrinking, by path, when the time limit cut it short', () => {
     const checked = fc.check(failing, { numRuns: Number.POSITIVE_INFINITY, seed: 1 });
     const details: fc.RunDetails<unknown> = { ...checked, interrupted: true };
 
     expect(soakReport(budget, details)).toBe(
-      `The time limit cut shrinking short. To finish it, run this test alone again, with Vitest's -t and --testTimeout=0, setting PROPERTY_SEED=1 PROPERTY_RUNS=${String(checked.numRuns)} and no PROPERTY_SOAK_SECONDS.`,
+      `The time limit cut shrinking short. To finish it, run this test alone again, with Vitest's -t and --testTimeout=0, setting PROPERTY_SEED=1 PROPERTY_PATH=${String(checked.counterexamplePath)} and no PROPERTY_SOAK_SECONDS.`,
     );
   });
 
@@ -132,19 +182,26 @@ describe('soakReport', () => {
     );
   });
 
-  it('says nothing for a replay, which fast-check reports itself', () => {
-    expect(soakReport({ seconds: undefined, seed: 1, runs: 5 }, fc.check(passing))).toBeUndefined();
+  it.each([
+    { kind: 'seed', seed: 1 },
+    { kind: 'runs', seed: 1, runs: 5 },
+    { kind: 'path', seed: 1, run: 4 },
+  ] as const)('says nothing for a $kind replay, which fast-check reports itself', (soak) => {
+    expect(soakReport(soak, fc.check(passing))).toBeUndefined();
   });
 });
 
 describe('soakPlugins', () => {
-  it('installs nothing for a replay', () => {
-    expect(soakPlugins({ seconds: undefined, seed: 1, runs: 5 }, () => {})).toStrictEqual([]);
+  it.each([
+    { kind: 'seed', seed: 1 },
+    { kind: 'runs', seed: 1, runs: 5 },
+  ] as const)('installs nothing for a $kind replay', (soak) => {
+    expect(soakPlugins(soak, () => {})).toStrictEqual([]);
   });
 
   it('stops a run at the time limit and logs its count', () => {
     const lines: string[] = [];
-    const plugins = soakPlugins({ seconds: 1, seed: undefined, runs: undefined }, (line) => {
+    const plugins = soakPlugins({ kind: 'budget', seconds: 1, seed: undefined }, (line) => {
       lines.push(line);
     });
 
@@ -164,7 +221,7 @@ describe('soakPlugins', () => {
 
   it('logs for an async property too', async () => {
     const lines: string[] = [];
-    const plugins = soakPlugins({ seconds: 1, seed: undefined, runs: undefined }, (line) => {
+    const plugins = soakPlugins({ kind: 'budget', seconds: 1, seed: undefined }, (line) => {
       lines.push(line);
     });
 
@@ -174,5 +231,65 @@ describe('soakPlugins', () => {
     );
 
     expect(lines[0]).toMatch(/^Soak passed: \d+ inputs in 1 s\.$/);
+  });
+});
+
+describe('replaying by path', () => {
+  // Fails on one input in 500, after some inputs `fc.pre` skips, with an example before them all,
+  // so the failing run's index counts the example and the skips. It counts the predicate's runs.
+  function rare() {
+    let calls = 0;
+    const property = fc.property(fc.integer({ min: 0, max: 1_000_000 }), (n) => {
+      calls += 1;
+      fc.pre(n % 7 !== 3);
+      expect(n % 500).not.toBe(17);
+    });
+    return { property, calls: () => calls };
+  }
+
+  const settings = { seed: 5, numRuns: Number.POSITIVE_INFINITY, examples: [[1]] };
+
+  it("reaches the failure that fast-check's own replay by path reaches, without running the inputs before it", () => {
+    const original = rare();
+    const soaked = fc.check(original.property, settings);
+    const path = soaked.counterexamplePath ?? '';
+    const run = Number(path.split(':')[0]);
+    const native = fc.check(rare().property, { ...settings, path });
+    const soak = readSoak({ PROPERTY_SEED: '5', PROPERTY_PATH: path });
+    if (soak === undefined) throw new Error('readSoak read no replay.');
+    const replay = rare();
+
+    const replayed = fc.check(replay.property, {
+      ...settings,
+      ...soakSettings(soak),
+      plugins: [...soakPlugins(soak, () => {})],
+    });
+
+    expect(soaked.numSkips).toBeGreaterThan(0);
+    expect(run).toBeGreaterThan(100);
+    expect(replayed.counterexample).toStrictEqual(native.counterexample);
+    expect(replayed.counterexample).toStrictEqual(soaked.counterexample);
+    expect(replay.calls()).toBe(original.calls() - run);
+  });
+
+  // Fails on one input in 100, a step after an await.
+  function failsAtTen() {
+    return fc.asyncProperty(fc.integer({ min: 0, max: 1000 }), async (n) => {
+      await Promise.resolve();
+      expect(n % 100).not.toBe(10);
+    });
+  }
+
+  it('skips to the failing run of an async property too', async () => {
+    const soaked = await fc.check(failsAtTen(), { seed: 3, numRuns: Number.POSITIVE_INFINITY });
+    const soak = readSoak({ PROPERTY_SEED: '3', PROPERTY_PATH: soaked.counterexamplePath ?? '' });
+    if (soak === undefined) throw new Error('readSoak read no replay.');
+
+    const replayed = await fc.check(failsAtTen(), {
+      ...soakSettings(soak),
+      plugins: [...soakPlugins(soak, () => {})],
+    });
+
+    expect(replayed.counterexample).toStrictEqual(soaked.counterexample);
   });
 });

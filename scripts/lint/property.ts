@@ -227,7 +227,7 @@ export const noLeftovers: Rule = {
     docs: { description: 'Disallow soak and replay settings in a property run' },
     messages: {
       soak: `Soak a property with PROPERTY_SOAK_SECONDS, not with settings in the test: they run CI for the soak's length. ${WHY}.`,
-      replay: `Replay a failure with PROPERTY_SEED and PROPERTY_RUNS, not with a seed or path in the test: they make every run the same, and a soak can't reach it. ${WHY}.`,
+      replay: `Replay a failure with PROPERTY_SEED and PROPERTY_PATH, not with a seed or path in the test: they make every run the same, and a soak can't reach it. ${WHY}.`,
     },
     schema: [],
   },

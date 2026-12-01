@@ -70,8 +70,8 @@ Before you commit a new property, run it for two minutes rather than its usual c
 2. **Read the result when it finishes.**
    - **`Soak passed:`** gives how many inputs the property ran.
    - **`Not soaked:`** means the property sets its own `numRuns`. Take it out and soak again.
-   - **A failure** prints the shrunk input, the seed, and how many tests it took to fail.
-3. **If the soak says the time limit cut shrinking short,** replay the seed and count it gives on that test alone. Use the input that replay shrinks to. The replay command is in [When one fails](#when-one-fails).
+   - **A failure** prints the shrunk input, the seed and path, and how many tests it took to fail.
+3. **If the soak says the time limit cut shrinking short,** replay the seed and path it gives on that test alone. Use the input that replay shrinks to. The replay command is in [When one fails](#when-one-fails).
 4. **Handle each failure** as [When one fails](#when-one-fails) says.
 5. **Soak it again.**
 
@@ -79,13 +79,13 @@ Once a soak passes, say in the pull request how many inputs it ran and what it f
 
 ### When one fails
 
-- **Its output gives a seed, and how many tests it took to fail.** Run the same input again, with full shrinking, on that test alone. Every property the command runs uses the seed, so name the file and the test:
+- **Its output gives a seed and a path,** as `{ seed: <seed>, path: "<path>", endOnFailure: true }`. Run the same input again, with full shrinking, on that test alone. Every property the command runs uses the seed and path, so name the file and the test:
 
   ```bash
-  PROPERTY_SEED=<seed> PROPERTY_RUNS=<tests it took> npx vitest run <path to file> -t "<test name>" --testTimeout=0 --coverage.enabled=false
+  PROPERTY_SEED=<seed> PROPERTY_PATH=<path> npx vitest run <path to file> -t "<test name>" --testTimeout=0 --coverage.enabled=false
   ```
 
-  For a failure from a normal run or CI, rather than a soak, `PROPERTY_SEED` alone is enough. For a file under `scripts/`, add `-c vitest.tooling.config.ts`. A replay of a soak's failure takes about as long as the soak took to reach it, so run it as a background command too.
+  For a failure from a normal run or CI, rather than a soak, `PROPERTY_SEED` alone is enough. For a file under `scripts/`, add `-c vitest.tooling.config.ts`. If the path replay doesn't reproduce the failure, replay with `PROPERTY_RUNS=<tests it took>` in place of `PROPERTY_PATH`, as a background command, since it takes as long as the soak took to fail.
 
 - **Decide where the fault is.** Either the property or its generator may be wrong, or the code may be. A wrong property might state a rule that doesn't hold for an input the code handles correctly.
 - **Keep the shrunk input** as [Keeping a failing input](#keeping-a-failing-input) says, before you fix anything.
