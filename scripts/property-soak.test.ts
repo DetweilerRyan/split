@@ -311,15 +311,19 @@ describe('replaying by path', () => {
     expect(replay.calls()).toBe(original.calls() - run);
   });
 
-  it('says so when a property that sets its own numRuns passes before reaching the failing run', () => {
-    // Half the inputs are skipped, so input 50 can fail after 25 passing runs. The replay passes
-    // each input before it, so the property's own 50 runs end before input 50.
-    const halfSkipped = fc.property(fc.integer(), (n) => {
+  it('says so when a property that sets its own numRuns ends before the failing run', () => {
+    // Skips half its inputs and sets its own 50 runs, so from seed 11 it fails at input 72, after
+    // 40 skips. The replay passes each input before 72, and the property's 50 runs end first.
+    const halfSkipped = fc.property(fc.integer({ min: 0, max: 999 }), (n) => {
       fc.pre(n % 2 === 0);
+      expect(n % 100).not.toBe(42);
     });
-    const lines: string[] = [];
-    const soak = readSoak({ PROPERTY_SEED: '3', PROPERTY_PATH: '50' });
+    const failure = fc.check(halfSkipped, { seed: 11, numRuns: 50 });
+    const path = failure.counterexamplePath ?? '';
+    const run = Number(path.split(':')[0]);
+    const soak = readSoak({ PROPERTY_SEED: '11', PROPERTY_PATH: path });
     if (soak === undefined) throw new Error('readSoak read no replay.');
+    const lines: string[] = [];
 
     const replayed = fc.check(halfSkipped, {
       ...soakSettings(soak),
@@ -331,9 +335,12 @@ describe('replaying by path', () => {
       ],
     });
 
+    expect(failure.failed).toBe(true);
+    expect(run).toBeGreaterThan(50);
+    expect(fc.check(halfSkipped, { seed: 11, numRuns: 50, path }).failed).toBe(true);
     expect(replayed.failed).toBe(false);
     expect(lines).toStrictEqual([
-      'Not replayed: this property passed 50 inputs without failing at input 50 of PROPERTY_PATH. Check that -t names the test that failed, and that the test sets no numRuns of its own. Otherwise replay with PROPERTY_RUNS.',
+      `Not replayed: this property passed 50 inputs without failing at input ${String(run)} of PROPERTY_PATH. Check that -t names the test that failed, and that the test sets no numRuns of its own. Otherwise replay with PROPERTY_RUNS.`,
     ]);
   });
 });
