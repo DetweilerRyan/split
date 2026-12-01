@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Fails when a module the browser loads before the Temporal polyfill reaches app code early.
-// scripts/check-entry-imports.md says what it checks, and how to fix a failure.
+// scripts/check-entry-imports/check-entry-imports.md says what it checks, and how to fix a failure.
 //
-// Usage: node scripts/check-entry-imports.ts
+// Usage: node scripts/check-entry-imports/check-entry-imports.ts
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -193,7 +193,7 @@ export function problems(modules: readonly Checked[]): readonly string[] {
           `${file} imports '${specifier}' statically, so it loads before the Temporal polyfill. ` +
           'Load app code with import() in a loader in app/RoomApp.tsx, which installs the polyfill ' +
           'first. Route files, RoomApp and instrumentation-client.ts import only Next.js, React, ' +
-          'stylesheets and the modules scripts/check-entry-imports.ts allows.',
+          'stylesheets and the modules scripts/check-entry-imports/check-entry-imports.ts allows.',
       ),
     ...lazy
       .filter((entry) => !isAllowedLazily(entry))

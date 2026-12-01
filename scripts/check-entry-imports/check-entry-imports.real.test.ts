@@ -12,7 +12,7 @@ const script = fileURLToPath(new URL('./check-entry-imports.ts', import.meta.url
  * holds the files one scenario adds or replaces. Each file ends in `.txt`, as oxCrap's fixtures do,
  * so no tool in this repository lints, formats or type-checks it; the suffix comes off when copied.
  */
-const fixtures = fileURLToPath(new URL('./check-entry-imports-fixtures/', import.meta.url));
+const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
 
 /** Takes `.txt` off every file under `folder`. */
 function unwrap(folder: string) {
@@ -41,7 +41,7 @@ function refusal(file: string, specifier: string) {
     `${file} imports '${specifier}' statically, so it loads before the Temporal polyfill. ` +
     'Load app code with import() in a loader in app/RoomApp.tsx, which installs the polyfill ' +
     'first. Route files, RoomApp and instrumentation-client.ts import only Next.js, React, ' +
-    'stylesheets and the modules scripts/check-entry-imports.ts allows.\n'
+    'stylesheets and the modules scripts/check-entry-imports/check-entry-imports.ts allows.\n'
   );
 }
 

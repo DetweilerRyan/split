@@ -7,7 +7,7 @@ import { loadTemporalPolyfill } from '@/polyfills/temporal';
 // imports its chunk, so no app code runs without it. A failed download rejects the loader, as a
 // failed chunk does, so the route's error boundary reports either. Keep the chunk's `import()` the
 // loader's only one: Next's `dynamic` transform records the `import()` it finds there.
-// Nothing this module imports statically may reach `Temporal`: scripts/check-entry-imports.ts.
+// Nothing this module imports statically may reach `Temporal`: scripts/check-entry-imports/check-entry-imports.ts.
 
 function loading() {
   return (
