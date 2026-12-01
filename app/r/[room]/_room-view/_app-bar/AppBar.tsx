@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronRight, Pencil, Share2, Users } from 'lucide-react';
-import { formatPurchaseTime, parsePurchasedAt } from '@/domain/receipt/mealInfo';
+import { purchaseTimeText } from '@/domain/receipt/mealInfo';
 import type { Participant, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
 import { getConnectionStatusDisplay } from './connectionStatus';
@@ -7,7 +7,7 @@ import { getConnectionStatusDisplay } from './connectionStatus';
 type AppBarProps = {
   /** The receipt it names, when it was bought and which meal it was. */
   readonly title: string;
-  readonly purchasedAt: string;
+  readonly purchasedAt: RoomSnapshot['purchasedAt'];
   readonly mealType: string;
   /** How the room is connected, and who's online. */
   readonly connection: RoomSnapshot['connection'];
@@ -38,8 +38,7 @@ export function AppBar({
   onShare,
   className,
 }: AppBarProps) {
-  const purchase = parsePurchasedAt(purchasedAt);
-  const when = purchase !== null ? formatPurchaseTime(purchase) : null;
+  const when = purchaseTimeText(purchasedAt);
   const initial = title.trim().charAt(0).toUpperCase();
   const {
     label: statusLabel,
@@ -79,11 +78,7 @@ export function AppBar({
                 </span>
                 <span className="flex items-center gap-1 truncate text-xs text-slate-600">
                   <CalendarDays size={12} className="shrink-0" aria-hidden="true" />
-                  <span className="truncate">
-                    {when !== null
-                      ? `${when.day}${when.time !== '' ? ` · ${when.time}` : ''}`
-                      : 'Date not on receipt'}
-                  </span>
+                  <span className="truncate">{when ?? 'Date not on receipt'}</span>
                 </span>
                 {mealType !== '' && (
                   <span className="block truncate text-xs font-semibold text-indigo-600">

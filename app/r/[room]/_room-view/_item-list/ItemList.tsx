@@ -5,7 +5,7 @@ import type {
   ParticipantId,
   ReceiptItem,
 } from '@/domain/receipt/roomSnapshot';
-import { formatMoney } from '@/domain/money/currency';
+import { formatMoney, type CurrencyCode } from '@/domain/money/currency';
 import { shareItems } from '@/domain/receipt/math';
 import { ItemRow } from './ItemRow';
 
@@ -15,7 +15,7 @@ type ItemListProps = {
   readonly participants: readonly Participant[];
   readonly activeId: ParticipantId | null;
   readonly editing: boolean;
-  readonly currency: string;
+  readonly currency: CurrencyCode;
   /** The items' total, in major units of the currency, as the receipt rounds it. */
   readonly total: number;
   readonly filter: 'all' | 'unclaimed' | 'mine';

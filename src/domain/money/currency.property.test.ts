@@ -86,26 +86,27 @@ describe('normalizeCurrency', () => {
 });
 
 describe('minor units', () => {
-  it("counts an amount in the currency's own minor units, in any case", () => {
+  it("counts an amount in the currency's own minor units", () => {
     fc.assert(
-      fc.property(
-        knownCurrency.chain(({ code, exponent }) =>
-          anyCase(code).map((written) => ({ written, exponent })),
-        ),
-        minorAmount,
-        ({ written, exponent }, minor) => {
-          expect(toMinor(minor / 10 ** exponent, written)).toBe(minor);
-        },
-      ),
+      fc.property(knownCurrency, minorAmount, ({ code, exponent }, minor) => {
+        expect(toMinor(minor / 10 ** exponent, currencyCodeSchema.decode(code))).toBe(minor);
+      }),
     );
   });
 
   it('gets back the minor amount it started from, whatever the currency', () => {
     fc.assert(
-      fc.property(anyCurrency, minorAmount, (code, minor) => {
-        const written = code as string;
-        expect(toMinor(fromMinor(minor, written), written)).toBe(minor);
-      }),
+      fc.property(
+        fc.oneof(
+          threeLetters,
+          knownCurrency.chain(({ code }) => anyCase(code)),
+        ),
+        minorAmount,
+        (written, minor) => {
+          const code = currencyCodeSchema.decode(written);
+          expect(toMinor(fromMinor(minor, code), code)).toBe(minor);
+        },
+      ),
     );
   });
 });

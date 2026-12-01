@@ -1,5 +1,15 @@
 import type { Participant, ParticipantId, ReceiptItem, RoomSnapshot } from './roomSnapshot';
-import { currencyExponent, fromMinor, normalizeCurrency, toMinor } from '../money/currency';
+import { amountOrZero } from '../money/amount';
+import {
+  type CurrencyCode,
+  currencyCodeSchema,
+  currencyExponent,
+  fromMinor,
+  toMinor,
+} from '../money/currency';
+
+/** The currency a bank charge is in, which totals show in when the room names no other. */
+const BANK_CURRENCY = currencyCodeSchema.decode('USD');
 
 export type PersonTotal = {
   readonly participant: RoomSnapshot['participants'][number];
@@ -18,9 +28,9 @@ export type PersonTotal = {
 
 /** A receipt's totals, as computeReceiptMath works them out from a snapshot. */
 export type ReceiptMath = {
-  readonly currency: string;
+  readonly currency: CurrencyCode;
   readonly exponent: number;
-  readonly displayCurrency: string | null;
+  readonly displayCurrency: CurrencyCode | null;
   readonly itemsSubtotal: number;
   readonly cardTotal: number;
   readonly grandTotal: number;
@@ -100,7 +110,7 @@ export function isClaimed(item: ReceiptItem, participants: readonly Participant[
 export function claimedPercent(
   items: readonly ReceiptItem[],
   participants: readonly Participant[],
-  currency: string,
+  currency: CurrencyCode,
 ): number | null {
   if (items.length === 0) return null;
   const unclaimed = items.filter((item) => !isClaimed(item, participants));
@@ -133,7 +143,7 @@ export type ClaimProgress = {
 export function claimProgress(
   items: readonly ReceiptItem[],
   participants: readonly Participant[],
-  currency: string,
+  currency: CurrencyCode,
 ): ClaimProgress | null {
   const percent = claimedPercent(items, participants, currency);
   if (percent === null) return null;
@@ -161,9 +171,9 @@ export function splitItemMinor(
   item: ReceiptItem,
   itemIndex: number,
   participants: readonly Participant[],
-  currency: string,
+  currency: CurrencyCode,
 ): readonly ItemShare[] {
-  const itemMinor = toMinor(item.eur, currency);
+  const itemMinor = toMinor(amountOrZero(item.eur), currency);
   const claimants = claimantsOf(item, participants);
   if (claimants.length === 0) return [];
   const base = Math.floor(itemMinor / claimants.length);
@@ -182,7 +192,7 @@ export function splitItemMinor(
 export function shareItems(
   items: readonly ReceiptItem[],
   participants: readonly Participant[],
-  currency: string,
+  currency: CurrencyCode,
 ): readonly SharedItem[] {
   return items.map((item, itemIndex) => ({
     item,
@@ -191,7 +201,7 @@ export function shareItems(
 }
 
 export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
-  const currency = normalizeCurrency(snapshot.currency);
+  const { currency } = snapshot;
   const exp = currencyExponent(currency);
   // Filled in place below, as a local working value; ReceiptMath gives callers each total as readonly.
   const perPerson: Record<ParticipantId, { -readonly [K in keyof PersonTotal]: PersonTotal[K] }> =
@@ -219,8 +229,8 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
 
   const itemsSubtotalMinor = subtotalMinor(snapshot.items, currency);
   const people = Object.values(perPerson);
-  const cardTipMinor = toMinor(snapshot.cardTipEur, currency);
-  const cashTipMinor = toMinor(snapshot.cashTipEur, currency);
+  const cardTipMinor = toMinor(amountOrZero(snapshot.cardTipEur), currency);
+  const cashTipMinor = toMinor(amountOrZero(snapshot.cashTipEur), currency);
   allocate(cardTipMinor, people, (person) => person.itemsSubtotalMinor).forEach(
     ({ part: person, share }) => {
       person.cardTipShareMinor = share;
@@ -275,16 +285,19 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
 }
 
 /** The items' amounts added up in minor units of `currency`, each rounded to a minor unit first. */
-function subtotalMinor(items: readonly ReceiptItem[], currency: string) {
-  return items.reduce((sum, item) => sum + toMinor(item.eur, currency), 0);
+function subtotalMinor(items: readonly ReceiptItem[], currency: CurrencyCode) {
+  return items.reduce((sum, item) => sum + toMinor(amountOrZero(item.eur), currency), 0);
 }
 
 /**
  * The amounts of the items priced above zero added up, as subtotalMinor adds them, leaving out
  * free items and discount lines.
  */
-function chargesMinor(items: readonly ReceiptItem[], currency: string) {
-  return items.reduce((sum, item) => sum + Math.max(0, toMinor(item.eur, currency)), 0);
+function chargesMinor(items: readonly ReceiptItem[], currency: CurrencyCode) {
+  return items.reduce(
+    (sum, item) => sum + Math.max(0, toMinor(amountOrZero(item.eur), currency)),
+    0,
+  );
 }
 
 /** Whether a receipt's totals are shown in another currency, and at what rate. */
@@ -292,7 +305,7 @@ type Conversion =
   | { readonly kind: 'none' }
   | {
       readonly kind: 'converting';
-      readonly displayCurrency: string;
+      readonly displayCurrency: CurrencyCode;
       readonly effectiveRate: number;
       /** False when the rate comes from the bank charge, true when it's the stored rate. */
       readonly isEstimatedRate: boolean;
@@ -306,25 +319,21 @@ type Conversion =
  */
 function conversionOf(
   snapshot: Pick<RoomSnapshot, 'displayCurrency' | 'bankUsd' | 'rate'>,
-  currency: string,
+  currency: CurrencyCode,
   cardTotal: number,
 ): Conversion {
-  const displayCurrency =
-    snapshot.displayCurrency !== ''
-      ? normalizeCurrency(snapshot.displayCurrency)
-      : snapshot.bankUsd > 0
-        ? 'USD'
-        : null;
+  const bankCharge = amountOrZero(snapshot.bankUsd);
+  const displayCurrency = snapshot.displayCurrency ?? (bankCharge > 0 ? BANK_CURRENCY : null);
   if (displayCurrency === null || displayCurrency === currency) return { kind: 'none' };
-  if (snapshot.bankUsd > 0 && cardTotal > 0) {
+  if (bankCharge > 0 && cardTotal > 0) {
     return {
       kind: 'converting',
       displayCurrency,
-      effectiveRate: snapshot.bankUsd / cardTotal,
+      effectiveRate: bankCharge / cardTotal,
       isEstimatedRate: false,
     };
   }
-  if (snapshot.rate > 0) {
+  if (snapshot.rate !== null) {
     return {
       kind: 'converting',
       displayCurrency,

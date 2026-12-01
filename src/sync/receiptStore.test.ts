@@ -101,6 +101,57 @@ describe('hydrating a seed through the store', () => {
   });
 });
 
+describe("reading the room's details", () => {
+  /** A store on a room with a card tip, a purchase time and one item. */
+  function storeWithDetails() {
+    const doc = new Y.Doc();
+    const store = new ReceiptStore(doc);
+    store.setMeta('cardTipEur', 2);
+    doc.getMap('meta').set('purchasedAt', '2026-11-30');
+    store.addItem('Soup', '', 4);
+    return { doc, store };
+  }
+
+  it('reads a bigint a peer stored without throwing, as no rate', () => {
+    const doc = new Y.Doc();
+    const store = new ReceiptStore(doc);
+    doc.getMap('meta').set('rate', BigInt(10));
+    expect(store.getSnapshot().rate).toBeNull();
+  });
+
+  it('keeps the decoded details while only an item or a claim changes', () => {
+    const { store } = storeWithDetails();
+    const before = store.getSnapshot();
+    const [soup] = before.items;
+    assert(soup !== undefined, 'the room has an item');
+    store.updateItem(soup.id, 'name', 'Broth');
+    store.toggleClaim(soup.id, alex);
+    const after = store.getSnapshot();
+    expect(after.items[0]?.name).toBe('Broth');
+    expect(after.cardTipEur).toBe(before.cardTipEur);
+    expect(after.purchasedAt).toBe(before.purchasedAt);
+  });
+
+  it('decodes the details afresh once a stored detail changes', () => {
+    const { store } = storeWithDetails();
+    const before = store.getSnapshot();
+    store.setMeta('title', 'Lunch');
+    const after = store.getSnapshot();
+    expect(after.title).toBe('Lunch');
+    expect(after.cardTipEur).not.toBe(before.cardTipEur);
+    expect(after.cardTipEur).toStrictEqual(before.cardTipEur);
+  });
+
+  it('reads a detail changed from NaN to null afresh, though JSON writes both as null', () => {
+    const doc = new Y.Doc();
+    const store = new ReceiptStore(doc);
+    doc.getMap('meta').set('cardTipEur', Number.NaN);
+    expect(store.getSnapshot().cardTipEur).toStrictEqual({ kind: 'invalid', raw: 'NaN' });
+    doc.getMap('meta').set('cardTipEur', null);
+    expect(store.getSnapshot().cardTipEur).toStrictEqual({ kind: 'empty' });
+  });
+});
+
 describe('adding a participant', () => {
   it('returns the colour it stores for each participant', () => {
     const store = new ReceiptStore(new Y.Doc());
@@ -187,6 +238,16 @@ describe('ids stored in the document', () => {
     item.set('order', 0);
     doc.getMap<Y.Map<unknown>>('items').set(key, item);
   }
+
+  it("reads an id a peer stored as Y.Text by its text, rather than the entry's key", () => {
+    const doc = new Y.Doc();
+    storeParticipant(doc, 'p-sam', new Y.Text('p-sam'), 'Sam');
+    storeParticipant(doc, 'key-not-an-id', new Y.Text('p-amy'), 'Amy');
+    storeItem(doc, 'key-not-an-item', new Y.Text('item-0'));
+    const snapshot = new ReceiptStore(doc).getSnapshot();
+    expect(snapshot.participants.map(({ id }) => id).toSorted()).toEqual(['p-amy', 'p-sam']);
+    expect(snapshot.items.map(({ id }) => id)).toEqual(['item-0']);
+  });
 
   it('leaves out a participant stored as p-, and its claims, with a warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -281,7 +342,7 @@ describe('ids stored in the document', () => {
         id: 'bread',
         name: 'Item',
         en: '',
-        eur: 0,
+        eur: { kind: 'empty' },
         order: 999,
         claims: { 'p-amy': false, 'p-zoe': true },
       },

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney } from '../money/currency';
-import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
+import { currencyCodeSchema, formatMoney } from '../money/currency';
+import {
+  type RoomMeta,
+  type RoomSnapshot,
+  itemIdSchema,
+  participantIdSchema,
+  receiptItemFieldsSchema,
+  roomMetaSchema,
+} from './roomSnapshot';
 import { buildExportText } from './exportText';
 
 /** The participant id of the participant named `name`. */
@@ -8,35 +15,40 @@ function idOf(name: string) {
   return participantIdSchema.parse(`p-${name.toLowerCase()}`);
 }
 
+/**
+ * Lunch in `currency` with these items and claimants, and with `details`, in the form the room
+ * stores them, such as `{ bankUsd: 11 }`. Details it isn't given read as none.
+ */
 function receipt(
   currency: string,
-  amounts: readonly number[],
+  amounts: readonly (number | string)[],
   claimants: readonly (readonly string[])[],
+  details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
 ): RoomSnapshot {
   const names = ['Ana', 'Ben', 'Cy'];
   return {
-    title: 'Lunch',
-    address: '',
-    phone: '',
-    website: '',
-    purchasedAt: '',
-    mealType: '',
-    cardTipEur: 0,
-    cashTipEur: 0,
-    bankUsd: 0,
-    currency,
-    displayCurrency: '',
-    rate: 0,
-    rateDate: '',
+    ...roomMetaSchema.parse({
+      title: 'Lunch',
+      address: '',
+      phone: '',
+      website: '',
+      purchasedAt: '',
+      mealType: '',
+      cardTipEur: 0,
+      cashTipEur: 0,
+      bankUsd: 0,
+      currency,
+      displayCurrency: '',
+      rate: 0,
+      rateDate: '',
+      ...details,
+    }),
     connection: { provider: 'WebRTC', status: 'connected' },
     peers: [],
     participants: names.map((name, colorIdx) => ({ id: idOf(name), name, colorIdx })),
     items: amounts.map((eur, order) => ({
       id: itemIdSchema.parse(`item-${order}`),
-      name: `Dish ${order + 1}`,
-      en: '',
-      eur,
-      order,
+      ...receiptItemFieldsSchema.parse({ name: `Dish ${order + 1}`, en: '', eur, order }),
       claims: Object.fromEntries(
         names.map((name) => [idOf(name), claimants[order]?.includes(name) === true]),
       ),
@@ -47,16 +59,16 @@ function receipt(
 // The summary formats money in the runtime's default locale, so the expected text does too;
 // what these tests check is the amounts, not how they're written.
 function usd(amount: number) {
-  return formatMoney(amount, 'USD');
+  return formatMoney(amount, currencyCodeSchema.decode('USD'));
 }
 function eur(amount: number) {
-  return formatMoney(amount, 'EUR');
+  return formatMoney(amount, currencyCodeSchema.decode('EUR'));
 }
 function jpy(amount: number) {
-  return formatMoney(amount, 'JPY');
+  return formatMoney(amount, currencyCodeSchema.decode('JPY'));
 }
 function kwd(amount: number) {
-  return formatMoney(amount, 'KWD');
+  return formatMoney(amount, currencyCodeSchema.decode('KWD'));
 }
 
 describe('buildExportText', () => {
@@ -111,12 +123,11 @@ describe('buildExportText', () => {
   it('converts each total at the bank charge, and lists the cash tip in the totals', () => {
     // The card paid €10.00 and the bank charged $11.00, so €1 is $1.10; Ana owes €10.00 and the
     // €2.00 cash tip, which is $13.20.
-    const snapshot = {
-      ...receipt('EUR', [10], [['Ana']]),
+    const snapshot = receipt('EUR', [10], [['Ana']], {
       cashTipEur: 2,
       bankUsd: 11,
       displayCurrency: 'USD',
-    };
+    });
     expect(buildExportText(snapshot)).toBe(
       [
         '🧾 Lunch',
@@ -129,6 +140,68 @@ describe('buildExportText', () => {
         `Ben: ${usd(0)} (${eur(0)})`,
         `Cy: ${usd(0)} (${eur(0)})`,
         `Total: ${eur(12)}`,
+      ].join('\n'),
+    );
+  });
+
+  it("writes a bank charge it can't read as written, and says so, converting at the stored rate", () => {
+    // With no bank charge to go by, €10.00 converts at the stored 1.2 to $12.00.
+    const snapshot = receipt('EUR', [10], [['Ana']], {
+      bankUsd: '11,00',
+      displayCurrency: 'USD',
+      rate: 1.2,
+    });
+    expect(buildExportText(snapshot)).toBe(
+      [
+        '🧾 Lunch',
+        '💱 Currency: EUR',
+        '💱 Rate: 1 EUR = 1.2000 USD (est.)',
+        "💳 Bank charged: 11,00 (can't read this amount)",
+        `Ana: ${usd(12)} (${eur(10)})`,
+        `  • Dish 1: ${eur(10)}`,
+        `Ben: ${usd(0)} (${eur(0)})`,
+        `Cy: ${usd(0)} (${eur(0)})`,
+        `Total: ${eur(10)}`,
+      ].join('\n'),
+    );
+  });
+
+  it("writes an item's price it can't read as written, and says so, counting it as 0", () => {
+    expect(buildExportText(receipt('EUR', ['5,50'], [['Ana']]))).toBe(
+      [
+        '🧾 Lunch',
+        '💱 Currency: EUR',
+        `Ana: ${eur(0)}`,
+        "  • Dish 1: 5,50 (can't read this amount)",
+        `Ben: ${eur(0)}`,
+        `Cy: ${eur(0)}`,
+        `Total: ${eur(0)}`,
+      ].join('\n'),
+    );
+  });
+
+  it("writes a rate's date it can't read as written, and says so", () => {
+    const snapshot = receipt('EUR', [10], [['Ana']], {
+      displayCurrency: 'USD',
+      rate: 1.2,
+      rateDate: '6th of March',
+    });
+    expect(buildExportText(snapshot).split('\n')[2]).toBe(
+      "💱 Rate: 1 EUR = 1.2000 USD (6th of March, can't read this date)",
+    );
+  });
+
+  it("writes a cash tip it can't read as written, and says so, leaving it out of the totals", () => {
+    expect(buildExportText(receipt('EUR', [10], [['Ana']], { cashTipEur: '2,00' }))).toBe(
+      [
+        '🧾 Lunch',
+        '💱 Currency: EUR',
+        "💶 Cash tip: 2,00 (can't read this amount)",
+        `Ana: ${eur(10)}`,
+        `  • Dish 1: ${eur(10)}`,
+        `Ben: ${eur(0)}`,
+        `Cy: ${eur(0)}`,
+        `Total: ${eur(10)}`,
       ].join('\n'),
     );
   });

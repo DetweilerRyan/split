@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import { type RoomMeta, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { EditReceiptDrawer } from './EditReceiptDrawer';
 import type { RefreshStatus } from './useExchangeRate';
 
-const receipt: RoomSnapshot = {
+/** The receipt's details, as the room stores them. */
+const receipt = {
   title: 'Trattoria Da Enzo',
   address: '',
   phone: '',
@@ -19,10 +20,6 @@ const receipt: RoomSnapshot = {
   displayCurrency: '',
   rate: 0,
   rateDate: '',
-  participants: [],
-  items: [],
-  connection: { provider: 'WebRTC', status: 'connected' },
-  peers: [],
 };
 
 const failed: RefreshStatus = { status: 'failed', checkedAt: null };
@@ -30,8 +27,9 @@ const failed: RefreshStatus = { status: 'failed', checkedAt: null };
 /** Shown in dollars at 1.08, the rate looked up on 6 March. */
 const inDollars = { displayCurrency: 'USD', rate: 1.08, rateDate: '2026-03-06' } as const;
 
+/** Renders the drawer for the receipt with `details`, written as the room stores them. */
 async function renderDrawer(
-  details: Partial<RoomSnapshot> = {},
+  details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
   refresh: RefreshStatus = { status: 'idle', checkedAt: null },
 ) {
   const handlers = {
@@ -43,7 +41,17 @@ async function renderDrawer(
     onAddItem: vi.fn(),
   };
   const screen = await render(
-    <EditReceiptDrawer snapshot={{ ...receipt, ...details }} refresh={refresh} {...handlers} />,
+    <EditReceiptDrawer
+      snapshot={{
+        ...roomMetaSchema.parse({ ...receipt, ...details }),
+        participants: [],
+        items: [],
+        connection: { provider: 'WebRTC', status: 'connected' },
+        peers: [],
+      }}
+      refresh={refresh}
+      {...handlers}
+    />,
   );
   return { screen, ...handlers };
 }
@@ -106,6 +114,14 @@ describe('EditReceiptDrawer: the receipt', () => {
     expect(onMeta).toHaveBeenLastCalledWith('bankUsd', 3.75);
   });
 
+  it("leaves a card tip that isn't an amount out of its field, and shows it below, marked", async () => {
+    const { screen } = await renderDrawer({ cardTipEur: '12,50' });
+    const card = screen.getByRole('spinbutton', { name: 'Card tip (EUR)', exact: true });
+    await expect.element(card).toHaveValue(null);
+    await expect.element(card).toHaveAccessibleDescription("12,50 Can't read this amount");
+    await expect.element(screen.getByText('12,50', { exact: true })).toBeVisible();
+  });
+
   it('shows a bank charge there is', async () => {
     const { screen } = await renderDrawer({ bankUsd: 12.4 });
     await expect
@@ -144,6 +160,14 @@ describe('EditReceiptDrawer: converting shares', () => {
     await expect.element(rate).toHaveValue(1.08);
     await userEvent.fill(rate, '1.1');
     expect(onRate).toHaveBeenLastCalledWith(1.1);
+  });
+
+  it("says a rate's date can't be read beside its field, keeping the note out of its name", async () => {
+    const { screen } = await renderDrawer({ ...inDollars, rateDate: '6th of March' });
+    const rate = screen.getByRole('spinbutton', { name: /^Rate/ });
+    await expect.element(rate).toHaveAccessibleName('Rate (1 EUR = ? USD) · 6th of March');
+    await expect.element(screen.getByText("Can't read this date")).toBeVisible();
+    await expect.element(rate).toHaveAccessibleDescription(/Can't read this date$/);
   });
 
   it('says a refresh failed, and which day the rate shown is from', async () => {

@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 // The app's tests, which `npm test` runs, in three projects chosen by file name, and a fourth,
-// `polyfill`, that reruns the domain's unit tests on temporal-polyfill;
+// `polyfill`, that reruns the domain's, sync's and services' unit tests on temporal-polyfill;
 // docs/engineering/testing/testing-conventions.md says which a test belongs in.
 // `<module>.browser.test.ts(x)` runs in headless Chromium through Playwright,
 // `<module>.real.test.ts` runs in Node with real programs and files, and every other
@@ -70,11 +70,15 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          // The domain's tests again, with temporal-polyfill's `Temporal` in place of Node's, as
-          // on an iPhone. `npm test` runs it with `real`, since its coverage repeats `unit`'s.
+          // The domain's, sync's and services' tests again, with temporal-polyfill's `Temporal` in
+          // place of Node's, as on an iPhone. `npm test` runs it with `real`, since its coverage repeats `unit`'s.
           name: 'polyfill',
           environment: 'node',
-          include: ['src/domain/**/*.test.ts'],
+          include: [
+            'src/domain/**/*.test.ts',
+            'src/sync/**/*.test.ts',
+            'src/services/**/*.test.ts',
+          ],
           exclude: [...ignored, ...browserTests, ...realTests],
           setupFiles: ['scripts/property-soak.setup.ts', 'src/polyfills/temporal.setup.ts'],
         },

@@ -19,7 +19,7 @@
 ## How it's tested
 
 - **[`temporal.test.ts`](temporal.test.ts)** checks that it loads the polyfill only when `Temporal` is missing.
-- **The `polyfill` Vitest project** reruns the domain's tests with the built-in `Temporal` replaced by the polyfill. [`temporal.setup.ts`](temporal.setup.ts) makes the swap, and throws if it didn't happen.
+- **The `polyfill` Vitest project,** which [testing conventions](../../docs/engineering/testing/testing-conventions.md) describes, reruns unit tests with the built-in `Temporal` replaced by the polyfill. [`temporal.setup.ts`](temporal.setup.ts) makes the swap, and throws if it didn't happen.
 - **The end-to-end tests run every scenario that opens the app twice in Chromium,** the second time with `Temporal` deleted, as [end-to-end testing](../../docs/engineering/testing/end-to-end-testing.md) says. That run fails if the app didn't end up on the polyfill's `Temporal`.
 
 ## Removing it

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
+import { rateDateText } from '@/domain/money/rateDate';
 import { ReceiptStore } from '@/sync/receiptStore';
 import { useReceiptStore } from '@/sync/useReceiptStore';
 import {
@@ -59,9 +60,16 @@ async function setup(rates: RateService) {
   function current() {
     return hook.result.current;
   }
+  // The room's rate as text and numbers, as the room stores it: no display currency is `''`, no
+  // rate is 0 and no rate date is `''`.
   function rate() {
     const { currency, displayCurrency, rate, rateDate } = store.getSnapshot();
-    return { currency, displayCurrency, rate, rateDate };
+    return {
+      currency,
+      displayCurrency: displayCurrency ?? '',
+      rate: rate ?? 0,
+      rateDate: rateDateText(rateDate) ?? '',
+    };
   }
   // Another person in the room, whose changes reach this one as they would over the network.
   function peerSetsRate(displayCurrency: string, rate: number, rateDate: string) {

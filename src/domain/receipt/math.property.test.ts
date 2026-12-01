@@ -1,6 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
+import {
+  type RoomSnapshot,
+  itemIdSchema,
+  participantIdSchema,
+  receiptItemFieldsSchema,
+  roomMetaSchema,
+} from './roomSnapshot';
 import {
   allocateMinor,
   claimedPercent,
@@ -44,16 +50,16 @@ const receiptCurrency = fc.oneof(
     .map((written): WrittenCurrency => ({ written, code: 'USD', exponent: 2 })),
 );
 
-/** The display currency: none, the receipt's own in any case, another one, or an invalid one that means USD. */
+/**
+ * The display currency: the receipt's own in any case, another one, or none, written as nothing or
+ * as text that isn't a currency, which the room reads as none.
+ */
 const displayCurrency = fc.oneof(
-  fc.constant(''),
+  fc.constantFrom('', 'US', 'dollars', '12€', ' EUR'),
   writtenAs('USD', 2),
   writtenAs('EUR', 2),
   writtenAs('JPY', 0),
   writtenAs('KWD', 3),
-  fc
-    .constantFrom('US', 'dollars', '12€', ' EUR')
-    .map((written): WrittenCurrency => ({ written, code: 'USD', exponent: 2 })),
 );
 
 const ids = ['a', 'b', 'c', 'd'] as const;
@@ -99,28 +105,32 @@ function snapshotOf(r: Receipt): RoomSnapshot {
     .slice(0, r.participantCount)
     .map((id, colorIdx) => ({ id: idOf(id), name: id.toUpperCase(), colorIdx }));
   return {
-    title: 'Receipt',
-    address: '',
-    phone: '',
-    website: '',
-    purchasedAt: '',
-    mealType: '',
-    cardTipEur: major(r.cardTipMinor, r.currency.exponent),
-    cashTipEur: major(r.cashTipMinor, r.currency.exponent),
-    bankUsd: r.bankUsd,
-    currency: r.currency.written as string,
-    displayCurrency: typeof r.display === 'string' ? r.display : (r.display.written as string),
-    rate: r.rate,
-    rateDate: '',
+    ...roomMetaSchema.parse({
+      title: 'Receipt',
+      address: '',
+      phone: '',
+      website: '',
+      purchasedAt: '',
+      mealType: '',
+      cardTipEur: major(r.cardTipMinor, r.currency.exponent),
+      cashTipEur: major(r.cashTipMinor, r.currency.exponent),
+      bankUsd: r.bankUsd,
+      currency: r.currency.written,
+      displayCurrency: typeof r.display === 'string' ? r.display : r.display.written,
+      rate: r.rate,
+      rateDate: '',
+    }),
     connection: { provider: 'WebRTC', status: 'connected' },
     peers: [],
     participants,
     items: r.items.map((item, order) => ({
       id: itemIdSchema.parse(`item-${order}`),
-      name: `Item ${order}`,
-      en: '',
-      eur: major(item.minor + item.offset, r.currency.exponent),
-      order,
+      ...receiptItemFieldsSchema.parse({
+        name: `Item ${order}`,
+        en: '',
+        eur: major(item.minor + item.offset, r.currency.exponent),
+        order,
+      }),
       claims: Object.fromEntries(
         Object.entries(item.claims).map(([label, claimed]) => [idOf(label), claimed]),
       ),
@@ -278,7 +288,7 @@ describe('computeReceiptMath', () => {
           r.items.map((item) => claimantsOf(r, item).length > 0),
         );
         expect(
-          claimProgress(snapshot.items, snapshot.participants, r.currency.code)?.unclaimed ?? 0,
+          claimProgress(snapshot.items, snapshot.participants, snapshot.currency)?.unclaimed ?? 0,
         ).toBe(major(chargesOf(unclaimed), r.currency.exponent));
         expect(result.itemsSubtotal).toBe(
           major(sum(r.items.map((item) => item.minor)), r.currency.exponent),
@@ -342,7 +352,7 @@ describe('shareItems', () => {
     fc.assert(
       fc.property(receipt, (r) => {
         const snapshot = snapshotOf(r);
-        const shared = shareItems(snapshot.items, snapshot.participants, r.currency.code);
+        const shared = shareItems(snapshot.items, snapshot.participants, snapshot.currency);
         expect(shared.map(({ item }) => item)).toStrictEqual(snapshot.items);
         shared.forEach(({ shares }, index) => {
           const item = r.items[index];
@@ -430,7 +440,7 @@ describe('claimedPercent', () => {
 
   function percentOf(r: Receipt) {
     const snapshot = snapshotOf(r);
-    return claimedPercent(snapshot.items, snapshot.participants, r.currency.code);
+    return claimedPercent(snapshot.items, snapshot.participants, snapshot.currency);
   }
 
   /** A priced receipt of at least one item, every item claimed by a participant. */

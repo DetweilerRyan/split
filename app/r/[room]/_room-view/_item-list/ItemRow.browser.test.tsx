@@ -1,9 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { amountSchema } from '@/domain/money/amount';
+import { currencyCodeSchema } from '@/domain/money/currency';
 import { type ReceiptItem, itemIdSchema, participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { ItemRow } from './ItemRow';
+import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 
+/** An item's price as the room reads it from what's stored: a number, or text a peer wrote. */
+function price(stored: number | string) {
+  return parsedFieldGenericSchema(amountSchema).parse(stored);
+}
+
+const euro = currencyCodeSchema.decode('EUR');
+const yen = currencyCodeSchema.decode('JPY');
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
 const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 } as const;
 const kim = { id: participantIdSchema.parse('p-kim'), name: 'Kim', colorIdx: 2 } as const;
@@ -12,7 +22,7 @@ const tortilla: ReceiptItem = {
   id: itemIdSchema.parse('item-0'),
   name: 'Tortilla',
   en: '',
-  eur: 12,
+  eur: price(12),
   order: 0,
   claims: {},
 };
@@ -26,7 +36,7 @@ async function renderRow(props: Partial<Parameters<typeof ItemRow>[0]> = {}) {
       participants={[alex, sam]}
       activeId={alex.id}
       editing={false}
-      currency="EUR"
+      currency={euro}
       {...handlers}
       {...props}
     />,
@@ -43,6 +53,13 @@ describe('ItemRow', () => {
         .toBeVisible();
       await expect.element(screen.getByText('€12.00')).toBeVisible();
       await expect.element(screen.getByText('Unclaimed')).toBeVisible();
+    });
+
+    it('shows a price that isn’t an amount as written, and says it can’t be read', async () => {
+      const { screen } = await renderRow({ item: { ...tortilla, eur: price('12,50') } });
+      const written = screen.getByText(/^12,50/);
+      await expect.element(written).toHaveTextContent("12,50 Can't read this amount");
+      await expect.element(written.getByText("Can't read this amount")).toBeVisible();
     });
 
     it('shows the English name under the item’s own', async () => {
@@ -87,7 +104,7 @@ describe('ItemRow', () => {
 
     it('says each person’s exact share, in order, when it doesn’t divide evenly', async () => {
       const { screen } = await renderRow({
-        item: { ...tortilla, eur: 10 },
+        item: { ...tortilla, eur: price(10) },
         participants: [alex, sam, kim],
         shares: [
           { participant: alex, minor: 333 },
@@ -102,7 +119,7 @@ describe('ItemRow', () => {
 
     it('says what each person pays in the receipt’s currency', async () => {
       const { screen } = await renderRow({
-        currency: 'JPY',
+        currency: yen,
         shares: [
           { participant: alex, minor: 600 },
           { participant: sam, minor: 600 },
@@ -168,7 +185,12 @@ describe('ItemRow', () => {
   });
 
   describe('when editing', () => {
-    const coffee: ReceiptItem = { ...tortilla, name: 'Café', en: 'Coffee', eur: 2.5 };
+    const coffee: ReceiptItem = {
+      ...tortilla,
+      name: 'Café',
+      en: 'Coffee',
+      eur: price(2.5),
+    };
 
     it('fills each field with the item’s details', async () => {
       const { screen } = await renderRow({ editing: true, item: coffee });
@@ -182,6 +204,46 @@ describe('ItemRow', () => {
       await expect
         .element(screen.getByRole('button', { name: 'Tortilla', exact: true }))
         .not.toBeInTheDocument();
+    });
+
+    it('leaves the price field blank when the price isn’t an amount', async () => {
+      const { screen } = await renderRow({
+        editing: true,
+        item: { ...coffee, eur: price('2,50') },
+      });
+      await expect
+        .element(screen.getByRole('spinbutton', { name: 'Price in EUR' }))
+        .toHaveValue(null);
+    });
+
+    it('shows a price that isn’t an amount under its field, which it describes', async () => {
+      const { screen } = await renderRow({
+        editing: true,
+        item: { ...coffee, eur: price('2,50') },
+      });
+      await expect
+        .element(screen.getByRole('spinbutton', { name: 'Price in EUR' }))
+        .toHaveAccessibleDescription("2,50 Can't read this amount");
+    });
+
+    it('keeps a price that isn’t an amount when you leave its blank field', async () => {
+      const { screen, onUpdate } = await renderRow({
+        editing: true,
+        item: { ...coffee, eur: price('2,50') },
+      });
+      await userEvent.click(screen.getByRole('spinbutton', { name: 'Price in EUR' }));
+      await userEvent.tab();
+      expect(onUpdate).not.toHaveBeenCalled();
+    });
+
+    it('saves a price you type over one that isn’t an amount', async () => {
+      const { screen, onUpdate } = await renderRow({
+        editing: true,
+        item: { ...coffee, eur: price('2,50') },
+      });
+      await userEvent.fill(screen.getByRole('spinbutton', { name: 'Price in EUR' }), '2.5');
+      await userEvent.tab();
+      expect(onUpdate).toHaveBeenCalledExactlyOnceWith('item-0', 'eur', 2.5);
     });
 
     it('saves the name you type when you leave the field', async () => {
@@ -220,7 +282,7 @@ describe('ItemRow', () => {
     });
 
     it('steps the price by the whole unit in a currency with none smaller', async () => {
-      const { screen } = await renderRow({ editing: true, item: coffee, currency: 'JPY' });
+      const { screen } = await renderRow({ editing: true, item: coffee, currency: yen });
       await expect
         .element(screen.getByRole('spinbutton', { name: 'Price in JPY' }))
         .toHaveAttribute('step', '1');

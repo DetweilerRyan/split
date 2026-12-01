@@ -3,6 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { ReceiptEditor } from './ReceiptEditor';
+import { rateDateText } from '@/domain/money/rateDate';
 import {
   type ExchangeRate,
   type RateSources,
@@ -222,6 +223,6 @@ describe('ReceiptEditor', () => {
     await expect.element(rate).toHaveValue(1.08);
     await userEvent.fill(rate, '1.5');
     expect(store.getSnapshot().rate).toBe(1.5);
-    expect(store.getSnapshot().rateDate).toBe('2026-11-30');
+    expect(rateDateText(store.getSnapshot().rateDate)).toBe('2026-11-30');
   });
 });

@@ -1,6 +1,24 @@
 import type { Participant, RoomSnapshot } from './roomSnapshot';
+import type { Amount } from '../money/amount';
 import { formatMoney, fromMinor } from '../money/currency';
+import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
+import { type RateDate, rateDateText } from '../money/rateDate';
 import { computeReceiptMath, type ReceiptMath, splitItemMinor } from './math';
+
+/**
+ * An amount as the summary writes it: formatted when it's above 0, its text marked when it didn't
+ * decode, and `null` when there's none to write.
+ */
+function amountText(field: ParsedField<Amount>, format: (amount: number) => string): string | null {
+  if (field.kind === 'invalid') return `${field.raw} (can't read this amount)`;
+  return field.kind === 'valid' && field.value > 0 ? format(field.value) : null;
+}
+
+/** The day a stored rate is from, as the summary writes it, marked when it couldn't be read. */
+function rateDayText(rateDate: ParsedField<RateDate>): string {
+  const text = rateDateText(rateDate) ?? 'est.';
+  return rateDate.kind === 'invalid' ? `${text}, can't read this date` : text;
+}
 
 export function buildExportText(snapshot: RoomSnapshot): string {
   const math = computeReceiptMath(snapshot);
@@ -10,13 +28,14 @@ export function buildExportText(snapshot: RoomSnapshot): string {
   const lines = [`🧾 ${snapshot.title}`, `💱 Currency: ${math.currency}`];
   if (math.displayCurrency !== null && math.effectiveRate !== null) {
     lines.push(
-      `💱 Rate: 1 ${math.currency} = ${math.effectiveRate.toFixed(4)} ${math.displayCurrency}${math.isEstimatedRate ? ` (${snapshot.rateDate !== '' ? snapshot.rateDate : 'est.'})` : ''}`,
+      `💱 Rate: 1 ${math.currency} = ${math.effectiveRate.toFixed(4)} ${math.displayCurrency}${math.isEstimatedRate ? ` (${rateDayText(snapshot.rateDate)})` : ''}`,
     );
-    if (snapshot.bankUsd > 0) {
-      lines.push(`💳 Bank charged: ${formatMoney(snapshot.bankUsd, math.displayCurrency)}`);
-    }
+    const { displayCurrency } = math;
+    const bank = amountText(snapshot.bankUsd, (amount) => formatMoney(amount, displayCurrency));
+    if (bank !== null) lines.push(`💳 Bank charged: ${bank}`);
   }
-  if (snapshot.cashTipEur > 0) lines.push(`💶 Cash tip: ${fmt(snapshot.cashTipEur)}`);
+  const cashTip = amountText(snapshot.cashTipEur, fmt);
+  if (cashTip !== null) lines.push(`💶 Cash tip: ${cashTip}`);
 
   snapshot.participants.forEach((participant) => {
     lines.push(...personLines(snapshot, math, participant));
@@ -46,9 +65,11 @@ function personLines(
     const shares = splitItemMinor(item, itemIndex, snapshot.participants, math.currency);
     const share = shares.find((each) => each.participant.id === participant.id);
     if (share === undefined) return;
-    lines.push(
-      `  • ${item.name}: ${fmt(fromMinor(share.minor, math.currency))}${shares.length > 1 ? ` (1/${shares.length})` : ''}`,
-    );
+    const amount =
+      item.eur.kind === 'invalid'
+        ? `${item.eur.raw} (can't read this amount)`
+        : fmt(fromMinor(share.minor, math.currency));
+    lines.push(`  • ${item.name}: ${amount}${shares.length > 1 ? ` (1/${shares.length})` : ''}`);
   });
   return lines;
 }

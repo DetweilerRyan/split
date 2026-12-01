@@ -1,21 +1,45 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { type RoomSnapshot, itemIdSchema } from '@/domain/receipt/roomSnapshot';
+import {
+  type RoomMeta,
+  type RoomSnapshot,
+  itemIdSchema,
+  receiptItemFieldsSchema,
+  roomMetaSchema,
+} from '@/domain/receipt/roomSnapshot';
 import { EMPTY_SNAPSHOT } from '@/sync/receiptStore';
 import { ReceiptSummary } from './ReceiptSummary';
 
-// €15.50 of items and a €2 card tip: €17.50 on the card.
-const receipt: RoomSnapshot = {
-  ...EMPTY_SNAPSHOT,
-  title: 'Trattoria Da Enzo',
-  currency: 'EUR',
-  cardTipEur: 2,
-  items: [
-    { id: itemIdSchema.parse('item-0'), name: 'Pizza', en: '', eur: 10, order: 0, claims: {} },
-    { id: itemIdSchema.parse('item-1'), name: 'Wine', en: '', eur: 5.5, order: 1, claims: {} },
-  ],
-};
+// €15.50 of items and a €2 card tip: €17.50 on the card. Its details are written as the room
+// stores them, and `details` adds to them.
+function receiptWith(
+  details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
+): RoomSnapshot {
+  return {
+    ...EMPTY_SNAPSHOT,
+    ...roomMetaSchema.parse({
+      title: 'Trattoria Da Enzo',
+      currency: 'EUR',
+      cardTipEur: 2,
+      ...details,
+    }),
+    items: [
+      {
+        id: itemIdSchema.parse('item-0'),
+        ...receiptItemFieldsSchema.parse({ name: 'Pizza', en: '', eur: 10, order: 0 }),
+        claims: {},
+      },
+      {
+        id: itemIdSchema.parse('item-1'),
+        ...receiptItemFieldsSchema.parse({ name: 'Wine', en: '', eur: 5.5, order: 1 }),
+        claims: {},
+      },
+    ],
+  };
+}
+
+const receipt = receiptWith();
 
 async function renderSummary(snapshot: RoomSnapshot) {
   const onCopySummary = vi.fn();
@@ -54,23 +78,42 @@ describe('ReceiptSummary', () => {
   });
 
   it("gives the bank's charge, and the rate it works out to, with no date", async () => {
-    const { expectRow } = await renderSummary({
-      ...receipt,
-      bankUsd: 19.25,
-      rateDate: '2026-11-20',
-    });
+    const { expectRow } = await renderSummary(
+      receiptWith({ bankUsd: 19.25, rateDate: '2026-11-20' }),
+    );
     await expectRow('Bank charge', '$19.25');
     await expectRow('Exchange rate', '1.1000 USD / EUR');
   });
 
+  it("gives a bank charge as written, and says it can't be read, when it isn't an amount", async () => {
+    const { screen } = await renderSummary(
+      receiptWith({ displayCurrency: 'USD', rate: 1.08, bankUsd: '19,25' }),
+    );
+    const charge = screen.getByRole('definition').filter({ hasText: '19,25' });
+    await expect.element(charge).toHaveTextContent("19,25 Can't read this amount");
+    await expect.element(charge.getByText("Can't read this amount")).toBeVisible();
+  });
+
   it('gives the fetched rate with its date when the bank charged nothing', async () => {
-    const { screen, expectRow } = await renderSummary({
-      ...receipt,
-      displayCurrency: 'USD',
-      rate: 1.08,
-      rateDate: '2026-11-20',
-    });
+    const { screen, expectRow } = await renderSummary(
+      receiptWith({ displayCurrency: 'USD', rate: 1.08, rateDate: '2026-11-20' }),
+    );
     await expectRow('Exchange rate (2026-11-20)', '1.0800 USD / EUR');
     await expect.element(screen.getByText('Bank charge')).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Can't read this date")).not.toBeInTheDocument();
+  });
+
+  it("gives a fetched rate's date as written, and says it can't be read, when it isn't a date", async () => {
+    const { screen } = await renderSummary(
+      receiptWith({ displayCurrency: 'USD', rate: 1.08, rateDate: '20th of November' }),
+    );
+    const term = screen.getByRole('term').filter({ hasText: 'Exchange rate' });
+    await expect
+      .element(term)
+      .toHaveTextContent("Exchange rate (20th of November) Can't read this date");
+    await expect.element(term.getByText("Can't read this date")).toBeVisible();
+    await expect
+      .element(screen.getByRole('definition').and(screen.getByText('1.0800 USD / EUR')))
+      .toBeVisible();
   });
 });

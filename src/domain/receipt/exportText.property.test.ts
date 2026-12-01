@@ -1,6 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
+import {
+  type RoomSnapshot,
+  itemIdSchema,
+  participantIdSchema,
+  receiptItemFieldsSchema,
+  roomMetaSchema,
+} from './roomSnapshot';
 import { buildExportText } from './exportText';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
 
@@ -50,19 +56,21 @@ type Receipt = DeepReadonly<typeof receipt extends fc.Arbitrary<infer R> ? R : n
 
 function snapshotOf(r: Receipt): RoomSnapshot {
   return {
-    title: 'Receipt',
-    address: '',
-    phone: '',
-    website: '',
-    purchasedAt: '',
-    mealType: '',
-    cardTipEur: 0,
-    cashTipEur: 0,
-    bankUsd: 0,
-    currency: r.currency.code,
-    displayCurrency: r.conversion.displayCurrency,
-    rate: r.conversion.rate,
-    rateDate: '',
+    ...roomMetaSchema.parse({
+      title: 'Receipt',
+      address: '',
+      phone: '',
+      website: '',
+      purchasedAt: '',
+      mealType: '',
+      cardTipEur: 0,
+      cashTipEur: 0,
+      bankUsd: 0,
+      currency: r.currency.code,
+      displayCurrency: r.conversion.displayCurrency,
+      rate: r.conversion.rate,
+      rateDate: '',
+    }),
     connection: { provider: 'WebRTC', status: 'connected' },
     peers: [],
     participants: names
@@ -70,10 +78,12 @@ function snapshotOf(r: Receipt): RoomSnapshot {
       .map((name, colorIdx) => ({ id: idOf(name), name, colorIdx })),
     items: r.items.map((item, order) => ({
       id: itemIdSchema.parse(`item-${order}`),
-      name: `Dish ${order}`,
-      en: '',
-      eur: item.minor / 10 ** r.currency.exponent,
-      order,
+      ...receiptItemFieldsSchema.parse({
+        name: `Dish ${order}`,
+        en: '',
+        eur: item.minor / 10 ** r.currency.exponent,
+        order,
+      }),
       claims: Object.fromEntries(
         Object.entries(item.claims).map(([name, claimed]) => [idOf(name), claimed]),
       ),

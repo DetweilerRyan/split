@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import { amountSchema, rateSchema } from '../money/amount';
+import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
+import { rateDateSchema } from '../money/rateDate';
+import { purchasedAtSchema } from './purchasedAt';
+import { phoneSchema, websiteSchema } from './restaurantLinks';
+import { numberOrZeroSchema } from '@/utils/schemas/numberOrZero';
+import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+import { storedTextSchema } from '@/utils/schemas/storedText';
 
 // A participant id in the form participantId mints, since #100: `p-` and one or more words of
 // letters, combining marks and digits, in any script, joined by `-`. Ids stored under the older
@@ -39,35 +47,73 @@ export function parseItemId(value: unknown): ItemId | null {
   return result.success ? result.data : null;
 }
 
-export type ReceiptItem = {
+/**
+ * An item's fields besides its id and claims, read from what a peer stored, each with its
+ * fallback, so reading never fails. An `order` that isn't a number reads as `NaN`, and the
+ * snapshot then sorts the item by its id.
+ */
+export const receiptItemFieldsSchema = z
+  .object({
+    name: storedTextSchema('Item'),
+    en: storedTextSchema(''),
+    eur: parsedFieldGenericSchema(amountSchema),
+    order: z
+      .unknown()
+      .optional()
+      .transform((order) => Number(order ?? 999)),
+  })
+  .readonly();
+
+/** An item on the receipt, with each participant's claim on it. */
+export type ReceiptItem = z.infer<typeof receiptItemFieldsSchema> & {
   readonly id: ItemId;
-  readonly name: string;
-  readonly en: string;
-  readonly eur: number;
-  readonly order: number;
   readonly claims: Readonly<Record<ParticipantId, boolean>>;
 };
 
-export type Participant = {
-  readonly id: ParticipantId;
-  readonly name: string;
-  readonly colorIdx: number;
-};
+/** A participant's fields besides its id, read from what a peer stored, each with its fallback. */
+export const participantFieldsSchema = z
+  .object({ name: storedTextSchema('Friend'), colorIdx: numberOrZeroSchema })
+  .readonly();
 
-export type RoomSnapshot = {
-  readonly title: string;
-  readonly address: string;
-  readonly phone: string;
-  readonly website: string;
-  readonly purchasedAt: string;
-  readonly mealType: string;
-  readonly cardTipEur: number;
-  readonly cashTipEur: number;
-  readonly bankUsd: number;
-  readonly currency: string;
-  readonly displayCurrency: string;
-  readonly rate: number;
-  readonly rateDate: string;
+/** Someone splitting the bill. */
+export type Participant = z.infer<typeof participantFieldsSchema> & { readonly id: ParticipantId };
+
+/**
+ * The room's details, read from what a peer stored in its `meta` map. Reading never fails, and
+ * keys the app doesn't know are left out:
+ *
+ * - **Free text with rules,** such as the website or an amount, reads as a `ParsedField`, which
+ *   keeps text that doesn't decode, so the person can see and correct it.
+ * - **A currency** falls back: to USD for the receipt's, to `null`, none, for the display one.
+ * - **The rate** is `null` when there's none, or it doesn't decode.
+ * - **Other text** falls back to its default.
+ */
+export const roomMetaSchema = z
+  .object({
+    title: storedTextSchema('European Receipt'),
+    address: storedTextSchema(''),
+    phone: parsedFieldGenericSchema(phoneSchema),
+    website: parsedFieldGenericSchema(websiteSchema),
+    purchasedAt: parsedFieldGenericSchema(purchasedAtSchema),
+    mealType: storedTextSchema(''),
+    cardTipEur: parsedFieldGenericSchema(amountSchema),
+    cashTipEur: parsedFieldGenericSchema(amountSchema),
+    bankUsd: parsedFieldGenericSchema(amountSchema),
+    currency: currencyCodeSchema.catch(defaultCurrencyCode),
+    displayCurrency: currencyCodeSchema.nullable().catch(null),
+    rate: rateSchema.nullable().catch(null),
+    rateDate: parsedFieldGenericSchema(rateDateSchema),
+  })
+  .readonly();
+
+/** The room's details, decoded. */
+export type RoomMeta = z.infer<typeof roomMetaSchema>;
+
+/**
+ * Everything a room shows: its details, participants and items, read from the room's document,
+ * and the connection and peers, which the app tracks itself rather than storing.
+ */
+export type RoomSnapshot = RoomMeta & {
   readonly participants: readonly Participant[];
   readonly items: readonly ReceiptItem[];
   readonly connection: {
