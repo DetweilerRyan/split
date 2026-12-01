@@ -87,6 +87,7 @@ Each decodes what the app accepted before it, so no stored value that read befor
 
 - **`CurrencyCode`:** as `isValidCurrency` decides, which is any three ASCII letters `Intl.NumberFormat` takes as a currency, in any case. It's upper case once decoded.
 - **Purchase time:** as `parsePurchasedAt` in `mealInfo.ts` read it, including a space for the `T` and ignoring what follows the minutes. A union of a `Temporal.PlainDate` and a `Temporal.PlainDateTime`, each with its `kind`, says which was written, where `parsePurchasedAt` used a `Date` with a `hasTime` flag.
+  - **A digit straight after the day or the minutes makes it invalid,** as the owner decided on #202 ([decision](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7301284873)): "go with your recommendations for both". `main` read `2026-11-245` as 24 November, and `T19:455` as 19:45. An independent review of #202 found it.
   - **It encodes only a value in the ISO calendar, in a year from 0001 to 9999.** The rate date makes the same check, now shared in `src/utils/isoDate.ts`. It had checked the year but not the calendar.
   - **What that let through:** a Hebrew, ROC or Buddhist value encoded with a `[u-ca=…]` annotation, which decode then ignored or refused. ISO year 0 or 10500, held in such a calendar, encoded too. An independent review of #183's first pull request found it.
   - **`parsePurchasedAt` decodes through it,** so the purchase time's rules are written once. It keeps its signature until #183's second pull request replaces its callers.

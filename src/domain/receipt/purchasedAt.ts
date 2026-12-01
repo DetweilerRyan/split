@@ -3,9 +3,11 @@ import { writesAsIsoDate } from '@/utils/isoDate';
 
 /**
  * A purchase time as written: a date, and a time to the minute when one is written, after any
- * leading white space. Anything after the minutes, such as seconds or an offset, is ignored.
+ * leading white space. Anything after the minutes, such as seconds or an offset, is ignored. A
+ * digit straight after the day or the minutes isn't, since it makes the text another value, such
+ * as `2026-11-245` or `T19:455`: the text doesn't match.
  */
-const written = /^\s*(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/;
+const written = /^\s*(\d{4}-\d{2}-\d{2})(?!\d)(?:[T ](\d{2}:\d{2})(?!\d)|(?![T ]\d{2}:\d{2}))/;
 
 const ISO_DATE = { error: 'must be an ISO date in a year from 0001 to 9999' };
 const NOT_A_PURCHASE_TIME =
