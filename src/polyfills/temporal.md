@@ -4,7 +4,7 @@
 
 ## How the app loads it
 
-`loadTemporalPolyfill()` imports `temporal-polyfill/global` when `globalThis` has no `Temporal`, and does nothing otherwise. It resolves once `Temporal` is there. It rejects when the download fails, as a failed app chunk does.
+`loadTemporalPolyfill()` imports `temporal-polyfill/global` when `globalThis` has no `Temporal`, and does nothing otherwise. It resolves once `Temporal` is there. It rejects when the download fails, as a failed app chunk does, and [`app/error.tsx`](../../app/error.tsx) asks the person to check their connection and refresh.
 
 - **[`app/RoomApp.tsx`](../../app/RoomApp.tsx)'s loaders await it** before they import any app code, so no code that uses `Temporal` runs first.
 - **[`instrumentation-client.ts`](../../instrumentation-client.ts) starts it early,** before the page hydrates, and doesn't wait for it. Only the loaders' await guarantees that `Temporal` exists before app code runs.
