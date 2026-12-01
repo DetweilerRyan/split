@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsedFieldSchema } from '@/utils/schemas/parsedField';
+import { createParsedFieldSchema } from '@/utils/schemas/parsedFieldGeneric';
 import { rateDateSchema } from './rateDate';
 
 describe('rateDateSchema', () => {
@@ -55,7 +55,7 @@ describe('rateDateSchema', () => {
   });
 
   it('keeps a rate date that does not decode as it was written', () => {
-    expect(parsedFieldSchema(rateDateSchema).parse('2026-02-30')).toStrictEqual({
+    expect(createParsedFieldSchema(rateDateSchema).parse('2026-02-30')).toStrictEqual({
       kind: 'invalid',
       raw: '2026-02-30',
     });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsedFieldSchema } from '@/utils/schemas/parsedField';
+import { createParsedFieldSchema } from '@/utils/schemas/parsedFieldGeneric';
 import { amountSchema, rateSchema } from './amount';
 
 describe('amountSchema', () => {
@@ -30,7 +30,7 @@ describe('amountSchema', () => {
   });
 
   it('keeps an amount typed in a form that does not decode as it was typed', () => {
-    const field = parsedFieldSchema(amountSchema);
+    const field = createParsedFieldSchema(amountSchema);
     expect(field.parse('12,50')).toStrictEqual({ kind: 'invalid', raw: '12,50' });
     expect(field.parse('12.50')).toStrictEqual({ kind: 'valid', value: 12.5 });
     expect(field.parse('')).toStrictEqual({ kind: 'empty' });
@@ -58,7 +58,7 @@ describe('rateSchema', () => {
   });
 
   it('keeps a rate that does not decode as it was written', () => {
-    expect(parsedFieldSchema(rateSchema).parse('-1')).toStrictEqual({
+    expect(createParsedFieldSchema(rateSchema).parse('-1')).toStrictEqual({
       kind: 'invalid',
       raw: '-1',
     });

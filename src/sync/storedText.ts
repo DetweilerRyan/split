@@ -5,6 +5,6 @@ import { z } from 'zod';
  * if it's a non-empty string, else `fallback`. A number or object a peer wrote reads as
  * `fallback`, not as `"42"` or `"[object Object]"`.
  */
-export function storedTextSchema(fallback: string) {
+export function createStoredTextSchema(fallback: string) {
   return z.string().min(1).catch(fallback);
 }

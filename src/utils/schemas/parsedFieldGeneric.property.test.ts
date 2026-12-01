@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
-import { parsedFieldSchema } from './parsedField';
+import { createParsedFieldSchema } from './parsedFieldGeneric';
 
 /** A codec from text to the whole number it spells, for reading through the schema. */
 const wholeNumber = z.codec(z.string().regex(/^\d+$/), z.int().nonnegative(), {
@@ -9,7 +9,7 @@ const wholeNumber = z.codec(z.string().regex(/^\d+$/), z.int().nonnegative(), {
   encode: String,
 });
 
-const field = parsedFieldSchema(wholeNumber);
+const field = createParsedFieldSchema(wholeNumber);
 
 /** White space a person might type, or leave, around a value. */
 const space = fc.string({ unit: fc.constantFrom(' ', '\t', '\n', ' ') });
@@ -19,7 +19,7 @@ const written = fc
   .tuple(fc.string(), fc.integer({ min: 0, max: 9 }), fc.string())
   .map(([before, digit, after]) => `${before}${digit}${after}`);
 
-describe('parsedFieldSchema', () => {
+describe('createParsedFieldSchema', () => {
   // An agreement check: it works out its answer through the codec, as the schema does. The
   // example tests in parsedField.test.ts pin the answers themselves.
   it('agrees with the codec on text that holds something, keeping what it refuses as written', () => {
