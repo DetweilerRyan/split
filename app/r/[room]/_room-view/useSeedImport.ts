@@ -4,7 +4,7 @@ import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import { createRoomId } from '@/domain/room/roomId';
 import { roomPath } from '@/domain/room/roomPath';
 import { pendingSeedKey } from '@/sync/seedCodec';
-import type { ReceiptStore } from '@/sync/useReceiptStore';
+import type { ReceiptStore } from '@/sync/receiptStore';
 
 /**
  * The seed dialog: whether it's open, importing a seed or a preset into the room's store, and

@@ -5,7 +5,7 @@ import { PRESETS } from '@/data/presets';
 import { localeCurrency } from '@/domain/money/currency';
 import { parseRoomPath } from '@/domain/room/roomPath';
 import { pendingSeedKey } from '@/sync/seedCodec';
-import { ReceiptStore } from '@/sync/useReceiptStore';
+import { ReceiptStore } from '@/sync/receiptStore';
 import { useSeedImport } from './useSeedImport';
 
 const plitvice = PRESETS.plitvice;

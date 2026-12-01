@@ -26,8 +26,9 @@ A test in Vitest's `unit` project, as [the project table](testing-conventions.md
 
 ### Writing one
 
-- **Don't assert on layout or visibility in the `unit` project.** `toBeVisible`, `expect.element` and other DOM matchers exist only in the `browser` project. Write that test there.
-- **Start a test of server code with `// @vitest-environment node`,** so it runs in Node, as the server does, rather than jsdom.
+- **Test code that needs the DOM or another browser API, such as `localStorage`, in the `browser` project.** The `unit` project runs in Node, with no `window` or `document`.
+- **Don't assert on layout or visibility in the `unit` project.** `toBeVisible`, `expect.element` and other DOM matchers exist only in the `browser` project.
+- **Keep a React hook out of any module a `unit` test imports.** Put the hook in a module of its own, so its coverage isn't split between two transforms.
 
 ### When one fails
 

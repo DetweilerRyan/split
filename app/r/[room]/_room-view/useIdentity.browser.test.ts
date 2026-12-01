@@ -3,7 +3,8 @@ import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
-import { ReceiptStore, useReceiptStore } from '@/sync/useReceiptStore';
+import { ReceiptStore } from '@/sync/receiptStore';
+import { useReceiptStore } from '@/sync/useReceiptStore';
 import { useIdentity } from './useIdentity';
 
 const roomId = roomIdSchema.parse('split-r1');

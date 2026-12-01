@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { RoomItems } from './RoomItems';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
-import { ReceiptStore } from '@/sync/useReceiptStore';
+import { ReceiptStore } from '@/sync/receiptStore';
 
 // RoomItems renders its real banner and list over a real store, so these tests check what a
 // person sees and does with the room's items. The banner and the list have tests of their own.

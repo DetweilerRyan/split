@@ -8,7 +8,7 @@ import { PRESETS } from '@/data/presets';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { parseRoomPath } from '@/domain/room/roomPath';
-import { ReceiptStore } from '@/sync/useReceiptStore';
+import { ReceiptStore } from '@/sync/receiptStore';
 import { type RoomSlots, RoomView } from './RoomView';
 import { TOAST_MS } from './useToast';
 

@@ -5,7 +5,7 @@ import {
   findParticipant,
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import type { ReceiptStore } from '@/sync/useReceiptStore';
+import type { ReceiptStore } from '@/sync/receiptStore';
 import type { RoomProvider } from '@/sync/yjsProvider';
 import { useActiveIdentity } from './useActiveIdentity';
 
