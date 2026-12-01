@@ -12,6 +12,7 @@ Where types and zod schemas are defined, how codecs parse values with rules, how
 ## A schema owns its type
 
 - **Derive a schema's type with `z.infer`.** Never write a type by hand that duplicates a zod schema.
+  - **Except a generic schema's result,** which [Functions that make a schema](#functions-that-make-a-schema) says how to write.
 - **Export the inferred type from the schema's module,** so callers import the type instead of calling `z.infer` themselves:
 
   ```ts
@@ -72,7 +73,8 @@ A generic schema is a function that takes a schema and returns one built on it. 
 
 - **Name a generic schema `<name>GenericSchema`,** such as `parsedFieldGenericSchema`. A call then reads as making a schema from another, not as a schema.
 - **Name any other function that returns a schema with a noun, as zod names its own,** such as `storedTextSchema(fallback)` beside `z.string()`.
-- **Constrain a generic schema's parameter with `T extends z.ZodType`, and leave the function's own return type unwritten,** so the schema it makes keeps the input's types. A type written inside it, such as a transform's result, is a separate choice.
+- **Constrain a generic schema's parameter with `T extends z.ZodType`, and leave the function's own return type unwritten,** so the schema it makes keeps the input's types.
+- **Write a generic schema's result type by hand, generic over the decoded value,** such as `ParsedField<V>`. Declare it as the transform's return type, so the compiler checks every value the transform returns.
 - **Put a generic schema in `src/utils/schemas/<name>Generic.ts`,** such as `parsedFieldGeneric.ts`, with its tests beside it.
 
 ## Readonly by default

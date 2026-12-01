@@ -112,6 +112,12 @@ Each decodes what the app accepted before it, so no stored value that read befor
   - **A name to know:** valibot's `GenericSchema` is a type meaning "any schema", not a function. This repository doesn't use valibot.
 - **`T extends z.ZodType`, with the function's return type inferred,** as zod's library-authors page shows, and as `parsedFieldGenericSchema` already did. Typing the parameter as the base type, `$ZodType<T>`, instead "loses type information", the page says, since the function then returns that base type.
   - **The rule names the function's own return type** since the owner asked to reword it on #202 ([feedback](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7316218530)). "Let TypeScript infer what it returns" read as banning any written type, such as a transform's result. Not chosen: its advice to constrain with the core `$ZodType`, which lets a library accept zod mini's schemas too. This app uses only zod classic.
+- **A generic schema's result type is written by hand,** as the owner decided on #202 ([decision](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7316765626)). It's the one exception to _a schema owns its type_.
+  - **It can't drift,** which is the reason for that rule. It's the transform's declared return type, so the compiler checks every value the transform returns against it.
+  - **The alternatives, each compiled for #202** with a PR 2-style consumer. It had a store schema, one component that shows any parsed field, and a read of `value` on an `empty` field.
+    - **Derived from the schema** with `z.output<ReturnType<typeof parsedFieldGenericSchema<S>>>`: the component couldn't infer the value's type, so each use needed the schema's type written out. Reading `value` on an `empty` field compiled, since TypeScript pads each object a function returns with the others' properties.
+    - **No exported type:** the component had to write the three kinds out by hand, and the `empty` read compiled.
+    - **Derived from an output schema** built from the codec: the transform and the component didn't compile. zod can't resolve that schema's output type for a codec not yet known.
 
 ## Readonly by default
 
