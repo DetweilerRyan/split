@@ -74,7 +74,7 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 
 ## Codecs
 
-- **zod codecs,** from [#183's mechanism](https://github.com/DetweilerRyan/split/issues/183#the-mechanism): one schema per value, `z.codec` in the installed zod 4.6.7, decodes the stored or typed form and encodes it back. The same schema serves reading Yjs since #183's second pull request. It will serve writing Yjs, reading a seed, and reading a form from #183's later ones. So the rules can't drift apart.
+- **zod codecs,** from [#183's mechanism](https://github.com/DetweilerRyan/split/issues/183#the-mechanism): one schema per value, `z.codec` in the installed zod 4.6.7, decodes the stored or typed form and encodes it back. The same schema serves reading Yjs since #183's second pull request. Since #183's third, it also serves writing Yjs and reading a form. It will serve reading a seed from the fourth. So the rules can't drift apart.
 - **zod-temporal 2.2.1,** approved by the owner on 2026-11-30, as [#183's approved dependencies](https://github.com/DetweilerRyan/split/issues/183#approved-dependencies) record: "i also approve adding zod-temporal." The rate date uses its `zt.plainDate()`. The purchase time's codec uses `z.codec`, since it ignores what follows the minutes, as the app always has. No `zt` codec does that.
 - **Strings at every edge,** from [#183's mechanism](https://github.com/DetweilerRyan/split/issues/183#the-mechanism) and [risks](https://github.com/DetweilerRyan/split/issues/183#risks):
   - Yjs rejects `Temporal` objects.
