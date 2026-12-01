@@ -9,17 +9,17 @@ const script = fileURLToPath(new URL('./check-entry-imports.ts', import.meta.url
 
 /**
  * The fixture projects. `base` is a small app laid out as the script expects, and each other folder
- * holds the files one scenario adds or replaces. Each file ends in `.fixture`, so no tool in this
- * repository lints, formats or type-checks it; the suffix comes off when it's copied.
+ * holds the files one scenario adds or replaces. Each file ends in `.txt`, as oxCrap's fixtures do,
+ * so no tool in this repository lints, formats or type-checks it; the suffix comes off when copied.
  */
-const fixtures = fileURLToPath(new URL('./fixtures/check-entry-imports/', import.meta.url));
+const fixtures = fileURLToPath(new URL('./check-entry-imports-fixtures/', import.meta.url));
 
-/** Takes `.fixture` off every file under `folder`. */
+/** Takes `.txt` off every file under `folder`. */
 function unwrap(folder: string) {
   for (const entry of readdirSync(folder, { withFileTypes: true, recursive: true })) {
-    if (entry.isFile() && entry.name.endsWith('.fixture')) {
+    if (entry.isFile() && entry.name.endsWith('.txt')) {
       const path = join(entry.parentPath, entry.name);
-      renameSync(path, path.slice(0, -'.fixture'.length));
+      renameSync(path, path.slice(0, -'.txt'.length));
     }
   }
 }

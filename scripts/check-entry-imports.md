@@ -41,10 +41,10 @@ node scripts/check-entry-imports.ts
 ## Tests
 
 - **[`check-entry-imports.test.ts`](check-entry-imports.test.ts)** checks its parsing and rules on single modules.
-- **[`check-entry-imports.real.test.ts`](check-entry-imports.real.test.ts)** runs it on throwaway projects built from [`fixtures/check-entry-imports/`](fixtures/check-entry-imports/).
+- **[`check-entry-imports.real.test.ts`](check-entry-imports.real.test.ts)** runs it on throwaway projects built from [`check-entry-imports-fixtures/`](check-entry-imports-fixtures/), beside it.
   - `base` is a small app laid out as the script expects.
   - Each other folder holds the files one scenario adds or replaces.
-  - Each fixture file ends in `.fixture`, so no tool lints, formats or type-checks it, and the test takes the suffix off as it copies.
+  - Each fixture file ends in `.txt`, as oxCrap's do, so no tool lints, formats or type-checks it. The test takes the suffix off as it copies.
 
 ## Changing this document
 
