@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 type DecimalInputProps = {
   readonly id?: string | undefined;
@@ -9,16 +9,17 @@ type DecimalInputProps = {
   /** The stored value it shows, shown afresh whenever it changes. */
   readonly value: number | '';
   /**
-   * Takes what the person typed, when they leave the field. Returns false when it isn't a number,
-   * so the field keeps the text and says so.
+   * Takes what the person typed, when they leave the field, press Enter, or leave the page. Returns
+   * false when it isn't a number, so the field keeps the text and says so.
    */
   readonly onCommit: (text: string) => boolean;
 };
 
 /**
  * A text field for an amount or a rate, with the decimal keyboard on a phone, as components.md
- * says. It writes when the person leaves it having changed its text, and shows a new stored value
- * when one arrives.
+ * says. It writes when the person has changed its text and leaves it, presses Enter, or leaves the
+ * page, as switching apps on a phone or closing the tab does. It shows a new stored value when one
+ * arrives.
  */
 export function DecimalInput({
   value,
@@ -37,6 +38,27 @@ export function DecimalInput({
     setText(String(value));
     setUnreadable(false);
   }
+  /**
+   * Writes what's typed, unless it's unchanged: passing through writes nothing, so it can't replace
+   * a value a peer stored, or re-date a rate.
+   */
+  function commit() {
+    if (text === String(value)) setUnreadable(false);
+    else setUnreadable(!onCommit(text));
+  }
+  // Leaving the page doesn't always blur the field, as when a phone switches apps, so what's typed
+  // is written when the page is hidden too. The write is local, so it lands before the page goes.
+  useEffect(() => {
+    function onHide() {
+      if (document.visibilityState === 'hidden') commit();
+    }
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', commit);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', commit);
+    };
+  });
   const described = [describedBy, unreadable ? errorId : undefined].filter(Boolean).join(' ');
   return (
     <>
@@ -50,11 +72,9 @@ export function DecimalInput({
         aria-invalid={unreadable ? true : undefined}
         aria-describedby={described === '' ? undefined : described}
         onChange={(event) => setText(event.target.value)}
-        onBlur={() => {
-          // Passing through without changing the text writes nothing, so it can't replace a
-          // value a peer stored, or re-date a rate.
-          if (text === String(value)) setUnreadable(false);
-          else setUnreadable(!onCommit(text));
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') commit();
         }}
       />
       {unreadable && (
