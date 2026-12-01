@@ -46,7 +46,7 @@ describe('currencyCodeSchema', () => {
     expect(currencyCodeSchema.encode(currencyCodeSchema.decode('kwd'))).toBe('KWD');
   });
 
-  it('falls back to a default when a stored code does not decode', () => {
+  it('refuses a bad stored code as a zod issue, so .catch on the codec can fall back', () => {
     const stored = currencyCodeSchema.catch(currencyCodeSchema.decode('USD'));
     expect(stored.parse('not a code')).toBe('USD');
     expect(stored.parse(42)).toBe('USD');
