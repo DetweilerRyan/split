@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
@@ -62,6 +62,21 @@ function project() {
   writeFileSync(join(cwd, 'soaks.test.ts'), soaks);
   writeFileSync(join(cwd, 'first.test.ts'), single);
   writeFileSync(join(cwd, 'second.test.ts'), single);
+  return cwd;
+}
+
+/**
+ * A temporary root for one of this repository's Vitest configs: its packages, the setup file at the
+ * path the config's `setupFiles` names, and one passing property at `file`.
+ */
+function configured(file: string) {
+  const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-soak-config-'));
+  onTestFinished(() => rmSync(cwd, { recursive: true }));
+  symlinkSync(join(root, 'node_modules'), join(cwd, 'node_modules'), 'dir');
+  mkdirSync(join(cwd, 'scripts'));
+  symlinkSync(setup, join(cwd, 'scripts/property-soak.setup.ts'));
+  mkdirSync(dirname(join(cwd, file)), { recursive: true });
+  writeFileSync(join(cwd, file), single);
   return cwd;
 }
 
@@ -142,12 +157,16 @@ describe('property soak', { timeout: 60_000 }, () => {
   });
 
   // A count of runs without its seed makes the setup file throw before any test runs, so this
-  // shows each config loads it without running the repository's own properties.
+  // shows each config loads it. The config runs from a temporary root, on a fixture property in a
+  // folder its `include` covers.
   it.each([
-    ['vitest.config.ts', 'src/domain/money/currency.property.test.ts'],
-    ['vitest.tooling.config.ts', 'scripts/mutation.property.test.ts'],
+    ['vitest.config.ts', 'src/fixture.property.test.ts'],
+    ['vitest.tooling.config.ts', 'scripts/fixture.property.test.ts'],
   ])('is loaded by %s', (config, file) => {
-    const result = run(root, ['-c', config, file], { PROPERTY_RUNS: '1' });
+    const cwd = configured(file);
+    const result = run(cwd, ['-c', join(root, config), '--root', cwd, file], {
+      PROPERTY_RUNS: '1',
+    });
 
     expect(result.output).toContain(
       'PROPERTY_RUNS replays a failure only with the PROPERTY_SEED it came from.',

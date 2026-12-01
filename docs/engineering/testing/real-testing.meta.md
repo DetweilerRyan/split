@@ -20,7 +20,7 @@ The reasons for [Real testing](real-testing.md)'s rules.
 - **In this document, not testing conventions,** because the owner named it, though most real tests are the tooling's. Testing conventions' "Tests stay offline" applies to every `.real.test.ts` for the same reason. Tooling testing links here, so a session on a tooling test finds the rule.
 - **Tests that broke the rule when it was added:**
   - `scripts/oxcrap/functions.real.test.ts`, moved to fixtures by [#205](https://github.com/DetweilerRyan/split/pull/205);
-  - `scripts/property-soak.real.test.ts`'s "is loaded by" checks, which run the repository's own property test files: [#207](https://github.com/DetweilerRyan/split/issues/207).
+  - `scripts/property-soak.real.test.ts`'s "is loaded by" checks, which ran the repository's own property test files. [#207](https://github.com/DetweilerRyan/split/issues/207) moved them to a fixture property in a temporary root, where each config still runs as the subject. The owner chose that over checking the configs' `setupFiles` value, which wouldn't show Vitest runs the setup file.
 
 ## Split from testing conventions
 
