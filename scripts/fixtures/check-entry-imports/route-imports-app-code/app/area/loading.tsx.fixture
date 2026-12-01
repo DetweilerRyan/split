@@ -1,0 +1,4 @@
+import Feature from '../_feature/Feature';
+export default function Loading() {
+  return <Feature />;
+}

@@ -1,0 +1,6 @@
+import dynamic from 'next/dynamic';
+const Entry = dynamic(() => import('./RoomApp').then(({ Entry }) => Entry));
+export const polyfill = () => import('@/polyfills/temporal');
+export default function Page() {
+  return <Entry />;
+}

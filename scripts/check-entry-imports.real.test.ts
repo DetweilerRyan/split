@@ -1,38 +1,36 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 const script = fileURLToPath(new URL('./check-entry-imports.ts', import.meta.url));
 
-/** A project laid out like the app, whose route files import only what they may. */
-const app = {
-  'app/layout.tsx':
-    "import type { Metadata } from 'next';\nimport './index.css';\nexport const metadata: Metadata = {};\nexport default function L({ children }) { return children; }\n",
-  'app/index.css': 'body {}\n',
-  'app/page.tsx':
-    "import { Entry } from './RoomApp';\nexport default function P() { return <Entry />; }\n",
-  'app/RoomApp.tsx':
-    "'use client';\nimport dynamic from 'next/dynamic';\nimport { loadTemporalPolyfill } from '@/polyfills/temporal';\nexport const Entry = dynamic(async () => { await loadTemporalPolyfill(); return import('./_entry/Entry'); }, { ssr: false });\n",
-  'app/_entry/Entry.tsx':
-    "import { roomPath } from '@/domain/roomPath';\nexport default function Entry() { return roomPath; }\n",
-  'src/domain/roomPath.ts': 'export const roomPath = Temporal.Now.instant();\n',
-  'src/polyfills/temporal.ts':
-    "export async function loadTemporalPolyfill() { await import('temporal-polyfill/global'); }\n",
-  'instrumentation-client.ts':
-    "import { loadTemporalPolyfill } from './src/polyfills/temporal';\nvoid loadTemporalPolyfill();\n",
-};
+/**
+ * The fixture projects. `base` is a small app laid out as the script expects, and each other folder
+ * holds the files one scenario adds or replaces. Each file ends in `.fixture`, so no tool in this
+ * repository lints, formats or type-checks it; the suffix comes off when it's copied.
+ */
+const fixtures = fileURLToPath(new URL('./fixtures/check-entry-imports/', import.meta.url));
 
-/** Runs the script, in a throwaway project holding `app` and then `files`. */
-function check(files: Readonly<Record<string, string>>) {
+/** Takes `.fixture` off every file under `folder`. */
+function unwrap(folder: string) {
+  for (const entry of readdirSync(folder, { withFileTypes: true, recursive: true })) {
+    if (entry.isFile() && entry.name.endsWith('.fixture')) {
+      const path = join(entry.parentPath, entry.name);
+      renameSync(path, path.slice(0, -'.fixture'.length));
+    }
+  }
+}
+
+/** Runs the script on a throwaway project: the base fixture with `scenario`'s files over it. */
+function check(scenario?: string) {
   const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-entry-'));
   onTestFinished(() => rmSync(cwd, { recursive: true }));
-  for (const [path, content] of Object.entries({ ...app, ...files })) {
-    mkdirSync(dirname(join(cwd, path)), { recursive: true });
-    writeFileSync(join(cwd, path), content);
-  }
+  cpSync(join(fixtures, 'base'), cwd, { recursive: true });
+  if (scenario !== undefined) cpSync(join(fixtures, scenario), cwd, { recursive: true });
+  unwrap(cwd);
   const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
@@ -49,38 +47,25 @@ function refusal(file: string, specifier: string) {
 
 describe('check-entry-imports', () => {
   it('passes route files that reach app code only through a loader', () => {
-    expect(check({})).toEqual({
+    expect(check()).toEqual({
       status: 0,
       stdout: 'None of the 5 modules loaded before the Temporal polyfill imports app code.\n',
       stderr: '',
     });
   });
 
-  it('fails a page that imports app code, through the @/ alias or a relative path', () => {
-    expect(
-      check({
-        'app/r/[room]/page.tsx':
-          "import { roomPath } from '@/domain/roomPath';\nimport { Entry } from '../../RoomApp';\nexport default function P() { return <Entry />; }\n",
-        'app/r/loading.tsx':
-          "import Entry from '../_entry/Entry';\nexport default function L() { return <Entry />; }\n",
-      }),
-    ).toEqual({
+  it('fails route files that import app code, through the @/ alias or a relative path', () => {
+    expect(check('route-imports-app-code')).toEqual({
       status: 1,
       stdout: '',
       stderr:
-        refusal('app/r/[room]/page.tsx', '@/domain/roomPath') +
-        refusal('app/r/loading.tsx', '../_entry/Entry'),
+        refusal('app/area/[id]/page.tsx', '@/domain/thing') +
+        refusal('app/area/loading.tsx', '../_feature/Feature'),
     });
   });
 
   it('fails RoomApp, the client instrumentation or an allowed module importing a package', () => {
-    const result = check({
-      'app/RoomApp.tsx': `import 'zod-temporal';\n${app['app/RoomApp.tsx']}`,
-      'instrumentation-client.ts': "import 'temporal-polyfill/global';\n",
-      'src/polyfills/temporal.ts': "export * from 'temporal-polyfill';\n",
-    });
-
-    expect(result).toEqual({
+    expect(check('entry-imports-package')).toEqual({
       status: 1,
       stdout: '',
       stderr:
@@ -90,54 +75,24 @@ describe('check-entry-imports', () => {
     });
   });
 
-  it('fails a page that loads app code through a next/dynamic loader of its own', () => {
-    const result = check({
-      'app/r/[room]/_room-view/RoomView.root.tsx':
-        "import { roomPath } from '@/domain/roomPath';\nexport default function RoomViewRoot() { return roomPath; }\n",
-      'app/ingest/page.tsx': [
-        "import dynamic from 'next/dynamic';",
-        "const RoomViewRoot = dynamic(() => import('../r/[room]/_room-view/RoomView.root'));",
-        'export default function P() { return <RoomViewRoot />; }',
-        '',
-      ].join('\n'),
-    });
-
-    expect(result).toEqual({
+  it('fails a route file that loads app code through a next/dynamic loader of its own', () => {
+    expect(check('route-with-own-loader')).toEqual({
       status: 1,
       stdout: '',
       stderr:
-        "app/ingest/page.tsx imports '../r/[room]/_room-view/RoomView.root' with import(), which may load it before the Temporal polyfill. Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. A route file may import() only app/RoomApp or a module in src/polyfills/.\n",
+        "app/other/page.tsx imports '../_feature/Feature' with import(), which may load it before the Temporal polyfill. Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. A route file may import() only app/RoomApp or a module in src/polyfills/.\n",
     });
   });
 
-  it('passes a page that imports RoomApp or a polyfill loader with import()', () => {
-    const result = check({
-      'app/page.tsx': [
-        "import dynamic from 'next/dynamic';",
-        "const Entry = dynamic(() => import('./RoomApp').then(({ Entry }) => Entry));",
-        "export const polyfill = () => import('@/polyfills/temporal');",
-        'export default function P() { return <Entry />; }',
-        '',
-      ].join('\n'),
-    });
+  it('passes a route file that imports RoomApp or a polyfill loader with import()', () => {
+    const result = check('route-imports-allowed-later');
 
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
   });
 
   it("fails a loader in RoomApp that doesn't await the polyfill before its import()", () => {
-    const result = check({
-      'app/RoomApp.tsx': [
-        "'use client';",
-        "import dynamic from 'next/dynamic';",
-        "import { loadTemporalPolyfill } from '@/polyfills/temporal';",
-        "export const Entry = dynamic(async () => { await loadTemporalPolyfill(); return import('./_entry/Entry'); }, { ssr: false });",
-        "export const Other = dynamic(async () => { void loadTemporalPolyfill(); return import('./_entry/Entry'); }, { ssr: false });",
-        '',
-      ].join('\n'),
-    });
-
-    expect(result).toEqual({
+    expect(check('loader-without-await')).toEqual({
       status: 1,
       stdout: '',
       stderr:
@@ -146,17 +101,14 @@ describe('check-entry-imports', () => {
   });
 
   it('passes a type-only import of app code, which runs nothing', () => {
-    const result = check({
-      'app/page.tsx':
-        "import type { roomPath } from '@/domain/roomPath';\nimport { Entry } from './RoomApp';\nexport type R = typeof roomPath;\nexport default function P() { return <Entry />; }\n",
-    });
+    const result = check('type-only-import');
 
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
   });
 
   it("fails a route file that doesn't parse, naming it", () => {
-    const result = check({ 'app/page.tsx': 'import {' });
+    const result = check('route-does-not-parse');
 
     expect(result.stderr).toMatch(/^app\/page\.tsx doesn't parse: /);
     expect(result.stdout).toBe('');
