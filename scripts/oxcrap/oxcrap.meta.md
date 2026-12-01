@@ -300,6 +300,7 @@ The project's Claude Code Stop hook runs `npm run oxcrap:app` or `npm run oxcrap
   - **A function's column is where its node starts:** the `function` keyword of a declaration, after any `export`, an arrow's parameters, or a method's or object shorthand's `(`, not its name or `async`.
   - **It counts as tsc and VS Code do, not as GNU does:** in UTF-16 units, with a tab as 1. GNU's page also asks for tab stops every 8 columns and display widths for wide characters, which editors don't use to jump to a column.
 - **A finding about a `@crap-allow` comment points at the comment,** at its first line and its column there, as it already did by line.
+- **Findings are sorted together by file, line and column.** Comment findings used to print before the functions' findings, so with a column on every line, `src/a.ts:3:44:` could print before `src/a.ts:1:1:`. A review on [#201](https://github.com/DetweilerRyan/split/pull/201) found it, and the owner chose to sort them ([feedback](https://github.com/DetweilerRyan/split/pull/201#issuecomment-7296045110)). The sort is stable, so a comment and a function at the same place keep the comment first.
 - **The `CRAP findings:` and `CRAP scores:` headings stay.** A VS Code single-line problem matcher skips lines that don't match, and VS Code's `$go` matcher, `^([^:]*: )?((.:)?[^:]*):(\d+)(:(\d+))?: (.*)$`, matches this form.
 - **`--verbose` lines match a problem matcher too,** so a CI matcher shouldn't run on `--verbose` output. None is built here; the README says to leave `--verbose` out where one reads the output.
 

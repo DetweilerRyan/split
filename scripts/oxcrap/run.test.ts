@@ -357,6 +357,19 @@ describe('run', () => {
     ]);
   });
 
+  it('lists a comment’s problem among the functions’ findings, by line and column', () => {
+    const later = `// @crap-allow CRAP 156, complexity 12.\n${branchy('rank', 12)}`;
+    const { files, times } = project({ '/repo/src/grade.ts': `${branchy('grade', 12)}${later}` });
+    const listed = oxcrap(['--coverage', 'coverage.json', 'src'], files, times).stdout[0]?.split(
+      '\n',
+    );
+    expect(listed?.map((line) => line.split(' ')[0])).toEqual([
+      'CRAP',
+      'src/grade.ts:1:8:',
+      'src/grade.ts:15:1:',
+    ]);
+  });
+
   it('matches each file to its own coverage', () => {
     const { files, times } = project({ '/repo/src/rank.ts': branchy('rank', 6) }, [
       '/repo/src/rank.ts',

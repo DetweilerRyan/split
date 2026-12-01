@@ -13,8 +13,8 @@ import type { Fn } from './functions.ts';
 // - **over:** complexity over the limit, or a score in whole tenths over it.
 // - **allowed:** over, with a comment giving its numbers.
 // - **stale:** over, with a comment whose score or complexity differs, so it's over and not allowed.
-// Functions share files and lines, as callbacks scored on their own do, so the order is checked
-// for ties too: by file, then line, then the order they were given in.
+// Functions share files, lines and even columns, as callbacks scored on their own can, so the
+// order is checked for ties too: by file, then line, then column, then the order they were given in.
 
 type Standing =
   | 'within'
@@ -39,6 +39,8 @@ type Limits = { readonly crap: number; readonly complexity: number };
 type Generated = {
   readonly file: string;
   readonly line: number;
+  /** Where the function starts on its line, from 0. */
+  readonly column: number;
   readonly standing: Standing;
   readonly complexity: number;
   readonly crap: number;
@@ -64,6 +66,7 @@ function aFunction(limits: Limits) {
   const at = fc.record({
     file: fc.constantFrom('src/a.ts', 'src/b.ts', 'src/c/d.ts'),
     line: fc.integer({ min: 1, max: 20 }),
+    column: fc.integer({ min: 0, max: 60 }),
     coverage: fc.constantFrom(0, 0.25, 0.5, 0.9, 1),
   });
   const withinComplexity = fc.integer({ min: 1, max: limits.complexity });
@@ -102,8 +105,8 @@ function scoredFor(g: Generated, index: number): Scored {
     name: `f${index}`,
     complexity: g.complexity,
     offset: { start: 0, end: 0 },
-    start: { line: g.line, column: 0 },
-    end: { line: g.line, column: 1 },
+    start: { line: g.line, column: g.column },
+    end: { line: g.line, column: g.column + 1 },
     parents: [],
     passedToCall: false,
   } satisfies Fn;
@@ -150,7 +153,7 @@ const limitsAndFunctions = someLimits.chain((limits) =>
 );
 
 describe('scores', () => {
-  it('lists every function once, by file, line and input order, with the standing it was built to have', () => {
+  it('lists every function once, by file, line, column and input order, with the standing it was built to have', () => {
     fc.assert(
       fc.property(limitsAndFunctions, ({ limits, functions }) => {
         const scored = functions.map(scoredFor);
@@ -162,7 +165,11 @@ describe('scores', () => {
         }
 
         const expected = functions
-          .map((g, i) => ({ key: `${g.file}\u0000${pad(g.line)}\u0000${pad(i)}`, g, i }))
+          .map((g, i) => ({
+            key: `${g.file}\u0000${pad(g.line)}\u0000${pad(g.column)}\u0000${pad(i)}`,
+            g,
+            i,
+          }))
           .toSorted((a, b) => (a.key < b.key ? -1 : 1))
           .map(({ g, i }) => ({
             file: g.file,

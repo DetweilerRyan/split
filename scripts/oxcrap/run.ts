@@ -5,7 +5,7 @@
 import { dirname, isAbsolute, join, posix as posixPath, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Allow, type Finding, findAllows } from './allow.ts';
-import { check, crapOf, type Scored, scores } from './check.ts';
+import { check, crapOf, order, type Scored, scores } from './check.ts';
 import { CODE_FILES, CONFIG_NAMES, type Config, merge, parseConfig } from './config.ts';
 import { coverageOf, newerThan, parseReport, type Report } from './coverage.ts';
 import { type Fn, moduleExports, parse } from './functions.ts';
@@ -209,8 +209,8 @@ function coverageByPath(
 }
 
 /**
- * Every finding in `sources`, the @crap-allow comments' problems then the scores', and every
- * function's score, for --verbose.
+ * Every finding in `sources`, the @crap-allow comments' problems and the scores' together, by
+ * file, line and column, and every function's score, for --verbose.
  */
 function findings(
   host: Host,
@@ -241,7 +241,7 @@ function findings(
     problems.push(...allows.problems);
   }
   return {
-    problems: [...problems, ...check(scored, allowed, config.limits)],
+    problems: [...problems, ...check(scored, allowed, config.limits)].toSorted(order),
     scores: scores(scored, allowed, config.limits),
   };
 }
