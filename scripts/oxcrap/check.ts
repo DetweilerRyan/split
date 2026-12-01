@@ -34,9 +34,13 @@ function matches(s: Scored, allow: Allow) {
   return round(s.crap) === allow.crap && s.fn.complexity === allow.complexity;
 }
 
-function order(a: Finding, b: Finding) {
-  // Stryker disable next-line EqualityOperator: the files differ by here, so `<=` is the same as `<`.
-  return a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1;
+/** Findings' order: by file, then line, then column, as they're printed. */
+export function order(a: Finding, b: Finding) {
+  if (a.file !== b.file) {
+    // Stryker disable next-line EqualityOperator: the files differ by here, so `<=` is the same as `<`.
+    return a.file < b.file ? -1 : 1;
+  }
+  return a.line !== b.line ? a.line - b.line : a.column - b.column;
 }
 
 /**

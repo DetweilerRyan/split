@@ -122,7 +122,7 @@ oxCrap's config follows oxlint's and oxfmt's:
 
 **The report goes to standard output:** the `--verbose` list, then the findings or `No CRAP findings.`, then, with findings, the `Get help:` line if a help URL is set. **Standard error carries only a problem that stops the run,** such as a missing report.
 
-**Each line about a function reads `file:line:column: message`,** the form compilers print, which editors and CI problem matchers recognise. The column counts from 1, in UTF-16 code units. A finding about a `@crap-allow` comment points at the comment.
+**Each line about a function reads `file:line:column: message`,** the form compilers print, which editors and CI problem matchers recognise. The column counts from 1, in UTF-16 code units. A finding about a `@crap-allow` comment points at the comment. Findings are listed by file, line and column, a comment's among the functions'.
 
 With no findings, it prints `No CRAP findings.` Otherwise it lists each finding, and says what to do about it:
 
