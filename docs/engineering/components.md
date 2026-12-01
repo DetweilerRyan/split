@@ -80,6 +80,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - **Write a component's states as a discriminated union prop,** not booleans and optional props that could contradict each other.
   - **Don't make a caller choose what a component does with a literal `true` or `false`.** Take a variant named by a union member, or write two components. A boolean passed through from data is fine.
   - **Parse what the user types where it enters,** in the form's handler, and pass the parsed value to the store.
+  - **Take an amount or a rate in a [`DecimalInput`](../../app/r/[room]/_room-view/DecimalInput.tsx),** not `<input type="number">`. Read what it gives with `amountFromField` or `rateFromField`.
   - **Never parse a value while a component or hook renders.** Take the value already decoded, from a prop or the snapshot. [`render/no-parse`](../../scripts/lint/render.md) reports a parse call there.
   - **Show a value that didn't decode as its text, followed by [`UnreadableNote`](../../app/r/[room]/_room-view/UnreadableNote.tsx),** naming what it should have been, such as a website.
     - **Where space is tight, as in the app bar, show the text alone.**
