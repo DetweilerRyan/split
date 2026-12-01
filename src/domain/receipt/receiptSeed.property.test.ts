@@ -34,14 +34,31 @@ function same<T>(arbitrary: fc.Arbitrary<T>): fc.Arbitrary<Pair<T>> {
   return arbitrary.map((value) => ({ written: value, stored: value }));
 }
 
-/** White space a value may be written with around it, which it's stored without. */
-const padding = fc.string({ unit: fc.constantFrom(' ', '\t', '\n'), maxLength: 3 });
+/** A white space character a value may be written with around it. */
+const whiteSpace = fc.constantFrom(' ', '\t', '\n');
 
-/** `arbitrary`'s text, written with white space around it. */
-function padded(arbitrary: fc.Arbitrary<string>): fc.Arbitrary<Pair<string>> {
-  return fc
-    .tuple(padding, arbitrary, padding)
-    .map(([before, value, after]) => ({ written: `${before}${value}${after}`, stored: value }));
+/** White space a value may be written with around it, which it's stored without. */
+const padding = fc.string({ unit: whiteSpace, maxLength: 3 });
+
+/**
+ * `pair`'s written text with white space around it, up to 3 units a side and `max` units in all,
+ * so the field's limit doesn't refuse it.
+ */
+function paddedPair(pair: fc.Arbitrary<Pair<string>>, max: number): fc.Arbitrary<Pair<string>> {
+  return pair.chain(({ written, stored }) => {
+    const around = fc.string({
+      unit: whiteSpace,
+      maxLength: Math.min(3, Math.floor((max - written.length) / 2)),
+    });
+    return fc
+      .tuple(around, around)
+      .map(([before, after]) => ({ written: `${before}${written}${after}`, stored }));
+  });
+}
+
+/** `arbitrary`'s text, written with white space around it, up to `max` units in all. */
+function padded(arbitrary: fc.Arbitrary<string>, max: number): fc.Arbitrary<Pair<string>> {
+  return paddedPair(same(arbitrary), max);
 }
 
 /** Blank text, which means not printed, and is stored as `''`. */
@@ -61,61 +78,215 @@ const currency = fc.constantFrom(
   { written: 'kwd', stored: 'KWD' },
 );
 
-/** A day as ISO 8601 writes it, in a year from 0001 to 9999. */
-const isoDay = fc
+/** `value` written with at least `width` digits. */
+function digits(value: number, width = 2): string {
+  return String(value).padStart(width, '0');
+}
+
+/** How many days `month` has in `year`, in the ISO calendar. */
+function daysIn(year: number, month: number): number {
+  if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
+/** A day's year, month and day of the month. */
+type Day = { readonly year: number; readonly month: number; readonly day: number };
+
+/** A day the calendar has, in a year from 0001 to 9999, month ends and 29 February included. */
+const calendarDay = fc
   .record({
     year: fc.integer({ min: 1, max: 9999 }),
     month: fc.integer({ min: 1, max: 12 }),
-    day: fc.integer({ min: 1, max: 28 }),
+    day: fc.integer({ min: 1, max: 31 }),
   })
-  .map(
-    ({ year, month, day }) =>
-      `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-  );
+  .map(({ year, month, day }): Day => ({ year, month, day: Math.min(day, daysIn(year, month)) }));
+
+/** `day` as ISO 8601 writes it, `YYYY-MM-DD`. */
+function isoText({ year, month, day }: Day): string {
+  return `${digits(year, 4)}-${digits(month)}-${digits(day)}`;
+}
+
+/** A day as ISO 8601 writes it, `YYYY-MM-DD`, in a year from 0001 to 9999. */
+const isoDay = calendarDay.map(isoText);
 
 /** A time to the minute, `HH:MM`. */
 const minute = fc
   .record({ hour: fc.integer({ min: 0, max: 23 }), minute: fc.integer({ min: 0, max: 59 }) })
-  .map(({ hour, minute: m }) => `${String(hour).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+  .map(({ hour, minute: m }) => `${digits(hour)}:${digits(m)}`);
+
+/** Seconds after the minutes, with a fraction of up to three digits or none. */
+const seconds = fc
+  .tuple(
+    fc.integer({ min: 0, max: 59 }),
+    fc.oneof(fc.constant(''), fc.stringMatching(/^\.\d{1,3}$/)),
+  )
+  .map(([second, fraction]) => `:${digits(second)}${fraction}`);
+
+/** A UTC offset, `+HH:MM` or `-HH:MM`. */
+const offset = fc.stringMatching(/^[+-](0\d|1[0-4]):[0-5]\d$/);
+
+/** What a purchase time may have after its minutes, which it's stored without. */
+const afterMinutes = fc.oneof(
+  fc.constant(''),
+  fc
+    .tuple(fc.oneof(fc.constant(''), seconds), fc.oneof(fc.constant(''), fc.constant('Z'), offset))
+    .map((parts) => parts.join('')),
+  fc.constantFrom('[Europe/Rome]', '[+01:00]'),
+);
 
 /**
- * A purchase time: a day, or a day and a time with a `T` or a space between them, and seconds,
- * which it's stored without.
+ * A purchase time: a day, or a day and a time with a `T` or a space between them, and anything
+ * after the minutes, such as seconds, a fraction or an offset, which it's stored without.
  */
 const purchasedAt = fc.oneof(
   blank,
-  padded(isoDay),
-  fc
-    .record({
-      before: padding,
-      day: isoDay,
-      separator: fc.constantFrom('T', ' '),
-      time: minute,
-      seconds: fc.constantFrom('', ':00', ':59'),
-    })
-    .map(({ before, day, separator, time, seconds }) => ({
-      written: `${before}${day}${separator}${time}${seconds}`,
-      stored: `${day}T${time}`,
-    })),
+  padded(isoDay, 32),
+  paddedPair(
+    fc
+      .record({
+        day: isoDay,
+        separator: fc.constantFrom('T', ' '),
+        time: minute,
+        after: afterMinutes,
+      })
+      .map(({ day, separator, time, after }) => ({
+        written: `${day}${separator}${time}${after}`,
+        stored: `${day}T${time}`,
+      })),
+    32,
+  ),
 );
 
-/** A website: a bare domain, or a link with a path. */
+/**
+ * One label of a host name: letters and digits in any case, with single hyphens between them, or
+ * letters outside ASCII. Two hyphens together could start `xn--`, an encoded label, and a host
+ * with one that doesn't decode, such as `café.xn--a.com`, isn't a URL.
+ */
+const hostLabel = fc.oneof(
+  fc.stringMatching(/^[a-zA-Z0-9]{1,8}(-[a-zA-Z0-9]{1,8}){0,2}$/),
+  fc.constantFrom('café', 'pizzería', 'ресторан'),
+);
+
+/** A host: a domain, with `www.` or without, or an IPv4 address. */
+const host = fc.oneof(
+  fc
+    .tuple(
+      fc.constantFrom('', 'www.', 'WWW.'),
+      fc.array(hostLabel, { minLength: 1, maxLength: 3 }),
+      fc.constantFrom('.com', '.hr', '.it', '.co.uk', '.COM', '.Restaurant'),
+    )
+    .map(([www, labels, tld]) => `${www}${labels.join('.')}${tld}`),
+  fc
+    .array(fc.integer({ min: 0, max: 255 }), { minLength: 4, maxLength: 4 })
+    .map((parts) => parts.join('.')),
+);
+
+/**
+ * A website: a host with a scheme in any case or none, and any of a port, a path, a query and a
+ * fragment.
+ */
 const website = fc.oneof(
   blank,
   padded(
     fc
       .tuple(
-        fc.constantFrom('', 'https://', 'http://'),
-        fc.stringMatching(/^[a-z0-9]{1,30}$/),
-        fc.constantFrom('.com', '.hr', '.it', '.co.uk'),
-        fc.stringMatching(/^(\/[a-z0-9]{0,20})?$/),
+        fc.constantFrom('', 'https://', 'http://', 'HTTPS://', 'Http://', 'hTtPs://'),
+        host,
+        fc.oneof(
+          fc.constant(''),
+          fc.integer({ min: 0, max: 65535 }).map((port) => `:${port}`),
+        ),
+        fc
+          .array(fc.stringMatching(/^[A-Za-z0-9._~-]{0,12}$/), { maxLength: 3 })
+          .map((segments) => segments.map((segment) => `/${segment}`).join('')),
+        fc.oneof(
+          fc.constant(''),
+          fc.stringMatching(/^\?[a-z]{1,8}=[A-Za-z0-9]{0,8}(&[a-z]{1,8}=[A-Za-z0-9]{0,8})?$/),
+        ),
+        fc.oneof(fc.constant(''), fc.stringMatching(/^#[A-Za-z0-9-]{0,10}$/)),
       )
       .map((parts) => parts.join('')),
+    MAX_TEXT,
   ),
 );
 
-/** A phone number as printed: digits, with spaces, brackets and dashes between them. */
-const phone = fc.oneof(blank, padded(fc.stringMatching(/^\+?\d([\d ()-]{0,40}\d)?$/)));
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const DIGITS = '0123456789';
+/** Marks a phone number may be printed with, between or around its digits. */
+const PHONE_MARKS = '+-./()#*,';
+
+/** A character a phone number may start or end with: any it's printed with but a space. */
+const phoneEdge = fc.constantFrom(...LETTERS, ...DIGITS, ...PHONE_MARKS);
+/** Characters a phone number may be printed with, spaces included. */
+const phoneMiddle = fc.string({
+  unit: fc.constantFrom(...LETTERS, ...DIGITS, ...PHONE_MARKS, ' '),
+  maxLength: 20,
+});
+
+/**
+ * A phone number as printed: at least one digit, with letters, spaces, dots, dashes, brackets and
+ * a `+` anywhere around it, as in `1-800-FLOWERS` or `+385 (1) 234.5678`.
+ */
+const phone = fc.oneof(
+  blank,
+  padded(
+    fc
+      .tuple(
+        fc.oneof(
+          fc.constant(''),
+          fc.tuple(phoneEdge, phoneMiddle).map((parts) => parts.join('')),
+        ),
+        fc.constantFrom(...DIGITS),
+        fc.oneof(
+          fc.constant(''),
+          fc.tuple(phoneMiddle, phoneEdge).map((parts) => parts.join('')),
+        ),
+      )
+      .map((parts) => parts.join('')),
+    64,
+  ),
+);
+
+/** A day as ISO 8601 writes it: `YYYY-MM-DD`, `YYYYMMDD`, or `+00YYYY-MM-DD`, stored as the first. */
+const rateDay = fc
+  .tuple(
+    calendarDay,
+    fc.constantFrom(
+      isoText,
+      ({ year, month, day }: Day) => `${digits(year, 4)}${digits(month)}${digits(day)}`,
+      ({ year, month, day }: Day) => `+${digits(year, 6)}-${digits(month)}-${digits(day)}`,
+    ),
+  )
+  .map(([day, write]) => ({ written: write(day), stored: isoText(day) }));
+
+/** A time of day as ISO 8601 writes it: to the hour, the minute, the second or a fraction. */
+const rateTime = fc.oneof(
+  minute.map((time) => time.slice(0, 2)),
+  minute.map((time) => time.replace(':', '')),
+  fc.tuple(minute, fc.oneof(fc.constant(''), seconds)).map(([time, after]) => `${time}${after}`),
+);
+
+/**
+ * A rate date: any ISO 8601 form of a day, alone, with an annotation or none, or with a time after
+ * a `T`, a `t` or a space, and an offset or none. It's stored as its day, `YYYY-MM-DD`.
+ */
+const rateDate = fc.oneof(
+  blank,
+  paddedPair(
+    fc.oneof(
+      fc
+        .tuple(rateDay, fc.constantFrom('', '[Europe/Rome]', '[u-ca=iso8601]', '[!u-ca=iso8601]'))
+        .map(([day, annotation]) => ({ ...day, written: `${day.written}${annotation}` })),
+      fc
+        .tuple(rateDay, fc.constantFrom('T', 't', ' '), rateTime, fc.oneof(fc.constant(''), offset))
+        .map(([day, separator, time, zone]) => ({
+          ...day,
+          written: `${day.written}${separator}${time}${zone}`,
+        })),
+    ),
+    32,
+  ),
+);
 
 // No written id starts `item-`, which an empty id is stored as followed by its position, so ids
 // that differ as written differ as stored too. The capital keeps the id's length.
@@ -152,7 +323,7 @@ function seedWith(itemCount: { readonly minLength: number; readonly maxLength: n
         currency,
         displayCurrency: currency,
         rate: same(fc.double({ min: Number.MIN_VALUE, max: 1e9, noNaN: true })),
-        rateDate: fc.oneof(blank, padded(isoDay)),
+        rateDate,
         roster: same(fc.array(text(), { maxLength: MAX_ROSTER })),
         items: items(itemCount),
       },
@@ -215,12 +386,205 @@ const textFields: readonly TextField[] = [
   })),
 ];
 
+const WEBSITE = 'must be a website, such as daenzoal29.com or https://daenzoal29.com/menu';
+const PHONE = 'must be a phone number, with at least one digit';
+const PURCHASE_TIME =
+  'must be a date written YYYY-MM-DD, or a date and time written YYYY-MM-DDTHH:MM';
+const ISO_8601_DATE = 'must be an ISO 8601 date, such as 2026-11-30';
+const ISO_YEAR = 'must be an ISO date in a year from 0001 to 9999';
+
+/** A day the calendar doesn't have: a day past its month's end, day 00, or month 00 or 13 to 19. */
+const impossibleDay = fc.oneof(
+  calendarDay.chain(({ year, month }) =>
+    fc
+      .integer({ min: daysIn(year, month) + 1, max: 39 })
+      .map((day) => `${digits(year, 4)}-${digits(month)}-${digits(day)}`),
+  ),
+  calendarDay.map(({ year, month }) => `${digits(year, 4)}-${digits(month)}-00`),
+  fc
+    .tuple(calendarDay, fc.constantFrom(0, 13, 19))
+    .map(([{ year, day }, month]) => `${digits(year, 4)}-${digits(month)}-${digits(day)}`),
+);
+
+/** A day written as people do, but not as ISO 8601: `24/11/2026`, `11/24/2026` or `24.11.2026`. */
+const localDay = fc
+  .tuple(
+    calendarDay,
+    fc.constantFrom(
+      (dd: string, mm: string, yyyy: string) => `${dd}/${mm}/${yyyy}`,
+      (dd: string, mm: string, yyyy: string) => `${mm}/${dd}/${yyyy}`,
+      (dd: string, mm: string, yyyy: string) => `${dd}.${mm}.${yyyy}`,
+    ),
+  )
+  .map(([{ year, month, day }, write]) => write(digits(day), digits(month), digits(year, 4)));
+
+/** A note a receipt might print where a value goes. */
+const note = fc.constantFrom('n/a', 'none', 'unknown', 'see back', '-');
+
+/** A note a receipt might print where a date goes. */
+const dateNote = fc.oneof(note, fc.constantFrom('Nov 24, 2026', 'yesterday'));
+
+/**
+ * Whether this `Temporal` reads dates in `calendar`. Node's reads them all; temporal-polyfill's,
+ * which the `polyfill` project runs these tests with, reads `gregory` but not `hebrew` or
+ * `japanese`.
+ */
+function knowsCalendar(calendar: string): boolean {
+  try {
+    Temporal.PlainDate.from(`2026-11-30[u-ca=${calendar}]`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A field with rules, and text that looks like its value but that its codec refuses. */
+type LookAlike = {
+  readonly field: 'website' | 'phone' | 'purchasedAt' | 'rateDate';
+  readonly message: string;
+  readonly value: fc.Arbitrary<Pair<string>>;
+};
+
+const lookAlikes: readonly LookAlike[] = [
+  {
+    field: 'website',
+    message: WEBSITE,
+    value: padded(
+      fc.oneof(
+        // An email address, whose name reads as a link's user name.
+        fc
+          .tuple(fc.stringMatching(/^[a-z0-9._+-]{1,20}$/), host)
+          .map(([name, at]) => `${name}@${at}`),
+        // A social handle, or a single word, whose host has no dot. Each starts with a letter: a
+        // host of digits alone, such as `12345`, reads as an IPv4 address, `0.0.48.57`.
+        fc.stringMatching(/^@[a-zA-Z_][a-zA-Z0-9_]{0,19}$/),
+        fc.stringMatching(/^[a-zA-Z][a-zA-Z0-9]{0,19}$/),
+        // A link with a user name and a password in it.
+        fc
+          .tuple(
+            fc.constantFrom('', 'https://'),
+            fc.stringMatching(/^[a-z]{1,8}:[a-z0-9]{1,8}$/),
+            host,
+          )
+          .map(([scheme, user, at]) => `${scheme}${user}@${at}`),
+        // Another scheme, whose name reads as a host without a dot.
+        fc.tuple(fc.constantFrom('ftp://', 'mailto:'), host).map((parts) => parts.join('')),
+        note,
+      ),
+      MAX_TEXT,
+    ),
+  },
+  {
+    field: 'phone',
+    message: PHONE,
+    value: padded(
+      fc.oneof(
+        // Text with no digit: letters and the marks a number is printed with.
+        fc
+          .tuple(
+            fc.constantFrom(...LETTERS, ...PHONE_MARKS),
+            fc.string({ unit: fc.constantFrom(...LETTERS, ...PHONE_MARKS, ' '), maxLength: 40 }),
+          )
+          .map((parts) => parts.join('')),
+        note,
+      ),
+      64,
+    ),
+  },
+  {
+    field: 'purchasedAt',
+    message: PURCHASE_TIME,
+    value: padded(
+      fc.oneof(
+        impossibleDay,
+        localDay,
+        fc.tuple(localDay, minute).map(([day, time]) => `${day} ${time}`),
+        // An hour or a minute the clock doesn't have.
+        fc
+          .tuple(isoDay, fc.integer({ min: 24, max: 99 }), fc.integer({ min: 0, max: 59 }))
+          .map(([day, hour, m]) => `${day}T${digits(hour)}:${digits(m)}`),
+        fc
+          .tuple(isoDay, fc.integer({ min: 0, max: 23 }), fc.integer({ min: 60, max: 99 }))
+          .map(([day, hour, m]) => `${day}T${digits(hour)}:${digits(m)}`),
+        // ISO 8601's basic form, year 0, or a digit straight after the day or the minutes.
+        isoDay.map((day) => day.replaceAll('-', '')),
+        isoDay.map((day) => `0000${day.slice(4)}`),
+        fc.tuple(isoDay, fc.constantFrom(...DIGITS)).map((parts) => parts.join('')),
+        fc
+          .tuple(isoDay, minute, fc.constantFrom(...DIGITS))
+          .map(([day, time, digit]) => `${day}T${time}${digit}`),
+        dateNote,
+      ),
+      32,
+    ),
+  },
+  {
+    field: 'rateDate',
+    message: ISO_8601_DATE,
+    value: padded(
+      fc.oneof(
+        impossibleDay,
+        localDay,
+        // A UTC time, which says when rather than which day, or a month without its day.
+        fc.tuple(isoDay, minute).map(([day, time]) => `${day}T${time}Z`),
+        isoDay.map((day) => day.slice(0, 7)),
+        dateNote,
+      ),
+      32,
+    ),
+  },
+  {
+    // A day ISO 8601 writes, but in year 0 or past 9999.
+    field: 'rateDate',
+    message: ISO_YEAR,
+    value: padded(
+      fc.oneof(
+        calendarDay.map(({ month, day }) => `0000-${digits(month)}-${digits(day)}`),
+        fc
+          .tuple(fc.integer({ min: 10000, max: 275759 }), calendarDay)
+          .map(
+            ([year, { month, day }]) =>
+              `+${digits(year, 6)}-${digits(month)}-${digits(Math.min(day, daysIn(year, month)))}`,
+          ),
+      ),
+      32,
+    ),
+  },
+  // A day in another calendar, which a `Temporal` that doesn't know the calendar can't read at all.
+  ...['hebrew', 'gregory', 'japanese'].map((calendar): LookAlike => ({
+    field: 'rateDate',
+    message: knowsCalendar(calendar) ? ISO_YEAR : ISO_8601_DATE,
+    value: padded(
+      isoDay.map((day) => `${day}[u-ca=${calendar}]`),
+      32,
+    ),
+  })),
+];
+
 describe('receiptSeedSchema', () => {
   it('decodes every seed within the limits, and encodes it to its stored form and back', () => {
     fc.assert(
       fc.property(seedWith({ minLength: 0, maxLength: MAX_ITEMS }), ({ written, stored }) => {
         expect(receiptSeedSchema.encode(receiptSeedSchema.parse(written))).toStrictEqual(stored);
         expect(receiptSeedSchema.encode(receiptSeedSchema.parse(stored))).toStrictEqual(stored);
+      }),
+    );
+  });
+
+  it("refuses a look-alike in a field with rules with that field's codec's message alone", () => {
+    const withLookAlike = fc
+      .tuple(seedWith({ minLength: 0, maxLength: MAX_ITEMS }), fc.constantFrom(...lookAlikes))
+      .chain(([{ written }, lookAlike]) =>
+        lookAlike.value.map(({ written: value }) => ({
+          seed: { ...written, [lookAlike.field]: value },
+          lookAlike,
+        })),
+      );
+    fc.assert(
+      fc.property(withLookAlike, ({ seed: given, lookAlike }) => {
+        const issues = receiptSeedSchema.safeParse(given).error?.issues ?? [];
+        expect(issues).toHaveLength(1);
+        expect(formatSeedIssues(issues)).toStrictEqual([`${lookAlike.field} ${lookAlike.message}`]);
       }),
     );
   });

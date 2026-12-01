@@ -41,6 +41,12 @@ Feature: Create a receipt room through the MCP server
     Then Claude is told the receipt is invalid because "read as \"item-1\", which items[0] already uses"
     And Claude is told the receipt is invalid because "give each item its own id"
 
+  @no-browser
+  Scenario: A receipt whose website is an email address is refused, saying what a website is
+    Given Claude read the website as "info@luigis.com"
+    When Claude creates a receipt room
+    Then Claude is told the receipt is invalid because "website: must be a website, such as"
+
   Scenario: Claude fixes a refused receipt and tries again
     Given Claude gave "Burger" the id "item-1"
     And Claude gave "Fries" the id ""

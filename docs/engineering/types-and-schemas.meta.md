@@ -55,6 +55,10 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - **Not chosen:** keeping the text, which the room would show marked, as decision 1 does for a stored value; and dropping the field.
   - **Unchanged:** a blank value still means not printed. Amounts must be numbers, and currencies ISO 4217 codes, as before.
   - **The website's description no longer offers an email,** since the schema now refuses one.
+  - **Where a refused seed goes,** as the owner chose after the independent reviews ([decisions](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7327151099)):
+    - **An old room link doesn't open,** and says why, as an ingest link does. On `main`, it opened the room without the seed.
+    - **The import dialog's alert names each refused field,** so the person can correct the text.
+    - **A seed left in `sessionStorage` by the old version is refused too.** Only a seed in flight during the deploy can be one, and opening its link again explains it.
 - **`{ kind: 'empty' }` beside `valid` and `invalid`:** #183's first pull request proposed it, and the owner confirmed it on #202 ([decision](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7315562760)): "go with option A". A blank field is neither valid nor invalid; it read as `''` before #183's second pull request, and the UI showed nothing. Folding it into `invalid` with `raw: ''` would hide a third state inside one kind, which _honest types_ rules out.
 - **`parsedFieldGenericSchema` is a transform, not `.catch()`.** zod 4.6.7's catch callback gets the raw input, as checked for #183, so `.catch` could keep it. A transform reads all three cases in one function, a blank value first, rather than splitting them between a codec and its catch.
 - **A stored value that isn't text keeps its content as its raw text.** An object, an array or a boolean reads as its JSON, and anything else as `String` gives it.

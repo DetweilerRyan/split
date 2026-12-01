@@ -80,18 +80,28 @@ describe('RoomEntry at the root', () => {
     });
   });
 
-  it('opens the room an old room link names, with no receipt when it does not decode', async () => {
+  it('names the field of the receipt in an old room link that does not decode, and stays put (#183)', async () => {
     const email = { ...receiptSeedSchema.encode(seed), website: 'info@konoba.hr' };
     visit(`#room=split-k3x9&seed=${encodeURIComponent(JSON.stringify(email))}`);
-    await render(<RoomEntry />);
-    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/r/split-k3x9');
+    const screen = await render(<RoomEntry />);
+    await expect
+      .element(
+        screen.getByText(
+          'Receipt data failed validation: Invalid seed: website must be a website, such as daenzoal29.com or https://daenzoal29.com/menu.',
+        ),
+      )
+      .toBeVisible();
+    expect(router.replace).not.toHaveBeenCalled();
     expect(window.sessionStorage.length).toBe(0);
   });
 
-  it('opens the room an old room link names, with no receipt when it carries none', async () => {
+  it('says an old room link holds no receipt it can read, and stays put (#183)', async () => {
     visit('#room=split-k3x9&seed=not-a-seed');
-    await render(<RoomEntry />);
-    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/r/split-k3x9');
+    const screen = await render(<RoomEntry />);
+    await expect
+      .element(screen.getByText('The room link does not contain valid JSON.'))
+      .toBeVisible();
+    expect(router.replace).not.toHaveBeenCalled();
     expect(window.sessionStorage.length).toBe(0);
   });
 

@@ -76,6 +76,12 @@ describe('receiptSeedSchema', () => {
       'info@daenzoal29.com',
       'must be a website, such as daenzoal29.com or https://daenzoal29.com/menu',
     ],
+    // Found by a soak run on #183: a host with an encoded label that doesn't decode isn't a URL.
+    [
+      'website',
+      'café.xn--A.com?a=',
+      'must be a website, such as daenzoal29.com or https://daenzoal29.com/menu',
+    ],
     ['phone', 'n/a', 'must be a phone number, with at least one digit'],
     [
       'purchasedAt',

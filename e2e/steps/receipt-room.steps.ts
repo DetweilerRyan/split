@@ -89,6 +89,14 @@ Given(
   },
 );
 
+Given(
+  '{word} read the website as {string}',
+  ({ actorCalled }, assistant: string, website: string) => {
+    const actor = actorCalled(assistant);
+    actor.remember('receipt', { ...actor.recall('receipt'), website });
+  },
+);
+
 When(
   /^(\w+) (?:creates|has created) a receipt room$/,
   async ({ actorCalled }, assistant: string) => {
