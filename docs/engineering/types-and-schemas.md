@@ -31,8 +31,8 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Parse the value with its codec where it enters,** such as from storage, a peer, a link, a seed or a form's handler.
 - **Pass the codec's type on from there.** Code past that point takes that type, not `string` or `number`.
 - **In a component, follow [Components](components.md#code-design-principles)' rule on parsed values.**
-- **Read a free-text field that doesn't decode as `{ kind: 'invalid', raw }`,** keeping the text as written, so the person can see and correct it. `parsedFieldSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field this way.
-- **Read an enum-like field that doesn't decode as its fallback,** with `.catch(fallback)` on its codec. An enum-like field is chosen from a list, such as a currency, so it has no text worth keeping.
+- **When a free-text field doesn't decode, read it as `{ kind: 'invalid', raw }`.** Keep the text as written, so the person can see and correct it. `parsedFieldSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field this way.
+- **When an enum-like field doesn't decode, read it as its fallback,** with `.catch(fallback)` on its codec. An enum-like field is chosen from a list, such as a currency, so it has no text worth keeping.
 
 ### Ids and the strings built from them
 
