@@ -17,7 +17,14 @@ The reasons for [Real testing](real-testing.md)'s rules.
 - **Why:** a real test that reads the app's code fails when the app changes, though the tool didn't. A path filter on tooling changes then can't tell when to run it ([#203](https://github.com/DetweilerRyan/split/pull/203)). And the tool can't be lifted out with its tests.
 - **The subject under test stays allowed.** The ban is on input data. A config's real test, such as `oxlintrc.real.test.ts`, must run that config, or it tests nothing; it runs it on code the test writes. The rule says so, so it isn't read as banning config tests.
 - **`scripts/oxcrap/README.real.test.ts` counts as a subject test.** It checks that oxCrap's README shows the defaults `config.ts` sets. Both are what it checks, and no program processes them as data. The owner confirmed it on [#208](https://github.com/DetweilerRyan/split/pull/208): "the readme check's are ok".
-- **In this document, not testing conventions,** because the owner named it, though most real tests are the tooling's. Testing conventions' "Tests stay offline" applies to every `.real.test.ts` for the same reason. Tooling testing links here, so a session on a tooling test finds the rule.
+- **In this document, not testing conventions,** because the owner named it, though most real tests are the tooling's. Testing conventions' "Tests stay offline" applies to every `.real.test.ts` for the same reason. At first, tooling testing linked to the section, though the testing index lets a kind's document point only to conventions and practices documents.
+
+## Covering the tooling's real tests
+
+- **The owner, in a Claude Code session on 2026-12-01:** "can you make sure that the tool testing doc does not exclude the reading of the other test documentation".
+- **What excluded it:** this document's index row read "an app `<module>.real.test.ts`, outside `scripts/` and root tooling config", and its first section described only the `real` project. So a session on a tooling real test had no reason to open it, though its test data rules were written for those tests.
+- **The change:** the row and the first section now cover every `<module>.real.test.ts`, the app's and the tooling's. The test data section's own note that it covers the tooling's went, since the whole document now does. Tooling testing no longer links here; it tells the reader to follow each other kind's document the index matches.
+- **Not taken:** moving the test data rules to testing conventions, beside "Tests stay offline". The owner had named this document for them.
 - **Tests that broke the rule when it was added:**
   - `scripts/oxcrap/functions.real.test.ts`, moved to fixtures by [#205](https://github.com/DetweilerRyan/split/pull/205);
   - `scripts/property-soak.real.test.ts`'s "is loaded by" checks, which ran the repository's own property test files. [#207](https://github.com/DetweilerRyan/split/issues/207) moved them to a fixture property in a temporary root, where each config still runs as the subject. The owner chose that over checking the configs' `setupFiles` value, which wouldn't show Vitest runs the setup file.

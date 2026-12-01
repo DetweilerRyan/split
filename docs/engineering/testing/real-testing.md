@@ -2,11 +2,14 @@
 
 ## What this kind of test is
 
-A test in Vitest's `real` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it. It runs real programs or touches the file system, in Node. Its file is `<module>.real.test.ts`, beside the module it covers. The tooling's real tests, root tooling config's included, run in tooling's own `tooling-real` project.
+A test that runs real programs or touches the file system, in Node. Its file is `<module>.real.test.ts`, beside the module it covers. This document covers every real test, the app's and the tooling's:
+
+- **the app's** run in Vitest's `real` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it;
+- **the tooling's,** root tooling config's included, run in tooling's own `tooling-real` project.
 
 ## How the conventions apply
 
-[Testing conventions](testing-conventions.md) apply as written, with these for the `real` project's tests:
+[Testing conventions](testing-conventions.md) apply as written, with these for real tests:
 
 - **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For a test that runs a program, the whole output or the exact file it writes:
 
@@ -31,8 +34,6 @@ Write one when a test must run a real program or touch the file system, as [the 
 [Replacing external dependencies](testing-conventions.md#replacing-external-dependencies) in testing conventions applies as written.
 
 ### Test data
-
-These rules apply to every `.real.test.ts`, the tooling's included.
 
 - **Give the program under test only fixture or generated data as input.** Write it in the test, keep it in a fixture file beside the test, or generate it.
 - **Never use the repository's own code or configuration as test data,** whether the test imports it or reads it from disk.
