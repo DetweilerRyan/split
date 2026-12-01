@@ -14,6 +14,11 @@ Any peer in a room can write any value into its Yjs document, so the document is
 - **Never write a repaired value back** into the document. A repair written back races the other peers under last-writer-wins, and can erase what they wrote. Repair it in the snapshot only.
 - **Change the document's shape by adding fields,** never by renaming or removing one. Peers on older versions, and copies kept in IndexedDB, still read and write the old keys.
 
+## Writing the document
+
+- **Write a field through the store's method for it,** which takes the field's decoded type, such as `setMeta('cardTipEur', amount)`. The method encodes it through the field's codec.
+- **Store none as the document always has,** `''` for text and 0 for a number, so an older version of the app reads it as none.
+
 ## Changing this document
 
 The reasons for these rules and the decisions behind them are in [sync.meta.md](sync.meta.md). Read it only when changing or questioning a rule here.

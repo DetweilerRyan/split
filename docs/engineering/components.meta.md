@@ -82,6 +82,14 @@ The owner asked for web research on seven questions the review left open, and ch
 - **Dialogs, an `open` prop or conditional rendering,** went to [#177](https://github.com/DetweilerRyan/split/issues/177), which [A dialog is rendered only while it's open](#a-dialog-is-rendered-only-while-its-open) settles.
 - **Simple collaborators** are defined in [collaboration testing conventions' sidecar](testing/collaboration-testing-conventions.meta.md#when-a-collaboration-test-earns-its-cost).
 
+## Money and rates in a text field
+
+- **Chosen by the owner** for #183's third pull request ([decision](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7321209840)): "Do it in PR 3".
+- **Why not `<input type="number">`:** browsers handle a decimal comma inconsistently there, and iOS in German can type the wrong separator ([Firefox bug 1622221](https://bugzilla.mozilla.org/show_bug.cgi?id=1622221), [Apple forums](https://developer.apple.com/forums/thread/818268)). GOV.UK [moved away from it](https://technology.blog.gov.uk/2020/02/24/why-the-gov-uk-design-system-team-changed-the-input-type-for-numbers/), and HMRC's [currency input pattern](https://design.tax.service.gov.uk/hmrc-design-patterns/currency-input/) uses a text input.
+- **A comma reads as the decimal point** in what's typed, but not in a stored value, whose codec still reads a number. Thousands separators aren't read, since `1.234` could be either.
+- **It writes when the person leaves the field,** since a text field that redrew from the stored number on each keystroke would drop a half-typed `12,`. Totals update then, rather than on each keystroke.
+- **Text that isn't a number writes nothing,** and the field keeps it and says so. Writing 0 would replace what the person meant.
+
 ## A dialog is rendered only while it's open
 
 - **The owner chose that a dialog's state resets when it closes,** on #177 ([recorded](https://github.com/DetweilerRyan/split/issues/177#issuecomment-7287420524)), after the research there ([comment](https://github.com/DetweilerRyan/split/issues/177#issuecomment-7226027694)).
