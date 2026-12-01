@@ -8,7 +8,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 // docs/engineering/testing/testing-conventions.md says which a test belongs in.
 // `<module>.browser.test.ts(x)` runs in headless Chromium through Playwright,
 // `<module>.real.test.ts` runs in Node with real programs and files, and every other
-// `<module>.test.ts(x)` runs in jsdom, `<module>.property.test.ts` included. Only the unit and
+// `<module>.test.ts(x)` runs in Node, `<module>.property.test.ts` included. Only the unit and
 // browser projects count towards the coverage report oxCrap reads: `npm test` runs `real` and
 // `polyfill` in a second pass with coverage off, as docs/engineering/testing/crap-testing-practices.md
 // says. The tooling tests, in scripts/
@@ -57,7 +57,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          environment: 'jsdom',
+          environment: 'node',
           include: ['**/*.test.ts', '**/*.test.tsx'],
           exclude: [...ignored, ...browserTests, ...realTests],
           // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when

@@ -9,7 +9,7 @@ import {
   getExchangeRate,
   refreshExchangeRate,
 } from '@/services/exchangeRates';
-import { ReceiptStore } from '@/sync/useReceiptStore';
+import { ReceiptStore } from '@/sync/receiptStore';
 
 // 14:00 UTC on 30 November 2026, when the editor opens. The browser tests run in en-US, in UTC.
 const openedAt = Temporal.Instant.from('2026-11-30T14:00Z').epochMilliseconds;

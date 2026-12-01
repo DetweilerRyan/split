@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
-import { ReceiptStore, useReceiptStore } from '@/sync/useReceiptStore';
+import { ReceiptStore } from '@/sync/receiptStore';
+import { useReceiptStore } from '@/sync/useReceiptStore';
 import {
   type FetchRate,
   type RateService,

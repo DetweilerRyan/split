@@ -14,7 +14,7 @@ import { createRoomId, roomIdSchema } from '../domain/room/roomId';
 import { encodeRoomId, roomPath } from '../domain/room/roomPath';
 import { savedIdentityKey, type SavedIdentityKey } from './savedIdentity';
 import { getRoomProvider, indexedDbName } from './yjsProvider';
-import { ReceiptStore } from './useReceiptStore';
+import { ReceiptStore } from './receiptStore';
 
 describe('room hashes and ingest links', () => {
   it('reads the encoded room id and the seed from a hash', () => {
@@ -133,7 +133,7 @@ describe('decoding a seed', () => {
 describe('receipt currency in seeds', () => {
   it('defaults to USD for legacy seeds and keeps an explicit currency', async () => {
     const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./useReceiptStore');
+    const { ReceiptStore } = await import('./receiptStore');
     const Y = await import('yjs');
     const base = { title: 't', cardTipEur: 0, cashTipEur: 0, bankUsd: 0, roster: [], items: [] };
 
@@ -150,7 +150,7 @@ describe('receipt currency in seeds', () => {
 describe('seed hydration into a room that already has data', () => {
   it('fills in the fields an item already in the room is missing, and keeps the rest', async () => {
     const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./useReceiptStore');
+    const { ReceiptStore } = await import('./receiptStore');
     const Y = await import('yjs');
     const doc = new Y.Doc();
     const stored = new Y.Map<unknown>();
@@ -165,7 +165,7 @@ describe('seed hydration into a room that already has data', () => {
 
   it('keeps a display currency and its rate from the seed', async () => {
     const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./useReceiptStore');
+    const { ReceiptStore } = await import('./receiptStore');
     const Y = await import('yjs');
     const doc = new Y.Doc();
 
@@ -282,7 +282,7 @@ describe('seed hydration with forceReset', () => {
 describe('item ids in seeds', () => {
   it('reads an empty item id as item- and its place in the seed', async () => {
     const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./useReceiptStore');
+    const { ReceiptStore } = await import('./receiptStore');
     const Y = await import('yjs');
     const doc = new Y.Doc();
     const items = [
@@ -303,7 +303,7 @@ describe('the roster in seeds', () => {
 
   it('adds nobody for a roster name with no letter or digit', async () => {
     const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./useReceiptStore');
+    const { ReceiptStore } = await import('./receiptStore');
     const Y = await import('yjs');
     const doc = new Y.Doc();
     hydrateFromSeed(doc, { ...base, roster: ['李', '!!!', 'Мария'] });
@@ -315,7 +315,7 @@ describe('the roster in seeds', () => {
 
   it('keeps a participant stored under an older id, rather than adding them again', async () => {
     const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./useReceiptStore');
+    const { ReceiptStore } = await import('./receiptStore');
     const Y = await import('yjs');
     const doc = new Y.Doc();
     const jose = new Y.Map<unknown>();
@@ -333,7 +333,7 @@ describe('the roster in seeds', () => {
 
   it('adds a roster name stored under p-, since the participant stored there is left out', async () => {
     const { hydrateFromSeed } = await import('./seedCodec');
-    const { ReceiptStore } = await import('./useReceiptStore');
+    const { ReceiptStore } = await import('./receiptStore');
     const Y = await import('yjs');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const doc = new Y.Doc();

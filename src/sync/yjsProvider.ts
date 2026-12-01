@@ -8,7 +8,7 @@ import { hydrateFromSeed } from './seedCodec';
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
 import type { RoomId } from '../domain/room/roomId';
 import { storedTextSchema } from './storedText';
-import { ReceiptStore } from './useReceiptStore';
+import { ReceiptStore } from './receiptStore';
 import type { ParticipantId, RoomSnapshot } from '../domain/receipt/roomSnapshot';
 
 export type RoomProvider = {

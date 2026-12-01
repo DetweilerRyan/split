@@ -1,6 +1,7 @@
 import { EditReceiptDrawer } from './EditReceiptDrawer';
 import { type Clock, type RateService, useExchangeRate } from './useExchangeRate';
-import { type ReceiptStore, useReceiptStore } from '@/sync/useReceiptStore';
+import type { ReceiptStore } from '@/sync/receiptStore';
+import { useReceiptStore } from '@/sync/useReceiptStore';
 
 type ReceiptEditorProps = {
   /** The room's receipt, which it shows and changes. Pass the same one on every render. */

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import type { ReceiptStore } from '@/sync/useReceiptStore';
+import type { ReceiptStore } from '@/sync/receiptStore';
 
 /** Gets the rate from `base` to `quote`, or null when none is available. */
 export type FetchRate = (
