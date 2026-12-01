@@ -3,6 +3,8 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { ReceiptEditor } from './ReceiptEditor';
+import type { RateService } from './useExchangeRate';
+import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import {
   type ExchangeRate,
@@ -32,7 +34,7 @@ async function renderEditor() {
   const clock = fakeClock(openedAt);
   const store = new ReceiptStore(new Y.Doc());
   store.setMeta('title', 'Trattoria Da Enzo');
-  store.setMeta('currency', 'EUR');
+  store.setMeta('currency', currencyCodeSchema.decode('EUR'));
   const rates = new Map<string, ExchangeRate>();
   const network = vi.fn<RateSources['fetch']>((url) => {
     const quote = new URL(url).searchParams.get('symbols') ?? '';
@@ -49,11 +51,9 @@ async function renderEditor() {
     },
     fetch: network,
   };
-  const rateService = {
-    get: (base: string, quote: string) =>
-      getExchangeRate(base, quote, { now: clock.now() }, sources),
-    refresh: (base: string, quote: string) =>
-      refreshExchangeRate(base, quote, { now: clock.now() }, sources),
+  const rateService: RateService = {
+    get: (base, quote) => getExchangeRate(base, quote, { now: clock.now() }, sources),
+    refresh: (base, quote) => refreshExchangeRate(base, quote, { now: clock.now() }, sources),
   };
   const notify = vi.fn<(message: string) => void>();
   const screen = await render(
@@ -74,7 +74,7 @@ describe('ReceiptEditor', () => {
   it('adds the item you describe to the room', async () => {
     const { screen, store } = await renderEditor();
     await userEvent.fill(screen.getByRole('textbox', { name: 'New item name' }), 'Bread');
-    await userEvent.fill(screen.getByRole('spinbutton', { name: 'New item price' }), '3');
+    await userEvent.fill(screen.getByRole('textbox', { name: 'New item price' }), '3');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(store.getSnapshot().items.map((item) => item.name)).toStrictEqual(['Bread']);
   });
@@ -86,8 +86,8 @@ describe('ReceiptEditor', () => {
       'USD',
     );
     await expect
-      .element(screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? USD\)/ }))
-      .toHaveValue(1.08);
+      .element(screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\)/ }))
+      .toHaveValue('1.08');
     expect(network).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining('?base=EUR&symbols=USD'),
     );
@@ -117,8 +117,8 @@ describe('ReceiptEditor', () => {
     );
     await expect.poll(() => network.mock.calls.at(-1)?.[0]).toContain('?base=GBP&symbols=USD');
     await expect
-      .element(screen.getByRole('spinbutton', { name: /^Rate \(1 GBP = \? USD\)/ }))
-      .toHaveValue(1.08);
+      .element(screen.getByRole('textbox', { name: /^Rate \(1 GBP = \? USD\)/ }))
+      .toHaveValue('1.08');
   });
 
   it('fetches the rate again, past the cache, when you press refresh', async () => {
@@ -127,15 +127,15 @@ describe('ReceiptEditor', () => {
       screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
       'USD',
     );
-    const rate = screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? USD\)/ });
-    await expect.element(rate).toHaveValue(1.08);
+    const rate = screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\)/ });
+    await expect.element(rate).toHaveValue('1.08');
     network.mockResolvedValue({
       ok: true,
       status: 200,
       json: () => Promise.resolve({ date: '2026-11-21', rates: { USD: 1.09 } }),
     });
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    await expect.element(rate).toHaveValue(1.09);
+    await expect.element(rate).toHaveValue('1.09');
     expect(network).toHaveBeenCalledTimes(2);
   });
 
@@ -151,8 +151,8 @@ describe('ReceiptEditor', () => {
         screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
         'USD',
       );
-      const rateField = screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? USD\)/ });
-      await expect.element(rateField).toHaveValue(1.08);
+      const rateField = screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\)/ });
+      await expect.element(rateField).toHaveValue('1.08');
       const response = Promise.withResolvers<Awaited<ReturnType<RateSources['fetch']>>>();
       network.mockReturnValueOnce(response.promise);
       await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
@@ -176,7 +176,7 @@ describe('ReceiptEditor', () => {
       await expect.element(button).toHaveFocus();
       expect(network).toHaveBeenCalledTimes(2);
       answer();
-      await expect.element(rateField).toHaveValue(1.09);
+      await expect.element(rateField).toHaveValue('1.09');
       expect(network).toHaveBeenCalledTimes(2);
     });
 
@@ -184,7 +184,7 @@ describe('ReceiptEditor', () => {
       const { screen, rateField, answer } = await refreshOut(1.09);
       answer();
       await expect.element(rateField).toHaveAccessibleDescription('Rate updated Checked 2:05 PM');
-      await expect.element(rateField).toHaveValue(1.09);
+      await expect.element(rateField).toHaveValue('1.09');
       await expect.element(rateField).toHaveAccessibleName('Rate (1 EUR = ? USD) · 2026-11-20');
       const button = screen.getByRole('button', { name: 'Refresh' });
       await expect.element(button).not.toHaveAttribute('aria-disabled');
@@ -204,8 +204,8 @@ describe('ReceiptEditor', () => {
         'GBP',
       );
       await expect
-        .element(screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? GBP\)/ }))
-        .toHaveValue(1.08);
+        .element(screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? GBP\)/ }))
+        .toHaveValue('1.08');
       const button = screen.getByRole('button', { name: 'Refresh' });
       await expect.element(button).not.toHaveAttribute('aria-disabled');
       await userEvent.click(button);
@@ -219,9 +219,10 @@ describe('ReceiptEditor', () => {
       screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
       'USD',
     );
-    const rate = screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? USD\)/ });
-    await expect.element(rate).toHaveValue(1.08);
+    const rate = screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\)/ });
+    await expect.element(rate).toHaveValue('1.08');
     await userEvent.fill(rate, '1.5');
+    await userEvent.tab();
     expect(store.getSnapshot().rate).toBe(1.5);
     expect(rateDateText(store.getSnapshot().rateDate)).toBe('2026-11-30');
   });

@@ -1,4 +1,7 @@
 import * as Y from 'yjs';
+import { type Amount, amountSchema, type Rate, rateSchema } from '../domain/money/amount';
+import { type CurrencyCode, currencyCodeSchema } from '../domain/money/currency';
+import { type RateDate, rateDateSchema } from '../domain/money/rateDate';
 import {
   type ItemId,
   type Participant,
@@ -98,6 +101,42 @@ function sameEntries(
   );
 }
 
+/** What each of the room's details that the app writes on its own takes: its decoded type. */
+type MetaWrites = {
+  readonly title: string;
+  readonly cardTipEur: Amount;
+  readonly cashTipEur: Amount;
+  readonly bankUsd: Amount;
+  readonly currency: CurrencyCode;
+};
+
+/** How each detail is stored: through its codec, or as written, for plain text. */
+const META_ENCODERS: {
+  readonly [K in keyof MetaWrites]: (value: MetaWrites[K]) => string | number;
+} = {
+  title: (title) => title,
+  cardTipEur: (amount) => amountSchema.encode(amount),
+  cashTipEur: (amount) => amountSchema.encode(amount),
+  bankUsd: (amount) => amountSchema.encode(amount),
+  currency: (code) => currencyCodeSchema.encode(code),
+};
+
+/** What each of an item's fields takes: its decoded type. */
+type ItemWrites = {
+  readonly name: string;
+  readonly en: string;
+  readonly eur: Amount;
+};
+
+/** How each of an item's fields is stored. */
+const ITEM_ENCODERS: {
+  readonly [K in keyof ItemWrites]: (value: ItemWrites[K]) => string | number;
+} = {
+  name: (name) => name,
+  en: (en) => en,
+  eur: (amount) => amountSchema.encode(amount),
+};
+
 const configuredProvider: RoomSnapshot['connection']['provider'] =
   (process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY?.trim() ?? '') !== '' ? 'Liveblocks' : 'WebRTC';
 
@@ -155,26 +194,29 @@ export class ReceiptStore {
     this.publish();
   }
 
-  setMeta(
-    key:
-      | 'title'
-      | 'cardTipEur'
-      | 'cashTipEur'
-      | 'bankUsd'
-      | 'currency'
-      | 'displayCurrency'
-      | 'rate'
-      | 'rateDate',
-    value: string | number,
-  ): void {
-    this.meta.set(key, value);
+  /** Writes one of the room's details, encoded through its codec. */
+  setMeta<K extends keyof MetaWrites>(key: K, value: MetaWrites[K]): void {
+    const encode: (value: MetaWrites[K]) => string | number = META_ENCODERS[key];
+    this.meta.set(key, encode(value));
   }
 
-  setExchangeRate(displayCurrency: string, rate: number, rateDate: string): void {
+  /**
+   * Writes the currency the receipt is shown in, the rate to it, and the day of that rate, together.
+   * Each is encoded through its codec; none is stored as `''` or 0, as the room always has, so an
+   * older version of the app still reads it as none.
+   */
+  setExchangeRate(
+    displayCurrency: CurrencyCode | null,
+    rate: Rate | null,
+    rateDate: RateDate | null,
+  ): void {
     this.ydoc.transact(() => {
-      this.meta.set('displayCurrency', displayCurrency);
-      this.meta.set('rate', rate);
-      this.meta.set('rateDate', rateDate);
+      this.meta.set(
+        'displayCurrency',
+        displayCurrency === null ? '' : currencyCodeSchema.encode(displayCurrency),
+      );
+      this.meta.set('rate', rate === null ? 0 : rateSchema.encode(rate));
+      this.meta.set('rateDate', rateDate === null ? '' : rateDateSchema.encode(rateDate));
     });
   }
 
@@ -222,11 +264,13 @@ export class ReceiptStore {
     });
   }
 
-  updateItem(id: ItemId, field: 'name' | 'en' | 'eur', value: string | number): void {
-    this.items.get(id)?.set(field, value);
+  /** Writes one of an item's fields, encoded through its codec. */
+  updateItem<K extends keyof ItemWrites>(id: ItemId, field: K, value: ItemWrites[K]): void {
+    const encode: (value: ItemWrites[K]) => string | number = ITEM_ENCODERS[field];
+    this.items.get(id)?.set(field, encode(value));
   }
 
-  addItem(name: string, en: string, eur: number): void {
+  addItem(name: string, en: string, eur: Amount): void {
     const id = itemIdSchema.parse(
       `item-${Temporal.Now.instant().epochMilliseconds}-${Math.random().toString(36).slice(2, 7)}`,
     );
@@ -235,7 +279,7 @@ export class ReceiptStore {
     item.set('order', this.items.size);
     item.set('name', name);
     item.set('en', en);
-    item.set('eur', eur);
+    item.set('eur', amountSchema.encode(eur));
     this.items.set(id, item);
   }
 

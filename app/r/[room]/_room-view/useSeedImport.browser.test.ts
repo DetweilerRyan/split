@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { PRESETS } from '@/data/presets';
+import { amountSchema } from '@/domain/money/amount';
 import { localeCurrency } from '@/domain/money/currency';
 import { parseRoomPath } from '@/domain/room/roomPath';
 import { pendingSeedKey } from '@/sync/seedCodec';
@@ -14,7 +15,7 @@ async function setup(storage?: Pick<Storage, 'setItem'>, language?: string) {
   const doc = new Y.Doc();
   const store = new ReceiptStore(doc);
   store.setMeta('title', 'Lunch');
-  store.addItem('Bread', '', 3);
+  store.addItem('Bread', '', amountSchema.decode(3));
   const showToast = vi.fn();
   const navigate = vi.fn<(path: string) => void>();
   const hook = await renderHook(() => useSeedImport(store, showToast, navigate, storage, language));

@@ -1,0 +1,87 @@
+import { describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-react';
+import { DecimalInput } from './DecimalInput';
+
+const message = 'Type a number, such as 12.50 or 12,50.';
+
+/** Renders the field showing `value`, with a commit that accepts the text when `accepts` does. */
+async function renderInput(value: number | '', accepts: (text: string) => boolean = () => true) {
+  const onCommit = vi.fn<(text: string) => boolean>(accepts);
+  const screen = await render(<DecimalInput aria-label="Tip" value={value} onCommit={onCommit} />);
+  const field = screen.getByRole('textbox', { name: 'Tip' });
+  return { screen, field, onCommit };
+}
+
+describe('DecimalInput', () => {
+  it('shows the stored value, with the decimal keyboard', async () => {
+    const { field } = await renderInput(12.5);
+    await expect.element(field).toHaveValue('12.5');
+    await expect.element(field).toHaveAttribute('inputmode', 'decimal');
+  });
+
+  it('shows nothing when there is no stored value', async () => {
+    const { field } = await renderInput('');
+    await expect.element(field).toHaveValue('');
+  });
+
+  it('commits what you typed when you leave the field, and not before', async () => {
+    const { field, onCommit } = await renderInput(4);
+    await userEvent.fill(field, '12,50');
+    expect(onCommit).not.toHaveBeenCalled();
+    await userEvent.tab();
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('12,50');
+  });
+
+  it('keeps text the commit refuses, marks it invalid, and says to type a number', async () => {
+    const { screen, field } = await renderInput(4, () => false);
+    await userEvent.fill(field, 'four');
+    await userEvent.tab();
+    await expect.element(field).toHaveValue('four');
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(field).toHaveAccessibleDescription(message);
+    await expect.element(screen.getByText(message)).toBeVisible();
+  });
+
+  it('says nothing is wrong until a commit is refused', async () => {
+    const { screen, field } = await renderInput(4);
+    await userEvent.fill(field, '5');
+    await userEvent.tab();
+    await expect.element(field).not.toHaveAttribute('aria-invalid');
+    await expect.element(screen.getByText(message)).not.toBeInTheDocument();
+  });
+
+  it('keeps the description it is given beside the error', async () => {
+    const screen = await render(
+      <>
+        <span id="note">12,50 Can&apos;t read this amount</span>
+        <DecimalInput aria-label="Tip" aria-describedby="note" value="" onCommit={() => false} />
+      </>,
+    );
+    const field = screen.getByRole('textbox', { name: 'Tip' });
+    await expect.element(field).toHaveAccessibleDescription("12,50 Can't read this amount");
+    await userEvent.fill(field, 'x');
+    await userEvent.tab();
+    await expect
+      .element(field)
+      .toHaveAccessibleDescription(`12,50 Can't read this amount ${message}`);
+  });
+
+  it('shows a new stored value when it changes, replacing what you typed', async () => {
+    const { screen, field } = await renderInput(4);
+    await userEvent.fill(field, '5');
+    await screen.rerender(<DecimalInput aria-label="Tip" value={7.25} onCommit={() => true} />);
+    await expect.element(field).toHaveValue('7.25');
+  });
+
+  it('clears the error when the stored value changes', async () => {
+    const { screen, field } = await renderInput(4, () => false);
+    await userEvent.fill(field, 'four');
+    await userEvent.tab();
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+    await screen.rerender(<DecimalInput aria-label="Tip" value={7.25} onCommit={() => false} />);
+    await expect.element(field).toHaveValue('7.25');
+    await expect.element(field).not.toHaveAttribute('aria-invalid');
+    await expect.element(screen.getByText(message)).not.toBeInTheDocument();
+  });
+});

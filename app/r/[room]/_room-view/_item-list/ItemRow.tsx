@@ -6,16 +6,13 @@ import type {
   ParticipantId,
   ReceiptItem,
 } from '@/domain/receipt/roomSnapshot';
-import {
-  currencyExponent,
-  formatMoney,
-  fromMinor,
-  type CurrencyCode,
-} from '@/domain/money/currency';
+import { formatMoney, fromMinor, type CurrencyCode } from '@/domain/money/currency';
 import type { ItemShare } from '@/domain/receipt/math';
-import { numberOrZero } from '@/utils/schemas/numberOrZero';
+import { amountFromField, zeroAmount } from '@/domain/money/amount';
+import type { ReceiptStore } from '@/sync/receiptStore';
 import { mergeClasses } from '@/utils/mergeClasses';
 import { AmountText, UnreadableAmount } from '../AmountText';
+import { DecimalInput } from '../DecimalInput';
 
 type ItemRowProps = {
   readonly item: ReceiptItem;
@@ -31,7 +28,7 @@ type ItemRowProps = {
     participants: readonly Participant[],
     claimed: boolean,
   ) => void;
-  readonly onUpdate: (itemId: ItemId, field: 'name' | 'en' | 'eur', value: string | number) => void;
+  readonly onUpdate: ReceiptStore['updateItem'];
   readonly onDelete: (itemId: ItemId) => void;
 };
 
@@ -88,17 +85,17 @@ function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
         onBlur={(event) => onUpdate(item.id, 'en', event.target.value)}
       />
       <div>
-        <input
+        <DecimalInput
           aria-label={`Price in ${currency}`}
           aria-describedby={item.eur.kind === 'invalid' ? priceNoteId : undefined}
-          className="input"
-          type="number"
-          step={10 ** -currencyExponent(currency)}
-          defaultValue={item.eur.kind === 'valid' ? item.eur.value : ''}
-          onBlur={(event) => {
+          value={item.eur.kind === 'valid' ? item.eur.value : ''}
+          onCommit={(text) => {
+            const typed = amountFromField(text);
+            if (typed.kind === 'invalid') return false;
             // A price that didn't decode shows blank; leaving it blank keeps the text stored.
-            if (event.target.value === '' && item.eur.kind === 'invalid') return;
-            onUpdate(item.id, 'eur', numberOrZero(event.target.value));
+            if (typed.kind === 'empty' && item.eur.kind === 'invalid') return true;
+            onUpdate(item.id, 'eur', typed.kind === 'valid' ? typed.value : zeroAmount);
+            return true;
           }}
         />
         <UnreadableAmount amount={item.eur} id={priceNoteId} />

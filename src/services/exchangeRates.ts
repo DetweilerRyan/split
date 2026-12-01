@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { normalizeCurrency } from '../domain/money/currency';
+import type { CurrencyCode } from '../domain/money/currency';
 
 /** A rate as it's cached in IndexedDB, which gives back whatever it was given. */
 const exchangeRateSchema = z
@@ -96,13 +96,11 @@ type RateOptions = { readonly now?: number };
  * cached value is returned. Resolves to null when no rate is available (e.g. offline).
  */
 export async function getExchangeRate(
-  baseCode: string,
-  quoteCode: string,
+  base: CurrencyCode,
+  quote: CurrencyCode,
   { now = Temporal.Now.instant().epochMilliseconds }: RateOptions = {},
   sources: RateSources = browserSources,
 ): Promise<ExchangeRate | null> {
-  const base = normalizeCurrency(baseCode);
-  const quote = normalizeCurrency(quoteCode);
   if (base === quote) return sameCurrency(base, now);
   const cached = await sources.cache.read(`${base}:${quote}`);
   if (isFresh(cached, now)) return cached;
@@ -119,13 +117,11 @@ export async function getExchangeRate(
  * failed and keep the rate it has.
  */
 export async function refreshExchangeRate(
-  baseCode: string,
-  quoteCode: string,
+  base: CurrencyCode,
+  quote: CurrencyCode,
   { now = Temporal.Now.instant().epochMilliseconds }: RateOptions = {},
   sources: RateSources = browserSources,
 ): Promise<ExchangeRate | null> {
-  const base = normalizeCurrency(baseCode);
-  const quote = normalizeCurrency(quoteCode);
   if (base === quote) return sameCurrency(base, now);
   try {
     return await fetchAndCache(base, quote, now, sources);

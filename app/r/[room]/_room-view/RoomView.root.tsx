@@ -1,3 +1,4 @@
+import type { RateService } from './useExchangeRate';
 import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AppBar } from './_app-bar/AppBar';
@@ -23,9 +24,9 @@ function now() {
 }
 
 /** The exchange-rate service the editor gets rates from, which tells the time by `now`. */
-const rates = {
-  get: (base: string, quote: string) => getExchangeRate(base, quote, { now: now() }),
-  refresh: (base: string, quote: string) => refreshExchangeRate(base, quote, { now: now() }),
+const rates: RateService = {
+  get: (base, quote) => getExchangeRate(base, quote, { now: now() }),
+  refresh: (base, quote) => refreshExchangeRate(base, quote, { now: now() }),
 };
 
 /**

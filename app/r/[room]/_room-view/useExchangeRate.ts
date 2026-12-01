@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
-import { rateDateText } from '@/domain/money/rateDate';
+import { type Rate, rateSchema } from '@/domain/money/amount';
+import type { CurrencyCode } from '@/domain/money/currency';
+import { type RateDate, rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { ReceiptStore } from '@/sync/receiptStore';
 
 /** Gets the rate from `base` to `quote`, or null when none is available. */
 export type FetchRate = (
-  base: string,
-  quote: string,
+  base: CurrencyCode,
+  quote: CurrencyCode,
 ) => Promise<{ readonly rate: number; readonly date: string } | null>;
 
 /** Where rates come from. */
@@ -30,8 +32,20 @@ export type RefreshStatus = {
   readonly checkedAt: number | null;
 };
 
-/** A rate the provider gave, or null when it gave none. */
-type Reply = Awaited<ReturnType<FetchRate>>;
+/**
+ * A rate the provider gave, decoded, and the day it's from, or `null` for the day when that didn't
+ * decode. `null` when it gave none, or none above 0.
+ */
+type Reply = { readonly rate: Rate; readonly date: RateDate | null } | null;
+
+/** The provider's reply, decoded through the rate's and the rate date's codecs. */
+function decodeReply(reply: Awaited<ReturnType<FetchRate>>): Reply {
+  if (reply === null) return null;
+  const rate = rateSchema.safeDecode(reply.rate);
+  if (!rate.success) return null;
+  const date = rateDateSchema.safeDecode(reply.date);
+  return { rate: rate.data, date: date.success ? date.data : null };
+}
 
 /** The room's rate, as the snapshot holds it. */
 type RoomRate = Pick<RoomSnapshot, 'currency' | 'displayCurrency' | 'rate' | 'rateDate'>;
@@ -51,10 +65,14 @@ type RateState = {
  * How the last refresh the person asked for ended, and the room's rate it's about, `about`: the
  * rate it started from when it failed, and the rate it left the room with otherwise.
  */
-type RefreshEnd = {
-  readonly status: 'failed' | 'updated' | 'unchanged';
-  readonly about: RateState;
-};
+type RefreshEnd =
+  | { readonly status: 'failed' | 'unchanged'; readonly about: RateState }
+  | {
+      readonly status: 'updated';
+      readonly about: RateState;
+      /** The rate and day it updated the room's rate to. */
+      readonly reply: NonNullable<Reply>;
+    };
 
 /** When this device last got a rate from the provider, `at`, and the room's rate then, `about`. */
 type CheckRecord = { readonly at: number; readonly about: RateState };
@@ -117,8 +135,32 @@ function sendsRefresh(started: RateState, out: readonly RateState[]): boolean {
 function refreshEnded(started: RateState, current: RateState, reply: Reply): RefreshEnd | null {
   if (!sameRateState(started, current)) return null;
   if (reply === null) return { status: 'failed', about: started };
-  const about = { ...started, rate: reply.rate, rateDate: reply.date };
-  return { status: sameRateState(started, about) ? 'unchanged' : 'updated', about };
+  const rateDate = reply.date === null ? '' : rateDateSchema.encode(reply.date);
+  const about = { ...started, rate: reply.rate, rateDate };
+  return sameRateState(started, about)
+    ? { status: 'unchanged', about }
+    : { status: 'updated', about, reply };
+}
+
+/** Whether showing the receipt, kept in `base`, in `code` needs a rate: a currency, and another. */
+function convertsTo(base: CurrencyCode, code: CurrencyCode | null): code is CurrencyCode {
+  return code !== null && code !== base;
+}
+
+/**
+ * The display currency to refresh the room's rate to, or `null` when there's none to refresh: the
+ * receipt isn't shown in another currency, or a refresh of the same rate is already out.
+ */
+function refreshTarget(room: RoomRate, out: readonly RateState[]): CurrencyCode | null {
+  return convertsTo(room.currency, room.displayCurrency) && sendsRefresh(rateState(room), out)
+    ? room.displayCurrency
+    : null;
+}
+
+/** The day a rate typed at `at` is from, in `timeZone`; no rate has no day. */
+function typedRateDate(rate: Rate | null, at: number, timeZone: string): RateDate | null {
+  if (rate === null) return null;
+  return Temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(timeZone).toPlainDate();
 }
 
 /**
@@ -131,6 +173,8 @@ export function useExchangeRate(
   rates: RateService,
   now: Clock,
   showToast: (message: string) => void,
+  /** The person's time zone, which dates a rate they type; the browser's, unless a test gives one. */
+  timeZone: () => string = () => Temporal.Now.timeZoneId(),
 ) {
   const [ended, setEnded] = useState<RefreshEnd | null>(null);
   const [checked, setChecked] = useState<CheckRecord | null>(null);
@@ -142,18 +186,18 @@ export function useExchangeRate(
   const refresh = refreshStatus(ended, checked, out, rateState(snapshot));
 
   // Shows the receipt in `code`, at the rate `fetchRate` gets from `base`.
-  async function showIn(code: string, base: string, fetchRate: FetchRate) {
-    if (!converts(base, code)) {
-      store.setExchangeRate('', 0, '');
+  async function showIn(code: CurrencyCode | null, base: CurrencyCode, fetchRate: FetchRate) {
+    if (!convertsTo(base, code)) {
+      store.setExchangeRate(null, null, null);
       return;
     }
-    store.setExchangeRate(code, 0, '');
-    const result = await fetchRate(base, code);
+    store.setExchangeRate(code, null, null);
+    const result = decodeReply(await fetchRate(base, code));
     if (result !== null) store.setExchangeRate(code, result.rate, result.date);
     else showToast('Exchange rate unavailable offline; showing receipt currency only.');
   }
 
-  function changeDisplayCurrency(code: string) {
+  function changeDisplayCurrency(code: CurrencyCode | null) {
     return showIn(code, snapshot.currency, rates.get);
   }
 
@@ -162,14 +206,16 @@ export function useExchangeRate(
   // reply is for a rate the room no longer has. A reply that arrives after the editor has gone is
   // still written to the room; React ignores the rest.
   async function refreshRate() {
-    const started = rateState(store.getSnapshot());
-    if (!sendsRefresh(started, outNow.current)) return;
-    const { currency: base, displayCurrency: code } = started;
+    const room = store.getSnapshot();
+    const code = refreshTarget(room, outNow.current);
+    if (code === null) return;
+    const started = rateState(room);
+    const base = room.currency;
     outNow.current = [...outNow.current, started];
     setOut(outNow.current);
     let reply: Reply;
     try {
-      reply = await rates.refresh(base, code);
+      reply = decodeReply(await rates.refresh(base, code));
     } catch {
       // A refresh that throws, as a network can, failed just as one that gives no rate did.
       reply = null;
@@ -179,29 +225,20 @@ export function useExchangeRate(
     }
     const end = refreshEnded(started, rateState(store.getSnapshot()), reply);
     if (end === null) return;
-    if (end.status === 'updated') {
-      store.setExchangeRate(code, end.about.rate, end.about.rateDate);
-    }
+    if (end.status === 'updated') store.setExchangeRate(code, end.reply.rate, end.reply.date);
     if (end.status !== 'failed') setChecked({ at: now(), about: end.about });
     setEnded(end);
   }
 
   // A new receipt currency needs a new rate to the display currency.
-  function changeCurrency(code: string) {
+  function changeCurrency(code: CurrencyCode) {
     store.setMeta('currency', code);
     if (snapshot.displayCurrency !== null) void showIn(snapshot.displayCurrency, code, rates.get);
   }
 
-  // A rate typed by hand is dated today.
-  function setRate(rate: number) {
-    store.setExchangeRate(
-      snapshot.displayCurrency ?? '',
-      rate,
-      Temporal.Instant.fromEpochMilliseconds(now())
-        .toZonedDateTimeISO('UTC')
-        .toPlainDate()
-        .toString(),
-    );
+  // A rate typed by hand is dated today, on the person's own calendar; no rate has no date.
+  function setRate(rate: Rate | null) {
+    store.setExchangeRate(snapshot.displayCurrency, rate, typedRateDate(rate, now(), timeZone()));
   }
 
   return { refresh, changeDisplayCurrency, refreshRate, changeCurrency, setRate } as const;

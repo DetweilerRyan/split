@@ -56,3 +56,41 @@ export const rateSchema = z.codec(writtenNumber, z.number().positive().brand<'Ra
 
 /** An exchange rate above 0 that has been checked. Only decoding produces one. */
 export type Rate = z.infer<typeof rateSchema>;
+
+/** A number as a person types it: digits, with a point or a comma before any decimals. */
+const TYPED_NUMBER = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+
+/**
+ * What a person typed into a field for a number: `empty` when it's blank, the number it holds when
+ * it's one, and `invalid` otherwise. A comma may stand for the decimal point, as in `12,50`, which
+ * a stored value's codec doesn't read; thousands separators aren't read.
+ */
+function typedNumber(text: string): ParsedField<number> {
+  const trimmed = text.trim();
+  if (trimmed === '') return { kind: 'empty' };
+  if (!TYPED_NUMBER.test(trimmed)) return { kind: 'invalid', raw: text };
+  return { kind: 'valid', value: Number(trimmed.replace(',', '.')) };
+}
+
+/**
+ * The amount a person typed into a field: `empty` when it's blank, which a field writes as 0, the
+ * amount when it's a number, and `invalid`, which writes nothing, when it isn't.
+ */
+export function amountFromField(text: string): ParsedField<Amount> {
+  const typed = typedNumber(text);
+  if (typed.kind !== 'valid') return typed;
+  const decoded = amountSchema.safeDecode(typed.value);
+  return decoded.success ? { kind: 'valid', value: decoded.data } : { kind: 'invalid', raw: text };
+}
+
+/**
+ * The rate a person typed into a field: `empty`, no rate, when it's blank or 0, the rate when it's
+ * a number above 0, and `invalid`, which writes nothing, otherwise.
+ */
+export function rateFromField(text: string): ParsedField<Rate> {
+  const typed = typedNumber(text);
+  if (typed.kind !== 'valid') return typed;
+  if (typed.value === 0) return { kind: 'empty' };
+  const decoded = rateSchema.safeDecode(typed.value);
+  return decoded.success ? { kind: 'valid', value: decoded.data } : { kind: 'invalid', raw: text };
+}

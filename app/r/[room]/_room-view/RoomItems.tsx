@@ -1,3 +1,4 @@
+import type { ReceiptStore } from '@/sync/receiptStore';
 import { type ReactNode, useState } from 'react';
 import { ItemList } from './_item-list/ItemList';
 import { UnclaimedBanner } from './UnclaimedBanner';
@@ -22,7 +23,7 @@ export type ItemsStore = {
     participantIds: readonly ParticipantId[],
     selected: boolean,
   ) => void;
-  readonly updateItem: (id: ItemId, field: 'name' | 'en' | 'eur', value: string | number) => void;
+  readonly updateItem: ReceiptStore['updateItem'];
   readonly deleteItem: (id: ItemId) => void;
 };
 

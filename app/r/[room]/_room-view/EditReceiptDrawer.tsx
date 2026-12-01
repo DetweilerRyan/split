@@ -1,12 +1,25 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import { Plus } from 'lucide-react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import { currencyExponent, currencyLabel, listCurrencies } from '@/domain/money/currency';
-import { type Amount, amountOrZero } from '@/domain/money/amount';
+import {
+  type CurrencyCode,
+  currencyCodeSchema,
+  currencyLabel,
+  listCurrencies,
+} from '@/domain/money/currency';
+import {
+  type Amount,
+  type Rate,
+  amountFromField,
+  amountOrZero,
+  rateFromField,
+  zeroAmount,
+} from '@/domain/money/amount';
 import { rateDateText } from '@/domain/money/rateDate';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
-import { numberOrZero } from '@/utils/schemas/numberOrZero';
+import type { ReceiptStore } from '@/sync/receiptStore';
 import { UnreadableAmount } from './AmountText';
+import { DecimalInput } from './DecimalInput';
 import { UnreadableNote } from './UnreadableNote';
 import type { RefreshStatus } from './useExchangeRate';
 
@@ -16,30 +29,70 @@ function tipValue(tip: ParsedField<Amount>): number | '' {
   return amountOrZero(tip);
 }
 
+/**
+ * Writes the amount a person typed, through `write`: 0 for a blank field, the amount for a number.
+ * Returns false, writing nothing, when the text isn't a number.
+ */
+function commitAmount(text: string, write: (amount: Amount) => void): boolean {
+  const typed = amountFromField(text);
+  if (typed.kind === 'invalid') return false;
+  write(typed.kind === 'valid' ? typed.value : zeroAmount);
+  return true;
+}
+
+/**
+ * Writes the rate a person typed, through `write`: no rate for a blank field or 0, the rate for a
+ * number above 0. Returns false, writing nothing, when the text isn't a rate.
+ */
+function commitRate(text: string, write: (rate: Rate | null) => void): boolean {
+  const typed = rateFromField(text);
+  if (typed.kind === 'invalid') return false;
+  write(typed.kind === 'valid' ? typed.value : null);
+  return true;
+}
+
+/** Calls `choose` with the currency a select's value names, decoded, unless it names none. */
+function chooseCurrency(value: string, choose: (code: CurrencyCode) => void) {
+  const code = currencyCodeSchema.safeDecode(value);
+  if (code.success) choose(code.data);
+}
+
+/** Calls `choose` with no currency for the select's "None", or the currency its value names. */
+function chooseDisplayCurrency(value: string, choose: (code: CurrencyCode | null) => void) {
+  if (value === '') choose(null);
+  else chooseCurrency(value, choose);
+}
+
+/** The ids of the elements that describe a field, as `aria-describedby` takes them. */
+function describedBy(...ids: readonly (string | false)[]): string {
+  return ids.filter((id) => id !== false).join(' ');
+}
+
 type AmountFieldProps = {
   readonly label: string;
   readonly amount: ParsedField<Amount>;
   readonly value: number | '';
-  readonly step: number | string;
-  readonly onChange: (amount: number) => void;
+  readonly onChange: (amount: Amount) => void;
 };
 
-/** A field that edits one of the receipt's amounts, with the text it holds when that didn't decode. */
-function AmountField({ label, amount, value, step, onChange }: AmountFieldProps) {
+/**
+ * A field that edits one of the receipt's amounts, with the text it holds when that didn't decode.
+ * Blank writes 0; text that isn't a number writes nothing.
+ */
+function AmountField({ label, amount, value, onChange }: AmountFieldProps) {
+  const inputId = useId();
   const noteId = useId();
   return (
-    <div>
-      <label className="field-label">
+    <div className="space-y-1">
+      <label className="field-label" htmlFor={inputId}>
         {label}
-        <input
-          className="input"
-          type="number"
-          step={step}
-          value={value}
-          aria-describedby={amount.kind === 'invalid' ? noteId : undefined}
-          onChange={(event) => onChange(numberOrZero(event.target.value))}
-        />
       </label>
+      <DecimalInput
+        id={inputId}
+        value={value}
+        aria-describedby={amount.kind === 'invalid' ? noteId : undefined}
+        onCommit={(text) => commitAmount(text, onChange)}
+      />
       <UnreadableAmount amount={amount} id={noteId} />
     </div>
   );
@@ -88,7 +141,7 @@ type RateFieldProps = {
   readonly snapshot: RoomSnapshot;
   readonly refresh: RefreshStatus;
   readonly onRefreshRate: () => void;
-  readonly onRate: (rate: number) => void;
+  readonly onRate: (rate: Rate | null) => void;
 };
 
 /**
@@ -100,11 +153,12 @@ function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps)
   const checkedId = useId();
   const refreshMessageId = useId();
   const rateDateNoteId = useId();
-  const described = [
+  const day = rateDateText(snapshot.rateDate);
+  const described = describedBy(
     refreshMessageId,
-    ...(refresh.checkedAt !== null ? [checkedId] : []),
-    ...(snapshot.rateDate.kind === 'invalid' ? [rateDateNoteId] : []),
-  ].join(' ');
+    refresh.checkedAt !== null && checkedId,
+    snapshot.rateDate.kind === 'invalid' && rateDateNoteId,
+  );
   return (
     <div className="space-y-1">
       {/* The field's name is the label alone: the checked time and the refresh's outcome
@@ -112,8 +166,7 @@ function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps)
       <div className="field-label">
         <p>
           <label htmlFor={rateId}>
-            Rate (1 {snapshot.currency} = ? {snapshot.displayCurrency})
-            {rateDateText(snapshot.rateDate) !== null && ` · ${rateDateText(snapshot.rateDate)}`}
+            Rate (1 {snapshot.currency} = ? {snapshot.displayCurrency}){day !== null && ` · ${day}`}
           </label>
           {snapshot.rateDate.kind === 'invalid' && (
             <UnreadableNote what="date" id={rateDateNoteId} />
@@ -126,16 +179,14 @@ function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps)
           )}
         </p>
         <span className="flex gap-2">
-          <input
-            id={rateId}
-            className="input"
-            type="number"
-            min="0"
-            step="any"
-            aria-describedby={described}
-            value={snapshot.rate ?? ''}
-            onChange={(event) => onRate(numberOrZero(event.target.value))}
-          />
+          <span className="min-w-0 flex-1">
+            <DecimalInput
+              id={rateId}
+              aria-describedby={described}
+              value={snapshot.rate ?? ''}
+              onCommit={(text) => commitRate(text, onRate)}
+            />
+          </span>
           {/* Stays focusable while a refresh is out, so focus isn't lost, and ignores presses. */}
           <button
             className="button-secondary aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-white"
@@ -161,19 +212,85 @@ function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps)
   );
 }
 
+type AddItemFormProps = {
+  readonly currency: CurrencyCode;
+  readonly onAddItem: (name: string, en: string, eur: Amount) => void;
+};
+
+/**
+ * The form that adds an item: its name, an English translation and its price. A blank price adds
+ * the item at 0; a price that isn't a number adds nothing, and says so.
+ */
+function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
+  const [name, setName] = useState('');
+  const [english, setEnglish] = useState('');
+  const [price, setPrice] = useState('');
+  const [priceUnreadable, setPriceUnreadable] = useState(false);
+  const priceErrorId = useId();
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (name.trim() === '') return;
+    const added = commitAmount(price, (amount) => onAddItem(name.trim(), english.trim(), amount));
+    setPriceUnreadable(!added);
+    if (!added) return;
+    setName('');
+    setEnglish('');
+    setPrice('');
+  }
+
+  return (
+    <form className="grid gap-2 sm:grid-cols-[1fr_1fr_8rem_auto]" onSubmit={submit}>
+      <input
+        aria-label="New item name"
+        className="input"
+        placeholder="Item name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <input
+        aria-label="English translation"
+        className="input"
+        placeholder="English translation"
+        value={english}
+        onChange={(event) => setEnglish(event.target.value)}
+      />
+      <span>
+        <input
+          aria-label="New item price"
+          className="input"
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder={currency}
+          value={price}
+          aria-invalid={priceUnreadable ? true : undefined}
+          aria-describedby={priceUnreadable ? priceErrorId : undefined}
+          onChange={(event) => setPrice(event.target.value)}
+        />
+        {priceUnreadable && (
+          <span id={priceErrorId} className="block text-xs font-semibold text-rose-700">
+            Type a number, such as 12.50 or 12,50.
+          </span>
+        )}
+      </span>
+      <button className="button-primary justify-center" type="submit">
+        <Plus size={15} /> Add
+      </button>
+    </form>
+  );
+}
+
 type EditReceiptDrawerProps = {
   readonly snapshot: RoomSnapshot;
-  readonly onMeta: (
-    key: 'title' | 'cardTipEur' | 'cashTipEur' | 'bankUsd',
-    value: string | number,
-  ) => void;
-  readonly onCurrency: (code: string) => void;
-  readonly onDisplayCurrency: (code: string) => void;
+  readonly onMeta: ReceiptStore['setMeta'];
+  readonly onCurrency: (code: CurrencyCode) => void;
+  readonly onDisplayCurrency: (code: CurrencyCode | null) => void;
   readonly onRefreshRate: () => void;
   /** The last refresh the person asked for, still out or how it ended, and when it last worked. */
   readonly refresh: RefreshStatus;
-  readonly onRate: (rate: number) => void;
-  readonly onAddItem: (name: string, en: string, eur: number) => void;
+  readonly onRate: (rate: Rate | null) => void;
+  readonly onAddItem: (name: string, en: string, eur: Amount) => void;
 };
 
 export function EditReceiptDrawer({
@@ -186,21 +303,7 @@ export function EditReceiptDrawer({
   onRate,
   onAddItem,
 }: EditReceiptDrawerProps) {
-  const [name, setName] = useState('');
-  const [english, setEnglish] = useState('');
-  const [price, setPrice] = useState('');
-
   const currencies = listCurrencies();
-  const step = 10 ** -currencyExponent(snapshot.currency);
-
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (name.trim() === '') return;
-    onAddItem(name.trim(), english.trim(), numberOrZero(price));
-    setName('');
-    setEnglish('');
-    setPrice('');
-  }
 
   return (
     <section className="card space-y-4 border-amber-300 bg-amber-50/70 p-4">
@@ -219,7 +322,7 @@ export function EditReceiptDrawer({
           <select
             className="input"
             value={snapshot.currency}
-            onChange={(event) => onCurrency(event.target.value)}
+            onChange={(event) => chooseCurrency(event.target.value, onCurrency)}
           >
             {(currencies.includes(snapshot.currency)
               ? currencies
@@ -236,7 +339,7 @@ export function EditReceiptDrawer({
           <select
             className="input"
             value={snapshot.displayCurrency ?? ''}
-            onChange={(event) => onDisplayCurrency(event.target.value)}
+            onChange={(event) => chooseDisplayCurrency(event.target.value, onDisplayCurrency)}
           >
             <option value="">None</option>
             {currencies
@@ -264,53 +367,22 @@ export function EditReceiptDrawer({
               ? snapshot.bankUsd.value
               : ''
           }
-          step="0.01"
           onChange={(amount) => onMeta('bankUsd', amount)}
         />
         <AmountField
           label={`Card tip (${snapshot.currency})`}
           amount={snapshot.cardTipEur}
           value={tipValue(snapshot.cardTipEur)}
-          step={step}
           onChange={(amount) => onMeta('cardTipEur', amount)}
         />
         <AmountField
           label={`Cash tip (${snapshot.currency})`}
           amount={snapshot.cashTipEur}
           value={tipValue(snapshot.cashTipEur)}
-          step={step}
           onChange={(amount) => onMeta('cashTipEur', amount)}
         />
       </div>
-      <form className="grid gap-2 sm:grid-cols-[1fr_1fr_8rem_auto]" onSubmit={submit}>
-        <input
-          aria-label="New item name"
-          className="input"
-          placeholder="Item name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <input
-          aria-label="English translation"
-          className="input"
-          placeholder="English translation"
-          value={english}
-          onChange={(event) => setEnglish(event.target.value)}
-        />
-        <input
-          aria-label="New item price"
-          className="input"
-          type="number"
-          min="0"
-          step={step}
-          placeholder={snapshot.currency}
-          value={price}
-          onChange={(event) => setPrice(event.target.value)}
-        />
-        <button className="button-primary justify-center" type="submit">
-          <Plus size={15} /> Add
-        </button>
-      </form>
+      <AddItemForm currency={snapshot.currency} onAddItem={onAddItem} />
     </section>
   );
 }

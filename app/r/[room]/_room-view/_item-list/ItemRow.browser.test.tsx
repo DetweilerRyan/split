@@ -199,8 +199,8 @@ describe('ItemRow', () => {
         .element(screen.getByRole('textbox', { name: 'English name' }))
         .toHaveValue('Coffee');
       await expect
-        .element(screen.getByRole('spinbutton', { name: 'Price in EUR' }))
-        .toHaveValue(2.5);
+        .element(screen.getByRole('textbox', { name: 'Price in EUR' }))
+        .toHaveValue('2.5');
       await expect
         .element(screen.getByRole('button', { name: 'Tortilla', exact: true }))
         .not.toBeInTheDocument();
@@ -211,9 +211,7 @@ describe('ItemRow', () => {
         editing: true,
         item: { ...coffee, eur: price('2,50') },
       });
-      await expect
-        .element(screen.getByRole('spinbutton', { name: 'Price in EUR' }))
-        .toHaveValue(null);
+      await expect.element(screen.getByRole('textbox', { name: 'Price in EUR' })).toHaveValue('');
     });
 
     it('shows a price that isn’t an amount under its field, which it describes', async () => {
@@ -222,7 +220,7 @@ describe('ItemRow', () => {
         item: { ...coffee, eur: price('2,50') },
       });
       await expect
-        .element(screen.getByRole('spinbutton', { name: 'Price in EUR' }))
+        .element(screen.getByRole('textbox', { name: 'Price in EUR' }))
         .toHaveAccessibleDescription("2,50 Can't read this amount");
     });
 
@@ -231,7 +229,7 @@ describe('ItemRow', () => {
         editing: true,
         item: { ...coffee, eur: price('2,50') },
       });
-      await userEvent.click(screen.getByRole('spinbutton', { name: 'Price in EUR' }));
+      await userEvent.click(screen.getByRole('textbox', { name: 'Price in EUR' }));
       await userEvent.tab();
       expect(onUpdate).not.toHaveBeenCalled();
     });
@@ -241,7 +239,7 @@ describe('ItemRow', () => {
         editing: true,
         item: { ...coffee, eur: price('2,50') },
       });
-      await userEvent.fill(screen.getByRole('spinbutton', { name: 'Price in EUR' }), '2.5');
+      await userEvent.fill(screen.getByRole('textbox', { name: 'Price in EUR' }), '2.5');
       await userEvent.tab();
       expect(onUpdate).toHaveBeenCalledExactlyOnceWith('item-0', 'eur', 2.5);
     });
@@ -262,30 +260,43 @@ describe('ItemRow', () => {
 
     it('saves the price you type as a number when you leave the field', async () => {
       const { screen, onUpdate } = await renderRow({ editing: true, item: coffee });
-      await userEvent.fill(screen.getByRole('spinbutton', { name: 'Price in EUR' }), '3.2');
+      await userEvent.fill(screen.getByRole('textbox', { name: 'Price in EUR' }), '3.2');
       await userEvent.tab();
       expect(onUpdate).toHaveBeenCalledExactlyOnceWith('item-0', 'eur', 3.2);
     });
 
     it('saves a cleared price as zero', async () => {
       const { screen, onUpdate } = await renderRow({ editing: true, item: coffee });
-      await userEvent.clear(screen.getByRole('spinbutton', { name: 'Price in EUR' }));
+      await userEvent.clear(screen.getByRole('textbox', { name: 'Price in EUR' }));
       await userEvent.tab();
       expect(onUpdate).toHaveBeenCalledExactlyOnceWith('item-0', 'eur', 0);
     });
 
-    it('steps the price by the cent in a currency with cents', async () => {
-      const { screen } = await renderRow({ editing: true, item: coffee });
-      await expect
-        .element(screen.getByRole('spinbutton', { name: 'Price in EUR' }))
-        .toHaveAttribute('step', '0.01');
+    it('saves a price typed with a decimal comma as its number', async () => {
+      const { screen, onUpdate } = await renderRow({ editing: true, item: coffee });
+      await userEvent.fill(screen.getByRole('textbox', { name: 'Price in EUR' }), '3,20');
+      await userEvent.tab();
+      expect(onUpdate).toHaveBeenCalledExactlyOnceWith('item-0', 'eur', 3.2);
     });
 
-    it('steps the price by the whole unit in a currency with none smaller', async () => {
+    it('keeps a price that isn’t a number in its field, says so, and saves nothing', async () => {
+      const { screen, onUpdate } = await renderRow({ editing: true, item: coffee });
+      const field = screen.getByRole('textbox', { name: 'Price in EUR' });
+      await userEvent.fill(field, 'three');
+      await userEvent.tab();
+      await expect.element(field).toHaveValue('three');
+      await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+      await expect
+        .element(field)
+        .toHaveAccessibleDescription('Type a number, such as 12.50 or 12,50.');
+      expect(onUpdate).not.toHaveBeenCalled();
+    });
+
+    it('offers the decimal keyboard for the price', async () => {
       const { screen } = await renderRow({ editing: true, item: coffee, currency: yen });
       await expect
-        .element(screen.getByRole('spinbutton', { name: 'Price in JPY' }))
-        .toHaveAttribute('step', '1');
+        .element(screen.getByRole('textbox', { name: 'Price in JPY' }))
+        .toHaveAttribute('inputmode', 'decimal');
     });
 
     it('deletes the item from its delete button', async () => {

@@ -80,44 +80,77 @@ describe('EditReceiptDrawer: the receipt', () => {
     await expect.element(currency.getByRole('option').first()).toHaveTextContent('XYZ');
   });
 
-  it('offers the price step of the receipt currency for the tips and a new item', async () => {
-    const { screen } = await renderDrawer({ currency: 'JPY' });
-    await expect
-      .element(screen.getByRole('spinbutton', { name: 'Card tip (JPY)' }))
-      .toHaveAttribute('step', '1');
-    await expect
-      .element(screen.getByRole('spinbutton', { name: 'Cash tip (JPY)' }))
-      .toHaveAttribute('step', '1');
-    await expect
-      .element(screen.getByRole('spinbutton', { name: 'New item price' }))
-      .toHaveAttribute('step', '1');
+  it("offers the decimal keyboard for the amounts, the rate and a new item's price", async () => {
+    const { screen } = await renderDrawer(inDollars);
+    for (const name of [
+      'Bank charge (display currency)',
+      'Card tip (EUR)',
+      'Cash tip (EUR)',
+      /^Rate/,
+      'New item price',
+    ]) {
+      await expect
+        .element(screen.getByRole('textbox', { name }))
+        .toHaveAttribute('inputmode', 'decimal');
+    }
   });
 
   it('shows the tips and sets each to the amount you type', async () => {
     const { screen, onMeta } = await renderDrawer();
-    const card = screen.getByRole('spinbutton', { name: 'Card tip (EUR)' });
-    const cash = screen.getByRole('spinbutton', { name: 'Cash tip (EUR)' });
-    await expect.element(card).toHaveValue(4);
-    await expect.element(card).toHaveAttribute('step', '0.01');
-    await expect.element(cash).toHaveValue(2.5);
+    const card = screen.getByRole('textbox', { name: 'Card tip (EUR)' });
+    const cash = screen.getByRole('textbox', { name: 'Cash tip (EUR)' });
+    await expect.element(card).toHaveValue('4');
+    await expect.element(cash).toHaveValue('2.5');
     await userEvent.fill(card, '5.5');
+    expect(onMeta).not.toHaveBeenCalled();
+    await userEvent.tab();
     expect(onMeta).toHaveBeenLastCalledWith('cardTipEur', 5.5);
-    await userEvent.fill(cash, '');
-    expect(onMeta).toHaveBeenLastCalledWith('cashTipEur', 0);
+    await userEvent.fill(cash, '3');
+    await userEvent.tab();
+    expect(onMeta).toHaveBeenLastCalledWith('cashTipEur', 3);
   });
 
   it('leaves the bank charge empty until there is one, and sets it to the amount you type', async () => {
     const { screen, onMeta } = await renderDrawer();
-    const bank = screen.getByRole('spinbutton', { name: 'Bank charge (display currency)' });
-    await expect.element(bank).toHaveValue(null);
+    const bank = screen.getByRole('textbox', { name: 'Bank charge (display currency)' });
+    await expect.element(bank).toHaveValue('');
     await userEvent.fill(bank, '3.75');
+    await userEvent.tab();
     expect(onMeta).toHaveBeenLastCalledWith('bankUsd', 3.75);
+  });
+
+  it('sets an amount to 0 when you clear its field', async () => {
+    const { screen, onMeta } = await renderDrawer({ bankUsd: 12.4 });
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Bank charge (display currency)' }));
+    await userEvent.tab();
+    expect(onMeta).toHaveBeenLastCalledWith('bankUsd', 0);
+  });
+
+  it('sets a tip typed with a decimal comma to its number', async () => {
+    const { screen, onMeta } = await renderDrawer();
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Card tip (EUR)' }), '12,50');
+    await userEvent.tab();
+    expect(onMeta).toHaveBeenCalledExactlyOnceWith('cardTipEur', 12.5);
+  });
+
+  it("keeps a tip that isn't a number in its field, says so, and sets nothing", async () => {
+    const { screen, onMeta } = await renderDrawer();
+    const card = screen.getByRole('textbox', { name: 'Card tip (EUR)' });
+    await userEvent.fill(card, '1.234,56');
+    await userEvent.tab();
+    await expect.element(card).toHaveValue('1.234,56');
+    await expect.element(card).toHaveAttribute('aria-invalid', 'true');
+    await expect
+      .element(card)
+      .toHaveAccessibleDescription('Type a number, such as 12.50 or 12,50.');
+    await expect.element(screen.getByText('Type a number, such as 12.50 or 12,50.')).toBeVisible();
+    expect(onMeta).not.toHaveBeenCalled();
   });
 
   it("leaves a card tip that isn't an amount out of its field, and shows it below, marked", async () => {
     const { screen } = await renderDrawer({ cardTipEur: '12,50' });
-    const card = screen.getByRole('spinbutton', { name: 'Card tip (EUR)', exact: true });
-    await expect.element(card).toHaveValue(null);
+    const card = screen.getByRole('textbox', { name: 'Card tip (EUR)', exact: true });
+    await expect.element(card).toHaveValue('');
     await expect.element(card).toHaveAccessibleDescription("12,50 Can't read this amount");
     await expect.element(screen.getByText('12,50', { exact: true })).toBeVisible();
   });
@@ -125,8 +158,8 @@ describe('EditReceiptDrawer: the receipt', () => {
   it('shows a bank charge there is', async () => {
     const { screen } = await renderDrawer({ bankUsd: 12.4 });
     await expect
-      .element(screen.getByRole('spinbutton', { name: 'Bank charge (display currency)' }))
-      .toHaveValue(12.4);
+      .element(screen.getByRole('textbox', { name: 'Bank charge (display currency)' }))
+      .toHaveValue('12.4');
   });
 });
 
@@ -136,7 +169,7 @@ describe('EditReceiptDrawer: converting shares', () => {
     await expect
       .element(screen.getByRole('combobox', { name: 'Convert shares to (optional)' }))
       .toHaveDisplayValue('None');
-    await expect.element(screen.getByRole('spinbutton', { name: /^Rate/ })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('textbox', { name: /^Rate/ })).not.toBeInTheDocument();
     await expect.element(screen.getByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
   });
 
@@ -156,15 +189,52 @@ describe('EditReceiptDrawer: converting shares', () => {
 
   it('shows the rate and the day it was looked up, and sets the rate you type', async () => {
     const { screen, onRate } = await renderDrawer(inDollars);
-    const rate = screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? USD\) · 2026-03-06/ });
-    await expect.element(rate).toHaveValue(1.08);
+    const rate = screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\) · 2026-03-06/ });
+    await expect.element(rate).toHaveValue('1.08');
     await userEvent.fill(rate, '1.1');
+    await userEvent.tab();
     expect(onRate).toHaveBeenLastCalledWith(1.1);
+  });
+
+  it('converts to nothing when you choose None', async () => {
+    const { screen, onDisplayCurrency } = await renderDrawer(inDollars);
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+      'None',
+    );
+    expect(onDisplayCurrency).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it('sets no rate when you clear the rate field', async () => {
+    const { screen, onRate } = await renderDrawer(inDollars);
+    await userEvent.clear(screen.getByRole('textbox', { name: /^Rate/ }));
+    await userEvent.tab();
+    expect(onRate).toHaveBeenLastCalledWith(null);
+  });
+
+  it('sets no rate when you type a rate of 0', async () => {
+    const { screen, onRate } = await renderDrawer(inDollars);
+    await userEvent.fill(screen.getByRole('textbox', { name: /^Rate/ }), '0');
+    await userEvent.tab();
+    expect(onRate).toHaveBeenLastCalledWith(null);
+  });
+
+  it("keeps a rate that isn't above 0 in its field, says so, and sets nothing", async () => {
+    const { screen, onRate } = await renderDrawer(inDollars);
+    const rate = screen.getByRole('textbox', { name: /^Rate/ });
+    await userEvent.fill(rate, '-1');
+    await userEvent.tab();
+    await expect.element(rate).toHaveValue('-1');
+    await expect.element(rate).toHaveAttribute('aria-invalid', 'true');
+    await expect
+      .element(rate)
+      .toHaveAccessibleDescription('Type a number, such as 12.50 or 12,50.');
+    expect(onRate).not.toHaveBeenCalled();
   });
 
   it("says a rate's date can't be read beside its field, keeping the note out of its name", async () => {
     const { screen } = await renderDrawer({ ...inDollars, rateDate: '6th of March' });
-    const rate = screen.getByRole('spinbutton', { name: /^Rate/ });
+    const rate = screen.getByRole('textbox', { name: /^Rate/ });
     await expect.element(rate).toHaveAccessibleName('Rate (1 EUR = ? USD) · 6th of March');
     await expect.element(screen.getByText("Can't read this date")).toBeVisible();
     await expect.element(rate).toHaveAccessibleDescription(/Can't read this date$/);
@@ -193,7 +263,7 @@ describe('EditReceiptDrawer: converting shares', () => {
 
   it('describes the rate field with a failed refresh, which stays out of its name', async () => {
     const { screen } = await renderDrawer(inDollars, failed);
-    const rate = screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? USD\)/ });
+    const rate = screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\)/ });
     await expect
       .element(rate)
       .toHaveAccessibleDescription("Couldn't refresh – showing the rate from 2026-03-06.");
@@ -207,8 +277,8 @@ describe('EditReceiptDrawer: converting shares', () => {
 
   it('leaves the rate empty, with no day, until there is one', async () => {
     const { screen } = await renderDrawer({ displayCurrency: 'USD' });
-    const rate = screen.getByRole('spinbutton', { name: /^Rate \(1 EUR = \? USD\)/ });
-    await expect.element(rate).toHaveValue(null);
+    const rate = screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\)/ });
+    await expect.element(rate).toHaveValue('');
     await expect.element(screen.getByText(/·/)).not.toBeInTheDocument();
   });
 
@@ -231,7 +301,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
     await expect.element(button).toHaveAttribute('aria-disabled', 'true');
     await expect.element(button).not.toHaveAttribute('disabled');
     await expect.element(button).not.toHaveAttribute('aria-busy');
-    const rate = screen.getByRole('spinbutton', { name: /^Rate/ });
+    const rate = screen.getByRole('textbox', { name: /^Rate/ });
     await expect.element(rate).toHaveAccessibleDescription('Refreshing exchange rate…');
     await expect.element(rate).toHaveAccessibleName(rateName);
   });
@@ -241,7 +311,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
       status: 'refreshing',
       checkedAt: null,
     });
-    await userEvent.click(screen.getByRole('spinbutton', { name: /^Rate/ }));
+    await userEvent.click(screen.getByRole('textbox', { name: /^Rate/ }));
     await userEvent.tab();
     await expect.element(screen.getByRole('button', { name: 'Refreshing…' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
@@ -253,7 +323,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
     await expect
       .element(screen.getByRole('button', { name: 'Refresh' }))
       .not.toHaveAttribute('aria-disabled');
-    const rate = screen.getByRole('spinbutton', { name: /^Rate/ });
+    const rate = screen.getByRole('textbox', { name: /^Rate/ });
     await expect.element(rate).toHaveAccessibleDescription('');
     await expect.element(rate).toHaveAccessibleName(rateName);
     await expect.element(screen.getByText(/Checked/)).not.toBeInTheDocument();
@@ -266,7 +336,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
     const { screen } = await renderDrawer(inDollars, { status, checkedAt });
     await expect.element(screen.getByText(message)).toHaveAttribute('aria-live', 'polite');
     await expect.element(screen.getByText('Checked 2:05 PM')).toBeVisible();
-    const rate = screen.getByRole('spinbutton', { name: /^Rate/ });
+    const rate = screen.getByRole('textbox', { name: /^Rate/ });
     await expect.element(rate).toHaveAccessibleDescription(`${message} Checked 2:05 PM`);
     await expect.element(rate).toHaveAccessibleName(rateName);
     await expect
@@ -277,7 +347,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
   it('keeps the checked time while another refresh is out', async () => {
     const { screen } = await renderDrawer(inDollars, { status: 'refreshing', checkedAt });
     await expect.element(screen.getByText('Checked 2:05 PM')).toBeVisible();
-    const rate = screen.getByRole('spinbutton', { name: /^Rate/ });
+    const rate = screen.getByRole('textbox', { name: /^Rate/ });
     await expect
       .element(rate)
       .toHaveAccessibleDescription('Refreshing exchange rate… Checked 2:05 PM');
@@ -291,7 +361,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
       .element(screen.getByText("Couldn't refresh – showing the rate from 2026-03-06."))
       .toBeVisible();
     await expect
-      .element(screen.getByRole('spinbutton', { name: /^Rate/ }))
+      .element(screen.getByRole('textbox', { name: /^Rate/ }))
       .toHaveAccessibleDescription(
         "Couldn't refresh – showing the rate from 2026-03-06. Checked 2:05 PM",
       );
@@ -308,7 +378,7 @@ describe('EditReceiptDrawer: adding an item', () => {
     const { screen, onAddItem } = await renderDrawer();
     const name = screen.getByRole('textbox', { name: 'New item name' });
     const english = screen.getByRole('textbox', { name: 'English translation' });
-    const price = screen.getByRole('spinbutton', { name: 'New item price' });
+    const price = screen.getByRole('textbox', { name: 'New item price' });
     await userEvent.fill(name, '  Cacio e pepe ');
     await userEvent.fill(english, ' Cheese and pepper pasta ');
     await userEvent.fill(price, '14.5');
@@ -320,7 +390,7 @@ describe('EditReceiptDrawer: adding an item', () => {
     );
     await expect.element(name).toHaveValue('');
     await expect.element(english).toHaveValue('');
-    await expect.element(price).toHaveValue(null);
+    await expect.element(price).toHaveValue('');
   });
 
   it('adds an item with no price at nothing', async () => {
@@ -330,11 +400,35 @@ describe('EditReceiptDrawer: adding an item', () => {
     expect(onAddItem).toHaveBeenCalledExactlyOnceWith('Bread', '', 0);
   });
 
+  it('adds an item with a price typed with a decimal comma at its number', async () => {
+    const { screen, onAddItem } = await renderDrawer();
+    await userEvent.fill(screen.getByRole('textbox', { name: 'New item name' }), 'Bread');
+    await userEvent.fill(screen.getByRole('textbox', { name: 'New item price' }), '2,50');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onAddItem).toHaveBeenCalledExactlyOnceWith('Bread', '', 2.5);
+  });
+
+  it("adds nothing when the price isn't a number, says so, and keeps what you typed", async () => {
+    const { screen, onAddItem } = await renderDrawer();
+    const name = screen.getByRole('textbox', { name: 'New item name' });
+    const price = screen.getByRole('textbox', { name: 'New item price' });
+    await userEvent.fill(name, 'Bread');
+    await userEvent.fill(price, 'two');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onAddItem).not.toHaveBeenCalled();
+    await expect.element(name).toHaveValue('Bread');
+    await expect.element(price).toHaveValue('two');
+    await expect.element(price).toHaveAttribute('aria-invalid', 'true');
+    await expect
+      .element(price)
+      .toHaveAccessibleDescription('Type a number, such as 12.50 or 12,50.');
+  });
+
   it('adds nothing when the name is blank, and keeps what you typed', async () => {
     const { screen, onAddItem } = await renderDrawer();
     const name = screen.getByRole('textbox', { name: 'New item name' });
     await userEvent.fill(name, '   ');
-    await userEvent.fill(screen.getByRole('spinbutton', { name: 'New item price' }), '3');
+    await userEvent.fill(screen.getByRole('textbox', { name: 'New item price' }), '3');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(onAddItem).not.toHaveBeenCalled();
     await expect.element(name).toHaveValue('   ');
