@@ -83,7 +83,14 @@ PROPERTY_SEED=<seed> PROPERTY_PATH=<path> npx vitest run <file> -t "<test name>"
 The run skips the predicate for every input before the failing one, so it reaches the failure at once. It then shrinks that input to the end, from its start. Keep `--testTimeout=0`, since shrinking can take a while.
 
 - **The path's first number** picks the failing input. The rest, the shrink steps, aren't used: the replay shrinks again, to the same end.
-- **`PROPERTY_RUNS`, the count from "Property failed after N tests",** replays by running every input up to the failure instead. Use it in place of `PROPERTY_PATH` only if a path replay doesn't reproduce the failure. It takes about as long as the soak took to reach the failure.
+- **"Property failed after N tests" may give a larger N than the soak did.** The replay counts each input it passes over as a test, including inputs `fc.pre` skipped.
+- **A replay that passes logs a line,** since a replay that misses the failure would otherwise pass silently:
+
+  ```text
+  Not replayed: this property passed 50 inputs without failing at input 50 of PROPERTY_PATH. Check that -t names the test that failed, and that the test sets no numRuns of its own. Otherwise replay with PROPERTY_RUNS.
+  ```
+
+- **`PROPERTY_RUNS`, the count from "Property failed after N tests",** replays by running every input up to the failure instead. Use it in place of `PROPERTY_PATH` when a path replay says `Not replayed:`. It takes about as long as the soak took to reach the failure.
 - **For a failure from a normal run,** at the test's usual count, `PROPERTY_SEED` alone is enough.
 
 Every property the run reaches uses the same seed and path, so name the test with `-t`.
@@ -91,7 +98,8 @@ Every property the run reaches uses the same seed and path, so name the test wit
 ## Limits
 
 - **A property's own `numRuns` or `seed` wins,** as above.
-- **A property that sets its own `path` can't be replayed by `PROPERTY_PATH`.** fast-check starts at the test's path, and the skip then passes over the inputs after it.
+- **`PROPERTY_PATH` can't replay a property that sets its own `path`.** fast-check starts at the test's path, and the skip then passes over the inputs after it.
+- **`PROPERTY_PATH` can miss the failure of a property that sets its own `numRuns`** and skips inputs with `fc.pre`. The replay passes each earlier input, so the property's own count can end first. The replay then says `Not replayed:`.
 - **Counts left to the default:** during a soak, fast-check's default count is unlimited, so `fc.sample` and `fc.statistics` called without a count never finish. Pass them a count.
 - **Where it reaches:** the soak sets fast-check's global configuration for each test file the run loads, through `setupFiles`, so it reaches every property those files run. With Vitest's `isolate: false`, the files share one module graph, and the setup file installs its plugins once.
 
@@ -101,7 +109,9 @@ Every property the run reaches uses the same seed and path, so name the test wit
 
 - **`readSoak(env)`** reads the variables, and returns `undefined` when none is set.
 - **`soakSettings(soak)`** gives the global parameters for `fc.configureGlobal`.
-- **`soakPlugins(soak, log)`** gives the plugins for `fc.installGlobalPlugin`: for a soak, the time limit and one that logs what the soak found; for a replay by path, one that skips to the failing input.
+- **`soakPlugins(soak, log)`** gives the plugins for `fc.installGlobalPlugin`.
+  - For a soak, they're the time limit and one that logs what the soak found.
+  - For a replay by path, it's one that skips to the failing input, and logs when the property passes.
 - **`soakReport(soak, details)`** gives the line that plugin logs for a property, if any.
 - **`SOAK_VARIABLES`** names the variables.
 
