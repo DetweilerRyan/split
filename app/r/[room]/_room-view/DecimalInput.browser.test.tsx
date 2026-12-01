@@ -192,4 +192,20 @@ describe('unreadableNumberMessage', () => {
   it("asks for a number, with the example in the browser's locale when given none", () => {
     expect(unreadableNumberMessage()).toBe('Type a number, such as 12.50.');
   });
+
+  it("passes an input's own props through, such as its name and maximum length", async () => {
+    const screen = await render(
+      <DecimalInput aria-label="Tip" name="tip" maxLength={8} value={4} onCommit={() => true} />,
+    );
+    const field = screen.getByRole('textbox', { name: 'Tip' });
+    await expect.element(field).toHaveAttribute('name', 'tip');
+    await expect.element(field).toHaveAttribute('maxlength', '8');
+  });
+
+  it('merges the class it is given after its own', async () => {
+    const screen = await render(
+      <DecimalInput aria-label="Tip" className="w-24" value={4} onCommit={() => true} />,
+    );
+    await expect.element(screen.getByRole('textbox', { name: 'Tip' })).toHaveClass('input', 'w-24');
+  });
 });
