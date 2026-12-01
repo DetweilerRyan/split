@@ -7,6 +7,7 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
 ## Draft until done
 
 - **The state carries the message because GitHub won't merge a draft.** A ready pull request with a message saying "please wait" still reads as mergeable from the pull request list. A draft can't be merged by accident.
+- **Wait for CI before ending the session.** The owner asked for this on 2026-12-01 after [#211](https://github.com/DetweilerRyan/split/pull/211). A session opened that pull request as a draft and stopped before CI ran. CI passed minutes later, but the draft sat until the owner asked why it wasn't ready. Waiting with `gh pr checks --watch` lets the session mark it ready, or fix a failure, itself.
 - **Recheck after `main` moves, even on a clean rebase.** A change on `main` can break a pull request's tests without touching its lines. market-research's procedure records the case: a pull request marked ready, then `main` marked a platform not supported, and the pull request merged without a second run. Two of its tests named that platform, so `main` failed until a fix merged.
 
 ## Before pushing
