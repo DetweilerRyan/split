@@ -36,18 +36,20 @@ Not soaked: this property sets its own numRuns (300), which overrides the soak.
 
 ## The variables
 
-| Variable                | Value                                                 | Effect                                                                  |
-| :---------------------- | :---------------------------------------------------- | :---------------------------------------------------------------------- |
-| `PROPERTY_SOAK_SECONDS` | A whole number of seconds, more than 0                | Each property runs until the time is up, with no limit on inputs        |
-| `PROPERTY_SEED`         | A whole number: the seed from a failure report        | Properties run from that seed, so they generate the same inputs again   |
-| `PROPERTY_RUNS`         | A whole number, more than 0: the tests a failure took | With `PROPERTY_SEED`, runs exactly that many inputs, with no time limit |
+| Variable                | Value                                                 | Effect                                                                   |
+| :---------------------- | :---------------------------------------------------- | :----------------------------------------------------------------------- |
+| `PROPERTY_SOAK_SECONDS` | A whole number of seconds, more than 0                | Each property runs until the time is up, with no limit on inputs         |
+| `PROPERTY_SEED`         | A whole number: the seed from a failure report        | Properties run from that seed, so they generate the same inputs again    |
+| `PROPERTY_PATH`         | The `path` from a failure report, such as `48435:3:1` | With `PROPERTY_SEED`, skips straight to the failing input and shrinks it |
+| `PROPERTY_RUNS`         | A whole number, more than 0: the tests a failure took | With `PROPERTY_SEED`, runs exactly that many inputs, with no time limit  |
 
 An empty value counts as unset. Each of these fails the run, with a message naming the variable:
 
-- a value that isn't a whole number;
+- a value that isn't a whole number, or a path that isn't one from a report;
 - a budget or count of 0 or less;
-- `PROPERTY_RUNS` without `PROPERTY_SEED`;
-- `PROPERTY_RUNS` with `PROPERTY_SOAK_SECONDS`.
+- `PROPERTY_PATH` or `PROPERTY_RUNS` without `PROPERTY_SEED`;
+- `PROPERTY_PATH` or `PROPERTY_RUNS` with `PROPERTY_SOAK_SECONDS`;
+- `PROPERTY_PATH` with `PROPERTY_RUNS`.
 
 ## Soaking
 
@@ -68,23 +70,28 @@ Each property that passes logs:
 Soak passed: 22375334 inputs in 120 s.
 ```
 
-A property that fails throws fast-check's usual report: the shrunk counterexample, the seed, and how many tests it took to fail. When the time limit also cut shrinking short, the soak logs the values to replay, so the shrink can finish.
+A property that fails throws fast-check's usual report: the shrunk counterexample, the seed and path, and how many tests it took to fail. When the time limit also cut shrinking short, the soak logs the seed and path to replay, so the shrink can finish.
 
 ## Replaying a failure
 
-Set the seed, and the count from "Property failed after N tests", on that test alone:
+Set the `seed` and `path` from fast-check's report, `{ seed: <seed>, path: "<path>", endOnFailure: true }`, on that test alone:
 
 ```bash
-PROPERTY_SEED=<seed> PROPERTY_RUNS=<N> npx vitest run <file> -t "<test name>" --testTimeout=0
+PROPERTY_SEED=<seed> PROPERTY_PATH=<path> npx vitest run <file> -t "<test name>" --testTimeout=0
 ```
 
-The same seed generates the same inputs, so the run fails on the same input and shrinks it to the end. It takes about as long as the soak took to reach the failure, so keep `--testTimeout=0`. For a failure from a normal run, at the test's usual count, `PROPERTY_SEED` alone is enough.
+The run skips the predicate for every input before the failing one, so it reaches the failure at once. It then shrinks that input to the end, from its start. Keep `--testTimeout=0`, since shrinking can take a while.
 
-Every property the run reaches uses the same seed, so name the test with `-t`.
+- **The path's first number** picks the failing input. The rest, the shrink steps, aren't used: the replay shrinks again, to the same end.
+- **`PROPERTY_RUNS`, the count from "Property failed after N tests",** replays by running every input up to the failure instead. Use it in place of `PROPERTY_PATH` only if a path replay doesn't reproduce the failure. It takes about as long as the soak took to reach the failure.
+- **For a failure from a normal run,** at the test's usual count, `PROPERTY_SEED` alone is enough.
+
+Every property the run reaches uses the same seed and path, so name the test with `-t`.
 
 ## Limits
 
 - **A property's own `numRuns` or `seed` wins,** as above.
+- **A property that sets its own `path` can't be replayed by `PROPERTY_PATH`.** fast-check starts at the test's path, and the skip then passes over the inputs after it.
 - **Counts left to the default:** during a soak, fast-check's default count is unlimited, so `fc.sample` and `fc.statistics` called without a count never finish. Pass them a count.
 - **Where it reaches:** the soak sets fast-check's global configuration for each test file the run loads, through `setupFiles`, so it reaches every property those files run. With Vitest's `isolate: false`, the files share one module graph, and the setup file installs its plugins once.
 
@@ -94,7 +101,7 @@ Every property the run reaches uses the same seed, so name the test with `-t`.
 
 - **`readSoak(env)`** reads the variables, and returns `undefined` when none is set.
 - **`soakSettings(soak)`** gives the global parameters for `fc.configureGlobal`.
-- **`soakPlugins(soak, log)`** gives the plugins for `fc.installGlobalPlugin`: the time limit, and one that logs what the soak found.
+- **`soakPlugins(soak, log)`** gives the plugins for `fc.installGlobalPlugin`: for a soak, the time limit and one that logs what the soak found; for a replay by path, one that skips to the failing input.
 - **`soakReport(soak, details)`** gives the line that plugin logs for a property, if any.
 - **`SOAK_VARIABLES`** names the variables.
 

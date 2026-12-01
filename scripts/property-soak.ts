@@ -7,28 +7,38 @@
 // namespaces or parameter properties.
 import fc from 'fast-check';
 
-/** What the environment asks for: a time budget in seconds, a seed, and a count of runs. */
-export type Soak = {
-  readonly seconds: number | undefined;
-  readonly seed: number | undefined;
-  readonly runs: number | undefined;
-};
+/**
+ * What the environment asks for: a time budget in seconds, with a seed if one is given; a seed
+ * alone; or a replay of a failure from its seed, by its path or by the count of runs it took.
+ * `run` is the failing run's index: the first number of its counterexample path.
+ */
+export type Soak =
+  | { readonly kind: 'budget'; readonly seconds: number; readonly seed: number | undefined }
+  | { readonly kind: 'seed'; readonly seed: number }
+  | { readonly kind: 'runs'; readonly seed: number; readonly runs: number }
+  | { readonly kind: 'path'; readonly seed: number; readonly run: number };
 
 /** The variables `readSoak` reads, by name. */
 export const SOAK_VARIABLES = {
   seconds: 'PROPERTY_SOAK_SECONDS',
   seed: 'PROPERTY_SEED',
   runs: 'PROPERTY_RUNS',
+  path: 'PROPERTY_PATH',
 } as const;
 
-const INTEGER = /^-?\d+$/;
+type Env = Readonly<Record<string, string | undefined>>;
 
-function readInteger(
-  env: Readonly<Record<string, string | undefined>>,
-  name: string,
-): number | undefined {
+const INTEGER = /^-?\d+$/;
+const PATH = /^(\d+)(?::\d+)*$/;
+
+function readValue(env: Env, name: string): string | undefined {
   const value = env[name];
-  if (value === undefined || value === '') {
+  return value === '' ? undefined : value;
+}
+
+function readInteger(env: Env, name: string): number | undefined {
+  const value = readValue(env, name);
+  if (value === undefined) {
     return undefined;
   }
   if (!INTEGER.test(value)) {
@@ -37,53 +47,94 @@ function readInteger(
   return Number(value);
 }
 
-function requirePositive(name: string, value: number | undefined): void {
+function readPositive(env: Env, name: string): number | undefined {
+  const value = readInteger(env, name);
   if (value !== undefined && value <= 0) {
     throw new Error(`${name} must be more than 0, not ${String(value)}.`);
+  }
+  return value;
+}
+
+/** The failing run's index: the first number of a counterexample path such as `48435:3:1`. */
+function readPathRun(env: Env): number | undefined {
+  const value = readValue(env, SOAK_VARIABLES.path);
+  if (value === undefined) {
+    return undefined;
+  }
+  const first = PATH.exec(value)?.[1];
+  if (first === undefined) {
+    throw new Error(
+      `${SOAK_VARIABLES.path} must be the path from a failure report, such as "48435:3:1", not "${value}".`,
+    );
+  }
+  return Number(first);
+}
+
+function requireSeed(seed: number | undefined, name: string): number {
+  if (seed === undefined) {
+    throw new Error(`${name} replays a failure only with the ${SOAK_VARIABLES.seed} it came from.`);
+  }
+  return seed;
+}
+
+function refuseBudget(seconds: number | undefined, name: string): void {
+  if (seconds !== undefined) {
+    throw new Error(`${name} replays a failure, so leave out ${SOAK_VARIABLES.seconds}.`);
   }
 }
 
 /**
  * Reads the soak variables. Returns `undefined` when none is set, so a normal run is untouched.
- * Throws when one is malformed, when a count of runs is given without the seed it belongs to, or
- * with a time budget, which it would contradict.
+ * Throws when one is malformed; when a path or count of runs is given without the seed it belongs
+ * to, or with a time budget, which it would contradict; or when both a path and a count are given.
  */
-export function readSoak(env: Readonly<Record<string, string | undefined>>): Soak | undefined {
-  const seconds = readInteger(env, SOAK_VARIABLES.seconds);
+export function readSoak(env: Env): Soak | undefined {
+  const seconds = readPositive(env, SOAK_VARIABLES.seconds);
   const seed = readInteger(env, SOAK_VARIABLES.seed);
-  const runs = readInteger(env, SOAK_VARIABLES.runs);
-  if (seconds === undefined && seed === undefined && runs === undefined) {
-    return undefined;
-  }
-  requirePositive(SOAK_VARIABLES.seconds, seconds);
-  requirePositive(SOAK_VARIABLES.runs, runs);
-  if (runs !== undefined && seed === undefined) {
+  const runs = readPositive(env, SOAK_VARIABLES.runs);
+  const run = readPathRun(env);
+  if (run !== undefined && runs !== undefined) {
     throw new Error(
-      `${SOAK_VARIABLES.runs} replays a failure only with the ${SOAK_VARIABLES.seed} it came from.`,
+      `${SOAK_VARIABLES.path} and ${SOAK_VARIABLES.runs} each replay a failure, so give one: ${SOAK_VARIABLES.path} is faster.`,
     );
   }
-  if (runs !== undefined && seconds !== undefined) {
-    throw new Error(
-      `${SOAK_VARIABLES.runs} replays a set number of runs, so leave out ${SOAK_VARIABLES.seconds}.`,
-    );
+  if (run !== undefined) {
+    refuseBudget(seconds, SOAK_VARIABLES.path);
+    return { kind: 'path', seed: requireSeed(seed, SOAK_VARIABLES.path), run };
   }
-  return { seconds, seed, runs };
+  if (runs !== undefined) {
+    refuseBudget(seconds, SOAK_VARIABLES.runs);
+    return { kind: 'runs', seed: requireSeed(seed, SOAK_VARIABLES.runs), runs };
+  }
+  if (seconds !== undefined) {
+    return { kind: 'budget', seconds, seed };
+  }
+  return seed === undefined ? undefined : { kind: 'seed', seed };
 }
 
 /**
- * The global settings a soak runs with: no limit on runs for a time budget, or the count to
- * replay, and the seed when one is given. A property that sets its own `numRuns` or `seed` keeps
- * it, since fast-check's per-assertion parameters override these.
+ * The global settings a soak runs with: the seed when one is given, and no limit on runs for a
+ * time budget, the count to replay, or just enough runs to reach a path's failing run. A property
+ * that sets its own `numRuns` or `seed` keeps it, since fast-check's per-assertion parameters
+ * override these.
  */
 export function soakSettings(soak: Soak): fc.GlobalParameters {
-  const seed = soak.seed === undefined ? {} : { seed: soak.seed };
-  if (soak.seconds !== undefined) {
-    return { ...seed, numRuns: Number.POSITIVE_INFINITY };
+  switch (soak.kind) {
+    case 'budget':
+      return soak.seed === undefined
+        ? { numRuns: Number.POSITIVE_INFINITY }
+        : { seed: soak.seed, numRuns: Number.POSITIVE_INFINITY };
+    case 'seed':
+      return { seed: soak.seed };
+    case 'runs':
+      return { seed: soak.seed, numRuns: soak.runs };
+    case 'path':
+      return { seed: soak.seed, numRuns: soak.run + 1 };
+    default: {
+      const unhandled: never = soak;
+      return unhandled;
+    }
   }
-  if (soak.runs !== undefined) {
-    return { ...seed, numRuns: soak.runs };
-  }
-  return seed;
 }
 
 /**
@@ -91,7 +142,7 @@ export function soakSettings(soak: Soak): fc.GlobalParameters {
  * counterexample itself; this adds how to finish shrinking when the time limit cut it short.
  */
 export function soakReport(soak: Soak, details: fc.RunDetails<unknown>): string | undefined {
-  if (soak.seconds === undefined) {
+  if (soak.kind !== 'budget') {
     return undefined;
   }
   const configured = details.runConfiguration.numRuns;
@@ -104,33 +155,63 @@ export function soakReport(soak: Soak, details: fc.RunDetails<unknown>): string 
   if (!details.interrupted) {
     return undefined;
   }
-  if (details.counterexample === null) {
+  if (details.counterexamplePath === null) {
     return 'No input passed within the budget: every input was skipped, or one ran longer than the budget.';
   }
-  return `The time limit cut shrinking short. To finish it, run this test alone again, with Vitest's -t and --testTimeout=0, setting ${SOAK_VARIABLES.seed}=${String(details.seed)} ${SOAK_VARIABLES.runs}=${String(details.numRuns)} and no ${SOAK_VARIABLES.seconds}.`;
+  return `The time limit cut shrinking short. To finish it, run this test alone again, with Vitest's -t and --testTimeout=0, setting ${SOAK_VARIABLES.seed}=${String(details.seed)} ${SOAK_VARIABLES.path}=${details.counterexamplePath} and no ${SOAK_VARIABLES.seconds}.`;
+}
+
+/**
+ * A plugin that passes each run before the failing one without running the predicate, so a replay
+ * reaches the failure at once. fast-check still generates each earlier input, which depends only
+ * on the seed and the run's index. It counts predicate runs, not generated inputs, so that
+ * `examples` and inputs `fc.pre` skips count, as they do in a path's index. The failing run and
+ * its shrinks run as usual.
+ */
+function skipTo(run: number): fc.Plugin<unknown> {
+  return () => {
+    let runs = 0;
+    return {
+      decorateRun: (nestedRun) => (value) => {
+        runs += 1;
+        return runs <= run ? null : nestedRun(value);
+      },
+    };
+  };
+}
+
+/** A plugin that logs `soakReport` for each property a soak finishes. */
+function reportTo(soak: Soak, log: (line: string) => void): fc.Plugin<unknown> {
+  return () => ({
+    onAllRunsComplete: (details) => {
+      const line = soakReport(soak, details);
+      if (line !== undefined) {
+        log(line);
+      }
+    },
+  });
 }
 
 /**
  * The plugins a soak installs globally: for a time budget, fast-check's time limit, and one that
- * logs `soakReport`. Neither throws, so `fc.assert` reports a failure as it always does, and
- * `fc.check` still returns its details.
+ * logs `soakReport`; for a replay by path, one that skips to the failing run. None throws, so
+ * `fc.assert` reports a failure as it always does, and `fc.check` still returns its details.
  */
 export function soakPlugins(
   soak: Soak,
   log: (line: string) => void,
 ): readonly fc.Plugin<unknown>[] {
-  if (soak.seconds === undefined) {
-    return [];
+  switch (soak.kind) {
+    case 'budget':
+      return [fc.interruptAfterTimeLimit(soak.seconds * 1000), reportTo(soak, log)];
+    case 'path':
+      return [skipTo(soak.run)];
+    case 'seed':
+    case 'runs':
+      return [];
+    default: {
+      const unhandled: never = soak;
+      return unhandled;
+    }
   }
-  function report(): fc.PluginInstance<unknown> {
-    return {
-      onAllRunsComplete: (details) => {
-        const line = soakReport(soak, details);
-        if (line !== undefined) {
-          log(line);
-        }
-      },
-    };
-  }
-  return [fc.interruptAfterTimeLimit(soak.seconds * 1000), report];
 }

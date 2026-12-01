@@ -143,6 +143,27 @@ describe('property soak', { timeout: 60_000 }, () => {
     expect(replayed.status).toBe(1);
   });
 
+  it('replays a failure from its seed and path, at the run that failed', () => {
+    const cwd = project();
+    const soaked = run(cwd, ['soaks.test.ts', '-t', 'breaks'], {
+      PROPERTY_SOAK_SECONDS: '1',
+    }).output;
+    const seed = /seed: (-?\d+)/.exec(soaked)?.[1] ?? '';
+    const path = /path: "([\d:]+)"/.exec(soaked)?.[1] ?? '';
+    const runs = /Property failed after (\d+) tests/.exec(soaked)?.[1] ?? '';
+    const counterexample = /Counterexample: \[\d+\]/.exec(soaked)?.[0] ?? 'none';
+
+    const replayed = run(cwd, ['soaks.test.ts', '-t', 'breaks'], {
+      PROPERTY_SEED: seed,
+      PROPERTY_PATH: path,
+    });
+
+    expect(replayed.output).toContain(`Property failed after ${runs} tests`);
+    expect(replayed.output).toContain(counterexample);
+    expect(replayed.output).not.toContain('Soak passed');
+    expect(replayed.status).toBe(1);
+  });
+
   it('installs its plugins once when test files share a module graph', () => {
     const result = run(
       project(),

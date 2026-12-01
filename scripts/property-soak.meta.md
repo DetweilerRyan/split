@@ -12,11 +12,18 @@ The fast-check behaviour below was checked on fast-check 4.10.2 and Vitest 5.0.5
 - **A time budget, not a count.** A fixed count means guessing how fast a property runs, so the same count is seconds for one property and hours for another. A budget spends the same time on each. [HypoFuzz](https://github.com/Zac-HD/hypofuzz), a fuzzer for Hypothesis tests, makes the same point about a large `max_examples`.
 - **Plugins, installed with `fc.installGlobalPlugin`.** `plugins` isn't a global parameter: `GlobalParameters` leaves out `path`, `examples` and `plugins`. The time limit is fast-check's `fc.interruptAfterTimeLimit` plugin, whose default treats a run interrupted with no failure as a pass. The `interruptAfterTimeLimit` and `markInterruptAsFailure` parameters, and the `reporter` parameter, are deprecated in 4.10.2 in favour of plugins.
 - **The report plugin only logs.** Its `onAllRunsComplete` hook logs the count on a pass, and the replay values when shrinking was cut short. It never throws, because fast-check runs the hook for `fc.check` too, and a throw there would break `fc.check`, which should return its details. `fc.assert` throws its own report on a failure, as usual. One synchronous hook serves both sync and async properties.
-- **A replay by seed and count, not seed and path.** `path` can't be set globally. The same seed generates the same inputs in the same order whatever the count (checked: a soak's failure after 359 tests came back, with the same shrunk counterexample, from that seed and `numRuns: 359`; 358 passed). So the seed and the count from "Property failed after N tests" replay it, with no time limit, and shrinking runs to the end. A failure from a normal run, at the test's usual count, replays from the seed alone.
-- **The time limit also stops shrinking.** fast-check's interrupt applies to every run, shrinks included: a failure planted 10 ms before the limit came back after 2 shrinks, with `interrupted: true`. So the report plugin logs the seed and count to replay when a failure was interrupted.
+- **A replay by seed and path, through a plugin that skips to the failing input** ([#164](https://github.com/DetweilerRyan/split/issues/164)). fast-check's documented replay is `{ seed, path }`, which "will run the predicate directly on the reported failure without passing by all the intermediate values" ([read test reports](https://fast-check.dev/docs/tutorials/quick-start/read-test-reports/)). A replay that runs every input up to the failure takes as long as the soak took to reach it.
+  - **Why a plugin, not `path`:** `GlobalParameters` leaves out `path`. Only the types do: `check` spreads `readConfigureGlobal()` into its parameters, so a cast global `path` works at run time (checked on 4.10.2 and 5.0.0-beta). The cast was turned down because it breaks the type fast-check chose. It also makes any other property the run reaches throw `Unable to replay, got wrong path`, or pass silently when that property sets its own seed.
+  - **How the plugin skips:** each run's input depends only on the seed and the run's index, since fast-check `jump`s the generator once per run. So `decorateRun` returns a pass for every run before the failing one, without calling the predicate. It counts predicate runs, not `decorateGenerate`'s `runId`, since `runId` leaves out `examples` and a path's index doesn't. `fc.pre`'s skips are runs too. `numRuns` is the index plus one, so the failing run is the last one allowed.
+  - **Measured on 4.10.2:** a failure at run 48,436, with a 0.2 ms predicate, replayed by seed and count in 48,466 predicate calls and 9.8 s. By path through the plugin, it took 31 calls and 40 ms, to the same counterexample. fast-check's own `path` took 31 calls and 29 ms.
+  - **Only the path's first number is used.** No plugin hook reaches shrinking, so the replay shrinks the failing input again, from its start, to the same end. That restarts a shrink the time limit cut short, rather than resuming it, which costs only the shrink.
+  - **`PROPERTY_RUNS` stays as the fallback,** as #164 asked. The same seed generates the same inputs in the same order whatever the count (checked: a soak's failure after 359 tests came back, with the same shrunk counterexample, from that seed and `numRuns: 359`; 358 passed). A path and a count together fail the run, since each replays the failure.
+  - **A failure from a normal run,** at the test's usual count, replays from the seed alone.
+- **The time limit also stops shrinking.** fast-check's interrupt applies to every run, shrinks included: a failure planted 10 ms before the limit came back after 2 shrinks, with `interrupted: true`. So the report plugin logs the seed and path to replay when a failure was interrupted.
 - **Plugins installed once.** fast-check keeps global plugins for the life of the module, and with Vitest's `isolate: false` several test files share it while the setup file runs for each. A `Symbol.for` mark on `globalThis` stops a second install, which would double the time limit and the log (checked: without it, two files logged three lines). `configureGlobal` replaces the settings, so it needs no mark.
 - **A budget no input passes.** fast-check reports a run as failed and interrupted, with no counterexample, when no input passed before the limit: every input was skipped by `fc.pre`, or one ran past the budget. The report says so instead of giving a replay, since there's nothing to replay.
-- **Strict variables.** A malformed value fails the run instead of being ignored, since a soak that silently runs the usual count would look like a pass. A count without its seed fails too, since a count replays nothing without the seed it came from. A count with a budget fails, since the count would cap the budget.
+- **Strict variables.** A malformed value fails the run instead of being ignored, since a soak that silently runs the usual count would look like a pass. A path or count without its seed fails too, since it replays nothing without the seed it came from. A path or count with a budget fails, since it would cap the budget.
+- **One type per kind of run.** `Soak` is a union of a budget, a seed alone, and a replay by count or by path, so no value holds a budget and a replay at once.
 
 ## What it doesn't do
 
@@ -33,12 +40,12 @@ The fast-check behaviour below was checked on fast-check 4.10.2 and Vitest 5.0.5
 
 ## Tests
 
-- [`property-soak.test.ts`](property-soak.test.ts) covers reading the variables, the settings, the report and the plugins, including an async property.
-- [`property-soak.property.test.ts`](property-soak.property.test.ts) checks that every valid budget, seed and count reads back, and that a budget not written as a whole number is refused.
+- [`property-soak.test.ts`](property-soak.test.ts) covers reading the variables, the settings, the report and the plugins, including an async property. Its replay by path reaches the counterexample fast-check's own `path` reaches, past an example and `fc.pre` skips, calling the predicate only for the failing input and its shrinks.
+- [`property-soak.property.test.ts`](property-soak.property.test.ts) checks that every valid budget, seed, count and path reads back, and that a budget not written as a whole number is refused.
 - [`property-soak.real.test.ts`](property-soak.real.test.ts) runs Vitest for real, in a temporary project with the setup file:
   - a run with no variables keeps fast-check's default count;
   - a soak reports its count, finds a planted failure, and says it can't soak a property with its own count;
-  - a replay of that failure's seed and count reproduces it;
+  - a replay of that failure's seed and path, or its seed and count, reproduces it;
   - with `isolate: false`, two files log one line each, not three.
 
   It also checks that the configs it's given load the setup file.
@@ -46,5 +53,6 @@ The fast-check behaviour below was checked on fast-check 4.10.2 and Vitest 5.0.5
 ## Reopen when
 
 - **fast-check adds a global setting that overrides per-assertion counts,** or reads an environment variable itself.
-- **fast-check changes `installGlobalPlugin`, `interruptAfterTimeLimit`, `onAllRunsComplete`,** or `RunDetails`' `numRuns`, `interrupted`, `seed` or `runConfiguration`.
+- **fast-check changes `installGlobalPlugin`, `interruptAfterTimeLimit`, `onAllRunsComplete`, `decorateRun`,** or `RunDetails`' `numRuns`, `interrupted`, `seed`, `counterexamplePath` or `runConfiguration`. 5.0.0-beta passes `decorateRun` a second argument, the run's context, which the skip must pass on.
+- **fast-check lets `configureGlobal` take a `path`,** or adds a hook on shrinking. Either would let a replay resume a cut-short shrink where it stopped.
 - **A soak must reach properties that set their own `numRuns`,** which only replacing `fc.assert` does.
