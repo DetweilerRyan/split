@@ -7,7 +7,11 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
 ## Draft until done
 
 - **The state carries the message because GitHub won't merge a draft.** A ready pull request with a message saying "please wait" still reads as mergeable from the pull request list. A draft can't be merged by accident.
-- **Wait for CI before ending the session.** The owner asked for this on 2026-12-01 after [#211](https://github.com/DetweilerRyan/split/pull/211). A session opened that pull request as a draft and stopped before CI ran. CI passed minutes later, but the draft sat until the owner asked why it wasn't ready. Waiting with `gh pr checks --watch` lets the session mark it ready, or fix a failure, itself.
+- **Wait for CI before ending the session.** The owner asked for this in a Claude Code session on 2026-12-01, after [#211](https://github.com/DetweilerRyan/split/pull/211). A session opened that pull request as a draft and stopped before CI ran. CI passed minutes later, but the draft sat until the owner asked why it wasn't ready. Waiting with `gh pr checks --watch` lets the session mark it ready, or fix a failure, itself.
+  - **`--required`:** a pull request also reports Vercel's checks. A Vercel failure isn't a CI failure, and [CI's failure procedure](../ci.md#when-a-run-fails) doesn't cover it. `--required` waits only for the checks the `guard on main branch` ruleset requires.
+  - **No checks reported:** on gh 2.105.0, `--watch` exits 1 at once when no checks have registered yet, as just after a push. That exit means the run hasn't started, not that it failed.
+  - **The timeout:** a CI run took 2–2.5 minutes in December 2026, longer than Claude Code's default 120-second Bash timeout.
+  - **Source:** an independent review of [#212](https://github.com/DetweilerRyan/split/pull/212) found these three; the owner [asked for the fixes](https://github.com/DetweilerRyan/split/pull/212#issuecomment-7318399392).
 - **Recheck after `main` moves, even on a clean rebase.** A change on `main` can break a pull request's tests without touching its lines. market-research's procedure records the case: a pull request marked ready, then `main` marked a platform not supported, and the pull request merged without a second run. Two of its tests named that platform, so `main` failed until a fix merged.
 
 ## Before pushing

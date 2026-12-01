@@ -12,13 +12,15 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    gh pr create --draft --title "<title>" --body-file <file>
    ```
 
-3. **Wait for the CI run to finish after each push.** Don't end the session while a draft waits only on CI. The command below waits, and exits non-zero if a check fails.
+3. **Wait for the CI run to finish after each push.** Don't end the session while a draft waits only on CI. The command below waits for the checks CI requires.
 
    ```bash
-   gh pr checks <n> --watch
+   gh pr checks <n> --watch --required
    ```
 
-   If a check fails, follow [CI](../ci.md#when-a-run-fails), then wait again.
+   - **Give the command a timeout longer than a CI run,** about three minutes, or run it in the background.
+   - **If it says no checks were reported, wait a few seconds and run it again.** The run hasn't started yet, so this isn't a failure.
+   - **If a check fails,** follow [CI](../ci.md#when-a-run-fails), then wait again.
 
 4. **Mark it ready only when** every check in [`AGENTS.md`'s definition of done](../../../AGENTS.md#definition-of-done) passes on the pushed branch, its [CI](../ci.md) run has passed, and every question for the owner has been answered.
 
