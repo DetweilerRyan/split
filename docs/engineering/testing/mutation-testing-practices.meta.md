@@ -4,14 +4,14 @@ Why [mutation testing](mutation-testing-practices.md) works the way it does here
 
 ## Why
 
-- **Coverage measures what tests run, not what they check,** and CRAP rewards coverage. #63's research found this is where agents' tests most often fall short. [Thoughtworks](https://www.thoughtworks.com/radar/techniques/mutation-testing) and [SpecBench](https://arxiv.org/html/2605.21384v1) report agents' tests reaching high coverage while catching little.
+- **Coverage measures what tests run, not what they check,** and CRAP rewards coverage. #63's research found this is where agents' tests most often fall short. The [Thoughtworks Technology Radar](https://www.thoughtworks.com/radar/techniques/mutation-testing) (April 2026) warns that "high coverage percentages can mask logically hollow tests or generated code that has never been meaningfully asserted". #162 dropped a citation of SpecBench here: it's about reward hacking, and makes no claim about coverage.
 - **[agentpatterns.ai](https://agentpatterns.ai/verification/mutation-testing-quality-gate/):** "Coverage proves a line ran; mutation testing proves the suite would notice a regression."
 - **It automates what this repository did by hand.** The property-test guidance says to break the code and confirm the property fails. On #71 and #75 that was done every time.
 
 ## Decisions
 
 - **oxCrap first:** its tests are fast and run in Node, its modules are mostly pure functions, and every CRAP score depends on it.
-- **Local only, for now.** The owner said: "let's hold off on adding mutation testing to CI for now and focus on using it locally". [agentpatterns.ai](https://agentpatterns.ai/verification/mutation-testing-quality-gate/) says it "belongs nightly or post-merge", not as a per-PR gate "without selective mutation". The changed-lines run is this repository's selective mutation.
+- **Local only, for now.** The owner said: "let's hold off on adding mutation testing to CI for now and focus on using it locally". [agentpatterns.ai](https://agentpatterns.ai/verification/mutation-testing-quality-gate/) says that "without learned operator selection or incremental analysis, mutation testing belongs nightly or post-merge — not on the merge path." The changed-lines run is this repository's selective mutation.
 - **Unit and property tests only.** The owner said: "no real.test should be covered by mutation tests". The feature contract can't be used anyway: it runs oxCrap as a separate process. CRAP's coverage leaves out the same tests ([#78](https://github.com/DetweilerRyan/split/pull/78)).
 - **The incremental file isn't committed.**
   - **Why:** it's rewritten on every run and keyed to file contents, so committed it would show in most diffs, conflict between branches, and describe whichever branch last ran it.
@@ -20,12 +20,12 @@ Why [mutation testing](mutation-testing-practices.md) works the way it does here
   - **The baseline is refreshed by a full run on any branch that hasn't changed oxCrap,** not only on `main`, because agents work in worktrees and rarely on `main`. Such a branch's oxCrap is `main`'s.
   - **Checked on 10.1.1:**
     - `incrementalFile` is the option's name.
-    - `--incremental` works with `--mutate`, which [stryker-js#3609](https://redirect.github.com/stryker-mutator/stryker-js/issues/3609) had tracked: a second run of the same lines reused all 27 of its mutants' results.
+    - `--incremental` works with `--mutate`: a second run of the same lines reused all 27 of its mutants' results. Incremental mode came in the pull request [stryker-js#3609](https://github.com/stryker-mutator/stryker-js/pull/3609).
     - `--mutate` takes line ranges such as `check.ts:20-40`.
 - **The agent procedure** follows the owner's three changes, from agentpatterns.ai's evidence:
   - **Run it once, last.** [Staged evidence gates](https://agentpatterns.ai/verification/staged-evidence-gates-program-repair/) order checks cheapest first, and [execution budgeting](https://agentpatterns.ai/verification/execution-budgeting-program-repair/) suggests telling an agent a run is "expensive; use sparingly".
-  - **Stop after four rounds.** MUTGEN ([arXiv 2506.02954](https://arxiv.org/abs/2506.02954)) reports the kill rate "plateaus around four iterations". Further loops "start exercising equivalent mutants the filter missed".
-  - **A second judge for equivalence.** Raw runs see more than half of mutants survive, and the page advises "a different model, a learned classifier, or human review for equivalence". Meta's ACH ([arXiv 2501.12862](https://arxiv.org/abs/2501.12862)) raised its judge's precision from 0.79 to 0.95 with preprocessing.
+  - **Stop after four rounds.** MUTGEN ([arXiv 2506.02954](https://arxiv.org/abs/2506.02954)) reports that mutation scores "tend to converge after the fourth iteration". agentpatterns.ai's summary, "plateaus around four iterations", is its own wording. Further loops "start exercising equivalent mutants the filter missed".
+  - **A second judge for equivalence.** The page says "raw mutation output runs at >50% survival rate on rigorous test suites", and advises "a different model, a learned classifier, or human review for equivalence". Meta's ACH ([arXiv 2501.12862](https://arxiv.org/abs/2501.12862)) raised its judge's precision from 0.79 to 0.95 with preprocessing.
 - **`oxcrap.ts` isn't mutated.** It only gives `run.ts` and `files.ts` the real file system and the process, so no unit test reaches it, and its 16 mutants could only ever show as "no coverage". The feature contract checks it end to end. The owner chose "Unit-test files.ts, exclude oxcrap.ts" on [#79](https://github.com/DetweilerRyan/split/issues/79#issuecomment-7118031362): `files.ts`'s logic moved behind a search it's given, so unit tests reach it, and `oxcrap.ts` left `mutate`.
 - **`ignoreStatic`:** a mutant that runs when its file loads, not in a test, makes every test run. oxCrap's module-level constants, such as `DEFAULTS` and `COUNT_ALL`, would each run the whole suite.
 - **No TypeScript checker.** The owner approved `@stryker-mutator/typescript-checker`, but it can't run with this repository's TypeScript 7, so it's uninstalled.
@@ -33,7 +33,7 @@ Why [mutation testing](mutation-testing-practices.md) works the way it does here
   - **The experimental mode doesn't help:** the checker's `experimentalNativePreview` looks for `typescript/native/unstable/sync`, which TypeScript 7.0.2 doesn't publish.
   - **The same API breaks Stryker's tsconfig step,** which `tsconfigFile` in `stryker.config.json` skips by naming a file that doesn't exist. Vitest strips types itself, so nothing needs that step.
   - **What would bring it back:** [stryker-js#6110](https://github.com/stryker-mutator/stryker-js/issues/6110) and [#6111](https://github.com/stryker-mutator/stryker-js/issues/6111). Re-add the checker when they land.
-- **Vitest 5 is fine as of 10.1.1.** [stryker-js#6263](https://github.com/stryker-mutator/stryker-js/issues/6263) reported every mutant surviving with no tests run under Vitest 5. It was fixed the day 10.1.1 shipped, and the first run here confirms it.
+- **Vitest 5 is fine as of 10.1.1.** [stryker-js#6263](https://github.com/stryker-mutator/stryker-js/issues/6263) reported every mutant surviving with no tests run under Vitest 5. It was closed as a duplicate of [#6210](https://github.com/stryker-mutator/stryker-js/issues/6210), fixed in 10.1.0, and the first run here, on 10.1.1, confirms it.
 - **The config is at the root, as `stryker.config.json`,** beside the other tool configs, rather than in `scripts/oxcrap/`. Stryker copies the project from where it runs.
   - **`ignorePatterns`** keeps `.claude/` (other worktrees), `coverage/`, `coverage-tooling/`, `test-results/`, `.features-gen/` and `reports/` out of its sandbox.
 - **Stryker runs `vitest.tooling.config.ts`, the tooling unit config, because its Vitest runner can't choose projects.** Its options are `configFile`, `dir`, `related` and `pool`. A separate `vitest.mutation.config.ts` first kept `tooling-real` out; the owner asked for the alternative, splitting the tooling config into unit and real configs, and [#70](https://github.com/DetweilerRyan/split/issues/70#issuecomment-7111420730) did it, since oxCrap's own CRAP score needs the same split.

@@ -31,7 +31,7 @@ A test that fakes a child component, store or service also follows [Collaboratio
   4. its alt text (`getByAltText`);
   5. its title (`getByTitle`).
 
-  Use a test id (`getByTestId`) only when none of these can find it. When no role finds an element, check whether the component lacks an accessible name or role, and fix the component.
+  Use a test id (`getByTestId`) only when none of these can find it. Never find an element by CSS, with `getByCSS` or `container.querySelector`. When no role finds an element, check whether the component lacks an accessible name or role, and fix the component.
 
 - **Name each test after the one behaviour it pins down.**
 - **Take a test's expected values from the requirement.** Don't run the code and paste its output.
@@ -50,7 +50,7 @@ Two kinds of test sit outside these projects:
 | :--------- | :------------------------------------------------------ | :---------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
 | `browser`  | `<module>.browser.test.ts`, `<module>.browser.test.tsx` | headless Chromium, through Playwright     | every test of a React component or hook; its own rules are in [component and hook testing](component-and-hook-testing.md)                     |
 | `real`     | `<module>.real.test.ts`                                 | Node                                      | a test that runs real programs or touches the file system; its own rules are in [real testing](real-testing.md)                               |
-| `unit`     | `<module>.test.ts`, `<module>.test.tsx`                 | jsdom                                     | everything else: logic with no React, such as math, seed codecs, stores and server code; its own rules are in [unit testing](unit-testing.md) |
+| `unit`     | `<module>.test.ts`, `<module>.test.tsx`                 | jsdom, or Node for server code            | everything else: logic with no React, such as math, seed codecs, stores and server code; its own rules are in [unit testing](unit-testing.md) |
 | `polyfill` | `src/domain/**/<module>.test.ts`, also run by `unit`    | Node, with temporal-polyfill's `Temporal` | nothing of its own: it reruns the domain's unit tests on the polyfill that iPhones load                                                       |
 
 - **Name a [property test](property-testing.md) `<module>.property.test.ts`.** It runs in the project its module's other tests run in: `unit` for the app, `tooling-unit` for tooling.

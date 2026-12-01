@@ -5,7 +5,7 @@ Why the rules in [tooling testing](tooling-testing.md) are as they are, where th
 Piloted on oxCrap in [#65](https://github.com/DetweilerRyan/split/issues/65), which the owner raised while reviewing #64. These are the owner's decisions, from [the issue](https://github.com/DetweilerRyan/split/issues/65#issuecomment-7091028227):
 
 - **The tooling tests run apart from the app's,** with one command, `npm run test:tooling`, which also runs oxCrap's features. That's one row in the definition of done and one CI step.
-- **They have a separate config file,** `vitest.tooling.config.ts`, with no React Compiler, coverage or `@` alias.
+- **They have a separate config file,** `vitest.tooling.config.ts`, with no React Compiler or `@` alias. Its coverage is of oxCrap alone, into `coverage-tooling/`, as [tooling testing](tooling-testing.md) says.
 - **The Stop hook watches tooling too:** "Yes, watch scripts/ too".
 - **The pull request proposes the rule,** and merging it adopts the rule: "each pull request writes the convention it pilots into `testing-conventions.md`", then the only testing document.
 
