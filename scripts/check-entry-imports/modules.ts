@@ -1,17 +1,14 @@
 // Gathers the modules the check covers in a project, with what the check reads from each.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
-import { lazyImports, staticImports, unguardedLoaders } from './parse.ts';
-import { resolveImport } from './resolve.ts';
 import {
-  ALLOWED,
-  type Checked,
-  type Import,
-  LOADERS,
-  ROOT_FILES,
-  isChecked,
-  isRouteFile,
-} from './rules.ts';
+  lazyImports,
+  lazyImportsOutsideLoaders,
+  staticImports,
+  unguardedLoaders,
+} from './parse.ts';
+import { resolveImport } from './resolve.ts';
+import { ALLOWED, type Checked, type Import, LOADERS, ROOT_FILES, isChecked } from './rules.ts';
 
 /** The project the check reads, by paths from its root with `/` separators. */
 export type Project = {
@@ -39,7 +36,9 @@ export function checkedModules(project: Project): readonly Checked[] {
     return {
       file,
       imports: staticImports(file, source).map(resolve),
-      lazyImports: isRouteFile(file) ? lazyImports(file, source).map(resolve) : [],
+      lazyImports: (file === LOADERS ? lazyImportsOutsideLoaders : lazyImports)(file, source).map(
+        resolve,
+      ),
       unguardedLoaders: file === LOADERS ? unguardedLoaders(file, source) : [],
     };
   });

@@ -9,8 +9,8 @@ const script = fileURLToPath(new URL('./check-entry-imports.ts', import.meta.url
 
 /**
  * The fixture projects. `base` is a small app laid out as the script expects, and each other folder
- * holds the files one scenario adds or replaces. Each file ends in `.txt`, as oxCrap's fixtures do,
- * so no tool in this repository lints, formats or type-checks it; the suffix comes off when copied.
+ * holds the files one scenario adds or replaces. Each file ends in `.txt`, which comes off when
+ * it's copied; README.meta.md says why.
  */
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
 
@@ -41,7 +41,17 @@ function refusal(file: string, specifier: string) {
     `${file} imports '${specifier}' statically, so it loads before the Temporal polyfill. ` +
     'Load app code with import() in a loader in app/RoomApp.tsx, which installs the polyfill ' +
     'first. Route files, RoomApp and instrumentation-client.ts import only Next.js, React, ' +
-    'stylesheets and the modules scripts/check-entry-imports/rules.ts allows.\n'
+    'stylesheets, each other and the modules scripts/check-entry-imports/rules.ts allows.\n'
+  );
+}
+
+/** The error for `file` importing `specifier` with `import()` outside RoomApp's loaders. */
+function lazyRefusal(file: string, specifier: string) {
+  return (
+    `${file} imports '${specifier}' with import(), which may load it before the Temporal polyfill. ` +
+    'Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. ' +
+    'Outside those loaders, a checked module may import() only app/RoomApp or a polyfill loader ' +
+    'rules.ts allows, and a polyfill loader only its own package.\n'
   );
 }
 
@@ -80,15 +90,16 @@ describe('check-entry-imports', () => {
       status: 1,
       stdout: '',
       stderr:
-        "app/other/page.tsx imports '../_feature/Feature' with import(), which may load it before the Temporal polyfill. Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. A route file may import() only app/RoomApp or a module in src/polyfills/.\n",
+        "app/other/page.tsx imports '../_feature/Feature' with import(), which may load it before the Temporal polyfill. Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. Outside those loaders, a checked module may import() only app/RoomApp or a polyfill loader rules.ts allows, and a polyfill loader only its own package.\n",
     });
   });
 
   it('passes a route file that imports RoomApp or a polyfill loader with import()', () => {
-    const result = check('route-imports-allowed-later');
-
-    expect(result.stderr).toBe('');
-    expect(result.status).toBe(0);
+    expect(check('route-imports-allowed-later')).toEqual({
+      status: 0,
+      stdout: 'None of the 5 modules loaded before the Temporal polyfill imports app code.\n',
+      stderr: '',
+    });
   });
 
   it("fails a loader in RoomApp that doesn't await the polyfill before its import()", () => {
@@ -101,17 +112,30 @@ describe('check-entry-imports', () => {
   });
 
   it('passes a type-only import of app code, which runs nothing', () => {
-    const result = check('type-only-import');
-
-    expect(result.stderr).toBe('');
-    expect(result.status).toBe(0);
+    expect(check('type-only-import')).toEqual({
+      status: 0,
+      stdout: 'None of the 5 modules loaded before the Temporal polyfill imports app code.\n',
+      stderr: '',
+    });
   });
 
   it("fails a route file that doesn't parse, naming it", () => {
     const result = check('route-does-not-parse');
 
-    expect(result.stderr).toMatch(/^app\/page\.tsx doesn't parse: /);
-    expect(result.stdout).toBe('');
     expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    // The rest of the line is oxc-parser's own message.
+    expect(result.stderr).toMatch(/^app\/page\.tsx doesn't parse: [^\n]+\n$/);
+  });
+
+  it('fails an import() that bypasses the loaders, wherever a checked module makes it', () => {
+    expect(check('lazy-imports-past-loaders')).toEqual({
+      status: 1,
+      stdout: '',
+      stderr:
+        lazyRefusal('app/RoomApp.tsx', './_feature/Feature') +
+        lazyRefusal('app/elsewhere/page.tsx', '@/polyfills/helper') +
+        lazyRefusal('instrumentation-client.ts', './src/domain/thing'),
+    });
   });
 });

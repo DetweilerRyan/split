@@ -1,0 +1,2 @@
+import './src/polyfills/temporal';
+void import('./src/domain/thing');

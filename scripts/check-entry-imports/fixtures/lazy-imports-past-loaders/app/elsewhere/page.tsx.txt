@@ -1,0 +1,4 @@
+export const helper = () => import('@/polyfills/helper');
+export default function Page() {
+  return null;
+}
