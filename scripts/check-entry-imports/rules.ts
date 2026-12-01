@@ -20,15 +20,20 @@ export const LOADERS = 'app/RoomApp.tsx';
 export const ROOT_FILES: readonly string[] = [
   LOADERS,
   'instrumentation-client.ts',
+  'instrumentation-client.js',
   'src/instrumentation-client.ts',
+  'src/instrumentation-client.js',
 ];
 
-/** The folder of polyfill loaders, which a route file may import with `import()`. */
-const POLYFILLS = 'src/polyfills/';
+/** The package each module in ALLOWED installs, which only that module may import with `import()`. */
+const POLYFILL_PACKAGES: Readonly<Record<string, string>> = {
+  'src/polyfills/temporal.ts': 'temporal-polyfill/global',
+  'src/polyfills/dialogClosedBy.ts': 'dialog-closedby-polyfill',
+};
 
 /** Next.js's route files, which render outside RoomApp's loaders. */
 const ROUTE_FILE =
-  /^app\/(?:.*\/)?(?:page|layout|template|loading|error|global-error|not-found|forbidden|unauthorized|default)\.[jt]sx?$/;
+  /^app\/(?:.*\/)?(?:page|layout|template|loading|error|global-error|global-not-found|not-found|forbidden|unauthorized|default)\.[jt]sx?$/;
 
 /** The packages the checked modules may import, with any subpath. */
 const PACKAGE = /^(?:next|react|react-dom)(?:\/.*)?$/;
@@ -37,8 +42,9 @@ const PACKAGE = /^(?:next|react|react-dom)(?:\/.*)?$/;
 export type Import = { readonly specifier: string; readonly resolved: string | null };
 
 /**
- * A checked module, by path from the root: its static imports, the `import()`s it makes when it's
- * a route file, and the line of each `next/dynamic` loader that doesn't install the polyfill first.
+ * A checked module, by path from the root: its static imports, the `import()`s it makes outside
+ * RoomApp's loaders, and the line of each `next/dynamic` loader that doesn't install the polyfill
+ * first.
  */
 export type Checked = {
   readonly file: string;
@@ -63,7 +69,13 @@ export function isAllowed({ specifier, resolved }: Import): boolean {
   return resolved !== null && isChecked(resolved);
 }
 
-/** Whether a route file may import `{ resolved }` with `import()`: RoomApp, or a polyfill loader. */
-export function isAllowedLazily({ resolved }: Import): boolean {
-  return resolved === LOADERS || (resolved?.startsWith(POLYFILLS) ?? false);
+/**
+ * Whether the checked module `file` may import `{ specifier, resolved }` with `import()`, outside
+ * RoomApp's loaders. A module in ALLOWED may import only its polyfill package. Any other may import
+ * only RoomApp or a module in ALLOWED.
+ */
+export function isAllowedLazily(file: string, { specifier, resolved }: Import): boolean {
+  const polyfill = POLYFILL_PACKAGES[file];
+  if (polyfill !== undefined) return specifier === polyfill;
+  return resolved === LOADERS || (resolved !== null && ALLOWED.includes(resolved));
 }

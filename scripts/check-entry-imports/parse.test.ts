@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { lazyImports, staticImports, unguardedLoaders } from './parse.ts';
+import {
+  lazyImports,
+  lazyImportsOutsideLoaders,
+  staticImports,
+  unguardedLoaders,
+} from './parse.ts';
 
 describe('staticImports', () => {
   it('lists the imports and re-exports that run, once each', () => {
@@ -114,5 +119,35 @@ describe('unguardedLoaders', () => {
     ].join('\n');
 
     expect(unguardedLoaders('app/RoomApp.tsx', source)).toEqual([3]);
+  });
+
+  it('follows next/dynamic imported by name as its default', () => {
+    const source = [
+      "import { default as load } from 'next/dynamic';",
+      "export const A = load(() => import('./a'));",
+    ].join('\n');
+
+    expect(unguardedLoaders('app/RoomApp.tsx', source)).toEqual([2]);
+  });
+});
+
+describe('lazyImportsOutsideLoaders', () => {
+  it('lists each import() outside a next/dynamic call, and leaves out the loaders own', () => {
+    const source = [
+      "import dynamic from 'next/dynamic';",
+      "import { lazy } from 'react';",
+      "export const A = dynamic(() => import('./a'));",
+      "export const B = lazy(() => import('./b'));",
+      "void import('./c');",
+    ].join('\n');
+
+    expect(lazyImportsOutsideLoaders('app/RoomApp.tsx', source)).toEqual(['./b', './c']);
+  });
+
+  it('lists every import() when nothing is imported from next/dynamic', () => {
+    const source =
+      "import * as D from 'next/dynamic';\nexport const A = D.default(() => import('./a'));";
+
+    expect(lazyImportsOutsideLoaders('app/RoomApp.tsx', source)).toEqual(['./a']);
   });
 });

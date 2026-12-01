@@ -60,7 +60,7 @@ describe('checkedModules', () => {
       {
         file: 'src/polyfills/temporal.ts',
         imports: [],
-        lazyImports: [],
+        lazyImports: [{ specifier: 'temporal-polyfill/global', resolved: null }],
         unguardedLoaders: [],
       },
     ]);

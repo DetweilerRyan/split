@@ -11,9 +11,12 @@ describe('isChecked', () => {
     'app/r/[room]/error.tsx',
     'app/global-error.tsx',
     'app/not-found.tsx',
+    'app/global-not-found.tsx',
     'app/RoomApp.tsx',
     'instrumentation-client.ts',
+    'instrumentation-client.js',
     'src/instrumentation-client.ts',
+    'src/instrumentation-client.js',
     'src/polyfills/temporal.ts',
     'src/polyfills/dialogClosedBy.ts',
   ])('checks %s, which loads before the polyfill', (path) => {
@@ -73,19 +76,47 @@ describe('isAllowed', () => {
 });
 
 describe('isAllowedLazily', () => {
-  it('allows RoomApp, and a polyfill loader', () => {
-    expect(isAllowedLazily({ specifier: '../RoomApp', resolved: 'app/RoomApp.tsx' })).toBe(true);
-    expect(
-      isAllowedLazily({ specifier: '@/polyfills/temporal', resolved: 'src/polyfills/temporal.ts' }),
-    ).toBe(true);
-  });
+  it.each(['app/page.tsx', 'app/RoomApp.tsx', 'instrumentation-client.ts'])(
+    'lets %s import RoomApp, and a polyfill loader the check allows',
+    (file) => {
+      expect(isAllowedLazily(file, { specifier: '../RoomApp', resolved: 'app/RoomApp.tsx' })).toBe(
+        true,
+      );
+      expect(
+        isAllowedLazily(file, {
+          specifier: '@/polyfills/temporal',
+          resolved: 'src/polyfills/temporal.ts',
+        }),
+      ).toBe(true);
+    },
+  );
 
   it.each([
     ['app code', './_room-view/RoomView.root', 'app/r/[room]/_room-view/RoomView.root.tsx'],
     ['another module the check covers', './layout', 'app/layout.tsx'],
+    [
+      'a module in src/polyfills/ the check leaves out',
+      '@/polyfills/helper',
+      'src/polyfills/helper.ts',
+    ],
     ['a package', 'next/navigation', null],
     ['a path worked out as it runs', '`./${name}`', null],
   ])('refuses %s', (_kind, specifier, resolved) => {
-    expect(isAllowedLazily({ specifier, resolved })).toBe(false);
+    expect(isAllowedLazily('app/page.tsx', { specifier, resolved })).toBe(false);
+  });
+
+  it('lets a polyfill loader import only its own package', () => {
+    const file = 'src/polyfills/temporal.ts';
+
+    expect(isAllowedLazily(file, { specifier: 'temporal-polyfill/global', resolved: null })).toBe(
+      true,
+    );
+    expect(isAllowedLazily(file, { specifier: 'temporal-polyfill', resolved: null })).toBe(false);
+    expect(isAllowedLazily(file, { specifier: 'dialog-closedby-polyfill', resolved: null })).toBe(
+      false,
+    );
+    expect(
+      isAllowedLazily(file, { specifier: '../../app/RoomApp', resolved: 'app/RoomApp.tsx' }),
+    ).toBe(false);
   });
 });

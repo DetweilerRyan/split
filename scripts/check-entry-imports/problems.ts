@@ -13,15 +13,16 @@ export function problems(modules: readonly Checked[]): readonly string[] {
           `${file} imports '${specifier}' statically, so it loads before the Temporal polyfill. ` +
           'Load app code with import() in a loader in app/RoomApp.tsx, which installs the polyfill ' +
           'first. Route files, RoomApp and instrumentation-client.ts import only Next.js, React, ' +
-          'stylesheets and the modules scripts/check-entry-imports/rules.ts allows.',
+          'stylesheets, each other and the modules scripts/check-entry-imports/rules.ts allows.',
       ),
     ...lazy
-      .filter((entry) => !isAllowedLazily(entry))
+      .filter((entry) => !isAllowedLazily(file, entry))
       .map(
         ({ specifier }) =>
           `${file} imports '${specifier}' with import(), which may load it before the Temporal ` +
           'polyfill. Load app code through a loader in app/RoomApp.tsx, which installs the ' +
-          'polyfill first. A route file may import() only app/RoomApp or a module in src/polyfills/.',
+          'polyfill first. Outside those loaders, a checked module may import() only app/RoomApp ' +
+          'or a polyfill loader rules.ts allows, and a polyfill loader only its own package.',
       ),
     ...unguarded.map(
       (line) =>
