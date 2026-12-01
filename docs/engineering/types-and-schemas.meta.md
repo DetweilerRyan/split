@@ -110,7 +110,8 @@ Each decodes what the app accepted before it, so no stored value that read befor
   - Libraries call such functions combinators, and name them as nouns: `z.array(item)`, valibot's `v.array(item)`.
   - Community answers split even on plain schemas: `fooSchema`, `FooSchema` or `$Foo` ([zod discussion #929](https://github.com/colinhacks/zod/discussions/929), [a poll by shadcn](https://x.com/shadcn/status/1640597445301108736)).
   - **A name to know:** valibot's `GenericSchema` is a type meaning "any schema", not a function. This repository doesn't use valibot.
-- **`T extends z.ZodType`, with the return type inferred,** as zod's library-authors page shows, and as `parsedFieldGenericSchema` already did. Annotating the return type loses the input's types, the page says. Not chosen: its advice to constrain with the core `$ZodType`, which lets a library accept zod mini's schemas too. This app uses only zod classic.
+- **`T extends z.ZodType`, with the function's return type inferred,** as zod's library-authors page shows, and as `parsedFieldGenericSchema` already did. Typing the parameter as the base type, `$ZodType<T>`, instead "loses type information", the page says, since the function then returns that base type.
+  - **The rule names the function's own return type** since the owner asked to reword it on #202 ([feedback](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7316218530)). "Let TypeScript infer what it returns" read as banning any written type, such as a transform's result. Not chosen: its advice to constrain with the core `$ZodType`, which lets a library accept zod mini's schemas too. This app uses only zod classic.
 
 ## Readonly by default
 
