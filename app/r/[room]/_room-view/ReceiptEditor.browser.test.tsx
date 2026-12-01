@@ -191,6 +191,16 @@ describe('ReceiptEditor', () => {
       await expect.element(button).toHaveFocus();
     });
 
+    it('keeps the refresh going when you pass through the rate field without changing it', async () => {
+      const { store, rateField, answer } = await refreshOut(1.09);
+      await userEvent.click(rateField);
+      await userEvent.tab();
+      answer();
+      await expect.element(rateField).toHaveAccessibleDescription('Rate updated Checked 2:05 PM');
+      await expect.element(rateField).toHaveValue('1.09');
+      expect(rateDateText(store.getSnapshot().rateDate)).toBe('2026-11-20');
+    });
+
     it('says the rate is unchanged when the provider gives the same one', async () => {
       const { screen, rateField, answer } = await refreshOut(1.08);
       answer();

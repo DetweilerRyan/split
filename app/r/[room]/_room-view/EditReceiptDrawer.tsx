@@ -266,7 +266,10 @@ function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
           value={price}
           aria-invalid={priceUnreadable ? true : undefined}
           aria-describedby={priceUnreadable ? priceErrorId : undefined}
-          onChange={(event) => setPrice(event.target.value)}
+          onChange={(event) => {
+            setPrice(event.target.value);
+            setPriceUnreadable(false);
+          }}
         />
         {priceUnreadable && (
           <span id={priceErrorId} className="block text-xs font-semibold text-rose-700">
