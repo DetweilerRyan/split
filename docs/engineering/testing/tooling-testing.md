@@ -34,6 +34,8 @@ A root file's test is tooling when it tests tooling config.
   - a sidecar beside its module, such as `scripts/<tool>.sh` → `scripts/<tool>.real.test.ts`;
   - `.real.` in its name when it runs programs or touches the file system.
 
+- **Give a `.real.test.ts` only fixture or generated data,** as [real testing's test data rules](real-testing.md#test-data) say.
+
 - **For the feature contract of [a deep module that's a program](#a-deep-module-thats-a-program),** feature testing conventions apply with these:
   - **Its screenplay is the tool's own, inside its folder,** so the tool imports nothing from outside it. A [dependency-direction](../dependency-direction.md) rule can enforce that.
     - **The actor's abilities** are a throwaway project folder and running the program, not a browser or an MCP session.
