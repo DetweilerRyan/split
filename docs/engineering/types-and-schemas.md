@@ -33,7 +33,7 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Hold a date or a time as a `Temporal` value, never a `Date`.** Read the clock with `Temporal.Now`, or take "now" as a parameter, as `src/domain/` must. Measure elapsed time with `performance.now()`.
 - **In a component, follow [Components](components.md#code-design-principles)' rule on parsed values.**
 - **When a free-text field doesn't decode, read it as `{ kind: 'invalid', raw }`.** Keep the text as written, so the person can see and correct it.
-- **Read a blank free-text field as `{ kind: 'empty' }`.** `parsedFieldSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field in all three ways.
+- **Read a blank free-text field as `{ kind: 'empty' }`.** `createParsedFieldSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field in all three ways.
 - **When an enum-like field doesn't decode, read it as its fallback,** with `.catch(fallback)` on its codec. An enum-like field is chosen from a list, such as a currency, so it has no text worth keeping.
 
 ### Ids and the strings built from them
@@ -65,6 +65,14 @@ A codec is a zod schema that converts both ways between a value's stored form an
   - JSON;
   - `structuredClone`, and IndexedDB, which uses it;
   - React's props from a server component to a client one.
+
+## Functions that make a schema
+
+A generic schema is a function that takes a schema and returns one built on it. `createParsedFieldSchema(codec)` is one: it reads a field through `codec`.
+
+- **Name a function that returns a schema `create<Name>Schema`,** such as `createStoredTextSchema(fallback)`. A call then reads as making a schema, not as one.
+- **Constrain a generic schema's parameter with `T extends z.ZodType`,** and let TypeScript infer what it returns. The schema it makes then keeps the input's types.
+- **Put a generic schema in `src/utils/schemas/<name>Generic.ts`,** such as `parsedFieldGeneric.ts`, with its tests beside it.
 
 ## Readonly by default
 

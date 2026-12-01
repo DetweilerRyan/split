@@ -48,11 +48,11 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 - **Widened from ids,** whose brands (below) already applied "parse once where it enters". The ids' heading stays, as a subsection, so links to its anchor still work.
 - **A free-text field that doesn't decode keeps its raw text, and an enum-like field falls back.** The owner decided this on 2026-11-30, [recorded on #183](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294551530). A fallback such as `''` hides what the receipt or a peer wrote, so nobody can see or fix it. As Ink & Switch's Cambria warns, "old code can delete data it isn't aware of", as the decision cites. An enum-like value that isn't on the list, such as an unknown currency code, is nothing a person can act on. The receipt's math needs a value.
 - **`{ kind: 'empty' }` beside `valid` and `invalid`:** #183's first pull request proposed it, and the owner confirmed it on #202 ([decision](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7315562760)): "go with option A". A blank field is neither valid nor invalid; the store reads it as `''` today, and the UI shows nothing. Folding it into `invalid` with `raw: ''` would hide a third state inside one kind, which _honest types_ rules out.
-- **`parsedFieldSchema` is a transform, not `.catch()`.** zod 4.6.7's catch callback gets the raw input, as checked for #183, so `.catch` could keep it. A transform reads all three cases in one function, a blank value first, rather than splitting them between a codec and its catch.
+- **`createParsedFieldSchema` is a transform, not `.catch()`.** zod 4.6.7's catch callback gets the raw input, as checked for #183, so `.catch` could keep it. A transform reads all three cases in one function, a blank value first, rather than splitting them between a codec and its catch.
 - **A stored value that isn't text keeps its content as its raw text.** An object, an array or a boolean reads as its JSON, and anything else as `String` gives it.
   - **Why:** it had read as `''`, hiding what a peer stored until someone wrote over it. The owner's [decision](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294551530) is that a peer's value isn't hidden and then overwritten.
   - **Found by** an independent review of #183's first pull request.
-  - **`parsedFieldSchema` only reads.** Its transform runs one way, so a write goes through the bare codec.
+  - **`createParsedFieldSchema` only reads.** Its transform runs one way, so a write goes through the bare codec.
 - **The never-parse-in-render rule lives in [components](components.md#code-design-principles),** which owns how a component handles values; this document points to it. #183's second pull request will add a narrow lint rule against parsing in render, as the owner decided.
 - **What would reopen it:** a free-text field whose raw text the UI can't show. Or an enum-like field whose stored value a person needs to see.
 
@@ -100,6 +100,14 @@ Each decodes what the app accepted before it, so no stored value that read befor
   - **So the value keeps both,** the text and its `ReadonlyURL`, and its output check ties the URL to the text. That keeps `decode(encode(x))` equal to `x`.
 - **Phone:** branded, trimmed text with at least one digit. `phoneLink` dials the digits and `+` signs it keeps, so a line with no digit, such as `n/a`, would dial an empty `tel:`. It's the one value that refuses text the app linked before. Not taken: a structured value holding the dial string, which `phoneLink` derives.
 - **Amounts are signed, and a rate is above 0.** The seed's `amount` accepts any finite number, and `numberOrZeroSchema` reads any finite number, with minus zero as 0. The seed and `math.ts` both require a rate above 0. Text is read as `Number` reads it, except that blank text, which `Number` reads as 0, holds no number.
+
+## Functions that make a schema
+
+- **Asked for by the owner** on #202 ([comment](https://github.com/DetweilerRyan/split/pull/202#discussion_r4756254173)): "this function reads as if it is the schema; yet it is a function that creates a schema. find a better name for it." The owner also asked to rename `parsedField.ts` to `parsedFieldGeneric.ts`, and to "consider documenting how generic schemas are created and their naming convention".
+- **No convention to follow:** zod's docs name none, as checked for #202. zod's own factories are nouns, such as `z.array(item)`, which is why a call such as `parsedFieldSchema(codec)` read as a schema.
+- **`create`, not `make` or `to`,** since the repository's exported factories already use it: `createRoomId` and `createActor`.
+- **It covers every function that returns a schema,** not only a generic one, since the owner's reason applies to both. So `storedTextSchema(fallback)` became `createStoredTextSchema(fallback)`. Its file keeps its name, since it takes a fallback, not a schema.
+- **`T extends z.ZodType`,** as `createParsedFieldSchema` already did, and as zod's own generics tests write it ([`generics.test.ts`](https://app.unpkg.com/zod@4.6.7/files/src/v4/classic/tests/generics.test.ts)). Not chosen: zod's [library-authors](https://zod.dev/library-authors) advice to constrain with the core `$ZodType`, which lets a library accept zod mini's schemas too. This app uses only zod classic.
 
 ## Readonly by default
 

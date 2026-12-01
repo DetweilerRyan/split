@@ -4,7 +4,7 @@ import {
   type ParticipantId,
   parseParticipantId,
 } from '../domain/receipt/roomSnapshot';
-import { storedTextSchema } from './storedText';
+import { createStoredTextSchema } from './storedText';
 
 /**
  * The id of a participant stored in a room's `participants` map under `key`: its `id` field, or
@@ -14,7 +14,7 @@ import { storedTextSchema } from './storedText';
  * with it, and to leave the document as it is.
  */
 export function storedParticipantId(value: unknown, key: string): ParticipantId | null {
-  const stored = storedTextSchema(key).parse(value);
+  const stored = createStoredTextSchema(key).parse(value);
   const id = parseParticipantId(stored);
   if (id === null) {
     console.warn(
@@ -36,6 +36,6 @@ export function storedParticipants(
   return [...participants.entries()].flatMap(([key, map]) => {
     if (!(map instanceof Y.Map)) return [];
     const id = storedParticipantId(map.get('id'), key);
-    return id === null ? [] : [{ id, name: storedTextSchema('').parse(map.get('name')) }];
+    return id === null ? [] : [{ id, name: createStoredTextSchema('').parse(map.get('name')) }];
   });
 }
