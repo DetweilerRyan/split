@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react';
+import { type ComponentProps, useEffect, useId, useState } from 'react';
+import { mergeClasses } from '@/utils/mergeClasses';
 
 /**
  * The example number the field's error shows, 12.5 as the person's locale writes decimals, such as
@@ -17,12 +18,21 @@ export function unreadableNumberMessage(locale?: string): string {
   return `Type a number, such as ${exampleDecimal(locale)}.`;
 }
 
-type DecimalInputProps = {
-  readonly id?: string | undefined;
-  readonly 'aria-label'?: string | undefined;
-  /** What else describes the field, such as a note on its stored value. */
-  readonly 'aria-describedby'?: string | undefined;
-  readonly placeholder?: string | undefined;
+/** The input's props that the field sets itself: its kind and keyboard, its text, and its commit. */
+type OwnInputProps =
+  | 'type'
+  | 'inputMode'
+  | 'value'
+  | 'defaultValue'
+  | 'onChange'
+  | 'onBlur'
+  | 'onKeyDown';
+
+/**
+ * Any prop an `<input>` takes but those it sets itself, such as `id`, `aria-label` or `placeholder`.
+ * Its `aria-describedby` is kept beside the error's, and its `className` merged after the field's.
+ */
+type DecimalInputProps = Readonly<Omit<ComponentProps<'input'>, OwnInputProps>> & {
   /** The stored value it shows, shown afresh whenever it changes. */
   readonly value: number | '';
   /**
@@ -38,10 +48,12 @@ type DecimalInputProps = {
  * page, as switching apps on a phone or closing the tab does. It shows a new stored value when one
  * arrives.
  */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an input's props include React's own types, such as its ref and event handlers, which React declares mutable.
 export function DecimalInput({
   value,
   onCommit,
   'aria-describedby': describedBy,
+  className,
   ...input
 }: DecimalInputProps) {
   const errorId = useId();
@@ -81,7 +93,7 @@ export function DecimalInput({
     <>
       <input
         {...input}
-        className="input"
+        className={mergeClasses('input', className)}
         type="text"
         inputMode="decimal"
         autoComplete="off"
