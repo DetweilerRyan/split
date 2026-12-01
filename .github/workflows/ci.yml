@@ -41,23 +41,19 @@ jobs:
         run: npm run typecheck
       - name: Tests
         run: npm test
-      - name: Tooling tests
-        # The tooling's real tests run in their own job, below.
-        run: npm run test:tooling:unit && npm run test:tooling:features
+      # The Tooling tests check, and oxCrap's own score, run in their own job, below.
       - name: CRAP score
-        # Reads the coverage reports the Tests and Tooling tests steps wrote, so it must come after
-        # them.
-        run: npm run oxcrap
+        # Reads the coverage report the Tests step wrote, so it must come after it.
+        run: npm run oxcrap:app
       - name: Production build
         run: npm run build
       - name: End-to-end tests
         run: npm run test:e2e
 
-  tooling-real:
-    # The rest of the Tooling tests check: the tooling's real tests, which spawn programs and slow
-    # down when they share a runner with the other checks. On a pull request they run only when
-    # a path they depend on changed; on main they always run.
-    name: Tooling real tests
+  tooling:
+    # The Tooling tests check, then oxCrap's score of its own code. On a pull request they run only
+    # when a path the tooling's tests depend on changed; on main they always run.
+    name: Tooling tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -68,7 +64,7 @@ jobs:
       - name: Check for tooling changes
         id: changes
         env:
-          # The stop hook's TOOLING list (scripts/stop-hook.ts), with the other files the real
+          # The stop hook's TOOLING list (scripts/stop-hook.ts), with the other files the tooling's
           # tests read: the lockfile, the app's Vitest config and this workflow.
           PATHS: >-
             scripts vitest.tooling.config.ts vitest.tooling-real.config.ts .oxlintrc.json
@@ -80,7 +76,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- $PATHS; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
-            echo "No tooling changes, so the real tests are skipped."
+            echo "No tooling changes, so the tooling tests are skipped."
           fi
       - if: steps.changes.outputs.run == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -89,6 +85,10 @@ jobs:
           cache: npm
       - if: steps.changes.outputs.run == 'true'
         run: npm ci
-      - name: Tooling real tests
+      - name: Tooling tests
         if: steps.changes.outputs.run == 'true'
-        run: npm run test:tooling:real
+        run: npm run test:tooling
+      - name: CRAP score
+        if: steps.changes.outputs.run == 'true'
+        # Reads the coverage report the Tooling tests step wrote, so it must come after it.
+        run: npm run oxcrap:tooling
