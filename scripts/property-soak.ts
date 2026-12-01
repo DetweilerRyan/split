@@ -166,9 +166,10 @@ export function soakReport(soak: Soak, details: fc.RunDetails<unknown>): string 
  * reaches the failure at once. fast-check still generates each earlier input, which depends only
  * on the seed and the run's index. It counts predicate runs, not generated inputs, so that
  * `examples` and inputs `fc.pre` skips count, as they do in a path's index. The failing run and
- * its shrinks run as usual.
+ * its shrinks run as usual. It logs when the property passes, since a replay that misses the
+ * failure would otherwise pass silently.
  */
-function skipTo(run: number): fc.Plugin<unknown> {
+function skipTo(run: number, log: (line: string) => void): fc.Plugin<unknown> {
   return () => {
     let runs = 0;
     return {
@@ -176,8 +177,18 @@ function skipTo(run: number): fc.Plugin<unknown> {
         runs += 1;
         return runs <= run ? null : nestedRun(value);
       },
+      onAllRunsComplete: (details) => {
+        if (!details.failed) {
+          log(replayMissed(run, details.numRuns));
+        }
+      },
     };
   };
+}
+
+/** What a replay by path says when the property passed instead of failing. */
+function replayMissed(run: number, numRuns: number): string {
+  return `Not replayed: this property passed ${String(numRuns)} inputs without failing at input ${String(run)} of ${SOAK_VARIABLES.path}. Check that -t names the test that failed, and that the test sets no numRuns of its own. Otherwise replay with ${SOAK_VARIABLES.runs}.`;
 }
 
 /** A plugin that logs `soakReport` for each property a soak finishes. */
@@ -194,7 +205,8 @@ function reportTo(soak: Soak, log: (line: string) => void): fc.Plugin<unknown> {
 
 /**
  * The plugins a soak installs globally: for a time budget, fast-check's time limit, and one that
- * logs `soakReport`; for a replay by path, one that skips to the failing run. None throws, so
+ * logs `soakReport`; for a replay by path, one that skips to the failing run, and logs when the
+ * property passed instead. None throws, so
  * `fc.assert` reports a failure as it always does, and `fc.check` still returns its details.
  */
 export function soakPlugins(
@@ -205,7 +217,7 @@ export function soakPlugins(
     case 'budget':
       return [fc.interruptAfterTimeLimit(soak.seconds * 1000), reportTo(soak, log)];
     case 'path':
-      return [skipTo(soak.run)];
+      return [skipTo(soak.run, log)];
     case 'seed':
     case 'runs':
       return [];

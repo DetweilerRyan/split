@@ -85,7 +85,7 @@ Once a soak passes, say in the pull request how many inputs it ran and what it f
   PROPERTY_SEED=<seed> PROPERTY_PATH=<path> npx vitest run <path to file> -t "<test name>" --testTimeout=0 --coverage.enabled=false
   ```
 
-  For a failure from a normal run or CI, rather than a soak, `PROPERTY_SEED` alone is enough. For a file under `scripts/`, add `-c vitest.tooling.config.ts`. If the path replay doesn't reproduce the failure, replay with `PROPERTY_RUNS=<tests it took>` in place of `PROPERTY_PATH`, as a background command, since it takes as long as the soak took to fail.
+  For a failure from a normal run or CI, rather than a soak, `PROPERTY_SEED` alone is enough. For a file under `scripts/`, add `-c vitest.tooling.config.ts`. If the path replay says `Not replayed:`, replay with `PROPERTY_RUNS=<tests it took>` in place of `PROPERTY_PATH`. Run that as a background command, since it takes as long as the soak took to fail.
 
 - **Decide where the fault is.** Either the property or its generator may be wrong, or the code may be. A wrong property might state a rule that doesn't hold for an input the code handles correctly.
 - **Keep the shrunk input** as [Keeping a failing input](#keeping-a-failing-input) says, before you fix anything.

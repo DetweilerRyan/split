@@ -258,13 +258,19 @@ describe('replaying by path', () => {
     const soak = readSoak({ PROPERTY_SEED: '5', PROPERTY_PATH: path });
     if (soak === undefined) throw new Error('readSoak read no replay.');
     const replay = rare();
+    const lines: string[] = [];
 
     const replayed = fc.check(replay.property, {
       ...settings,
       ...soakSettings(soak),
-      plugins: [...soakPlugins(soak, () => {})],
+      plugins: [
+        ...soakPlugins(soak, (line) => {
+          lines.push(line);
+        }),
+      ],
     });
 
+    expect(lines).toStrictEqual([]);
     expect(soaked.numSkips).toBeGreaterThan(0);
     expect(run).toBeGreaterThan(100);
     expect(replayed.counterexample).toStrictEqual(native.counterexample);
@@ -274,22 +280,60 @@ describe('replaying by path', () => {
 
   // Fails on one input in 100, a step after an await.
   function failsAtTen() {
-    return fc.asyncProperty(fc.integer({ min: 0, max: 1000 }), async (n) => {
+    let calls = 0;
+    const property = fc.asyncProperty(fc.integer({ min: 0, max: 1000 }), async (n) => {
+      calls += 1;
       await Promise.resolve();
       expect(n % 100).not.toBe(10);
     });
+    return { property, calls: () => calls };
   }
 
   it('skips to the failing run of an async property too', async () => {
-    const soaked = await fc.check(failsAtTen(), { seed: 3, numRuns: Number.POSITIVE_INFINITY });
-    const soak = readSoak({ PROPERTY_SEED: '3', PROPERTY_PATH: soaked.counterexamplePath ?? '' });
+    const original = failsAtTen();
+    const soaked = await fc.check(original.property, {
+      seed: 3,
+      numRuns: Number.POSITIVE_INFINITY,
+    });
+    const path = soaked.counterexamplePath ?? '';
+    const run = Number(path.split(':')[0]);
+    const soak = readSoak({ PROPERTY_SEED: '3', PROPERTY_PATH: path });
     if (soak === undefined) throw new Error('readSoak read no replay.');
+    const replay = failsAtTen();
 
-    const replayed = await fc.check(failsAtTen(), {
+    const replayed = await fc.check(replay.property, {
       ...soakSettings(soak),
       plugins: [...soakPlugins(soak, () => {})],
     });
 
+    expect(run).toBeGreaterThan(0);
     expect(replayed.counterexample).toStrictEqual(soaked.counterexample);
+    expect(replay.calls()).toBe(original.calls() - run);
+  });
+
+  it('says so when a property that sets its own numRuns passes before reaching the failing run', () => {
+    // Half the inputs are skipped, so input 50 can fail after 25 passing runs. The replay passes
+    // each input before it, so the property's own 50 runs end before input 50.
+    const halfSkipped = fc.property(fc.integer(), (n) => {
+      fc.pre(n % 2 === 0);
+    });
+    const lines: string[] = [];
+    const soak = readSoak({ PROPERTY_SEED: '3', PROPERTY_PATH: '50' });
+    if (soak === undefined) throw new Error('readSoak read no replay.');
+
+    const replayed = fc.check(halfSkipped, {
+      ...soakSettings(soak),
+      numRuns: 50,
+      plugins: [
+        ...soakPlugins(soak, (line) => {
+          lines.push(line);
+        }),
+      ],
+    });
+
+    expect(replayed.failed).toBe(false);
+    expect(lines).toStrictEqual([
+      'Not replayed: this property passed 50 inputs without failing at input 50 of PROPERTY_PATH. Check that -t names the test that failed, and that the test sets no numRuns of its own. Otherwise replay with PROPERTY_RUNS.',
+    ]);
   });
 });
