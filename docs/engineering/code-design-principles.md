@@ -101,7 +101,7 @@ A value that can't be invalid needs no check where it's used.
 
 - **Write alternatives as a discriminated union,** with a discriminator field, such as `status` or `kind`, that names which case a value is. Don't use booleans and optional fields that could contradict each other. Use a union for a value's state or kind even when there are two cases, so a third needs no change of shape. A boolean is fine for a plain yes-or-no fact.
 - **Don't make a caller choose what a function does by passing a literal `true` or `false`** (a flag argument). Write two functions, or take a member of a union whose name says which. A boolean passed through from data, such as a checkbox's value, is fine.
-- **Parse input where it enters the program,** into a type that guarantees it's valid, and pass that type on, rather than checking the raw value again where it's used. [Types and schemas](types-and-schemas.md#values-with-rules) says how, with a codec for each value whose validity is a business rule.
+- **Parse input where it enters the program,** into a type that guarantees it's valid. Pass that type on, rather than checking the raw value again where it's used. [Types and schemas](types-and-schemas.md#values-with-rules) says how, with a codec for each value whose validity is a business rule.
 
 ```ts
 // Wrong: nothing stops `loading` and `error` from both being set.

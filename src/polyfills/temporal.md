@@ -7,14 +7,14 @@
 `loadTemporalPolyfill()` imports `temporal-polyfill/global` when `globalThis` has no `Temporal`, and does nothing otherwise. It resolves once `Temporal` is there. It rejects when the download fails, as a failed app chunk does.
 
 - **[`app/RoomApp.tsx`](../../app/RoomApp.tsx)'s loaders await it** before they import any app code, so no code that uses `Temporal` runs first.
-- **[`instrumentation-client.ts`](../../instrumentation-client.ts) starts it early,** before the page hydrates, and doesn't wait for it. The loaders' await is what guarantees it.
+- **[`instrumentation-client.ts`](../../instrumentation-client.ts) starts it early,** before the page hydrates, and doesn't wait for it. Only the loaders' await guarantees that `Temporal` exists before app code runs.
 - **The server needs no polyfill.** Production runs Node 26, whose `Temporal` is native.
 
 ## Rules
 
 - **Load app code only through a `RoomApp` loader that awaits the polyfill.** [The entry imports check](../../scripts/check-entry-imports.md) fails a route file or loader that doesn't.
 - **Import only `temporal-polyfill/global`,** never its ponyfill entry or `/implementation`. Two `Temporal` implementations in one page break `instanceof`.
-- **Store `Temporal` values as strings** at every edge: Yjs, JSON, IndexedDB, and React's server props. A polyfilled `Temporal` object copied with `structuredClone` silently becomes `{}`. [Types and schemas' codecs](../../docs/engineering/types-and-schemas.md) say how to encode one.
+- **Store a `Temporal` value's encoded form at every edge,** as [types and schemas' codecs](../../docs/engineering/types-and-schemas.md#codecs) says. A polyfilled `Temporal` object silently clones to `{}`.
 
 ## How it's tested
 

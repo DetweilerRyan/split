@@ -44,13 +44,13 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - The rate had four rules: positive in the seed, re-checked in hydration, any number in the store, and `> 0` in `math.ts`.
 - **Widened from ids,** whose brands (below) already applied "parse once where it enters". The ids' heading stays, as a subsection, so links to its anchor still work.
 - **A free-text field that doesn't decode keeps its raw text, and an enum-like field falls back.** The owner decided this on 2026-11-30, [recorded on #183](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294551530). A fallback such as `''` hides what the receipt or a peer wrote, so nobody can see or fix it. An enum-like value that isn't on the list, such as an unknown currency code, is nothing a person can act on. The receipt's math needs a value.
-- **`{ kind: 'empty' }` beside `valid` and `invalid`:** chosen while writing #183's first pull request, not by the owner. A blank field is neither valid nor invalid; the store reads it as `''` today, and the UI shows nothing. Folding it into `invalid` with `raw: ''` would hide a third state inside one kind, which _honest types_ rules out.
+- **`{ kind: 'empty' }` beside `valid` and `invalid`:** #183's first pull request chose it, not the owner. A blank field is neither valid nor invalid; the store reads it as `''` today, and the UI shows nothing. Folding it into `invalid` with `raw: ''` would hide a third state inside one kind, which _honest types_ rules out.
 - **`parsedFieldSchema` is a transform, not `.catch()`.** zod 4.6.7's catch callback gets the raw input, as checked for #183, so `.catch` could keep it. A transform reads all three cases in one function, a blank value first, rather than splitting them between a codec and its catch.
 - **A stored value that isn't text keeps its content as its raw text.** An object, an array or a boolean reads as its JSON, and anything else as `String` gives it.
   - **Why:** it had read as `''`, hiding what a peer stored until someone wrote over it. The owner's [decision](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294551530) is that a peer's value isn't hidden and then overwritten.
   - **Found by** an independent review of #183's first pull request.
   - **`parsedFieldSchema` only reads.** Its transform runs one way, so a write goes through the bare codec.
-- **The never-parse-in-render rule lives in [components](components.md#code-design-principles),** which owns how a component handles values; this document points to it. A narrow lint rule against parsing in render is planned for #183's second pull request, as the owner decided.
+- **The never-parse-in-render rule lives in [components](components.md#code-design-principles),** which owns how a component handles values; this document points to it. #183's second pull request will add a narrow lint rule against parsing in render, as the owner decided.
 - **What would reopen it:** a free-text field whose raw text the UI can't show. Or an enum-like field whose stored value a person needs to see.
 
 ## Ids and the strings built from them
@@ -84,7 +84,7 @@ Each decodes what the app accepted before it, so no stored value that read befor
 
 - **`CurrencyCode`:** as `isValidCurrency` decides, which is any three ASCII letters `Intl.NumberFormat` takes as a currency, in any case. It's upper case once decoded.
 - **Purchase time:** as `parsePurchasedAt` in `mealInfo.ts` read it, including a space for the `T` and ignoring what follows the minutes. A union of a `Temporal.PlainDate` and a `Temporal.PlainDateTime`, each with its `kind`, says which was written, where `parsePurchasedAt` used a `Date` with a `hasTime` flag.
-  - **It encodes only a value in the ISO calendar, in a year from 0001 to 9999,** by the check the rate date makes, now shared in `src/utils/isoDate.ts`. It had checked the year but not the calendar.
+  - **It encodes only a value in the ISO calendar, in a year from 0001 to 9999.** The rate date makes the same check, now shared in `src/utils/isoDate.ts`. It had checked the year but not the calendar.
   - **What that let through:** a Hebrew, ROC or Buddhist value encoded with a `[u-ca=…]` annotation, which decode then ignored or refused. ISO year 0 or 10500, held in such a calendar, encoded too. An independent review of #183's first pull request found it.
   - **`parsePurchasedAt` decodes through it,** so the purchase time's rules are written once. It keeps its signature until #183's second pull request replaces its callers.
 - **Rate date:** `zt.plainDate()`, which also reads other ISO 8601 forms, such as `20261130`. Each encodes as `YYYY-MM-DD`. A date in another calendar, or outside years 0001 to 9999, doesn't decode, since it couldn't encode as `YYYY-MM-DD`.
