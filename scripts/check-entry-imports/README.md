@@ -8,26 +8,28 @@ A browser without `Temporal`, such as Safari, gets the polyfill only through [`a
 
 It checks these modules:
 
-- each Next.js route file in `app/`: a page, a layout, and their loading, error and not-found UI;
+- each Next.js route file in `app/`: `page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `global-not-found`, `forbidden`, `unauthorized` and `default`;
 - `app/RoomApp.tsx`;
-- `instrumentation-client.ts`;
+- `instrumentation-client.ts` or `.js`, at the root or in `src/`;
 - the modules its `ALLOWED` list names: the polyfill loaders in `src/polyfills/`.
 
 It requires:
 
 - **Each checked module imports statically only** Next.js, React, a stylesheet, or another checked module. A type-only import is allowed anywhere, since it runs nothing.
-- **A route file imports with `import()` only** `app/RoomApp` or a module in `src/polyfills/`. So it can't load app code through a `next/dynamic` loader of its own.
+- **Each checked module imports with `import()` only** `app/RoomApp` or a module in `ALLOWED`, outside RoomApp's loaders. So it can't load app code through a loader of its own.
+- **Each module in `ALLOWED` imports with `import()` only** its own polyfill package.
 - **Each `next/dynamic` loader in `app/RoomApp.tsx` is a function written in place.** It awaits `loadTemporalPolyfill()` in a statement of its own, before any `import()` it makes.
 
 It passes with `None of the <n> modules loaded before the Temporal polyfill imports app code.`
 
 ## When it fails
 
-Each error names the module, the import, and what to do. To fix one:
+Each error names the module, and the import or the loader's line, and says what to do. To fix one:
 
 - **Move the import** into the chunk a `RoomApp` loader imports. Most app code belongs there.
 - **Import it lazily** through a `RoomApp` loader that awaits the polyfill, rather than a loader of the route file's own.
 - **Make it a type-only import,** if only its type is needed.
+- **Await the polyfill first,** in a loader that skips it: make `await loadTemporalPolyfill();` its own statement, before the loader's `import()`.
 
 Add a module to `ALLOWED`, in [`rules.ts`](rules.ts), only when it can't reach `Temporal`. Say why in a comment beside it.
 
@@ -56,7 +58,7 @@ node scripts/check-entry-imports/check-entry-imports.ts
 - **[`check-entry-imports.real.test.ts`](check-entry-imports.real.test.ts)** runs it on throwaway projects built from the fixtures in [`fixtures/`](fixtures/).
   - `base` is a small app laid out as the script expects.
   - Each other folder holds the files one scenario adds or replaces.
-  - Each fixture file ends in `.txt`, as oxCrap's do, so no tool lints, formats or type-checks it. The test takes the suffix off as it copies.
+  - Each fixture file ends in `.txt`, which the test takes off as it copies.
 
 ## Changing this document
 

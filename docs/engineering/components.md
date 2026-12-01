@@ -80,7 +80,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - **Write a component's states as a discriminated union prop,** not booleans and optional props that could contradict each other.
   - **Don't make a caller choose what a component does with a literal `true` or `false`.** Take a variant named by a union member, or write two components. A boolean passed through from data is fine.
   - **Parse what the user types where it enters,** in the form's handler, and pass the parsed value to the store.
-  - **Never parse a value while a component renders.** Take the value already decoded, from a prop or the snapshot.
+  - **Never parse a value while a component or hook renders.** Take the value already decoded, from a prop or the snapshot.
   - **You may format a parsed value for display in a component,** such as with `Intl.DateTimeFormat`.
   - **Type an optional prop as [Optional properties](types-and-schemas.md#optional-properties) says.**
 

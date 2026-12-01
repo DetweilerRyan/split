@@ -41,7 +41,7 @@ An end-to-end test checks a journey that a person or an assistant takes through 
 ### Writing one
 
 - **A question that reads the page returns a `Locator`,** so `await expect(locator)` retries until it passes, with no waits of your own.
-- **Write each scenario that opens the app to pass twice.** `playwright.config.ts` runs it once in Chromium, and once with `Temporal` removed, as on an iPhone.
+- **Write each scenario that opens the app to pass twice.** `playwright.config.ts` runs it twice in Chromium: once as it is, and once with `Temporal` deleted, as on an iPhone.
 - **Tag a scenario that opens no browser `@no-browser`,** such as one that only calls the MCP server. The run without `Temporal` skips it.
 
 ### When one fails
