@@ -298,3 +298,47 @@ describe('.oxlintrc.json’s code design principle checks', () => {
     });
   });
 });
+
+describe('render/no-parse, from scripts/lint/render.ts', () => {
+  /** A component that parses while it renders. */
+  const parsesInRender =
+    'export function When({ text }: { readonly text: string }): string {\n  return JSON.parse(text);\n}\n';
+
+  /** The render plugin's problems among `files`' problems. */
+  function renderProblems(files: Readonly<Record<string, string>>) {
+    return lint(files).problems.filter((problem) => problem.includes('[render('));
+  }
+
+  it('reports parsing while a component renders in app/', () => {
+    expect(
+      renderProblems({ 'app/When.tsx': parsesInRender, 'app/r/[room]/When.tsx': parsesInRender }),
+    ).toEqual(['app/When.tsx:2 [render(no-parse)]', 'app/r/[room]/When.tsx:2 [render(no-parse)]']);
+  });
+
+  it('leaves the rest of the code, and tests, alone, as the owner decided', () => {
+    expect(
+      renderProblems({
+        'src/components/When.tsx': parsesInRender,
+        'src/hooks/When.tsx': parsesInRender,
+        'src/domain/When.tsx': parsesInRender,
+        'src/sync/When.tsx': parsesInRender,
+        'app/When.test.tsx': parsesInRender,
+        'app/When.browser.test.tsx': parsesInRender,
+      }),
+    ).toEqual([]);
+  });
+
+  it('honours a disable comment on the next line only', () => {
+    const source = [
+      'export function Room({ segment }: { readonly segment: string }): string {',
+      '  // oxlint-disable-next-line render/no-parse -- the route segment enters here',
+      '  const id: string = JSON.parse(segment);',
+      '  return id + String(JSON.parse(segment));',
+      '}',
+      '',
+    ].join('\n');
+    expect(renderProblems({ 'app/Room.tsx': source })).toEqual([
+      'app/Room.tsx:4 [render(no-parse)]',
+    ]);
+  });
+});

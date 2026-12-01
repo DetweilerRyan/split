@@ -1,19 +1,17 @@
 import { CalendarDays, Globe, MapPin, Phone, Utensils, X } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
-import { formatPurchaseTime, parsePurchasedAt } from '@/domain/receipt/mealInfo';
-import { mapsLink, parseWebsiteLink, phoneLink } from '@/domain/receipt/restaurantLinks';
+import { UnreadableNote } from './UnreadableNote';
+import { purchaseTimeText } from '@/domain/receipt/mealInfo';
+import { mapsLink, phoneLink } from '@/domain/receipt/restaurantLinks';
+import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import type { ReadonlyURL } from '@/utils/types/readonlyURL';
 
 /** What the receipt says about the restaurant. */
-type RestaurantDetails = {
-  readonly title: string;
-  readonly purchasedAt: string;
-  readonly mealType: string;
-  readonly address: string;
-  readonly phone: string;
-  readonly website: string;
-};
+type RestaurantDetails = Pick<
+  RoomSnapshot,
+  'title' | 'purchasedAt' | 'mealType' | 'address' | 'phone' | 'website'
+>;
 
 type RestaurantModalProps = RestaurantDetails & {
   readonly roomId: RoomId;
@@ -25,39 +23,56 @@ type DetailRow = {
   readonly label: string;
   readonly value: string;
   readonly link: ReadonlyURL | null;
+  /** What the value should have been, such as "website", when it's text that didn't decode. */
+  readonly unreadable: string | null;
 };
 
 /** The restaurant details the receipt has, in the order the dialog lists them. */
 function detailRows(details: RestaurantDetails) {
   const rows: DetailRow[] = [];
-  const purchase = parsePurchasedAt(details.purchasedAt);
-  if (purchase !== null) {
-    const { day, time } = formatPurchaseTime(purchase);
-    rows.push({
-      icon: CalendarDays,
-      label: 'When',
-      value: time !== '' ? `${day} · ${time}` : day,
-      link: null,
-    });
+  const when = purchaseTimeText(details.purchasedAt);
+  if (when !== null) {
+    const unreadable = details.purchasedAt.kind === 'invalid' ? 'date' : null;
+    rows.push({ icon: CalendarDays, label: 'When', value: when, link: null, unreadable });
   }
   if (details.mealType !== '') {
-    rows.push({ icon: Utensils, label: 'Meal', value: details.mealType, link: null });
+    const value = details.mealType;
+    rows.push({ icon: Utensils, label: 'Meal', value, link: null, unreadable: null });
   }
   if (details.address !== '') {
     const link = mapsLink(details.title, details.address);
-    rows.push({ icon: MapPin, label: 'Address', value: details.address, link });
+    rows.push({ icon: MapPin, label: 'Address', value: details.address, link, unreadable: null });
   }
-  if (details.phone !== '') {
+  const { phone, website } = details;
+  if (phone.kind === 'valid') {
     rows.push({
       icon: Phone,
       label: 'Phone',
-      value: details.phone,
-      link: phoneLink(details.phone),
+      value: phone.value,
+      link: phoneLink(phone.value),
+      unreadable: null,
+    });
+  } else if (phone.kind === 'invalid') {
+    rows.push({
+      icon: Phone,
+      label: 'Phone',
+      value: phone.raw,
+      link: null,
+      unreadable: 'phone number',
     });
   }
-  const website = details.website.trim();
-  if (website !== '')
-    rows.push({ icon: Globe, label: 'Website', value: website, link: parseWebsiteLink(website) });
+  if (website.kind === 'valid') {
+    const { text, url } = website.value;
+    rows.push({ icon: Globe, label: 'Website', value: text, link: url, unreadable: null });
+  } else if (website.kind === 'invalid') {
+    rows.push({
+      icon: Globe,
+      label: 'Website',
+      value: website.raw,
+      link: null,
+      unreadable: 'website',
+    });
+  }
   return rows;
 }
 
@@ -80,7 +95,7 @@ export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModal
       </div>
       {rows.length > 0 ? (
         <dl className="mt-3 space-y-3">
-          {rows.map(({ icon: Icon, label, value, link }) => (
+          {rows.map(({ icon: Icon, label, value, link, unreadable }) => (
             <div key={label} className="flex items-start gap-3">
               <Icon size={16} className="mt-0.5 shrink-0 text-indigo-600" aria-hidden="true" />
               <div className="min-w-0">
@@ -101,6 +116,11 @@ export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModal
                     value
                   )}
                 </dd>
+                {unreadable !== null && (
+                  <dd>
+                    <UnreadableNote what={unreadable} />
+                  </dd>
+                )}
               </div>
             </div>
           ))}

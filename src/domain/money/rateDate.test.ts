@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
-import { rateDateSchema } from './rateDate';
+import { rateDateSchema, rateDateText } from './rateDate';
 
 describe('rateDateSchema', () => {
   it('decodes YYYY-MM-DD as that day', () => {
@@ -59,5 +59,27 @@ describe('rateDateSchema', () => {
       kind: 'invalid',
       raw: '2026-02-30',
     });
+  });
+});
+
+describe('rateDateText', () => {
+  /** The rate date a room reads from `stored`, the text it stores. */
+  function read(stored: unknown) {
+    return parsedFieldGenericSchema(rateDateSchema).parse(stored);
+  }
+
+  it('gives a rate date as YYYY-MM-DD', () => {
+    expect(rateDateText(read('2026-11-30'))).toBe('2026-11-30');
+    expect(rateDateText(read(' 20261130 '))).toBe('2026-11-30');
+  });
+
+  it('gives a rate date that is not a date as written', () => {
+    expect(rateDateText(read('2026-02-30'))).toBe('2026-02-30');
+    expect(rateDateText(read('30th of November'))).toBe('30th of November');
+  });
+
+  it('gives nothing when there is no rate date', () => {
+    expect(rateDateText(read(''))).toBeNull();
+    expect(rateDateText(read(undefined))).toBeNull();
   });
 });

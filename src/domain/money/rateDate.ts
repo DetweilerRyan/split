@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { zt } from 'zod-temporal';
 import { writesAsIsoDate } from '@/utils/isoDate';
+import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 
 /** zod-temporal's codec from ISO 8601 text to a `Temporal.PlainDate`, which reads the text here. */
 const isoDate = zt.plainDate();
@@ -33,3 +34,18 @@ export const rateDateSchema = z.codec(
 
 /** The day an exchange rate is from. */
 export type RateDate = z.infer<typeof rateDateSchema>;
+
+/**
+ * A rate date as text: `YYYY-MM-DD` when it decoded, the text as written when it didn't, and
+ * `null` when there's none.
+ */
+export function rateDateText(field: ParsedField<RateDate>): string | null {
+  switch (field.kind) {
+    case 'valid':
+      return rateDateSchema.encode(field.value);
+    case 'invalid':
+      return field.raw;
+    case 'empty':
+      return null;
+  }
+}

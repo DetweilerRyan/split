@@ -4,7 +4,7 @@ import {
   type ParticipantId,
   parseParticipantId,
 } from '../domain/receipt/roomSnapshot';
-import { storedTextSchema } from './storedText';
+import { storedTextSchema } from '@/utils/schemas/storedText';
 
 /**
  * The id of a participant stored in a room's `participants` map under `key`: its `id` field, or

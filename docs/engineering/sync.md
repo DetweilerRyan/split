@@ -1,6 +1,6 @@
 # Sync
 
-How the app reads and changes the room's shared Yjs document, in `src/sync/`. The document's layout is in `src/sync/receiptStore.ts`, which reads and writes it.
+How the app reads and changes the room's shared Yjs document, in `src/sync/`. The schemas for its fields are in `src/domain/receipt/roomSnapshot.ts`. `src/sync/receiptStore.ts` holds the document's layout, and reads and writes the document.
 
 ## Reading the document
 

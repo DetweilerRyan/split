@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useId } from 'react';
 import { Check, Trash2 } from 'lucide-react';
 import type {
   ItemId,
@@ -6,9 +6,16 @@ import type {
   ParticipantId,
   ReceiptItem,
 } from '@/domain/receipt/roomSnapshot';
-import { currencyExponent, formatMoney, fromMinor } from '@/domain/money/currency';
+import {
+  currencyExponent,
+  formatMoney,
+  fromMinor,
+  type CurrencyCode,
+} from '@/domain/money/currency';
 import type { ItemShare } from '@/domain/receipt/math';
 import { numberOrZero } from '@/utils/schemas/numberOrZero';
+import { mergeClasses } from '@/utils/mergeClasses';
+import { AmountText, UnreadableAmount } from '../AmountText';
 
 type ItemRowProps = {
   readonly item: ReceiptItem;
@@ -17,7 +24,7 @@ type ItemRowProps = {
   readonly participants: readonly Participant[];
   readonly activeId: ParticipantId | null;
   readonly editing: boolean;
-  readonly currency: string;
+  readonly currency: CurrencyCode;
   readonly onClaim: (itemId: ItemId, participantId: ParticipantId) => void;
   readonly onClaimAll: (
     itemId: ItemId,
@@ -65,6 +72,7 @@ export function ItemRow({
 }
 
 function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
+  const priceNoteId = useId();
   return (
     <div className="grid gap-2 p-4 sm:grid-cols-[1fr_1fr_7rem_auto]">
       <input
@@ -79,14 +87,22 @@ function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
         defaultValue={item.en}
         onBlur={(event) => onUpdate(item.id, 'en', event.target.value)}
       />
-      <input
-        aria-label={`Price in ${currency}`}
-        className="input"
-        type="number"
-        step={10 ** -currencyExponent(currency)}
-        defaultValue={item.eur}
-        onBlur={(event) => onUpdate(item.id, 'eur', numberOrZero(event.target.value))}
-      />
+      <div>
+        <input
+          aria-label={`Price in ${currency}`}
+          aria-describedby={item.eur.kind === 'invalid' ? priceNoteId : undefined}
+          className="input"
+          type="number"
+          step={10 ** -currencyExponent(currency)}
+          defaultValue={item.eur.kind === 'valid' ? item.eur.value : ''}
+          onBlur={(event) => {
+            // A price that didn't decode shows blank; leaving it blank keeps the text stored.
+            if (event.target.value === '' && item.eur.kind === 'invalid') return;
+            onUpdate(item.id, 'eur', numberOrZero(event.target.value));
+          }}
+        />
+        <UnreadableAmount amount={item.eur} id={priceNoteId} />
+      </div>
       <button
         aria-label={`Delete ${item.name}`}
         className="button-secondary justify-center text-rose-700"
@@ -133,8 +149,14 @@ function ItemClaimer({
             )}
           </span>
         </button>
-        <span className="shrink-0 font-mono text-sm font-bold">
-          {formatMoney(item.eur, currency)}
+        <span
+          className={mergeClasses(
+            'font-mono text-sm font-bold',
+            // Text that didn't decode can be any length, so it wraps rather than widening the row.
+            item.eur.kind === 'invalid' ? 'min-w-0 max-w-[45%] break-all text-right' : 'shrink-0',
+          )}
+        >
+          <AmountText amount={item.eur} format={(amount) => formatMoney(amount, currency)} />
         </span>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pl-8">
@@ -172,7 +194,7 @@ function Sharing({
   currency,
 }: {
   readonly shares: readonly ItemShare[];
-  readonly currency: string;
+  readonly currency: CurrencyCode;
 }) {
   const [first, second] = shares;
   function money(minor: number) {

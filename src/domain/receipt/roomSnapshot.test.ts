@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
+import { rateDateText } from '../money/rateDate';
+import { purchasedAtSchema } from './purchasedAt';
 import {
   findParticipant,
   parseItemId,
   parseParticipantId,
   participantId,
   participantIdSchema,
+  receiptItemFieldsSchema,
+  roomMetaSchema,
 } from './roomSnapshot';
 
 describe('parseParticipantId', () => {
@@ -118,5 +122,201 @@ describe('findParticipant', () => {
   it('finds nobody for a name with no letter or digit', () => {
     const stored = { id: participantIdSchema.parse('p-x'), name: '!!!' };
     expect(findParticipant([stored], '!!!')).toBeUndefined();
+  });
+});
+
+describe('roomMetaSchema', () => {
+  /** The room's details read from a `meta` map holding only `key`, set to `value`. */
+  function readOnly(key: string, value: unknown) {
+    return roomMetaSchema.parse({ [key]: value });
+  }
+
+  it('reads an empty map as the default details', () => {
+    expect(roomMetaSchema.parse({})).toStrictEqual({
+      title: 'European Receipt',
+      address: '',
+      phone: { kind: 'empty' },
+      website: { kind: 'empty' },
+      purchasedAt: { kind: 'empty' },
+      mealType: '',
+      cardTipEur: { kind: 'empty' },
+      cashTipEur: { kind: 'empty' },
+      bankUsd: { kind: 'empty' },
+      currency: 'USD',
+      displayCurrency: null,
+      rate: null,
+      rateDate: { kind: 'empty' },
+    });
+  });
+
+  it('leaves out keys it does not know', () => {
+    expect(readOnly('colour', 'red')).not.toHaveProperty('colour');
+  });
+
+  describe('text with a default', () => {
+    it.each([
+      ['Trattoria', 'Trattoria'],
+      ['', 'European Receipt'],
+      [42, 'European Receipt'],
+      [{ text: 'Trattoria' }, 'European Receipt'],
+    ])('reads a title stored as %j as %j', (stored, title) => {
+      expect(readOnly('title', stored).title).toBe(title);
+    });
+
+    it.each([
+      ['address', 7],
+      ['mealType', true],
+    ])('reads %s stored as something other than text as nothing', (key, stored) => {
+      expect(readOnly(key, stored)).toMatchObject({ [key]: '' });
+    });
+  });
+
+  describe('amounts', () => {
+    it.each(['cardTipEur', 'cashTipEur', 'bankUsd'])('reads a missing %s as none', (key) => {
+      expect(roomMetaSchema.parse({})).toMatchObject({ [key]: { kind: 'empty' } });
+    });
+
+    it.each([
+      [12.5, { kind: 'valid', value: 12.5 }],
+      ['12.50', { kind: 'valid', value: 12.5 }],
+      [null, { kind: 'empty' }],
+      ['  ', { kind: 'empty' }],
+      ['12,50', { kind: 'invalid', raw: '12,50' }],
+      [true, { kind: 'invalid', raw: 'true' }],
+      [{ eur: 5 }, { kind: 'invalid', raw: '{"eur":5}' }],
+      [Number.NaN, { kind: 'invalid', raw: 'NaN' }],
+    ])('reads a card tip stored as %j as %j', (stored, tip) => {
+      expect(readOnly('cardTipEur', stored).cardTipEur).toStrictEqual(tip);
+    });
+
+    it.each(['cashTipEur', 'bankUsd'])('keeps the text of a %s that does not decode', (key) => {
+      expect(readOnly(key, '12,50')).toMatchObject({ [key]: { kind: 'invalid', raw: '12,50' } });
+    });
+  });
+
+  describe('free text with rules', () => {
+    it.each(['phone', 'website', 'purchasedAt', 'rateDate'])(
+      'reads a missing %s as none',
+      (key) => {
+        expect(roomMetaSchema.parse({})).toMatchObject({ [key]: { kind: 'empty' } });
+      },
+    );
+
+    it.each([
+      [' +34 600 123 ', { kind: 'valid', value: '+34 600 123' }],
+      ['n/a', { kind: 'invalid', raw: 'n/a' }],
+      [123, { kind: 'invalid', raw: '123' }],
+    ])('reads a phone stored as %j as %j', (stored, phone) => {
+      expect(readOnly('phone', stored).phone).toStrictEqual(phone);
+    });
+
+    it('reads a website as its text and the link it makes', () => {
+      const { website } = readOnly('website', 'daenzoal29.com');
+      assert(website.kind === 'valid', 'the website decodes');
+      expect([website.value.text, website.value.url.href]).toStrictEqual([
+        'daenzoal29.com',
+        'https://daenzoal29.com/',
+      ]);
+    });
+
+    it.each([
+      ['not a website', 'not a website'],
+      [false, 'false'],
+    ])('keeps the text of a website stored as %j', (stored, raw) => {
+      expect(readOnly('website', stored).website).toStrictEqual({ kind: 'invalid', raw });
+    });
+
+    it('reads a purchase time as the day it names', () => {
+      const { purchasedAt } = readOnly('purchasedAt', '2026-11-30');
+      assert(purchasedAt.kind === 'valid', 'the purchase time decodes');
+      expect(purchasedAtSchema.encode(purchasedAt.value)).toBe('2026-11-30');
+    });
+
+    it.each([
+      ['2026-13-45', '2026-13-45'],
+      [{ day: 30 }, '{"day":30}'],
+    ])('keeps the text of a purchase time stored as %j', (stored, raw) => {
+      expect(readOnly('purchasedAt', stored).purchasedAt).toStrictEqual({ kind: 'invalid', raw });
+    });
+
+    it('reads a rate date as the day it names', () => {
+      expect(rateDateText(readOnly('rateDate', '2026-11-30').rateDate)).toBe('2026-11-30');
+    });
+
+    it.each([
+      ['30th of November', '30th of November'],
+      [20261130, '20261130'],
+    ])('keeps the text of a rate date stored as %j', (stored, raw) => {
+      expect(readOnly('rateDate', stored).rateDate).toStrictEqual({ kind: 'invalid', raw });
+    });
+  });
+
+  describe('currencies', () => {
+    it.each([
+      ['EUR', 'EUR'],
+      ['eur', 'EUR'],
+      ['nope', 'USD'],
+      ['', 'USD'],
+      [978, 'USD'],
+    ])("reads the receipt's currency stored as %j as %j", (stored, currency) => {
+      expect(readOnly('currency', stored).currency).toBe(currency);
+    });
+
+    it.each([
+      ['EUR', 'EUR'],
+      ['eur', 'EUR'],
+      ['dollars', null],
+      ['', null],
+      [null, null],
+      [1, null],
+    ])('reads the display currency stored as %j as %j', (stored, currency) => {
+      expect(readOnly('displayCurrency', stored).displayCurrency).toBe(currency);
+    });
+  });
+
+  describe('the rate', () => {
+    it.each([
+      [1.08, 1.08],
+      ['1.5', 1.5],
+      [0, null],
+      [-1, null],
+      ['abc', null],
+      ['', null],
+      [null, null],
+      [true, null],
+    ])('reads a rate stored as %j as %j', (stored, rate) => {
+      expect(readOnly('rate', stored).rate).toBe(rate);
+    });
+
+    it('reads a missing rate as none', () => {
+      expect(roomMetaSchema.parse({}).rate).toBeNull();
+    });
+  });
+});
+
+describe('receiptItemFieldsSchema', () => {
+  it.each([
+    [12.5, { kind: 'valid', value: 12.5 }],
+    ['12.50', { kind: 'valid', value: 12.5 }],
+    [undefined, { kind: 'empty' }],
+    ['', { kind: 'empty' }],
+    ['12,50', { kind: 'invalid', raw: '12,50' }],
+    [[12], { kind: 'invalid', raw: '[12]' }],
+  ])("reads an item's price stored as %j as %j", (eur, price) => {
+    expect(receiptItemFieldsSchema.parse({ name: 'Pizza', en: '', eur, order: 0 })).toStrictEqual({
+      name: 'Pizza',
+      en: '',
+      eur: price,
+      order: 0,
+    });
+  });
+
+  it('reads an item with nothing stored as the default item, with no price', () => {
+    expect(receiptItemFieldsSchema.parse({})).toStrictEqual({
+      name: 'Item',
+      en: '',
+      eur: { kind: 'empty' },
+      order: 999,
+    });
   });
 });

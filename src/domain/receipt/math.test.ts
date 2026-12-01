@@ -1,5 +1,13 @@
 import { assert, describe, expect, it } from 'vitest';
-import { type RoomSnapshot, itemIdSchema, participantIdSchema } from './roomSnapshot';
+import { currencyCodeSchema } from '../money/currency';
+import {
+  type RoomMeta,
+  type RoomSnapshot,
+  itemIdSchema,
+  participantIdSchema,
+  receiptItemFieldsSchema,
+  roomMetaSchema,
+} from './roomSnapshot';
 import {
   claimedPercent,
   claimProgress,
@@ -22,19 +30,21 @@ function id(label: 'a' | 'b' | 'c') {
 describe('receipt currency math', () => {
   it('uses the bank reconciliation rate and allocates tips proportionally', () => {
     const snapshot: RoomSnapshot = {
-      title: 'Test receipt',
-      address: '',
-      phone: '',
-      website: '',
-      purchasedAt: '',
-      mealType: '',
-      cardTipEur: 3,
-      cashTipEur: 10,
-      bankUsd: 154,
-      currency: 'EUR',
-      displayCurrency: 'USD',
-      rate: 0,
-      rateDate: '',
+      ...roomMetaSchema.parse({
+        title: 'Test receipt',
+        address: '',
+        phone: '',
+        website: '',
+        purchasedAt: '',
+        mealType: '',
+        cardTipEur: 3,
+        cashTipEur: 10,
+        bankUsd: 154,
+        currency: 'EUR',
+        displayCurrency: 'USD',
+        rate: 0,
+        rateDate: '',
+      }),
       connection: { provider: 'WebRTC', status: 'connected' },
       peers: [],
       participants: [
@@ -42,8 +52,16 @@ describe('receipt currency math', () => {
         { id: jameson, name: 'Jameson', colorIdx: 1 },
       ],
       items: [
-        { id: item0, name: 'Meal A', en: '', eur: 100, order: 0, claims: { [ryan]: true } },
-        { id: item1, name: 'Meal B', en: '', eur: 37, order: 1, claims: { [jameson]: true } },
+        {
+          id: item0,
+          ...receiptItemFieldsSchema.parse({ name: 'Meal A', en: '', eur: 100, order: 0 }),
+          claims: { [ryan]: true },
+        },
+        {
+          id: item1,
+          ...receiptItemFieldsSchema.parse({ name: 'Meal B', en: '', eur: 37, order: 1 }),
+          claims: { [jameson]: true },
+        },
       ],
     };
 
@@ -60,23 +78,31 @@ describe('receipt currency math', () => {
 
   it('uses the estimated rate when no bank charge is entered', () => {
     const snapshot: RoomSnapshot = {
-      title: 'Test receipt',
-      address: '',
-      phone: '',
-      website: '',
-      purchasedAt: '',
-      mealType: '',
-      cardTipEur: 0,
-      cashTipEur: 5,
-      bankUsd: 0,
-      currency: 'EUR',
-      displayCurrency: 'USD',
-      rate: 1.085,
-      rateDate: '2026-01-02',
+      ...roomMetaSchema.parse({
+        title: 'Test receipt',
+        address: '',
+        phone: '',
+        website: '',
+        purchasedAt: '',
+        mealType: '',
+        cardTipEur: 0,
+        cashTipEur: 5,
+        bankUsd: 0,
+        currency: 'EUR',
+        displayCurrency: 'USD',
+        rate: 1.085,
+        rateDate: '2026-01-02',
+      }),
       connection: { provider: 'WebRTC', status: 'connected' },
       peers: [],
       participants: [{ id: ryan, name: 'Ryan', colorIdx: 0 }],
-      items: [{ id: item0, name: 'Meal', en: '', eur: 10, order: 0, claims: { [ryan]: true } }],
+      items: [
+        {
+          id: item0,
+          ...receiptItemFieldsSchema.parse({ name: 'Meal', en: '', eur: 10, order: 0 }),
+          claims: { [ryan]: true },
+        },
+      ],
     };
 
     const result = computeReceiptMath(snapshot);
@@ -86,36 +112,27 @@ describe('receipt currency math', () => {
   });
 });
 
+/**
+ * A receipt in `currency` with these items and claimants, and with `details`, in the form the room
+ * stores them, such as `{ rate: 1.05 }`, as are the items' amounts, such as `12` or `'12,50'`.
+ * Details it isn't given read as the room's defaults: no tips, bank charge, display currency or
+ * rate.
+ */
 function makeSnapshot(
   currency: string | undefined,
-  amounts: readonly number[],
+  amounts: readonly (number | string)[],
   claimants: readonly (readonly ('a' | 'b' | 'c')[])[],
-  tips = { card: 0, cash: 0 },
+  details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
 ): RoomSnapshot {
   const labels = ['a', 'b', 'c'] as const;
   return {
-    title: 't',
-    address: '',
-    phone: '',
-    website: '',
-    purchasedAt: '',
-    mealType: '',
-    cardTipEur: tips.card,
-    cashTipEur: tips.cash,
-    bankUsd: 0,
-    currency: currency as string,
-    displayCurrency: '',
-    rate: 0,
-    rateDate: '',
+    ...roomMetaSchema.parse({ title: 't', currency, ...details }),
     connection: { provider: 'WebRTC', status: 'connected' },
     peers: [],
     participants: labels.map((label, colorIdx) => ({ id: id(label), name: label, colorIdx })),
     items: amounts.map((eur, order) => ({
       id: itemIdSchema.parse(`i${order}`),
-      name: 'x',
-      en: '',
-      eur,
-      order,
+      ...receiptItemFieldsSchema.parse({ name: 'x', en: '', eur, order }),
       claims: Object.fromEntries(
         labels.map((label) => [id(label), claimants[order]?.includes(label) === true]),
       ),
@@ -150,8 +167,8 @@ describe('integer minor-unit splitting', () => {
 
   it('allocates tips so totals add up exactly in 3-decimal currencies', () => {
     const snap = makeSnapshot('KWD', [1.001, 2.002, 3.003], [['a'], ['b'], ['c']], {
-      card: 0.5,
-      cash: 0.001,
+      cardTipEur: 0.5,
+      cashTipEur: 0.001,
     });
     const result = computeReceiptMath(snap);
     const people = Object.values(result.perPerson);
@@ -179,12 +196,11 @@ describe('integer minor-unit splitting', () => {
   });
 
   it('converts shares using the stored rate and keeps converted totals exact', () => {
-    const snap = {
-      ...makeSnapshot('EUR', [10], [['a', 'b', 'c']]),
+    const snap = makeSnapshot('EUR', [10], [['a', 'b', 'c']], {
       displayCurrency: 'JPY',
       rate: 160.5,
       rateDate: '2026-01-02',
-    };
+    });
     const result = computeReceiptMath(snap);
     expect(result.displayCurrency).toBe('JPY');
     const sum = Object.values(result.perPerson).reduce((s, p) => s + (p.converted ?? 0), 0);
@@ -192,14 +208,14 @@ describe('integer minor-unit splitting', () => {
   });
 
   it('shows no conversion without a rate', () => {
-    const snap = { ...makeSnapshot('EUR', [10], [['a']]), displayCurrency: 'JPY' };
+    const snap = makeSnapshot('EUR', [10], [['a']], { displayCurrency: 'JPY' });
     expect(computeReceiptMath(snap).perPerson[id('a')]?.converted).toBeNull();
   });
 });
 
 describe('choosing the display currency and rate', () => {
   it('shows a bank charge in USD at the bank rate when no display currency is set', () => {
-    const snap = { ...makeSnapshot('EUR', [100], [['a']]), bankUsd: 110, rate: 1.05 };
+    const snap = makeSnapshot('EUR', [100], [['a']], { bankUsd: 110, rate: 1.05 });
     const result = computeReceiptMath(snap);
     expect(result.displayCurrency).toBe('USD');
     expect(result.effectiveRate).toBe(1.1);
@@ -208,7 +224,7 @@ describe('choosing the display currency and rate', () => {
   });
 
   it('converts nothing without a display currency or a bank charge, even with a stored rate', () => {
-    const snap = { ...makeSnapshot('EUR', [100], [['a']]), rate: 1.05 };
+    const snap = makeSnapshot('EUR', [100], [['a']], { rate: 1.05 });
     const result = computeReceiptMath(snap);
     expect(result.displayCurrency).toBeNull();
     expect(result.effectiveRate).toBeNull();
@@ -217,12 +233,11 @@ describe('choosing the display currency and rate', () => {
   });
 
   it('converts nothing when the display currency is the receipt currency, in any case', () => {
-    const snap = {
-      ...makeSnapshot('EUR', [100], [['a']]),
+    const snap = makeSnapshot('EUR', [100], [['a']], {
       displayCurrency: 'eur',
       bankUsd: 110,
       rate: 1.05,
-    };
+    });
     const result = computeReceiptMath(snap);
     expect(result.displayCurrency).toBeNull();
     expect(result.effectiveRate).toBeNull();
@@ -230,16 +245,101 @@ describe('choosing the display currency and rate', () => {
   });
 
   it('falls back to the stored rate when a bank charge is entered but nothing went on the card', () => {
-    const snap = {
-      ...makeSnapshot('EUR', [], []),
-      displayCurrency: 'USD',
-      bankUsd: 110,
-      rate: 1.05,
-    };
+    const snap = makeSnapshot('EUR', [], [], { displayCurrency: 'USD', bankUsd: 110, rate: 1.05 });
     const result = computeReceiptMath(snap);
     expect(result.displayCurrency).toBe('USD');
     expect(result.effectiveRate).toBe(1.05);
     expect(result.isEstimatedRate).toBe(true);
+  });
+});
+
+describe("amounts that don't decode", () => {
+  /** Each person's items, card tip and cash tip, in minor units, and the receipt's totals. */
+  function totalsOf(snap: RoomSnapshot) {
+    const result = computeReceiptMath(snap);
+    return {
+      people: Object.values(result.perPerson).map((person) => [
+        person.itemsSubtotalMinor,
+        person.cardTipShareMinor,
+        person.cashTipShareMinor,
+        person.totalMinor,
+      ]),
+      itemsSubtotal: result.itemsSubtotal,
+      cardTotal: result.cardTotal,
+      grandTotal: result.grandTotal,
+    };
+  }
+
+  it('counts a card tip it cannot read as 0', () => {
+    const snap = makeSnapshot('EUR', [10, 5], [['a'], ['b']], { cardTipEur: '3,00' });
+    expect(totalsOf(snap)).toStrictEqual({
+      people: [
+        [1000, 0, 0, 1000],
+        [500, 0, 0, 500],
+        [0, 0, 0, 0],
+      ],
+      itemsSubtotal: 15,
+      cardTotal: 15,
+      grandTotal: 15,
+    });
+  });
+
+  it('counts a cash tip it cannot read as 0', () => {
+    const snap = makeSnapshot('EUR', [10, 5], [['a'], ['b']], { cashTipEur: '3,00' });
+    expect(totalsOf(snap)).toStrictEqual({
+      people: [
+        [1000, 0, 0, 1000],
+        [500, 0, 0, 500],
+        [0, 0, 0, 0],
+      ],
+      itemsSubtotal: 15,
+      cardTotal: 15,
+      grandTotal: 15,
+    });
+  });
+
+  it('counts an item price it cannot read as 0 in the totals', () => {
+    const snap = makeSnapshot('EUR', [10, '4,50'], [['a'], ['b']], { cardTipEur: 1 });
+    expect(totalsOf(snap)).toStrictEqual({
+      people: [
+        [1000, 100, 0, 1100],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+      ],
+      itemsSubtotal: 10,
+      cardTotal: 11,
+      grandTotal: 11,
+    });
+  });
+
+  it("gives each claimant of an item whose price it can't read a share of 0", () => {
+    const snap = makeSnapshot('EUR', ['4,50'], [['a', 'b']]);
+    const [item] = snap.items;
+    const [a, b] = snap.participants;
+    assert(item !== undefined && a !== undefined && b !== undefined, 'an item two people share');
+    expect(splitItemMinor(item, 0, snap.participants, snap.currency)).toStrictEqual([
+      { participant: a, minor: 0 },
+      { participant: b, minor: 0 },
+    ]);
+  });
+
+  it('does not show the totals in USD for a bank charge it cannot read', () => {
+    const result = computeReceiptMath(makeSnapshot('EUR', [100], [['a']], { bankUsd: '110,00' }));
+    expect(result.displayCurrency).toBeNull();
+    expect(result.effectiveRate).toBeNull();
+    expect(result.perPerson[id('a')]?.converted).toBeNull();
+  });
+
+  it('converts at the stored rate, not a bank rate, when it cannot read the bank charge', () => {
+    const snap = makeSnapshot('EUR', [100], [['a']], {
+      displayCurrency: 'USD',
+      bankUsd: '110,00',
+      rate: 1.05,
+    });
+    const result = computeReceiptMath(snap);
+    expect(result.effectiveRate).toBe(1.05);
+    expect(result.isEstimatedRate).toBe(true);
+    expect(result.perPerson[id('a')]?.converted).toBe(105);
   });
 });
 
@@ -254,7 +354,7 @@ describe('splitItemMinor', () => {
   function split(itemIndex: number) {
     const item = snap.items[itemIndex];
     assert(item !== undefined, `the receipt has an item ${itemIndex}`);
-    return splitItemMinor(item, itemIndex, snap.participants, 'USD');
+    return splitItemMinor(item, itemIndex, snap.participants, snap.currency);
   }
 
   it("gives the leftover cent of an item that doesn't divide evenly to its first claimant", () => {
@@ -309,7 +409,7 @@ describe('shareItems', () => {
   );
 
   it("gives each item its claimants' shares, the leftover cent turning with the item's place", () => {
-    expect(shareItems(snap.items, snap.participants, 'USD')).toStrictEqual([
+    expect(shareItems(snap.items, snap.participants, snap.currency)).toStrictEqual([
       {
         item: first,
         shares: [
@@ -340,7 +440,7 @@ describe('shareItems', () => {
   it('gives no share to someone no longer in the room', () => {
     const gone = participantIdSchema.parse('p-gone');
     const items = [{ ...third, claims: { ...third.claims, [gone]: true } }];
-    expect(shareItems(items, snap.participants, 'USD')).toStrictEqual([
+    expect(shareItems(items, snap.participants, snap.currency)).toStrictEqual([
       {
         item: items[0],
         shares: [
@@ -409,7 +509,7 @@ describe('claimProgress', () => {
   });
 
   it('is none with no items', () => {
-    expect(claimProgress([], [], 'EUR')).toBeNull();
+    expect(claimProgress([], [], currencyCodeSchema.decode('EUR'))).toBeNull();
   });
 
   it('is nothing when every item is claimed', () => {
@@ -432,7 +532,7 @@ describe('claimedPercent', () => {
     currency = 'EUR',
   ) {
     const snap = makeSnapshot(currency, amounts, claimants);
-    return claimedPercent(snap.items, snap.participants, currency);
+    return claimedPercent(snap.items, snap.participants, snap.currency);
   }
 
   it('is the claimed share of the total, rounded down', () => {

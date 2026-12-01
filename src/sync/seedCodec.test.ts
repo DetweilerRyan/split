@@ -9,6 +9,7 @@ import {
   parseRoomHash,
   pendingSeedKey,
 } from './seedCodec';
+import { rateDateText } from '../domain/money/rateDate';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { createRoomId, roomIdSchema } from '../domain/room/roomId';
 import { encodeRoomId, roomPath } from '../domain/room/roomPath';
@@ -159,7 +160,14 @@ describe('seed hydration into a room that already has data', () => {
 
     hydrateFromSeed(doc, seed);
     expect(new ReceiptStore(doc).getSnapshot().items).toEqual([
-      { id: 'item-0', name: 'Edited taco', en: 'Taco', eur: 5, order: 0, claims: {} },
+      {
+        id: 'item-0',
+        name: 'Edited taco',
+        en: 'Taco',
+        eur: { kind: 'valid', value: 5 },
+        order: 0,
+        claims: {},
+      },
     ]);
   });
 
@@ -171,7 +179,7 @@ describe('seed hydration into a room that already has data', () => {
 
     hydrateFromSeed(doc, { ...seed, displayCurrency: 'usd', rate: 1.08, rateDate: '2026-11-01' });
     const snapshot = new ReceiptStore(doc).getSnapshot();
-    expect([snapshot.displayCurrency, snapshot.rate, snapshot.rateDate]).toEqual([
+    expect([snapshot.displayCurrency, snapshot.rate, rateDateText(snapshot.rateDate)]).toEqual([
       'USD',
       1.08,
       '2026-11-01',
@@ -207,8 +215,22 @@ describe('seed hydration into a room that already has data', () => {
 
     hydrateFromSeed(doc, receiptSeedSchema.parse({ ...seed, items }));
     expect(new ReceiptStore(doc).getSnapshot().items).toEqual([
-      { id: 'item-0', name: 'Receipt Item', en: 'Soup', eur: 4, order: 0, claims: {} },
-      { id: 'item-1', name: 'Receipt Item', en: 'Bread', eur: 7, order: 1, claims: {} },
+      {
+        id: 'item-0',
+        name: 'Receipt Item',
+        en: 'Soup',
+        eur: { kind: 'valid', value: 4 },
+        order: 0,
+        claims: {},
+      },
+      {
+        id: 'item-1',
+        name: 'Receipt Item',
+        en: 'Bread',
+        eur: { kind: 'valid', value: 7 },
+        order: 1,
+        claims: {},
+      },
     ]);
   });
 });
@@ -270,7 +292,7 @@ describe('seed hydration with forceReset', () => {
         id: 'item-0',
         name: 'Taco (1/2)',
         en: 'Taco',
-        eur: 5,
+        eur: { kind: 'valid', value: 5 },
         order: 0,
         claims: { 'p-amy': false },
       },

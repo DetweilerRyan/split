@@ -26,7 +26,7 @@ export type RoomSlots = {
     /** Where the bar sits: it sticks to the top of the page. */
     readonly className: string;
     readonly title: string;
-    readonly purchasedAt: string;
+    readonly purchasedAt: RoomSnapshot['purchasedAt'];
     readonly mealType: string;
     readonly connection: RoomSnapshot['connection'];
     readonly peers: RoomSnapshot['peers'];
@@ -72,11 +72,11 @@ export type RoomSlots = {
   readonly restaurantModal: (
     props: DialogProps & {
       readonly title: string;
-      readonly purchasedAt: string;
+      readonly purchasedAt: RoomSnapshot['purchasedAt'];
       readonly mealType: string;
       readonly address: string;
-      readonly phone: string;
-      readonly website: string;
+      readonly phone: RoomSnapshot['phone'];
+      readonly website: RoomSnapshot['website'];
     },
   ) => ReactNode;
   readonly shareModal: (

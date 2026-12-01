@@ -1,6 +1,10 @@
+import { amountOrZero } from '@/domain/money/amount';
 import { formatMoney } from '@/domain/money/currency';
 import { computeReceiptMath } from '@/domain/receipt/math';
+import { rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import { AmountText } from './AmountText';
+import { UnreadableNote } from './UnreadableNote';
 
 type ReceiptSummaryProps = {
   readonly snapshot: RoomSnapshot;
@@ -10,6 +14,8 @@ type ReceiptSummaryProps = {
 /** The receipt's totals, and the exchange rate while it's shown in another currency. */
 export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps) {
   const math = computeReceiptMath(snapshot);
+  const { displayCurrency } = math;
+  const rateDate = rateDateText(snapshot.rateDate);
   return (
     <section className="card space-y-3 p-4">
       <div className="flex items-center justify-between">
@@ -34,18 +40,28 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
           <dt>Card total</dt>
           <dd className="font-mono">{formatMoney(math.cardTotal, math.currency)}</dd>
         </div>
-        {math.displayCurrency !== null && math.effectiveRate !== null && (
+        {displayCurrency !== null && math.effectiveRate !== null && (
           <>
-            {snapshot.bankUsd > 0 && (
+            {(snapshot.bankUsd.kind === 'invalid' || amountOrZero(snapshot.bankUsd) > 0) && (
               <div className="flex justify-between">
                 <dt>Bank charge</dt>
-                <dd className="font-mono">{formatMoney(snapshot.bankUsd, math.displayCurrency)}</dd>
+                <dd className="font-mono">
+                  <AmountText
+                    amount={snapshot.bankUsd}
+                    format={(amount) => formatMoney(amount, displayCurrency)}
+                  />
+                </dd>
               </div>
             )}
             <div className="flex justify-between border-t border-slate-100 pt-1 font-bold">
               <dt>
                 Exchange rate
-                {math.isEstimatedRate && snapshot.rateDate !== '' ? ` (${snapshot.rateDate})` : ''}
+                {math.isEstimatedRate && rateDate !== null && (
+                  <>
+                    {` (${rateDate})`}
+                    {snapshot.rateDate.kind === 'invalid' && <UnreadableNote what="date" />}
+                  </>
+                )}
               </dt>
               <dd className="font-mono">
                 {math.effectiveRate.toFixed(4)} {math.displayCurrency} / {math.currency}

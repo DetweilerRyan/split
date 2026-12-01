@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 
 /**
  * An amount or rate as it's stored or typed: a number, or text a field gives as the person types.
@@ -32,6 +33,17 @@ export const amountSchema = z.codec(
 
 /** A finite amount of money that has been checked. Only decoding produces one. */
 export type Amount = z.infer<typeof amountSchema>;
+
+/** No money. */
+export const zeroAmount: Amount = amountSchema.decode(0);
+
+/**
+ * What totals count a stored amount as: its value when it decoded, and 0 when there's none or it
+ * didn't, as the owner chose on #183. The amount itself still shows its text, marked.
+ */
+export function amountOrZero(field: ParsedField<Amount>): Amount {
+  return field.kind === 'valid' ? field.value : zeroAmount;
+}
 
 /**
  * An exchange rate: how much one unit of the receipt's currency is worth in the display currency.

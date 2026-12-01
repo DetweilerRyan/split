@@ -1,22 +1,23 @@
 import * as Y from 'yjs';
-import { z } from 'zod';
-import { DEFAULT_CURRENCY, normalizeCurrency } from '../domain/money/currency';
 import {
   type ItemId,
   type Participant,
   type ParticipantId,
   type ReceiptItem,
+  type RoomMeta,
   type RoomSnapshot,
   findParticipant,
   itemIdSchema,
   parseItemId,
+  participantFieldsSchema,
   participantId,
+  receiptItemFieldsSchema,
+  roomMetaSchema,
 } from '../domain/receipt/roomSnapshot';
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
 import { type HydrationOptions, hydrateFromSeed } from './seedCodec';
 import { storedParticipantId, storedParticipants } from './storedParticipants';
-import { storedTextSchema } from './storedText';
-import { numberOrZeroSchema } from '@/utils/schemas/numberOrZero';
+import { storedTextSchema } from '@/utils/schemas/storedText';
 
 /** The key of a participant's claim on an item in the room's `claims` map. */
 export type ClaimKey = `${ItemId}::${ParticipantId}`;
@@ -24,55 +25,6 @@ export type ClaimKey = `${ItemId}::${ParticipantId}`;
 export function claimKey(itemId: ItemId, participantId: ParticipantId): ClaimKey {
   return `${itemId}::${participantId}` as const;
 }
-
-/**
- * The room's details as a peer stored them in `meta`, each field with its fallback. Every field
- * catches, so parsing never fails: a missing or malformed value reads as its fallback, and keys
- * the app doesn't know are left out.
- */
-const storedMetaSchema = z
-  .object({
-    title: storedTextSchema('European Receipt'),
-    address: storedTextSchema(''),
-    phone: storedTextSchema(''),
-    website: storedTextSchema(''),
-    purchasedAt: storedTextSchema(''),
-    mealType: storedTextSchema(''),
-    cardTipEur: numberOrZeroSchema,
-    cashTipEur: numberOrZeroSchema,
-    bankUsd: numberOrZeroSchema,
-    currency: z.unknown().optional().transform(normalizeCurrency),
-    displayCurrency: storedTextSchema(''),
-    rate: numberOrZeroSchema,
-    rateDate: storedTextSchema(''),
-  })
-  .readonly();
-
-/** A participant's fields besides its id, as a peer stored them, each with its fallback. */
-const storedParticipantSchema = z
-  .object({
-    id: z.unknown().optional(),
-    name: storedTextSchema('Friend'),
-    colorIdx: numberOrZeroSchema,
-  })
-  .readonly();
-
-/**
- * An item's fields besides its id and claims, as a peer stored them, each with its fallback. An
- * `order` that isn't a number reads as `NaN`, and the snapshot then sorts the item by its id.
- */
-const storedItemSchema = z
-  .object({
-    id: z.unknown().optional(),
-    name: storedTextSchema('Item'),
-    en: storedTextSchema(''),
-    eur: numberOrZeroSchema,
-    order: z
-      .unknown()
-      .optional()
-      .transform((order) => Number(order ?? 999)),
-  })
-  .readonly();
 
 /**
  * The id of an item stored in the room's `items` map under `key`: its `id` field, or `key` when
@@ -97,9 +49,9 @@ function storedItemId(value: unknown, key: string): ItemId | null {
  */
 function storedParticipant(map: unknown, key: string): Participant | null {
   if (!(map instanceof Y.Map)) return null;
-  const { id: storedId, ...fields } = storedParticipantSchema.parse(map.toJSON());
-  const id = storedParticipantId(storedId, key);
-  return id === null ? null : { id, ...fields };
+  const stored = map.toJSON();
+  const id = storedParticipantId(stored.id, key);
+  return id === null ? null : { id, ...participantFieldsSchema.parse(stored) };
 }
 
 /**
@@ -115,9 +67,10 @@ function storedItem(
   claims: Y.Map<boolean>,
 ): ReceiptItem | null {
   if (!(map instanceof Y.Map)) return null;
-  const { id: storedId, ...fields } = storedItemSchema.parse(map.toJSON());
-  const id = storedItemId(storedId, key);
+  const stored = map.toJSON();
+  const id = storedItemId(stored.id, key);
   if (id === null) return null;
+  const fields = receiptItemFieldsSchema.parse(stored);
   const legacyClaims: unknown = map.get('claims');
   const claimState: Record<ParticipantId, boolean> = {};
   participants.forEach(({ id: participantId }) => {
@@ -129,23 +82,27 @@ function storedItem(
   return { id, ...fields, claims: claimState };
 }
 
+/**
+ * Whether two stored records hold the same keys, each with the same value by `Object.is`. A value
+ * that is itself a map or an array is a new object each time it's read, so it never counts as the
+ * same; that only means it's decoded again.
+ */
+function sameEntries(
+  a: Readonly<Record<string, unknown>>,
+  b: Readonly<Record<string, unknown>>,
+): boolean {
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && Object.is(a[key], b[key]))
+  );
+}
+
 const configuredProvider: RoomSnapshot['connection']['provider'] =
   (process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY?.trim() ?? '') !== '' ? 'Liveblocks' : 'WebRTC';
 
 export const EMPTY_SNAPSHOT: RoomSnapshot = {
-  title: 'Loading receipt…',
-  address: '',
-  phone: '',
-  website: '',
-  purchasedAt: '',
-  mealType: '',
-  cardTipEur: 0,
-  cashTipEur: 0,
-  bankUsd: 0,
-  currency: DEFAULT_CURRENCY,
-  displayCurrency: '',
-  rate: 0,
-  rateDate: '',
+  ...roomMetaSchema.parse({ title: 'Loading receipt…' }),
   participants: [],
   items: [],
   connection: { provider: configuredProvider, status: 'connecting' },
@@ -165,6 +122,10 @@ export class ReceiptStore {
   };
   private peers: RoomSnapshot['peers'] = [];
   private snapshot: RoomSnapshot;
+  /** The room's details as last read, kept while what's stored is unchanged. */
+  private storedMeta:
+    | { readonly stored: Readonly<Record<string, unknown>>; readonly meta: RoomMeta }
+    | undefined;
 
   constructor(private readonly ydoc: Y.Doc) {
     this.meta = ydoc.getMap('meta');
@@ -292,6 +253,19 @@ export class ReceiptStore {
     this.listeners.forEach((listener) => listener());
   }
 
+  /**
+   * The room's details, decoded. While what's stored is unchanged, it's the same object as last
+   * time, so a component given a decoded value, such as the purchase time, isn't given a new one
+   * each time an item or a claim changes.
+   */
+  private readMeta(): RoomMeta {
+    const stored = this.meta.toJSON();
+    if (this.storedMeta === undefined || !sameEntries(this.storedMeta.stored, stored)) {
+      this.storedMeta = { stored, meta: roomMetaSchema.parse(stored) };
+    }
+    return this.storedMeta.meta;
+  }
+
   private createSnapshot(): RoomSnapshot {
     const participants: Participant[] = [];
     this.participants.forEach((map, key) => {
@@ -314,7 +288,7 @@ export class ReceiptStore {
     });
 
     return {
-      ...storedMetaSchema.parse(this.meta.toJSON()),
+      ...this.readMeta(),
       participants,
       items,
       connection: this.connection,

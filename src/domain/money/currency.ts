@@ -127,33 +127,36 @@ export const currencyCodeSchema = z.codec(
 /** An upper-case ISO 4217 code that has been checked. Only decoding produces one. */
 export type CurrencyCode = z.infer<typeof currencyCodeSchema>;
 
+/** The currency a receipt is in when it names none, or one that doesn't decode. */
+export const defaultCurrencyCode: CurrencyCode = currencyCodeSchema.decode(DEFAULT_CURRENCY);
+
 /** Returns an upper-case ISO 4217 code, falling back to USD for missing/invalid values. */
 export function normalizeCurrency(code: unknown): string {
   return isValidCurrency(code) ? code.toUpperCase() : DEFAULT_CURRENCY;
 }
 
 /** Number of minor-unit decimals for a currency (JPY 0, USD 2, KWD 3). */
-export function currencyExponent(code: string): number {
+export function currencyExponent(code: CurrencyCode): number {
   return (
     new Intl.NumberFormat('en', {
       style: 'currency',
-      currency: normalizeCurrency(code),
+      currency: code,
     }).resolvedOptions().maximumFractionDigits ?? 2
   );
 }
 
-export function toMinor(amount: number, code: string): number {
+export function toMinor(amount: number, code: CurrencyCode): number {
   return Math.round(amount * 10 ** currencyExponent(code));
 }
 
-export function fromMinor(minor: number, code: string): number {
+export function fromMinor(minor: number, code: CurrencyCode): number {
   return minor / 10 ** currencyExponent(code);
 }
 
-export function formatMoney(amount: number, code: string, locale?: string): string {
+export function formatMoney(amount: number, code: CurrencyCode, locale?: string): string {
   return new Intl.NumberFormat(locale, {
     style: 'currency',
-    currency: normalizeCurrency(code),
+    currency: code,
   }).format(amount);
 }
 

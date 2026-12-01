@@ -1,11 +1,23 @@
 import { useId } from 'react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { formatMoney } from '@/domain/money/currency';
+import { rateDateText } from '@/domain/money/rateDate';
 import { computeReceiptMath } from '@/domain/receipt/math';
+import { UnreadableNote } from './UnreadableNote';
 
 type ParticipantCardsProps = {
   readonly snapshot: RoomSnapshot;
 };
+
+/** Says which day a stored rate is from, with a note when that day couldn't be read. */
+function RateOf({ rateDate }: Pick<RoomSnapshot, 'rateDate'>) {
+  return (
+    <>
+      {`rate of ${rateDateText(rateDate) ?? 'unknown date'}`}
+      {rateDate.kind === 'invalid' && <UnreadableNote what="date" />}
+    </>
+  );
+}
 
 export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
   const math = computeReceiptMath(snapshot);
@@ -57,9 +69,7 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
       {math.displayCurrency !== null && math.effectiveRate !== null && (
         <p className="mt-3 text-xs text-slate-500">
           Rate: 1 {math.currency} = {math.effectiveRate.toFixed(4)} {math.displayCurrency} ·{' '}
-          {math.isEstimatedRate
-            ? `rate of ${snapshot.rateDate !== '' ? snapshot.rateDate : 'unknown date'}`
-            : 'based on bank charge'}
+          {math.isEstimatedRate ? <RateOf rateDate={snapshot.rateDate} /> : 'based on bank charge'}
         </p>
       )}
     </section>

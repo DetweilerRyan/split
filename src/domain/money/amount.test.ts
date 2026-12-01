@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
-import { amountSchema, rateSchema } from './amount';
+import { amountOrZero, amountSchema, rateSchema } from './amount';
 
 describe('amountSchema', () => {
   it.each([
@@ -34,6 +34,22 @@ describe('amountSchema', () => {
     expect(field.parse('12,50')).toStrictEqual({ kind: 'invalid', raw: '12,50' });
     expect(field.parse('12.50')).toStrictEqual({ kind: 'valid', value: 12.5 });
     expect(field.parse('')).toStrictEqual({ kind: 'empty' });
+  });
+});
+
+describe('amountOrZero', () => {
+  const field = parsedFieldGenericSchema(amountSchema);
+
+  it('counts an amount that decoded as its value', () => {
+    expect(amountOrZero(field.parse('12.5'))).toBe(12.5);
+  });
+
+  it('counts no amount as 0', () => {
+    expect(amountOrZero(field.parse(''))).toBe(0);
+  });
+
+  it("counts an amount that didn't decode as 0", () => {
+    expect(amountOrZero(field.parse('12,50'))).toBe(0);
   });
 });
 

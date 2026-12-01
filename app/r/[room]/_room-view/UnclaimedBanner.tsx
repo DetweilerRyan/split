@@ -1,13 +1,13 @@
 import { useId } from 'react';
 import type { Participant, ReceiptItem } from '@/domain/receipt/roomSnapshot';
-import { formatMoney } from '@/domain/money/currency';
+import { formatMoney, type CurrencyCode } from '@/domain/money/currency';
 import { type ClaimProgress, claimProgress } from '@/domain/receipt/math';
 
 type UnclaimedBannerProps = {
   readonly items: readonly ReceiptItem[];
   /** The room's participants, whose claims are the ones that count. */
   readonly participants: readonly Participant[];
-  readonly currency: string;
+  readonly currency: CurrencyCode;
   readonly filter: 'all' | 'unclaimed' | 'mine';
   readonly onFilter: (filter: 'all' | 'unclaimed' | 'mine') => void;
 };

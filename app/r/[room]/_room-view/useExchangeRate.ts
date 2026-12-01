@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { ReceiptStore } from '@/sync/receiptStore';
 
@@ -32,8 +33,19 @@ export type RefreshStatus = {
 /** A rate the provider gave, or null when it gave none. */
 type Reply = Awaited<ReturnType<FetchRate>>;
 
-/** The part of the room a rate belongs to: the two currencies, and the rate between them. */
-type RateState = Pick<RoomSnapshot, 'currency' | 'displayCurrency' | 'rate' | 'rateDate'>;
+/** The room's rate, as the snapshot holds it. */
+type RoomRate = Pick<RoomSnapshot, 'currency' | 'displayCurrency' | 'rate' | 'rateDate'>;
+
+/**
+ * The room's rate as it's stored, so two can be compared by value: no display currency is `''`, no
+ * rate is 0, and the rate date is its text.
+ */
+type RateState = {
+  readonly currency: string;
+  readonly displayCurrency: string;
+  readonly rate: number;
+  readonly rateDate: string;
+};
 
 /**
  * How the last refresh the person asked for ended, and the room's rate it's about, `about`: the
@@ -52,8 +64,13 @@ function converts(base: string, code: string): boolean {
   return code !== '' && code !== base;
 }
 
-function rateState({ currency, displayCurrency, rate, rateDate }: RateState): RateState {
-  return { currency, displayCurrency, rate, rateDate };
+function rateState({ currency, displayCurrency, rate, rateDate }: RoomRate): RateState {
+  return {
+    currency,
+    displayCurrency: displayCurrency ?? '',
+    rate: rate ?? 0,
+    rateDate: rateDateText(rateDate) ?? '',
+  };
 }
 
 function sameRateState(a: RateState, b: RateState): boolean {
@@ -110,7 +127,7 @@ function refreshEnded(started: RateState, current: RateState, reply: Reply): Ref
  */
 export function useExchangeRate(
   store: Pick<ReceiptStore, 'getSnapshot' | 'setMeta' | 'setExchangeRate'>,
-  snapshot: RateState,
+  snapshot: RoomRate,
   rates: RateService,
   now: Clock,
   showToast: (message: string) => void,
@@ -122,7 +139,7 @@ export function useExchangeRate(
   // request for the same rate; the state, which always holds the same list, is what renders.
   const outNow = useRef<readonly RateState[]>([]);
   const [out, setOut] = useState<readonly RateState[]>([]);
-  const refresh = refreshStatus(ended, checked, out, snapshot);
+  const refresh = refreshStatus(ended, checked, out, rateState(snapshot));
 
   // Shows the receipt in `code`, at the rate `fetchRate` gets from `base`.
   async function showIn(code: string, base: string, fetchRate: FetchRate) {
@@ -172,13 +189,13 @@ export function useExchangeRate(
   // A new receipt currency needs a new rate to the display currency.
   function changeCurrency(code: string) {
     store.setMeta('currency', code);
-    if (snapshot.displayCurrency !== '') void showIn(snapshot.displayCurrency, code, rates.get);
+    if (snapshot.displayCurrency !== null) void showIn(snapshot.displayCurrency, code, rates.get);
   }
 
   // A rate typed by hand is dated today.
   function setRate(rate: number) {
     store.setExchangeRate(
-      snapshot.displayCurrency,
+      snapshot.displayCurrency ?? '',
       rate,
       Temporal.Instant.fromEpochMilliseconds(now())
         .toZonedDateTimeISO('UTC')

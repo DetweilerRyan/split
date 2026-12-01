@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
+  type RoomMeta,
   type RoomSnapshot,
   itemIdSchema,
   participantIdSchema,
+  receiptItemFieldsSchema,
+  roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
 import { ParticipantCards } from './ParticipantCards';
 
@@ -12,46 +15,50 @@ const ryan = participantIdSchema.parse('p-ryan');
 const jameson = participantIdSchema.parse('p-jameson');
 
 // Ryan ate €100 and Jameson €37 of a €140 card payment (€3 card tip) with a €10 cash tip, and the
-// bank charged $154: €1 = $1.1. Tips split by what each person ate.
-const dinner: RoomSnapshot = {
-  title: 'Dinner',
-  address: '',
-  phone: '',
-  website: '',
-  purchasedAt: '',
-  mealType: '',
-  cardTipEur: 3,
-  cashTipEur: 10,
-  bankUsd: 154,
-  currency: 'EUR',
-  displayCurrency: 'USD',
-  rate: 0,
-  rateDate: '',
-  participants: [
-    { id: ryan, name: 'Ryan', colorIdx: 0 },
-    { id: jameson, name: 'Jameson', colorIdx: 1 },
-  ],
-  items: [
-    {
-      id: itemIdSchema.parse('item-0'),
-      name: 'Meal A',
-      en: '',
-      eur: 100,
-      order: 0,
-      claims: { [ryan]: true },
-    },
-    {
-      id: itemIdSchema.parse('item-1'),
-      name: 'Meal B',
-      en: '',
-      eur: 37,
-      order: 1,
-      claims: { [jameson]: true },
-    },
-  ],
-  connection: { provider: 'WebRTC', status: 'connected' },
-  peers: [],
-};
+// bank charged $154: €1 = $1.1. Tips split by what each person ate. Its details are written as the
+// room stores them, and `details` changes them.
+function dinnerWith(
+  details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
+): RoomSnapshot {
+  return {
+    ...roomMetaSchema.parse({
+      title: 'Dinner',
+      address: '',
+      phone: '',
+      website: '',
+      purchasedAt: '',
+      mealType: '',
+      cardTipEur: 3,
+      cashTipEur: 10,
+      bankUsd: 154,
+      currency: 'EUR',
+      displayCurrency: 'USD',
+      rate: 0,
+      rateDate: '',
+      ...details,
+    }),
+    participants: [
+      { id: ryan, name: 'Ryan', colorIdx: 0 },
+      { id: jameson, name: 'Jameson', colorIdx: 1 },
+    ],
+    items: [
+      {
+        id: itemIdSchema.parse('item-0'),
+        ...receiptItemFieldsSchema.parse({ name: 'Meal A', en: '', eur: 100, order: 0 }),
+        claims: { [ryan]: true },
+      },
+      {
+        id: itemIdSchema.parse('item-1'),
+        ...receiptItemFieldsSchema.parse({ name: 'Meal B', en: '', eur: 37, order: 1 }),
+        claims: { [jameson]: true },
+      },
+    ],
+    connection: { provider: 'WebRTC', status: 'connected' },
+    peers: [],
+  };
+}
+
+const dinner = dinnerWith();
 
 async function renderCards(snapshot: RoomSnapshot) {
   const screen = await render(<ParticipantCards snapshot={snapshot} />);
@@ -80,12 +87,9 @@ describe('ParticipantCards', () => {
   });
 
   it('marks totals at an estimated rate, with the rate’s date', async () => {
-    const { region, card } = await renderCards({
-      ...dinner,
-      bankUsd: 0,
-      rate: 1.2,
-      rateDate: '2026-03-06',
-    });
+    const { region, card } = await renderCards(
+      dinnerWith({ bankUsd: 0, rate: 1.2, rateDate: '2026-03-06' }),
+    );
     await expectLines(card('Ryan'), ['$131.39 est.', '€109.49']);
     await expect
       .element(region.getByText('Rate: 1 EUR = 1.2000 USD · rate of 2026-03-06'))
@@ -103,14 +107,32 @@ describe('ParticipantCards', () => {
   });
 
   it('says the date of an estimated rate is unknown when the receipt has none', async () => {
-    const { region } = await renderCards({ ...dinner, bankUsd: 0, rate: 1.2, rateDate: '' });
+    const { region } = await renderCards(dinnerWith({ bankUsd: 0, rate: 1.2, rateDate: '' }));
     await expect
       .element(region.getByText('Rate: 1 EUR = 1.2000 USD · rate of unknown date'))
       .toBeVisible();
   });
 
+  it('shows the date of an estimated rate as written, and says it can’t be read, when it isn’t a date', async () => {
+    const { region } = await renderCards(
+      dinnerWith({ bankUsd: 0, rate: 1.2, rateDate: '6th of March' }),
+    );
+    const rate = region.getByRole('paragraph').filter({ hasText: /^Rate:/ });
+    await expect
+      .element(rate)
+      .toHaveTextContent("Rate: 1 EUR = 1.2000 USD · rate of 6th of March Can't read this date");
+    await expect.element(rate.getByText("Can't read this date")).toBeVisible();
+  });
+
+  it('says nothing is unreadable of a rate date that is a date', async () => {
+    const { region } = await renderCards(
+      dinnerWith({ bankUsd: 0, rate: 1.2, rateDate: '2026-03-06' }),
+    );
+    await expect.element(region.getByText("Can't read this date")).not.toBeInTheDocument();
+  });
+
   it('shows totals in the receipt’s currency only, and no rate, when there is nothing to convert to', async () => {
-    const { region, card } = await renderCards({ ...dinner, bankUsd: 0, displayCurrency: '' });
+    const { region, card } = await renderCards(dinnerWith({ bankUsd: 0, displayCurrency: '' }));
     await expectLines(card('Ryan'), ['Items €100.00 · tips €9.49', '€109.49']);
     await expect.element(card('Ryan').getByText('$', { exact: false })).not.toBeInTheDocument();
     await expect.element(region.getByText(/^Rate:/)).not.toBeInTheDocument();

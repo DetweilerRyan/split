@@ -1,14 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
+import { participantIdSchema, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { AppBar } from './AppBar';
 
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
 
+/** The purchase time the room reads from `stored`, the text it stores. */
+function purchasedAt(stored: string) {
+  return roomMetaSchema.parse({ purchasedAt: stored }).purchasedAt;
+}
+
 const enzo = {
   title: 'Trattoria Da Enzo',
-  purchasedAt: '2026-03-06T19:30',
+  purchasedAt: purchasedAt('2026-03-06T19:30'),
   mealType: 'Dinner',
   connection: { provider: 'WebRTC', status: 'connected' },
   peers: [{ id: 'peer-1', name: 'Alex' }],
@@ -40,14 +45,21 @@ describe('AppBar', () => {
   });
 
   it('shows only the day when the receipt has no time', async () => {
-    const { banner } = await renderBar({ purchasedAt: '2026-03-06' });
+    const { banner } = await renderBar({ purchasedAt: purchasedAt('2026-03-06') });
     await expect.element(banner.getByText('Fri, Mar 6, 2026', { exact: true })).toBeVisible();
   });
 
   it('says the date is missing, and shows no meal, when the receipt has neither', async () => {
-    const { banner } = await renderBar({ purchasedAt: '', mealType: '' });
+    const { banner } = await renderBar({ purchasedAt: purchasedAt(''), mealType: '' });
     await expect.element(banner.getByText('Date not on receipt')).toBeVisible();
     await expect.element(banner.getByText('Dinner')).not.toBeInTheDocument();
+  });
+
+  it('shows a purchase time that is not a date as written, with no note', async () => {
+    const { banner } = await renderBar({ purchasedAt: purchasedAt('last Friday') });
+    await expect.element(banner.getByText('last Friday', { exact: true })).toBeVisible();
+    await expect.element(banner.getByText('Date not on receipt')).not.toBeInTheDocument();
+    await expect.element(banner.getByText(/^Can't read this/)).not.toBeInTheDocument();
   });
 
   it('shows a placeholder initial for an untitled receipt', async () => {

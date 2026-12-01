@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { RestaurantModal } from './RestaurantModal';
 
 const roomId = roomIdSchema.parse('split-enzo');
 
+/** The restaurant's details, as the room stores them. */
 const noDetails = {
   title: 'Trattoria Da Enzo',
   address: '',
@@ -15,10 +17,19 @@ const noDetails = {
   mealType: '',
 };
 
+/** Renders the dialog for the restaurant with `details`, written as the room stores them. */
 async function renderModal(details: Partial<typeof noDetails> = {}) {
   const onClose = vi.fn();
+  const { title, address, phone, website, purchasedAt, mealType } = roomMetaSchema.parse({
+    ...noDetails,
+    ...details,
+  });
   const screen = await render(
-    <RestaurantModal {...noDetails} {...details} roomId={roomId} onClose={onClose} />,
+    <RestaurantModal
+      {...{ title, address, phone, website, purchasedAt, mealType }}
+      roomId={roomId}
+      onClose={onClose}
+    />,
   );
   return { screen, onClose, dialog: screen.getByRole('dialog', { name: 'Trattoria Da Enzo' }) };
 }
@@ -46,6 +57,7 @@ describe('RestaurantModal', () => {
     await expect
       .element(dialog.getByRole('link', { name: 'daenzoal29.com' }))
       .toHaveAttribute('href', 'https://daenzoal29.com/');
+    await expect.element(dialog.getByText(/^Can't read this/)).not.toBeInTheDocument();
   });
 
   it('shows only the day when the receipt has no time', async () => {
@@ -60,10 +72,24 @@ describe('RestaurantModal', () => {
       .toHaveAttribute('href', 'http://daenzoal29.com/menu');
   });
 
-  it('shows a website that is not a domain without linking it', async () => {
+  it('shows a website that is not a domain as written, without linking it, and says it can’t be read', async () => {
     const { dialog } = await renderModal({ website: 'info@daenzoal29.com' });
-    await expect.element(dialog.getByText('info@daenzoal29.com')).toBeVisible();
+    await expect.element(dialog.getByText('info@daenzoal29.com', { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText("Can't read this website")).toBeVisible();
     await expect.element(dialog.getByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('shows a phone number with no digit as written, without linking it, and says it can’t be read', async () => {
+    const { dialog } = await renderModal({ phone: 'ask at the bar' });
+    await expect.element(dialog.getByText('ask at the bar', { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText("Can't read this phone number")).toBeVisible();
+    await expect.element(dialog.getByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('shows a purchase time that is not a date as written, and says it can’t be read', async () => {
+    const { dialog } = await renderModal({ purchasedAt: 'last Friday' });
+    await expect.element(dialog.getByText('last Friday', { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText("Can't read this date")).toBeVisible();
   });
 
   it('says so when the receipt has no restaurant details', async () => {

@@ -1,9 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { amountSchema } from '@/domain/money/amount';
+import { currencyCodeSchema } from '@/domain/money/currency';
 import { type ReceiptItem, itemIdSchema, participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { ItemList } from './ItemList';
+import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 
+/** An item's price as the room reads it from the number stored. */
+function price(stored: number) {
+  return parsedFieldGenericSchema(amountSchema).parse(stored);
+}
+
+const euro = currencyCodeSchema.decode('EUR');
+const yen = currencyCodeSchema.decode('JPY');
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
 const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 } as const;
 const kim = { id: participantIdSchema.parse('p-kim'), name: 'Kim', colorIdx: 2 } as const;
@@ -12,7 +22,7 @@ const tortilla: ReceiptItem = {
   id: itemIdSchema.parse('item-0'),
   name: 'Tortilla',
   en: '',
-  eur: 12,
+  eur: price(12),
   order: 0,
   claims: { [alex.id]: true },
 };
@@ -20,7 +30,7 @@ const bread: ReceiptItem = {
   id: itemIdSchema.parse('item-1'),
   name: 'Bread',
   en: '',
-  eur: 3,
+  eur: price(3),
   order: 1,
   claims: { [sam.id]: true },
 };
@@ -29,7 +39,7 @@ const cake: ReceiptItem = {
   id: itemIdSchema.parse('item-3'),
   name: 'Cake',
   en: '',
-  eur: 5,
+  eur: price(5),
   order: 3,
   claims: { [gone]: true },
 };
@@ -37,7 +47,7 @@ const water: ReceiptItem = {
   id: itemIdSchema.parse('item-2'),
   name: 'Water',
   en: '',
-  eur: 2,
+  eur: price(2),
   order: 2,
   claims: {},
 };
@@ -50,7 +60,7 @@ async function renderList(props: Partial<Parameters<typeof ItemList>[0]> = {}) {
       participants={[alex, sam]}
       activeId={alex.id}
       editing={false}
-      currency="EUR"
+      currency={euro}
       total={17}
       filter="all"
       {...handlers}
@@ -93,10 +103,10 @@ describe('ItemList', () => {
 
   it('shows the total it is given, not the sum of the prices', async () => {
     const halfYen = [
-      { ...water, eur: 1.5 },
-      { ...bread, eur: 1.5 },
+      { ...water, eur: price(1.5) },
+      { ...bread, eur: price(1.5) },
     ];
-    const { screen } = await renderList({ items: halfYen, currency: 'JPY', total: 4 });
+    const { screen } = await renderList({ items: halfYen, currency: yen, total: 4 });
     const list = screen.getByRole('region', { name: 'Receipt items' });
     await expect.element(list.getByText('¥4', { exact: true })).toBeVisible();
   });
@@ -161,7 +171,7 @@ describe('ItemList', () => {
       id: itemIdSchema.parse('item-4'),
       name: 'Dessert',
       en: '',
-      eur: 10,
+      eur: price(10),
       order: 4,
       claims: { [alex.id]: true, [sam.id]: true, [kim.id]: true },
     };

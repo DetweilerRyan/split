@@ -1,9 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { amountSchema } from '@/domain/money/amount';
+import { currencyCodeSchema } from '@/domain/money/currency';
 import { type ReceiptItem, itemIdSchema, participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { UnclaimedBanner } from './UnclaimedBanner';
+import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 
+/** An item's price as the room reads it from the number stored. */
+function price(stored: number) {
+  return parsedFieldGenericSchema(amountSchema).parse(stored);
+}
+
+const euro = currencyCodeSchema.decode('EUR');
+const yen = currencyCodeSchema.decode('JPY');
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
 const gone = participantIdSchema.parse('p-gone');
 
@@ -12,7 +22,7 @@ function item(id: string, eur: number, claimed: boolean): ReceiptItem {
     id: itemIdSchema.parse(id),
     name: id,
     en: '',
-    eur,
+    eur: price(eur),
     order: 0,
     claims: claimed ? { [alex.id]: true } : {},
   };
@@ -25,7 +35,7 @@ async function renderBanner(props: Partial<Parameters<typeof UnclaimedBanner>[0]
     <UnclaimedBanner
       items={items}
       participants={[alex]}
-      currency="EUR"
+      currency={euro}
       filter="all"
       onFilter={onFilter}
       {...props}
@@ -163,7 +173,7 @@ describe('UnclaimedBanner', () => {
     const halfYen = [item('item-0', 1.5, false), item('item-1', 1.5, false)];
     const { screen } = await renderBanner({
       items: halfYen,
-      currency: 'JPY',
+      currency: yen,
     });
     await expect.element(screen.getByText('¥4 unclaimed')).toBeVisible();
   });
