@@ -2,7 +2,7 @@
 
 [`check-entry-imports.ts`](check-entry-imports.ts) fails when a module the browser loads before the `Temporal` polyfill reaches app code. `npm run lint` runs it from the repository root, so a failure fails CI.
 
-A browser without `Temporal`, such as Safari, gets the polyfill only through [`app/RoomApp.tsx`](../app/RoomApp.tsx)'s `next/dynamic` loaders. Each loader installs it before importing its chunk. A module that runs before those loaders, and reaches `Temporal`, breaks the app in that browser alone.
+A browser without `Temporal`, such as Safari, gets the polyfill only through [`app/RoomApp.tsx`](../../app/RoomApp.tsx)'s `next/dynamic` loaders. Each loader installs it before importing its chunk. A module that runs before those loaders, and reaches `Temporal`, breaks the app in that browser alone.
 
 ## What it checks
 
@@ -34,13 +34,13 @@ Add a module to `ALLOWED` only when it can't reach `Temporal`. Say why in a comm
 ## Running it by hand
 
 ```sh
-node scripts/check-entry-imports.ts
+node scripts/check-entry-imports/check-entry-imports.ts
 ```
 
 ## Tests
 
 - **[`check-entry-imports.test.ts`](check-entry-imports.test.ts)** checks its parsing and rules on single modules.
-- **[`check-entry-imports.real.test.ts`](check-entry-imports.real.test.ts)** runs it on throwaway projects built from the fixtures in [`check-entry-imports-fixtures/`](check-entry-imports-fixtures/).
+- **[`check-entry-imports.real.test.ts`](check-entry-imports.real.test.ts)** runs it on throwaway projects built from the fixtures in [`fixtures/`](fixtures/).
   - `base` is a small app laid out as the script expects.
   - Each other folder holds the files one scenario adds or replaces.
   - Each fixture file ends in `.txt`, as oxCrap's do, so no tool lints, formats or type-checks it. The test takes the suffix off as it copies.
