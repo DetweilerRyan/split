@@ -1,4 +1,4 @@
-import type { RateService } from './useExchangeRate';
+import type { RateService } from './exchangeRateState';
 import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AppBar } from './_app-bar/AppBar';

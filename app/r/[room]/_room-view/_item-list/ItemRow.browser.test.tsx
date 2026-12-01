@@ -286,9 +286,7 @@ describe('ItemRow', () => {
       await userEvent.tab();
       await expect.element(field).toHaveValue('three');
       await expect.element(field).toHaveAttribute('aria-invalid', 'true');
-      await expect
-        .element(field)
-        .toHaveAccessibleDescription('Type a number, such as 12.50 or 12,50.');
+      await expect.element(field).toHaveAccessibleDescription('Type a number, such as 12.50.');
       expect(onUpdate).not.toHaveBeenCalled();
     });
 

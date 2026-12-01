@@ -1,9 +1,9 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { DecimalInput } from './DecimalInput';
+import { DecimalInput, exampleDecimal, unreadableNumberMessage } from './DecimalInput';
 
-const message = 'Type a number, such as 12.50 or 12,50.';
+const message = 'Type a number, such as 12.50.';
 
 /** Renders the field showing `value`, with a commit that accepts the text when `accepts` does. */
 async function renderInput(value: number | '', accepts: (text: string) => boolean = () => true) {
@@ -162,5 +162,34 @@ describe('DecimalInput', () => {
     await userEvent.click(field);
     hidePage();
     expect(onCommit).not.toHaveBeenCalled();
+  });
+});
+
+describe('exampleDecimal', () => {
+  it.each([
+    ['en-US', '12.50'],
+    ['de-DE', '12,50'],
+    ['fr-FR', '12,50'],
+  ])('writes the example in %s as %s', (locale, example) => {
+    expect(exampleDecimal(locale)).toBe(example);
+  });
+
+  it('writes the example in Latin digits in a locale whose own digits differ', () => {
+    expect(exampleDecimal('ar-EG')).toBe('12.50');
+  });
+
+  it("writes the example in the browser's locale when given none", () => {
+    expect(navigator.language).toBe('en-US');
+    expect(exampleDecimal()).toBe('12.50');
+  });
+});
+
+describe('unreadableNumberMessage', () => {
+  it('asks for a number, with the example in the locale given', () => {
+    expect(unreadableNumberMessage('de-DE')).toBe('Type a number, such as 12,50.');
+  });
+
+  it("asks for a number, with the example in the browser's locale when given none", () => {
+    expect(unreadableNumberMessage()).toBe('Type a number, such as 12.50.');
   });
 });

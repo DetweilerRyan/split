@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { type RoomMeta, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { EditReceiptDrawer } from './EditReceiptDrawer';
-import type { RefreshStatus } from './useExchangeRate';
+import type { RefreshStatus } from './exchangeRateState';
 
 /** The receipt's details, as the room stores them. */
 const receipt = {
@@ -140,10 +140,8 @@ describe('EditReceiptDrawer: the receipt', () => {
     await userEvent.tab();
     await expect.element(card).toHaveValue('1.234,56');
     await expect.element(card).toHaveAttribute('aria-invalid', 'true');
-    await expect
-      .element(card)
-      .toHaveAccessibleDescription('Type a number, such as 12.50 or 12,50.');
-    await expect.element(screen.getByText('Type a number, such as 12.50 or 12,50.')).toBeVisible();
+    await expect.element(card).toHaveAccessibleDescription('Type a number, such as 12.50.');
+    await expect.element(screen.getByText('Type a number, such as 12.50.')).toBeVisible();
     expect(onMeta).not.toHaveBeenCalled();
   });
 
@@ -246,9 +244,7 @@ describe('EditReceiptDrawer: converting shares', () => {
     await userEvent.tab();
     await expect.element(rate).toHaveValue('-1');
     await expect.element(rate).toHaveAttribute('aria-invalid', 'true');
-    await expect
-      .element(rate)
-      .toHaveAccessibleDescription('Type a number, such as 12.50 or 12,50.');
+    await expect.element(rate).toHaveAccessibleDescription('Type a number, such as 12.50.');
     expect(onRate).not.toHaveBeenCalled();
   });
 
@@ -447,9 +443,7 @@ describe('EditReceiptDrawer: adding an item', () => {
     await expect.element(name).toHaveValue('Bread');
     await expect.element(price).toHaveValue('two');
     await expect.element(price).toHaveAttribute('aria-invalid', 'true');
-    await expect
-      .element(price)
-      .toHaveAccessibleDescription('Type a number, such as 12.50 or 12,50.');
+    await expect.element(price).toHaveAccessibleDescription('Type a number, such as 12.50.');
   });
 
   it('stops saying the price is no number once you change it', async () => {
@@ -458,11 +452,9 @@ describe('EditReceiptDrawer: adding an item', () => {
     await userEvent.fill(screen.getByRole('textbox', { name: 'New item name' }), 'Bread');
     await userEvent.fill(price, 'two');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
-    await expect.element(screen.getByText('Type a number, such as 12.50 or 12,50.')).toBeVisible();
+    await expect.element(screen.getByText('Type a number, such as 12.50.')).toBeVisible();
     await userEvent.type(price, '{Backspace}');
-    await expect
-      .element(screen.getByText('Type a number, such as 12.50 or 12,50.'))
-      .not.toBeInTheDocument();
+    await expect.element(screen.getByText('Type a number, such as 12.50.')).not.toBeInTheDocument();
     await expect.element(price).not.toHaveAttribute('aria-invalid');
     await expect.element(price).toHaveAccessibleDescription('');
   });

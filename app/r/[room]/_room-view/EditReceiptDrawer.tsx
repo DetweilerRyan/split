@@ -19,9 +19,9 @@ import { rateDateText } from '@/domain/money/rateDate';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 import type { ReceiptStore } from '@/sync/receiptStore';
 import { UnreadableAmount } from './AmountText';
-import { DecimalInput } from './DecimalInput';
+import { DecimalInput, unreadableNumberMessage } from './DecimalInput';
 import { UnreadableNote } from './UnreadableNote';
-import type { RefreshStatus } from './useExchangeRate';
+import type { RefreshStatus } from './exchangeRateState';
 
 /** A tip as its field shows it: its value, 0 when there's none, and blank when it didn't decode. */
 function tipValue(tip: ParsedField<Amount>): number | '' {
@@ -273,7 +273,7 @@ function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
         />
         {priceUnreadable && (
           <span id={priceErrorId} className="block text-xs font-semibold text-rose-700">
-            Type a number, such as 12.50 or 12,50.
+            {unreadableNumberMessage()}
           </span>
         )}
       </span>

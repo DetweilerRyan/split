@@ -1,5 +1,22 @@
 import { useEffect, useId, useState } from 'react';
 
+/**
+ * The example number the field's error shows, 12.5 as the person's locale writes decimals, such as
+ * `12.50` or `12,50`. Its digits stay 0 to 9, which are all the field reads, in any locale.
+ */
+export function exampleDecimal(locale?: string): string {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    useGrouping: false,
+    numberingSystem: 'latn',
+  }).format(12.5);
+}
+
+/** What a field says when what's typed isn't a number. */
+export function unreadableNumberMessage(locale?: string): string {
+  return `Type a number, such as ${exampleDecimal(locale)}.`;
+}
+
 type DecimalInputProps = {
   readonly id?: string | undefined;
   readonly 'aria-label'?: string | undefined;
@@ -79,7 +96,7 @@ export function DecimalInput({
       />
       {unreadable && (
         <span id={errorId} className="block text-xs font-semibold text-rose-700">
-          Type a number, such as 12.50 or 12,50.
+          {unreadableNumberMessage()}
         </span>
       )}
     </>
