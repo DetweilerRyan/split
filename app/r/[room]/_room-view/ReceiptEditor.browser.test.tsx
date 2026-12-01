@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { ReceiptEditor } from './ReceiptEditor';
-import type { RateService } from './useExchangeRate';
+import type { RateService } from './exchangeRateState';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import {

@@ -6,12 +6,8 @@ import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import { ReceiptStore } from '@/sync/receiptStore';
 import { useReceiptStore } from '@/sync/useReceiptStore';
-import {
-  type FetchRate,
-  type RateService,
-  type RefreshStatus,
-  useExchangeRate,
-} from './useExchangeRate';
+import type { FetchRate, RateService, RefreshStatus } from './exchangeRateState';
+import { useExchangeRate } from './useExchangeRate';
 
 // 12:00 UTC on 24 November 2026, when the hook first renders.
 const openedAt = Temporal.Instant.from('2026-11-24T12:00Z').epochMilliseconds;

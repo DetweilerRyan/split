@@ -1,5 +1,6 @@
 import { EditReceiptDrawer } from './EditReceiptDrawer';
-import { type Clock, type RateService, useExchangeRate } from './useExchangeRate';
+import type { Clock, RateService } from './exchangeRateState';
+import { useExchangeRate } from './useExchangeRate';
 import type { ReceiptStore } from '@/sync/receiptStore';
 import { useReceiptStore } from '@/sync/useReceiptStore';
 
