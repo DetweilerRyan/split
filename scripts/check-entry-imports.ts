@@ -1,21 +1,6 @@
 #!/usr/bin/env node
-// Fails when a module the browser loads before the Temporal polyfill reaches app code early. Those
-// modules are each route file in app/ (a page, a layout, its loading and error UI),
-// app/RoomApp.tsx and instrumentation-client.ts, plus the few modules ALLOWED lists. App code that
-// may use `Temporal` loads only through RoomApp's `next/dynamic` loaders, after the polyfill, as
-// #183's "Delivering the polyfill" says. It checks three things:
-//
-// - Each checked module imports statically only Next.js, React, a stylesheet or another checked
-//   module. A type-only import is allowed anywhere, since it runs nothing.
-// - A route file imports with `import()` only app/RoomApp or a module in src/polyfills/, so it
-//   can't load app code through a `next/dynamic` loader of its own.
-// - Each `next/dynamic` loader in app/RoomApp.tsx is a function written in place, which awaits
-//   `loadTemporalPolyfill()` in a statement of its own before any `import()` it makes.
-//
-// It checks an allow-list rather than searching for Temporal: a module outside the list fails
-// whether it uses Temporal directly, through zod-temporal or through a package, so the check
-// fails closed. Each allowed module is held to the same rules, so nothing reaches past the list.
-// `npm run lint` runs it from the repository root.
+// Fails when a module the browser loads before the Temporal polyfill reaches app code early.
+// scripts/check-entry-imports.md says what it checks, and how to fix a failure.
 //
 // Usage: node scripts/check-entry-imports.ts
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,

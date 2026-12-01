@@ -1,0 +1,5 @@
+import { thing } from '@/domain/thing';
+import { Entry } from '../../RoomApp';
+export default function Page() {
+  return <Entry />;
+}

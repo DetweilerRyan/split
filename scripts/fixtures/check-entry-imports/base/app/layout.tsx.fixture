@@ -1,0 +1,6 @@
+import type { Metadata } from 'next';
+import './index.css';
+export const metadata: Metadata = {};
+export default function Layout({ children }) {
+  return children;
+}

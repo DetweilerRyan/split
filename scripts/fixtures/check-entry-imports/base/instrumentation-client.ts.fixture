@@ -1,0 +1,2 @@
+import { loadTemporalPolyfill } from './src/polyfills/temporal';
+void loadTemporalPolyfill();
