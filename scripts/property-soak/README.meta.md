@@ -1,6 +1,6 @@
 # `property-soak`: reasons
 
-Why [`property-soak`](property-soak.md) works the way it does, and what it doesn't do. Read this only when changing or questioning it. Using it needs nothing from this file.
+Why [`property-soak`](README.md) works the way it does, and what it doesn't do. Read this only when changing or questioning it. Using it needs nothing from this file.
 
 The fast-check behaviour below was checked on fast-check 4.10.2 and Vitest 5.0.5.
 
@@ -39,6 +39,7 @@ The fast-check behaviour below was checked on fast-check 4.10.2 and Vitest 5.0.5
 - **A budget no input passes.** fast-check reports a run as failed and interrupted, with no counterexample, when no input passed before the limit: every input was skipped by `fc.pre`, or one ran past the budget. The report says so instead of giving a replay, since there's nothing to replay.
 - **Strict variables.** A malformed value fails the run instead of being ignored, since a soak that silently runs the usual count would look like a pass. A path or count without its seed fails too, since it replays nothing without the seed it came from. A path or count with a budget fails, since it would cap the budget.
 - **One type per kind of run.** `Soak` is a union of a budget, a seed alone, and a replay by count or by path, so no value holds a budget and a replay at once.
+- **A folder, one module per reason to change.** The owner asked on #214 to split `property-soak.ts`, which had grown to about 230 lines, and move it into a folder. Reading the variables, choosing the settings and plugins, the soak's report, and the replay's skip each change for a different reason, so each has a module. The setup file keeps its name, so the configs' `setupFiles` still says what it is.
 
 ## What it doesn't do
 
@@ -55,8 +56,17 @@ The fast-check behaviour below was checked on fast-check 4.10.2 and Vitest 5.0.5
 
 ## Tests
 
-- [`property-soak.test.ts`](property-soak.test.ts) covers reading the variables, the settings, the report and the plugins, including an async property. Its replay by path reaches the counterexample fast-check's own `path` reaches, past an example and `fc.pre` skips, calling the predicate only for the failing input and its shrinks. It checks the same for an async property. It also checks that a replay fast-check's own `path` reproduces, but the property's own `numRuns` cuts short, logs `Not replayed:`. The real test's path replay would pass without the skip, so the unit tests' call counts are what check it.
-- [`property-soak.property.test.ts`](property-soak.property.test.ts) checks that every valid budget, seed, count and path reads back, and that a budget not written as a whole number is refused.
+- [`variables.test.ts`](variables.test.ts) covers reading the variables, and each error.
+- [`configuration.test.ts`](configuration.test.ts) covers the settings and plugins for each kind of run, including an async property.
+- [`report.test.ts`](report.test.ts) covers each line a soak logs.
+- [`replay.test.ts`](replay.test.ts) covers a replay by path:
+  - it reaches the counterexample fast-check's own `path` reaches, past an example and `fc.pre` skips;
+  - it calls the predicate only for the failing input and its shrinks, for a sync and an async property;
+  - a replay fast-check's own `path` reproduces, but the property's own `numRuns` cuts short, logs `Not replayed:`.
+
+  The real test's path replay would pass without the skip, so these call counts are what check it.
+
+- [`variables.property.test.ts`](variables.property.test.ts) checks that every valid budget, seed, count and path reads back, and that a budget not written as a whole number is refused.
 - [`property-soak.real.test.ts`](property-soak.real.test.ts) runs Vitest for real, in a temporary project with the setup file:
   - a run with no variables keeps fast-check's default count;
   - a soak reports its count, finds a planted failure, and says it can't soak a property with its own count;

@@ -63,8 +63,8 @@ export default defineConfig({
           // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when
           // PROPERTY_SEED is; otherwise does nothing.
           // docs/engineering/testing/property-testing.md says when to soak;
-          // scripts/property-soak.md, how.
-          setupFiles: ['scripts/property-soak.setup.ts'],
+          // scripts/property-soak/README.md, how.
+          setupFiles: ['scripts/property-soak/property-soak.setup.ts'],
         },
       },
       {
@@ -80,7 +80,10 @@ export default defineConfig({
             'src/services/**/*.test.ts',
           ],
           exclude: [...ignored, ...browserTests, ...realTests],
-          setupFiles: ['scripts/property-soak.setup.ts', 'src/polyfills/temporal.setup.ts'],
+          setupFiles: [
+            'scripts/property-soak/property-soak.setup.ts',
+            'src/polyfills/temporal.setup.ts',
+          ],
         },
       },
       {

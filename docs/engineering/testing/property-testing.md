@@ -57,7 +57,7 @@ Its file is `<module>.property.test.ts`, beside the module it covers. Its projec
 
 ### Soaking a new property
 
-Before you commit a new property, run it for two minutes rather than its usual count, and keep running it until a full run passes. Environment variables set the soak, and [`property-soak`](../../../scripts/property-soak.md) reads them. Don't edit the test to soak it.
+Before you commit a new property, run it for two minutes rather than its usual count, and keep running it until a full run passes. Environment variables set the soak, and [`property-soak`](../../../scripts/property-soak/README.md) reads them. Don't edit the test to soak it.
 
 1. **Start the soak as a background command,** and keep working until it finishes. For a property under `src/` or `app/`:
 

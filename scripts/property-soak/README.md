@@ -2,14 +2,17 @@
 
 A [Vitest](https://vitest.dev/) setup file that runs [fast-check](https://fast-check.dev/) property tests for a time budget instead of their usual count, or replays a failure, from environment variables. It works through fast-check's global configuration, as [fast-check's fuzzing guide](https://fast-check.dev/docs/advanced/fuzzing/) does, so it changes no test file. With none of its variables set, it does nothing.
 
-Two files, with no dependencies but Vitest and fast-check:
+This folder holds five modules, with no dependencies but Vitest and fast-check:
 
 - [`property-soak.setup.ts`](property-soak.setup.ts), the setup file, which applies the soak to fast-check's global settings and plugins when a variable is set;
-- [`property-soak.ts`](property-soak.ts), which reads the variables and builds those settings and plugins.
+- [`variables.ts`](variables.ts), which reads the variables;
+- [`configuration.ts`](configuration.ts), which builds the settings and plugins for what they ask;
+- [`report.ts`](report.ts), which says what a soak found about each property;
+- [`replay.ts`](replay.ts), which skips a replay by path to the failing input.
 
 ## Setting it up
 
-1. **Copy both files** into the same folder.
+1. **Copy the folder's modules,** leaving out its tests and documents if you like.
 2. **Load the setup file** in each Vitest config or project that runs property tests:
 
    ```ts
@@ -21,7 +24,7 @@ Two files, with no dependencies but Vitest and fast-check:
    ```
 
 - **Requirements:** tested with Vitest 5.0.5 and fast-check 4.10.2. It needs fast-check 4.10 or later, for global plugins.
-  - **Extension in the import:** the setup file imports `./property-soak.ts` with its extension. A TypeScript project that type-checks it needs `allowImportingTsExtensions` or `rewriteRelativeImportExtensions`.
+  - **Extension in the import:** the modules import each other with their `.ts` extension. A TypeScript project that type-checks it needs `allowImportingTsExtensions` or `rewriteRelativeImportExtensions`.
   - **No enums:** the files use only syntax that erases, so Node can also run them by stripping types.
 
 ## Writing a property a soak can reach
@@ -105,16 +108,18 @@ Every property the run reaches uses the same seed and path, so name the test wit
 
 ## What it exports
 
-`property-soak.ts` exports what the setup file uses, for a project that wires it in another way:
+The modules export what the setup file uses, for a project that wires it in another way:
 
-- **`readSoak(env)`** reads the variables, and returns `undefined` when none is set.
-- **`soakSettings(soak)`** gives the global parameters for `fc.configureGlobal`.
-- **`soakPlugins(soak, log)`** gives the plugins for `fc.installGlobalPlugin`.
-  - For a soak, they're the time limit and one that logs what the soak found.
-  - For a replay by path, it's one that skips to the failing input, and logs when the property passes.
-- **`soakReport(soak, details)`** gives the line that plugin logs for a property, if any.
-- **`SOAK_VARIABLES`** names the variables.
+- **`readSoak(env)`,** in `variables.ts`, reads the variables, and returns `undefined` when none is set.
+- **`SOAK_VARIABLES`,** in `variables.ts`, names the variables.
+- **`soakSettings(soak)`,** in `configuration.ts`, gives the global parameters for `fc.configureGlobal`.
+- **`soakPlugins(soak, log)`,** in `configuration.ts`, gives the plugins for `fc.installGlobalPlugin`.
+  - For a soak, they're the time limit and `reportPlugin`.
+  - For a replay by path, it's `skipToPlugin`.
+- **`soakReport(soak, details)`,** in `report.ts`, gives the line a soak logs for a property, if any.
+- **`reportPlugin(soak, log)`,** in `report.ts`, logs that line for each property.
+- **`skipToPlugin(run, log)`,** in `replay.ts`, skips to the failing input, and logs when the property passes.
 
 ## Changing it
 
-Why it works as it does is in [property-soak.meta.md](property-soak.meta.md). Read it only when changing or questioning the script.
+Why it works as it does is in [README.meta.md](README.meta.md). Read it only when changing or questioning the tool.
