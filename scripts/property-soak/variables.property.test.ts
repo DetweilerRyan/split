@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { readSoak } from './property-soak.ts';
+import { readSoak } from './variables.ts';
 
 describe('readSoak', () => {
   it('reads back every budget and seed it is given', () => {

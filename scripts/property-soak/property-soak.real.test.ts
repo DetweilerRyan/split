@@ -5,8 +5,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
-const setup = fileURLToPath(new URL('./property-soak.setup.ts', import.meta.url));
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const folder = fileURLToPath(new URL('.', import.meta.url));
+const setup = join(folder, 'property-soak.setup.ts');
 const vitest = join(root, 'node_modules/.bin/vitest');
 
 // A property that runs fast-check's default count, which a run without soak variables keeps.
@@ -66,7 +67,7 @@ function project() {
 }
 
 /**
- * A temporary root for one of this repository's Vitest configs: its packages, the setup file at the
+ * A temporary root for one of this repository's Vitest configs: its packages, this folder at the
  * path the config's `setupFiles` names, and one passing property at `file`.
  */
 function configured(file: string) {
@@ -74,7 +75,7 @@ function configured(file: string) {
   onTestFinished(() => rmSync(cwd, { recursive: true }));
   symlinkSync(join(root, 'node_modules'), join(cwd, 'node_modules'), 'dir');
   mkdirSync(join(cwd, 'scripts'));
-  symlinkSync(setup, join(cwd, 'scripts/property-soak.setup.ts'));
+  symlinkSync(folder, join(cwd, 'scripts/property-soak'), 'dir');
   mkdirSync(dirname(join(cwd, file)), { recursive: true });
   writeFileSync(join(cwd, file), single);
   return cwd;

@@ -26,8 +26,8 @@ export default defineConfig({
     exclude: [...ignored, '**/*.real.test.ts'],
     // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when
     // PROPERTY_SEED is; otherwise does nothing.
-    // docs/engineering/testing/property-testing.md says when to soak; scripts/property-soak.md, how.
-    setupFiles: ['scripts/property-soak.setup.ts'],
+    // docs/engineering/testing/property-testing.md says when to soak; scripts/property-soak/README.md, how.
+    setupFiles: ['scripts/property-soak/property-soak.setup.ts'],
     coverage: {
       enabled: true,
       provider: 'v8',
