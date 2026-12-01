@@ -1,5 +1,5 @@
 import LZString from 'lz-string';
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { assert, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { z } from 'zod';
 import {
@@ -77,6 +77,7 @@ describe('room hashes and ingest links', () => {
 
     const parsed = parseRoomHash(`#room=${encodeRoomId(roomId)}&seed=${encodeSeed(seed)}`);
     expect(parsed).toEqual({ roomId, seed });
+    assert('seed' in parsed, 'the hash should read');
     expect(parsed.seed?.items[0]?.eur).toBe(5);
   });
 
@@ -85,22 +86,20 @@ describe('room hashes and ingest links', () => {
     const hashSeed = encodeURIComponent(JSON.stringify(detailed));
 
     const parsed = parseRoomHash(`#room=${encodeRoomId(roomId)}&seed=${hashSeed}`);
-    expect(parsed.seed !== null && receiptSeedSchema.encode(parsed.seed)).toStrictEqual(
-      detailedStored,
-    );
+    assert('seed' in parsed && parsed.seed !== null, 'the hash should hold a seed');
+    expect(receiptSeedSchema.encode(parsed.seed)).toStrictEqual(detailedStored);
   });
 
-  it('reads no seed from a hash whose seed is not one, or does not decode', () => {
+  it('refuses a hash whose seed is not one, or does not decode, saying why (#183)', () => {
     const roomId = createRoomId();
     const email = encodeURIComponent(JSON.stringify({ ...written, website: 'info@taverna.gr' }));
 
     expect(parseRoomHash(`#room=${encodeRoomId(roomId)}&seed=seed-value`)).toEqual({
-      roomId,
-      seed: null,
+      error: 'The room link does not contain valid JSON.',
     });
     expect(parseRoomHash(`#room=${encodeRoomId(roomId)}&seed=${email}`)).toEqual({
-      roomId,
-      seed: null,
+      error:
+        'Receipt data failed validation: Invalid seed: website must be a website, such as daenzoal29.com or https://daenzoal29.com/menu.',
     });
   });
 

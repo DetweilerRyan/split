@@ -102,26 +102,25 @@ export function parseIngestUrl(href: string): ParsedIngestUrl | { readonly error
   if (rawIngest === null) return null;
 
   const reading = readSeed(rawIngest);
-  switch (reading.kind) {
-    case 'unreadable':
-      return { error: 'The ingest link does not contain valid JSON.' };
-    case 'invalid':
-      return { error: `Receipt data failed validation: ${reading.error}` };
-    case 'seed': {
-      const roomId = createRoomId();
-      const encodedRoom = encodeRoomId(roomId);
-      return {
-        seed: reading.seed,
-        roomId,
-        encodedRoom,
-        redirectUrl: `${url.origin}${roomPath(roomId)}`,
-      };
-    }
-    default: {
-      const unhandled: never = reading;
-      return unhandled;
-    }
-  }
+  if (reading.kind !== 'seed') return { error: linkSeedError(reading, 'ingest link') };
+  const roomId = createRoomId();
+  const encodedRoom = encodeRoomId(roomId);
+  return {
+    seed: reading.seed,
+    roomId,
+    encodedRoom,
+    redirectUrl: `${url.origin}${roomPath(roomId)}`,
+  };
+}
+
+/** Why a link's seed was refused, for the page the link opens to show. */
+function linkSeedError(
+  reading: Exclude<SeedReading, { readonly kind: 'seed' }>,
+  link: 'ingest link' | 'room link',
+): string {
+  return reading.kind === 'unreadable'
+    ? `The ${link} does not contain valid JSON.`
+    : `Receipt data failed validation: ${reading.error}`;
 }
 
 /** The `sessionStorage` key for a seed waiting to be applied to a room. */
@@ -132,20 +131,23 @@ export function pendingSeedKey(roomId: RoomId): PendingSeedKey {
 }
 
 /**
- * The room an old room link's hash names, and the seed it carries, decoded: `null` for either
- * when the hash has none, or one that doesn't read.
+ * The room an old room link's hash names, `null` for none or one the app never generated, and the
+ * seed it carries, decoded, `null` for none. A seed that doesn't read gives an error instead, as
+ * the owner decided for #183, so the link doesn't open.
  */
-export function parseRoomHash(hash: string): {
-  readonly roomId: RoomId | null;
-  readonly seed: ReceiptSeed | null;
-} {
+export function parseRoomHash(
+  hash: string,
+):
+  | { readonly roomId: RoomId | null; readonly seed: ReceiptSeed | null }
+  | { readonly error: string } {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
+  const roomId = decodeRoomId(params.get('room'));
   const seedText = params.get('seed');
-  const reading = seedText !== null ? readSeed(seedText) : null;
-  return {
-    roomId: decodeRoomId(params.get('room')),
-    seed: reading?.kind === 'seed' ? reading.seed : null,
-  };
+  if (seedText === null) return { roomId, seed: null };
+  const reading = readSeed(seedText);
+  return reading.kind === 'seed'
+    ? { roomId, seed: reading.seed }
+    : { error: linkSeedError(reading, 'room link') };
 }
 
 /**
