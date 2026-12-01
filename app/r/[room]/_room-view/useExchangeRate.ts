@@ -236,7 +236,8 @@ export function useExchangeRate(
     if (snapshot.displayCurrency !== null) void showIn(snapshot.displayCurrency, code, rates.get);
   }
 
-  // A rate typed by hand is dated today, on the person's own calendar; no rate has no date.
+  // A rate typed by hand is dated today in the person's time zone, as the owner chose on #183; no
+  // rate has no date.
   function setRate(rate: Rate | null) {
     store.setExchangeRate(snapshot.displayCurrency, rate, typedRateDate(rate, now(), timeZone()));
   }

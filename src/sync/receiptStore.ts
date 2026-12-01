@@ -202,8 +202,7 @@ export class ReceiptStore {
 
   /**
    * Writes the currency the receipt is shown in, the rate to it, and the day of that rate, together.
-   * Each is encoded through its codec; none is stored as `''` or 0, as the room always has, so an
-   * older version of the app still reads it as none.
+   * Each is encoded through its codec, and none is written as sync.md says.
    */
   setExchangeRate(
     displayCurrency: CurrencyCode | null,

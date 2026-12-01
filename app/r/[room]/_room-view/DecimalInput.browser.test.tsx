@@ -74,6 +74,47 @@ describe('DecimalInput', () => {
     await expect.element(field).toHaveValue('7.25');
   });
 
+  it('keeps focus in the field when a new stored value arrives while you are in it', async () => {
+    const { screen, field } = await renderInput(4);
+    await userEvent.fill(field, '5');
+    await screen.rerender(<DecimalInput aria-label="Tip" value={7.25} onCommit={() => true} />);
+    await expect.element(field).toHaveValue('7.25');
+    await expect.element(field).toHaveFocus();
+    expect(document.activeElement).toBe(field.element());
+  });
+
+  it('commits nothing when you leave the field with its text unchanged', async () => {
+    const { field, onCommit } = await renderInput(4);
+    await userEvent.click(field);
+    await userEvent.tab();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('commits nothing when you leave a blank field blank', async () => {
+    const { field, onCommit } = await renderInput('');
+    await userEvent.click(field);
+    await userEvent.tab();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('commits nothing when you type the stored value back before leaving', async () => {
+    const { field, onCommit } = await renderInput(4);
+    await userEvent.fill(field, '5');
+    await userEvent.fill(field, '4');
+    await userEvent.tab();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('clears the error when you type the stored value back and leave', async () => {
+    const { screen, field } = await renderInput(4, (text) => text !== 'four');
+    await userEvent.fill(field, 'four');
+    await userEvent.tab();
+    await userEvent.fill(field, '4');
+    await userEvent.tab();
+    await expect.element(field).not.toHaveAttribute('aria-invalid');
+    await expect.element(screen.getByText(message)).not.toBeInTheDocument();
+  });
+
   it('clears the error when the stored value changes', async () => {
     const { screen, field } = await renderInput(4, () => false);
     await userEvent.fill(field, 'four');

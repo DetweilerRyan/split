@@ -155,6 +155,26 @@ describe('EditReceiptDrawer: the receipt', () => {
     await expect.element(screen.getByText('12,50', { exact: true })).toBeVisible();
   });
 
+  it.each([
+    ['Card tip (EUR)', { cardTipEur: '12,50' }],
+    ['Bank charge (display currency)', { bankUsd: 'twelve' }],
+  ])(
+    "sets nothing when you pass through the %s field, keeping an amount that isn't one",
+    async (name, details) => {
+      const { screen, onMeta } = await renderDrawer(details);
+      await userEvent.click(screen.getByRole('textbox', { name, exact: true }));
+      await userEvent.tab();
+      expect(onMeta).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sets nothing when you pass through a field without changing its amount', async () => {
+    const { screen, onMeta } = await renderDrawer();
+    await userEvent.click(screen.getByRole('textbox', { name: 'Card tip (EUR)' }));
+    await userEvent.tab();
+    expect(onMeta).not.toHaveBeenCalled();
+  });
+
   it('shows a bank charge there is', async () => {
     const { screen } = await renderDrawer({ bankUsd: 12.4 });
     await expect
@@ -229,6 +249,13 @@ describe('EditReceiptDrawer: converting shares', () => {
     await expect
       .element(rate)
       .toHaveAccessibleDescription('Type a number, such as 12.50 or 12,50.');
+    expect(onRate).not.toHaveBeenCalled();
+  });
+
+  it('sets no rate when you pass through the rate field without changing it', async () => {
+    const { screen, onRate } = await renderDrawer({ ...inDollars, rateDate: '6th of March' });
+    await userEvent.click(screen.getByRole('textbox', { name: /^Rate/ }));
+    await userEvent.tab();
     expect(onRate).not.toHaveBeenCalled();
   });
 
@@ -307,7 +334,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
   });
 
   it('ignores a press while refreshing', async () => {
-    const { screen, onRefreshRate } = await renderDrawer(inDollars, {
+    const { screen, onRefreshRate, onRate } = await renderDrawer(inDollars, {
       status: 'refreshing',
       checkedAt: null,
     });
@@ -316,6 +343,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
     await expect.element(screen.getByRole('button', { name: 'Refreshing…' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(onRefreshRate).not.toHaveBeenCalled();
+    expect(onRate).not.toHaveBeenCalled();
   });
 
   it('offers to refresh, with nothing to say, until a refresh is asked for', async () => {
@@ -422,6 +450,21 @@ describe('EditReceiptDrawer: adding an item', () => {
     await expect
       .element(price)
       .toHaveAccessibleDescription('Type a number, such as 12.50 or 12,50.');
+  });
+
+  it('stops saying the price is no number once you change it', async () => {
+    const { screen } = await renderDrawer();
+    const price = screen.getByRole('textbox', { name: 'New item price' });
+    await userEvent.fill(screen.getByRole('textbox', { name: 'New item name' }), 'Bread');
+    await userEvent.fill(price, 'two');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await expect.element(screen.getByText('Type a number, such as 12.50 or 12,50.')).toBeVisible();
+    await userEvent.type(price, '{Backspace}');
+    await expect
+      .element(screen.getByText('Type a number, such as 12.50 or 12,50.'))
+      .not.toBeInTheDocument();
+    await expect.element(price).not.toHaveAttribute('aria-invalid');
+    await expect.element(price).toHaveAccessibleDescription('');
   });
 
   it('adds nothing when the name is blank, and keeps what you typed', async () => {

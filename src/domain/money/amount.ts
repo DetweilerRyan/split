@@ -73,7 +73,7 @@ function typedNumber(text: string): ParsedField<number> {
 }
 
 /**
- * The amount a person typed into a field: `empty` when it's blank, which a field writes as 0, the
+ * The amount a person typed into a field: `empty` when it's blank, which a field usually writes as 0, the
  * amount when it's a number, and `invalid`, which writes nothing, when it isn't.
  */
 export function amountFromField(text: string): ParsedField<Amount> {

@@ -16,10 +16,9 @@ type DecimalInputProps = {
 };
 
 /**
- * A text field for an amount or a rate, with the decimal keyboard on a phone. A number field isn't
- * used, since browsers handle a decimal comma, as in `12,50`, inconsistently there. It writes when
- * the person leaves it, since a field that redrew from the stored number on each keystroke would
- * drop a half-typed `12,`.
+ * A text field for an amount or a rate, with the decimal keyboard on a phone, as components.md
+ * says. It writes when the person leaves it having changed its text, and shows a new stored value
+ * when one arrives.
  */
 export function DecimalInput({
   value,
@@ -29,26 +28,34 @@ export function DecimalInput({
 }: DecimalInputProps) {
   const errorId = useId();
   const [shown, setShown] = useState(value);
+  const [text, setText] = useState(String(value));
   const [unreadable, setUnreadable] = useState(false);
-  // A new stored value, from this person or a peer, replaces what's typed, and its error.
+  // A new stored value, from this person or a peer, replaces what's typed, and its error. The input
+  // stays mounted, so it keeps focus.
   if (!Object.is(shown, value)) {
     setShown(value);
+    setText(String(value));
     setUnreadable(false);
   }
   const described = [describedBy, unreadable ? errorId : undefined].filter(Boolean).join(' ');
   return (
     <>
       <input
-        key={String(value)}
         {...input}
         className="input"
         type="text"
         inputMode="decimal"
         autoComplete="off"
-        defaultValue={value}
+        value={text}
         aria-invalid={unreadable ? true : undefined}
         aria-describedby={described === '' ? undefined : described}
-        onBlur={(event) => setUnreadable(!onCommit(event.target.value))}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={() => {
+          // Passing through without changing the text writes nothing, so it can't replace a
+          // value a peer stored, or re-date a rate.
+          if (text === String(value)) setUnreadable(false);
+          else setUnreadable(!onCommit(text));
+        }}
       />
       {unreadable && (
         <span id={errorId} className="block text-xs font-semibold text-rose-700">
