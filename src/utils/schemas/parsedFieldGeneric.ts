@@ -42,7 +42,7 @@ function rawText(input: unknown): string {
  * It only reads: its transform runs one way, so `encode` on it throws. Write a value through the
  * bare codec, with `codec.encode(value)`.
  */
-export function createParsedFieldSchema<T extends z.ZodType>(codec: T) {
+export function parsedFieldGenericSchema<T extends z.ZodType>(codec: T) {
   return z
     .unknown()
     .optional()

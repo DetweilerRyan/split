@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
-import { createParsedFieldSchema } from './parsedFieldGeneric';
+import { parsedFieldGenericSchema } from './parsedFieldGeneric';
 
 /** A codec from text to the whole number it spells, for reading through the schema. */
 const wholeNumber = z.codec(z.string().regex(/^\d+$/), z.int().nonnegative(), {
@@ -8,9 +8,9 @@ const wholeNumber = z.codec(z.string().regex(/^\d+$/), z.int().nonnegative(), {
   encode: String,
 });
 
-const field = createParsedFieldSchema(wholeNumber);
+const field = parsedFieldGenericSchema(wholeNumber);
 
-describe('createParsedFieldSchema', () => {
+describe('parsedFieldGenericSchema', () => {
   it('reads text the codec decodes as its value', () => {
     expect(field.parse('42')).toStrictEqual({ kind: 'valid', value: 42 });
   });

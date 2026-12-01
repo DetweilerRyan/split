@@ -16,7 +16,7 @@ import {
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
 import { type HydrationOptions, hydrateFromSeed } from './seedCodec';
 import { storedParticipantId, storedParticipants } from './storedParticipants';
-import { createStoredTextSchema } from './storedText';
+import { storedTextSchema } from './storedText';
 import { numberOrZeroSchema } from '@/utils/schemas/numberOrZero';
 
 /** The key of a participant's claim on an item in the room's `claims` map. */
@@ -33,19 +33,19 @@ export function claimKey(itemId: ItemId, participantId: ParticipantId): ClaimKey
  */
 const storedMetaSchema = z
   .object({
-    title: createStoredTextSchema('European Receipt'),
-    address: createStoredTextSchema(''),
-    phone: createStoredTextSchema(''),
-    website: createStoredTextSchema(''),
-    purchasedAt: createStoredTextSchema(''),
-    mealType: createStoredTextSchema(''),
+    title: storedTextSchema('European Receipt'),
+    address: storedTextSchema(''),
+    phone: storedTextSchema(''),
+    website: storedTextSchema(''),
+    purchasedAt: storedTextSchema(''),
+    mealType: storedTextSchema(''),
     cardTipEur: numberOrZeroSchema,
     cashTipEur: numberOrZeroSchema,
     bankUsd: numberOrZeroSchema,
     currency: z.unknown().optional().transform(normalizeCurrency),
-    displayCurrency: createStoredTextSchema(''),
+    displayCurrency: storedTextSchema(''),
     rate: numberOrZeroSchema,
-    rateDate: createStoredTextSchema(''),
+    rateDate: storedTextSchema(''),
   })
   .readonly();
 
@@ -53,7 +53,7 @@ const storedMetaSchema = z
 const storedParticipantSchema = z
   .object({
     id: z.unknown().optional(),
-    name: createStoredTextSchema('Friend'),
+    name: storedTextSchema('Friend'),
     colorIdx: numberOrZeroSchema,
   })
   .readonly();
@@ -65,8 +65,8 @@ const storedParticipantSchema = z
 const storedItemSchema = z
   .object({
     id: z.unknown().optional(),
-    name: createStoredTextSchema('Item'),
-    en: createStoredTextSchema(''),
+    name: storedTextSchema('Item'),
+    en: storedTextSchema(''),
     eur: numberOrZeroSchema,
     order: z
       .unknown()
@@ -81,7 +81,7 @@ const storedItemSchema = z
  * leaves the item and its claims out of the snapshot, as the owner chose on #124.
  */
 function storedItemId(value: unknown, key: string): ItemId | null {
-  const stored = createStoredTextSchema(key).parse(value);
+  const stored = storedTextSchema(key).parse(value);
   const id = parseItemId(stored);
   if (id === null) {
     console.warn(
