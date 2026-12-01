@@ -4,10 +4,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   INGEST_PATH,
-  decodeSeed,
   parseIngestUrl,
   parseRoomHash,
   pendingSeedKey,
+  seedJson,
 } from '../sync/seedCodec';
 import { roomPath } from '../domain/room/roomPath';
 import { createRoomId, type RoomId } from '../domain/room/roomId';
@@ -16,7 +16,7 @@ import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
 function stashSeed(roomId: RoomId, seed: ReceiptSeed | null) {
   if (seed === null) return;
   try {
-    window.sessionStorage.setItem(pendingSeedKey(roomId), JSON.stringify(seed));
+    window.sessionStorage.setItem(pendingSeedKey(roomId), seedJson(seed));
   } catch {}
 }
 
@@ -49,7 +49,7 @@ export default function RoomEntry({ mode = 'root' }: { readonly mode?: 'root' | 
     }
     const legacy = parseRoomHash(window.location.hash);
     const roomId = legacy.roomId ?? createRoomId();
-    stashSeed(roomId, decodeSeed(legacy.seed));
+    stashSeed(roomId, legacy.seed);
     router.replace(roomPath(roomId));
   }, [router, mode]);
 

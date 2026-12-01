@@ -34,6 +34,7 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Hold a date or a time as a `Temporal` value, never a `Date`.** Read the clock with `Temporal.Now`, or take "now" as a parameter, as `src/domain/` must. Measure elapsed time with `performance.now()`.
 - **In a component, follow [Components](components.md#code-design-principles)' rule on parsed values.**
 - **When a free-text field doesn't decode, read it as `{ kind: 'invalid', raw }`.** Keep the text as written, so the person can see and correct it.
+- **Refuse a receipt seed holding a value that doesn't decode,** with an error naming the field and the form it takes. A blank optional value means not printed.
 - **Read a blank free-text field as `{ kind: 'empty' }`.** `parsedFieldGenericSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field in all three ways.
 - **In totals, count an amount that doesn't decode as 0,** with `amountOrZero` in [`src/domain/money/amount.ts`](../../src/domain/money/amount.ts).
 - **Show a value that doesn't decode as [components](components.md#code-design-principles) says.**

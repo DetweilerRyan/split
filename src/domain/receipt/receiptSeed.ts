@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { isValidCurrency } from '../money/currency';
+import { blankOrGenericSchema } from '@/utils/schemas/blankOrGeneric';
+import { amountSchema, rateSchema } from '../money/amount';
+import { currencyCodeSchema } from '../money/currency';
+import { rateDateSchema } from '../money/rateDate';
+import { purchasedAtSchema } from './purchasedAt';
+import { phoneSchema, websiteSchema } from './restaurantLinks';
 import { MAX_ITEM_ID, itemIdSchema } from './roomSnapshot';
 
 export const MAX_ITEMS = 200;
@@ -12,7 +17,30 @@ function text(max = MAX_TEXT) {
     .string({ error: 'must be a string' })
     .max(max, { error: `must be at most ${max} characters` });
 }
-const amount = z.number({ error: 'must be a finite number' });
+
+/**
+ * Optional text with rules, up to `max` characters: blank text decodes to `''`, which means not
+ * printed, and other text through `codec`, refusing the seed with `codec`'s message when it fails.
+ */
+function optionalText<T extends z.ZodCodec<z.ZodString, z.ZodType>>(max: number, codec: T) {
+  return text(max).pipe(blankOrGenericSchema(codec)).optional();
+}
+
+/**
+ * An amount of money, which an agent sends as a number, decoded to an `Amount`. The amount's
+ * codec also reads text, which a seed doesn't take, so this codec's input is a number only.
+ */
+const amount = z.codec(z.number({ error: 'must be a finite number' }), amountSchema.out, {
+  decode: (number) => amountSchema.decode(number),
+  encode: (decoded) => decoded,
+});
+
+/** An exchange rate, which an agent sends as a number above 0, decoded to a `Rate`. */
+const rate = z.codec(
+  z.number({ error: 'must be a positive number' }).positive({ error: 'must be a positive number' }),
+  rateSchema.out,
+  { decode: (number) => rateSchema.decode(number), encode: (decoded) => decoded },
+);
 /** An item's id, read on its own to find duplicates even when the rest of the item is invalid. */
 const withId = z.object({ id: z.string() });
 const UNIQUE_IDS = 'give each item its own id, such as item-0, item-1, … in printed order';
@@ -33,9 +61,6 @@ function duplicateIdMessage(
     ? `is empty, so it is read as "${id}", which ${earlier} already uses; ${UNIQUE_IDS}`
     : `"${id}" is duplicated: ${earlier} already uses it; ${UNIQUE_IDS}`;
 }
-const currencyCode = z
-  .string({ error: 'must be an ISO 4217 currency code' })
-  .refine(isValidCurrency, { error: 'must be an ISO 4217 currency code' });
 
 /**
  * `schema`, readonly: its type is readonly and the value it parses is frozen. JSON Schema would
@@ -45,9 +70,94 @@ function immutable<T extends z.ZodType>(schema: T) {
   return schema.readonly().meta({ readOnly: undefined });
 }
 
+/** The items as an agent writes them, each id as written: an empty one is filled in on decoding. */
+const writtenItems = immutable(
+  z
+    .array(
+      immutable(
+        z.object(
+          {
+            // An empty id is read as `item-<index>`, as `seedItems` decodes it.
+            id: text(MAX_ITEM_ID)
+              .pipe(z.union([itemIdSchema, z.literal('')]))
+              .describe('Sequential unique ID in printed order: item-0, item-1, ...'),
+            name: text().describe(
+              'Item text as printed on the receipt. Multi-quantity items are suffixed "(1/2)", "(2/2)".',
+            ),
+            en: text().describe(
+              'English translation or concise explanation; repeat the name for English receipts.',
+            ),
+            eur: amount.describe(
+              'Price of a SINGLE unit in the receipt currency (field name is historical). Use numbers, not formatted strings.',
+            ),
+          },
+          { error: 'must be an object' },
+        ),
+      ),
+      { error: 'must be an array' },
+    )
+    .max(MAX_ITEMS, { error: `must have at most ${MAX_ITEMS} entries` })
+    .describe(
+      'Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. Never add VAT, tax, discount or subtotal lines as items. The sum of eur must equal the printed total.',
+    )
+    // `when` keeps this running alongside per-item type errors, as the old validator did.
+    .check(
+      z.superRefine(
+        (items, ctx) => {
+          if (!Array.isArray(items)) return;
+          // Each id as `seedItems` decodes it, with the index of the item that first has it.
+          const seen = new Map<string, { readonly index: number; readonly empty: boolean }>();
+          items.forEach((item, index) => {
+            const written = withId.safeParse(item).data?.id;
+            if (written === undefined) return;
+            const empty = written === '';
+            const id = empty ? `item-${index}` : written;
+            const first = seen.get(id);
+            if (first === undefined) {
+              seen.set(id, { index, empty });
+              return;
+            }
+            ctx.addIssue({
+              code: 'custom',
+              path: [index, 'id'],
+              message: duplicateIdMessage(id, empty, first),
+            });
+          });
+        },
+        { when: () => true },
+      ),
+    ),
+);
+
+/** An item of a decoded seed, whose id is never empty. */
+const seedItem = immutable(
+  z.object({ id: itemIdSchema, name: z.string(), en: z.string(), eur: amountSchema.out }),
+);
+
 /**
- * Single source of truth for the receipt seed: validates ingest links and
- * is the input schema (with descriptions) of the MCP `create_receipt_room` tool.
+ * The receipt's items, decoded from `writtenItems`, with an empty id read as `item-<index>`, as
+ * before ids had a type. They encode as they are, each id filled in. zod types what encoding gets
+ * as `seedItem`'s input, a plain id and price, so it reads each again for its type.
+ */
+const seedItems = z.codec(writtenItems, immutable(z.array(seedItem)), {
+  decode: (items) =>
+    items.map((item, index) =>
+      item.id !== ''
+        ? { ...item, id: item.id }
+        : { ...item, id: itemIdSchema.parse(`item-${index}`) },
+    ),
+  encode: (items) =>
+    items.map((item) => ({
+      ...item,
+      id: itemIdSchema.parse(item.id),
+      eur: amountSchema.decode(item.eur),
+    })),
+});
+
+/**
+ * Single source of truth for the receipt seed, and the input schema (with descriptions) of the MCP
+ * `create_receipt_room` tool. It decodes each value with rules through the codec the room reads it
+ * with, and refuses a seed holding one that doesn't decode. It encodes a seed for a link or storage.
  */
 export const receiptSeedSchema = immutable(
   z.object({
@@ -57,17 +167,15 @@ export const receiptSeedSchema = immutable(
     address: text()
       .optional()
       .describe('Restaurant street address as printed on the receipt. Omit when not printed.'),
-    phone: text(64)
-      .optional()
-      .describe('Restaurant phone number as printed. Omit when not printed.'),
-    website: text()
-      .optional()
-      .describe('Restaurant website or email as printed. Omit when not printed.'),
-    purchasedAt: text(32)
-      .optional()
-      .describe(
-        'When the meal was paid, local time printed on the receipt: YYYY-MM-DDTHH:mm (or YYYY-MM-DD if no time). Omit when not printed.',
-      ),
+    phone: optionalText(64, phoneSchema).describe(
+      'Restaurant phone number as printed. Omit when not printed.',
+    ),
+    website: optionalText(MAX_TEXT, websiteSchema).describe(
+      'Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when not printed, or when only an email is printed.',
+    ),
+    purchasedAt: optionalText(32, purchasedAtSchema).describe(
+      'When the meal was paid, local time printed on the receipt: YYYY-MM-DDTHH:mm (or YYYY-MM-DD if no time). Omit when not printed.',
+    ),
     mealType: text(64)
       .optional()
       .describe(
@@ -78,87 +186,29 @@ export const receiptSeedSchema = immutable(
     bankUsd: amount.describe(
       'Bank/card charge in the display currency (USD when displayCurrency is omitted). Overrides rate when set. Use 0 when unknown.',
     ),
-    currency: currencyCode
+    currency: currencyCodeSchema
       .optional()
       .describe(
         'ISO 4217 code printed on the receipt (EUR, JPY, KWD, ...). Omitted means USD. Ask the user if it cannot be determined.',
       ),
-    displayCurrency: currencyCode
+    displayCurrency: currencyCodeSchema
       .optional()
       .describe(
         'ISO 4217 code that participant shares are converted to. Only set when the user supplies it.',
       ),
-    rate: z
-      .number({ error: 'must be a positive number' })
-      .positive({ error: 'must be a positive number' })
+    rate: rate
       .optional()
       .describe(
         '1 receipt-currency unit in the display currency. Never invent a rate; omit unless the user supplies one.',
       ),
-    rateDate: text(32).optional().describe('Date of the rate, YYYY-MM-DD.'),
+    rateDate: optionalText(32, rateDateSchema).describe('Date of the rate, YYYY-MM-DD.'),
     roster: immutable(
       z
         .array(text(), { error: 'must be an array of strings' })
         .max(MAX_ROSTER, { error: `must have at most ${MAX_ROSTER} entries` })
         .describe('Participant names. Use [] when unknown.'),
     ),
-    items: immutable(
-      z
-        .array(
-          immutable(
-            z.object(
-              {
-                // An empty id is read as `item-<index>` by hydrateFromSeed, as before ids had a type.
-                id: text(MAX_ITEM_ID)
-                  .pipe(z.union([itemIdSchema, z.literal('')]))
-                  .describe('Sequential unique ID in printed order: item-0, item-1, ...'),
-                name: text().describe(
-                  'Item text as printed on the receipt. Multi-quantity items are suffixed "(1/2)", "(2/2)".',
-                ),
-                en: text().describe(
-                  'English translation or concise explanation; repeat the name for English receipts.',
-                ),
-                eur: amount.describe(
-                  'Price of a SINGLE unit in the receipt currency (field name is historical). Use numbers, not formatted strings.',
-                ),
-              },
-              { error: 'must be an object' },
-            ),
-          ),
-          { error: 'must be an array' },
-        )
-        .max(MAX_ITEMS, { error: `must have at most ${MAX_ITEMS} entries` })
-        .describe(
-          'Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. Never add VAT, tax, discount or subtotal lines as items. The sum of eur must equal the printed total.',
-        )
-        // `when` keeps this running alongside per-item type errors, as the old validator did.
-        .check(
-          z.superRefine(
-            (items, ctx) => {
-              if (!Array.isArray(items)) return;
-              // Each id as hydrateFromSeed stores it, with the index of the item that first has it.
-              const seen = new Map<string, { readonly index: number; readonly empty: boolean }>();
-              items.forEach((item, index) => {
-                const written = withId.safeParse(item).data?.id;
-                if (written === undefined) return;
-                const empty = written === '';
-                const id = empty ? `item-${index}` : written;
-                const first = seen.get(id);
-                if (first === undefined) {
-                  seen.set(id, { index, empty });
-                  return;
-                }
-                ctx.addIssue({
-                  code: 'custom',
-                  path: [index, 'id'],
-                  message: duplicateIdMessage(id, empty, first),
-                });
-              });
-            },
-            { when: () => true },
-          ),
-        ),
-    ),
+    items: seedItems,
   }),
 );
 
@@ -178,15 +228,4 @@ export function formatSeedIssues(issues: readonly z.core.$ZodIssue[]): readonly 
     return `${path} ${issue.message}`;
   });
   return [...new Set(messages)];
-}
-
-export function validateSeed(seed: unknown): ReceiptSeed {
-  if (seed === null || typeof seed !== 'object' || Array.isArray(seed)) {
-    throw new Error('Seed must be a JSON object.');
-  }
-  const result = receiptSeedSchema.safeParse(seed);
-  if (!result.success) {
-    throw new Error(`Invalid seed: ${formatSeedIssues(result.error.issues).join('; ')}.`);
-  }
-  return result.data;
 }

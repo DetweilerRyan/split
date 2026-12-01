@@ -1,6 +1,6 @@
 import { use } from 'react';
-import { pendingSeedKey } from '@/sync/seedCodec';
-import { type ReceiptSeed, validateSeed } from '@/domain/receipt/receiptSeed';
+import { pendingSeedKey, readSeed } from '@/sync/seedCodec';
+import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import type { RoomId } from '@/domain/room/roomId';
 import { getRoomProvider, type RoomProvider } from '@/sync/yjsProvider';
 
@@ -10,8 +10,9 @@ const loads = new Map<RoomId, Promise<RoomProvider>>();
 
 function readPendingSeed(roomId: RoomId): ReceiptSeed | null {
   try {
-    const raw = window.sessionStorage.getItem(pendingSeedKey(roomId));
-    return raw !== null ? validateSeed(JSON.parse(raw)) : null;
+    const stored = window.sessionStorage.getItem(pendingSeedKey(roomId));
+    const reading = stored !== null ? readSeed(stored) : null;
+    return reading?.kind === 'seed' ? reading.seed : null;
   } catch {
     return null;
   }

@@ -130,11 +130,6 @@ export type CurrencyCode = z.infer<typeof currencyCodeSchema>;
 /** The currency a receipt is in when it names none, or one that doesn't decode. */
 export const defaultCurrencyCode: CurrencyCode = currencyCodeSchema.decode(DEFAULT_CURRENCY);
 
-/** Returns an upper-case ISO 4217 code, falling back to USD for missing/invalid values. */
-export function normalizeCurrency(code: unknown): string {
-  return isValidCurrency(code) ? code.toUpperCase() : DEFAULT_CURRENCY;
-}
-
 /** Number of minor-unit decimals for a currency (JPY 0, USD 2, KWD 3). */
 export function currencyExponent(code: CurrencyCode): number {
   return (

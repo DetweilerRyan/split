@@ -4,7 +4,6 @@ import {
   currencyCodeSchema,
   isValidCurrency,
   localeCurrency,
-  normalizeCurrency,
   toMinor,
   fromMinor,
 } from './currency';
@@ -48,38 +47,21 @@ const notACode = fc.oneof(
   fc.constant({ code: 'EUR' }),
 );
 
-const anyCurrency = fc.oneof(
-  knownCurrency.chain(({ code }) => anyCase(code)),
-  threeLetters,
-  notACode,
-);
-
 const minorAmount = fc.integer({ min: -1_000_000_000_000, max: 1_000_000_000_000 });
 
-describe('normalizeCurrency', () => {
-  it('reads a three-letter code in any case as its upper case', () => {
+describe('isValidCurrency', () => {
+  it('accepts three letters in any case', () => {
     fc.assert(
       fc.property(threeLetters, (code) => {
         expect(isValidCurrency(code)).toBe(true);
-        expect(normalizeCurrency(code)).toBe(code.toUpperCase());
       }),
     );
   });
 
-  it('falls back to USD for anything that is not three letters', () => {
+  it('refuses anything that is not three letters', () => {
     fc.assert(
       fc.property(notACode, (value) => {
         expect(isValidCurrency(value)).toBe(false);
-        expect(normalizeCurrency(value)).toBe('USD');
-      }),
-    );
-  });
-
-  it('gives a code that normalizes to itself', () => {
-    fc.assert(
-      fc.property(anyCurrency, (value) => {
-        const code = normalizeCurrency(value);
-        expect(normalizeCurrency(code)).toBe(code);
       }),
     );
   });
