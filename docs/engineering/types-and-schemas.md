@@ -34,12 +34,13 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Hold a date or a time as a `Temporal` value, never a `Date`.** Read the clock with `Temporal.Now`, or take "now" as a parameter, as `src/domain/` must. Measure elapsed time with `performance.now()`.
 - **In a component, follow [Components](components.md#code-design-principles)' rule on parsed values.**
 - **When a free-text field doesn't decode, read it as `{ kind: 'invalid', raw }`.** Keep the text as written, so the person can see and correct it.
-- **Refuse a receipt seed holding a value that doesn't decode,** with an error naming the field and the form it takes. A blank optional value means not printed.
 - **Read a blank free-text field as `{ kind: 'empty' }`.** `parsedFieldGenericSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field in all three ways.
 - **In totals, count an amount that doesn't decode as 0,** with `amountOrZero` in [`src/domain/money/amount.ts`](../../src/domain/money/amount.ts).
 - **Show a value that doesn't decode as [components](components.md#code-design-principles) says.**
 - **Read a rate that's missing or doesn't decode as `null`,** with `.nullable().catch(null)` on its codec.
 - **When an enum-like field doesn't decode, read it as its fallback,** with `.catch(fallback)` on its codec. An enum-like field is chosen from a list, such as a currency, so it has no text worth keeping.
+- **Refuse a receipt seed holding a value that doesn't decode,** its currency included, with an error naming the field and the form it takes. The fallback rules above don't apply to a seed.
+- **Read a seed's blank optional text as not printed.**
 
 ### Ids and the strings built from them
 

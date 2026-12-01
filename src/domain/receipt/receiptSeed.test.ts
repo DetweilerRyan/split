@@ -283,12 +283,12 @@ describe('receiptSeedSchema', () => {
             "type": "string",
           },
           "phone": {
-            "description": "Restaurant phone number as printed. Omit when not printed.",
+            "description": "Restaurant phone number as printed, with at least one digit. Omit when not printed.",
             "maxLength": 64,
             "type": "string",
           },
           "purchasedAt": {
-            "description": "When the meal was paid, local time printed on the receipt: YYYY-MM-DDTHH:mm (or YYYY-MM-DD if no time). Omit when not printed.",
+            "description": "When the meal was paid, the local time printed on the receipt, converted from the printed form to YYYY-MM-DDTHH:MM (or YYYY-MM-DD if no time). Omit when not printed.",
             "maxLength": 32,
             "type": "string",
           },
@@ -317,7 +317,7 @@ describe('receiptSeedSchema', () => {
             "type": "string",
           },
           "website": {
-            "description": "Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when not printed, or when only an email is printed.",
+            "description": "Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when no website is printed, such as when only an email or a social handle is.",
             "maxLength": 200,
             "type": "string",
           },
