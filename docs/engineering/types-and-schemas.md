@@ -30,8 +30,10 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Give each value with rules a domain codec,** in `src/domain/<subject>/` beside the rules about it. [Codecs](#codecs) says how to write one.
 - **Parse the value with its codec where it enters,** such as from storage, a peer, a link, a seed or a form's handler.
 - **Pass the codec's type on from there.** Code past that point takes that type, not `string` or `number`.
+- **Hold a date or a time as a `Temporal` value, never a `Date`.** Read the clock with `Temporal.Now`, or take "now" as a parameter, as `src/domain/` must. Measure elapsed time with `performance.now()`.
 - **In a component, follow [Components](components.md#code-design-principles)' rule on parsed values.**
-- **When a free-text field doesn't decode, read it as `{ kind: 'invalid', raw }`.** Keep the text as written, so the person can see and correct it. `parsedFieldSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field this way.
+- **When a free-text field doesn't decode, read it as `{ kind: 'invalid', raw }`.** Keep the text as written, so the person can see and correct it.
+- **Read a blank free-text field as `{ kind: 'empty' }`.** `parsedFieldSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field in all three ways.
 - **When an enum-like field doesn't decode, read it as its fallback,** with `.catch(fallback)` on its codec. An enum-like field is chosen from a list, such as a currency, so it has no text worth keeping.
 
 ### Ids and the strings built from them
@@ -53,7 +55,7 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 A codec is a zod schema that converts both ways between a value's stored form and its domain type.
 
 - **Write a value's codec with `z.codec(input, output, { decode, encode })`,** or use a `zt.*` codec from zod-temporal for a `Temporal` value.
-- **Decode turns the stored or typed form into the domain type.** The stored form is a string or a number; the domain type is branded, structured, or a `Temporal` type. Call `schema.decode(value)` on a typed value, or `schema.safeParse(value)` on an `unknown` one.
+- **Decode turns the stored or typed form into the domain type.** The stored form is a string or a number; the domain type is branded, structured, or a `Temporal` type. Call `schema.safeDecode(value)` on a typed value that may hold bad content, such as stored text. Call `schema.decode(value)` only when it can't, and `schema.safeParse(value)` on an `unknown` one.
 - **Encode turns the domain type back into its stored form,** with `schema.encode(value)`. Write a value through its codec, never through `String(value)` or `toString()`.
 - **Let the output schema accept only values that decode back to themselves,** so `decode(encode(x))` equals `x`. Encode then refuses the rest, such as a purchase time with seconds, which its text form drops.
 - **Brand a codec's output when it's a plain string or number,** so only decoding makes one.

@@ -14,17 +14,25 @@
 
 - **Load app code only through a `RoomApp` loader that awaits the polyfill.** [The entry imports check](../../scripts/check-entry-imports/README.md) fails a route file or loader that doesn't.
 - **Import only `temporal-polyfill/global`,** never its ponyfill entry or `/implementation`. Two `Temporal` implementations in one page break `instanceof`.
-- **Store a `Temporal` value's encoded form at every edge,** as [types and schemas' codecs](../../docs/engineering/types-and-schemas.md#codecs) says. A polyfilled `Temporal` object silently clones to `{}`.
+- **Store a `Temporal` value's encoded form at every edge,** as [types and schemas' codecs](../../docs/engineering/types-and-schemas.md#codecs) says.
 
 ## How it's tested
 
 - **[`temporal.test.ts`](temporal.test.ts)** checks that it loads the polyfill only when `Temporal` is missing.
 - **The `polyfill` Vitest project** reruns the domain's tests with the built-in `Temporal` replaced by the polyfill. [`temporal.setup.ts`](temporal.setup.ts) makes the swap, and throws if it didn't happen.
-- **The end-to-end tests run every scenario that opens the app twice,** once in Chromium with `Temporal` deleted, as [end-to-end testing](../../docs/engineering/testing/end-to-end-testing.md) says.
+- **The end-to-end tests run every scenario that opens the app twice in Chromium,** the second time with `Temporal` deleted, as [end-to-end testing](../../docs/engineering/testing/end-to-end-testing.md) says. That run fails if the app didn't end up on the polyfill's `Temporal`.
 
 ## Removing it
 
-Delete this module, its calls and `temporal-polyfill` once every browser the app supports ships `Temporal`. Keep the `RoomApp` loaders, which then only import their chunks.
+Remove the polyfill once every browser the app supports ships `Temporal`. Delete each of these:
+
+- this module, its sidecar, `temporal.test.ts` and `temporal.setup.ts`;
+- its calls in `app/RoomApp.tsx` and `instrumentation-client.ts`;
+- the `polyfill` project in `vitest.config.ts`, and its row in [testing conventions](../../docs/engineering/testing/testing-conventions.md);
+- the `without-temporal` project in `playwright.config.ts`, the `@no-browser` tags, and their rules in [end-to-end testing](../../docs/engineering/testing/end-to-end-testing.md);
+- `temporal-polyfill` in `package.json`, and its entry in the check's `ALLOWED`.
+
+Keep the `RoomApp` loaders, which then only import their chunks. Keep [the entry imports check](../../scripts/check-entry-imports/README.md) while `dialogClosedBy` needs a polyfill.
 
 ## Changing this document
 
