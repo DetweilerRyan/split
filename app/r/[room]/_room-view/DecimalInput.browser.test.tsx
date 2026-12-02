@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { type CurrencyCode, currencyCodeSchema } from '@/domain/money/currency';
 import { DecimalInput, exampleDecimal, unreadableNumberMessage } from './DecimalInput';
 
 const message = 'Type a number, such as 12.50.';
@@ -8,7 +9,9 @@ const message = 'Type a number, such as 12.50.';
 /** Renders the field showing `value`, with a commit that accepts the text when `accepts` does. */
 async function renderInput(value: number | '', accepts: (text: string) => boolean = () => true) {
   const onCommit = vi.fn<(text: string) => boolean>(accepts);
-  const screen = await render(<DecimalInput aria-label="Tip" value={value} onCommit={onCommit} />);
+  const screen = await render(
+    <DecimalInput currency={null} aria-label="Tip" value={value} onCommit={onCommit} />,
+  );
   const field = screen.getByRole('textbox', { name: 'Tip' });
   return { screen, field, onCommit };
 }
@@ -64,7 +67,13 @@ describe('DecimalInput', () => {
     const screen = await render(
       <>
         <span id="note">12,50 Can&apos;t read this amount</span>
-        <DecimalInput aria-label="Tip" aria-describedby="note" value="" onCommit={() => false} />
+        <DecimalInput
+          currency={null}
+          aria-label="Tip"
+          aria-describedby="note"
+          value=""
+          onCommit={() => false}
+        />
       </>,
     );
     const field = screen.getByRole('textbox', { name: 'Tip' });
@@ -79,14 +88,18 @@ describe('DecimalInput', () => {
   it('shows a new stored value when it changes, replacing what you typed', async () => {
     const { screen, field } = await renderInput(4);
     await userEvent.fill(field, '5');
-    await screen.rerender(<DecimalInput aria-label="Tip" value={7.25} onCommit={() => true} />);
+    await screen.rerender(
+      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => true} />,
+    );
     await expect.element(field).toHaveValue('7.25');
   });
 
   it('keeps focus in the field when a new stored value arrives while you are in it', async () => {
     const { screen, field } = await renderInput(4);
     await userEvent.fill(field, '5');
-    await screen.rerender(<DecimalInput aria-label="Tip" value={7.25} onCommit={() => true} />);
+    await screen.rerender(
+      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => true} />,
+    );
     await expect.element(field).toHaveValue('7.25');
     await expect.element(field).toHaveFocus();
     expect(document.activeElement).toBe(field.element());
@@ -129,7 +142,9 @@ describe('DecimalInput', () => {
     await userEvent.fill(field, 'four');
     await userEvent.tab();
     await expect.element(field).toHaveAttribute('aria-invalid', 'true');
-    await screen.rerender(<DecimalInput aria-label="Tip" value={7.25} onCommit={() => false} />);
+    await screen.rerender(
+      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => false} />,
+    );
     await expect.element(field).toHaveValue('7.25');
     await expect.element(field).not.toHaveAttribute('aria-invalid');
     await expect.element(screen.getByText(message)).not.toBeInTheDocument();
@@ -165,6 +180,59 @@ describe('DecimalInput', () => {
   });
 });
 
+describe('DecimalInput with a currency', () => {
+  const eur = currencyCodeSchema.decode('EUR');
+  const jpy = currencyCodeSchema.decode('JPY');
+  const kwd = currencyCodeSchema.decode('KWD');
+
+  /** Renders a price field in `currency`, showing `value`. */
+  async function renderPrice(value: number | '', currency: CurrencyCode) {
+    const onCommit = vi.fn<(text: string) => boolean>(() => true);
+    const screen = await render(
+      <DecimalInput aria-label="Price" value={value} currency={currency} onCommit={onCommit} />,
+    );
+    const field = screen.getByRole('textbox', { name: 'Price' });
+    return { screen, field, onCommit };
+  }
+
+  it.each([
+    ['a euro amount with its two decimals', 12.5, eur, '12.50'],
+    ['a whole euro amount with its two decimals', 12, eur, '12.00'],
+    ['a yen amount with none', 1250, jpy, '1250'],
+    ['a dinar amount with its three decimals', 1.5, kwd, '1.500'],
+    ['an amount with more decimals than its currency, unrounded', 12.345, eur, '12.345'],
+    ['a large amount without grouping', 1234567.5, eur, '1234567.50'],
+    ['a negative amount', -3.5, eur, '-3.50'],
+  ])('shows %s', async (_case, value, currency, text) => {
+    const { field } = await renderPrice(value, currency);
+    await expect.element(field).toHaveValue(text);
+  });
+
+  it('commits nothing when you leave the field with its text unchanged', async () => {
+    const { field, onCommit } = await renderPrice(12.5, eur);
+    await userEvent.click(field);
+    await userEvent.tab();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("shows a new stored value with its currency's decimals", async () => {
+    const { screen, field } = await renderPrice(4, eur);
+    await screen.rerender(
+      <DecimalInput aria-label="Price" value={7.5} currency={eur} onCommit={() => true} />,
+    );
+    await expect.element(field).toHaveValue('7.50');
+  });
+
+  it('shows the amount afresh when its currency changes', async () => {
+    const { screen, field } = await renderPrice(1250, eur);
+    await expect.element(field).toHaveValue('1250.00');
+    await screen.rerender(
+      <DecimalInput aria-label="Price" value={1250} currency={jpy} onCommit={() => true} />,
+    );
+    await expect.element(field).toHaveValue('1250');
+  });
+});
+
 describe('exampleDecimal', () => {
   it.each([
     ['en-US', '12.50'],
@@ -195,7 +263,14 @@ describe('unreadableNumberMessage', () => {
 
   it("passes an input's own props through, such as its name and maximum length", async () => {
     const screen = await render(
-      <DecimalInput aria-label="Tip" name="tip" maxLength={8} value={4} onCommit={() => true} />,
+      <DecimalInput
+        currency={null}
+        aria-label="Tip"
+        name="tip"
+        maxLength={8}
+        value={4}
+        onCommit={() => true}
+      />,
     );
     const field = screen.getByRole('textbox', { name: 'Tip' });
     await expect.element(field).toHaveAttribute('name', 'tip');
@@ -204,7 +279,13 @@ describe('unreadableNumberMessage', () => {
 
   it('merges the class it is given after its own', async () => {
     const screen = await render(
-      <DecimalInput aria-label="Tip" className="w-24" value={4} onCommit={() => true} />,
+      <DecimalInput
+        currency={null}
+        aria-label="Tip"
+        className="w-24"
+        value={4}
+        onCommit={() => true}
+      />,
     );
     await expect.element(screen.getByRole('textbox', { name: 'Tip' })).toHaveClass('input', 'w-24');
   });

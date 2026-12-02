@@ -200,7 +200,7 @@ describe('ItemRow', () => {
         .toHaveValue('Coffee');
       await expect
         .element(screen.getByRole('textbox', { name: 'Price in EUR' }))
-        .toHaveValue('2.5');
+        .toHaveValue('2.50');
       await expect
         .element(screen.getByRole('button', { name: 'Tortilla', exact: true }))
         .not.toBeInTheDocument();

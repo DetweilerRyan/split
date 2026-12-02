@@ -89,6 +89,7 @@ function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
           aria-label={`Price in ${currency}`}
           aria-describedby={item.eur.kind === 'invalid' ? priceNoteId : undefined}
           value={item.eur.kind === 'valid' ? item.eur.value : ''}
+          currency={currency}
           onCommit={(text) => {
             const typed = amountFromField(text);
             if (typed.kind === 'invalid') return false;

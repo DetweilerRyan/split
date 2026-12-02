@@ -99,8 +99,8 @@ describe('EditReceiptDrawer: the receipt', () => {
     const { screen, onMeta } = await renderDrawer();
     const card = screen.getByRole('textbox', { name: 'Card tip (EUR)' });
     const cash = screen.getByRole('textbox', { name: 'Cash tip (EUR)' });
-    await expect.element(card).toHaveValue('4');
-    await expect.element(cash).toHaveValue('2.5');
+    await expect.element(card).toHaveValue('4.00');
+    await expect.element(cash).toHaveValue('2.50');
     await userEvent.fill(card, '5.5');
     expect(onMeta).not.toHaveBeenCalled();
     await userEvent.tab();
@@ -173,11 +173,25 @@ describe('EditReceiptDrawer: the receipt', () => {
     expect(onMeta).not.toHaveBeenCalled();
   });
 
-  it('shows a bank charge there is', async () => {
+  it('shows a bank charge there is, with the decimals of USD when the room names no display currency', async () => {
     const { screen } = await renderDrawer({ bankUsd: 12.4 });
     await expect
       .element(screen.getByRole('textbox', { name: 'Bank charge (display currency)' }))
-      .toHaveValue('12.4');
+      .toHaveValue('12.40');
+  });
+
+  it("shows a bank charge with its display currency's decimals", async () => {
+    const { screen } = await renderDrawer({ bankUsd: 1250, displayCurrency: 'JPY' });
+    await expect
+      .element(screen.getByRole('textbox', { name: 'Bank charge (display currency)' }))
+      .toHaveValue('1250');
+  });
+
+  it("shows the tips with the receipt currency's decimals", async () => {
+    const { screen } = await renderDrawer({ currency: 'JPY', cardTipEur: 500 });
+    await expect
+      .element(screen.getByRole('textbox', { name: 'Card tip (JPY)' }))
+      .toHaveValue('500');
   });
 });
 

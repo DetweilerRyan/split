@@ -103,6 +103,13 @@ describe('ReceiptSummary', () => {
     await expect.element(screen.getByText("Can't read this date")).not.toBeInTheDocument();
   });
 
+  it("writes the rate in the viewer's number format, with grouping", async () => {
+    const { expectRow } = await renderSummary(
+      receiptWith({ displayCurrency: 'KRW', rate: 1450.5, rateDate: '2026-11-20' }),
+    );
+    await expectRow('Exchange rate (2026-11-20)', '1,450.5000 KRW / EUR');
+  });
+
   it("gives a fetched rate's date as written, and says it can't be read, when it isn't a date", async () => {
     const { screen } = await renderSummary(
       receiptWith({ displayCurrency: 'USD', rate: 1.08, rateDate: '20th of November' }),

@@ -1,4 +1,4 @@
-import { amountOrZero } from '@/domain/money/amount';
+import { amountOrZero, formatRate } from '@/domain/money/amount';
 import { formatMoney } from '@/domain/money/currency';
 import { computeReceiptMath } from '@/domain/receipt/math';
 import { rateDateText } from '@/domain/money/rateDate';
@@ -64,7 +64,7 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
                 )}
               </dt>
               <dd className="font-mono">
-                {math.effectiveRate.toFixed(4)} {math.displayCurrency} / {math.currency}
+                {formatRate(math.effectiveRate)} {math.displayCurrency} / {math.currency}
               </dd>
             </div>
           </>

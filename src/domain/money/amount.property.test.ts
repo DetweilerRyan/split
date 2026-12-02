@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { amountSchema, rateSchema } from './amount';
+import { amountFromField, amountSchema, fieldText, rateFromField, rateSchema } from './amount';
 
 /** Any finite number above 0, from the smallest to the largest a double holds. */
 const positive = fc.double({ min: Number.MIN_VALUE, noNaN: true, noDefaultInfinity: true });
@@ -86,6 +86,61 @@ describe('rateSchema', () => {
       fc.property(fc.oneof(zero, negative).chain(written), notANumber, (notPositive, noNumber) => {
         expect(rateSchema.safeDecode(notPositive).success).toBe(false);
         expect(rateSchema.safeDecode(noNumber).success).toBe(false);
+      }),
+    );
+  });
+});
+
+/**
+ * Locales whose numbers are written differently: a decimal point or comma, a minus sign of their
+ * own, a mark that sets the text's direction, or digits other than 0 to 9.
+ */
+const locale = fc.constantFrom(
+  'en-US',
+  'de-DE',
+  'de-CH',
+  'fr-FR',
+  'sv-SE',
+  'fi-FI',
+  'nb-NO',
+  'he-IL',
+  'fa-IR',
+  'ar-EG',
+  'hi-IN',
+  'bn-BD',
+  'ps-AF',
+  'ja-JP',
+);
+
+/** Any finite number. */
+const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
+
+describe('fieldText', () => {
+  it('writes any amount so that a field reads it back as the same amount', () => {
+    fc.assert(
+      fc.property(finite, fc.integer({ min: 0, max: 4 }), locale, (value, digits, inLocale) => {
+        const typed = amountFromField(fieldText(value, digits, inLocale));
+        expect(typed).toStrictEqual({ kind: 'valid', value: amountSchema.decode(value) });
+      }),
+    );
+  });
+
+  it('writes any rate so that a field reads it back as the same rate', () => {
+    fc.assert(
+      fc.property(positive, locale, (rate, inLocale) => {
+        const typed = rateFromField(fieldText(rate, 0, inLocale));
+        expect(typed).toStrictEqual({ kind: 'valid', value: rateSchema.decode(rate) });
+      }),
+    );
+  });
+
+  it('writes digits alone, with a hyphen for minus, and at least the decimals asked for', () => {
+    fc.assert(
+      fc.property(finite, fc.integer({ min: 0, max: 4 }), locale, (value, digits, inLocale) => {
+        const text = fieldText(value, digits, inLocale);
+        expect(text).toMatch(/^-?\d+(?:[.,]\d+)?$/);
+        const decimals = /[.,](\d+)$/.exec(text)?.[1] ?? '';
+        expect(decimals.length).toBeGreaterThanOrEqual(digits);
       }),
     );
   });
