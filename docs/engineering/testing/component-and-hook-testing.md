@@ -72,7 +72,10 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 
 [Fixing a bug](testing-conventions.md#fixing-a-bug) in testing conventions applies as written.
 
-- **When a test file fails to import,** with "Failed to fetch dynamically imported module", look for `[browser test server]` lines in the output before rerunning. [`log-failed-requests.ts`](../../../scripts/log-failed-requests.ts) writes one for each request the test server failed. Add what they say to [#227](https://github.com/DetweilerRyan/split/issues/227).
+When a test file fails to import, with "Failed to fetch dynamically imported module":
+
+- **Look for `[browser test server]` lines in the output before rerunning.** [`log-failed-requests.ts`](../../../scripts/log-failed-requests.ts) writes one for each request the test server answered with an error, cut off, or didn't answer.
+- **Add those lines to [#227](https://github.com/DetweilerRyan/split/issues/227),** with what else was running at the time.
 
 ## Changing this document
 
