@@ -94,3 +94,47 @@ export function rateFromField(text: string): ParsedField<Rate> {
   const decoded = rateSchema.safeDecode(typed.value);
   return decoded.success ? { kind: 'valid', value: decoded.data } : { kind: 'invalid', raw: text };
 }
+
+/**
+ * A stored amount or rate as a field shows it: in full, with at least `minimumFractionDigits`
+ * decimals, never rounded, and with no grouping. It uses the decimal separator of the viewer's
+ * locale, unless `locale` names another. So `amountFromField` and `rateFromField` read it back as the
+ * same number.
+ */
+export function fieldText(value: number, minimumFractionDigits: number, locale?: string): string {
+  const [whole = '', decimals = ''] = positionalText(Math.abs(value)).split('.');
+  const shown = decimals.padEnd(minimumFractionDigits, '0');
+  const sign = value < 0 ? '-' : '';
+  return shown === '' ? `${sign}${whole}` : `${sign}${whole}${decimalSeparator(locale)}${shown}`;
+}
+
+/**
+ * A number of at least 0 as `String` writes it, the shortest text that reads back as the same
+ * number, but with any exponent written out, as `0.0000001` for `1e-7`.
+ */
+function positionalText(number: number): string {
+  const [mantissa = '', exponent = '0'] = String(number).split('e');
+  const [whole = '', decimals = ''] = mantissa.split('.');
+  const digits = `${whole}${decimals}`;
+  const point = whole.length + Number(exponent);
+  if (point <= 0) return `0.${'0'.repeat(-point)}${digits}`;
+  if (point >= digits.length) return digits.padEnd(point, '0');
+  return `${digits.slice(0, point)}.${digits.slice(point)}`;
+}
+
+/**
+ * The decimal separator a person in `locale` types: a comma where the locale writes one, and
+ * otherwise a point, which a field also reads.
+ */
+function decimalSeparator(locale?: string): ',' | '.' {
+  const parts = new Intl.NumberFormat(locale).formatToParts(1.5);
+  return parts.find((part) => part.type === 'decimal')?.value === ',' ? ',' : '.';
+}
+
+/** An exchange rate as it's shown, in the viewer's locale unless `locale` names another, to 4 decimals. */
+export function formatRate(rate: number, locale?: string): string {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4,
+  }).format(rate);
+}

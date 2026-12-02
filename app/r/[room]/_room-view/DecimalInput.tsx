@@ -1,4 +1,6 @@
 import { type ComponentProps, useEffect, useId, useState } from 'react';
+import { fieldText } from '@/domain/money/amount';
+import { type CurrencyCode, currencyExponent } from '@/domain/money/currency';
 import { mergeClasses } from '@/utils/mergeClasses';
 
 /**
@@ -6,11 +8,16 @@ import { mergeClasses } from '@/utils/mergeClasses';
  * `12.50` or `12,50`. Its digits stay 0 to 9, which are all the field reads, in any locale.
  */
 export function exampleDecimal(locale?: string): string {
-  return new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 2,
-    useGrouping: false,
-    numberingSystem: 'latn',
-  }).format(12.5);
+  return fieldText(12.5, 2, locale);
+}
+
+/**
+ * The field's text for a stored value: blank for none, an amount with at least its currency's
+ * decimals, such as `12.50`, and a rate as stored.
+ */
+function storedText(value: number | '', currency: CurrencyCode | null): string {
+  if (value === '') return '';
+  return fieldText(value, currency === null ? 0 : currencyExponent(currency));
 }
 
 /** What a field says when what's typed isn't a number. */
@@ -36,6 +43,11 @@ type DecimalInputProps = Readonly<Omit<ComponentProps<'input'>, OwnInputProps>> 
   /** The stored value it shows, shown afresh whenever it changes. */
   readonly value: number | '';
   /**
+   * The currency of the amount it holds, whose decimals it shows at least, as `12.50` for 12.5
+   * euros. `null` for a rate, which it shows as stored.
+   */
+  readonly currency: CurrencyCode | null;
+  /**
    * Takes what the person typed, when they leave the field, press Enter, or leave the page. Returns
    * false when it isn't a number, so the field keeps the text and says so.
    */
@@ -46,25 +58,27 @@ type DecimalInputProps = Readonly<Omit<ComponentProps<'input'>, OwnInputProps>> 
  * A text field for an amount or a rate, with the decimal keyboard on a phone, as components.md
  * says. It writes when the person has changed its text and leaves it, presses Enter, or leaves the
  * page, as switching apps on a phone or closing the tab does. It shows a new stored value when one
- * arrives.
+ * arrives, in the person's locale, as `12,50` in German.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an input's props include React's own types, such as its ref and event handlers, which React declares mutable.
 export function DecimalInput({
   value,
+  currency,
   onCommit,
   'aria-describedby': describedBy,
   className,
   ...input
 }: DecimalInputProps) {
   const errorId = useId();
-  const [shown, setShown] = useState(value);
-  const [text, setText] = useState(String(value));
+  const stored = storedText(value, currency);
+  const [shown, setShown] = useState(stored);
+  const [text, setText] = useState(stored);
   const [unreadable, setUnreadable] = useState(false);
   // A new stored value, from this person or a peer, replaces what's typed, and its error. The input
   // stays mounted, so it keeps focus.
-  if (!Object.is(shown, value)) {
-    setShown(value);
-    setText(String(value));
+  if (shown !== stored) {
+    setShown(stored);
+    setText(stored);
     setUnreadable(false);
   }
   /**
@@ -72,7 +86,7 @@ export function DecimalInput({
    * a value a peer stored, or re-date a rate.
    */
   function commit() {
-    if (text === String(value)) setUnreadable(false);
+    if (text === stored) setUnreadable(false);
     else setUnreadable(!onCommit(text));
   }
   // Leaving the page doesn't always blur the field, as when a phone switches apps, so what's typed

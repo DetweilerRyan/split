@@ -1,5 +1,5 @@
 import type { Participant, RoomSnapshot } from './roomSnapshot';
-import type { Amount } from '../money/amount';
+import { type Amount, formatRate } from '../money/amount';
 import { formatMoney, fromMinor } from '../money/currency';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 import { type RateDate, rateDateText } from '../money/rateDate';
@@ -28,7 +28,7 @@ export function buildExportText(snapshot: RoomSnapshot): string {
   const lines = [`🧾 ${snapshot.title}`, `💱 Currency: ${math.currency}`];
   if (math.displayCurrency !== null && math.effectiveRate !== null) {
     lines.push(
-      `💱 Rate: 1 ${math.currency} = ${math.effectiveRate.toFixed(4)} ${math.displayCurrency}${math.isEstimatedRate ? ` (${rateDayText(snapshot.rateDate)})` : ''}`,
+      `💱 Rate: 1 ${math.currency} = ${formatRate(math.effectiveRate)} ${math.displayCurrency}${math.isEstimatedRate ? ` (${rateDayText(snapshot.rateDate)})` : ''}`,
     );
     const { displayCurrency } = math;
     const bank = amountText(snapshot.bankUsd, (amount) => formatMoney(amount, displayCurrency));

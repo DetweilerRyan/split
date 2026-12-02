@@ -144,6 +144,13 @@ describe('buildExportText', () => {
     );
   });
 
+  it("writes the rate in the copier's number format, with grouping", () => {
+    const snapshot = receipt('EUR', [10], [['Ana']], { displayCurrency: 'KRW', rate: 1450.5 });
+    expect(buildExportText(snapshot).split('\n')).toContain(
+      '💱 Rate: 1 EUR = 1,450.5000 KRW (est.)',
+    );
+  });
+
   it("writes a bank charge it can't read as written, and says so, converting at the stored rate", () => {
     // With no bank charge to go by, €10.00 converts at the stored 1.2 to $12.00.
     const snapshot = receipt('EUR', [10], [['Ana']], {

@@ -11,6 +11,11 @@ import {
 /** The currency a bank charge is in, which totals show in when the room names no other. */
 const BANK_CURRENCY = currencyCodeSchema.decode('USD');
 
+/** The currency a room's bank charge is in: its display currency, or USD when it names none. */
+export function bankChargeCurrency(displayCurrency: CurrencyCode | null): CurrencyCode {
+  return displayCurrency ?? BANK_CURRENCY;
+}
+
 export type PersonTotal = {
   readonly participant: RoomSnapshot['participants'][number];
   readonly itemsSubtotalMinor: number;
@@ -323,7 +328,8 @@ function conversionOf(
   cardTotal: number,
 ): Conversion {
   const bankCharge = amountOrZero(snapshot.bankUsd);
-  const displayCurrency = snapshot.displayCurrency ?? (bankCharge > 0 ? BANK_CURRENCY : null);
+  const displayCurrency =
+    bankCharge > 0 ? bankChargeCurrency(snapshot.displayCurrency) : snapshot.displayCurrency;
   if (displayCurrency === null || displayCurrency === currency) return { kind: 'none' };
   if (bankCharge > 0 && cardTotal > 0) {
     return {

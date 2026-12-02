@@ -1,5 +1,6 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import { Plus } from 'lucide-react';
+import { bankChargeCurrency } from '@/domain/receipt/math';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import {
   type CurrencyCode,
@@ -72,6 +73,8 @@ type AmountFieldProps = {
   readonly label: string;
   readonly amount: ParsedField<Amount>;
   readonly value: number | '';
+  /** The amount's currency, whose decimals the field shows at least. */
+  readonly currency: CurrencyCode;
   readonly onChange: (amount: Amount) => void;
 };
 
@@ -79,7 +82,7 @@ type AmountFieldProps = {
  * A field that edits one of the receipt's amounts, with the text it holds when that didn't decode.
  * Blank writes 0; text that isn't a number writes nothing.
  */
-function AmountField({ label, amount, value, onChange }: AmountFieldProps) {
+function AmountField({ label, amount, value, currency, onChange }: AmountFieldProps) {
   const inputId = useId();
   const noteId = useId();
   return (
@@ -90,6 +93,7 @@ function AmountField({ label, amount, value, onChange }: AmountFieldProps) {
       <DecimalInput
         id={inputId}
         value={value}
+        currency={currency}
         aria-describedby={amount.kind === 'invalid' ? noteId : undefined}
         onCommit={(text) => commitAmount(text, onChange)}
       />
@@ -184,6 +188,7 @@ function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps)
               id={rateId}
               aria-describedby={described}
               value={snapshot.rate ?? ''}
+              currency={null}
               onCommit={(text) => commitRate(text, onRate)}
             />
           </span>
@@ -370,18 +375,21 @@ export function EditReceiptDrawer({
               ? snapshot.bankUsd.value
               : ''
           }
+          currency={bankChargeCurrency(snapshot.displayCurrency)}
           onChange={(amount) => onMeta('bankUsd', amount)}
         />
         <AmountField
           label={`Card tip (${snapshot.currency})`}
           amount={snapshot.cardTipEur}
           value={tipValue(snapshot.cardTipEur)}
+          currency={snapshot.currency}
           onChange={(amount) => onMeta('cardTipEur', amount)}
         />
         <AmountField
           label={`Cash tip (${snapshot.currency})`}
           amount={snapshot.cashTipEur}
           value={tipValue(snapshot.cashTipEur)}
+          currency={snapshot.currency}
           onChange={(amount) => onMeta('cashTipEur', amount)}
         />
       </div>

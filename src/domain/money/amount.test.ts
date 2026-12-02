@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
-import { amountFromField, amountOrZero, amountSchema, rateFromField, rateSchema } from './amount';
+import {
+  amountFromField,
+  amountOrZero,
+  amountSchema,
+  fieldText,
+  formatRate,
+  rateFromField,
+  rateSchema,
+} from './amount';
 
 describe('amountSchema', () => {
   it.each([
@@ -124,4 +132,70 @@ describe('rateFromField', () => {
       expect(rateFromField(text)).toStrictEqual({ kind: 'invalid', raw: text });
     },
   );
+});
+
+describe('fieldText', () => {
+  it.each([
+    ['English', 'en-US', 12.5, 2, '12.50'],
+    ['German, with a decimal comma', 'de-DE', 12.5, 2, '12,50'],
+    ['German, without grouping', 'de-DE', 1234567.5, 2, '1234567,50'],
+    ['Swiss German, with a decimal point', 'de-CH', 12.5, 2, '12.50'],
+    ['Egyptian Arabic, in Latin digits', 'ar-EG', 12.5, 2, '12.50'],
+    ['Hindi, in Latin digits', 'hi', 12.5, 2, '12.50'],
+  ])('writes an amount in %s', (_case, locale, value, digits, text) => {
+    expect(fieldText(value, digits, locale)).toBe(text);
+  });
+
+  it.each([
+    ['Swedish, whose minus sign is U+2212', 'sv', '-12,50'],
+    ['Finnish, whose minus sign is U+2212', 'fi', '-12,50'],
+    ['Hebrew, which marks the text left to right', 'he', '-12.50'],
+    ['Persian, which does both', 'fa', '-12.50'],
+  ])('writes a negative amount with a hyphen in %s', (_case, locale, text) => {
+    expect(fieldText(-12.5, 2, locale)).toBe(text);
+  });
+
+  it.each([
+    ['pads to the decimals asked for', 3, 2, '3.00'],
+    ['writes none when none are asked for', 1250, 0, '1250'],
+    ['keeps every decimal past them, unrounded', 12.345, 2, '12.345'],
+    ['writes a rate as stored', 1.0834, 0, '1.0834'],
+    ['writes a small number out in full', 0.0000001, 0, '0.0000001'],
+  ])('%s', (_case, value, digits, text) => {
+    expect(fieldText(value, digits, 'en-US')).toBe(text);
+  });
+
+  it('writes out the smallest number above 0 in full', () => {
+    expect(fieldText(Number.MIN_VALUE, 2, 'en-US')).toBe(`0.${'0'.repeat(323)}5`);
+  });
+
+  it('writes out a large number in full', () => {
+    expect(fieldText(1.5e21, 2, 'en-US')).toBe('1500000000000000000000.00');
+  });
+
+  it("writes in the viewer's locale when given none", () => {
+    expect(fieldText(12.5, 2)).toBe(
+      new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, useGrouping: false }).format(
+        12.5,
+      ),
+    );
+  });
+});
+
+describe('formatRate', () => {
+  it.each([
+    ['en-US', 1.08, '1.0800'],
+    ['de-DE', 1.08, '1,0800'],
+    ['en-US', 0.123456, '0.1235'],
+    ['en-US', 1234.5, '1,234.5000'],
+    ['de-DE', 1234.5, '1.234,5000'],
+  ])('writes a rate in %s to 4 decimals', (locale, rate, text) => {
+    expect(formatRate(rate, locale)).toBe(text);
+  });
+
+  it("writes in the viewer's locale when given none", () => {
+    expect(formatRate(1.08)).toBe(
+      formatRate(1.08, new Intl.NumberFormat().resolvedOptions().locale),
+    );
+  });
 });

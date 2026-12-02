@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import { formatRate } from '@/domain/money/amount';
 import { formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import { computeReceiptMath } from '@/domain/receipt/math';
@@ -68,7 +69,7 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
       </div>
       {math.displayCurrency !== null && math.effectiveRate !== null && (
         <p className="mt-3 text-xs text-slate-500">
-          Rate: 1 {math.currency} = {math.effectiveRate.toFixed(4)} {math.displayCurrency} ·{' '}
+          Rate: 1 {math.currency} = {formatRate(math.effectiveRate)} {math.displayCurrency} ·{' '}
           {math.isEstimatedRate ? <RateOf rateDate={snapshot.rateDate} /> : 'based on bank charge'}
         </p>
       )}

@@ -96,6 +96,15 @@ describe('ParticipantCards', () => {
       .toBeVisible();
   });
 
+  it("writes the rate in the viewer's number format, with grouping", async () => {
+    const { region } = await renderCards(
+      dinnerWith({ bankUsd: 0, displayCurrency: 'KRW', rate: 1450.5, rateDate: '2026-03-06' }),
+    );
+    await expect
+      .element(region.getByText('Rate: 1 EUR = 1,450.5000 KRW · rate of 2026-03-06'))
+      .toBeVisible();
+  });
+
   it('tells screen readers there are no participants while there are none', async () => {
     const { region } = await renderCards({ ...dinner, participants: [] });
     await expect.element(region.getByText('No participants yet.')).toBeInTheDocument();
