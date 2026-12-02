@@ -29,9 +29,9 @@
           "allow": ["src/services/**/*", "src/domain/**/*", "src/utils/**/*"],
         },
         {
-          "name": "sync-imports-sync-domain-and-utils",
+          "name": "sync-imports-sync-domain-utils-and-env",
           "pattern": "src/sync/**/*",
-          "allow": ["src/sync/**/*", "src/domain/**/*", "src/utils/**/*"],
+          "allow": ["src/sync/**/*", "src/domain/**/*", "src/utils/**/*", "src/env.ts"],
         },
       ],
       "unresolvedImportsDetection": { "enabled": true, "reportNonLiteralImports": true },

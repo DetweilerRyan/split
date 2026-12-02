@@ -44,7 +44,7 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 
 ### The environment
 
-- **Read every environment variable the app uses in [`src/sync/env.ts`](../../src/sync/env.ts) and nowhere else,** through its schema there, not a domain codec. App code reads the checked values it exports.
+- **Read every environment variable the app uses in [`src/env.ts`](../../src/env.ts) and nowhere else,** through its schema there, not a domain codec. App code reads the checked values it exports.
 - **Read each variable there as `process.env.NAME`,** written out. Next inlines a `NEXT_PUBLIC_` value only where it's read that way, never through destructuring or an alias.
 - **Read an unset or blank variable as its default.**
 - **Refuse a variable that's set but malformed,** with an error naming it and the form it takes. `next.config.ts` imports `env.ts`, so `next build` fails.

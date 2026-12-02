@@ -18,7 +18,7 @@ import {
   roomMetaSchema,
 } from '../domain/receipt/roomSnapshot';
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
-import { env } from './env';
+import { env } from '../env';
 import { type HydrationOptions, hydrateFromSeed } from './seedCodec';
 import { storedParticipantId, storedParticipants } from './storedParticipants';
 import { storedTextSchema } from '@/utils/schemas/storedText';

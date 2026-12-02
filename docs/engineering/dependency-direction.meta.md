@@ -16,6 +16,7 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **`domain-imports-domain-and-utils` and `utils-imports-utils` are the names #94 gave.** The services and sync rules follow the same pattern.
 - **`utils-imports-utils`** keeps domain logic from creeping back into `src/utils/` through a helper that imports it (#94).
 - **The UI folders have no rule:** they may import every layer.
+- **The sync layer may import `src/env.ts`,** and only that file at `src/`'s root. The owner put the app's environment there ([decision](https://github.com/DetweilerRyan/split/pull/221#issuecomment-7334178620)), and the sync providers read it. The rule's name says so, as the other names do.
 - **Each test throwaway project holds one file per ruled folder,** because `--lint-config-rules` fails a rule whose pattern matches nothing. A test per folder checks that a missing folder fails.
 - **It also holds a file in every other folder a rule's `allow` could be widened to,** such as `src/server/` and `app/`, and each boundary test asserts the config lint passed. A widened rule then fails on the import it lets through, not on a glob matching nothing. Checked in #94's review by widening the domain rule to `src/server/**/*`: only the boundary assertion for `src/server/guard.ts` failed.
 

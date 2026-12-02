@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 // Importing env.ts checks the app's environment when this config loads, so `next build` fails on a
 // malformed value, naming the variable and the form it takes, as the owner chose for #183.
-import './src/sync/env';
+import './src/env';
 
 const nextConfig: NextConfig = {
   reactCompiler: true,

@@ -70,7 +70,7 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 
 ### The environment
 
-- **One schema in `src/sync/env.ts`,** from [#183's plan](https://github.com/DetweilerRyan/split/issues/183#the-prs) for its fifth pull request. The survey found the Liveblocks key read in two places, and the signalling URLs never checked.
+- **One schema in `src/env.ts`,** from [#183's plan](https://github.com/DetweilerRyan/split/issues/183#the-prs) for its fifth pull request. The survey found the Liveblocks key read in two places, and the signalling URLs never checked.
 - **A malformed variable fails the build.** The owner chose "Fail the build" ([decision](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7331304415)).
   - **Why:** a typo in a deploy's settings stops the deploy, with the variable named, rather than shipping an app that can't sync.
   - **Not chosen:** falling back to the defaults with a console warning.
@@ -79,7 +79,7 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 - **The key's form is `pk_` and at least one more character, with no space.** Liveblocks' own check, in `@liveblocks/core`, refuses a key that doesn't start `pk_`. A bare `pk_`, or a key with a space, can't be a real key, so the build refuses those too.
 - **A signalling URL may be `ws://` only to this machine,** since the end-to-end tests run y-webrtc's local server at `ws://localhost`. A browser refuses `ws://` to any other host from an HTTPS page, so a build that allowed one couldn't sync. An independent review found this.
 - **The provider's rate must be a JSON number,** as on `main`. The rate's codec also reads text, such as `'0x10'` as 16, which no provider sends, as an independent review found.
-- **It lives in `src/sync/`,** since both modules that read it are there, as [code layout](code-layout.md#where-a-module-goes) keeps code that one folder's modules share in that folder.
+- **It lives at `src/`'s root, as `src/env.ts`,** where t3-env's convention puts it. The owner chose it over `src/sync/`, a new `src/config/` layer and `src/utils/` ([decision](https://github.com/DetweilerRyan/split/pull/221#issuecomment-7334178620)). Settings aren't sync's concern, and `src/utils/` holds only helpers that know nothing about the app.
 
 ## Ids and the strings built from them
 

@@ -29,6 +29,7 @@ The last two rows are UI, which may import any layer. Folders not in the table h
 - **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, such as the room's provider or store, a fetcher, the clipboard, `sessionStorage` or `location`, so its test can pass fakes. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it), which asks it of code that decides: a hook takes them even when it only wraps the provider. A browser global may be the argument's default. Pure functions, such as `src/domain/`'s, it calls directly. A component composes the hooks and renders.
 - **Keep a React component or hook out of any module a `unit` test loads,** directly or through another import. Give it a module of its own. The `unit` project builds code without the React Compiler, so such a file's coverage would split in two.
 - **Display code is UI,** so it goes beside the UI that uses it, by the rule above, not in `src/utils/` or `src/domain/`.
+- **The app's environment variables are read in `src/env.ts`,** as [types and schemas](types-and-schemas.md#the-environment) says. It sits at `src/`'s root, outside the layers.
 - **A new folder under `src/` that a layer rule should cover** needs a rule, added as [Adding or changing a rule](dependency-direction.md#adding-or-changing-a-rule) says, and a row in the table above.
 
 ## Changing this document
