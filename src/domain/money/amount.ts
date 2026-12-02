@@ -109,8 +109,8 @@ export function fieldText(value: number, minimumFractionDigits: number, locale?:
 }
 
 /**
- * A number of at least 0 as `String` writes it, the shortest text that reads back as the same
- * number, but with any exponent written out, as `0.0000001` for `1e-7`.
+ * A number of at least 0 as `String` writes it: the shortest text that reads back as the same
+ * number. Any exponent is written out, as `0.0000001` for `1e-7`.
  */
 function positionalText(number: number): string {
   const [mantissa = '', exponent = '0'] = String(number).split('e');
@@ -123,8 +123,9 @@ function positionalText(number: number): string {
 }
 
 /**
- * The decimal separator a person in `locale` types: a comma where the locale writes one, and
- * otherwise a point, which a field also reads.
+ * The decimal separator a field shows in `locale`: a comma where the locale writes one, and
+ * otherwise a point. A field reads only these two, so a locale with another, such as Arabic's `٫`,
+ * gets a point.
  */
 function decimalSeparator(locale?: string): ',' | '.' {
   const parts = new Intl.NumberFormat(locale).formatToParts(1.5);

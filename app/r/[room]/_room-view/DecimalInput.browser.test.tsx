@@ -223,6 +223,21 @@ describe('DecimalInput with a currency', () => {
     await expect.element(field).toHaveValue('7.50');
   });
 
+  it('keeps what you typed, and its error, when the currency changes', async () => {
+    const onCommit = vi.fn<(text: string) => boolean>(() => false);
+    const screen = await render(
+      <DecimalInput aria-label="Price" value={1250} currency={eur} onCommit={onCommit} />,
+    );
+    const field = screen.getByRole('textbox', { name: 'Price' });
+    await userEvent.fill(field, 'twelve');
+    await userEvent.tab();
+    await screen.rerender(
+      <DecimalInput aria-label="Price" value={1250} currency={jpy} onCommit={onCommit} />,
+    );
+    await expect.element(field).toHaveValue('twelve');
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('shows the amount afresh when its currency changes', async () => {
     const { screen, field } = await renderPrice(1250, eur);
     await expect.element(field).toHaveValue('1250.00');

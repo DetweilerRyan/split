@@ -145,3 +145,37 @@ describe('fieldText', () => {
     );
   });
 });
+
+/** Locales, each with the decimal separator a field shows in it. */
+const localeSeparator = fc.constantFrom(
+  ['en-US', '.'],
+  ['de-DE', ','],
+  ['de-CH', '.'],
+  ['fr-FR', ','],
+  ['sv-SE', ','],
+  ['nb-NO', ','],
+  ['ja-JP', '.'],
+  ['hi-IN', '.'],
+  // Its own separator, `٫`, isn't one a field reads.
+  ['ar-EG', '.'],
+  ['fa-IR', '.'],
+);
+
+describe("fieldText's decimal separator", () => {
+  it("is the locale's, a comma or a point, wherever it writes decimals", () => {
+    fc.assert(
+      fc.property(
+        finite,
+        fc.integer({ min: 1, max: 4 }),
+        localeSeparator,
+        (value, digits, [inLocale, separator]) => {
+          expect(
+            fieldText(value, digits, inLocale)
+              .replace(/^-?\d+/, '')
+              .at(0),
+          ).toBe(separator);
+        },
+      ),
+    );
+  });
+});
