@@ -199,13 +199,6 @@ describe('getExchangeRate', () => {
       expect(fakes.cache.stored.get('EUR:USD')).toStrictEqual({ ...fetchedRateStored, date: null });
     });
 
-    it('reads a rate the provider gives as text that holds a number', async () => {
-      const fakes = sources({ kind: 'json', body: { date: '2026-11-25', rates: { USD: '1.1' } } });
-      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
-        fetchedRate,
-      );
-    });
-
     it('uses the current time when given none', async () => {
       vi.useFakeTimers({ now: NOW });
       try {
@@ -268,6 +261,9 @@ describe('getExchangeRate', () => {
       ['no rates at all', { date: '2026-11-25' }],
       ['no rate for the quote', { date: '2026-11-25', rates: { GBP: 0.85 } }],
       ['a rate that isn’t a number', { date: '2026-11-25', rates: { USD: '1,1' } }],
+      // The rate's codec reads numeric text, but a provider gives a JSON number (#183).
+      ['a rate as numeric text', { date: '2026-11-25', rates: { USD: '1.1' } }],
+      ['a rate as hexadecimal text', { date: '2026-11-25', rates: { USD: '0x10' } }],
       ['a rate of zero', { date: '2026-11-25', rates: { USD: 0 } }],
       ['a negative rate', { date: '2026-11-25', rates: { USD: -1.1 } }],
       ['an infinite rate', { date: '2026-11-25', rates: { USD: Infinity } }],

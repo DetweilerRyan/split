@@ -52,8 +52,9 @@ const UNORDERED = 999;
 
 /**
  * An item's fields besides its id and claims, read from what a peer stored, each with its
- * fallback, so reading never fails. An item's `order` reads through `numberOrZeroSchema`, so one
- * that isn't a number reads as 0. A missing or null one reads as 999, which sorts it last.
+ * fallback, so reading never fails. An item's `order` reads through `numberOrZeroSchema`, so numeric
+ * text reads as its number, and anything else as 0. A missing or null one reads as 999, which sorts
+ * it last.
  */
 export const receiptItemFieldsSchema = z
   .object({

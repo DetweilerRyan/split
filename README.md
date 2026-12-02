@@ -6,7 +6,7 @@ This README is a person's entry point: it gets the project up and running with a
 
 ## Optional Liveblocks sync
 
-To use Liveblocks-hosted Yjs synchronization and persistence instead of WebRTC, set `NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY` to a Liveblocks public API key, such as `pk_prod_…`, before building or running the app. No application backend is needed; without this setting, or with it blank, the app keeps using its existing P2P sync. A value that isn't a public key, starting `pk_`, fails the build with an error naming the variable.
+To use Liveblocks-hosted Yjs sync and persistence instead of WebRTC, set `NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY` before building or running the app. Set it to a Liveblocks public key, such as `pk_prod_…`. No application backend is needed; without this setting, or with it blank, the app keeps using its existing P2P sync. Any other value fails the build, with an error naming the variable: the key must start `pk_` and contain no spaces.
 
 Public-key mode is client-only and does not authenticate users or restrict access to individual rooms. New room links use a random UUID encoded in the URL to make rooms difficult to discover, but this is obfuscation—not authorization or encryption. Anyone who obtains a room link can access its data. Use it only for non-sensitive receipts; private rooms require Liveblocks token authentication through a trusted backend.
 
@@ -94,7 +94,7 @@ The dev container runs inside a sandbox, so create the sandbox first. The [dev c
 
 ### Deploying
 
-Vercel auto-detects Next.js; use its default build command and output with no `vercel.json` or SPA rewrites. The app uses Next.js's default server/hybrid deployment, and its pages are statically prerendered and `/api/mcp` is served on demand. Configure `NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY` in the Vercel Preview and Production environments only if using Liveblocks; it is client-exposed. WebRTC signaling uses the public signaling servers unless `NEXT_PUBLIC_WEBRTC_SIGNALING_URLS` lists others, as `wss://` or `ws://` URLs, comma-separated, before building; leave it unset on Vercel. An entry that isn't such a URL fails the build. `src/sync/env.ts` checks both variables. The end-to-end tests set it to a local server. Room and ingest URL fragments and query parameters are handled client-side; ingest links live at `/ingest` (old root-level ingest links are forwarded there).
+Vercel auto-detects Next.js; use its default build command and output with no `vercel.json` or SPA rewrites. The app uses Next.js's default server/hybrid deployment, and its pages are statically prerendered and `/api/mcp` is served on demand. Configure `NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY` in the Vercel Preview and Production environments only if using Liveblocks; it is client-exposed. WebRTC signaling uses the public signaling servers unless `NEXT_PUBLIC_WEBRTC_SIGNALING_URLS` lists others, as `wss://` or `ws://` URLs, comma-separated, before building; leave it unset on Vercel. The end-to-end tests set it to a local server. An entry that isn't a `wss://` URL, or a `ws://` one to `localhost`, fails the build, with an error naming the variable and the entry. `src/sync/env.ts` checks both variables. Room and ingest URL fragments and query parameters are handled client-side; ingest links live at `/ingest` (old root-level ingest links are forwarded there).
 
 ## MCP server
 
