@@ -4,6 +4,7 @@ import * as Y from 'yjs';
 import { createClient } from '@liveblocks/client';
 import { getYjsProviderForRoom } from '@liveblocks/yjs';
 import { z } from 'zod';
+import { env } from './env';
 import { hydrateFromSeed } from './seedCodec';
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
 import type { RoomId } from '../domain/room/roomId';
@@ -56,14 +57,6 @@ const peerState = z
 const providers =
   providerRegistry.__splitRoomProviders ??
   (providerRegistry.__splitRoomProviders = new Map<RoomId, Promise<RoomProvider>>());
-const liveblocksApiKey = process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY?.trim() ?? '';
-const publicSignalingUrls = ['wss://signaling.yjs.dev', 'wss://y-webrtc-eu.fly.dev'] as const;
-const configuredSignalingUrls = (process.env.NEXT_PUBLIC_WEBRTC_SIGNALING_URLS ?? '')
-  .split(',')
-  .map((url) => url.trim())
-  .filter(Boolean);
-const signalingUrls =
-  configuredSignalingUrls.length > 0 ? configuredSignalingUrls : publicSignalingUrls;
 const participantColors = [
   '#4f46e5',
   '#059669',
@@ -79,8 +72,9 @@ const participantColors = [
  * no Liveblocks key is configured. Every room shares one Liveblocks client.
  */
 function enterLiveblocksRoom(roomId: RoomId) {
-  if (liveblocksApiKey === '') return null;
-  providerRegistry.__splitLiveblocksClient ??= createClient({ publicApiKey: liveblocksApiKey });
+  const publicApiKey = env.liveblocksPublicKey;
+  if (publicApiKey === null) return null;
+  providerRegistry.__splitLiveblocksClient ??= createClient({ publicApiKey });
   const { room } = providerRegistry.__splitLiveblocksClient.enterRoom(roomId, {
     autoConnect: false,
     initialPresence: { user: null },
@@ -127,7 +121,7 @@ function followLiveblocks(
 function connectWebrtc(roomId: RoomId, doc: Y.Doc, store: Pick<ReceiptStore, 'setConnection'>) {
   store.setConnection({ provider: 'WebRTC', status: 'connecting' });
   const webrtc = new WebrtcProvider(webrtcRoomName(roomId), doc, {
-    signaling: [...signalingUrls],
+    signaling: [...env.signalingUrls],
   });
   webrtc.on('status', ({ connected }) => {
     store.setConnection({
@@ -175,7 +169,7 @@ async function createProvider(roomId: RoomId, seed: ReceiptSeed | null): Promise
   const persistence = new IndexeddbPersistence(indexedDbName(roomId), doc);
   await persistence.whenSynced;
 
-  const items = doc.getMap('items');
+  const items = doc.getMap<unknown>('items');
   if (seed !== null && items.size === 0) {
     hydrateFromSeed(doc, seed);
   }

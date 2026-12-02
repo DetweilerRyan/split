@@ -6,6 +6,7 @@ import {
   parseItemId,
   parseParticipantId,
   participantId,
+  participantFieldsSchema,
   participantIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
@@ -317,6 +318,45 @@ describe('receiptItemFieldsSchema', () => {
       en: '',
       eur: { kind: 'empty' },
       order: 999,
+    });
+  });
+
+  it.each([
+    [3, 3],
+    [-1.5, -1.5],
+    ['2', 2],
+    [-0, 0],
+    ['first', 0],
+    [Number.NaN, 0],
+    [Infinity, 0],
+    [true, 0],
+    [[1], 0],
+    [null, 999],
+    [undefined, 999],
+  ])("reads an item's order stored as %j as %j", (order, read) => {
+    expect(receiptItemFieldsSchema.parse({ order }).order).toBe(read);
+  });
+});
+
+describe('participantFieldsSchema', () => {
+  it.each([
+    [0, 0],
+    [6, 6],
+    [8, 8],
+    ['3', 3],
+    [-0, 0],
+    [-1, 0],
+    [1.5, 0],
+    [Number.NaN, 0],
+    [Infinity, 0],
+    ['blue', 0],
+    [true, 0],
+    [null, 0],
+    [undefined, 0],
+  ])("reads a participant's colour stored as %j as %j", (colorIdx, read) => {
+    expect(participantFieldsSchema.parse({ name: 'Sam', colorIdx })).toStrictEqual({
+      name: 'Sam',
+      colorIdx: read,
     });
   });
 });

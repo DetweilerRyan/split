@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { rateSchema } from '../domain/money/amount';
 import { currencyCodeSchema } from '../domain/money/currency';
+import { rateDateSchema } from '../domain/money/rateDate';
 import {
+  type CachedRate,
   type ExchangeRate,
   type RateSources,
   RATE_TTL_MS,
@@ -14,7 +17,8 @@ const jpy = currencyCodeSchema.decode('JPY');
 
 const NOW = Temporal.Instant.from('2026-11-25T12:00Z').epochMilliseconds;
 
-const cachedRate: ExchangeRate = {
+/** A rate as the cache keeps it, in its stored form. */
+const cachedRate: CachedRate = {
   base: 'EUR',
   quote: 'USD',
   rate: 1.05,
@@ -22,10 +26,29 @@ const cachedRate: ExchangeRate = {
   fetchedAt: NOW - 60_000,
 };
 
+/** That rate, decoded, as getExchangeRate gives it. */
+const cachedRateRead: ExchangeRate = {
+  base: eur,
+  quote: usd,
+  rate: rateSchema.decode(1.05),
+  date: rateDateSchema.decode('2026-11-24'),
+  fetchedAt: NOW - 60_000,
+};
+
 /** The rate provider's answer to a request for EUR to USD. */
 const providerAnswer = { amount: 1, base: 'EUR', date: '2026-11-25', rates: { USD: 1.1 } };
 
+/** The provider's rate, decoded, as getExchangeRate gives it. */
 const fetchedRate: ExchangeRate = {
+  base: eur,
+  quote: usd,
+  rate: rateSchema.decode(1.1),
+  date: rateDateSchema.decode('2026-11-25'),
+  fetchedAt: NOW,
+};
+
+/** The provider's rate as the cache keeps it: its date as text, since IndexedDB can't keep a Temporal date. */
+const fetchedRateStored: CachedRate = {
   base: 'EUR',
   quote: 'USD',
   rate: 1.1,
@@ -38,12 +61,12 @@ type Answer =
   | { readonly kind: 'offline' };
 
 /** A cache that keeps what it's given in memory, as IndexedDB keeps it between visits. */
-function fakeCache(entries: Readonly<Record<string, ExchangeRate>> = {}) {
+function fakeCache(entries: Readonly<Record<string, unknown>> = {}) {
   const stored = new Map(Object.entries(entries));
   return {
     stored,
-    read: vi.fn((key: string) => Promise.resolve(stored.get(key) ?? null)),
-    write: vi.fn((key: string, rate: ExchangeRate) => {
+    read: vi.fn((key: string) => Promise.resolve(stored.get(key))),
+    write: vi.fn((key: string, rate: CachedRate) => {
       stored.set(key, rate);
       return Promise.resolve();
     }),
@@ -66,7 +89,7 @@ function fakeFetch(answer: Answer) {
 
 function sources(
   answer: Answer,
-  entries: Readonly<Record<string, ExchangeRate>> = {},
+  entries: Readonly<Record<string, unknown>> = {},
 ): RateSources & {
   readonly cache: ReturnType<typeof fakeCache>;
   readonly fetch: ReturnType<typeof fakeFetch>;
@@ -79,13 +102,13 @@ const offline: Answer = { kind: 'offline' };
 
 describe('getExchangeRate', () => {
   describe('between a currency and itself', () => {
-    it('is 1, asking neither the cache nor the network', async () => {
+    it('is 1, with no day, asking neither the cache nor the network', async () => {
       const fakes = sources(online);
-      await expect(getExchangeRate(jpy, jpy, { now: NOW }, fakes)).resolves.toEqual({
-        base: 'JPY',
-        quote: 'JPY',
+      await expect(getExchangeRate(jpy, jpy, { now: NOW }, fakes)).resolves.toStrictEqual({
+        base: jpy,
+        quote: jpy,
         rate: 1,
-        date: '',
+        date: null,
         fetchedAt: NOW,
       });
       expect(fakes.cache.read).not.toHaveBeenCalled();
@@ -94,9 +117,11 @@ describe('getExchangeRate', () => {
   });
 
   describe('with a fresh rate in the cache', () => {
-    it('gives the cached rate without asking the network', async () => {
+    it('gives the cached rate, decoded, without asking the network', async () => {
       const fakes = sources(online, { 'EUR:USD': cachedRate });
-      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toEqual(cachedRate);
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
+        cachedRateRead,
+      );
       expect(fakes.fetch).not.toHaveBeenCalled();
     });
 
@@ -106,6 +131,31 @@ describe('getExchangeRate', () => {
       });
       await getExchangeRate(eur, usd, { now: NOW }, fakes);
       expect(fakes.fetch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no date, as an older version cached it', ''],
+      ['a date that isn’t a day', '2026-02-30'],
+    ])('gives the cached rate with no day when it has %s', async (_case, date) => {
+      const fakes = sources(online, { 'EUR:USD': { ...cachedRate, date } });
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual({
+        ...cachedRateRead,
+        date: null,
+      });
+      expect(fakes.fetch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['nothing', undefined],
+      ['a record that isn’t a rate', { rate: 'soon' }],
+      ['a rate of zero', { ...cachedRate, rate: 0 }],
+      ['a currency that isn’t one', { ...cachedRate, quote: 'dollars' }],
+    ])('asks the network when the cache holds %s', async (_case, record) => {
+      const fakes = sources(online, { 'EUR:USD': record });
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
+        fetchedRate,
+      );
+      expect(fakes.fetch).toHaveBeenCalledOnce();
     });
   });
 
@@ -118,32 +168,50 @@ describe('getExchangeRate', () => {
       );
     });
 
-    it('gives the provider’s rate and date, and caches it under the pair', async () => {
+    it('gives the provider’s rate and date, decoded, and caches them as text and numbers', async () => {
       const fakes = sources(online);
-      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toEqual(fetchedRate);
-      expect(fakes.cache.write).toHaveBeenCalledExactlyOnceWith('EUR:USD', fetchedRate);
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
+        fetchedRate,
+      );
+      expect(fakes.cache.write).toHaveBeenCalledExactlyOnceWith('EUR:USD', fetchedRateStored);
     });
 
     it('replaces a rate that is 12 hours old', async () => {
       const fakes = sources(online, {
         'EUR:USD': { ...cachedRate, fetchedAt: NOW - RATE_TTL_MS },
       });
-      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toEqual(fetchedRate);
-      expect(fakes.cache.stored.get('EUR:USD')).toEqual(fetchedRate);
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
+        fetchedRate,
+      );
+      expect(fakes.cache.stored.get('EUR:USD')).toStrictEqual(fetchedRateStored);
     });
 
-    it('gives the rate an empty date when the provider names none', async () => {
-      const fakes = sources({ kind: 'json', body: { rates: { USD: 1.1 } } });
-      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toEqual({
+    it.each([
+      ['names none', { rates: { USD: 1.1 } }],
+      ['gives one that isn’t a day', { date: '2026-02-30', rates: { USD: 1.1 } }],
+      ['gives one that isn’t text', { date: 20261125, rates: { USD: 1.1 } }],
+    ])('gives the rate no day, and caches none, when the provider %s', async (_case, body) => {
+      const fakes = sources({ kind: 'json', body });
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual({
         ...fetchedRate,
-        date: '',
+        date: null,
       });
+      expect(fakes.cache.stored.get('EUR:USD')).toStrictEqual({ ...fetchedRateStored, date: null });
+    });
+
+    it('reads a rate the provider gives as text that holds a number', async () => {
+      const fakes = sources({ kind: 'json', body: { date: '2026-11-25', rates: { USD: '1.1' } } });
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
+        fetchedRate,
+      );
     });
 
     it('uses the current time when given none', async () => {
       vi.useFakeTimers({ now: NOW });
       try {
-        await expect(getExchangeRate(eur, usd, {}, sources(online))).resolves.toEqual(fetchedRate);
+        await expect(getExchangeRate(eur, usd, {}, sources(online))).resolves.toStrictEqual(
+          fetchedRate,
+        );
       } finally {
         vi.useRealTimers();
       }
@@ -151,15 +219,23 @@ describe('getExchangeRate', () => {
   });
 
   describe('when the network fails or gives no usable rate', () => {
-    const stale: ExchangeRate = { ...cachedRate, fetchedAt: NOW - 2 * RATE_TTL_MS };
+    const stale: CachedRate = { ...cachedRate, fetchedAt: NOW - 2 * RATE_TTL_MS };
+    const staleRead: ExchangeRate = { ...cachedRateRead, fetchedAt: NOW - 2 * RATE_TTL_MS };
 
     it('falls back on a stale cached rate when offline', async () => {
       const fakes = sources(offline, { 'EUR:USD': stale });
-      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toEqual(stale);
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
+        staleRead,
+      );
     });
 
     it('gives no rate when offline with nothing cached', async () => {
       await expect(getExchangeRate(eur, usd, { now: NOW }, sources(offline))).resolves.toBe(null);
+    });
+
+    it('gives no rate when offline with a cached record that isn’t a rate', async () => {
+      const fakes = sources(offline, { 'EUR:USD': { ...stale, rate: -1 } });
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toBe(null);
     });
 
     it('falls back on the cached rate when the provider answers with an error, whatever its body', async () => {
@@ -167,25 +243,31 @@ describe('getExchangeRate', () => {
         { kind: 'json', body: providerAnswer, status: 503 },
         { 'EUR:USD': stale },
       );
-      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toEqual(stale);
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
+        staleRead,
+      );
       expect(fakes.cache.write).not.toHaveBeenCalled();
     });
 
     it('falls back on the cached rate when the provider’s answer isn’t one it can read', async () => {
       const fakes = sources({ kind: 'json', body: 'Service unavailable' }, { 'EUR:USD': stale });
-      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toEqual(stale);
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
+        staleRead,
+      );
     });
 
     it('falls back on the cached rate when it can’t cache the new one', async () => {
       const fakes = sources(online, { 'EUR:USD': stale });
       fakes.cache.write.mockRejectedValueOnce(new Error('QuotaExceededError'));
-      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toEqual(stale);
+      await expect(getExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
+        staleRead,
+      );
     });
 
     it.each([
       ['no rates at all', { date: '2026-11-25' }],
       ['no rate for the quote', { date: '2026-11-25', rates: { GBP: 0.85 } }],
-      ['a rate that isn’t a number', { date: '2026-11-25', rates: { USD: '1.1' } }],
+      ['a rate that isn’t a number', { date: '2026-11-25', rates: { USD: '1,1' } }],
       ['a rate of zero', { date: '2026-11-25', rates: { USD: 0 } }],
       ['a negative rate', { date: '2026-11-25', rates: { USD: -1.1 } }],
       ['an infinite rate', { date: '2026-11-25', rates: { USD: Infinity } }],
@@ -201,17 +283,19 @@ describe('getExchangeRate', () => {
 describe('refreshExchangeRate', () => {
   it('asks the network, and caches its rate, even with a fresh rate in the cache', async () => {
     const fakes = sources(online, { 'EUR:USD': cachedRate });
-    await expect(refreshExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toEqual(fetchedRate);
-    expect(fakes.cache.write).toHaveBeenCalledExactlyOnceWith('EUR:USD', fetchedRate);
+    await expect(refreshExchangeRate(eur, usd, { now: NOW }, fakes)).resolves.toStrictEqual(
+      fetchedRate,
+    );
+    expect(fakes.cache.write).toHaveBeenCalledExactlyOnceWith('EUR:USD', fetchedRateStored);
   });
 
-  it('is 1 between a currency and itself, asking neither the cache nor the network', async () => {
+  it('is 1, with no day, between a currency and itself, asking neither the cache nor the network', async () => {
     const fakes = sources(online);
-    await expect(refreshExchangeRate(jpy, jpy, { now: NOW }, fakes)).resolves.toEqual({
-      base: 'JPY',
-      quote: 'JPY',
+    await expect(refreshExchangeRate(jpy, jpy, { now: NOW }, fakes)).resolves.toStrictEqual({
+      base: jpy,
+      quote: jpy,
       rate: 1,
-      date: '',
+      date: null,
       fetchedAt: NOW,
     });
     expect(fakes.cache.read).not.toHaveBeenCalled();
@@ -226,7 +310,7 @@ describe('refreshExchangeRate', () => {
   it('uses the current time when given none', async () => {
     vi.useFakeTimers({ now: NOW });
     try {
-      await expect(refreshExchangeRate(eur, usd, {}, sources(online))).resolves.toEqual(
+      await expect(refreshExchangeRate(eur, usd, {}, sources(online))).resolves.toStrictEqual(
         fetchedRate,
       );
     } finally {

@@ -6,6 +6,7 @@ How the app reads and changes the room's shared Yjs document, in `src/sync/`. Th
 
 Any peer in a room can write any value into its Yjs document, so the document is read like any other input from outside the program.
 
+- **Get each of the document's maps as `getMap<unknown>`,** since an entry can hold anything. Check an entry with `instanceof Y.Map` before reading it as a map, and skip one that isn't.
 - **Read each Yjs map through a zod schema whose fields never fail,** with `schema.parse(map.toJSON())`. Each schema is `.readonly()`, as [types and schemas](types-and-schemas.md#readonly-by-default) asks.
 - **Read a field that has a codec through that codec,** as [types and schemas' values with rules](types-and-schemas.md#values-with-rules) says.
 - **Read a field with no codec through its fallback,** with `storedTextSchema(fallback)` for text and `numberOrZeroSchema` for a number.

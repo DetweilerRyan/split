@@ -15,7 +15,7 @@ import { ShareModal } from './ShareModal';
 import { Toast } from './Toast';
 import { useRoomProvider } from './useRoomProvider';
 import type { RoomId } from '@/domain/room/roomId';
-import { decodeRoomSegment } from '@/domain/room/roomPath';
+import { decodeRoomParam } from '@/domain/room/roomPath';
 import { getExchangeRate, refreshExchangeRate } from '@/services/exchangeRates';
 
 /** The real clock, which the receipt editor and its exchange rates tell the time by. */
@@ -63,11 +63,12 @@ function browserServices(navigate: (path: string) => void): RoomServices {
 }
 
 /**
- * The room a `/r/<segment>` URL names, or a redirect to `/` when it names none. Each room gets
- * its own `RoomRoot`, so moving to another room starts it afresh.
+ * The room a `/r/<segment>` URL names, or a redirect to `/` when it names none. `param` is the
+ * route's `room` parameter, as Next gives it, unchecked. Each room gets its own `RoomRoot`, so
+ * moving to another room starts it afresh.
  */
-export default function RoomViewRoot({ segment }: { readonly segment: string }) {
-  const roomId = decodeRoomSegment(segment);
+export default function RoomViewRoot({ param }: { readonly param: unknown }) {
+  const roomId = decodeRoomParam(param);
   if (roomId === null) redirect('/');
   return <RoomRoot key={roomId} roomId={roomId} />;
 }

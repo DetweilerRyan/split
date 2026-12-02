@@ -159,10 +159,10 @@ export function hydrateFromSeed(
   seed: ReceiptSeed,
   { forceReset = false }: HydrationOptions = {},
 ): void {
-  const items = ydoc.getMap<Y.Map<unknown>>('items');
-  const participants = ydoc.getMap<Y.Map<unknown>>('participants');
+  const items = ydoc.getMap<unknown>('items');
+  const participants = ydoc.getMap<unknown>('participants');
   const meta = ydoc.getMap<unknown>('meta');
-  const claims = ydoc.getMap<boolean>('claims');
+  const claims = ydoc.getMap<unknown>('claims');
   const stored = receiptSeedSchema.encode(seed);
 
   ydoc.transact(() => {
@@ -216,14 +216,14 @@ function addDetails(meta: Y.Map<unknown>, seed: StoredSeed): void {
  * unless `forceReset` says to replace it. An entry there that isn't a map is left as it is.
  */
 function addItems(
-  items: Y.Map<Y.Map<unknown>>,
+  items: Y.Map<unknown>,
   seedItems: StoredSeed['items'],
   forceReset: boolean,
 ): void {
   seedItems.forEach((item, index) => {
     const { id } = item;
-    let existing = items.get(id);
     if (items.has(id) && !forceReset) {
+      const existing = items.get(id);
       if (!(existing instanceof Y.Map)) return;
       if (!existing.has('id')) existing.set('id', id);
       if (!existing.has('order')) existing.set('order', index);
@@ -233,13 +233,13 @@ function addItems(
       return;
     }
 
-    existing = new Y.Map<unknown>();
-    existing.set('id', id);
-    existing.set('order', index);
-    existing.set('name', itemName(item.name));
-    existing.set('en', item.en);
-    existing.set('eur', item.eur);
-    items.set(id, existing);
+    const added = new Y.Map<unknown>();
+    added.set('id', id);
+    added.set('order', index);
+    added.set('name', itemName(item.name));
+    added.set('en', item.en);
+    added.set('eur', item.eur);
+    items.set(id, added);
   });
 }
 
@@ -253,7 +253,7 @@ function itemName(name: string): string {
  * no letter or digit, and a name that stands for a participant already in the room, including one
  * stored under an older id.
  */
-function addRoster(participants: Y.Map<Y.Map<unknown>>, roster: readonly string[]): void {
+function addRoster(participants: Y.Map<unknown>, roster: readonly string[]): void {
   roster.forEach((name, index) => {
     const id = participantId(name);
     if (id === null || participants.has(id)) return;

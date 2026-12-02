@@ -42,6 +42,13 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Refuse a receipt seed holding a value that doesn't decode,** its currency included, with an error naming the field and the form it takes. The fallback rules above don't apply to a seed.
 - **Read a seed's blank optional text as not printed.**
 
+### The environment
+
+- **Read an environment variable the app uses only in [`src/sync/env.ts`](../../src/sync/env.ts),** through its schema. App code reads the checked values it exports.
+- **Read each variable there as `process.env.NAME`,** written out. Next inlines a `NEXT_PUBLIC_` value only where it's read that way, never through destructuring or an alias.
+- **Read an unset or blank variable as its default.**
+- **Refuse a variable that's set but malformed,** with an error naming it and the form it takes. `next.config.ts` imports `env.ts`, so `next build` fails.
+
 ### Ids and the strings built from them
 
 - **Give an id's schema a zod brand,** so a plain string can't be passed where the id is meant. This holds for an id that enters from a URL, storage or a link.
@@ -121,6 +128,7 @@ To meet both:
 `npm run lint` reports a type assertion, `x as T` or `<T>x`, outside tests, with oxlint's `typescript/consistent-type-assertions`. [`.oxlintrc.json`](../../.oxlintrc.json) turns it on, and exempts `*.test.*` files, `e2e/` and oxCrap's feature contract. `as const` is allowed.
 
 - **Parse a value from outside the program with a zod schema,** as _honest types_ says: JSON, storage, a peer's state or a library's `any`. Check only what the code reads, so the parse refuses no more than the code did.
+- **Don't let a library's type argument claim what it returns,** as `useParams<T>()` and Yjs's `getMap<T>()` let a caller. Pass `unknown`, or type the result by what it can hold, and check each value where it's read.
 - **Narrow with a type guard,** a function returning `value is T` that checks what `T` claims, or a predicate passed to `every` or `filter`.
 - **Write `satisfies T`** where the cast only checked a shape, and **a type annotation**, `const x: T = value`, where `value` is already assignable to `T`.
 - **In oxCrap, read an oxc-parser AST field through `complexity.ts`'s parsers,** since oxCrap imports no zod. Use one of its parsers, such as `parseNode`, for a field the parser always fills; it throws if the field is missing. Use a guard, such as `isNode`, for one it may not.

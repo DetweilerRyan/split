@@ -47,20 +47,20 @@ export function parseItemId(value: unknown): ItemId | null {
   return result.success ? result.data : null;
 }
 
+/** Where an item with no stored order sorts: after the items the app has numbered. */
+const UNORDERED = 999;
+
 /**
  * An item's fields besides its id and claims, read from what a peer stored, each with its
- * fallback, so reading never fails. An `order` that isn't a number reads as `NaN`, and the
- * snapshot then sorts the item by its id.
+ * fallback, so reading never fails. An item's `order` reads through `numberOrZeroSchema`, so one
+ * that isn't a number reads as 0. A missing or null one reads as 999, which sorts it last.
  */
 export const receiptItemFieldsSchema = z
   .object({
     name: storedTextSchema('Item'),
     en: storedTextSchema(''),
     eur: parsedFieldGenericSchema(amountSchema),
-    order: z
-      .unknown()
-      .optional()
-      .transform((order) => Number(order ?? 999)),
+    order: numberOrZeroSchema.nullish().transform((order) => order ?? UNORDERED),
   })
   .readonly();
 
@@ -70,9 +70,15 @@ export type ReceiptItem = z.infer<typeof receiptItemFieldsSchema> & {
   readonly claims: Readonly<Record<ParticipantId, boolean>>;
 };
 
+/**
+ * Which of the participant colours a participant is shown in: a whole number of at least 0, read
+ * through `numberOrZeroSchema`, so text such as `'3'` reads as 3. Anything else reads as 0.
+ */
+const colorIdxSchema = numberOrZeroSchema.pipe(z.number().int().min(0)).catch(0);
+
 /** A participant's fields besides its id, read from what a peer stored, each with its fallback. */
 export const participantFieldsSchema = z
-  .object({ name: storedTextSchema('Friend'), colorIdx: numberOrZeroSchema })
+  .object({ name: storedTextSchema('Friend'), colorIdx: colorIdxSchema })
   .readonly();
 
 /** Someone splitting the bill. */

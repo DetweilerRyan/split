@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createRoomId } from './roomId';
-import { decodeRoomId, decodeRoomSegment, encodeRoomId, parseRoomPath, roomPath } from './roomPath';
+import {
+  decodeRoomId,
+  decodeRoomParam,
+  decodeRoomSegment,
+  encodeRoomId,
+  parseRoomPath,
+  roomPath,
+} from './roomPath';
 
 describe('room URL segments', () => {
   it('encodes a UUID room id as a URL-safe segment, and decodes it back', () => {
@@ -37,6 +44,22 @@ describe('room URL segments', () => {
       'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
     );
     expect(decodeRoomSegment('%E0%A4%A')).toBeNull();
+  });
+});
+
+describe('decodeRoomParam', () => {
+  it("decodes the route's room parameter as a segment", () => {
+    const roomId = createRoomId();
+    expect(decodeRoomParam(encodeRoomId(roomId))).toBe(roomId);
+    expect(decodeRoomParam('split-k3x9')).toBe('split-k3x9');
+  });
+
+  it.each([
+    ['a list, as a catch-all segment gives', ['split-k3x9']],
+    ['missing', undefined],
+    ['not text', 42],
+  ])('names no room when the parameter is %s', (_case, param) => {
+    expect(decodeRoomParam(param)).toBeNull();
   });
 });
 

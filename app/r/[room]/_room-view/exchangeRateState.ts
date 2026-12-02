@@ -1,16 +1,19 @@
-// The exchange rate's state and rules, apart from React: decoding the provider's reply, telling
-// whether a refresh is out or how it ended, and dating a rate typed by hand. useExchangeRate.ts
+// The exchange rate's state and rules, apart from React: telling whether a refresh is out or how
+// it ended, and dating a rate typed by hand. useExchangeRate.ts
 // holds the hook that uses them.
-import { type Rate, rateSchema } from '@/domain/money/amount';
+import type { Rate } from '@/domain/money/amount';
 import type { CurrencyCode } from '@/domain/money/currency';
 import { type RateDate, rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 
+/**
+ * A rate the provider gave, decoded, and the day it's from, or `null` for the day when it named
+ * none or it didn't decode. `null` when it gave none.
+ */
+export type Reply = { readonly rate: Rate; readonly date: RateDate | null } | null;
+
 /** Gets the rate from `base` to `quote`, or null when none is available. */
-export type FetchRate = (
-  base: CurrencyCode,
-  quote: CurrencyCode,
-) => Promise<{ readonly rate: number; readonly date: string } | null>;
+export type FetchRate = (base: CurrencyCode, quote: CurrencyCode) => Promise<Reply>;
 
 /** Where rates come from. */
 export type RateService = {
@@ -32,21 +35,6 @@ export type RefreshStatus = {
   readonly status: 'idle' | 'refreshing' | 'failed' | 'updated' | 'unchanged';
   readonly checkedAt: number | null;
 };
-
-/**
- * A rate the provider gave, decoded, and the day it's from, or `null` for the day when that didn't
- * decode. `null` when it gave none, or none above 0.
- */
-export type Reply = { readonly rate: Rate; readonly date: RateDate | null } | null;
-
-/** The provider's reply, decoded through the rate's and the rate date's codecs. */
-export function decodeReply(reply: Awaited<ReturnType<FetchRate>>): Reply {
-  if (reply === null) return null;
-  const rate = rateSchema.safeDecode(reply.rate);
-  if (!rate.success) return null;
-  const date = rateDateSchema.safeDecode(reply.date);
-  return { rate: rate.data, date: date.success ? date.data : null };
-}
 
 /** The room's rate, as the snapshot holds it. */
 export type RoomRate = Pick<RoomSnapshot, 'currency' | 'displayCurrency' | 'rate' | 'rateDate'>;

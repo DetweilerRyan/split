@@ -7,7 +7,7 @@ import type { RateService } from './exchangeRateState';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import {
-  type ExchangeRate,
+  type CachedRate,
   type RateSources,
   getExchangeRate,
   refreshExchangeRate,
@@ -35,7 +35,7 @@ async function renderEditor() {
   const store = new ReceiptStore(new Y.Doc());
   store.setMeta('title', 'Trattoria Da Enzo');
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
-  const rates = new Map<string, ExchangeRate>();
+  const rates = new Map<string, CachedRate>();
   const network = vi.fn<RateSources['fetch']>((url) => {
     const quote = new URL(url).searchParams.get('symbols') ?? '';
     return Promise.resolve({
@@ -46,7 +46,7 @@ async function renderEditor() {
   });
   const sources: RateSources = {
     cache: {
-      read: (key) => Promise.resolve(rates.get(key) ?? null),
+      read: (key) => Promise.resolve(rates.get(key)),
       write: (key, rate) => Promise.resolve(void rates.set(key, rate)),
     },
     fetch: network,

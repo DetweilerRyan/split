@@ -31,7 +31,7 @@ export function storedParticipantId(value: unknown, key: string): ParticipantId 
  * skips it, and so is one whose id isn't a participant id, as `storedParticipantId` says.
  */
 export function storedParticipants(
-  participants: Y.Map<Y.Map<unknown>>,
+  participants: Y.Map<unknown>,
 ): readonly Pick<Participant, 'id' | 'name'>[] {
   return [...participants.entries()].flatMap(([key, map]) => {
     if (!(map instanceof Y.Map)) return [];

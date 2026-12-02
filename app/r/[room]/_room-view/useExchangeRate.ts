@@ -11,7 +11,6 @@ import {
   type RefreshEnd,
   type RoomRate,
   convertsTo,
-  decodeReply,
   rateState,
   refreshEnded,
   refreshStatus,
@@ -49,7 +48,7 @@ export function useExchangeRate(
       return;
     }
     store.setExchangeRate(code, null, null);
-    const result = decodeReply(await fetchRate(base, code));
+    const result = await fetchRate(base, code);
     if (result !== null) store.setExchangeRate(code, result.rate, result.date);
     else showToast('Exchange rate unavailable offline; showing receipt currency only.');
   }
@@ -72,7 +71,7 @@ export function useExchangeRate(
     setOut(outNow.current);
     let reply: Reply;
     try {
-      reply = decodeReply(await rates.refresh(base, code));
+      reply = await rates.refresh(base, code);
     } catch {
       // A refresh that throws, as a network can, failed just as one that gives no rate did.
       reply = null;

@@ -4,10 +4,11 @@ import { useParams } from 'next/navigation';
 import { RoomViewRoot } from '../../RoomApp';
 
 /**
- * The room at `/r/<room>`. It only passes the raw segment on: `RoomViewRoot` decodes it in its
- * lazily loaded chunk, after the Temporal polyfill, and redirects to `/` when it names no room.
+ * The room at `/r/<room>`. It only passes the raw parameter on: `RoomViewRoot` checks and decodes
+ * it in its lazily loaded chunk, after the Temporal polyfill, and redirects to `/` when it names no
+ * room. `useParams` returns whatever type its caller names, so nothing is claimed of it here.
  */
 export default function RoomPage() {
-  const { room } = useParams<{ readonly room: string }>();
-  return <RoomViewRoot segment={room} />;
+  const params: Readonly<Record<string, unknown>> = useParams();
+  return <RoomViewRoot param={params.room} />;
 }
