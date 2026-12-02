@@ -22,7 +22,33 @@ Run locally with `npm run dev`, build with `npm run build`, and serve the produc
 
 ### Docker Sandbox
 
-For isolated agent development, see the [SplitSmart sandbox kit](.sbx-kits/splitsmart/README.md). It provisions Node.js and installs the dependencies pinned in `package-lock.json` (via `npm ci`) in a clone-mode sandbox, and describes the optional VS Code dev container. The ordinary local workflow above remains supported.
+For isolated agent development, the [SplitSmart sandbox kit](.sbx-kits/splitsmart/README.md) provisions Node.js, the dependencies pinned in `package-lock.json` and headless Chromium in a clone-mode sandbox. The ordinary local workflow above remains supported. To start it, run this on the host from the main checkout:
+
+```sh
+sbx run --clone --name splitsmart claude --kit ./.sbx-kits/splitsmart .
+```
+
+Inside the sandbox, wait until the setup log reports `SplitSmart setup complete`, then run the app:
+
+```sh
+cat ~/.cache/splitsmart-kit.log
+npm run dev -- --hostname 0.0.0.0
+```
+
+To open the app from the host, run `sbx port publish splitsmart 3000` there and use the address `sbx port ls splitsmart` shows.
+
+### Dev container
+
+The VS Code dev container runs inside the sandbox above, so start the sandbox first:
+
+1. Install VS Code's Remote - SSH and Dev Containers extensions.
+2. On the host, run `sbx setup ssh`.
+3. Connect to `splitsmart.sbx` with Remote - SSH and open the repository path inside the sandbox.
+4. Choose **Dev Containers: Reopen in Container**.
+
+The [sandbox kit README](.sbx-kits/splitsmart/README.md) covers troubleshooting, clone mode, network access and how the dev container is configured.
+
+### Deploying
 
 Vercel auto-detects Next.js; use its default build command and output with no `vercel.json` or SPA rewrites. The app uses Next.js's default server/hybrid deployment, and its pages are statically prerendered and `/api/mcp` is served on demand. Configure `NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY` in the Vercel Preview and Production environments only if using Liveblocks; it is client-exposed. WebRTC signaling uses the public signaling servers unless `NEXT_PUBLIC_WEBRTC_SIGNALING_URLS` lists others, comma-separated, before building; leave it unset on Vercel. The end-to-end tests set it to a local server. Room and ingest URL fragments and query parameters are handled client-side; ingest links live at `/ingest` (old root-level ingest links are forwarded there).
 
