@@ -467,7 +467,11 @@ const lookAlikes: readonly LookAlike[] = [
         fc.stringMatching(/^[a-zA-Z0-9]{1,20}$/),
         // A link to an IP address.
         fc
-          .tuple(fc.constantFrom('', 'https://', 'http://'), ipHost, fc.constantFrom('', '/', '/menu'))
+          .tuple(
+            fc.constantFrom('', 'https://', 'http://'),
+            ipHost,
+            fc.constantFrom('', '/', '/menu'),
+          )
           .map((parts) => parts.join('')),
         // A link with a user name and a password in it.
         fc

@@ -23,19 +23,42 @@ const websiteLine = fc.oneof(
   fc.string(),
   // An IP address, which a receipt's website never is, in each form the URL parser reads, and digits
   // alone, which it reads as one (#219).
-  fc.oneof(fc.ipV4(), fc.ipV4Extended(), fc.ipV6().map((ip) => `[${ip}]`), fc.nat().map(String)),
+  fc.oneof(
+    fc.ipV4(),
+    fc.ipV4Extended(),
+    fc.ipV6().map((ip) => `[${ip}]`),
+    fc.nat().map(String),
+  ),
   fc
     .tuple(fc.constantFrom('', 'http://', 'https://', '@'), fc.ipV4Extended(), fc.webPath())
     .map(([prefix, ip, path]) => prefix + ip + path),
 );
 
 /**
- * Whether `hostname`, as a URL gives it, names an IP address, by the URL standard's own test: an
- * IPv4 host ends in a number, and an IPv6 one has colons.
+ * Whether `hostname`, as a URL gives it, names an IPv4 address, by the URL standard's own test: it
+ * ends in a number. An IPv6 host has no dot, which the property checks first.
  */
-function namesIpAddress(hostname: string): boolean {
-  return /^\d+$/.test(hostname.split('.').at(-1) ?? '') || hostname.includes(':');
+function namesIpv4Address(hostname: string): boolean {
+  return /^\d+$/.test(hostname.split('.').at(-1) ?? '');
 }
+
+/**
+ * A domain that only looks like an IP address, which must still link: labels of digits, or of
+ * letters outside ASCII, before a name of letters, as `123.com`, `1e3.com` and `café.com` are.
+ */
+const numberLikeDomain = fc
+  .tuple(
+    fc.array(
+      fc.oneof(
+        fc.nat().map(String),
+        fc.stringMatching(/^\d{1,3}e\d{1,3}$/),
+        fc.constantFrom('café', 'pizzería', 'ресторан'),
+      ),
+      { minLength: 1, maxLength: 3 },
+    ),
+    fc.constantFrom('com', 'hr', 'it', 'restaurant'),
+  )
+  .map(([labels, tld]) => [...labels, tld].join('.'));
 
 describe('parseWebsiteLink', () => {
   it('only ever links a web address on a named host, never an IP address, with no credentials in it', () => {
@@ -45,7 +68,7 @@ describe('parseWebsiteLink', () => {
         if (url === null) return;
         expect(['http:', 'https:']).toContain(url.protocol);
         expect(url.hostname).toContain('.');
-        expect(namesIpAddress(url.hostname)).toBe(false);
+        expect(namesIpv4Address(url.hostname)).toBe(false);
         expect(url.username).toBe('');
         expect(url.password).toBe('');
       }),
@@ -53,9 +76,9 @@ describe('parseWebsiteLink', () => {
     );
   });
 
-  it('links a bare domain to that domain over https', () => {
+  it('links a bare domain to that domain over https, even one that looks like a number', () => {
     fc.assert(
-      fc.property(fc.domain(), (domain) => {
+      fc.property(fc.oneof(fc.domain(), numberLikeDomain), (domain) => {
         const url = parseWebsiteLink(domain);
         expect(url?.protocol).toBe('https:');
         expect(url?.hostname).toBe(new URL(`http://${domain}`).hostname);

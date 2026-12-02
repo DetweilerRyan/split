@@ -5,7 +5,7 @@ import type { ReadonlyURL } from '@/utils/types/readonlyURL';
 /**
  * The receipt's website as a link: an `http:` or `https:` URL as written, or a bare domain such as
  * `daenzoal29.com` over https. `null` for anything else a receipt's website line might hold, such as
- * an email address, another scheme, a note, or an IP address, which a phone number's digits read as.
+ * an email address, another scheme, a note, or an IP address, as digits alone, such as `12345`, read.
  */
 export function parseWebsiteLink(website: string): ReadonlyURL | null {
   let url: URL;
@@ -16,22 +16,22 @@ export function parseWebsiteLink(website: string): ReadonlyURL | null {
     return null;
   }
   // A bare `info@daenzoal29.com` parses with `info` as the username, and a bare `localhost` or a
-  // note's first word as a single-label host: neither is a website. Nor is an IP address (#219).
+  // note's first word as a single-label host: neither is a website. Nor is an IP address (#219): an
+  // IPv6 host never has a dot, and an IPv4 one is refused below.
   const isWebsite =
     url.hostname.includes('.') &&
-    !isIpAddress(url.hostname) &&
+    !isIpv4Address(url.hostname) &&
     url.username === '' &&
     url.password === '';
   return isWebsite ? url : null;
 }
 
 /**
- * Whether a URL's `hostname` is an IP address. The URL parser reads any host whose last label is a
- * number as IPv4, so `12345` and `1.2.3` read as one too, and writes each as four numbers. It writes
- * an IPv6 address in brackets.
+ * Whether a URL's `hostname` is an IPv4 address. The URL parser reads any host whose last label is
+ * a number as one, so `12345` and `1.2.3` do too, and writes each as four numbers.
  */
-function isIpAddress(hostname: string): boolean {
-  return hostname.startsWith('[') || /^\d+\.\d+\.\d+\.\d+$/.test(hostname);
+function isIpv4Address(hostname: string): boolean {
+  return /^\d+\.\d+\.\d+\.\d+$/.test(hostname);
 }
 
 /** Whether `website` is the website its text links to, with its text trimmed. */

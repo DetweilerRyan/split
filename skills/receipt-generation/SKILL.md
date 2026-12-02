@@ -41,7 +41,7 @@ Read the receipt and produce a seed object with this shape:
 The example's `address`, `phone`, `website`, `purchasedAt` and `mealType` are optional: omit each one the receipt doesn't give.
 
 - **Restaurant details:** Copy `address`, `phone` and `website` as printed, without a label such as `Tel:` or `Web:`. Omit any that are absent, and never invent them. The room header shows them.
-- **Website and phone:** Leave out a `website` that isn't a website, such as an email, a social handle or a number. Leave out a `phone` with no digit.
+- **Website and phone:** Leave out a `website` that isn't a website, such as an email, a social handle, a phone number or an IP address. Leave out a `phone` with no digit.
 - **Purchase time:** Write the printed local time as `purchasedAt`, in the form `YYYY-MM-DDTHH:mm`, or `YYYY-MM-DD` without a time. Convert a printed `24/11/2026 19:45` to `2026-11-24T19:45`.
 - **Ambiguous dates:** Read a date such as `03/04/2026` in the restaurant country's order. Omit `purchasedAt` when the order is still unclear.
 - **Refused seeds:** The app refuses a whole seed holding a field not in its form. The MCP tool then returns an error naming the field: correct it and call again.
