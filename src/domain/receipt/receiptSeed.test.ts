@@ -323,7 +323,7 @@ describe('receiptSeedSchema', () => {
             "type": "string",
           },
           "website": {
-            "description": "Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when no website is printed, such as when only an email or a social handle is.",
+            "description": "Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when no website is printed, such as when only an email, a social handle or a number is.",
             "maxLength": 200,
             "type": "string",
           },

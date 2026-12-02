@@ -167,18 +167,24 @@ const hostLabel = fc.oneof(
   fc.constantFrom('café', 'pizzería', 'ресторан'),
 );
 
-/** A host: a domain, with `www.` or without, or an IPv4 address. */
-const host = fc.oneof(
-  fc
-    .tuple(
-      fc.constantFrom('', 'www.', 'WWW.'),
-      fc.array(hostLabel, { minLength: 1, maxLength: 3 }),
-      fc.constantFrom('.com', '.hr', '.it', '.co.uk', '.COM', '.Restaurant'),
-    )
-    .map(([www, labels, tld]) => `${www}${labels.join('.')}${tld}`),
-  fc
-    .array(fc.integer({ min: 0, max: 255 }), { minLength: 4, maxLength: 4 })
-    .map((parts) => parts.join('.')),
+/** A host: a domain, with `www.` or without. */
+const host = fc
+  .tuple(
+    fc.constantFrom('', 'www.', 'WWW.'),
+    fc.array(hostLabel, { minLength: 1, maxLength: 3 }),
+    fc.constantFrom('.com', '.hr', '.it', '.co.uk', '.COM', '.Restaurant'),
+  )
+  .map(([www, labels, tld]) => `${www}${labels.join('.')}${tld}`);
+
+/**
+ * An IP address, which a website never is (#219), in each form the URL parser reads as one: four
+ * numbers, fewer or in hexadecimal, digits alone, or IPv6 in brackets.
+ */
+const ipHost = fc.oneof(
+  fc.ipV4(),
+  fc.ipV4Extended(),
+  fc.nat().map(String),
+  fc.ipV6().map((ip) => `[${ip}]`),
 );
 
 /**
@@ -455,10 +461,14 @@ const lookAlikes: readonly LookAlike[] = [
         fc
           .tuple(fc.stringMatching(/^[a-z0-9._+-]{1,20}$/), host)
           .map(([name, at]) => `${name}@${at}`),
-        // A social handle, or a single word, whose host has no dot. Each starts with a letter: a
-        // host of digits alone, such as `12345`, reads as an IPv4 address, `0.0.48.57`.
-        fc.stringMatching(/^@[a-zA-Z_][a-zA-Z0-9_]{0,19}$/),
-        fc.stringMatching(/^[a-zA-Z][a-zA-Z0-9]{0,19}$/),
+        // A social handle, or a single word, whose host has no dot, or reads as an IP address, as
+        // `12345` does.
+        fc.stringMatching(/^@[a-zA-Z0-9_]{1,20}$/),
+        fc.stringMatching(/^[a-zA-Z0-9]{1,20}$/),
+        // A link to an IP address.
+        fc
+          .tuple(fc.constantFrom('', 'https://', 'http://'), ipHost, fc.constantFrom('', '/', '/menu'))
+          .map((parts) => parts.join('')),
         // A link with a user name and a password in it.
         fc
           .tuple(

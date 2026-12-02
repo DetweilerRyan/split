@@ -21,16 +21,31 @@ const websiteLine = fc.oneof(
     .tuple(fc.constantFrom('javascript:', 'ftp://', 'tel:', 'data:'), fc.string())
     .map(([s, r]) => s + r),
   fc.string(),
+  // An IP address, which a receipt's website never is, in each form the URL parser reads, and digits
+  // alone, which it reads as one (#219).
+  fc.oneof(fc.ipV4(), fc.ipV4Extended(), fc.ipV6().map((ip) => `[${ip}]`), fc.nat().map(String)),
+  fc
+    .tuple(fc.constantFrom('', 'http://', 'https://', '@'), fc.ipV4Extended(), fc.webPath())
+    .map(([prefix, ip, path]) => prefix + ip + path),
 );
 
+/**
+ * Whether `hostname`, as a URL gives it, names an IP address, by the URL standard's own test: an
+ * IPv4 host ends in a number, and an IPv6 one has colons.
+ */
+function namesIpAddress(hostname: string): boolean {
+  return /^\d+$/.test(hostname.split('.').at(-1) ?? '') || hostname.includes(':');
+}
+
 describe('parseWebsiteLink', () => {
-  it('only ever links a web address on a named host, with no credentials in it', () => {
+  it('only ever links a web address on a named host, never an IP address, with no credentials in it', () => {
     fc.assert(
       fc.property(websiteLine, (website) => {
         const url = parseWebsiteLink(website);
         if (url === null) return;
         expect(['http:', 'https:']).toContain(url.protocol);
         expect(url.hostname).toContain('.');
+        expect(namesIpAddress(url.hostname)).toBe(false);
         expect(url.username).toBe('');
         expect(url.password).toBe('');
       }),

@@ -29,6 +29,28 @@ describe('parseWebsiteLink', () => {
   ])('links nothing for %s', (_kind, website) => {
     expect(parseWebsiteLink(website)).toBeNull();
   });
+
+  // The URL parser reads a host whose last label is a number as an IPv4 address, so `12345` would
+  // link to https://0.0.48.57/. A receipt's website is never an IP address, as the owner chose (#219).
+  it.each([
+    ['digits alone, as a phone number is', '12345'],
+    ['digits after an @', '@123'],
+    ['a shortened IPv4 address', '1.2.3'],
+    ['a hexadecimal IPv4 address', '0x7f.1'],
+    ['an IPv4 address', '192.168.0.1'],
+    ['an IPv4 address in a URL', 'https://192.168.0.1/menu'],
+    ['an IPv6 address', 'http://[::1]/'],
+  ])('links nothing for %s, which names an IP address', (_kind, website) => {
+    expect(parseWebsiteLink(website)).toBeNull();
+  });
+
+  it.each([
+    ['an international domain', 'café.com', 'https://xn--caf-dma.com/'],
+    ['a domain whose name is digits', '123.com', 'https://123.com/'],
+    ['a domain whose name reads as a number', '1e3.com', 'https://1e3.com/'],
+  ])('links %s, which names no IP address', (_kind, website, href) => {
+    expect(parseWebsiteLink(website)?.href).toBe(href);
+  });
 });
 
 describe('mapsLink', () => {
@@ -68,6 +90,7 @@ describe('websiteSchema', () => {
     'mailto:info@daenzoal29.com',
     'Ask at the till',
     'localhost',
+    '12345',
     '',
   ])('refuses %j, which parseWebsiteLink links nothing for', (text) => {
     expect(websiteSchema.safeDecode(text).error?.issues[0]?.message).toBe(
