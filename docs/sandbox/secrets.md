@@ -20,7 +20,7 @@ Inside the sandbox, `gh auth status` reports "not logged in" even when this work
 
 ### GitHub token scopes
 
-Give the GitHub token the `read:user` and `user:email` scopes, which `gh auth login` doesn't request. The dev container's GitHub extension needs them to find a branch's pull request and to list issues. Without them, its **GitHub Pull Request** output log shows "Your token has not been granted the required scopes".
+Give the GitHub token the `read:user` and `user:email` scopes, which `gh auth login` doesn't request by default. The dev container's GitHub extension needs them to find a branch's pull request and to list issues. Without them, its **GitHub Pull Request** output log shows "Your token has not been granted the required scopes".
 
 To add them, run this on the host, then run `sbx secret set github` again:
 
