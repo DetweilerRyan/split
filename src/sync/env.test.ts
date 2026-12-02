@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PUBLIC_SIGNALING_URLS, parseEnv } from './env';
 
 const KEY = 'NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY';
@@ -29,7 +29,7 @@ describe('parseEnv', () => {
     (key) => {
       expect(() => parseEnv({ [KEY]: key })).toThrow(
         new Error(
-          "The app's environment isn't set up as it needs:\n" +
+          'Some environment variables are malformed:\n' +
             `- ${KEY} must be a Liveblocks public key, such as pk_prod_…, or be left unset for WebRTC.`,
         ),
       );
@@ -49,18 +49,28 @@ describe('parseEnv', () => {
     ).toStrictEqual(['wss://signal.example.com', 'ws://localhost:4444']);
   });
 
+  it.each(['ws://localhost:4444', 'ws://127.0.0.1:4444', 'ws://[::1]:4444'])(
+    'accepts a local signalling server, %j, as the end-to-end tests run',
+    (url) => {
+      expect(parseEnv({ [URLS]: url }).signalingUrls).toStrictEqual([url]);
+    },
+  );
+
   it.each([
     'https://signal.example.com',
     'signal.example.com',
     'wss:/signal.example.com',
     'wss://',
+    // A browser refuses ws:// to a remote host from an HTTPS page, so the app couldn't sync.
+    'ws://signal.example.com',
+    'WS://localhost:4444',
   ])(
-    "refuses a signalling server, %j, that isn't a wss:// or ws:// URL, naming the variable and its form",
+    "refuses a signalling server, %j, that isn't a wss:// URL, or a ws:// one to localhost, naming the variable and its form",
     (url) => {
       expect(() => parseEnv({ [URLS]: `wss://signal.example.com,${url}` })).toThrow(
         new Error(
-          "The app's environment isn't set up as it needs:\n" +
-            `- ${URLS} lists ${JSON.stringify(url)}, which isn't a wss:// or ws:// URL. ` +
+          'Some environment variables are malformed:\n' +
+            `- ${URLS} lists ${JSON.stringify(url)}, which isn't a wss:// URL, or a ws:// one to localhost. ` +
             'List wss:// URLs, separated by commas, or leave it unset for the public servers.',
         ),
       );
@@ -70,11 +80,30 @@ describe('parseEnv', () => {
   it('names each malformed variable', () => {
     expect(() => parseEnv({ [KEY]: 'secret', [URLS]: 'https://a.example' })).toThrow(
       new Error(
-        "The app's environment isn't set up as it needs:\n" +
+        'Some environment variables are malformed:\n' +
           `- ${KEY} must be a Liveblocks public key, such as pk_prod_…, or be left unset for WebRTC.\n` +
-          `- ${URLS} lists "https://a.example", which isn't a wss:// or ws:// URL. ` +
+          `- ${URLS} lists "https://a.example", which isn't a wss:// URL, or a ws:// one to localhost. ` +
           'List wss:// URLs, separated by commas, or leave it unset for the public servers.',
       ),
     );
+  });
+});
+
+describe('next.config.ts', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('checks the environment when it loads, so a malformed value fails the build (#183)', async () => {
+    vi.stubEnv(KEY, 'sk_prod_secret');
+    vi.resetModules();
+    await expect(import('../../next.config')).rejects.toThrow(`- ${KEY} must be a Liveblocks`);
+  });
+
+  it('loads when the environment is well formed', async () => {
+    vi.stubEnv(KEY, 'pk_prod_abc123');
+    vi.resetModules();
+    await expect(import('../../next.config')).resolves.toHaveProperty('default');
   });
 });

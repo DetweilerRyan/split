@@ -40,7 +40,7 @@ export function decodeRoomSegment(segment: string): RoomId | null {
 
 /**
  * A route's `room` parameter as text. Next gives a parameter as a list for a catch-all segment, and
- * leaves it out when the route has none, so anything but one string reads as `''`, which names no
+ * leaves it out on a route without one, so anything but one string reads as `''`, which names no
  * room.
  */
 const roomParamSchema = z.string().catch('');

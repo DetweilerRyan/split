@@ -29,15 +29,14 @@ export type ExchangeRate = z.output<typeof exchangeRateSchema>;
 export type CachedRate = z.input<typeof exchangeRateSchema>;
 
 /**
- * What the rate provider answers for `quote`, checked only as far as requestRate reads it: the
- * rate, through its codec, and the day it's from, which is `null` when it doesn't decode.
+ * What the rate provider answers, checked only as far as requestRate reads it: its rates, each a
+ * JSON number, and the day they're from, `null` when it doesn't decode. A rate is a number here,
+ * since the rate's codec also reads text, such as `'0x10'`, which a provider never sends.
  */
-function rateResponseSchema(quote: CurrencyCode) {
-  return z.object({
-    date: rateDayOrNoneSchema,
-    rates: z.object({ [quote]: rateSchema }),
-  });
-}
+const rateResponseSchema = z.object({
+  date: rateDayOrNoneSchema,
+  rates: z.record(z.string(), z.number()),
+});
 
 const DB_NAME = 'splitsmart-rates';
 const STORE = 'rates';
@@ -191,9 +190,11 @@ async function requestRate(
 ): Promise<ExchangeRate> {
   const response = await fetchRate(`${API}?base=${base}&symbols=${quote}`);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const data = rateResponseSchema(quote).safeParse(await response.json());
+  const data = rateResponseSchema.safeParse(await response.json());
   if (!data.success) throw new Error('No rate');
-  const rate = data.data.rates[quote];
-  if (rate === undefined) throw new Error('No rate');
-  return { base, quote, rate, date: data.data.date, fetchedAt: now };
+  const given = data.data.rates[quote];
+  if (given === undefined) throw new Error('No rate');
+  const rate = rateSchema.safeDecode(given);
+  if (!rate.success) throw new Error('No rate');
+  return { base, quote, rate: rate.data, date: data.data.date, fetchedAt: now };
 }

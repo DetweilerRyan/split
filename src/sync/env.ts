@@ -17,8 +17,8 @@ const settingText = z
   .transform((text) => text?.trim() ?? '');
 
 /**
- * A Liveblocks public key, as `@liveblocks/client` checks it: `pk_` and the rest of the key, such
- * as `pk_prod_…` or `pk_dev_…`. `null` when it's not set.
+ * A Liveblocks public key, such as `pk_prod_…` or `pk_dev_…`: `pk_` and the rest, with no space.
+ * Liveblocks only checks the `pk_` prefix; this also refuses `pk_` alone. `null` when it's not set.
  */
 const liveblocksPublicKeySchema = settingText
   .pipe(
@@ -31,16 +31,23 @@ const liveblocksPublicKeySchema = settingText
   )
   .transform((key) => (key === '' ? null : key));
 
-/** A y-webrtc signalling server: a `wss://` URL, or a `ws://` one, such as a local server. */
+/** A y-webrtc signalling server: a `wss://` URL, or a `ws://` one to this machine. */
 const signalingUrlSchema = z.string().refine(isSignalingUrl, { error: signalingUrlError });
 
-/** Whether `text` is a URL that starts `wss://` or `ws://`, with a host after it. */
+/**
+ * The hosts a `ws://` signalling server may have. A browser refuses `ws://` to any other host from
+ * an HTTPS page, so the app couldn't sync; a local server, as the end-to-end tests run, is exempt.
+ */
+const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** Whether `text` is a `wss://` URL with a host, or a `ws://` one to this machine. */
 function isSignalingUrl(text: string): boolean {
-  return /^wss?:\/\/[^/?#]/.test(text) && URL.canParse(text);
+  if (!/^wss?:\/\/[^/?#]/.test(text) || !URL.canParse(text)) return false;
+  return text.startsWith('wss://') || LOCAL_HOSTS.has(new URL(text).hostname);
 }
 
 function signalingUrlError(issue: { readonly input?: unknown }): string {
-  return `lists ${JSON.stringify(issue.input)}, which isn't a wss:// or ws:// URL. List wss:// URLs, separated by commas, or leave it unset for the public servers`;
+  return `lists ${JSON.stringify(issue.input)}, which isn't a wss:// URL, or a ws:// one to localhost. List wss:// URLs, separated by commas, or leave it unset for the public servers`;
 }
 
 /**
@@ -82,7 +89,7 @@ export function parseEnv(variables: Readonly<Record<string, string | undefined>>
   const problems = result.error.issues.map(
     (issue) => `- ${String(issue.path[0])} ${issue.message}.`,
   );
-  throw new Error(`The app's environment isn't set up as it needs:\n${problems.join('\n')}`);
+  throw new Error(`Some environment variables are malformed:\n${problems.join('\n')}`);
 }
 
 /** The app's environment, checked when this module loads. */
