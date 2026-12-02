@@ -6,7 +6,7 @@ The container runs only inside a clone-mode sandbox made from the [sandbox kit](
 
 ## Before you start
 
-- **Create the sandbox** with the command in the root [README](../README.md#docker-sandbox), and note the name you gave it.
+- **Create the sandbox** with the command in the root [README](../README.md#start-a-sandbox), and note the name you gave it.
 - **Install VS Code on the host,** with the Remote - SSH and Dev Containers extensions. Remote - SSH reaches the sandbox; Dev Containers then builds and opens the container inside it.
 
 ## Opening it

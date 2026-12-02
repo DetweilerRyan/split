@@ -19,6 +19,7 @@ The reasons for [Single source of truth](single-source-of-truth.md)'s rules. The
 ## Quick-start steps in the README
 
 - **Asked for by the owner on #222,** on 2026-12-02. The session asked whether to keep the dev container's steps in two places, and [the owner's review](https://github.com/DetweilerRyan/split/pull/222#discussion_r4771316736) answered: "go ahead and create a new readme in the .devcontainer/README.md that contains more details on the dev container setup and a more detailed steps (meant to provide more understanding to the reader) than the ones shown here (which are meant to be a quick and dirty - just get me in there set of instructions)."
+- **Widened the same day** to any document the README's steps come from. The owner [asked for first-time `sbx` setup](https://github.com/DetweilerRyan/split/pull/222#issuecomment-7350378440), whose GitHub token step repeats [Sandbox secrets](../sandbox/secrets.md).
 - **Why it's allowed:** a reader starting out needs the steps where they land first, without the reasons. The full document stays the owner of what each step does and why.
 - **Option not taken:** a link alone from the README. It kept one copy, but left the reader no steps to follow there.
 - **Reopen when:** the two copies drift apart, or the README's steps grow past what gets a reader running.

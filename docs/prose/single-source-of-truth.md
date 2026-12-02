@@ -65,7 +65,7 @@ This applies to the same **fact**, not to similar-looking **text**. Two passages
 ## Allowed repetition
 
 - **Commands meant to be copied** keep their literal values so they run as written.
-- **Quick-start steps in `README.md`** may repeat the steps the sandbox kit or dev container document explains. Keep them to what gets a reader running, and link to that document.
+- **Quick-start steps in `README.md`** may repeat steps that another document, such as the sandbox kit, the dev container or sandbox secrets document, explains. Keep them to what gets a reader running, and link to that document.
 - **Error text in troubleshooting notes** is quoted exactly so a search lands there.
 - **A skill or prompt used outside this repository,** such as one served by the MCP server, may carry a copy of a rule it can't link to. Mark the copy as derived from its owner.
 - **Pull request and issue descriptions** link to files rather than restating content that will keep changing.

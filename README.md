@@ -12,6 +12,43 @@ Public-key mode is client-only and does not authenticate users or restrict acces
 
 ## Getting started
 
+### Install and set up sbx (first time only)
+
+Agents run in a [Docker Sandbox](https://docs.docker.com/ai/sandboxes/), which the `sbx` CLI manages. Install `sbx` 0.53 or newer on the host; Docker Desktop isn't needed. Docker's [install guide](https://docs.docker.com/ai/sandboxes/install/) lists each system's requirements, such as virtualization.
+
+macOS:
+
+```sh
+brew trust docker/tap
+brew install docker/tap/sbx
+```
+
+Windows:
+
+```powershell
+winget install -h Docker.sbx
+```
+
+Ubuntu:
+
+```sh
+curl -fsSL https://get.docker.com | sudo REPO_ONLY=1 sh
+sudo apt install docker-sbx
+```
+
+Then sign in to Docker and choose the Balanced network policy:
+
+```sh
+sbx login
+sbx policy init balanced
+```
+
+Give every sandbox your GitHub token, so agents can push and open pull requests. This needs the [GitHub CLI](https://cli.github.com/) signed in on the host. The token stays on the host, as [Sandbox secrets](docs/sandbox/secrets.md) explains.
+
+```sh
+sbx secret set github -t "$(gh auth token)"
+```
+
 ### Clone the repository
 
 Clone the repository to a `<path>` of your choice on the host, then change into it:
@@ -21,7 +58,7 @@ git clone https://github.com/DetweilerRyan/split.git <path>
 cd <path>
 ```
 
-### Docker Sandbox
+### Start a sandbox
 
 The [sandbox kit](.sbx-kits/splitsmart/README.md) runs an agent in an isolated sandbox with the dependencies installed. To create one, run this from `<path>`:
 
@@ -34,6 +71,8 @@ sbx run --clone --name <name> claude --kit ./.sbx-kits/splitsmart .
 ```sh
 sbx run --clone --name splitsmart claude --kit ./.sbx-kits/splitsmart .
 ```
+
+The first time Claude Code starts in a sandbox, sign in with `/login`. To use an API key instead, store it on the host with `sbx secret set anthropic` before creating the sandbox.
 
 To return to an existing sandbox, running or stopped, run this from any folder. `sbx ls` lists your sandboxes' names.
 
