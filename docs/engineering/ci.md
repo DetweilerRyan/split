@@ -22,6 +22,7 @@
   curl -s https://mcr.microsoft.com/v2/playwright/tags/list | grep -o '"v<version>-noble"'
   ```
 
+- **The Liveblocks dev server's image moves as one.** The `liveblocks` service in `ci.yml` must name the image [`e2e/liveblocksDevServer.ts`](../../e2e/liveblocksDevServer.ts) names, by the same digest. Change both in the same commit.
 - **Pin each action to a full commit SHA,** with its release tag in a comment: `uses: actions/checkout@<sha> # v7.0.1`. Choose a release published at least two weeks earlier, as [dependencies](dependencies.md#after-approval) says for packages. Resolve the SHA with `gh api repos/<owner>/<action>/commits/<tag> -q .sha`.
 - **Use the standard `ubuntu-latest` runner,** never a larger runner. Larger runners are billed even on a public repository.
 - **Run every tooling test, and oxCrap's score of itself, in the `Tooling tests` job only.** Keep the other checks in the `Definition of done` job.

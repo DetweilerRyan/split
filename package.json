@@ -21,8 +21,8 @@
     "oxcrap:tooling": "node scripts/oxcrap/oxcrap.ts -c scripts/oxcrap/.oxcraprc.json"
   },
   "dependencies": {
-    "@liveblocks/client": "^3.24.5",
-    "@liveblocks/yjs": "^3.24.5",
+    "@liveblocks/client": "3.25.1",
+    "@liveblocks/yjs": "3.25.1",
     "@modelcontextprotocol/server": "^2.4.0",
     "@vercel/functions": "^3.11.1",
     "dialog-closedby-polyfill": "1.4.0",

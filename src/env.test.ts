@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { PUBLIC_SIGNALING_URLS, parseEnv } from './env';
 
 const KEY = 'NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY';
+const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';
 const URLS = 'NEXT_PUBLIC_WEBRTC_SIGNALING_URLS';
 
 describe('parseEnv', () => {
-  it('uses WebRTC and the public signalling servers when neither variable is set', () => {
+  it("uses WebRTC, Liveblocks' own servers and the public signalling servers when no variable is set", () => {
     expect(parseEnv({})).toStrictEqual({
       liveblocksPublicKey: null,
+      liveblocksBaseUrl: null,
       signalingUrls: PUBLIC_SIGNALING_URLS,
     });
   });
@@ -31,6 +33,30 @@ describe('parseEnv', () => {
         new Error(
           'Some environment variables are malformed:\n' +
             `- ${KEY} must be a Liveblocks public key, such as pk_prod_…, or be left unset for WebRTC.`,
+        ),
+      );
+    },
+  );
+
+  it.each(['', '  '])("reads a blank Liveblocks server, %j, as Liveblocks' own", (url) => {
+    expect(parseEnv({ [BASE_URL]: url }).liveblocksBaseUrl).toBeNull();
+  });
+
+  it.each([
+    ['http://localhost:1153', 'http://localhost:1153'],
+    [' http://liveblocks:1153\n', 'http://liveblocks:1153'],
+    ['https://liveblocks.example.com', 'https://liveblocks.example.com'],
+  ])('reads the Liveblocks server %j as %j', (url, read) => {
+    expect(parseEnv({ [BASE_URL]: url }).liveblocksBaseUrl).toBe(read);
+  });
+
+  it.each(['localhost:1153', 'ws://localhost:1153', 'https://'])(
+    "refuses a Liveblocks server, %j, that isn't an http:// or https:// URL, naming the variable and its form",
+    (url) => {
+      expect(() => parseEnv({ [BASE_URL]: url })).toThrow(
+        new Error(
+          'Some environment variables are malformed:\n' +
+            `- ${BASE_URL} must be an http:// or https:// URL, such as http://localhost:1153, or be left unset for Liveblocks' own servers.`,
         ),
       );
     },

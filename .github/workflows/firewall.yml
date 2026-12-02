@@ -1,0 +1,62 @@
+# Applies vercel/firewall.json as the Vercel project's whole firewall configuration, so the
+# firewall is configured from the repository and never in the dashboard. The PUT replaces every
+# rule, so a rule added in the dashboard is lost on the next run: add it to the file instead.
+# docs/sandbox/secrets.md says which repository secrets it needs.
+name: Firewall
+
+on:
+  push:
+    branches: [main]
+    paths: [vercel/firewall.json, .github/workflows/firewall.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: firewall
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    name: Apply the firewall configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the API address
+        run: |
+          : "${VERCEL_TOKEN:?Set the VERCEL_TOKEN repository secret}"
+          : "${VERCEL_PROJECT_ID:?Set the VERCEL_PROJECT_ID repository secret}"
+          query="projectId=$VERCEL_PROJECT_ID"
+          if [ -n "$VERCEL_TEAM_ID" ]; then query="$query&teamId=$VERCEL_TEAM_ID"; fi
+          echo "FIREWALL_URL=https://api.vercel.com/v1/security/firewall/config?$query" >> "$GITHUB_ENV"
+      - name: Show the live configuration it replaces
+        # A project that has never had a configuration may answer 404, which is nothing to replace.
+        run: |
+          status=$(curl -sS -o live.json -w '%{http_code}' \
+            -H "Authorization: Bearer $VERCEL_TOKEN" "$FIREWALL_URL")
+          case "$status" in
+            200) jq '.active | {firewallEnabled, rules, ips, managedRules, crs}' live.json ;;
+            404) echo 'The project has no firewall configuration yet.' ;;
+            *) echo "Reading the live configuration failed with HTTP $status:"; cat live.json; exit 1 ;;
+          esac
+      - name: Apply vercel/firewall.json
+        run: |
+          curl --fail-with-body -sS -X PUT \
+            -H "Authorization: Bearer $VERCEL_TOKEN" -H 'Content-Type: application/json' \
+            --data @vercel/firewall.json "$FIREWALL_URL" > /dev/null
+      - name: Check every rule in the file is live
+        run: |
+          live=$(curl --fail-with-body -sS -H "Authorization: Bearer $VERCEL_TOKEN" "$FIREWALL_URL")
+          missing=$(jq -n --argjson live "$live" --slurpfile file vercel/firewall.json \
+            '[$file[0].rules[].name] - [$live.active.rules[]?.name]')
+          if [ "$missing" != "[]" ]; then
+            echo "These rules aren't live after the PUT: $missing"
+            exit 1
+          fi
+          echo "$live" | jq '.active | {firewallEnabled, rules}'

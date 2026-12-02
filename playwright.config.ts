@@ -1,12 +1,46 @@
 import { defineConfig } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
+import {
+  LIVEBLOCKS_DEV_PUBLIC_KEY,
+  LIVEBLOCKS_DEV_SERVER_IMAGE,
+  LIVEBLOCKS_DEV_SERVER_PORT,
+  liveblocksDevServerIsExternal,
+  liveblocksDevServerUrl,
+} from './e2e/liveblocksDevServer';
 import type { CastOptions } from './e2e/screenplay/fixtures';
 
 // End-to-end acceptance tests: Gherkin features in e2e/features, run by Playwright Test through
-// playwright-bdd. docs/engineering/testing/end-to-end-testing.md says how to write them. Both servers
-// are started here and stay on this machine, so a run makes no request to the internet.
+// playwright-bdd. docs/engineering/testing/end-to-end-testing.md says how to write them. The app and
+// the Liveblocks dev server it syncs through stay on this machine, so a run makes no request to the
+// internet.
 const appPort = 3100;
-const signalingPort = 4455;
+const liveblocksContainer = 'splitsmart-e2e-liveblocks';
+
+// Liveblocks' dev server, in Docker. CI runs it as a service instead. docker run passes the stop
+// signal on to the container; --init lets the server, which would otherwise be its process 1 and
+// ignore the signal, stop on it; and --rm then removes the container.
+const liveblocksDevServer = {
+  command:
+    `exec docker run --rm --init --name ${liveblocksContainer} ` +
+    `-p ${LIVEBLOCKS_DEV_SERVER_PORT}:${LIVEBLOCKS_DEV_SERVER_PORT} ${LIVEBLOCKS_DEV_SERVER_IMAGE}`,
+  url: `${liveblocksDevServerUrl}/health`,
+  timeout: 120_000,
+  gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+  reuseExistingServer: false,
+} as const;
+
+const app = {
+  // Built here rather than reused: NEXT_PUBLIC_ variables are fixed at build time, and a server
+  // already listening could be an older build pointing at Liveblocks itself.
+  command: `npm run build && npm run start -- --port ${appPort}`,
+  env: {
+    NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY: LIVEBLOCKS_DEV_PUBLIC_KEY,
+    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksDevServerUrl,
+  },
+  url: `http://localhost:${appPort}`,
+  timeout: 240_000,
+  reuseExistingServer: false,
+} as const;
 
 const testDir = defineBddConfig({
   features: 'e2e/features/*.feature',
@@ -33,22 +67,5 @@ export default defineConfig<object, CastOptions>({
       grepInvert: /@no-browser/,
     },
   ],
-  webServer: [
-    {
-      // y-webrtc's own signaling server, so peers find each other without the public ones.
-      command: 'node node_modules/y-webrtc/bin/server.js',
-      env: { PORT: String(signalingPort) },
-      url: `http://localhost:${signalingPort}`,
-      reuseExistingServer: false,
-    },
-    {
-      // Built here rather than reused: NEXT_PUBLIC_ variables are fixed at build time, and a
-      // server already listening could be an older build pointing at the public servers.
-      command: `npm run build && npm run start -- --port ${appPort}`,
-      env: { NEXT_PUBLIC_WEBRTC_SIGNALING_URLS: `ws://localhost:${signalingPort}` },
-      url: `http://localhost:${appPort}`,
-      timeout: 240_000,
-      reuseExistingServer: false,
-    },
-  ],
+  webServer: [...(liveblocksDevServerIsExternal ? [] : [liveblocksDevServer]), app],
 });

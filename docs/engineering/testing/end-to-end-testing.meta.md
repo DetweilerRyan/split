@@ -6,10 +6,16 @@ Researched on 2026-11-21 and settled on [#55](https://github.com/DetweilerRyan/s
 
 - **An MCP client is an actor's ability.** No published BDD or Screenplay tests of an MCP server turned up in the research. What exists either uses MCP to write Gherkin, or tests servers with the SDK's in-memory transport ([MCP SDK testing](testing-conventions.meta.md#mcp-sdk-testing)). Treating the client as an ability follows Screenplay's own advice for APIs. `@modelcontextprotocol/client` 2.4.0 was approved by the owner on 2026-11-22 and stays behind `e2e/screenplay/mcp.ts`.
 - **A separate `npm run test:e2e`,** decided by the owner on 2026-11-22. It is not part of `npm test`, so the fast Vitest run stays fast.
-- **A local signaling server,** decided by the owner on 2026-11-22.
-  - **Why:** room sync uses public WebRTC signaling servers, which would break [Tests stay offline](testing-conventions.md#tests-stay-offline). `NEXT_PUBLIC_WEBRTC_SIGNALING_URLS` points the app at `y-webrtc`'s own server instead, and actors' browsers refuse every request to another host.
-  - **Not covered:** Liveblocks mode.
-- **The app is built for every run.** Next.js inlines `NEXT_PUBLIC_` variables at build time, so a server already running might point at the public signaling servers. `reuseExistingServer` is off for that reason.
+- **A local signaling server,** decided by the owner on 2026-11-22, and replaced on 2026-12-02 by the Liveblocks dev server below.
+  - **Why it was chosen:** room sync used public WebRTC signaling servers, which would break [Tests stay offline](testing-conventions.md#tests-stay-offline). `NEXT_PUBLIC_WEBRTC_SIGNALING_URLS` pointed the app at `y-webrtc`'s own server instead.
+- **Liveblocks' dev server,** decided by the owner on 2026-12-02 for [#235](https://github.com/DetweilerRyan/split/issues/235).
+  - **Why:** #235 makes the server create every room in Liveblocks, and production requires Liveblocks. The tests should sync rooms the way production does. The dev server is Liveblocks' own local emulator, so a run still stays offline.
+  - **How:** `playwright.config.ts` runs the `ghcr.io/liveblocks/dev-server` image, pinned by digest, and builds the app with its public key, `pk_localdev`, and `NEXT_PUBLIC_LIVEBLOCKS_BASE_URL`. CI's job runs in a container, where Docker isn't available, so CI runs the image as a service instead.
+  - **Why `--init`:** without it, the server is the container's process 1, which ignores the stop signal, so the container outlived the run and held the port.
+  - **Why the image, not `npx liveblocks dev`:** the CLI needs Bun, which neither the sandbox nor CI's Playwright image has.
+  - **Not covered:** permissions. The dev server ignores a room's `defaultAccesses`.
+  - **Not taken:** a real Liveblocks test project, which would need a secret in CI and the network.
+- **The app is built for every run.** Next.js inlines `NEXT_PUBLIC_` variables at build time, so a server already running might point at another Liveblocks server. `reuseExistingServer` is off for that reason.
 - **Features live in `e2e/features/`, not a top-level `features/`.** Decided by the owner in the session on 2026-11-22.
   - **Why:** everything for the suite stays under one folder named for the kind of test, as in Next.js's own `with-playwright` example (`testDir: path.join(__dirname, "e2e")`). A top-level `features/` can read as feature-sliced app code beside `app/` and `src/`.
   - **Not taken:** `features/`, Cucumber's default and the owner's `gol` repository's layout. With it, cucumber-js and Cucumber's VS Code extension need no paths configured. Here only the two `cucumber.*` settings in `.devcontainer/devcontainer.json` differ.

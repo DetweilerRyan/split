@@ -331,6 +331,25 @@ describe('room sync provider selection', () => {
     doc.destroy();
   });
 
+  it('connects Liveblocks through the configured server, such as the local dev server', async () => {
+    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', 'pk_localdev');
+    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_BASE_URL', 'http://localhost:1153');
+    const room = { getStatus: () => 'connecting', subscribe: vi.fn(), connect: vi.fn() };
+    mocks.createClient.mockReturnValue({ enterRoom: () => ({ room, leave: vi.fn() }) });
+    mocks.getYjsProviderForRoom.mockReturnValue({
+      getYDoc: () => new Y.Doc(),
+      awareness: { getStates: () => new Map(), on: vi.fn(), setLocalStateField: vi.fn() },
+    });
+
+    const { getRoomProvider } = await import('./yjsProvider');
+    await getRoomProvider(roomIdSchema.parse('split-dev'));
+
+    expect(mocks.createClient).toHaveBeenCalledWith({
+      publicApiKey: 'pk_localdev',
+      baseUrl: 'http://localhost:1153',
+    });
+  });
+
   it("shows a peer's color, and a peer with no usable name or color as a guest", async () => {
     vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', '');
     const states = new Map<number, unknown>([

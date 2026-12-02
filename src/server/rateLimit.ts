@@ -1,5 +1,6 @@
 // Best-effort per-instance limiter; serverless instances each keep their own window.
-// The Vercel Firewall rule is the real, global per-IP enforcement.
+// The firewall rule in vercel/firewall.json is the per-IP limit across instances, though Vercel
+// counts each region separately.
 const MAX_KEYS = 1000;
 const hits = new Map<string, readonly number[]>();
 

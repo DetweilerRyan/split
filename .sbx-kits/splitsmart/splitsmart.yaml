@@ -21,6 +21,10 @@ capabilities:
           - cdn.playwright.dev:443
           - playwright.download.prss.microsoft.com:443
           - playwright.azureedge.net:443
+          # The end-to-end tests' Liveblocks dev server image (e2e/liveblocksDevServer.ts): the
+          # registry, and the storage its layers download from.
+          - ghcr.io:443
+          - pkg-containers.githubusercontent.com:443
           # VS Code Marketplace, for the extensions in .devcontainer/devcontainer.json: the gallery
           # API on marketplace.visualstudio.com, and each extension's files from its publisher's
           # subdomain, such as oxc.gallery.vsassets.io and oxc.gallerycdn.vsassets.io.
