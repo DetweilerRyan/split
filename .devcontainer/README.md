@@ -41,4 +41,6 @@ The container runs only inside a clone-mode sandbox made from the [sandbox kit](
 
   `docker image prune -a` asks first, then deletes every image no container uses, including an older dev container image. VS Code rebuilds what it needs.
 
+- **The Oxc extension says `Failed to find type-aware linter executable`:** it started while the post-create command was reinstalling `node_modules`. Once the command finishes, run **Developer: Reload Window**. Don't install `oxlint-tsgolint`, as the message suggests: [`.oxlintrc.json`](../.oxlintrc.json) uses `tsrs`.
+
 - **The post-create command failed:** read its output in VS Code's terminal, then rerun `sh scripts/prepare-sandbox.sh` from the repository root inside the container.
