@@ -55,6 +55,9 @@
         // Use the repository's TypeScript 7, which `npm run typecheck` runs, not the extension's
         // own build. The extension asks once before using it.
         "js/ts.tsdk.path": "node_modules/typescript",
+        // Mark a checked-out pull request's changed lines in the editor's gutter. The Explorer
+        // can't show which files it changed: its Changes in Pull Request tree does, by default.
+        "githubPullRequests.quickDiff": true,
         // The extension's default paths don't include e2e/, where playwright.config.ts keeps them.
         "cucumber.features": ["e2e/features/**/*.feature"],
         "cucumber.glue": ["e2e/steps/**/*.ts"],
