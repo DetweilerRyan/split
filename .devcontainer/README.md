@@ -14,7 +14,7 @@ The container runs only inside a clone-mode sandbox made from the [sandbox kit](
 1. **Set up SSH on the host.** Run `sbx setup ssh` once. Remote - SSH can then connect to a sandbox as `<name>.sbx`.
 2. **Wait for the sandbox's setup to finish.** The kit's [startup checks](../.sbx-kits/splitsmart/README.md#start-and-verify) say how to tell. The container installs dependencies too, and two installs mustn't run at once.
 3. **Connect to the sandbox.** In VS Code, run **Remote-SSH: Connect to Host…** and choose `<name>.sbx`, where `<name>` is your sandbox's name.
-4. **Open the main checkout.** The repository has the same path inside the sandbox and the dev container as on the host. A Windows path such as `C:\Users\me\split` becomes `/c/Users/me/split`. Open that path, not a worktree folder under `.claude/worktrees/`. A worktree's Git metadata lives in the main checkout's `.git`, which the container mounts only when the main checkout is its workspace. The worktrees are visible inside it.
+4. **Open the main checkout.** The repository has the same path inside the sandbox and the dev container as on the host: the `<path>` you [cloned it to](../README.md#clone-the-repository). A Windows path such as `C:\Users\me\split` becomes `/c/Users/me/split`. Open that path, not a worktree folder under `.claude/worktrees/`. A worktree's Git metadata lives in the main checkout's `.git`, which the container mounts only when the main checkout is its workspace. The worktrees are visible inside it.
 5. **Reopen in the container.** Run **Dev Containers: Reopen in Container**. The first time, VS Code builds the image and runs the post-create command, which takes a few minutes. Later opens reuse the image.
 
 ## What it sets up

@@ -48,7 +48,7 @@ The dev container runs inside a sandbox, so create the sandbox first. The [dev c
 1. Install VS Code's Remote - SSH and Dev Containers extensions.
 2. On the host, run `sbx setup ssh`.
 3. With Remote - SSH, connect to `<name>.sbx`, using your sandbox's name, such as `splitsmart.sbx`.
-4. Open the repository at the same path it has on the host, such as `/c/Users/me/split` for `C:\Users\me\split`.
+4. Open `<path>`, the path you cloned the repository to on the host. A Windows `<path>` such as `C:\Users\me\split` opens as `/c/Users/me/split`.
 5. Choose **Dev Containers: Reopen in Container**.
 
 ### Deploying
