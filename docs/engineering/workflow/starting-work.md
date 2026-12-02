@@ -29,7 +29,6 @@ For work whose branch already exists, follow [Resuming work](resuming-work.md) i
 ## Where worktrees live
 
 - `.claude/worktrees/` is listed in `.gitignore`, which keeps oxlint and oxfmt out of it, and `vitest.config.ts` excludes it. Together they stop a check run in one checkout from also checking another worktree's files. If you move or rename the folder, update both.
-- In the [dev container](../../../.devcontainer/README.md), open the main checkout, not a worktree folder. A worktree's git metadata lives in the main checkout's `.git`, which the container mounts only when the main checkout is its workspace; the worktrees are visible inside it.
 
 ## Finishing
 
