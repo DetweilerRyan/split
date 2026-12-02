@@ -17,6 +17,20 @@ The container runs only inside a clone-mode sandbox made from the [sandbox kit](
 4. **Open the main checkout.** The repository has the same path inside the sandbox and the dev container as on the host: the `<path>` you [cloned it to](../README.md#clone-the-repository). A Windows path such as `C:\Users\me\split` becomes `/c/Users/me/split`. Open that path, not a worktree folder under `.claude/worktrees/`. A worktree's Git metadata lives in the main checkout's `.git`, which the container mounts only when the main checkout is its workspace. The worktrees are visible inside it.
 5. **Reopen in the container.** Run **Dev Containers: Reopen in Container**. The first time, VS Code builds the image and runs the post-create command, which takes a few minutes. Later opens reuse the image.
 
+## Working in an agent's worktree
+
+Agents work in worktrees under `.claude/worktrees/`. To review or edit one, add it to the window that has the main checkout open:
+
+1. **Add the worktree's folder.** Use **File → Add Folder to Workspace**, and choose `.claude/worktrees/<name>`. The Git Worktree Manager view lists them too.
+2. **Find its pull request.** The GitHub Pull Requests extension treats the folder as a second repository on the pull request's branch.
+
+Don't open a worktree folder in a window of its own, as step 4 of [Opening it](#opening-it) explains.
+
+Don't use the GitHub Pull Requests extension's **Checkout in Worktree** (or **Checkout Pull Request in Worktree** on a pull request's description) for a pull request an agent is working on. It always creates a new worktree, and:
+
+- **It fails for a branch an agent has checked out.** Git checks a branch out in only one worktree.
+- **Its default location is outside the mount:** `<repository>.worktrees/pr-<number>`, beside the repository. The sandbox can't see it there, and rebuilding the container deletes it. To keep a new worktree, choose `.claude/worktrees/pr-<number>` in its save dialog.
+
 ## What it sets up
 
 [`devcontainer.json`](devcontainer.json) configures the container, and [`Dockerfile`](Dockerfile) builds its image.
