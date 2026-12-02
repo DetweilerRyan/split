@@ -22,31 +22,39 @@ Run locally with `npm run dev`, build with `npm run build`, and serve the produc
 
 ### Docker Sandbox
 
-For isolated agent development, the [SplitSmart sandbox kit](.sbx-kits/splitsmart/README.md) provisions Node.js, the dependencies pinned in `package-lock.json` and headless Chromium in a clone-mode sandbox. The ordinary local workflow above remains supported. To start it, run this on the host from the main checkout:
+The [sandbox kit](.sbx-kits/splitsmart/README.md) runs an agent in an isolated sandbox with the dependencies installed. To create one, run this on the host from the main checkout:
+
+```sh
+sbx run --clone --name <name> claude --kit ./.sbx-kits/splitsmart .
+```
+
+`<name>` can be any name you choose. It identifies the sandbox in every later `sbx` command. For example, on macOS or Linux:
 
 ```sh
 sbx run --clone --name splitsmart claude --kit ./.sbx-kits/splitsmart .
 ```
 
-Inside the sandbox, wait until the setup log reports `SplitSmart setup complete`, then run the app:
+In Windows PowerShell:
 
-```sh
-cat ~/.cache/splitsmart-kit.log
-npm run dev -- --hostname 0.0.0.0
+```powershell
+sbx run --clone --name splitsmart claude --kit .\.sbx-kits\splitsmart .
 ```
 
-To open the app from the host, run `sbx port publish splitsmart 3000` there and use the address `sbx port ls splitsmart` shows.
+To return to an existing sandbox, running or stopped, run this from any folder. `sbx ls` lists your sandboxes' names.
+
+```sh
+sbx run --name splitsmart
+```
 
 ### Dev container
 
-The VS Code dev container runs inside the sandbox above, so start the sandbox first:
+The dev container runs inside a sandbox, so create the sandbox first. The [dev container README](.devcontainer/README.md) explains each step.
 
 1. Install VS Code's Remote - SSH and Dev Containers extensions.
 2. On the host, run `sbx setup ssh`.
-3. Connect to `splitsmart.sbx` with Remote - SSH and open the repository path inside the sandbox.
-4. Choose **Dev Containers: Reopen in Container**.
-
-The [sandbox kit README](.sbx-kits/splitsmart/README.md) covers troubleshooting, clone mode, network access and how the dev container is configured.
+3. With Remote - SSH, connect to `<name>.sbx`, using your sandbox's name, such as `splitsmart.sbx`.
+4. Open the repository's path inside the sandbox.
+5. Choose **Dev Containers: Reopen in Container**.
 
 ### Deploying
 

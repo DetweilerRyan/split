@@ -1,0 +1,35 @@
+# SplitSmart dev container
+
+The dev container opens VS Code inside a Docker Sandbox, with the repository's dependencies, browser, extensions and settings ready. The root [README](../README.md#dev-container) has the short steps; this document explains them.
+
+The container runs only inside a clone-mode sandbox made from the [sandbox kit](../.sbx-kits/splitsmart/README.md). It needs the sandbox's Docker daemon and its `/run/sandbox/source` mount, so it doesn't run on the host directly.
+
+## Before you start
+
+- **Create the sandbox** with the command in the root [README](../README.md#docker-sandbox), and note the name you gave it.
+- **Install VS Code on the host,** with the Remote - SSH and Dev Containers extensions. Remote - SSH reaches the sandbox; Dev Containers then builds and opens the container inside it.
+
+## Opening it
+
+1. **Set up SSH on the host.** Run `sbx setup ssh` once. Remote - SSH can then connect to a sandbox as `<name>.sbx`.
+2. **Wait for the sandbox's setup to finish.** The kit's [startup checks](../.sbx-kits/splitsmart/README.md#start-and-verify) say how to tell. The container installs dependencies too, and two installs mustn't run at once.
+3. **Connect to the sandbox.** In VS Code, run **Remote-SSH: Connect to Host…** and choose `<name>.sbx`, where `<name>` is your sandbox's name.
+4. **Open the main checkout.** Open the repository's path inside the sandbox, not a worktree folder under `.claude/worktrees/`. [Starting work](../docs/engineering/workflow/starting-work.md#where-worktrees-live) says why.
+5. **Reopen in the container.** Run **Dev Containers: Reopen in Container**. The first time, VS Code builds the image and runs the post-create command, which takes a few minutes. Later opens reuse the image.
+
+## What it sets up
+
+[`devcontainer.json`](devcontainer.json) configures the container, and [`Dockerfile`](Dockerfile) builds its image.
+
+- **Image:** the Node.js image, plus the system libraries headless Chromium needs. The container's user has no `sudo`, so the image installs them at build time. The `playwright` version in `package.json` decides which libraries.
+- **Post-create command:** `sh scripts/prepare-sandbox.sh`. It checks the same lockfile as the sandbox, and installs the dependencies and the browser only if they're missing or out of date.
+- **Extensions and settings:** listed under `customizations.vscode` in `devcontainer.json`, each with a comment saying what it's for.
+- **Workspace:** mounted at its existing path in the sandbox.
+- **Host source:** `/run/sandbox/source` is mounted read-only at the same path. Git needs it to resolve the clone's object alternates, which point into the host checkout. Mounting it read-only means Git doesn't rewrite them or race the host's Git operations. The container can read the host source through it, as the sandbox can.
+- **Docker:** the container uses the sandbox's Docker daemon.
+
+## Troubleshooting
+
+- **Docker can't pull the Node.js image:** check the sandbox's network policy, and approve the registry access it asks for.
+- **Extensions don't install:** the kit's [network section](../.sbx-kits/splitsmart/README.md#network-and-credentials) lists the marketplace hosts they need.
+- **The post-create command failed:** read its output in VS Code's terminal, then rerun `sh scripts/prepare-sandbox.sh` from the repository root inside the container.
