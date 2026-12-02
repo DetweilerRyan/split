@@ -36,11 +36,12 @@ curl -fsSL https://get.docker.com | sudo REPO_ONLY=1 sh
 sudo apt install docker-sbx
 ```
 
-Then sign in to Docker and choose the Balanced network policy:
+Then sign in to Docker, choose the Balanced network policy, and turn on image paste, so you can paste screenshots to an agent:
 
 ```sh
 sbx login
 sbx policy init balanced
+sbx settings set clipboard.imagePaste true
 ```
 
 Give every sandbox your GitHub token, so agents can push and open pull requests. This needs the [GitHub CLI](https://cli.github.com/) signed in on the host. The token stays on the host, as [Sandbox secrets](docs/sandbox/secrets.md) explains.

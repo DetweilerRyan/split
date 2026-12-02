@@ -32,4 +32,13 @@ The container runs only inside a clone-mode sandbox made from the [sandbox kit](
 
 - **Docker can't pull the Node.js image:** check the sandbox's network policy, and approve the registry access it asks for.
 - **Extensions don't install:** the kit's [network section](../.sbx-kits/splitsmart/README.md#network-and-credentials) lists the marketplace hosts they need.
+- **The build fails with `no space left on device`:** the sandbox's Docker has its own disk, which old images and build cache fill. In a terminal in the sandbox, such as Remote - SSH's, check it with `df -h /var/lib/docker` and `docker system df`. Then free space and choose **Retry**:
+
+  ```sh
+  docker builder prune -af
+  docker image prune -a
+  ```
+
+  `docker image prune -a` asks first, then deletes every image no container uses, including an older dev container image. VS Code rebuilds what it needs.
+
 - **The post-create command failed:** read its output in VS Code's terminal, then rerun `sh scripts/prepare-sandbox.sh` from the repository root inside the container.
