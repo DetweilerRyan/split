@@ -7,11 +7,29 @@
   "remoteUser": "node",
   "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
   "workspaceFolder": "${localWorkspaceFolder}",
-  "mounts": ["source=/run/sandbox/source,target=/run/sandbox/source,type=bind,readonly"],
+  "mounts": [
+    "source=/run/sandbox/source,target=/run/sandbox/source,type=bind,readonly",
+    // The sandbox's CA bundle, which trusts the sbx proxy's certificate. Without it, HTTPS
+    // through the proxy fails verification.
+    "source=/etc/ssl/certs/ca-certificates.crt,target=/etc/ssl/certs/ca-certificates.crt,type=bind,readonly"
+  ],
   "forwardPorts": [3000],
-  // An IANA time zone, as the sandbox kit sets: Node 26's Temporal throws when it formats a date
-  // under a POSIX zone such as EST5.
-  "containerEnv": { "TZ": "Etc/UTC" },
+  "containerEnv": {
+    // An IANA time zone, as the sandbox kit sets: Node 26's Temporal throws when it formats a
+    // date under a POSIX zone such as EST5.
+    "TZ": "Etc/UTC",
+    // Route through the sbx proxy, as the sandbox does, so it adds the GitHub token the host
+    // stored with `sbx secret set github`. The values match the sandbox's own.
+    "HTTPS_PROXY": "http://gateway.docker.internal:3128",
+    "HTTP_PROXY": "http://gateway.docker.internal:3128",
+    "NO_PROXY": "localhost,127.0.0.1,::1,gateway.docker.internal",
+    // Node reads the proxy variables only with this set, and the CA bundle only from here.
+    "NODE_USE_ENV_PROXY": "1",
+    "NODE_EXTRA_CA_CERTS": "/etc/ssl/certs/ca-certificates.crt",
+    // Not a secret. The GitHub Pull Requests extension uses this instead of a VS Code sign-in,
+    // and the sbx proxy replaces it with the real token on each request.
+    "GITHUB_OAUTH_TOKEN": "sbx-proxy-placeholder"
+  },
   "postCreateCommand": "sh scripts/prepare-sandbox.sh",
   "customizations": {
     "vscode": {

@@ -27,6 +27,8 @@ The container runs only inside a clone-mode sandbox made from the [sandbox kit](
 - **Workspace:** mounted at its existing path in the sandbox.
 - **Host source:** `/run/sandbox/source` is mounted read-only at the same path. Git needs it to resolve the clone's object alternates, which point into the host checkout. Mounting it read-only means Git doesn't rewrite them or race the host's Git operations. The container can read the host source through it, as the sandbox can.
 - **Docker:** the container uses the sandbox's Docker daemon.
+- **GitHub:** the container routes its traffic through the `sbx` proxy and trusts the proxy's certificate. The proxy adds the GitHub token you stored on the host, as [Sandbox secrets](../docs/sandbox/secrets.md) explains. So Git and the GitHub Pull Requests extension work without the token entering the container. The extension reads a placeholder token from `GITHUB_OAUTH_TOKEN`, and the proxy replaces it.
+  - **Don't sign in to GitHub in VS Code.** A sign-in hands the extension your real token inside the container. If you've signed in, sign out from the Accounts menu.
 
 ## Troubleshooting
 
@@ -42,5 +44,7 @@ The container runs only inside a clone-mode sandbox made from the [sandbox kit](
   `docker image prune -a` asks first, then deletes every image no container uses, including an older dev container image. VS Code rebuilds what it needs.
 
 - **The Oxc extension says `Failed to find type-aware linter executable`:** it started while the post-create command was reinstalling `node_modules`. Once the command finishes, run **Developer: Reload Window**. Don't install `oxlint-tsgolint`, as the message suggests: [`.oxlintrc.json`](../.oxlintrc.json) uses `tsrs`.
+
+- **The GitHub Pull Requests extension asks you to sign in:** its output channel, **GitHub Pull Request**, should say `Successfully authenticated using GITHUB_OAUTH_TOKEN environment variable.` If it doesn't, store the token on the host as [Sandbox secrets](../docs/sandbox/secrets.md#a-built-in-service) says, then run **Dev Containers: Rebuild Container**.
 
 - **The post-create command failed:** read its output in VS Code's terminal, then rerun `sh scripts/prepare-sandbox.sh` from the repository root inside the container.
