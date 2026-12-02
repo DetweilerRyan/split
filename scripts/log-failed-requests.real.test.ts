@@ -7,26 +7,58 @@ import { createViteServer } from 'vitest/node';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { logFailedRequests } from './log-failed-requests';
 
-/** A route that never answers, so a client can give up on it. */
-const NEVER: Plugin = {
-  name: 'never-answers',
-  configureServer(server) {
-    server.middlewares.use('/never', () => undefined);
-  },
-};
+/**
+ * Routes that stall, so a client can give up on them: `/never` never answers, and `/cut` sends its
+ * headers and part of its body. Each calls `arrived` once it has the request.
+ */
+function stalling(arrived: () => void): Plugin {
+  return {
+    name: 'stalling',
+    configureServer(server) {
+      server.middlewares.use('/never', () => {
+        arrived();
+      });
+      server.middlewares.use('/cut', (_request, response) => {
+        response.writeHead(200, { 'content-type': 'text/javascript' });
+        response.write('export const');
+        arrived();
+      });
+    },
+  };
+}
+
+/** A promise that settles when `arrived` is called, as a stalling route does. */
+function arrivalSignal() {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  return {
+    arrival: promise,
+    arrived: () => {
+      resolve(undefined);
+    },
+  };
+}
+
+/** Requests `url`, and closes the connection once the server has the request. */
+async function giveUp(url: string, arrival: Promise<undefined>): Promise<void> {
+  const sent = request(url);
+  sent.on('error', () => undefined);
+  sent.end();
+  await arrival;
+  sent.destroy();
+}
 
 /**
  * A real Vite dev server, serving a folder with `ok.ts` in it, that logs through `log`. It closes,
  * and the folder goes, when the test ends. Gives the server's address.
  */
-async function startServer(log: (line: string) => void): Promise<string> {
+async function startServer(log: (line: string) => void, arrived = () => {}): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), 'log-failed-requests-'));
   await writeFile(path.join(root, 'ok.ts'), 'export const ok = 1;\n');
   const server = await createViteServer({
     root,
     configFile: false,
     logLevel: 'silent',
-    plugins: [logFailedRequests(log), NEVER],
+    plugins: [logFailedRequests(log), stalling(arrived)],
     server: { port: 0, host: '127.0.0.1' },
   });
   onTestFinished(async () => {
@@ -69,16 +101,23 @@ describe('logFailedRequests', () => {
 
   it('logs a request closed before the server answered it', async () => {
     const log = vi.fn<(line: string) => void>();
-    const base = await startServer(log);
-    const sent = request(`${base}/never`);
-    sent.on('error', () => undefined);
-    sent.end();
-    // Long enough for the request to reach the server, which then never answers it.
-    setTimeout(() => sent.destroy(), 200);
+    const { arrival, arrived } = arrivalSignal();
+    const base = await startServer(log, arrived);
+    await giveUp(`${base}/never`, arrival);
     await vi.waitFor(() => {
       expect(log).toHaveBeenCalledExactlyOnceWith(
         '[browser test server] no answer: GET /never, closed first',
       );
+    });
+  });
+
+  it('logs an answer cut off partway, with its status', async () => {
+    const log = vi.fn<(line: string) => void>();
+    const { arrival, arrived } = arrivalSignal();
+    const base = await startServer(log, arrived);
+    await giveUp(`${base}/cut`, arrival);
+    await vi.waitFor(() => {
+      expect(log).toHaveBeenCalledExactlyOnceWith('[browser test server] 200, cut off: GET /cut');
     });
   });
 });

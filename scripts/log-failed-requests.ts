@@ -1,5 +1,6 @@
-// A Vite plugin that logs each request the dev server answers with an error status, or closes
-// without answering. vitest.config.ts adds it to the browser test project, so when a browser test
+// A Vite plugin that logs each request reaching Vite's middleware that the dev server answers with
+// an error status, cuts off, or closes without answering. Vitest answers its own pages before this
+// runs, so they aren't logged. vitest.config.ts adds it to the browser test project, so when a test
 // file fails to import, as in #227, the log says whether the server answered 404, 500, or not at
 // all. Usage: `plugins: [logFailedRequests()]`, or `logFailedRequests(log)` to send the lines
 // elsewhere.
@@ -16,8 +17,10 @@ export function logFailedRequests(log: (line: string) => void = console.warn): P
       server.middlewares.use((request, response, next) => {
         const what = `${request.method ?? 'GET'} ${request.url ?? ''}`;
         response.on('close', () => {
-          if (!response.writableFinished) log(`${PREFIX} no answer: ${what}, closed first`);
-          else if (response.statusCode >= 400) log(`${PREFIX} ${response.statusCode}: ${what}`);
+          const status = String(response.statusCode);
+          if (!response.headersSent) log(`${PREFIX} no answer: ${what}, closed first`);
+          else if (!response.writableFinished) log(`${PREFIX} ${status}, cut off: ${what}`);
+          else if (response.statusCode >= 400) log(`${PREFIX} ${status}: ${what}`);
         });
         next();
       });

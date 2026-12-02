@@ -105,10 +105,10 @@ export default defineConfig({
           'process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY': 'undefined',
           'process.env.NEXT_PUBLIC_WEBRTC_SIGNALING_URLS': 'undefined',
         },
-        // Bundle these before the first test. Found partway through a run instead, Vite
-        // reloads the page and loads a second copy of React.
         // Logs each request the test server fails, so a test file that fails to import says why (#227).
         plugins: [logFailedRequests()],
+        // Bundle these before the first test. Found partway through a run instead, Vite
+        // reloads the page and loads a second copy of React.
         optimizeDeps: {
           include: [
             'react',
