@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { playwright } from '@vitest/browser-playwright';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
+import { logFailedRequests } from './scripts/log-failed-requests';
 
 // The app's tests, which `npm test` runs, in three projects chosen by file name, and a fourth,
 // `polyfill`, that reruns the domain's, sync's and services' unit tests on temporal-polyfill;
@@ -106,6 +107,8 @@ export default defineConfig({
         },
         // Bundle these before the first test. Found partway through a run instead, Vite
         // reloads the page and loads a second copy of React.
+        // Logs each request the test server fails, so a test file that fails to import says why (#227).
+        plugins: [logFailedRequests()],
         optimizeDeps: {
           include: [
             'react',
