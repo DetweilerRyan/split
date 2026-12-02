@@ -44,9 +44,17 @@
         "github.vscode-pull-request-github",
         // Cucumber's own: highlights, formats and autocompletes e2e/features/*.feature, and jumps
         // from a step to its definition.
-        "CucumberOpen.cucumber-official"
+        "CucumberOpen.cucumber-official",
+        // TypeScript 7's language server. VS Code's built-in TypeScript support needs tsserver.js,
+        // which TypeScript 7 doesn't ship, so without this it falls back to its bundled TypeScript 6.
+        "TypeScriptTeam.native-preview"
       ],
       "settings": {
+        // Hand TypeScript to the TypeScript 7 extension, so the built-in one doesn't also report.
+        "js/ts.experimental.useTsgo": true,
+        // Use the repository's TypeScript 7, which `npm run typecheck` runs, not the extension's
+        // own build. The extension asks once before using it.
+        "js/ts.tsdk.path": "node_modules/typescript",
         // The extension's default paths don't include e2e/, where playwright.config.ts keeps them.
         "cucumber.features": ["e2e/features/**/*.feature"],
         "cucumber.glue": ["e2e/steps/**/*.ts"],
