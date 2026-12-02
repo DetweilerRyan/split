@@ -31,6 +31,23 @@ const liveblocksPublicKeySchema = settingText
   )
   .transform((key) => (key === '' ? null : key));
 
+/**
+ * The Liveblocks server the browser connects to: an `http://` or `https://` URL, such as the local
+ * dev server's `http://localhost:1153`. `null` when it's not set, for Liveblocks' own servers.
+ */
+const liveblocksBaseUrlSchema = settingText
+  .pipe(
+    z.union([
+      z.literal(''),
+      z.url({
+        protocol: /^https?$/,
+        error:
+          "must be an http:// or https:// URL, such as http://localhost:1153, or be left unset for Liveblocks' own servers",
+      }),
+    ]),
+  )
+  .transform((url) => (url === '' ? null : url));
+
 /** A y-webrtc signalling server: a `wss://` URL, or a `ws://` one to this machine. */
 const signalingUrlSchema = z.string().refine(isSignalingUrl, { error: signalingUrlError });
 
@@ -68,15 +85,20 @@ const signalingUrlsSchema = settingText
 const envSchema = z
   .object({
     NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY: liveblocksPublicKeySchema,
+    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksBaseUrlSchema,
     NEXT_PUBLIC_WEBRTC_SIGNALING_URLS: signalingUrlsSchema,
   })
   .transform((variables) => ({
     liveblocksPublicKey: variables.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY,
+    liveblocksBaseUrl: variables.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
     signalingUrls: variables.NEXT_PUBLIC_WEBRTC_SIGNALING_URLS,
   }))
   .readonly();
 
-/** The environment, checked: the Liveblocks key, or `null` for WebRTC, and the signalling servers. */
+/**
+ * The environment, checked: the Liveblocks key, or `null` for WebRTC; the Liveblocks server, or
+ * `null` for Liveblocks' own; and the signalling servers.
+ */
 export type Env = z.output<typeof envSchema>;
 
 /**
@@ -95,5 +117,6 @@ export function parseEnv(variables: Readonly<Record<string, string | undefined>>
 /** The app's environment, checked when this module loads. */
 export const env: Env = parseEnv({
   NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY: process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY,
+  NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
   NEXT_PUBLIC_WEBRTC_SIGNALING_URLS: process.env.NEXT_PUBLIC_WEBRTC_SIGNALING_URLS,
 });

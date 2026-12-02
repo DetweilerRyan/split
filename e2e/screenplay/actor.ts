@@ -2,6 +2,7 @@ import { devices, type Browser, type Page } from '@playwright/test';
 import type { z } from 'zod';
 import type { receiptSeedSchema } from '../../src/domain/receipt/receiptSeed';
 import type { ReadonlyURL } from '../../src/utils/types/readonlyURL';
+import { liveblocksDevServerUrl } from '../liveblocksDevServer';
 import { connectToMcpServer, type McpSession, type ToolResult } from './mcp';
 
 /** Something an actor does, made of interactions with the abilities the actor has. */
@@ -19,8 +20,15 @@ export type Notes = {
 // SplitSmart is designed for phones first, so every actor browses on one.
 const phone = { ...devices['Pixel 7'], locale: 'en-US' };
 
+/** The Liveblocks dev server's host, which in CI is a service container rather than localhost. */
+const liveblocksDevServerHost = new URL(liveblocksDevServerUrl).hostname;
+
 function isLocal(url: ReadonlyURL): boolean {
-  return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  return (
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1' ||
+    url.hostname === liveblocksDevServerHost
+  );
 }
 
 /**
@@ -92,7 +100,8 @@ export function createActor(
   async function browseTheWeb(): Promise<Page> {
     if (page === undefined) {
       const context = await browser.newContext({ ...phone, baseURL });
-      // Tests stay offline: anything not served by this machine, such as web fonts, is refused.
+      // Tests stay offline: anything not served by this machine or the Liveblocks dev server, such
+      // as web fonts, is refused.
       await context.route(
         (url) => !isLocal(url),
         (route) => route.abort('blockedbyclient'),

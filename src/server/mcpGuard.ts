@@ -54,8 +54,8 @@ function hasToolCall(body: string): boolean {
 }
 
 /**
- * Caps POST bodies and rate limits only `tools/call`; handshake, listing and
- * stream requests are left to the Vercel Firewall rule.
+ * Caps POST bodies and rate limits only `tools/call`. The firewall rule in vercel/firewall.json
+ * limits every POST, handshake and listing included; GET streams have no limit.
  */
 export function guardMcp(handler: (request: Request) => Promise<Response> | Response) {
   return async (request: Request): Promise<Response> => {

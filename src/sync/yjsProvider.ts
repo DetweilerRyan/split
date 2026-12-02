@@ -74,7 +74,11 @@ const participantColors = [
 function enterLiveblocksRoom(roomId: RoomId) {
   const publicApiKey = env.liveblocksPublicKey;
   if (publicApiKey === null) return null;
-  providerRegistry.__splitLiveblocksClient ??= createClient({ publicApiKey });
+  const baseUrl = env.liveblocksBaseUrl;
+  providerRegistry.__splitLiveblocksClient ??= createClient({
+    publicApiKey,
+    ...(baseUrl !== null ? { baseUrl } : {}),
+  });
   const { room } = providerRegistry.__splitLiveblocksClient.enterRoom(roomId, {
     autoConnect: false,
     initialPresence: { user: null },

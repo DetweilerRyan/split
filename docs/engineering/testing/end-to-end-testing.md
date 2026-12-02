@@ -29,7 +29,7 @@ An end-to-end test checks a journey that a person or an assistant takes through 
   await expect(actorCalled(person).answer(ItemRow(item))).toBeVisible();
   ```
 
-- **End-to-end tests use servers on this machine only.** `playwright.config.ts` starts the app and a local WebRTC signaling server, and every actor's browser refuses requests to any other host. Use receipts in USD, so nothing fetches an exchange rate. A scenario that needs another outside service waits until a test can replace that service at its edge.
+- **End-to-end tests use servers on this machine only.** `playwright.config.ts` starts the app and Liveblocks' dev server, in Docker, and every actor's browser refuses requests to any other host. In CI, the dev server runs as a service container instead, at the host `LIVEBLOCKS_DEV_SERVER_URL` names, which actors' browsers allow too. Use receipts in USD, so nothing fetches an exchange rate. A scenario that needs another outside service waits until a test can replace that service at its edge.
 - **Find elements as [testing conventions](testing-conventions.md#what-a-test-checks) says,** by role and accessible name first, and assert the text a user reads.
 
 ## Rules of its own

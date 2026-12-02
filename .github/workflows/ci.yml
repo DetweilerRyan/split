@@ -29,6 +29,11 @@ jobs:
       # update them together.
       image: mcr.microsoft.com/playwright:v1.65.0-noble
       options: --user 1001
+    services:
+      # Liveblocks' dev server, which the end-to-end tests sync rooms through. Must be the image
+      # e2e/liveblocksDevServer.ts names; update them together.
+      liveblocks:
+        image: ghcr.io/liveblocks/dev-server@sha256:6195ea758462aeb9abc53e310179cdad59502ee267c00db3a3cff3a4b103eabc
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -53,6 +58,9 @@ jobs:
       - name: Production build
         run: npm run build
       - name: End-to-end tests
+        env:
+          # The service above, by its name on the job's network, so Playwright starts no server.
+          LIVEBLOCKS_DEV_SERVER_URL: http://liveblocks:1153
         run: npm run test:e2e
 
   tooling:
