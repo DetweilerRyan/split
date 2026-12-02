@@ -20,6 +20,7 @@ Every fact in this repository is written in one place, its **owner**, and everyt
 | How each kind of test is written, and how the tests are checked                                         | [`docs/engineering/testing/`](../engineering/testing/README.md)                  |
 | Receipt seed fields and their extraction rules                                                          | `src/domain/receipt/receiptSeed.ts`                                              |
 | How an agent extracts a receipt and makes a room link                                                   | [`skills/receipt-generation/SKILL.md`](../../skills/receipt-generation/SKILL.md) |
+| Where the project's Claude Code skills from `mattpocock/skills` came from, and how to update them       | [`.claude/skills/README.md`](../../.claude/skills/README.md)                     |
 | The Docker Sandbox kit                                                                                  | [`.sbx-kits/splitsmart/README.md`](../../.sbx-kits/splitsmart/README.md)         |
 | The dev container                                                                                       | [`.devcontainer/README.md`](../../.devcontainer/README.md)                       |
 | Sandbox credentials                                                                                     | [`docs/sandbox/secrets.md`](../sandbox/secrets.md)                               |
