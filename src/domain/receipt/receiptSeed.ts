@@ -171,7 +171,7 @@ export const receiptSeedSchema = immutable(
       'Restaurant phone number as printed, with at least one digit. Omit when not printed.',
     ),
     website: optionalText(MAX_TEXT, websiteSchema).describe(
-      'Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when no website is printed, such as when only an email or a social handle is.',
+      'Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when no website is printed, such as when only an email, a social handle or a number is.',
     ),
     purchasedAt: optionalText(32, purchasedAtSchema).describe(
       'When the meal was paid, the local time printed on the receipt, converted from the printed form to YYYY-MM-DDTHH:MM (or YYYY-MM-DD if no time). Omit when not printed.',
