@@ -9,6 +9,7 @@ import {
   roomMetaSchema,
 } from './roomSnapshot';
 import {
+  bankChargeCurrency,
   claimedPercent,
   claimProgress,
   computeReceiptMath,
@@ -589,5 +590,15 @@ describe('claimedPercent', () => {
 
   it('is null when there are no items', () => {
     expect(percentOf([], [])).toBeNull();
+  });
+});
+
+describe('bankChargeCurrency', () => {
+  it("is the room's display currency", () => {
+    expect(bankChargeCurrency(currencyCodeSchema.decode('JPY'))).toBe('JPY');
+  });
+
+  it('is USD when the room names no display currency', () => {
+    expect(bankChargeCurrency(null)).toBe('USD');
   });
 });

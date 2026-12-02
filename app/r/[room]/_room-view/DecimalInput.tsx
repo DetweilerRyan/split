@@ -55,6 +55,27 @@ type DecimalInputProps = Readonly<Omit<ComponentProps<'input'>, OwnInputProps>> 
 };
 
 /**
+ * The text of a field that shows `value`, and whether it's marked unreadable. A new stored value,
+ * from this person or a peer, replaces what's typed, and its error. A new currency only reformats
+ * the value, so it keeps what the person typed. The input stays mounted, so it keeps focus.
+ */
+function useFieldText(value: number | '', currency: CurrencyCode | null) {
+  const stored = storedText(value, currency);
+  const [shown, setShown] = useState({ value, text: stored });
+  const [text, setText] = useState(stored);
+  const [unreadable, setUnreadable] = useState(false);
+  if (!Object.is(shown.value, value)) {
+    setShown({ value, text: stored });
+    setText(stored);
+    setUnreadable(false);
+  } else if (shown.text !== stored) {
+    setShown({ value, text: stored });
+    if (text === shown.text) setText(stored);
+  }
+  return { stored, text, setText, unreadable, setUnreadable };
+}
+
+/**
  * A text field for an amount or a rate, with the decimal keyboard on a phone, as components.md
  * says. It writes when the person has changed its text and leaves it, presses Enter, or leaves the
  * page, as switching apps on a phone or closing the tab does. It shows a new stored value when one
@@ -70,17 +91,7 @@ export function DecimalInput({
   ...input
 }: DecimalInputProps) {
   const errorId = useId();
-  const stored = storedText(value, currency);
-  const [shown, setShown] = useState(stored);
-  const [text, setText] = useState(stored);
-  const [unreadable, setUnreadable] = useState(false);
-  // A new stored value, from this person or a peer, replaces what's typed, and its error. The input
-  // stays mounted, so it keeps focus.
-  if (shown !== stored) {
-    setShown(stored);
-    setText(stored);
-    setUnreadable(false);
-  }
+  const { stored, text, setText, unreadable, setUnreadable } = useFieldText(value, currency);
   /**
    * Writes what's typed, unless it's unchanged: passing through writes nothing, so it can't replace
    * a value a peer stored, or re-date a rate.
