@@ -10,7 +10,6 @@ import {
   type RoomRate,
   converts,
   convertsTo,
-  decodeReply,
   rateState,
   refreshEnded,
   refreshStatus,
@@ -58,29 +57,6 @@ const poundsState: RateState = {
   rate: 0.86,
   rateDate: '2026-11-20',
 };
-
-describe('decodeReply', () => {
-  it('gives no reply when the provider gave none', () => {
-    expect(decodeReply(null)).toBeNull();
-  });
-
-  it.each([0, -1.08, Number.NaN, Infinity])('gives no reply for a rate of %j', (rate) => {
-    expect(decodeReply({ rate, date: '2026-11-20' })).toBeNull();
-  });
-
-  it('decodes a rate and its date', () => {
-    const reply = decodeReply({ rate: 1.08, date: '2026-11-20' });
-    expect(reply?.rate).toBe(1.08);
-    expect(reply?.date?.toString()).toBe('2026-11-20');
-  });
-
-  it.each(['', '2026-02-30', 'yesterday'])(
-    "keeps the rate, with no date, when the date %j isn't a day",
-    (date) => {
-      expect(decodeReply({ rate: 1.08, date })).toStrictEqual({ rate: 1.08, date: null });
-    },
-  );
-});
 
 describe('converts', () => {
   it('converts to another currency', () => {

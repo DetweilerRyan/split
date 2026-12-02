@@ -68,6 +68,18 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 - **The never-parse-in-render rule lives in [components](components.md#code-design-principles),** which owns how a component handles values; this document points to it. [`render/no-parse`](../../scripts/lint/render.md) checks it.
 - **What would reopen it:** a free-text field whose raw text the UI can't show. Or an enum-like field whose stored value a person needs to see.
 
+### The environment
+
+- **One schema in `src/sync/env.ts`,** from [#183's plan](https://github.com/DetweilerRyan/split/issues/183#the-prs) for its fifth pull request. The survey found the Liveblocks key read in two places, and the signalling URLs never checked.
+- **A malformed variable fails the build.** The owner chose "Fail the build" ([decision](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7331304415)).
+  - **Why:** a typo in a deploy's settings stops the deploy, with the variable named, rather than shipping an app that can't sync.
+  - **Not chosen:** falling back to the defaults with a console warning.
+  - **Research,** as the decision cites: [t3-env](https://env.t3.gg/docs/nextjs) checks the environment in `next.config` the same way. It wasn't added, as no dependency was needed.
+- **Literal `process.env.NAME` reads,** since Next inlines a `NEXT_PUBLIC_` value only there, [as its docs say](https://nextjs.org/docs/app/guides/environment-variables). A build with both set, checked for #183's fifth pull request, inlined both values into the client chunk.
+- **The key's form is `pk_` and the rest,** as `@liveblocks/client`'s own check refuses any other. A key such as `pk_prod_…` or `pk_dev_…` passes.
+- **A signalling URL may be `ws://`,** since the end-to-end tests run y-webrtc's local server at `ws://localhost`.
+- **It lives in `src/sync/`,** since only the sync providers read it, as [code layout](code-layout.md#where-a-module-goes) places code beside its one user.
+
 ## Ids and the strings built from them
 
 - **Branded ids:** asked for by the owner on [#37](https://github.com/DetweilerRyan/split/pull/37#discussion_r4649349619) ("can we use a branded type or a string template type via zod to better type the key?"), filed as [#40](https://github.com/DetweilerRyan/split/issues/40) and done in #42. A brand stops a plain string, or a key built from an id, from being passed where an id is expected.
@@ -175,6 +187,7 @@ Each decodes what the app accepted before it, so no stored value that read befor
 - **Tests are exempt,** where a cast builds a fake. The end-to-end tests' and oxCrap's feature contract's screenplays count as tests: each reads its actor's notes back through one cast, the same in both.
 - **oxCrap parses its AST fields rather than narrowing each node kind to oxc-parser's own types.** Those are interfaces, which TypeScript won't assign to `AstNode`'s index signature, so each walk would need a cast back. A parser that throws on a field oxc-parser always fills adds no branch to its caller, so no function's complexity rises and no mutant is left that only a malformed AST could kill.
 - **What the sweep changed:** 95 assertions outside tests when the rule was turned on, counted on #117. A string name in an import or export, as in `export { T as 'a-b' }`, now names no table or function, where before it was read as `undefined`. A parse error in a coverage report now gives its error's name before its message. `decodeSeed` in `src/sync/seedCodec.ts` parses the whole seed with `receiptSeedSchema`, where it had checked only that `items` was an array, so a seed missing a field, such as `roster`, is now refused as no seed. The owner chose "Parse the whole seed" on [#128](https://github.com/DetweilerRyan/split/pull/128), accepting that.
+- **A library's type argument is a claim,** as #183's survey found of `useParams<…>` and `getMap<…>`. Neither checks the type it's given. #183's fifth pull request typed both by what they can hold, and checks each value where it's read.
 - **Equivalent mutants:** the owner chose "Prove it in the type, else disable" on #128. Where a library's own type allows a value it never gives, as Ajv's `validate.errors` allows null after a failed validation, the fallback stays, with a Stryker disable saying why.
 
 ## The document's scope

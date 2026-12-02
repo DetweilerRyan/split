@@ -18,6 +18,7 @@ import {
   roomMetaSchema,
 } from '../domain/receipt/roomSnapshot';
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
+import { env } from './env';
 import { type HydrationOptions, hydrateFromSeed } from './seedCodec';
 import { storedParticipantId, storedParticipants } from './storedParticipants';
 import { storedTextSchema } from '@/utils/schemas/storedText';
@@ -67,7 +68,7 @@ function storedItem(
   map: unknown,
   key: string,
   participants: readonly Participant[],
-  claims: Y.Map<boolean>,
+  claims: Y.Map<unknown>,
 ): ReceiptItem | null {
   if (!(map instanceof Y.Map)) return null;
   const stored = map.toJSON();
@@ -138,7 +139,7 @@ const ITEM_ENCODERS: {
 };
 
 const configuredProvider: RoomSnapshot['connection']['provider'] =
-  (process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY?.trim() ?? '') !== '' ? 'Liveblocks' : 'WebRTC';
+  env.liveblocksPublicKey !== null ? 'Liveblocks' : 'WebRTC';
 
 export const EMPTY_SNAPSHOT: RoomSnapshot = {
   ...roomMetaSchema.parse({ title: 'Loading receipt…' }),
@@ -150,10 +151,11 @@ export const EMPTY_SNAPSHOT: RoomSnapshot = {
 
 // oxlint-disable-next-line functional/no-classes -- it wraps Yjs's own stateful types (a Y.Doc and its Y.Maps) for useSyncExternalStore, as the owner decided on #83.
 export class ReceiptStore {
+  // Any peer can store anything under any key, so each entry is checked where it's read.
   private readonly meta: Y.Map<unknown>;
-  private readonly participants: Y.Map<Y.Map<unknown>>;
-  private readonly items: Y.Map<Y.Map<unknown>>;
-  private readonly claims: Y.Map<boolean>;
+  private readonly participants: Y.Map<unknown>;
+  private readonly items: Y.Map<unknown>;
+  private readonly claims: Y.Map<unknown>;
   private listeners = new Set<() => void>();
   private connection: RoomSnapshot['connection'] = {
     provider: configuredProvider,
@@ -167,10 +169,10 @@ export class ReceiptStore {
     | undefined;
 
   constructor(private readonly ydoc: Y.Doc) {
-    this.meta = ydoc.getMap('meta');
-    this.participants = ydoc.getMap('participants');
-    this.items = ydoc.getMap('items');
-    this.claims = ydoc.getMap('claims');
+    this.meta = ydoc.getMap<unknown>('meta');
+    this.participants = ydoc.getMap<unknown>('participants');
+    this.items = ydoc.getMap<unknown>('items');
+    this.claims = ydoc.getMap<unknown>('claims');
     this.snapshot = this.createSnapshot();
     [this.meta, this.participants, this.items, this.claims].forEach((map) => {
       map.observeDeep(() => this.publish());
@@ -249,8 +251,8 @@ export class ReceiptStore {
   toggleClaim(itemId: ItemId, participantId: ParticipantId): void {
     const key = claimKey(itemId, participantId);
     const item = this.items.get(itemId);
-    if (item === undefined) return;
-    const legacyClaims = item.get('claims');
+    if (!(item instanceof Y.Map)) return;
+    const legacyClaims: unknown = item.get('claims');
     const legacyValue =
       legacyClaims instanceof Y.Map ? legacyClaims.get(participantId) === true : false;
     const current = this.claims.has(key) ? this.claims.get(key) === true : legacyValue;
@@ -266,7 +268,8 @@ export class ReceiptStore {
   /** Writes one of an item's fields, encoded through its codec. */
   updateItem<K extends keyof ItemWrites>(id: ItemId, field: K, value: ItemWrites[K]): void {
     const encode: (value: ItemWrites[K]) => string | number = ITEM_ENCODERS[field];
-    this.items.get(id)?.set(field, encode(value));
+    const item = this.items.get(id);
+    if (item instanceof Y.Map) item.set(field, encode(value));
   }
 
   addItem(name: string, en: string, eur: Amount): void {
@@ -325,9 +328,9 @@ export class ReceiptStore {
       if (item !== null) items.push(item);
     });
     items.sort((a, b) => {
-      // An order a peer wrote may not be a number, and then the ids decide, as they do for a tie.
+      // Each order is a finite number, as roomSnapshot.ts reads it; the ids decide a tie.
       const byOrder = a.order - b.order;
-      return byOrder !== 0 && !Number.isNaN(byOrder) ? byOrder : a.id.localeCompare(b.id);
+      return byOrder !== 0 ? byOrder : a.id.localeCompare(b.id);
     });
 
     return {

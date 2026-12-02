@@ -1,6 +1,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MAX_ITEM_ID, parseItemId, parseParticipantId, participantId } from './roomSnapshot';
+import {
+  MAX_ITEM_ID,
+  parseItemId,
+  parseParticipantId,
+  participantFieldsSchema,
+  participantId,
+  receiptItemFieldsSchema,
+} from './roomSnapshot';
 
 /**
  * How one character of a word is written: as it is, upper-cased, with its accent as a separate
@@ -216,6 +223,77 @@ describe('parseItemId', () => {
         fc.oneof(fc.constant(''), fc.string({ minLength: MAX_ITEM_ID + 1, maxLength: 200 })),
         (id) => {
           expect(parseItemId(id)).toBeNull();
+        },
+      ),
+    );
+  });
+});
+
+/** Any finite number but minus zero, which reads as 0. */
+const finite = fc.double({ noNaN: true, noDefaultInfinity: true }).map((n) => (n === 0 ? 0 : n));
+
+/**
+ * Anything a peer could store: a value of any kind, a number of any kind, text that holds a
+ * number, and text that doesn't.
+ */
+const stored = fc.oneof(
+  fc.anything(),
+  fc.double(),
+  fc.double().map(String),
+  fc.string(),
+  fc.constantFrom(null, undefined, true, -0, '-0', ''),
+);
+
+describe("an item's order", () => {
+  it('reads a finite number, as itself or written as text, as itself', () => {
+    fc.assert(
+      fc.property(finite, fc.boolean(), (order, asText) => {
+        expect(receiptItemFieldsSchema.parse({ order: asText ? String(order) : order }).order).toBe(
+          order,
+        );
+      }),
+    );
+  });
+
+  it('reads anything stored as a finite number, so the items always sort', () => {
+    fc.assert(
+      fc.property(stored, (order) => {
+        expect(Number.isFinite(receiptItemFieldsSchema.parse({ order }).order)).toBe(true);
+      }),
+    );
+  });
+});
+
+describe("a participant's colour", () => {
+  it('reads a whole number of at least 0, as itself or written as text, as itself', () => {
+    fc.assert(
+      fc.property(fc.maxSafeNat(), fc.boolean(), (colorIdx, asText) => {
+        expect(
+          participantFieldsSchema.parse({ colorIdx: asText ? String(colorIdx) : colorIdx })
+            .colorIdx,
+        ).toBe(colorIdx);
+      }),
+    );
+  });
+
+  it('reads anything stored as a whole number of at least 0', () => {
+    fc.assert(
+      fc.property(stored, (colorIdx) => {
+        const read = participantFieldsSchema.parse({ colorIdx }).colorIdx;
+        expect(Number.isSafeInteger(read) && read >= 0 && !Object.is(read, -0)).toBe(true);
+      }),
+    );
+  });
+
+  it('reads a negative or fractional number as 0', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.double({ max: -Number.MIN_VALUE, noNaN: true }),
+          fc.integer().map((n) => n + 0.5),
+        ),
+        (colorIdx) => {
+          expect(participantFieldsSchema.parse({ colorIdx }).colorIdx).toBe(0);
         },
       ),
     );

@@ -424,6 +424,19 @@ describe('ids stored in the document', () => {
     ]);
   });
 
+  it('leaves an item entry that is not a map as it is, when a claim or a field is written to it', () => {
+    const doc = new Y.Doc();
+    doc.getMap<unknown>('items').set('item-ghost', 'not a map');
+    const store = new ReceiptStore(doc);
+    const ghost = itemIdSchema.parse('item-ghost');
+
+    store.toggleClaim(ghost, sam);
+    store.updateItem(ghost, 'name', 'Soup');
+
+    expect(doc.getMap<unknown>('items').get('item-ghost')).toBe('not a map');
+    expect([...doc.getMap<unknown>('claims').keys()]).toStrictEqual([]);
+  });
+
   it('reads a participant with no name as Friend, and orders participants by colour, then id', () => {
     const doc = new Y.Doc();
     const participants = doc.getMap<Y.Map<unknown>>('participants');
@@ -445,26 +458,28 @@ describe('ids stored in the document', () => {
     ]);
   });
 
-  it('orders items by order, and by id when orders tie or one is not a number', () => {
+  it('orders items by order, an order that is not a number as 0, and by id when orders tie', () => {
     const doc = new Y.Doc();
-    const items = doc.getMap<Y.Map<unknown>>('items');
+    const items = doc.getMap<unknown>('items');
     [
       { id: 'item-d', order: 1 },
       { id: 'item-c', order: 'first' },
       { id: 'item-b', order: 0 },
       { id: 'item-a', order: 1 },
+      { id: 'item-0', order: undefined },
     ].forEach(({ id, order }) => {
       const item = new Y.Map<unknown>();
       item.set('id', id);
-      item.set('order', order);
+      if (order !== undefined) item.set('order', order);
       items.set(id, item);
     });
 
     expect(new ReceiptStore(doc).getSnapshot().items.map(({ id }) => id)).toEqual([
       'item-b',
-      'item-a',
       'item-c',
+      'item-a',
       'item-d',
+      'item-0',
     ]);
   });
 

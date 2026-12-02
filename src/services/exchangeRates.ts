@@ -1,25 +1,43 @@
 import { z } from 'zod';
-import type { CurrencyCode } from '../domain/money/currency';
+import { rateSchema } from '../domain/money/amount';
+import { type CurrencyCode, currencyCodeSchema } from '../domain/money/currency';
+import { rateDateSchema } from '../domain/money/rateDate';
 
-/** A rate as it's cached in IndexedDB, which gives back whatever it was given. */
+/** The day a rate is from, or `null` when there's none, or it doesn't decode. */
+const rateDayOrNoneSchema = rateDateSchema.nullable().catch(null);
+
+/**
+ * A rate between two currencies, and when it was fetched, decoded from the record the cache keeps.
+ * IndexedDB can't keep a `Temporal` date, so the cache keeps the record `encode` gives.
+ */
 const exchangeRateSchema = z
   .object({
-    base: z.string(),
-    quote: z.string(),
-    rate: z.number(),
-    /** Publication date of the rate (YYYY-MM-DD) as reported by the provider. */
-    date: z.string(),
+    base: currencyCodeSchema,
+    quote: currencyCodeSchema,
+    rate: rateSchema,
+    /** The day the provider published the rate, or `null` when it named none. */
+    date: rateDayOrNoneSchema,
     /** Epoch ms when the rate was fetched. */
     fetchedAt: z.number(),
   })
   .readonly();
-export type ExchangeRate = z.infer<typeof exchangeRateSchema>;
 
-/** What the rate provider answers, checked only as far as getExchangeRate reads it. */
-const rateResponseSchema = z.object({
-  date: z.string().catch(''),
-  rates: z.record(z.string(), z.unknown()).optional(),
-});
+/** A rate between two currencies, decoded. */
+export type ExchangeRate = z.output<typeof exchangeRateSchema>;
+
+/** A rate as the cache keeps it: its codes, rate and date as text and numbers. */
+export type CachedRate = z.input<typeof exchangeRateSchema>;
+
+/**
+ * What the rate provider answers for `quote`, checked only as far as requestRate reads it: the
+ * rate, through its codec, and the day it's from, which is `null` when it doesn't decode.
+ */
+function rateResponseSchema(quote: CurrencyCode) {
+  return z.object({
+    date: rateDayOrNoneSchema,
+    rates: z.object({ [quote]: rateSchema }),
+  });
+}
 
 const DB_NAME = 'splitsmart-rates';
 const STORE = 'rates';
@@ -40,13 +58,13 @@ function openDb(): Promise<IDBDatabase | null> {
   });
 }
 
-async function readCache(key: string): Promise<ExchangeRate | null> {
+async function readCache(key: string): Promise<unknown> {
   const db = await openDb();
   if (db === null) return null;
   return new Promise((resolve) => {
     try {
       const request = db.transaction(STORE).objectStore(STORE).get(key);
-      request.onsuccess = () => resolve(exchangeRateSchema.safeParse(request.result).data ?? null);
+      request.onsuccess = () => resolve(request.result);
       request.onerror = () => resolve(null);
     } catch {
       resolve(null);
@@ -54,7 +72,7 @@ async function readCache(key: string): Promise<ExchangeRate | null> {
   });
 }
 
-async function writeCache(key: string, value: ExchangeRate): Promise<void> {
+async function writeCache(key: string, value: CachedRate): Promise<void> {
   const db = await openDb();
   if (db === null) return;
   await new Promise<void>((resolve) => {
@@ -70,10 +88,13 @@ async function writeCache(key: string, value: ExchangeRate): Promise<void> {
   });
 }
 
-/** Where getExchangeRate keeps rates between visits: IndexedDB, in the browser. */
+/**
+ * Where getExchangeRate keeps rates between visits: IndexedDB, in the browser. It gives back
+ * whatever it was given, or anything another version of the app wrote, so a read is checked.
+ */
 export type RateCache = {
-  readonly read: (key: string) => Promise<ExchangeRate | null>;
-  readonly write: (key: string, rate: ExchangeRate) => Promise<void>;
+  readonly read: (key: string) => Promise<unknown>;
+  readonly write: (key: string, rate: CachedRate) => Promise<void>;
 };
 
 /** What getExchangeRate reads and writes outside the program. */
@@ -102,7 +123,7 @@ export async function getExchangeRate(
   sources: RateSources = browserSources,
 ): Promise<ExchangeRate | null> {
   if (base === quote) return sameCurrency(base, now);
-  const cached = await sources.cache.read(`${base}:${quote}`);
+  const cached = await readCached(sources.cache, base, quote);
   if (isFresh(cached, now)) return cached;
   try {
     return await fetchAndCache(base, quote, now, sources);
@@ -130,20 +151,29 @@ export async function refreshExchangeRate(
   }
 }
 
-/** The rate from a currency to itself, which needs no provider. */
-function sameCurrency(code: string, now: number): ExchangeRate {
-  return { base: code, quote: code, rate: 1, date: '', fetchedAt: now };
+/** The rate from a currency to itself, which needs no provider, and has no day. */
+function sameCurrency(code: CurrencyCode, now: number): ExchangeRate {
+  return { base: code, quote: code, rate: rateSchema.decode(1), date: null, fetchedAt: now };
+}
+
+/** The rate cached from `base` to `quote`, or null when there's none, or it doesn't decode. */
+async function readCached(
+  cache: RateCache,
+  base: CurrencyCode,
+  quote: CurrencyCode,
+): Promise<ExchangeRate | null> {
+  return exchangeRateSchema.safeParse(await cache.read(`${base}:${quote}`)).data ?? null;
 }
 
 /** The provider's rate, once it's cached. Throws when the provider gives none or it can't be cached. */
 async function fetchAndCache(
-  base: string,
-  quote: string,
+  base: CurrencyCode,
+  quote: CurrencyCode,
   now: number,
   sources: RateSources,
 ): Promise<ExchangeRate> {
   const fresh = await requestRate(sources.fetch, base, quote, now);
-  await sources.cache.write(`${base}:${quote}`, fresh);
+  await sources.cache.write(`${base}:${quote}`, exchangeRateSchema.encode(fresh));
   return fresh;
 }
 
@@ -155,14 +185,15 @@ function isFresh(cached: ExchangeRate | null, now: number): cached is ExchangeRa
 /** The provider's rate from `base` to `quote`. Throws when it gives none that's usable. */
 async function requestRate(
   fetchRate: RateSources['fetch'],
-  base: string,
-  quote: string,
+  base: CurrencyCode,
+  quote: CurrencyCode,
   now: number,
 ): Promise<ExchangeRate> {
   const response = await fetchRate(`${API}?base=${base}&symbols=${quote}`);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const data = rateResponseSchema.parse(await response.json());
-  const rate = data.rates?.[quote];
-  if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0) throw new Error('No rate');
-  return { base, quote, rate, date: data.date, fetchedAt: now };
+  const data = rateResponseSchema(quote).safeParse(await response.json());
+  if (!data.success) throw new Error('No rate');
+  const rate = data.data.rates[quote];
+  if (rate === undefined) throw new Error('No rate');
+  return { base, quote, rate, date: data.data.date, fetchedAt: now };
 }
