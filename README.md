@@ -2,27 +2,28 @@
 
 A collaborative receipt splitter built with Next.js, React, TypeScript, and Yjs. Room data is persisted locally with IndexedDB and synchronized between peers with WebRTC by default, with optional Liveblocks-hosted synchronization.
 
+This README is a person's entry point: it gets the project up and running with agents in as few steps as possible.
+
 ## Optional Liveblocks sync
 
 To use Liveblocks-hosted Yjs synchronization and persistence instead of WebRTC, set `NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY` to a Liveblocks public API key before building or running the app. No application backend is needed; without this setting, the app keeps using its existing P2P sync.
 
 Public-key mode is client-only and does not authenticate users or restrict access to individual rooms. New room links use a random UUID encoded in the URL to make rooms difficult to discover, but this is obfuscation—not authorization or encryption. Anyone who obtains a room link can access its data. Use it only for non-sensitive receipts; private rooms require Liveblocks token authentication through a trusted backend.
 
-## Development
+## Getting started
+
+### Clone the repository
+
+Clone the repository to a `<path>` of your choice on the host, then change into it:
 
 ```sh
-npm install
-npm run dev
-npm test
-npm run test:tooling
-npm run build
+git clone https://github.com/DetweilerRyan/split.git <path>
+cd <path>
 ```
-
-Run locally with `npm run dev`, build with `npm run build`, and serve the production build with `npm start`. The app's tests run with `npm test`, the tests of the repository's own tools in `scripts/` with `npm run test:tooling`, the end-to-end tests with `npm run test:e2e` (it builds the app first), and `npm run typecheck` checks types. Component and hook tests run in headless Chromium, so install it once with `npx playwright install --only-shell chromium`; on Linux, `sudo npx playwright install-deps chromium` adds the system libraries it needs. The Docker Sandbox kit and the dev container do both for you. Agents working on the repository follow [`AGENTS.md`](AGENTS.md).
 
 ### Docker Sandbox
 
-The [sandbox kit](.sbx-kits/splitsmart/README.md) runs an agent in an isolated sandbox with the dependencies installed. To create one, run this on the host from the main checkout:
+The [sandbox kit](.sbx-kits/splitsmart/README.md) runs an agent in an isolated sandbox with the dependencies installed. To create one, run this from `<path>`:
 
 ```sh
 sbx run --clone --name <name> claude --kit ./.sbx-kits/splitsmart .
