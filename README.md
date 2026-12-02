@@ -44,9 +44,10 @@ sbx policy init balanced
 sbx settings set clipboard.imagePaste true
 ```
 
-Give every sandbox your GitHub token, so agents can push and open pull requests. This needs the [GitHub CLI](https://cli.github.com/) signed in on the host. The token stays on the host, as [Sandbox secrets](docs/sandbox/secrets.md) explains.
+Give every sandbox your GitHub token, so agents can push and open pull requests. This needs the [GitHub CLI](https://cli.github.com/) signed in on the host. The token stays on the host, as [Sandbox secrets](docs/sandbox/secrets.md) explains. The first command adds the [scopes the dev container's GitHub extension needs](docs/sandbox/secrets.md#github-token-scopes).
 
 ```sh
+gh auth refresh -h github.com -s read:user,user:email
 sbx secret set github -t "$(gh auth token)"
 ```
 

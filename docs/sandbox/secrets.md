@@ -18,6 +18,18 @@ sbx secret set github --sandbox <sandbox-name> -t "$(gh auth token)"
 
 Inside the sandbox, `gh auth status` reports "not logged in" even when this works; git and `gh` requests are authenticated by the proxy.
 
+### GitHub token scopes
+
+Give the GitHub token the `read:user` and `user:email` scopes, which `gh auth login` doesn't request. The dev container's GitHub extension needs them to find a branch's pull request and to list issues. Without them, its **GitHub Pull Request** output log shows "Your token has not been granted the required scopes".
+
+To add them, run this on the host, then run `sbx secret set github` again:
+
+```bash
+gh auth refresh -h github.com -s read:user,user:email
+```
+
+Then reload the dev container's window, so the extension picks up the new token.
+
 ## Any other service: a custom secret
 
 Any other service needs a [custom secret](https://docs.docker.com/reference/cli/sbx/secret/set-custom/), which `sbx` marks experimental:
