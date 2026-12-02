@@ -28,16 +28,10 @@ The [sandbox kit](.sbx-kits/splitsmart/README.md) runs an agent in an isolated s
 sbx run --clone --name <name> claude --kit ./.sbx-kits/splitsmart .
 ```
 
-`<name>` can be any name you choose. It identifies the sandbox in every later `sbx` command. For example, on macOS or Linux:
+`<name>` can be any name you choose. It identifies the sandbox in every later `sbx` command. For example:
 
 ```sh
 sbx run --clone --name splitsmart claude --kit ./.sbx-kits/splitsmart .
-```
-
-In Windows PowerShell:
-
-```powershell
-sbx run --clone --name splitsmart claude --kit .\.sbx-kits\splitsmart .
 ```
 
 To return to an existing sandbox, running or stopped, run this from any folder. `sbx ls` lists your sandboxes' names.
