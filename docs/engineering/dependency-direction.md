@@ -10,7 +10,7 @@ Some code in this repository may import only from certain places. [rev-dep](http
 | `domain-imports-domain-and-utils`            | `src/domain/**`     | `src/domain/**`, `src/utils/**`, and npm packages except those `.oxlintrc.json` keeps out                    |
 | `utils-imports-utils`                        | `src/utils/**`      | `src/utils/**` and npm packages                                                                              |
 | `services-imports-services-domain-and-utils` | `src/services/**`   | `src/services/**`, `src/domain/**`, `src/utils/**`, and npm packages except those `.oxlintrc.json` keeps out |
-| `sync-imports-sync-domain-and-utils`         | `src/sync/**`       | `src/sync/**`, `src/domain/**`, `src/utils/**`, and npm packages                                             |
+| `sync-imports-sync-domain-utils-and-env`     | `src/sync/**`       | `src/sync/**`, `src/domain/**`, `src/utils/**`, `src/env.ts`, and npm packages                               |
 
 The `src/` rules are the layers in [Code layout](code-layout.md). For `src/domain/` and `src/services/`, an override in [`.oxlintrc.json`](../../.oxlintrc.json) keeps out the npm packages those layers may not use, which rev-dep can't check. The `src/domain/` override also refuses JSX, since JSX imports React without an import statement. oxlint reports a breach as `eslint(no-restricted-imports)` or `react(jsx-filename-extension)`. The same override refuses the browser's globals, timers, the clock and randomness, for [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it); each error says what to do instead.
 

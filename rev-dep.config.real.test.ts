@@ -34,6 +34,7 @@ const layout: Readonly<Record<string, string>> = {
   ...ruled,
   'scripts/keep.ts': keep,
   'src/keep.ts': keep,
+  'src/env.ts': keep,
   'src/components/keep.ts': keep,
   'src/hooks/keep.ts': keep,
   'src/server/keep.ts': keep,
@@ -213,6 +214,7 @@ describe('.rev-dep.config.jsonc', () => {
         'src/components/view',
         'src/hooks/useView',
         'src/server/guard',
+        'src/env',
         ...unruled,
       ],
       allowed: ['src/domain/money/currency', 'src/utils/qr'],
@@ -226,6 +228,7 @@ describe('.rev-dep.config.jsonc', () => {
         'src/components/view',
         'src/hooks/useView',
         'src/server/guard',
+        'src/env',
         ...unruled,
       ],
       allowed: ['src/utils/qr'],
@@ -233,14 +236,21 @@ describe('.rev-dep.config.jsonc', () => {
     {
       layer: 'services',
       outside: 'sync/store',
-      refused: ['src/components/view', 'src/hooks/useView', 'src/server/guard', ...unruled],
+      refused: [
+        'src/components/view',
+        'src/hooks/useView',
+        'src/server/guard',
+        'src/env',
+        ...unruled,
+      ],
       allowed: ['src/services/cache', 'src/domain/money/currency', 'src/utils/qr'],
     },
     {
       layer: 'sync',
       outside: 'components/view',
       refused: ['src/services/api', 'src/hooks/useView', 'src/server/guard', ...unruled],
-      allowed: ['src/sync/store', 'src/domain/money/currency', 'src/utils/qr'],
+      // The environment, from #183's fifth pull request; another file at src/'s root stays refused.
+      allowed: ['src/sync/store', 'src/domain/money/currency', 'src/utils/qr', 'src/env'],
     },
   ])('src/$layer/', ({ layer, outside, refused, allowed }) => {
     it(`fails each way it could import src/${outside}.ts`, () => {
