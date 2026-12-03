@@ -5,7 +5,7 @@ import './src/env';
 
 const nextConfig: NextConfig = {
   // Stops `next dev` writing its own block into AGENTS.md when an agent runs it. The owner chose a
-  // line in docs/engineering/code-design-principles.md instead, on #242.
+  // row in docs/engineering/README.md's index instead, on #242.
   agentRules: false,
   reactCompiler: true,
   outputFileTracingIncludes: {
