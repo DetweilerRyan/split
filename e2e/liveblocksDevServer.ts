@@ -18,12 +18,6 @@ export const LIVEBLOCKS_DEV_SERVER_PORT = 1153;
  */
 export const LIVEBLOCKS_TEST_SERVER_PORT = 1154;
 
-/**
- * The port the service tests publish their dev server on: neither the end-to-end tests' nor the
- * image's own, so each can run while the others do.
- */
-export const LIVEBLOCKS_SERVICE_TEST_SERVER_PORT = 1155;
-
 /** The public key the dev server accepts, which the app is built with for the tests. */
 export const LIVEBLOCKS_DEV_PUBLIC_KEY = 'pk_localdev';
 

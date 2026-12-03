@@ -1,6 +1,7 @@
 #!/bin/sh
 # Prepares a Docker Sandbox: the dependencies and headless Chromium, then Liveblocks' dev server
-# image, which the end-to-end tests run, so a test run never downloads it.
+# image, which the end-to-end and service tests and `npm run liveblocks` run, so a run never
+# downloads it.
 set -eu
 
 sh "$(dirname "$0")/prepare-dependencies.sh"

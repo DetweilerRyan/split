@@ -6,7 +6,6 @@ import type { TestProject } from 'vitest/node';
 import {
   LIVEBLOCKS_DEV_SERVER_IMAGE,
   LIVEBLOCKS_DEV_SERVER_PORT,
-  LIVEBLOCKS_SERVICE_TEST_SERVER_PORT,
   liveblocksDevServerExternalUrl,
 } from '../e2e/liveblocksDevServer';
 
@@ -17,6 +16,9 @@ declare module 'vitest' {
     readonly liveblocksDevServerUrl: string;
   }
 }
+
+/** The label on each container the service tests start, so a leftover one can be found. */
+const SERVICE_TESTS_LABEL = 'split-service-tests';
 
 /** How long the dev server may take to start answering. */
 const STARTUP_TIMEOUT_MS = 30_000;
@@ -29,9 +31,10 @@ export default async function setup(
     return undefined;
   }
   const container = `split-service-tests-${String(process.pid)}`;
-  // `--pull never`, as playwright.config.ts does: setup pulls the image, and a test never
-  // downloads anything.
-  execFileSync('docker', [
+  // A port Docker picks, so a container an interrupted run left behind, which Vitest doesn't
+  // stop, never blocks the next run. `--pull never`, as playwright.config.ts does: setup pulls
+  // the image, and a test never downloads anything.
+  docker([
     'run',
     '--detach',
     '--rm',
@@ -40,15 +43,20 @@ export default async function setup(
     'never',
     '--name',
     container,
+    '--label',
+    SERVICE_TESTS_LABEL,
     '--publish',
-    `${String(LIVEBLOCKS_SERVICE_TEST_SERVER_PORT)}:${String(LIVEBLOCKS_DEV_SERVER_PORT)}`,
+    `127.0.0.1::${String(LIVEBLOCKS_DEV_SERVER_PORT)}`,
     LIVEBLOCKS_DEV_SERVER_IMAGE,
   ]);
   function stop() {
-    execFileSync('docker', ['stop', container], { stdio: 'ignore' });
+    docker(['stop', container]);
   }
-  const url = `http://localhost:${String(LIVEBLOCKS_SERVICE_TEST_SERVER_PORT)}`;
+  let url: string;
   try {
+    // Such as `127.0.0.1:49153`.
+    const published = docker(['port', container, `${String(LIVEBLOCKS_DEV_SERVER_PORT)}/tcp`]);
+    url = `http://${published.trim().split('\n')[0] ?? ''}`;
     await answering(url);
   } catch (error) {
     stop();
@@ -56,6 +64,11 @@ export default async function setup(
   }
   project.provide('liveblocksDevServerUrl', url);
   return stop;
+}
+
+/** Runs Docker, and gives back what it prints; its errors print as Docker writes them. */
+function docker(args: readonly string[]): string {
+  return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 }
 
 /** Resolves once `url` answers any request, or rejects after `STARTUP_TIMEOUT_MS`. */
