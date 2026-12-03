@@ -85,19 +85,32 @@ describe.skipIf(process.platform !== 'linux')('the firewall check, for any file'
         const result = check(settings, response);
         expect(result.status).toBe(0);
         expect(result.stdout).toBe(
-          `${JSON.stringify({ firewallEnabled: null, rules: null }, null, 2)}
-`,
+          `${JSON.stringify({ firewallEnabled: null, rules: null }, null, 2)}\n`,
         );
       }),
     );
   });
 
-  it('fails for any file with one setting live as a different value', () => {
+  /** The value without the one at the path: its key or array element dropped. */
+  function removedAt(value: unknown, path: Path): unknown {
+    const [step, ...rest] = path;
+    if (Array.isArray(value)) {
+      if (rest.length === 0) return value.filter((_: unknown, i: number) => i !== step);
+      return value.map((v: unknown, i: number) => (i === step ? removedAt(v, rest) : v));
+    }
+    if (!isObject(value)) return value;
+    if (rest.length === 0)
+      return Object.fromEntries(Object.entries(value).filter(([k]) => k !== step));
+    return { ...value, [String(step)]: removedAt(value[String(step)], rest) };
+  }
+
+  it('fails for any file with one setting live as a different value, or not live at all', () => {
     fc.assert(
-      fc.property(nonEmptyConfig, fc.nat(), (settings, pick) => {
+      fc.property(nonEmptyConfig, fc.nat(), fc.boolean(), (settings, pick, remove) => {
         const paths = leaves(settings);
         const path = paths[pick % paths.length]!;
-        const response = { active: withAddedFields(changedAt(settings, path)) };
+        const live = remove ? removedAt(settings, path) : changedAt(settings, path);
+        const response = { active: withAddedFields(live) };
         const result = check(settings, response);
         expect(result.status).toBe(1);
         expect(result.stdout).toBe(
