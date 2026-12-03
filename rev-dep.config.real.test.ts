@@ -23,6 +23,7 @@ const ruled: Readonly<Record<string, string>> = {
   'src/utils/keep.ts': keep,
   'src/services/keep.ts': keep,
   'src/sync/keep.ts': keep,
+  'app/api/keep.ts': keep,
 };
 
 /**
@@ -198,6 +199,48 @@ describe('.rev-dep.config.jsonc', () => {
     });
 
     expect(status).toBe(0);
+  });
+
+  // Server-only code beside its route, from the owner's decision on #239. Every importer outside
+  // app/api/ is refused, in each way in, including from a look-alike folder; app/api/ may import
+  // its own files from any of its folders.
+  describe('app/api/', () => {
+    const server = 'app/api/mcp/_mcp-route/rooms';
+
+    it('fails each way a file outside it could import it', () => {
+      const importers = {
+        'app/r/parent.ts': `import { o } from '../../${server}.ts';\nexport const a = o;\n`,
+        'app/r/typeonly.ts': `import type { O } from '../../${server}.ts';\nexport type T = O;\n`,
+        'app/r/reexport.ts': `export { o } from '../../${server}.ts';\n`,
+        'app/r/dynamic.ts': `export function load() {\n  return import('../../${server}.ts');\n}\n`,
+        'app/r/a/b/deep.ts': `import { o } from '../b/../../../../${server}.ts';\nexport const d = o;\n`,
+        'app/apis/lookalike.ts': `import { o } from '../../${server}.ts';\nexport const l = o;\n`,
+        'src/components/view.ts': `import { o } from '../../${server}.ts';\nexport const v = o;\n`,
+        'scripts/tool.ts': `import { o } from '../${server}.ts';\nexport const t = o;\n`,
+      };
+      const { status, output } = check({ ...target(server), ...importers });
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of Object.keys(importers)) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${server}.ts`);
+      }
+      expect(output).toContain(
+        `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
+      );
+      expect(status).toBe(1);
+    });
+
+    it('lets app/api/ import its own files, from any of its folders', () => {
+      const { status, output } = check({
+        ...target(server),
+        'app/api/mcp/route.ts': "import { o } from './_mcp-route/rooms.ts';\nexport const r = o;\n",
+        'app/api/other/route.ts':
+          "import { o } from '../mcp/_mcp-route/rooms.ts';\nexport const s = o;\n",
+      });
+
+      expect(output).toContain('All checks passed!');
+      expect(status).toBe(0);
+    });
   });
 
   // The layers in docs/engineering/code-layout.md, from #94. Each refuses `outside`, under src/, in

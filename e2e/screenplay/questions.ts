@@ -1,9 +1,11 @@
 import type { Locator } from '@playwright/test';
+import { z } from 'zod';
 import { type Scan, scanForBarriers } from './accessibility';
 import type { Actor, Question } from './actor';
 import { parseRoomPath } from '../../src/domain/room/roomPath';
 
-const linkPattern = /https?:\/\/\S+/;
+/** What the create_receipt_room tool gives back besides its text, as the tool declares it. */
+const roomOutput = z.object({ roomUrl: z.url() });
 
 /** The text an MCP tool call returned to an actor. */
 export function ToolResultText(assistant: Actor): Question<string> {
@@ -18,12 +20,16 @@ export function ToolCallFailed(assistant: Actor): Question<boolean> {
   return () => assistant.recall('toolResult').isError === true;
 }
 
-/** The room link in the text an actor's tool call returned. */
+/** The room link in an actor's tool result, from its structured content. */
 export function RoomLinkFrom(assistant: Actor): Question<string> {
-  return (actor) => {
-    const link = linkPattern.exec(actor.answer(ToolResultText(assistant)))?.[0];
-    if (link === undefined) throw new Error(`${assistant.name}'s tool result holds no link.`);
-    return link;
+  return () => {
+    const output = roomOutput.safeParse(assistant.recall('toolResult').structuredContent);
+    if (!output.success) {
+      throw new Error(
+        `${assistant.name}'s tool result holds no room link: ${JSON.stringify(assistant.recall('toolResult'))}`,
+      );
+    }
+    return output.data.roomUrl;
   };
 }
 

@@ -82,6 +82,13 @@ Choices #118 didn't settle:
 - **No sidecar of its own:** the script's reasons are this rule's, so they live here.
 - **Its tests:** [`check-shared-folders.test.ts`](../../scripts/check-shared-folders.test.ts) covers which files are checked and what counts as a user, and [`check-shared-folders.real.test.ts`](../../scripts/check-shared-folders.real.test.ts) runs the script with the real rev-dep on throwaway projects. Each failing case was checked to fail with its rule broken: counting one folder as enough, and counting tests.
 
+### Server-only code beside its route
+
+- **Chosen by the owner on [#239](https://github.com/DetweilerRyan/split/pull/239#issuecomment-7364101050),** 2026-12-03, for `app/api/mcp/_mcp-route/liveblocksRooms.ts`: "would it be better to leave the new server side only code in the app/ folder similar to how the RoomView component was moved into app/", then "q9: yes".
+- **Why not `src/services/`:** its oxlint override keeps out `@liveblocks/*` and `yjs`, which the module needs. `src/server/` was offered and not taken.
+- **The import rule came with it:** only `app/api/` may import `app/api/**`, so code holding a secret can't reach a browser bundle. There is no `server-only` package to mark it instead.
+- **`mcpGuard.ts` and `rateLimit.ts` stay in `src/server/` for now.** Moving them beside the route is [#240](https://github.com/DetweilerRyan/split/issues/240).
+
 ### The folder rule lives here
 
 - **"New code-layout.md":** a procedure of its own, with an index row and this sidecar, while the import rules stay rows in [dependency direction](dependency-direction.md) ([decisions](https://github.com/DetweilerRyan/split/issues/94#issuecomment-7122174375)).

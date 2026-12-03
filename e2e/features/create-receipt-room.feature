@@ -42,6 +42,12 @@ Feature: Create a receipt room through the MCP server
     And Claude is told the receipt is invalid because "give each item its own id"
 
   @no-browser
+  Scenario: A receipt with no items is refused
+    Given Claude found no items on the receipt
+    When Claude creates a receipt room
+    Then Claude is told the receipt is invalid because "items: must have at least one entry"
+
+  @no-browser
   Scenario: A receipt whose website is an email address is refused, saying what a website is
     Given Claude read the website as "info@luigis.com"
     When Claude creates a receipt room

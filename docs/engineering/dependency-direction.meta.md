@@ -20,6 +20,13 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **Each test throwaway project holds one file per ruled folder,** because `--lint-config-rules` fails a rule whose pattern matches nothing. A test per folder checks that a missing folder fails.
 - **It also holds a file in every other folder a rule's `allow` could be widened to,** such as `src/server/` and `app/`, and each boundary test asserts the config lint passed. A widened rule then fails on the import it lets through, not on a glob matching nothing. Checked in #94's review by widening the domain rule to `src/server/**/*`: only the boundary assertion for `src/server/guard.ts` failed.
 
+### Only `app/api/` imports `app/api/`
+
+- **The owner's decision on [#239](https://github.com/DetweilerRyan/split/pull/239#issuecomment-7364101050),** with the server-only exception in [code layout's sidecar](code-layout.meta.md#server-only-code-beside-its-route).
+- **`restrictedDirectImportersDetection`, not a module boundary:** a boundary limits what a folder imports, and this limits who imports a folder. A boundary would need a pattern for every folder outside `app/api/`, and `app/**` overlaps it.
+- **Direct imports only.** A file that imports something which in turn imports `app/api/` passes. Nothing outside `app/api/` may import it at all, so there's no chain to follow.
+- **Its tests** refuse a parent path, type-only, a re-export, a dynamic `import()`, a path back up through a folder, a look-alike folder (`app/apis/`), `src/` and `scripts/`. They allow `app/api/` importing itself across its folders.
+
 ### Package bans per layer are oxlint's
 
 - **rev-dep can't say which npm packages a folder uses** (see the known gap below), so #94 asked for an oxlint `no-restricted-imports` override for `src/domain/`. `src/services/` got a second one, for the "nothing UI or sync" that described the owner's choice of "New src/services/" ([decisions](https://github.com/DetweilerRyan/split/issues/94#issuecomment-7122174375)).
@@ -100,5 +107,5 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 
 - **A rule that must cover JSON or other assets,** or rev-dep starting to check them: revisit the gap above.
 - **A layer that must ban a package rev-dep could check,** if rev-dep gains per-folder package rules: the oxlint overrides could move into `.rev-dep.config.jsonc`.
-- **A service that must run only on the server,** such as one using `next/server`'s `after()` from a route handler: allow `next/server` in `src/services/`, or give server-only services a folder of their own.
+- **Server-only code a second route needs,** such as a service the cron job in #236 also calls: `app/api/` may import it across routes today, but a shared folder of its own would need a rule.
 - **rev-dep stalling,** or a platform it has no binary for becoming one the repository needs: dependency-cruiser is the fallback.

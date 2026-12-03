@@ -81,6 +81,11 @@ Given(
   },
 );
 
+Given('{word} found no items on the receipt', ({ actorCalled }, assistant: string) => {
+  const actor = actorCalled(assistant);
+  actor.remember('receipt', { ...actor.recall('receipt'), items: [] });
+});
+
 Given(
   '{word} read that the receipt was paid at {string}',
   ({ actorCalled }, assistant: string, purchasedAt: string) => {

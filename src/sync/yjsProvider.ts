@@ -4,7 +4,7 @@ import * as Y from 'yjs';
 import { createClient } from '@liveblocks/client';
 import { getYjsProviderForRoom } from '@liveblocks/yjs';
 import { z } from 'zod';
-import { env } from '../env';
+import { publicEnv } from '../env';
 import { hydrateFromSeed } from './seedCodec';
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
 import type { RoomId } from '../domain/room/roomId';
@@ -72,9 +72,9 @@ const participantColors = [
  * no Liveblocks key is configured. Every room shares one Liveblocks client.
  */
 function enterLiveblocksRoom(roomId: RoomId) {
-  const publicApiKey = env.liveblocksPublicKey;
+  const publicApiKey = publicEnv.liveblocksPublicKey;
   if (publicApiKey === null) return null;
-  const baseUrl = env.liveblocksBaseUrl;
+  const baseUrl = publicEnv.liveblocksBaseUrl;
   providerRegistry.__splitLiveblocksClient ??= createClient({
     publicApiKey,
     ...(baseUrl !== null ? { baseUrl } : {}),
@@ -125,7 +125,7 @@ function followLiveblocks(
 function connectWebrtc(roomId: RoomId, doc: Y.Doc, store: Pick<ReceiptStore, 'setConnection'>) {
   store.setConnection({ provider: 'WebRTC', status: 'connecting' });
   const webrtc = new WebrtcProvider(webrtcRoomName(roomId), doc, {
-    signaling: [...env.signalingUrls],
+    signaling: [...publicEnv.signalingUrls],
   });
   webrtc.on('status', ({ connected }) => {
     store.setConnection({

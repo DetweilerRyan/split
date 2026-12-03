@@ -48,6 +48,7 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Read each variable there as `process.env.NAME`,** written out. Next inlines a `NEXT_PUBLIC_` value only where it's read that way, never through destructuring or an alias.
 - **Read an unset or blank variable as its default.**
 - **Refuse a variable that's set but malformed,** with an error naming it and the form it takes. `next.config.ts` imports `env.ts`, so `next build` fails.
+- **Read a server variable through `serverEnv()`, which checks it when called.** Give it no `NEXT_PUBLIC_` prefix, so Next never inlines it. `next build` runs without secrets, and the browser loads `env.ts` too, so `serverEnv()` refuses a missing required variable only when the server calls it.
 
 ### Ids and the strings built from them
 

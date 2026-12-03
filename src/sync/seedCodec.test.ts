@@ -11,6 +11,7 @@ import {
   pendingSeedKey,
   readSeed,
   seedJson,
+  seedUpdate,
 } from './seedCodec';
 import { rateDateText } from '../domain/money/rateDate';
 import { type ReceiptSeed, receiptSeedSchema } from '../domain/receipt/receiptSeed';
@@ -379,6 +380,45 @@ describe('seed hydration into a room that already has data', () => {
         claims: {},
       },
     ]);
+  });
+});
+
+describe("a new room's document as one update", () => {
+  it('holds what hydrating an empty room writes', () => {
+    const hydrated = new Y.Doc();
+    hydrateFromSeed(hydrated, decoded(detailed));
+    const fromUpdate = new Y.Doc();
+
+    Y.applyUpdate(fromUpdate, seedUpdate(decoded(detailed)));
+    for (const map of ['meta', 'participants', 'items', 'claims']) {
+      expect(fromUpdate.getMap(map).toJSON()).toStrictEqual(hydrated.getMap(map).toJSON());
+    }
+    expect(fromUpdate.getMap('items').toJSON()).toStrictEqual({
+      'item-0': { id: 'item-0', order: 0, name: 'Pane', en: 'Bread', eur: 2 },
+    });
+  });
+});
+
+describe("a new room's document as one update, for an item whose id is a key every object has", () => {
+  // Found by a soak run on #242.
+  it('holds the item under that id', () => {
+    const doc = new Y.Doc();
+    const update = seedUpdate(
+      decoded({ ...written, items: [{ id: 'constructor', name: '', en: '', eur: 0 }] }),
+    );
+
+    Y.applyUpdate(doc, update);
+    const items = doc.getMap('items');
+    expect([...items.keys()]).toStrictEqual(['constructor']);
+    const stored = items.get('constructor');
+    assert(stored instanceof Y.Map, 'the item is stored as a map');
+    expect(stored.toJSON()).toEqual({
+      id: 'constructor',
+      order: 0,
+      name: 'Receipt Item',
+      en: '',
+      eur: 0,
+    });
   });
 });
 

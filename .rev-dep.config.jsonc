@@ -34,6 +34,13 @@
           "allow": ["src/sync/**/*", "src/domain/**/*", "src/utils/**/*", "src/env.ts"],
         },
       ],
+      // Server-only code beside its route, such as app/api/mcp/_mcp-route/, which holds the
+      // Liveblocks secret key's calls: nothing outside app/api/ may import it, so it can't reach a
+      // browser bundle. The owner's decision on #239 (docs/engineering/code-layout.md).
+      "restrictedDirectImportersDetection": {
+        "files": ["app/api/**/*"],
+        "allowImporters": ["app/api/**/*"],
+      },
       "unresolvedImportsDetection": { "enabled": true, "reportNonLiteralImports": true },
     },
   ],

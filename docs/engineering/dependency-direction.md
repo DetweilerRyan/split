@@ -12,6 +12,8 @@ Some code in this repository may import only from certain places. [rev-dep](http
 | `services-imports-services-domain-and-utils` | `src/services/**`   | `src/services/**`, `src/domain/**`, `src/utils/**`, and npm packages except those `.oxlintrc.json` keeps out |
 | `sync-imports-sync-domain-utils-and-env`     | `src/sync/**`       | `src/sync/**`, `src/domain/**`, `src/utils/**`, `src/env.ts`, and npm packages                               |
 
+**Only `app/api/` may import a file under `app/api/`,** so [server-only code](code-layout.md#where-a-module-goes) can't reach a browser bundle. rev-dep's `restrictedDirectImportersDetection` checks it, and reports a breach under `Restricted Direct Importers Issues`.
+
 The `src/` rules are the layers in [Code layout](code-layout.md). For `src/domain/` and `src/services/`, an override in [`.oxlintrc.json`](../../.oxlintrc.json) keeps out the npm packages those layers may not use, which rev-dep can't check. The `src/domain/` override also refuses JSX, since JSX imports React without an import statement. oxlint reports a breach as `eslint(no-restricted-imports)` or `react(jsx-filename-extension)`. The same override refuses the browser's globals, timers, the clock and randomness, for [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it); each error says what to do instead.
 
 Every import in the repository must also resolve. An import rev-dep can't resolve fails, because no rule could check it. That includes an absolute path, a `file://` URL, an import through a symlinked folder, `import(variable)`, and an npm package `package.json` doesn't declare.
@@ -29,6 +31,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 
 ## When it fails
 
+- **`Restricted Direct Importers Issues`:** a file outside `app/api/` imports one inside it. Move the code both need out of `app/api/`, into the layer [Code layout](code-layout.md) gives it.
 - **`Module Boundary Issues` with `(NOT ALLOWED)`:** a file imports from outside what its rule allows. Change the import: move the code it needs inside the folder, or pass it in as a parameter. Changing what the rule allows changes the rule, so follow [Adding or changing a rule](#adding-or-changing-a-rule).
 - **`eslint(no-restricted-imports)` in `src/domain/` or `src/services/`:** the file imports a package its layer keeps out. Move the code that needs the package to a layer that may use it, as [Code layout](code-layout.md) says.
 - **`react(jsx-filename-extension)` in `src/domain/`:** the file holds JSX, which is UI. Move it beside the component that renders it.
