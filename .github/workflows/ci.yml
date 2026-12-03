@@ -120,4 +120,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Workflow security
+        env:
+          # Turns on zizmor's online audits, such as checking each pinned SHA against its tag. A
+          # sandbox has no token zizmor can use, so it runs only the offline audits there.
+          ZIZMOR_GITHUB_TOKEN: ${{ github.token }}
         run: npm run lint:workflows

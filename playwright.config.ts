@@ -21,7 +21,7 @@ const liveblocksContainer = 'splitsmart-e2e-liveblocks';
 // ignore the signal, stop on it; and --rm then removes the container.
 const liveblocksDevServer = {
   command:
-    `exec docker run --rm --init --name ${liveblocksContainer} ` +
+    `exec docker run --rm --init --pull never --name ${liveblocksContainer} ` +
     `-p ${LIVEBLOCKS_DEV_SERVER_PORT}:${LIVEBLOCKS_DEV_SERVER_PORT} ${LIVEBLOCKS_DEV_SERVER_IMAGE}`,
   url: `${liveblocksDevServerUrl}/health`,
   timeout: 120_000,

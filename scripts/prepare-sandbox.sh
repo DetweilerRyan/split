@@ -66,6 +66,24 @@ else
   echo "Chromium's system libraries are already installed."
 fi
 
+# Liveblocks' dev server image, which the end-to-end tests run, so a test run never downloads it.
+# e2e/liveblocksDevServer.ts names it. Skipped where Docker isn't running, as in the dev
+# container, which doesn't run the end-to-end tests.
+if docker info > /dev/null 2>&1; then
+  image=$(node --input-type=module -e \
+    "console.log((await import('./e2e/liveblocksDevServer.ts')).LIVEBLOCKS_DEV_SERVER_IMAGE)")
+  if docker image inspect "$image" > /dev/null 2>&1; then
+    echo "Liveblocks' dev server image is already pulled."
+  elif docker pull --quiet "$image" > /dev/null; then
+    echo "Liveblocks' dev server image pulled."
+  else
+    echo "ERROR: could not pull Liveblocks' dev server image." >&2
+    exit 1
+  fi
+else
+  echo "Docker isn't running, so Liveblocks' dev server image isn't pulled."
+fi
+
 # Confirm the browser launches and renders a page, and name what is missing if it doesn't.
 if ! node scripts/check-browser.ts; then
   still_missing=$(missing_libs)
