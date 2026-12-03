@@ -73,6 +73,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
   it('passes when every setting in the file is live, ignoring fields Vercel adds, and prints the live rules', () => {
     const result = check(file, liveWith({}));
     expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
     expect(JSON.parse(result.stdout)).toStrictEqual({ firewallEnabled: true, rules: [liveRule] });
   });
 
@@ -98,6 +99,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
   ])('fails on %s, and prints the live configuration', (_change, response) => {
     const result = check(file, response);
     expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
     expect(result.stdout).toBe(
       `The live configuration differs from the file.\nThe live configuration:\n${JSON.stringify(response.active, null, 2)}\n`,
     );
@@ -107,6 +109,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
     const response = liveWith({}, { valid: false, validationErrors: ['Unknown key'] });
     const result = check(file, response);
     expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
     expect(result.stdout).toBe(
       'Rule "Limit requests per IP" is not in force: valid false, active true, ["Unknown key"]\n' +
         `The live configuration:\n${JSON.stringify(response.active, null, 2)}\n`,
@@ -117,6 +120,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
     const response = liveWith({}, { active: false });
     const result = check(file, response);
     expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
     expect(result.stdout).toBe(
       'The live configuration differs from the file.\n' +
         'Rule "Limit requests per IP" is not in force: valid true, active false, null\n' +
@@ -129,6 +133,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
     const response = { active: { ...live, rules: [unvalidated] } };
     const result = check(file, response);
     expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
     expect(result.stdout).toBe(
       'Rule "Limit requests per IP" is not in force: valid null, active true, null\n' +
         `The live configuration:\n${JSON.stringify(response.active, null, 2)}\n`,
