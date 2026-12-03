@@ -29,7 +29,7 @@ An end-to-end test checks a journey that a person or an assistant takes through 
   await expect(actorCalled(person).answer(ItemRow(item))).toBeVisible();
   ```
 
-- **End-to-end tests use servers on this machine only.** `playwright.config.ts` starts the app and Liveblocks' dev server, in Docker, and every actor's browser refuses requests to any other host. In CI, the dev server runs as a service container instead, at the host `LIVEBLOCKS_DEV_SERVER_URL` names, which actors' browsers allow too. Use receipts in USD, so nothing fetches an exchange rate. A scenario that needs another outside service waits until a test can replace that service at its edge.
+- **End-to-end tests use servers on this machine only.** `playwright.config.ts` starts the app, and Liveblocks' dev server in Docker. Every actor's browser refuses requests to any other host. In CI, the dev server runs as a service container instead, at the host `LIVEBLOCKS_DEV_SERVER_URL` names, which actors' browsers allow too. Use receipts in USD, so nothing fetches an exchange rate. A scenario that needs another outside service waits until a test can replace that service at its edge.
 - **Find elements as [testing conventions](testing-conventions.md#what-a-test-checks) says,** by role and accessible name first, and assert the text a user reads.
 
 ## Rules of its own
@@ -58,6 +58,12 @@ In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) appl
 - a step with no definition;
 - a step that two definitions match;
 - a step definition no feature uses.
+
+If a run won't start because `http://localhost:1153/health` "is already used", an earlier run was killed and left the dev server's container running. Remove it, then run again:
+
+```bash
+docker rm -f splitsmart-e2e-liveblocks
+```
 
 ## Changing this document
 

@@ -15,10 +15,13 @@ export const LIVEBLOCKS_DEV_SERVER_PORT = 1153;
 /** The public key the dev server accepts, which the app is built with for the tests. */
 export const LIVEBLOCKS_DEV_PUBLIC_KEY = 'pk_localdev';
 
+/** The dev server CI runs as a service, when it names one; a blank value names none. */
+const configuredUrl = process.env.LIVEBLOCKS_DEV_SERVER_URL?.trim() ?? '';
+const externalUrl: string | undefined = configuredUrl === '' ? undefined : configuredUrl;
+
 /** Where the dev server is: CI's service when it names one, otherwise the one started here. */
 export const liveblocksDevServerUrl: string =
-  process.env.LIVEBLOCKS_DEV_SERVER_URL ?? `http://localhost:${LIVEBLOCKS_DEV_SERVER_PORT}`;
+  externalUrl ?? `http://localhost:${LIVEBLOCKS_DEV_SERVER_PORT}`;
 
 /** Whether CI already runs the dev server, so the tests mustn't start one. */
-export const liveblocksDevServerIsExternal: boolean =
-  process.env.LIVEBLOCKS_DEV_SERVER_URL !== undefined;
+export const liveblocksDevServerIsExternal: boolean = externalUrl !== undefined;

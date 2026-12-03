@@ -2,6 +2,14 @@
 
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs the [definition-of-done checks](../../AGENTS.md#definition-of-done) on every pull request and every push to `main`, in two GitHub Actions jobs. `Tooling tests` runs `npm run test:tooling`, then `npm run oxcrap:tooling`: on a pull request only when a path the tooling's tests depend on changed, and on `main` always. `Definition of done` runs every other check, with `npm run oxcrap:app` for the CRAP score. A failing run blocks merging: the `guard on main branch` ruleset requires the `Definition of done` and `Tooling tests` checks, a branch up to date with `main`, a pull request, and a rebase merge. When `main` moves, rebase as [Submitting work](workflow/submitting-work.md#when-main-moves) says, and CI runs again.
 
+## The Firewall workflow
+
+[`.github/workflows/firewall.yml`](../../.github/workflows/firewall.yml) applies [`vercel/firewall.json`](../../vercel/firewall.json) as the Vercel project's whole firewall configuration. It runs when either file changes on `main`, and can be run by hand on `main`.
+
+- **Each run replaces every firewall setting,** so change the firewall in the file, never in the dashboard.
+- **A run fails unless the live configuration matches the file,** with every rule valid and active. Its log shows the configuration it replaced, and Vercel's errors.
+- **Its secrets live in the `vercel-firewall` environment,** which only `main` may use, as [Sandbox secrets](../sandbox/secrets.md#secrets-this-repository-uses) says.
+
 ## When a run fails
 
 1. **Find the failed step.** Each check is its own step, named as in the definition of done.

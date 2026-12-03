@@ -99,3 +99,10 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
 
 - **Full commit SHAs.** GitHub's [security hardening guide](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#using-third-party-actions) calls pinning to a full-length SHA "the only way to use an action as an immutable release". A tag can be moved to other code.
 - **Versions chosen on 2026-11-21:** `actions/checkout` v7.0.1 (published 2026-07-20) and `actions/setup-node` v7.1.0 (published 2026-10-08), the newest releases at least two weeks old. The image is `v1.65.0-noble`, matching `playwright` 1.65.0.
+
+## The Firewall workflow
+
+- **The firewall is configured from the repository,** through Vercel's REST API with `curl` and `jq`, as [#235](https://github.com/DetweilerRyan/split/issues/235) settled. The owner preferred that to configuring it in the dashboard.
+- **The secrets live in an environment only `main` may use,** not as repository secrets. Every branch's workflows can read a repository secret, including a branch an agent pushes. A Vercel token covers the whole account, not one project. An independent review of [#239](https://github.com/DetweilerRyan/split/pull/239) found this, and the owner chose to fix it on 2026-12-03.
+- **The job also runs only on `main`,** so a run started by hand can't apply another branch's file to production.
+- **The check compares every setting in the file, not only rule names,** and requires each rule to be valid and active. Vercel can store a rule it marks invalid, with `valid: false` and `validationErrors`, per the GET response schema in its [OpenAPI spec](https://openapi.vercel.sh/). The same review found that a names-only check passed such a rule.
