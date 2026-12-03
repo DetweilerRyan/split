@@ -38,6 +38,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -74,6 +76,7 @@ jobs:
         with:
           # A pull request checks out its merge commit, whose first parent is the base branch.
           fetch-depth: 2
+          persist-credentials: false
       - name: Check for tooling changes
         id: changes
         env:
@@ -105,3 +108,16 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         # Reads the coverage report the Tooling tests step wrote, so it must come after it.
         run: npm run oxcrap:tooling
+
+  workflows:
+    # zizmor's security audit of these workflows. It runs zizmor's image in Docker, which the
+    # Definition of done job's container doesn't have.
+    name: Workflow security
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Workflow security
+        run: npm run lint:workflows
