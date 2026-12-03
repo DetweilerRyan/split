@@ -40,9 +40,16 @@ Don't use the GitHub Pull Requests extension's **Checkout in Worktree** (or **Ch
 - **Extensions and settings:** listed under `customizations.vscode` in `devcontainer.json`, each with a comment saying what it's for.
 - **Workspace:** mounted at its existing path in the sandbox.
 - **Host source:** `/run/sandbox/source` is mounted read-only at the same path. Git needs it to resolve the clone's object alternates, which point into the host checkout. Mounting it read-only means Git doesn't rewrite them or race the host's Git operations. The container can read the host source through it, as the sandbox can.
-- **Docker:** the container uses the sandbox's Docker daemon.
+- **Docker:** the sandbox's Docker daemon builds and runs the container. The container has no Docker of its own: no CLI and no socket.
 - **GitHub:** the container routes its traffic through the `sbx` proxy and trusts the proxy's certificate. The proxy adds the GitHub token you stored on the host, as [Sandbox secrets](../docs/sandbox/secrets.md) explains. So Git and the GitHub Pull Requests extension work without the token entering the container. The extension reads a placeholder token from `GITHUB_OAUTH_TOKEN`, and the proxy replaces it.
   - **Don't sign in to GitHub in VS Code.** A sign-in hands the extension your real token inside the container. If you've signed in, sign out from the Accounts menu.
+
+## What runs where
+
+The container is for editing, reviewing agents' worktrees and the quick checks. Commands that need Docker run in the sandbox instead.
+
+- **In the container:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:tooling`, `npm run oxcrap` and `npm run build`.
+- **In the sandbox:** `npm run test:e2e`, which starts Liveblocks' dev server in Docker. Open a terminal there with **Remote-SSH: Connect to Host…** and `<name>.sbx`, without reopening in the container. Agents and CI run it too.
 
 ## Troubleshooting
 
@@ -62,3 +69,7 @@ Don't use the GitHub Pull Requests extension's **Checkout in Worktree** (or **Ch
 - **The GitHub Pull Requests extension asks you to sign in:** its output channel, **GitHub Pull Request**, should say `Successfully authenticated using GITHUB_OAUTH_TOKEN environment variable.` If it doesn't, store the token on the host as [Sandbox secrets](../docs/sandbox/secrets.md#a-built-in-service) says, then run **Dev Containers: Rebuild Container**.
 
 - **The post-create command failed:** read its output in VS Code's terminal, then rerun `sh scripts/prepare-sandbox.sh` from the repository root inside the container.
+
+## Changing this document
+
+The decisions behind it are in [README.meta.md](README.meta.md). Read it only when changing or questioning it.
