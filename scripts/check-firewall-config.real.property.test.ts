@@ -84,6 +84,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check, for any file'
         const response = { active: withAddedFields(settings) };
         const result = check(settings, response);
         expect(result.status).toBe(0);
+        expect(result.stderr).toBe('');
         expect(result.stdout).toBe(
           `${JSON.stringify({ firewallEnabled: null, rules: null }, null, 2)}\n`,
         );
@@ -113,6 +114,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check, for any file'
         const response = { active: withAddedFields(live) };
         const result = check(settings, response);
         expect(result.status).toBe(1);
+        expect(result.stderr).toBe('');
         expect(result.stdout).toBe(
           'The live configuration differs from the file.\nThe live configuration:\n' +
             `${JSON.stringify(response.active, null, 2)}\n`,

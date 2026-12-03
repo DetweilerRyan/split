@@ -39,7 +39,8 @@ jobs:
         with:
           # The job only reads files, so it leaves no Git credential on the runner.
           persist-credentials: false
-      - name: Build the API address
+      - name: Show the live configuration it replaces
+        # A project that has never had a configuration may answer 404, which is nothing to replace.
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
@@ -47,16 +48,10 @@ jobs:
         run: |
           : "${VERCEL_TOKEN:?Set the VERCEL_TOKEN secret in the vercel-firewall environment}"
           : "${VERCEL_PROJECT_ID:?Set the VERCEL_PROJECT_ID secret in the vercel-firewall environment}"
-          query="projectId=$VERCEL_PROJECT_ID"
-          if [ -n "$VERCEL_TEAM_ID" ]; then query="$query&teamId=$VERCEL_TEAM_ID"; fi
-          echo "FIREWALL_URL=https://api.vercel.com/v1/security/firewall/config?$query" >> "$GITHUB_ENV"
-      - name: Show the live configuration it replaces
-        # A project that has never had a configuration may answer 404, which is nothing to replace.
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
+          url="https://api.vercel.com/v1/security/firewall/config?projectId=$VERCEL_PROJECT_ID"
+          if [ -n "$VERCEL_TEAM_ID" ]; then url="$url&teamId=$VERCEL_TEAM_ID"; fi
           status=$(curl -sS -o live.json -w '%{http_code}' \
-            -H "Authorization: Bearer $VERCEL_TOKEN" "$FIREWALL_URL")
+            -H "Authorization: Bearer $VERCEL_TOKEN" "$url")
           case "$status" in
             200) jq '.active' live.json ;;
             404) echo 'The project has no firewall configuration yet.' ;;
@@ -65,10 +60,14 @@ jobs:
       - name: Apply vercel/firewall.json
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
         run: |
+          url="https://api.vercel.com/v1/security/firewall/config?projectId=$VERCEL_PROJECT_ID"
+          if [ -n "$VERCEL_TEAM_ID" ]; then url="$url&teamId=$VERCEL_TEAM_ID"; fi
           status=$(curl -sS -o applied.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer $VERCEL_TOKEN" -H 'Content-Type: application/json' \
-            --data @vercel/firewall.json "$FIREWALL_URL")
+            --data @vercel/firewall.json "$url")
           if [ "$status" != 200 ]; then
             echo "Vercel refused the configuration with HTTP $status:"; cat applied.json; exit 1
           fi
