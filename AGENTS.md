@@ -44,6 +44,7 @@ A change is not done until each of these exits with code 0, run from the reposit
 | CRAP score        | `npm run oxcrap`         |
 | Production build  | `npm run build`          |
 | End-to-end tests  | `npm run test:e2e`       |
+| Service tests     | `npm run test:service`   |
 | Workflow security | `npm run lint:workflows` |
 
 `npm run format` fixes formatting in place. Lint rules are in [`.oxlintrc.json`](.oxlintrc.json) and formatter settings in [`.oxfmtrc.json`](.oxfmtrc.json); a warning fails the lint check. Gherkin `.feature` files are linted by [`.gplintrc`](.gplintrc)'s rules and formatted by [`scripts/format-features.ts`](scripts/format-features.ts), through the same commands, and the lint check fails on a step definition no feature uses ([`scripts/check-unused-steps.ts`](scripts/check-unused-steps.ts)). It also fails on a module in `src/components/` or `src/hooks/` that fewer than two folders import ([`scripts/check-shared-folders.ts`](scripts/check-shared-folders.ts)). It fails when app code can load before the `Temporal` polyfill, too ([the entry imports check](scripts/check-entry-imports/README.md)). Links in Markdown files are checked by [`.rumdl.toml`](.rumdl.toml)'s rules, through `npm run lint`. Disable a rule only on the line it flags, with a comment saying why the rule doesn't fit there.

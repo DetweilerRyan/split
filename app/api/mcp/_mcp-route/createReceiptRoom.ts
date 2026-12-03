@@ -4,7 +4,7 @@ import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
 import { roomPath } from '@/domain/room/roomPath';
 import { seedUpdate } from '@/sync/seedCodec';
-import type { LiveblocksRooms } from './liveblocksRooms';
+import { LiveblocksKeyRefusedError, type LiveblocksRooms } from './liveblocksRooms';
 
 /** What the `create_receipt_room` tool gives back besides its text: the new room's link. */
 export const receiptRoomOutputSchema = z.object({
@@ -17,8 +17,8 @@ const TRY_AGAIN =
 /**
  * Creates a Liveblocks room holding `seed`, and the tool's answer: the room's link, under
  * `origin`, as text and as `structuredContent`. The answer is a tool error with no link when the
- * receipt has no items, when `rooms` can't be opened, such as for a missing secret key, or when
- * Liveblocks can't be reached or refuses. A room that was created is deleted first, so nothing
+ * receipt has no items, when `rooms` can't be opened or Liveblocks refuses the secret key, or
+ * when Liveblocks can't be reached or refuses a call. A room that was created is deleted first, so nothing
  * half-made stays behind.
  */
 export async function createReceiptRoom(
@@ -37,14 +37,13 @@ export async function createReceiptRoom(
   try {
     opened = rooms();
   } catch (error) {
-    return toolError(
-      `SplitSmart's server isn't set up to create rooms: ${reason(error)} No link was made. Tell the user, and don't retry.`,
-    );
+    return notSetUp(error);
   }
   const roomId = createRoomId();
   try {
     await opened.create(roomId);
   } catch (error) {
+    if (error instanceof LiveblocksKeyRefusedError) return notSetUp(error);
     return toolError(`The room could not be created: ${reason(error)}. ${TRY_AGAIN}`);
   }
   try {
@@ -69,6 +68,13 @@ async function deleted(rooms: LiveblocksRooms, roomId: RoomId): Promise<string> 
   } catch (error) {
     return ` The empty room ${roomId} could not be deleted either: ${reason(error)}.`;
   }
+}
+
+/** The error for a server set up wrong, such as a missing or refused secret key. */
+function notSetUp(error: unknown): CallToolResult {
+  return toolError(
+    `SplitSmart's server isn't set up to create rooms: ${reason(error)} No link was made. Tell the user, and don't retry.`,
+  );
 }
 
 function reason(error: unknown): string {

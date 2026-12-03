@@ -5,7 +5,7 @@ import type { RoomId } from '@/domain/room/roomId';
 import { parseRoomPath } from '@/domain/room/roomPath';
 import { hydrateFromSeed } from '@/sync/seedCodec';
 import { createReceiptRoom, receiptRoomOutputSchema } from './createReceiptRoom';
-import type { LiveblocksRooms } from './liveblocksRooms';
+import { LiveblocksKeyRefusedError, type LiveblocksRooms } from './liveblocksRooms';
 
 const origin = 'https://split.example';
 const seed: ReceiptSeed = receiptSeedSchema.parse({
@@ -17,8 +17,13 @@ const seed: ReceiptSeed = receiptSeedSchema.parse({
   items: [{ id: 'item-0', name: 'Pane', en: 'Bread', eur: 2 }],
 });
 
-/** Which of Liveblocks' calls refuse, and the message each refuses with. */
-type Refusals = { readonly create?: string; readonly write?: string; readonly delete?: string };
+/** Which of Liveblocks' calls refuse, and the error, or its message, each refuses with. */
+type Refusal = string | Error;
+type Refusals = { readonly create?: Refusal; readonly write?: Refusal; readonly delete?: Refusal };
+
+function refused(refusal: Refusal): Promise<never> {
+  return Promise.reject(typeof refusal === 'string' ? new Error(refusal) : refusal);
+}
 
 /**
  * Liveblocks' rooms in memory, keeping the contract the route relies on: creating a room that
@@ -28,20 +33,20 @@ function fakeRooms(refusals: Refusals = {}) {
   const docs = new Map<RoomId, Y.Doc>();
   const rooms: LiveblocksRooms = {
     create: (roomId) => {
-      if (refusals.create !== undefined) return Promise.reject(new Error(refusals.create));
+      if (refusals.create !== undefined) return refused(refusals.create);
       if (docs.has(roomId)) return Promise.reject(new Error(`Room ${roomId} already exists`));
       docs.set(roomId, new Y.Doc());
       return Promise.resolve();
     },
     write: (roomId, update) => {
-      if (refusals.write !== undefined) return Promise.reject(new Error(refusals.write));
+      if (refusals.write !== undefined) return refused(refusals.write);
       const doc = docs.get(roomId);
       if (doc === undefined) return Promise.reject(new Error(`Room ${roomId} not found`));
       Y.applyUpdate(doc, update);
       return Promise.resolve();
     },
     delete: (roomId) => {
-      if (refusals.delete !== undefined) return Promise.reject(new Error(refusals.delete));
+      if (refusals.delete !== undefined) return refused(refusals.delete);
       docs.delete(roomId);
       return Promise.resolve();
     },
@@ -105,6 +110,25 @@ describe('creating a receipt room', () => {
         },
       ],
     });
+  });
+
+  it('answers with a setup error, and makes no room, when Liveblocks refuses the secret key', async () => {
+    const { docs, rooms } = fakeRooms({
+      create: new LiveblocksKeyRefusedError(
+        'Liveblocks refused LIVEBLOCKS_SECRET_KEY (403: Invalid secret key).',
+      ),
+    });
+
+    expect(await createReceiptRoom(rooms, origin, seed)).toStrictEqual({
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: "SplitSmart's server isn't set up to create rooms: Liveblocks refused LIVEBLOCKS_SECRET_KEY (403: Invalid secret key). No link was made. Tell the user, and don't retry.",
+        },
+      ],
+    });
+    expect(docs.size).toBe(0);
   });
 
   it('answers with an error when Liveblocks refuses to create the room', async () => {

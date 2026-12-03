@@ -13,10 +13,13 @@ import { logFailedRequests } from './scripts/log-failed-requests';
 // `<module>.test.ts(x)` runs in Node, `<module>.property.test.ts` included. Only the unit and
 // browser projects count towards the coverage report oxCrap reads: `npm test` runs `real` and
 // `polyfill` in a second pass with coverage off, as docs/engineering/testing/crap-testing-practices.md
-// says. The tooling tests, in scripts/
+// says. A fifth project, `service`, holds `<module>.service.test.ts`: tests against a local copy of
+// a service the app's server calls, which `npm run test:service` runs, not `npm test`, since they
+// need Docker. The tooling tests, in scripts/
 // and of root tooling config, are vitest.tooling.config.ts's, which `npm run test:tooling` runs.
 const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
 const realTests = ['**/*.real.test.ts', '**/*.real.property.test.ts'] as const;
+const serviceTests = ['**/*.service.test.ts'] as const;
 // Branch worktrees live inside the checkout (docs/engineering/workflow/starting-work.md). Without this, a
 // run from one checkout also runs every worktree's copy of the tests.
 const ignored = [
@@ -61,7 +64,7 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['**/*.test.ts', '**/*.test.tsx'],
-          exclude: [...ignored, ...browserTests, ...realTests],
+          exclude: [...ignored, ...browserTests, ...realTests, ...serviceTests],
           // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when
           // PROPERTY_SEED is; otherwise does nothing.
           // docs/engineering/testing/property-testing.md says when to soak;
@@ -81,7 +84,7 @@ export default defineConfig({
             'src/sync/**/*.test.ts',
             'src/services/**/*.test.ts',
           ],
-          exclude: [...ignored, ...browserTests, ...realTests],
+          exclude: [...ignored, ...browserTests, ...realTests, ...serviceTests],
           setupFiles: [
             'scripts/property-soak/property-soak.setup.ts',
             'src/polyfills/temporal.setup.ts',
@@ -100,10 +103,24 @@ export default defineConfig({
       },
       {
         extends: true,
+        test: {
+          name: 'service',
+          environment: 'node',
+          include: [...serviceTests],
+          exclude: ignored,
+          // Starts Liveblocks' dev server in Docker, unless CI names its own.
+          globalSetup: ['app/service-tests.global-setup.ts'],
+        },
+      },
+      {
+        extends: true,
         // There is no `process` in the browser. Next replaces each `process.env.NEXT_PUBLIC_*` the
         // app reads with its value when it builds, so the store and providers can be imported here,
         // as if built with none set: no Liveblocks key or server, and the default signaling servers.
+        // The secret key is the server's, and never built in; it's here so a test that reaches
+        // serverEnv() by mistake reads it as unset rather than failing on `process`.
         define: {
+          'process.env.LIVEBLOCKS_SECRET_KEY': 'undefined',
           'process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY': 'undefined',
           'process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL': 'undefined',
           'process.env.NEXT_PUBLIC_WEBRTC_SIGNALING_URLS': 'undefined',
