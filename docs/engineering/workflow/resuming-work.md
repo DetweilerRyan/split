@@ -33,7 +33,7 @@ Replace `<branch>` with the branch, `<n>` with its pull request number, and `<na
 
    The pull request description's "Decisions made" and "For the owner to confirm" say what is settled and what is still open. Feedback in the comments with no reply yet is still to do; [revising work](revising-work.md) says how to handle it. Don't reopen a settled decision. Keep uncommitted work unless you know it's abandoned, and ask the owner if you don't.
 
-4. **Refresh dependencies.** From the worktree's root, `sh scripts/prepare-sandbox.sh`. It skips the install when nothing has changed.
+4. **Refresh dependencies.** From the worktree's root, run the script [starting work](starting-work.md#starting-a-branch) names for where you are. It skips the install when nothing has changed.
 
 5. **Catch up with the remote.** Before pushing, follow [Before pushing to a branch that has had a pull request](submitting-work.md#before-pushing-to-a-branch-that-has-had-a-pull-request) in submitting work. If `main` has moved, follow [When `main` moves](submitting-work.md#when-main-moves).
 

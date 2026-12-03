@@ -24,10 +24,7 @@ jobs:
     timeout-minutes: 5
     # The secrets live in this environment, which only main may use, so no other branch can read them.
     environment: vercel-firewall
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+    # Each secret is given only to the steps that use it, never to the actions.
     steps:
       # Refuses every connection but GitHub's and Vercel's API, so a compromised step can send the
       # token to those two hosts only.
@@ -43,6 +40,10 @@ jobs:
           # The job only reads files, so it leaves no Git credential on the runner.
           persist-credentials: false
       - name: Build the API address
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
         run: |
           : "${VERCEL_TOKEN:?Set the VERCEL_TOKEN secret in the vercel-firewall environment}"
           : "${VERCEL_PROJECT_ID:?Set the VERCEL_PROJECT_ID secret in the vercel-firewall environment}"
@@ -51,6 +52,8 @@ jobs:
           echo "FIREWALL_URL=https://api.vercel.com/v1/security/firewall/config?$query" >> "$GITHUB_ENV"
       - name: Show the live configuration it replaces
         # A project that has never had a configuration may answer 404, which is nothing to replace.
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           status=$(curl -sS -o live.json -w '%{http_code}' \
             -H "Authorization: Bearer $VERCEL_TOKEN" "$FIREWALL_URL")
@@ -60,6 +63,8 @@ jobs:
             *) echo "Reading the live configuration failed with HTTP $status:"; cat live.json; exit 1 ;;
           esac
       - name: Apply vercel/firewall.json
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           status=$(curl -sS -o applied.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer $VERCEL_TOKEN" -H 'Content-Type: application/json' \
