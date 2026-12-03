@@ -384,13 +384,6 @@ Asked for on [#116](https://github.com/DetweilerRyan/split/issues/116): the chec
   - **14 are disabled on their line, with a reason:** nine in oxCrap, whose walks add to one list in place (`walk`, `walkTop`, `record`, `callsIn`, `callsInClass`, `callsInMember`, `callsInFunction` and `boundNames`) or add to a function's complexity (`countRecursion`), as `readonly/types`' disables on #69 already said; three in the local lint rules, whose oxlint nodes are unioned with `null`; one in the functional plugin's property test, which passes oxlint's mutable JSON `Options` to `RuleTester`; and `RoomView`, whose `provider` held `ReceiptStore`, the stateful class the owner kept on [#83](https://github.com/DetweilerRyan/split/issues/83). [#169](https://github.com/DetweilerRyan/split/pull/169) removed that one. The container, now `RoomView` again, takes its store through an interface of its own. Its slots are render functions, which the rule accepts.
 - **No function was found changing a caller's value** beyond those walks, which each change a list or a `Fn` their own module made.
 
-## Next.js's bundled docs
-
-- **The owner's choice,** on [#242](https://github.com/DetweilerRyan/split/pull/242#issuecomment-7393396470): "Turn it off and add the one line to the appropriate doc."
-- **Why the line:** Next 16 ships docs matching its version in `node_modules/next/dist/docs/`. Its APIs may differ from what an agent learned in training.
-- **Why not Next's own block:** by default, `next dev` appends a block to `AGENTS.md` when it detects an agent, and re-adds it if removed. `AGENTS.md` is a maintained map whose rules have reasons here. `agentRules: false` in `next.config.ts` turns the block off.
-- **Why this document:** the engineering index has every code task read it, as Next's block wants every agent to read the docs before writing code.
-
 ## What would reopen this
 
 - **A principle an agent follows unprompted.** As models grow more capable, a principle they apply without being told becomes an instruction that only costs attention. Remove it then, and keep the rules its owning documents enforce.
