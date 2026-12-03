@@ -106,3 +106,12 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
 - **The secrets live in an environment only `main` may use,** not as repository secrets. Every branch's workflows can read a repository secret, including a branch an agent pushes. A Vercel token covers the whole account, not one project. An independent review of [#239](https://github.com/DetweilerRyan/split/pull/239) found this, and the owner chose to fix it on 2026-12-03.
 - **The job also runs only on `main`,** so a run started by hand can't apply another branch's file to production.
 - **The check compares every setting in the file, not only rule names,** and requires each rule to be valid and active. Vercel can store a rule it marks invalid, with `valid: false` and `validationErrors`, per the GET response schema in its [OpenAPI spec](https://openapi.vercel.sh/). The same review found that a names-only check passed such a rule.
+- **Research behind these rules,** done on 2026-12-03 at the owner's request:
+  - GitHub's [secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) says anyone with write access can read every repository secret. Its [least-privilege post](https://github.blog/security/application-security/implementing-least-privilege-for-secrets-in-github-actions/) recommends an environment secret, with deployment limited to `main`.
+  - GitHub's [environments page](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) says a run creates a missing environment, with no protection. So the owner creates it first.
+  - zizmor's [audits](https://docs.zizmor.sh/audits/) flag secrets in a job without an environment (`secrets-outside-env`). They also flag a checkout that keeps its Git credential (`artipacked`), hence `persist-credentials: false`.
+  - Vercel's [access tokens page](https://vercel.com/docs/accounts/access-tokens) offers tokens scoped to one project, with an expiry. Its [OIDC exchange](https://vercel.com/docs/oidc/policies) covers only Turborepo and the Container Registry, not the REST API, so the workflow still needs a stored token.
+- **Not taken, for now:**
+  - **Required reviewers on the environment:** the owner is the only reviewer, and every run applies `main`'s reviewed file anyway.
+  - **CODEOWNERS for the workflows:** the owner already merges every pull request.
+  - **zizmor in CI, and `step-security/harden-runner` to limit the job's network to Vercel's API:** each is a new dependency, needing the owner's approval.

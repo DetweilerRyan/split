@@ -30,6 +30,9 @@ jobs:
       VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The job only reads files, so it leaves no Git credential on the runner.
+          persist-credentials: false
       - name: Build the API address
         run: |
           : "${VERCEL_TOKEN:?Set the VERCEL_TOKEN secret in the vercel-firewall environment}"

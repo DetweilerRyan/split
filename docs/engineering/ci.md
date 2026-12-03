@@ -8,7 +8,7 @@
 
 - **Each run replaces every firewall setting,** so change the firewall in the file, never in the dashboard.
 - **A run fails unless the live configuration matches the file,** with every rule valid and active. Its log shows the configuration it replaced, and Vercel's errors.
-- **Its secrets live in the `vercel-firewall` environment,** which only `main` may use, as [Sandbox secrets](../sandbox/secrets.md#secrets-this-repository-uses) says.
+- **Its secrets live in the `vercel-firewall` environment,** as [Sandbox secrets](../sandbox/secrets.md#secrets-this-repository-uses) says. Create the environment before the workflow first runs, with deployment branches limited to `main`. A run creates a missing environment itself, with no protection.
 
 ## When a run fails
 
