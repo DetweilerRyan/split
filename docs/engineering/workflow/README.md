@@ -2,6 +2,8 @@
 
 The procedures for a piece of work, in the order it moves through them. A piece of work is one branch, checked out in its own worktree and delivered as one pull request; [starting work](starting-work.md) says how it is set up.
 
+These procedures are for agents, and they run in a [Docker Sandbox](../../../.sbx-kits/splitsmart/README.md). They never run in the [dev container](../../../.devcontainer/README.md), which is for the owner's editing.
+
 The [engineering index](../README.md) points here rather than to each procedure. Read this index, then each procedure whose "Read when" matches.
 
 ## How work moves
