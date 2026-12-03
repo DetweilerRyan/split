@@ -103,7 +103,7 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
 ## The Firewall workflow
 
 - **The firewall is configured from the repository,** through Vercel's REST API with `curl` and `jq`, as [#235](https://github.com/DetweilerRyan/split/issues/235) settled. The owner preferred that to configuring it in the dashboard.
-- **The secrets live in an environment only `main` may use,** not as repository secrets. Every branch's workflows can read a repository secret, including a branch an agent pushes. A Vercel token covers the whole account, not one project. An independent review of [#239](https://github.com/DetweilerRyan/split/pull/239) found this, and the owner chose to fix it on 2026-12-03.
+- **The secrets live in an environment only `main` may use,** not as repository secrets. Every branch's workflows can read a repository secret, including a branch an agent pushes. A Vercel token that isn't scoped to one project reaches every project in its team, or the whole account. An independent review of [#239](https://github.com/DetweilerRyan/split/pull/239) found this, and the owner chose to fix it on 2026-12-03.
 - **The job also runs only on `main`,** so a run started by hand can't apply another branch's file to production.
 - **The check compares every setting in the file, not only rule names,** and requires each rule to be valid and active. Vercel can store a rule it marks invalid, with `valid: false` and `validationErrors`, per the GET response schema in its [OpenAPI spec](https://openapi.vercel.sh/). The same review found that a names-only check passed such a rule.
 - **Research behind these rules,** done on 2026-12-03 at the owner's request:
@@ -114,4 +114,6 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
 - **Not taken, for now:**
   - **Required reviewers on the environment:** the owner is the only reviewer, and every run applies `main`'s reviewed file anyway.
   - **CODEOWNERS for the workflows:** the owner already merges every pull request.
-  - **zizmor in CI, and `step-security/harden-runner` to limit the job's network to Vercel's API:** each is a new dependency, needing the owner's approval.
+- **zizmor and `harden-runner` were approved by the owner on 2026-12-03,** [recorded on #239](https://github.com/DetweilerRyan/split/pull/239#issuecomment-7366869527).
+  - **zizmor v1.32.0** (published 2026-11-02) runs from its image, pinned by digest, so CI and the sandbox run the same build. The sandbox kit already allows `ghcr.io`. Its own job is needed because the Definition of done job's container has no Docker. The default persona suppresses one finding: the Playwright image is pinned by tag, which [Updating what CI runs](ci.md#updating-what-ci-runs) keeps equal to the npm version.
+  - **`harden-runner` v2.23.0** (published 2026-11-18) blocks the Firewall job's network, except Vercel's API and GitHub. A throwaway trial run on 2026-12-03 found the checkout and Vercel's API reachable and `example.com` blocked. `disable-telemetry` keeps run details from StepSecurity; it requires block mode. Its free tier covers public repositories on GitHub-hosted runners only, which this repository is.
