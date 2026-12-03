@@ -8,14 +8,15 @@ import { logFailedRequests } from './scripts/log-failed-requests';
 // `polyfill`, that reruns the domain's, sync's and services' unit tests on temporal-polyfill;
 // docs/engineering/testing/testing-conventions.md says which a test belongs in.
 // `<module>.browser.test.ts(x)` runs in headless Chromium through Playwright,
-// `<module>.real.test.ts` runs in Node with real programs and files, and every other
+// `<module>.real.test.ts` and `<module>.real.property.test.ts` run in Node with real programs and
+// files, and every other
 // `<module>.test.ts(x)` runs in Node, `<module>.property.test.ts` included. Only the unit and
 // browser projects count towards the coverage report oxCrap reads: `npm test` runs `real` and
 // `polyfill` in a second pass with coverage off, as docs/engineering/testing/crap-testing-practices.md
 // says. The tooling tests, in scripts/
 // and of root tooling config, are vitest.tooling.config.ts's, which `npm run test:tooling` runs.
 const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
-const realTests = ['**/*.real.test.ts'] as const;
+const realTests = ['**/*.real.test.ts', '**/*.real.property.test.ts'] as const;
 // Branch worktrees live inside the checkout (docs/engineering/workflow/starting-work.md). Without this, a
 // run from one checkout also runs every worktree's copy of the tests.
 const ignored = [
@@ -94,6 +95,7 @@ export default defineConfig({
           environment: 'node',
           include: [...realTests],
           exclude: ignored,
+          setupFiles: ['scripts/property-soak/property-soak.setup.ts'],
         },
       },
       {

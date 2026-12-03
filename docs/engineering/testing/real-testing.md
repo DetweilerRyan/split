@@ -2,7 +2,7 @@
 
 ## What this kind of test is
 
-A test that runs real programs or touches the file system, in Node. Its file is `<module>.real.test.ts`, beside the module it covers. This document covers every real test, the app's and the tooling's:
+A test that runs real programs or touches the file system, in Node. Its file is `<module>.real.test.ts`, beside the module it covers. A property test that runs a real program is `<module>.real.property.test.ts`, and follows [property testing](property-testing.md) too. This document covers every real test, the app's and the tooling's:
 
 - **the app's** run in Vitest's `real` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it;
 - **the tooling's,** root tooling config's included, run in tooling's own `tooling-real` project.

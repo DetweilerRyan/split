@@ -4,7 +4,7 @@
 
 A property test checks a rule that should hold for every input, against many inputs [fast-check](https://fast-check.dev/) generates. When one fails, fast-check shrinks the input to the smallest one that still breaks the rule.
 
-Its file is `<module>.property.test.ts`, beside the module it covers. Its project is the one that testing conventions' [bullet for property tests](testing-conventions.md#which-project-a-test-belongs-in), under the project table, gives it.
+Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` when it runs a real program, beside the module it covers. Its project is the one that testing conventions' [bullets for property tests](testing-conventions.md#which-project-a-test-belongs-in), under the project table, give it.
 
 ## How the conventions apply
 
@@ -65,7 +65,7 @@ Before you commit a new property, run it for two minutes rather than its usual c
    PROPERTY_SOAK_SECONDS=120 npx vitest run <path> -t "<test name>" --testTimeout=0 --silent=false --coverage.enabled=false
    ```
 
-   For one under `scripts/`, add `-c vitest.tooling.config.ts`. `-t` takes a regular expression, so escape characters such as `(` or `.` in the name. Leave out `-t` to soak every property in the file, each for the full two minutes.
+   For one under `scripts/`, add `-c vitest.tooling.config.ts`, or `-c vitest.tooling-real.config.ts` for a `.real.property.test.ts`. `-t` takes a regular expression, so escape characters such as `(` or `.` in the name. Leave out `-t` to soak every property in the file, each for the full two minutes.
 
 2. **Read the result when it finishes.**
    - **`Soak passed:`** gives how many inputs the property ran.
@@ -85,7 +85,7 @@ Once a soak passes, say in the pull request how many inputs it ran and what it f
   PROPERTY_SEED=<seed> PROPERTY_PATH=<path> npx vitest run <path to file> -t "<test name>" --testTimeout=0 --coverage.enabled=false
   ```
 
-  For a failure from a normal run or CI, rather than a soak, `PROPERTY_SEED` alone is enough. For a file under `scripts/`, add `-c vitest.tooling.config.ts`. If the path replay says `Not replayed:`, replay with `PROPERTY_RUNS=<tests it took>` in place of `PROPERTY_PATH`. Run that as a background command, since it takes as long as the soak took to fail.
+  For a failure from a normal run or CI, rather than a soak, `PROPERTY_SEED` alone is enough. For a file under `scripts/`, add the same `-c` as for its soak. If the path replay says `Not replayed:`, replay with `PROPERTY_RUNS=<tests it took>` in place of `PROPERTY_PATH`. Run that as a background command, since it takes as long as the soak took to fail.
 
 - **Decide where the fault is.** Either the property or its generator may be wrong, or the code may be. A wrong property might state a rule that doesn't hold for an input the code handles correctly.
 - **Keep the shrunk input** as [Keeping a failing input](#keeping-a-failing-input) says, before you fix anything.

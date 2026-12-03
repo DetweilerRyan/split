@@ -54,6 +54,7 @@ Two kinds of test sit outside these projects:
 | `polyfill` | `<module>.test.ts` in `src/domain/`, `src/sync/` or `src/services/`, also run by `unit` | Node, with temporal-polyfill's `Temporal` | nothing of its own: it reruns those unit tests on the polyfill that iPhones load                                                                                                                                                                |
 
 - **Name a [property test](property-testing.md) `<module>.property.test.ts`.** It runs in the project its module's other tests run in: `unit` for the app, `tooling-unit` for tooling.
+- **Name a property test that runs a real program `<module>.real.property.test.ts`.** It runs in `real` for the app, and `tooling-real` for tooling. Keep its example tests in `<module>.real.test.ts`.
 - **Make each test file a sidecar.** Put it beside the one module it covers, and name it after that module, with the suffix the table gives:
   - `<module>.ts` → `<module>.test.ts`;
   - `<Component>.tsx` → `<Component>.browser.test.tsx`.
