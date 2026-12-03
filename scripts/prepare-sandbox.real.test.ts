@@ -49,12 +49,16 @@ esac
 describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
   it('sets up the dependencies, then pulls the dev server image the end-to-end tests name, once', () => {
     const { run, calls } = fixture();
-    const first = run();
-    expect(first.status).toBe(0);
-    expect(first.stdout).toContain("Liveblocks' dev server image pulled.");
-    const second = run();
-    expect(second.status).toBe(0);
-    expect(second.stdout).toContain("Liveblocks' dev server image is already pulled.");
+    expect(run()).toMatchObject({
+      status: 0,
+      stdout: "Liveblocks' dev server image pulled.\n",
+      stderr: '',
+    });
+    expect(run()).toMatchObject({
+      status: 0,
+      stdout: "Liveblocks' dev server image is already pulled.\n",
+      stderr: '',
+    });
     expect(calls()).toBe(
       'dependencies\npull --quiet example/dev-server@sha256:abc\ndependencies\n',
     );
@@ -63,17 +67,23 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
   it('stops before the image when dependency setup fails', () => {
     const { cwd, run, calls } = fixture();
     writeFileSync(join(cwd, 'fail-dependencies'), '');
-    expect(run().status).not.toBe(0);
+    expect(run()).toMatchObject({ status: 1, stdout: '', stderr: '' });
     expect(calls()).toBe('dependencies\n');
   });
 
   it('fails when the image cannot be pulled, and pulls it on the next run', () => {
     const { cwd, run } = fixture();
     writeFileSync(join(cwd, 'fail-pull'), '');
-    const result = run();
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("could not pull Liveblocks' dev server image");
+    expect(run()).toMatchObject({
+      status: 1,
+      stdout: '',
+      stderr: "ERROR: could not pull Liveblocks' dev server image.\n",
+    });
     rmSync(join(cwd, 'fail-pull'));
-    expect(run().stdout).toContain("Liveblocks' dev server image pulled.");
+    expect(run()).toMatchObject({
+      status: 0,
+      stdout: "Liveblocks' dev server image pulled.\n",
+      stderr: '',
+    });
   });
 });

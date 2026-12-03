@@ -124,10 +124,27 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
     );
   });
 
-  it('names both files it needs when one is missing', () => {
-    const result = spawnSync('sh', [script, 'firewall.json'], { encoding: 'utf8' });
+  it("fails on a rule Vercel doesn't say is valid", () => {
+    const { valid: _valid, ...unvalidated } = liveRule;
+    const response = { active: { ...live, rules: [unvalidated] } };
+    const result = check(file, response);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe(
+      'Rule "Limit requests per IP" is not in force: valid null, active true, null\n' +
+        `The live configuration:\n${JSON.stringify(response.active, null, 2)}\n`,
+    );
+  });
+
+  it.each([
+    [[], /^\S+: \d+: 1: Name the firewall file, such as vercel\/firewall\.json\n$/],
+    [
+      ['firewall.json'],
+      /^\S+: \d+: 2: Name the file holding the response Vercel gave to the PUT\n$/,
+    ],
+  ])('names the file it needs when given %j', (args, message) => {
+    const result = spawnSync('sh', [script, ...args], { encoding: 'utf8' });
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toMatch(/: Name the file holding the response Vercel gave to the PUT\n$/);
+    expect(result.stderr).toMatch(message);
   });
 });
