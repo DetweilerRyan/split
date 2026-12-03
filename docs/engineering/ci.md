@@ -9,7 +9,7 @@
 - **Each run replaces every firewall setting,** so change the firewall in the file, never in the dashboard.
 - **Its job can reach only Vercel's API and GitHub.** `step-security/harden-runner` blocks every other host. A step that needs another host fails until it's added to `allowed-endpoints`.
 - **A run fails unless the live configuration matches the file,** with every rule valid and active. Its log shows the configuration it replaced, and Vercel's errors.
-- **Its secrets live in the `vercel-firewall` environment,** which [Sandbox secrets](../sandbox/secrets.md#secrets-this-repository-uses) lists. Create the environment before the workflow first runs, with deployment branches limited to `main`. A run creates a missing environment itself, with no protection.
+- **Its secrets live in the `vercel-firewall` environment,** which [Sandbox secrets](../sandbox/secrets.md#secrets-this-repository-uses) lists.
 
 ## When a run fails
 
@@ -25,6 +25,8 @@
 
 ## Updating what CI runs
 
+Follow [GitHub workflows](github-workflows.md) for any workflow change. These rules are this repository's own:
+
 - **`playwright`, `@playwright/test` and the container image move together.** The image tag in `ci.yml` (`mcr.microsoft.com/playwright:v<version>-noble`) must equal the `playwright` and `@playwright/test` versions in `package.json`. Change all three in the same commit, after checking the tag exists:
 
   ```bash
@@ -32,15 +34,10 @@
   ```
 
 - **The Liveblocks dev server's image moves as one.** The `liveblocks` service in `ci.yml` must name the image [`e2e/liveblocksDevServer.ts`](../../e2e/liveblocksDevServer.ts) names, by the same digest. Change both in the same commit.
-- **zizmor's image is pinned by digest in `package.json`'s `lint:workflows` script.** Update it as an action: a release at least two weeks old.
-- **Set `persist-credentials: false` on every checkout.** zizmor fails a checkout that leaves its Git credential on the runner.
-- **Pin each action to a full commit SHA,** with its release tag in a comment: `uses: actions/checkout@<sha> # v7.0.1`. Choose a release published at least two weeks earlier, as [dependencies](dependencies.md#after-approval) says for packages. Resolve the SHA with `gh api repos/<owner>/<action>/commits/<tag> -q .sha`.
-- **Use the standard `ubuntu-latest` runner,** never a larger runner. Larger runners are billed even on a public repository.
 - **Run every tooling test, and oxCrap's score of itself, in the `Tooling tests` job only.** Keep the other checks in the `Definition of done` job.
 - **Split another check into its own job only when a measured run shows it holding the others up, or slowed by them.** Say which in the pull request.
 - **Keep `Tooling tests`' path filter whole.** When a tooling test starts reading a file outside the filter's `PATHS`, or the stop hook's `TOOLING` list gains a path, add it to `PATHS` in the same pull request. Filter with a job step, not with the workflow's `paths:`, which leaves a required check pending when it skips.
 - **Report the run time** in the pull request that changes `ci.yml`: the total, and the steps that changed.
-- **A new action or image is a new dependency.** It needs the owner's approval, as [dependencies](dependencies.md) says.
 
 ## Changing this document
 
