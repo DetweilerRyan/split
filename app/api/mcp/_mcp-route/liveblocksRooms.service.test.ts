@@ -84,13 +84,14 @@ describe("Liveblocks' rooms", () => {
 });
 
 describe("Liveblocks' rooms, when Liveblocks doesn't answer", () => {
-  // A local server that takes each request and never answers it.
+  // A local server that takes each request and never answers it. An address, not `localhost`,
+  // which can name a different address than the one the server listens on.
   const silent = createServer(() => {});
   let silentEnv: ServerEnv;
   beforeAll(async () => {
-    await new Promise<void>((resolve) => silent.listen(0, 'localhost', resolve));
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
     const { port } = silent.address() as AddressInfo;
-    silentEnv = { ...env, liveblocksBaseUrl: `http://localhost:${String(port)}` };
+    silentEnv = { ...env, liveblocksBaseUrl: `http://127.0.0.1:${String(port)}` };
   });
   afterAll(() => {
     silent.closeAllConnections();
