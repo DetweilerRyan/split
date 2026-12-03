@@ -63,6 +63,10 @@ describe("Liveblocks' rooms", () => {
     );
   });
 
+  it("deletes a room that doesn't exist without refusing", async () => {
+    await expect(liveblocksRooms(env).delete(createRoomId())).resolves.toBeUndefined();
+  });
+
   it('deletes the room', async () => {
     const rooms = liveblocksRooms(env);
     const roomId = createRoomId();

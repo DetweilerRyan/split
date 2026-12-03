@@ -146,6 +146,35 @@ describe('creating a receipt room', () => {
     expect(docs.size).toBe(0);
   });
 
+  it('deletes the room, and answers with an error, when creating it times out after Liveblocks made it', async () => {
+    const fake = fakeRooms();
+    const rooms = fake.rooms();
+    function timingOut(): LiveblocksRooms {
+      return {
+        ...rooms,
+        create: (roomId: RoomId) =>
+          rooms
+            .create(roomId)
+            .then(() =>
+              Promise.reject(
+                new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+              ),
+            ),
+      };
+    }
+
+    expect(await createReceiptRoom(timingOut, origin, seed)).toStrictEqual({
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: "The room could not be created: The operation was aborted due to timeout. No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can't create rooms right now.",
+        },
+      ],
+    });
+    expect(fake.docs.size).toBe(0);
+  });
+
   it('deletes the new room, and answers with an error, when the receipt cannot be written into it', async () => {
     const { docs, rooms } = fakeRooms({ write: 'Request timed out' });
 

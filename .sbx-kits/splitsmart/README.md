@@ -1,6 +1,6 @@
 # SplitSmart Docker Sandbox kit
 
-This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium that the browser tests run in. It also pulls the Liveblocks dev server image the end-to-end tests run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
+This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium that the browser tests run in. It also pulls the Liveblocks dev server image that the end-to-end and service tests and `npm run liveblocks` run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
 
 ## Start and verify
 
@@ -52,7 +52,7 @@ The kit requests runtime access to these hosts:
 - `registry.npmjs.org`, for the lockfile.
 - `github.com` and `api.github.com`, for Git and the GitHub CLI.
 - `cdn.playwright.dev`, `playwright.download.prss.microsoft.com` and `playwright.azureedge.net`, for the browser download.
-- `ghcr.io` and `pkg-containers.githubusercontent.com`, for the end-to-end tests' Liveblocks dev server image.
+- `ghcr.io` and `pkg-containers.githubusercontent.com`, for the Liveblocks dev server image.
 - `marketplace.visualstudio.com`, with the `*.gallery.vsassets.io` and `*.gallerycdn.vsassets.io` publisher subdomains, for the dev container's VS Code extensions.
 
 Chromium's system libraries come from the image's own apt sources. Agent kits and host policies may add or restrict access. Check redirect destinations and request narrowly scoped host approvals when needed; do not broaden the policy just to suppress an error. Application features may require additional network access, for example WebRTC signaling or the optional exchange-rate service.

@@ -24,7 +24,7 @@ The reasons for [Service testing](service-testing.md)'s rules.
 
 ## Writing one
 
-- **A port of its own:** the service tests publish the dev server on 1155, the end-to-end tests on 1154, and `npm run liveblocks` on 1153. Any two can run at once.
+- **A port Docker picks:** Vitest doesn't run its teardown when a run is interrupted, so the container stays. On a fixed port, it then blocked every later run, as the second review of #242 found. Two runs at once, such as from two worktrees, don't collide either.
 - **Fixed keys only:** the dev server accepts only `sk_localdev`, and a real key never enters a sandbox ([Sandbox secrets](../../sandbox/secrets.md)).
 - **A timeout needs a server that never answers.** The dev server answers at once, so it can't show one.
 

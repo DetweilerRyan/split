@@ -21,7 +21,7 @@ capabilities:
           - cdn.playwright.dev:443
           - playwright.download.prss.microsoft.com:443
           - playwright.azureedge.net:443
-          # The end-to-end tests' Liveblocks dev server image (e2e/liveblocksDevServer.ts): the
+          # Liveblocks' dev server image (e2e/liveblocksDevServer.ts): the
           # registry, and the storage its layers download from.
           - ghcr.io:443
           - pkg-containers.githubusercontent.com:443

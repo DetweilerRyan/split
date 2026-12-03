@@ -40,6 +40,14 @@ Write one for each module that calls a third-party service from the app's server
 
 [Fixing a bug](testing-conventions.md#fixing-a-bug) in testing conventions applies as written. If it fails after the copy's image was updated, check the real service's documentation before changing the module.
 
+If the dev server won't start with "No such image", run `sh scripts/prepare-sandbox.sh` to pull it.
+
+An interrupted run leaves its dev server's container running. It doesn't block the next run, but remove it:
+
+```bash
+docker rm -f $(docker ps -q --filter label=split-service-tests)
+```
+
 ## Changing this document
 
 The reasons for these rules are in [service-testing.meta.md](service-testing.meta.md). Read it only when changing or questioning a rule here.

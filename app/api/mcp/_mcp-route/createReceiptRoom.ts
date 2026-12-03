@@ -44,7 +44,11 @@ export async function createReceiptRoom(
     await opened.create(roomId);
   } catch (error) {
     if (error instanceof LiveblocksKeyRefusedError) return notSetUp(error);
-    return toolError(`The room could not be created: ${reason(error)}. ${TRY_AGAIN}`);
+    // A call that timed out may still have created the room, and deleting one that doesn't exist
+    // succeeds, so delete it either way.
+    return toolError(
+      `The room could not be created: ${reason(error)}.${await deleted(opened, roomId)} ${TRY_AGAIN}`,
+    );
   }
   try {
     await opened.write(roomId, seedUpdate(seed));
