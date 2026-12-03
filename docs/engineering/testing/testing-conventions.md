@@ -49,7 +49,7 @@ Two kinds of test sit outside these projects:
 | Project    | File name                                                                               | Runs in                                   | Put here                                                                                                                                                                                                                                        |
 | :--------- | :-------------------------------------------------------------------------------------- | :---------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `browser`  | `<module>.browser.test.ts`, `<module>.browser.test.tsx`                                 | headless Chromium, through Playwright     | every test of a React component or hook, whose own rules are in [component and hook testing](component-and-hook-testing.md); and a test of code that calls a browser API itself, whose rules are in [unit testing](unit-testing.md#writing-one) |
-| `real`     | `<module>.real.test.ts`                                                                 | Node                                      | a test that runs real programs or touches the file system; its own rules are in [real testing](real-testing.md)                                                                                                                                 |
+| `real`     | `<module>.real.test.ts`, `<module>.real.property.test.ts`                               | Node                                      | a test that runs real programs or touches the file system; its own rules are in [real testing](real-testing.md)                                                                                                                                 |
 | `unit`     | `<module>.test.ts`, `<module>.test.tsx`                                                 | Node                                      | everything else: logic with no React, such as math, seed codecs, stores and server code; its own rules are in [unit testing](unit-testing.md)                                                                                                   |
 | `polyfill` | `<module>.test.ts` in `src/domain/`, `src/sync/` or `src/services/`, also run by `unit` | Node, with temporal-polyfill's `Temporal` | nothing of its own: it reruns those unit tests on the polyfill that iPhones load                                                                                                                                                                |
 
@@ -73,7 +73,7 @@ Two kinds of test sit outside these projects:
 
   The suite must pass with no network access. Setup downloads the browser; a test never does.
 
-- **Run only local programs and temporary files in a `.real.test.ts`,** whichever project runs it. Use a temporary directory, and clean it up.
+- **Run only local programs and temporary files in a `.real.test.ts` or `.real.property.test.ts`,** whichever project runs it. Use a temporary directory, and clean it up.
 - **Set up every piece of state the test reads inside the test.** Never rely on files in the home folder, or on IndexedDB left by an earlier run. Clear `localStorage` before a test that reads it.
 
 ## Replacing external dependencies

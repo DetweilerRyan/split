@@ -122,7 +122,8 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
 
   it('names both files it needs when one is missing', () => {
     const result = spawnSync('sh', [script, 'firewall.json'], { encoding: 'utf8' });
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('Name the file holding the response Vercel gave to the PUT');
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toMatch(/: Name the file holding the response Vercel gave to the PUT\n$/);
   });
 });

@@ -2,7 +2,7 @@
 
 ## What this kind of test is
 
-A test in Vitest's `unit` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it. Its file is `<module>.test.ts` or `<module>.test.tsx`, beside the module it covers. An app's `<module>.property.test.ts` runs in this project too. A `<module>.browser.test.ts` of code that isn't React follows this document too, as [Writing one](#writing-one) says.
+A test in Vitest's `unit` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it. Its file is `<module>.test.ts` or `<module>.test.tsx`, beside the module it covers. An app's `<module>.property.test.ts` runs in this project too, unless it's a `<module>.real.property.test.ts`. A `<module>.browser.test.ts` of code that isn't React follows this document too, as [Writing one](#writing-one) says.
 
 ## How the conventions apply
 

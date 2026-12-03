@@ -7,7 +7,7 @@ Mutation testing makes small changes to code, such as flipping `<` to `<=` or de
 ## What it runs
 
 - **The code:** oxCrap's, as [`stryker.config.json`](../../../stryker.config.json)'s `mutate` sets.
-- **The tests:** the tooling unit and property tests, from [`vitest.tooling.config.ts`](../../../vitest.tooling.config.ts); per mutant, Stryker runs only those that reach it. No `.real.test.ts` and no feature contract runs, so code only those reach shows as "no coverage", not as surviving.
+- **The tests:** the tooling unit and property tests, from [`vitest.tooling.config.ts`](../../../vitest.tooling.config.ts); per mutant, Stryker runs only those that reach it. No `.real.test.ts`, no `.real.property.test.ts` and no feature contract runs, so code only those reach shows as "no coverage", not as surviving.
 
 ## Running it
 
