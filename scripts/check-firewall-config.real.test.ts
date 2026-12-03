@@ -62,6 +62,9 @@ const liveRule = {
 };
 const live = { firewallEnabled: true, botIdEnabled: false, ips: [], version: 4, rules: [liveRule] };
 
+/** The live rule with no action, as if Vercel had dropped the rate limit. */
+const { action: _action, ...withoutAction } = liveRule;
+
 function liveWith(changes: object, ruleChanges: object = {}) {
   return { active: { ...live, ...changes, rules: [{ ...liveRule, ...ruleChanges }] } };
 }
@@ -91,6 +94,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
     ['the firewall turned off', liveWith({ firewallEnabled: false })],
     ['a missing rule', { active: { ...live, rules: [] } }],
     ['an extra rule', { active: { ...live, rules: [liveRule, liveRule] } }],
+    ['a setting Vercel left out', { active: { ...live, rules: [withoutAction] } }],
   ])('fails on %s, and prints the live configuration', (_change, response) => {
     const result = check(file, response);
     expect(result.status).toBe(1);
