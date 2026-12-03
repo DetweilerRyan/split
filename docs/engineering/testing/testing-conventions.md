@@ -60,7 +60,7 @@ Two kinds of test sit outside these projects:
 
   When tests for a second module creep into a file, move them to that module's sidecar.
 
-- **Let setup install the browser.** In a sandbox or the dev container, [`scripts/prepare-sandbox.sh`](../../../scripts/prepare-sandbox.sh) installs it. On another machine, run `npx playwright install --only-shell chromium` once before `npm test`.
+- **Let setup install the browser.** In a sandbox or the dev container, [`scripts/prepare-dependencies.sh`](../../../scripts/prepare-dependencies.sh) installs it. On another machine, run `npx playwright install --only-shell chromium` once before `npm test`.
 
 ## Tests stay offline
 

@@ -1,6 +1,6 @@
 // Launches the headless Chromium the browser test project uses and renders a page, so setup
 // can report a broken browser instead of leaving it for a test to fail on. Run by
-// scripts/prepare-sandbox.sh; exits 1 with Playwright's error when the browser can't start.
+// scripts/prepare-dependencies.sh; exits 1 with Playwright's error when the browser can't start.
 import { chromium } from 'playwright';
 
 const marker = 'splitsmart-browser-check';

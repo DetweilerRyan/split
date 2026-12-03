@@ -30,7 +30,7 @@
     // and the sbx proxy replaces it with the real token on each request.
     "GITHUB_OAUTH_TOKEN": "sbx-proxy-placeholder"
   },
-  "postCreateCommand": "sh scripts/prepare-sandbox.sh",
+  "postCreateCommand": "sh scripts/prepare-dependencies.sh",
   "customizations": {
     "vscode": {
       "extensions": [
