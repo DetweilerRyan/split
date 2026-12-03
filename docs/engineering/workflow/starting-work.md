@@ -24,6 +24,8 @@ For work whose branch already exists, follow [Resuming work](resuming-work.md) i
    sh scripts/prepare-sandbox.sh
    ```
 
+   In the dev container, run `sh scripts/prepare-dependencies.sh` instead. It has no Docker to pull the end-to-end tests' image.
+
 3. **Run everything for the branch from its worktree**: edits, commits, the [definition-of-done checks](../../../AGENTS.md#definition-of-done), and pushes. Don't run a branch's git commands from the main checkout or another worktree.
 
 ## Where worktrees live
