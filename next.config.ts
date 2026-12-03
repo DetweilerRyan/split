@@ -4,6 +4,9 @@ import type { NextConfig } from 'next';
 import './src/env';
 
 const nextConfig: NextConfig = {
+  // Stops `next dev` writing its own block into AGENTS.md when an agent runs it. The owner chose a
+  // line in docs/engineering/code-design-principles.md instead, on #242.
+  agentRules: false,
   reactCompiler: true,
   outputFileTracingIncludes: {
     '/api/mcp': ['./skills/receipt-generation/SKILL.md'],

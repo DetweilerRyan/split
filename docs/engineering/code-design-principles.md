@@ -4,6 +4,8 @@ Six principles for deciding how code is shaped here. Each says how to decide, wi
 
 Apply them to the code your task writes or changes. Don't reshape other code to fit them unless the task asks. Not all existing code follows them yet, so follow the principle, not the nearest example.
 
+Before using a Next.js API, read its guide in `node_modules/next/dist/docs/`, which matches the installed version.
+
 | #   | Name                                                                                        | Principle                                                  |
 | :-- | :------------------------------------------------------------------------------------------ | :--------------------------------------------------------- |
 | 1   | [Core and shell](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) | Keep essential logic apart from the machinery around it    |
