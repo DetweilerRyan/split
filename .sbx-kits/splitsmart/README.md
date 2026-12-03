@@ -1,6 +1,6 @@
 # SplitSmart Docker Sandbox kit
 
-This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium that the browser tests run in. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
+This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium that the browser tests run in. It also pulls the Liveblocks dev server image the end-to-end tests run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
 
 ## Start and verify
 
@@ -22,9 +22,11 @@ On every start the script also provisions headless Chromium for the [browser tes
 - It installs the system libraries Chromium needs, through `sudo` and Playwright's `install-deps`, only while `ldd` reports one missing. The sandbox image lacks about a hundred packages on a first start.
 - It checks that the browser launches and renders a page (`scripts/check-browser.ts`).
 
+Then it pulls the image [`e2e/liveblocksDevServer.ts`](../../e2e/liveblocksDevServer.ts) names, unless it's already pulled, so a test run never downloads it.
+
 The kit also sets `TZ=Etc/UTC` for the agent's shells, by adding it once to `/etc/sandbox-persistent.sh`. When that file isn't writable, the log says so, and the shells keep their own zone. The dev container sets the same zone. Node 26's `Temporal` throws when it formats a date under a POSIX zone such as `EST5`.
 
-Later starts skip the download and apt, and the log says so (`Headless Chromium is already installed.`). `SplitSmart setup complete` appears only once the launch check passes. If it fails, the log names any library still missing.
+Later starts skip the download and apt, and the log says so (`Headless Chromium is already installed.`). `SplitSmart setup complete` appears only once the launch check passes and the image is pulled. If the launch check fails, the log names any library still missing. If the pull fails, check that the sandbox may reach `ghcr.io`.
 
 ```sh
 cat ~/.cache/splitsmart-kit.log

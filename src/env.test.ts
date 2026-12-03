@@ -76,7 +76,7 @@ describe('parseEnv', () => {
   });
 
   it.each(['ws://localhost:4444', 'ws://127.0.0.1:4444', 'ws://[::1]:4444'])(
-    'accepts a local signalling server, %j, as the end-to-end tests run',
+    'accepts a local signalling server, %j',
     (url) => {
       expect(parseEnv({ [URLS]: url }).signalingUrls).toStrictEqual([url]);
     },
