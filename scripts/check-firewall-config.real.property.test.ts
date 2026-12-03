@@ -81,7 +81,13 @@ describe.skipIf(process.platform !== 'linux')('the firewall check, for any file'
   it('passes for any file whose settings are all live, whatever fields Vercel adds', () => {
     fc.assert(
       fc.property(config, (settings) => {
-        expect(check(settings, { active: withAddedFields(settings) }).status).toBe(0);
+        const response = { active: withAddedFields(settings) };
+        const result = check(settings, response);
+        expect(result.status).toBe(0);
+        expect(result.stdout).toBe(
+          `${JSON.stringify({ firewallEnabled: null, rules: null }, null, 2)}
+`,
+        );
       }),
     );
   });
@@ -91,8 +97,12 @@ describe.skipIf(process.platform !== 'linux')('the firewall check, for any file'
       fc.property(nonEmptyConfig, fc.nat(), (settings, pick) => {
         const paths = leaves(settings);
         const path = paths[pick % paths.length]!;
-        expect(check(settings, { active: withAddedFields(changedAt(settings, path)) }).status).toBe(
-          1,
+        const response = { active: withAddedFields(changedAt(settings, path)) };
+        const result = check(settings, response);
+        expect(result.status).toBe(1);
+        expect(result.stdout).toBe(
+          'The live configuration differs from the file.\nThe live configuration:\n' +
+            `${JSON.stringify(response.active, null, 2)}\n`,
         );
       }),
     );

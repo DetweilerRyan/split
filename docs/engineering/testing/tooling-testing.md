@@ -12,7 +12,7 @@ Tooling tests run apart from the app's, from two configs, and `npm run test:tool
 | Project        | Config                                                                    | File name                                                     | Runs in |
 | :------------- | :------------------------------------------------------------------------ | :------------------------------------------------------------ | :------ |
 | `tooling-unit` | [`vitest.tooling.config.ts`](../../../vitest.tooling.config.ts)           | every `<module>.test.ts` under `scripts/` that isn't `.real.` | Node    |
-| `tooling-real` | [`vitest.tooling-real.config.ts`](../../../vitest.tooling-real.config.ts) | `<module>.real.test.ts`                                       | Node    |
+| `tooling-real` | [`vitest.tooling-real.config.ts`](../../../vitest.tooling-real.config.ts) | `<module>.real.test.ts`, `<module>.real.property.test.ts`     | Node    |
 
 A root file's test is tooling when it tests tooling config.
 
