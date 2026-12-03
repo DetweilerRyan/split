@@ -61,7 +61,7 @@ In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) appl
 
 If the dev server won't start with "No such image", run `sh scripts/prepare-sandbox.sh` to pull it.
 
-If a run won't start because `http://localhost:1153/health` "is already used", an earlier run was killed and left the dev server's container running. Remove it, then run again:
+If a run won't start because `http://localhost:1154/health` "is already used", an earlier run was killed and left the dev server's container running. Remove it, then run again:
 
 ```bash
 docker rm -f splitsmart-e2e-liveblocks

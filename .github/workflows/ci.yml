@@ -31,7 +31,7 @@ jobs:
       options: --user 1001
     services:
       # Liveblocks' dev server, which the end-to-end tests sync rooms through. Must be the image
-      # e2e/liveblocksDevServer.ts names; update them together.
+      # e2e/liveblocksDevServer.ts and package.json's `liveblocks` script name; update all three.
       liveblocks:
         image: ghcr.io/liveblocks/dev-server@sha256:6195ea758462aeb9abc53e310179cdad59502ee267c00db3a3cff3a4b103eabc
     env:

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "liveblocks": "docker run --rm --init -p 1153:1153 ghcr.io/liveblocks/dev-server@sha256:6195ea758462aeb9abc53e310179cdad59502ee267c00db3a3cff3a4b103eabc",
     "build": "next build",
     "start": "next start",
     "test": "vitest run --project unit --project browser && vitest run --project real --project polyfill --coverage.enabled=false --passWithNoTests",
@@ -23,6 +24,7 @@
   },
   "dependencies": {
     "@liveblocks/client": "3.25.1",
+    "@liveblocks/node": "3.25.1",
     "@liveblocks/yjs": "3.25.1",
     "@modelcontextprotocol/server": "^2.4.0",
     "@vercel/functions": "^3.11.1",

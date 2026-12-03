@@ -1,7 +1,9 @@
-// The environment the sync providers read, checked. next.config.ts imports this module, so a
-// malformed value fails `next build`, as the owner chose for #183. Next inlines each
-// `NEXT_PUBLIC_` value into the browser's bundle only where it's read as `process.env.NAME`, so
-// each is read that way below, and nowhere else.
+// The environment, checked: `publicEnv`, which the browser's sync providers read, and
+// `serverEnv()`, which only the server reads. next.config.ts imports this module, so a malformed
+// public value fails `next build`, as the owner chose for #183. Next inlines each `NEXT_PUBLIC_`
+// value into the browser's bundle only where it's read as `process.env.NAME`, so each is read that
+// way below, and nowhere else. A server variable has no `NEXT_PUBLIC_` prefix, so it never reaches
+// the browser.
 import { z } from 'zod';
 
 /** The public y-webrtc signalling servers, which the app uses when none are configured. */
@@ -81,8 +83,8 @@ const signalingUrlsSchema = settingText
   .pipe(z.array(signalingUrlSchema))
   .transform((urls): readonly string[] => (urls.length > 0 ? urls : PUBLIC_SIGNALING_URLS));
 
-/** The environment, keyed by each variable's name, so an error names the variable. */
-const envSchema = z
+/** The public environment, keyed by each variable's name, so an error names the variable. */
+const publicEnvSchema = z
   .object({
     NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY: liveblocksPublicKeySchema,
     NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksBaseUrlSchema,
@@ -96,26 +98,79 @@ const envSchema = z
   .readonly();
 
 /**
- * The environment, checked: the Liveblocks key, or `null` for WebRTC; the Liveblocks server, or
- * `null` for Liveblocks' own; and the signalling servers.
+ * The public environment, checked: the Liveblocks key, or `null` for WebRTC; the Liveblocks server,
+ * or `null` for Liveblocks' own; and the signalling servers.
  */
-export type Env = z.output<typeof envSchema>;
+export type PublicEnv = z.output<typeof publicEnvSchema>;
 
 /**
- * `variables` checked, or an error naming each variable that's malformed and the form it takes.
- * Unset and blank variables take their defaults.
+ * A Liveblocks secret key, such as `sk_prod_…` or the dev server's `sk_localdev`: `sk_` and the
+ * rest, with no space. Required: the server can't create a room without it.
  */
-export function parseEnv(variables: Readonly<Record<string, string | undefined>>): Env {
-  const result = envSchema.safeParse(variables);
-  if (result.success) return result.data;
-  const problems = result.error.issues.map(
-    (issue) => `- ${String(issue.path[0])} ${issue.message}.`,
-  );
-  throw new Error(`Some environment variables are malformed:\n${problems.join('\n')}`);
+const liveblocksSecretKeySchema = settingText.pipe(
+  z.string().regex(/^sk_\S+$/, {
+    error:
+      "must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page",
+  }),
+);
+
+/** The server's environment, keyed by each variable's name, so an error names the variable. */
+const serverEnvSchema = z
+  .object({
+    LIVEBLOCKS_SECRET_KEY: liveblocksSecretKeySchema,
+    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksBaseUrlSchema,
+  })
+  .transform((variables) => ({
+    liveblocksSecretKey: variables.LIVEBLOCKS_SECRET_KEY,
+    liveblocksBaseUrl: variables.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+  }))
+  .readonly();
+
+/**
+ * The server's environment, checked: the Liveblocks secret key, and the Liveblocks server, or
+ * `null` for Liveblocks' own. The server reaches the same Liveblocks server the browser does.
+ */
+export type ServerEnv = z.output<typeof serverEnvSchema>;
+
+/** The error for a failed parse: each variable that's missing or malformed, and its form. */
+function malformed(issues: readonly z.core.$ZodIssue[]): Error {
+  const problems = issues.map((issue) => `- ${String(issue.path[0])} ${issue.message}.`);
+  return new Error(`Some environment variables are malformed:\n${problems.join('\n')}`);
 }
 
-/** The app's environment, checked when this module loads. */
-export const env: Env = parseEnv({
+/**
+ * `variables` checked as the public environment, or an error naming each variable that's
+ * malformed and the form it takes. Unset and blank variables take their defaults.
+ */
+export function parsePublicEnv(variables: Readonly<Record<string, string | undefined>>): PublicEnv {
+  const result = publicEnvSchema.safeParse(variables);
+  if (result.success) return result.data;
+  throw malformed(result.error.issues);
+}
+
+/**
+ * `variables` checked as the server's environment, or an error naming each variable that's
+ * missing or malformed and the form it takes. An unset or blank base URL means Liveblocks' own.
+ */
+export function parseServerEnv(variables: Readonly<Record<string, string | undefined>>): ServerEnv {
+  const result = serverEnvSchema.safeParse(variables);
+  if (result.success) return result.data;
+  throw malformed(result.error.issues);
+}
+
+/**
+ * The server's environment, checked when it's called, not when this module loads: the browser
+ * loads this module too, and `next build` runs without the secret.
+ */
+export function serverEnv(): ServerEnv {
+  return parseServerEnv({
+    LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
+    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+  });
+}
+
+/** The public environment, checked when this module loads. */
+export const publicEnv: PublicEnv = parsePublicEnv({
   NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY: process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY,
   NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
   NEXT_PUBLIC_WEBRTC_SIGNALING_URLS: process.env.NEXT_PUBLIC_WEBRTC_SIGNALING_URLS,
