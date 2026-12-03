@@ -27,6 +27,10 @@ Why tests run through the React Compiler moved with the rule to [component and h
   - **Not taken:** jsdom with React Testing Library. It's cheaper to set up, but it keeps testing in the simulated DOM Kent and Vitest are moving away from, and it would need `@testing-library/user-event`, which is no longer getting feature work. The trial and comparison are on #38.
 - **`<module>.browser.test.ts(x)` names browser tests.** Decided by the owner on #38: "go with `<module>.browser.test.ts(x)`". The alternative was choosing the project by folder (`src/components/`, `src/hooks/`). A suffix keeps the file a sidecar and shows the environment in its name.
 - **`<module>.real.test.ts` names tests that run real programs or touch the file system.** Why, and the names not taken, are in [real testing's sidecar](real-testing.meta.md).
+- **`<module>.real.property.test.ts` names a property test that runs a real program.** Decided by the owner on [#239](https://github.com/DetweilerRyan/split/pull/239) on 2026-12-03 ([recorded](https://github.com/DetweilerRyan/split/pull/239#issuecomment-7382391899)).
+  - **The case:** `scripts/check-firewall-config.sh` is a jq script. Its property tests must run jq, so they couldn't run in a unit project. In a `.real.test.ts` file they got no soak and no `property/*` lint. A reviewer's broken copy that stopped checking a value's object type was caught only by a property test.
+  - **What the name does:** the real projects include it, with the property-soak setup file. `**/*.property.test.ts` already matches it, so the `property/*` lint covers it unchanged. The unit projects exclude it.
+  - **Not taken:** example tests only, which would have dropped the test that caught that copy; and leaving the properties in the `.real.test.ts` file, unsoaked and unlinted.
 
 ## Writing component and hook tests
 

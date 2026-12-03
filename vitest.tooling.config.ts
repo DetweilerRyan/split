@@ -23,7 +23,7 @@ export default defineConfig({
     name: 'tooling-unit',
     environment: 'node',
     include: ['scripts/**/*.test.ts'],
-    exclude: [...ignored, '**/*.real.test.ts'],
+    exclude: [...ignored, '**/*.real.test.ts', '**/*.real.property.test.ts'],
     // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when
     // PROPERTY_SEED is; otherwise does nothing.
     // docs/engineering/testing/property-testing.md says when to soak; scripts/property-soak/README.md, how.

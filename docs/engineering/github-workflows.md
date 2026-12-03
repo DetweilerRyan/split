@@ -28,6 +28,7 @@ Keep the YAML to orchestration, and put logic in scripts.
   - Choose a release published at least two weeks earlier, as [dependencies](dependencies.md#after-approval) says for packages.
   - Resolve the SHA with `gh api repos/<owner>/<action>/commits/<tag> -q .sha`.
 - **Pin each image by digest:** `ghcr.io/<owner>/<image>@sha256:<digest>`. The same two-week rule applies.
+  - The exception is CI's Playwright image, pinned by a tag that equals the npm version, as [CI](ci.md#updating-what-ci-runs) says.
 - **Set `persist-credentials: false` on every checkout.** zizmor fails a checkout that leaves its Git credential on the runner.
 - **Keep a secret in an environment that only `main` may deploy to,** never as a repository secret.
   - Create the environment before the workflow first runs. A run creates a missing environment itself, with no protection.

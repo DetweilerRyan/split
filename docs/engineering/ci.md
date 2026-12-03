@@ -9,7 +9,7 @@
 - **Each run replaces every firewall setting,** so change the firewall in the file, never in the dashboard.
 - **Its job can reach only Vercel's API and GitHub.** `step-security/harden-runner` blocks every other host. A step that needs another host fails until it's added to `allowed-endpoints`.
 - **A run fails unless the live configuration matches the file,** with every rule valid and active. Its log shows the configuration it replaced, and Vercel's errors.
-- **Its secrets live in the `vercel-firewall` environment,** which [Sandbox secrets](../sandbox/secrets.md#secrets-this-repository-uses) lists.
+- **Its secrets live in the `vercel-firewall` environment,** which [Sandbox secrets](../sandbox/secrets.md#secrets-this-repository-uses) lists. Set the environment up as [GitHub workflows](github-workflows.md#security) says.
 
 ## When a run fails
 
