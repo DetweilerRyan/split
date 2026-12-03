@@ -1,6 +1,6 @@
-// The Liveblocks dev server the end-to-end tests sync rooms through, so a run never reaches
-// Liveblocks itself. playwright.config.ts starts it in Docker, unless CI already runs it as a
-// service and names it in LIVEBLOCKS_DEV_SERVER_URL.
+// The Liveblocks dev server the end-to-end and service tests use, so a run never reaches
+// Liveblocks itself. playwright.config.ts and app/service-tests.global-setup.ts each start one in
+// Docker, unless CI already runs it as a service and names it in LIVEBLOCKS_DEV_SERVER_URL.
 
 /**
  * The dev server's image, pinned by digest. CI's service in .github/workflows/ci.yml and the
@@ -18,19 +18,30 @@ export const LIVEBLOCKS_DEV_SERVER_PORT = 1153;
  */
 export const LIVEBLOCKS_TEST_SERVER_PORT = 1154;
 
+/**
+ * The port the service tests publish their dev server on: neither the end-to-end tests' nor the
+ * image's own, so each can run while the others do.
+ */
+export const LIVEBLOCKS_SERVICE_TEST_SERVER_PORT = 1155;
+
 /** The public key the dev server accepts, which the app is built with for the tests. */
 export const LIVEBLOCKS_DEV_PUBLIC_KEY = 'pk_localdev';
 
 /** The secret key the dev server accepts, which the app's server creates rooms with. */
 export const LIVEBLOCKS_DEV_SECRET_KEY = 'sk_localdev';
 
-/** The dev server CI runs as a service, when it names one; a blank value names none. */
+/** What LIVEBLOCKS_DEV_SERVER_URL names; a blank value names nothing. */
 const configuredUrl = process.env.LIVEBLOCKS_DEV_SERVER_URL?.trim() ?? '';
-const externalUrl: string | undefined = configuredUrl === '' ? undefined : configuredUrl;
+/** The dev server CI runs as a service, when it names one. */
+export const liveblocksDevServerExternalUrl: string | undefined =
+  configuredUrl === '' ? undefined : configuredUrl;
 
-/** Where the dev server is: CI's service when it names one, otherwise the one started here. */
+/**
+ * Where the end-to-end tests' dev server is: CI's service when it names one, otherwise the one
+ * playwright.config.ts starts.
+ */
 export const liveblocksDevServerUrl: string =
-  externalUrl ?? `http://localhost:${LIVEBLOCKS_TEST_SERVER_PORT}`;
+  liveblocksDevServerExternalUrl ?? `http://localhost:${LIVEBLOCKS_TEST_SERVER_PORT}`;
 
 /** Whether CI already runs the dev server, so the tests mustn't start one. */
-export const liveblocksDevServerIsExternal: boolean = externalUrl !== undefined;
+export const liveblocksDevServerIsExternal: boolean = liveblocksDevServerExternalUrl !== undefined;
