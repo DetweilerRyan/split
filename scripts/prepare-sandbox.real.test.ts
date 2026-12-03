@@ -1,5 +1,5 @@
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,6 +55,25 @@ echo "\tlibc.so.6 => /lib/libc.so.6"
   writeFileSync(join(cwd, 'bin/sudo'), '#!/bin/sh\n[ "$1" = "-n" ] && shift\nexec "$@"\n', {
     mode: 0o755,
   });
+  // Docker: not running while no-docker exists. It records each pull, which fails while
+  // fail-pull exists, and an image once pulled is present.
+  writeFileSync(
+    join(cwd, 'bin/docker'),
+    `#!/bin/sh
+case "$1" in
+  info) [ ! -f no-docker ] ;;
+  image) [ -f pulled ] ;;
+  pull) echo "$*" >> docker-calls; [ ! -f fail-pull ] && touch pulled ;;
+  *) exit 2 ;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  mkdirSync(join(cwd, 'e2e'));
+  writeFileSync(
+    join(cwd, 'e2e/liveblocksDevServer.ts'),
+    "export const LIVEBLOCKS_DEV_SERVER_IMAGE: string = 'example/dev-server@sha256:abc';\n",
+  );
   // The launch check fails while fail-launch exists.
   mkdirSync(join(cwd, 'scripts'));
   writeFileSync(
@@ -138,6 +157,34 @@ describe.skipIf(process.platform !== 'linux')('sandbox dependency setup', () => 
     expect(result.stdout + result.stderr).toContain('WARNING');
     expect(result.stdout + result.stderr).toContain('libglib-2.0.so.0');
     expect(result.stdout + result.stderr).toContain('browser did not launch');
+  });
+
+  it('pulls the dev server image the end-to-end tests name, once', () => {
+    const { cwd, run } = fixture();
+    expect(run().stdout).toContain("Liveblocks' dev server image pulled.");
+    expect(run().stdout).toContain("Liveblocks' dev server image is already pulled.");
+    expect(readFileSync(join(cwd, 'docker-calls'), 'utf8')).toBe(
+      'pull --quiet example/dev-server@sha256:abc\n',
+    );
+  });
+
+  it('fails when the dev server image cannot be pulled, and pulls it on the next run', () => {
+    const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'fail-pull'), '');
+    const result = run();
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("could not pull Liveblocks' dev server image");
+    rmSync(join(cwd, 'fail-pull'));
+    expect(run().stdout).toContain("Liveblocks' dev server image pulled.");
+  });
+
+  it("skips the dev server image where Docker isn't running", () => {
+    const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'no-docker'), '');
+    const result = run();
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Docker isn't running");
+    expect(existsSync(join(cwd, 'docker-calls'))).toBe(false);
   });
 
   it('fails when the browser does not launch', () => {

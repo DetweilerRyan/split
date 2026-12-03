@@ -29,8 +29,8 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
     steps:
-      # Refuses every connection but the checkout's and Vercel's API, so a compromised step can't
-      # send the token anywhere else.
+      # Refuses every connection but GitHub's and Vercel's API, so a compromised step can send the
+      # token to those two hosts only.
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: block

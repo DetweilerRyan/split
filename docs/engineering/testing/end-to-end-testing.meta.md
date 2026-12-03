@@ -9,7 +9,7 @@ Researched on 2026-11-21 and settled on [#55](https://github.com/DetweilerRyan/s
 - **A local signaling server,** decided by the owner on 2026-11-22, and replaced on 2026-12-02 by the Liveblocks dev server below.
   - **Why it was chosen:** room sync used public WebRTC signaling servers, which would break [Tests stay offline](testing-conventions.md#tests-stay-offline). `NEXT_PUBLIC_WEBRTC_SIGNALING_URLS` pointed the app at `y-webrtc`'s own server instead.
 - **Liveblocks' dev server,** decided by the owner on 2026-12-02 for [#235](https://github.com/DetweilerRyan/split/issues/235).
-  - **Why:** #235 makes the server create every room in Liveblocks, and production requires Liveblocks. The tests should sync rooms the way production does. The dev server is Liveblocks' own local emulator, so a run still stays offline.
+  - **Why:** #235 makes the server create every room in Liveblocks, and production requires Liveblocks. The tests should sync rooms the way production does. The dev server is Liveblocks' own local emulator, so a run still stays offline. Sandbox setup pulls its image, as it downloads the browser, and `--pull never` stops a test run from pulling it.
   - **How:** `playwright.config.ts` runs the `ghcr.io/liveblocks/dev-server` image, pinned by digest, and builds the app with its public key, `pk_localdev`, and `NEXT_PUBLIC_LIVEBLOCKS_BASE_URL`. CI's job runs in a container, where Docker isn't available, so CI runs the image as a service instead.
   - **Why `--init`:** without it, the server is the container's process 1, which ignores the stop signal, so the container outlived the run and held the port.
   - **Why the image, not `npx liveblocks dev`:** the CLI needs Bun, which neither the sandbox nor CI's Playwright image has.
