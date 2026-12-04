@@ -43,7 +43,7 @@ function receipt(
       rateDate: '',
       ...details,
     }),
-    connection: { provider: 'WebRTC', status: 'connected' },
+    connection: { status: 'connected' },
     peers: [],
     participants: names.map((name, colorIdx) => ({ id: idOf(name), name, colorIdx })),
     items: amounts.map((eur, order) => ({

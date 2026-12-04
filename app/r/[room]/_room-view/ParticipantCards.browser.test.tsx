@@ -53,7 +53,7 @@ function dinnerWith(
         claims: { [jameson]: true },
       },
     ],
-    connection: { provider: 'WebRTC', status: 'connected' },
+    connection: { status: 'connected' },
     peers: [],
   };
 }

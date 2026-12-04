@@ -3,22 +3,17 @@ import * as Y from 'yjs';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { participantIdSchema } from '../domain/receipt/roomSnapshot';
 import { roomIdSchema } from '../domain/room/roomId';
-import { indexedDbName, webrtcRoomName } from './yjsProvider';
+import { indexedDbName } from './yjsProvider';
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
   getYjsProviderForRoom: vi.fn(),
   IndexeddbPersistence: vi.fn(),
-  WebrtcProvider:
-    vi.fn<
-      (room: string, doc: Y.Doc, options: { readonly signaling: readonly string[] }) => unknown
-    >(),
 }));
 
 vi.mock('@liveblocks/client', () => ({ createClient: mocks.createClient }));
 vi.mock('@liveblocks/yjs', () => ({ getYjsProviderForRoom: mocks.getYjsProviderForRoom }));
 vi.mock('y-indexeddb', () => ({ IndexeddbPersistence: mocks.IndexeddbPersistence }));
-vi.mock('y-webrtc', () => ({ WebrtcProvider: mocks.WebrtcProvider }));
 
 type ProviderRegistry = typeof globalThis & {
   // oxlint-disable-next-line readonly/types -- each test deletes the global cache, so the module under test starts without one.
@@ -28,6 +23,33 @@ type ProviderRegistry = typeof globalThis & {
 };
 
 const registry = globalThis as ProviderRegistry;
+
+/** What the room's provider reads of an awareness. */
+type FakeAwareness = {
+  readonly getStates: () => ReadonlyMap<number, unknown>;
+  readonly on: (event: string, listener: () => void) => void;
+  readonly setLocalStateField: (field: string, value: unknown) => void;
+};
+
+/** An awareness whose peers share `states`. */
+function fakeAwareness(states: ReadonlyMap<number, unknown> = new Map()) {
+  return { getStates: () => states, on: vi.fn(), setLocalStateField: vi.fn() };
+}
+
+/**
+ * Liveblocks' client and Yjs provider, mocked: every room it enters has `status` and the document
+ * `doc`, and its peers share their states through `awareness`.
+ */
+function mockLiveblocks(
+  doc: Y.Doc = new Y.Doc(),
+  awareness: FakeAwareness = fakeAwareness(),
+  status = 'connecting',
+) {
+  const room = { getStatus: () => status, subscribe: vi.fn(), connect: vi.fn() };
+  mocks.createClient.mockReturnValue({ enterRoom: () => ({ room, leave: vi.fn() }) });
+  mocks.getYjsProviderForRoom.mockReturnValue({ getYDoc: () => doc, awareness });
+  return room;
+}
 
 describe('room sync provider selection', () => {
   beforeEach(() => {
@@ -46,8 +68,7 @@ describe('room sync provider selection', () => {
     delete registry.__splitLiveblocksClient;
   });
 
-  it('uses Liveblocks Yjs when a public key is configured', async () => {
-    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', 'pk_test');
+  it("syncs through Liveblocks, with tokens from the app's token route", async () => {
     const doc = new Y.Doc();
     const states = new Map([
       [1, { user: { id: 'peer-1', name: 'Peer' } }],
@@ -108,7 +129,9 @@ describe('room sync provider selection', () => {
     const providerPromise = getRoomProvider(roomIdSchema.parse('split-lb'), seed);
     expect(getRoomProvider(roomIdSchema.parse('split-lb'))).toBe(providerPromise);
 
-    expect(mocks.createClient).toHaveBeenCalledWith({ publicApiKey: 'pk_test' });
+    expect(mocks.createClient).toHaveBeenCalledWith({
+      authEndpoint: expect.any(Function) as unknown,
+    });
     expect(client.enterRoom).toHaveBeenCalledWith('split-lb', {
       autoConnect: false,
       initialPresence: { user: null },
@@ -123,10 +146,7 @@ describe('room sync provider selection', () => {
     expect(provider.doc).toBe(doc);
     expect(room.connect).toHaveBeenCalledOnce();
     expect(room.subscribe).toHaveBeenCalledWith('status', expect.any(Function));
-    expect(provider.store.getSnapshot().connection).toEqual({
-      provider: 'Liveblocks',
-      status: 'connected',
-    });
+    expect(provider.store.getSnapshot().connection).toEqual({ status: 'connected' });
     expect(provider.store.getSnapshot().title).toBe('Restored locally');
     expect(provider.store.getSnapshot().items.map((item) => item.id)).toEqual(['seed-item']);
     expect(provider.store.getSnapshot().peers).toEqual([
@@ -134,8 +154,6 @@ describe('room sync provider selection', () => {
       { id: '2', name: 'Duplicate identity' },
       { id: '3', name: 'Missing id' },
     ]);
-    expect(mocks.WebrtcProvider).not.toHaveBeenCalled();
-
     states.set(4, { user: { id: 'peer-2', name: 'Another peer' } });
     onAwarenessChange?.();
     expect(provider.store.getSnapshot().peers).toEqual([
@@ -167,65 +185,24 @@ describe('room sync provider selection', () => {
     doc.destroy();
   });
 
-  it('keeps new rooms empty and uses WebRTC when no Liveblocks key is configured', async () => {
-    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', '');
+  it('keeps a new room empty until Liveblocks syncs it, when it has no seed', async () => {
     const doc = new Y.Doc();
-    let completePersistence!: () => void;
-    const whenSynced = new Promise<void>((resolve) => {
-      completePersistence = resolve;
-    });
-    const awareness = {
-      getStates: () => new Map([[1, { user: { name: 'Same person' } }]]),
-      on: vi.fn(),
-      setLocalStateField: vi.fn(),
-    };
-    let onWebrtcStatus: ((status: { readonly connected: boolean }) => void) | undefined;
-    const webrtcProvider = {
-      awareness,
-      on: vi.fn((_event: string, listener: (status: { readonly connected: boolean }) => void) => {
-        onWebrtcStatus = listener;
-      }),
-    };
-    mocks.IndexeddbPersistence.mockImplementation(function () {
-      return { whenSynced };
-    });
-    mocks.WebrtcProvider.mockImplementation(function () {
-      return webrtcProvider;
-    });
+    mockLiveblocks(doc, fakeAwareness(new Map([[1, { user: { name: 'Same person' } }]])));
 
     const { getRoomProvider } = await import('./yjsProvider');
-    const providerPromise = getRoomProvider(roomIdSchema.parse('split-p2p'));
+    const provider = await getRoomProvider(roomIdSchema.parse('split-new'));
 
-    expect(mocks.createClient).not.toHaveBeenCalled();
-    expect(mocks.getYjsProviderForRoom).not.toHaveBeenCalled();
-    expect(mocks.WebrtcProvider).not.toHaveBeenCalled();
-
-    completePersistence();
-    const provider = await providerPromise;
-
-    expect(mocks.WebrtcProvider).toHaveBeenCalledWith(
-      'splitsmart-p2p-room-split-p2p',
-      expect.any(Y.Doc),
-      expect.objectContaining<{ readonly signaling: unknown }>({ signaling: expect.any(Array) }),
-    );
+    expect(provider.doc).toBe(doc);
+    expect(provider.doc).toBe(mocks.IndexeddbPersistence.mock.calls[0]?.[1]);
     expect(provider.store.getSnapshot().items).toEqual([]);
     expect(provider.store.getSnapshot().participants).toEqual([]);
-    expect(provider.store.getSnapshot().connection).toEqual({
-      provider: 'WebRTC',
-      status: 'connecting',
-    });
+    expect(provider.store.getSnapshot().connection).toEqual({ status: 'connecting' });
     expect(provider.store.getSnapshot().peers).toEqual([{ id: '1', name: 'Same person' }]);
-    expect(provider.doc).toBe(mocks.IndexeddbPersistence.mock.calls[0]?.[1]);
-    expect(provider.doc).toBe(mocks.WebrtcProvider.mock.calls[0]?.[1]);
-    onWebrtcStatus?.({ connected: true });
-    expect(provider.store.getSnapshot().connection.status).toBe('connected');
-    onWebrtcStatus?.({ connected: false });
-    expect(provider.store.getSnapshot().connection.status).toBe('disconnected');
     doc.destroy();
   });
 
   it('does not apply a legacy seed to a room that already has items', async () => {
-    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', '');
+    mockLiveblocks();
     let persistedDoc: Y.Doc | undefined;
     mocks.IndexeddbPersistence.mockImplementation(function (_name: string, doc: Y.Doc) {
       const item = new Y.Map<unknown>();
@@ -238,16 +215,6 @@ describe('room sync provider selection', () => {
       doc.getMap('meta').set('title', 'Existing room');
       persistedDoc = doc;
       return { whenSynced: Promise.resolve() };
-    });
-    mocks.WebrtcProvider.mockImplementation(function () {
-      return {
-        awareness: {
-          getStates: () => new Map(),
-          on: vi.fn(),
-          setLocalStateField: vi.fn(),
-        },
-        on: vi.fn(),
-      };
     });
 
     const { getRoomProvider } = await import('./yjsProvider');
@@ -269,42 +236,6 @@ describe('room sync provider selection', () => {
     persistedDoc?.destroy();
   });
 
-  async function signalingUsedWith(configured: string) {
-    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', '');
-    vi.stubEnv('NEXT_PUBLIC_WEBRTC_SIGNALING_URLS', configured);
-    mocks.WebrtcProvider.mockImplementation(function () {
-      return {
-        awareness: { getStates: () => new Map(), on: vi.fn(), setLocalStateField: vi.fn() },
-        on: vi.fn(),
-      };
-    });
-    const { getRoomProvider } = await import('./yjsProvider');
-    const provider = await getRoomProvider(roomIdSchema.parse('split-sig'));
-    provider.doc.destroy();
-    return mocks.WebrtcProvider.mock.calls[0]?.[2].signaling;
-  }
-
-  it('signals through the public servers when no signaling URLs are configured', async () => {
-    expect(await signalingUsedWith('')).toEqual([
-      'wss://signaling.yjs.dev',
-      'wss://y-webrtc-eu.fly.dev',
-    ]);
-  });
-
-  it('signals through the configured servers, separated by commas', async () => {
-    expect(await signalingUsedWith(' ws://localhost:4444 , ws://localhost:4445,')).toEqual([
-      'ws://localhost:4444',
-      'ws://localhost:4445',
-    ]);
-  });
-
-  it('falls back to the public servers when the configured list is blank', async () => {
-    expect(await signalingUsedWith(' , ')).toEqual([
-      'wss://signaling.yjs.dev',
-      'wss://y-webrtc-eu.fly.dev',
-    ]);
-  });
-
   it.each([
     ['initial', 'connecting'],
     ['connecting', 'connecting'],
@@ -312,58 +243,37 @@ describe('room sync provider selection', () => {
     ['reconnecting', 'reconnecting'],
     ['disconnected', 'disconnected'],
   ] as const)('shows a Liveblocks room that is %s as %s', async (status, shown) => {
-    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', 'pk_test');
     const doc = new Y.Doc();
-    const room = { getStatus: () => status, subscribe: vi.fn(), connect: vi.fn() };
-    mocks.createClient.mockReturnValue({ enterRoom: () => ({ room, leave: vi.fn() }) });
-    mocks.getYjsProviderForRoom.mockReturnValue({
-      getYDoc: () => doc,
-      awareness: { getStates: () => new Map(), on: vi.fn(), setLocalStateField: vi.fn() },
-    });
+    mockLiveblocks(doc, fakeAwareness(), status);
 
     const { getRoomProvider } = await import('./yjsProvider');
     const provider = await getRoomProvider(roomIdSchema.parse('split-st'));
 
-    expect(provider.store.getSnapshot().connection).toEqual({
-      provider: 'Liveblocks',
-      status: shown,
-    });
+    expect(provider.store.getSnapshot().connection).toEqual({ status: shown });
     doc.destroy();
   });
 
   it('connects Liveblocks through the configured server, such as the local dev server', async () => {
-    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', 'pk_localdev');
     vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_BASE_URL', 'http://localhost:1153');
-    const room = { getStatus: () => 'connecting', subscribe: vi.fn(), connect: vi.fn() };
-    mocks.createClient.mockReturnValue({ enterRoom: () => ({ room, leave: vi.fn() }) });
-    mocks.getYjsProviderForRoom.mockReturnValue({
-      getYDoc: () => new Y.Doc(),
-      awareness: { getStates: () => new Map(), on: vi.fn(), setLocalStateField: vi.fn() },
-    });
+    mockLiveblocks();
 
     const { getRoomProvider } = await import('./yjsProvider');
     await getRoomProvider(roomIdSchema.parse('split-dev'));
 
     expect(mocks.createClient).toHaveBeenCalledWith({
-      publicApiKey: 'pk_localdev',
+      authEndpoint: expect.any(Function) as unknown,
       baseUrl: 'http://localhost:1153',
     });
   });
 
   it("shows a peer's color, and a peer with no usable name or color as a guest", async () => {
-    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', '');
     const states = new Map<number, unknown>([
       [1, { user: { name: 'Colored', color: '#123456' } }],
       [2, { user: { name: 'Blank color', color: '' } }],
       [3, { user: {} }],
       [4, { user: 'not a user' }],
     ]);
-    mocks.WebrtcProvider.mockImplementation(function () {
-      return {
-        awareness: { getStates: () => states, on: vi.fn(), setLocalStateField: vi.fn() },
-        on: vi.fn(),
-      };
-    });
+    mockLiveblocks(new Y.Doc(), fakeAwareness(states));
 
     const { getRoomProvider } = await import('./yjsProvider');
     const provider = await getRoomProvider(roomIdSchema.parse('split-pr'));
@@ -377,12 +287,9 @@ describe('room sync provider selection', () => {
     provider.doc.destroy();
   });
 
-  it('shares the identity over WebRTC, its color picked round the palette', async () => {
-    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', '');
-    const awareness = { getStates: () => new Map(), on: vi.fn(), setLocalStateField: vi.fn() };
-    mocks.WebrtcProvider.mockImplementation(function () {
-      return { awareness, on: vi.fn() };
-    });
+  it('shares the identity with peers, its color picked round the palette', async () => {
+    const awareness = fakeAwareness();
+    mockLiveblocks(new Y.Doc(), awareness);
 
     const { getRoomProvider } = await import('./yjsProvider');
     const provider = await getRoomProvider(roomIdSchema.parse('split-id'));
@@ -402,15 +309,9 @@ describe('room sync provider selection', () => {
   });
 
   it('sets up the room again after a failed setup', async () => {
-    vi.stubEnv('NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY', '');
+    mockLiveblocks();
     mocks.IndexeddbPersistence.mockImplementationOnce(function () {
       return { whenSynced: Promise.reject(new Error('IndexedDB is unavailable')) };
-    });
-    mocks.WebrtcProvider.mockImplementation(function () {
-      return {
-        awareness: { getStates: () => new Map(), on: vi.fn(), setLocalStateField: vi.fn() },
-        on: vi.fn(),
-      };
     });
 
     const { getRoomProvider } = await import('./yjsProvider');
@@ -418,27 +319,21 @@ describe('room sync provider selection', () => {
     await expect(getRoomProvider(roomId)).rejects.toThrow('IndexedDB is unavailable');
     const provider = await getRoomProvider(roomId);
 
-    expect(provider.store.getSnapshot().connection).toEqual({
-      provider: 'WebRTC',
-      status: 'connecting',
-    });
+    expect(provider.store.getSnapshot().connection).toEqual({ status: 'connecting' });
     expect(mocks.IndexeddbPersistence).toHaveBeenCalledTimes(2);
     provider.doc.destroy();
   });
 });
 
 describe('room names derived from the room id', () => {
-  // These names hold each room's local data and its peers, so they must never change.
+  // This name holds each room's local data, so it must never change.
   it.each([
     [
       'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
       'splitsmart-p2p-urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
-      'splitsmart-p2p-room-urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
     ],
-    ['split-k3x9', 'splitsmart-p2p-split-k3x9', 'splitsmart-p2p-room-split-k3x9'],
-  ])('keeps the IndexedDB and WebRTC names for %s', (id, database, webrtcRoom) => {
-    const roomId = roomIdSchema.parse(id);
-    expect(indexedDbName(roomId)).toBe(database);
-    expect(webrtcRoomName(roomId)).toBe(webrtcRoom);
+    ['split-k3x9', 'splitsmart-p2p-split-k3x9'],
+  ])('keeps the IndexedDB name for %s', (id, database) => {
+    expect(indexedDbName(roomIdSchema.parse(id))).toBe(database);
   });
 });

@@ -5,7 +5,7 @@ import type { RoomId } from '@/domain/room/roomId';
 import { parseRoomPath } from '@/domain/room/roomPath';
 import { hydrateFromSeed } from '@/sync/seedCodec';
 import { createReceiptRoom, receiptRoomOutputSchema } from './createReceiptRoom';
-import { LiveblocksKeyRefusedError, type LiveblocksRooms } from './liveblocksRooms';
+import { LiveblocksKeyRefusedError, type LiveblocksRooms } from '../../_liveblocks/liveblocks';
 
 const origin = 'https://split.example';
 const seed: ReceiptSeed = receiptSeedSchema.parse({
