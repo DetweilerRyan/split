@@ -36,7 +36,7 @@ Don't use the GitHub Pull Requests extension's **Checkout in Worktree** (or **Ch
 [`devcontainer.json`](devcontainer.json) configures the container, and [`Dockerfile`](Dockerfile) builds its image.
 
 - **Image:** the Node.js image, plus the system libraries headless Chromium needs, and jq for a script the tooling tests run. After the Dockerfile changes, run **Dev Containers: Rebuild Container**. The container's user has no `sudo`, so the image installs them at build time. The `playwright` version in `package.json` decides which libraries.
-- **Post-create command:** `sh scripts/prepare-dependencies.sh`. It's the sandbox's setup without the end-to-end tests' Docker image. It checks the same lockfile as the sandbox, and installs the dependencies and the browser only if they're missing or out of date.
+- **Post-create command:** `sh scripts/prepare-dependencies.sh`. It's the sandbox's setup without Liveblocks' dev server image. It checks the same lockfile as the sandbox, and installs the dependencies and the browser only if they're missing or out of date.
 - **Extensions and settings:** listed under `customizations.vscode` in `devcontainer.json`, each with a comment saying what it's for.
 - **Workspace:** mounted at its existing path in the sandbox.
 - **Host source:** `/run/sandbox/source` is mounted read-only at the same path. Git needs it to resolve the clone's object alternates, which point into the host checkout. Mounting it read-only means Git doesn't rewrite them or race the host's Git operations. The container can read the host source through it, as the sandbox can.
@@ -49,7 +49,7 @@ Don't use the GitHub Pull Requests extension's **Checkout in Worktree** (or **Ch
 The container is for editing, reviewing agents' worktrees and the quick checks. Commands that need Docker run in the sandbox instead.
 
 - **In the container:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:tooling`, `npm run oxcrap` and `npm run build`.
-- **In the sandbox:** `npm run test:e2e`, which starts Liveblocks' dev server in Docker, and `npm run lint:workflows`, which runs zizmor's image. Open a terminal there with **Remote-SSH: Connect to Host…** and `<name>.sbx`, without reopening in the container. Agents and CI run it too.
+- **In the sandbox:** `npm run test:e2e` and `npm run test:service`, which start Liveblocks' dev server in Docker, and `npm run lint:workflows`, which runs zizmor's image. Open a terminal there with **Remote-SSH: Connect to Host…** and `<name>.sbx`, without reopening in the container. Agents and CI run it too.
 
 ## Troubleshooting
 

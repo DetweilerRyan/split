@@ -81,6 +81,11 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 - **The provider's rate must be a JSON number,** as on `main`. The rate's codec also reads text, such as `'0x10'` as 16, which no provider sends, as an independent review found.
 - **It lives at `src/`'s root, as `src/env.ts`,** where t3-env's convention puts it. The owner chose it over `src/sync/`, a new `src/config/` layer and `src/utils/` ([decision](https://github.com/DetweilerRyan/split/pull/221#issuecomment-7334178620)). Settings aren't sync's concern, and `src/utils/` holds only helpers that know nothing about the app.
 
+- **`publicEnv` and `serverEnv()`,** the owner's answer on [#239](https://github.com/DetweilerRyan/split/pull/239#issuecomment-7364101050) to "should the env split be publicEnv, and secretEnv?": "yes, publicEnv and serverEnv()". A `SPLIT_ENV` variable naming the deployment was recommended against, and the owner accepted that.
+  - **A function, checked when called:** `next build` runs without the secret key, and the browser loads `env.ts`. A missing key gives the MCP tool an error, not a failed build or page.
+  - **The secret key's form is `sk_` and at least one more character, with no space,** matching the public key's check. The dev server's `sk_localdev` fits it.
+  - **It reads `NEXT_PUBLIC_LIVEBLOCKS_BASE_URL` too,** so the server reaches the same Liveblocks server the browser does.
+
 ## Ids and the strings built from them
 
 - **Branded ids:** asked for by the owner on [#37](https://github.com/DetweilerRyan/split/pull/37#discussion_r4649349619) ("can we use a branded type or a string template type via zod to better type the key?"), filed as [#40](https://github.com/DetweilerRyan/split/issues/40) and done in #42. A brand stops a plain string, or a key built from an id, from being passed where an id is expected.

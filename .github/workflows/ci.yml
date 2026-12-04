@@ -30,8 +30,8 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.65.0-noble
       options: --user 1001
     services:
-      # Liveblocks' dev server, which the end-to-end tests sync rooms through. Must be the image
-      # e2e/liveblocksDevServer.ts names; update them together.
+      # Liveblocks' dev server, which the end-to-end and service tests use. Must be the image
+      # e2e/liveblocksDevServer.ts and package.json's `liveblocks` script name; update all three.
       liveblocks:
         image: ghcr.io/liveblocks/dev-server@sha256:6195ea758462aeb9abc53e310179cdad59502ee267c00db3a3cff3a4b103eabc
     env:
@@ -64,6 +64,11 @@ jobs:
           # The service above, by its name on the job's network, so Playwright starts no server.
           LIVEBLOCKS_DEV_SERVER_URL: http://liveblocks:1153
         run: npm run test:e2e
+      - name: Service tests
+        env:
+          # The service above, so the tests start no dev server of their own.
+          LIVEBLOCKS_DEV_SERVER_URL: http://liveblocks:1153
+        run: npm run test:service
 
   tooling:
     # The Tooling tests check, then oxCrap's score of its own code. On a pull request they run only

@@ -1,12 +1,12 @@
 # SplitSmart P2P
 
-A collaborative receipt splitter built with Next.js, React, TypeScript, and Yjs. Room data is persisted locally with IndexedDB and synchronized between peers with WebRTC by default, with optional Liveblocks-hosted synchronization.
+A collaborative receipt splitter built with Next.js, React, TypeScript, and Yjs. The MCP server creates each receipt's room in Liveblocks, which stores it and syncs it between browsers. Each browser also keeps a copy in IndexedDB.
 
 This README is a person's entry point: it gets the project up and running with agents in as few steps as possible.
 
-## Optional Liveblocks sync
+## Liveblocks sync
 
-To use Liveblocks-hosted Yjs sync and persistence instead of WebRTC, set `NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY` before building or running the app. Set it to a Liveblocks public key, such as `pk_prod_…`. No application backend is needed; without this setting, or with it blank, the app keeps using its existing P2P sync. Any other value fails the build, with an error naming the variable: the key must start `pk_` and contain no spaces.
+Browsers sync rooms through Liveblocks with `NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY`, a public key such as `pk_prod_…`, set before building. The server creates rooms with `LIVEBLOCKS_SECRET_KEY`, a secret key such as `sk_prod_…`, from the same Liveblocks project. A public key that is set but malformed fails the build, with an error naming the variable. Without a public key, browsers fall back to WebRTC between peers, and see only rooms they hydrated themselves; #235 removes that fallback.
 
 Public-key mode is client-only and does not authenticate users or restrict access to individual rooms. New room links use a random UUID encoded in the URL to make rooms difficult to discover, but this is obfuscation—not authorization or encryption. Anyone who obtains a room link can access its data. Use it only for non-sensitive receipts; private rooms require Liveblocks token authentication through a trusted backend.
 
@@ -92,13 +92,29 @@ The dev container runs inside a sandbox, so create the sandbox first. The [dev c
 4. Open `<path>`, the path you cloned the repository to on the host. A Windows `<path>` such as `C:\Users\me\split` opens as `/c/Users/me/split`.
 5. Choose **Dev Containers: Reopen in Container**.
 
+### Running the app
+
+Run Liveblocks' local dev server and the app in two terminals:
+
+```sh
+npm run liveblocks
+npm run dev
+```
+
+The dev server needs Docker, so run both in the sandbox, not the dev container. [`.env.development`](.env.development) points the app at the dev server, with its fixed keys. To open the app from the host, publish both ports, with the same number on both sides. The browser reaches the dev server at `http://localhost:1153`, the address `.env.development` builds into the page.
+
+```sh
+sbx port publish <name> 3000:3000
+sbx port publish <name> 1153:1153
+```
+
 ### Deploying
 
-Vercel auto-detects Next.js; use its default build command and output with no `vercel.json` or SPA rewrites. The app uses Next.js's default server/hybrid deployment, and its pages are statically prerendered and `/api/mcp` is served on demand. Configure `NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY` in the Vercel Preview and Production environments only if using Liveblocks; it is client-exposed. WebRTC signaling uses the public signaling servers unless `NEXT_PUBLIC_WEBRTC_SIGNALING_URLS` lists others, as `wss://` or `ws://` URLs, comma-separated, before building; leave it unset on Vercel. An entry that isn't a `wss://` URL, or a `ws://` one to `localhost`, fails the build, with an error naming the variable and the entry. `NEXT_PUBLIC_LIVEBLOCKS_BASE_URL` points the browser at a Liveblocks server other than Liveblocks' own, as an `http://` or `https://` URL; leave it unset on Vercel. The end-to-end tests set it to Liveblocks' local dev server, as [End-to-end testing](docs/engineering/testing/end-to-end-testing.md#how-the-conventions-apply) says. `src/env.ts` checks these variables. Room and ingest URL fragments and query parameters are handled client-side; ingest links live at `/ingest` (old root-level ingest links are forwarded there).
+Vercel auto-detects Next.js; use its default build command and output with no `vercel.json` or SPA rewrites. The app uses Next.js's default server/hybrid deployment, and its pages are statically prerendered and `/api/mcp` is served on demand. Configure `NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY` and `LIVEBLOCKS_SECRET_KEY` in the Vercel Preview and Production environments. Take both of an environment's keys from the same Liveblocks project, the one [secrets](docs/sandbox/secrets.md) names for it. Otherwise the server creates rooms in one project and browsers look for them in another. The public key is client-exposed; the secret key is read only by the server, when the tool creates a room. WebRTC signaling uses the public signaling servers unless `NEXT_PUBLIC_WEBRTC_SIGNALING_URLS` lists others, as `wss://` or `ws://` URLs, comma-separated, before building; leave it unset on Vercel. An entry that isn't a `wss://` URL, or a `ws://` one to `localhost`, fails the build, with an error naming the variable and the entry. `NEXT_PUBLIC_LIVEBLOCKS_BASE_URL` points the browser at a Liveblocks server other than Liveblocks' own, as an `http://` or `https://` URL; leave it unset on Vercel. The end-to-end tests set it to Liveblocks' local dev server, as [End-to-end testing](docs/engineering/testing/end-to-end-testing.md#how-the-conventions-apply) says. `src/env.ts` checks these variables. Room and ingest URL fragments and query parameters are handled client-side; ingest links live at `/ingest` (old root-level ingest links are forwarded there).
 
 ## MCP server
 
-`/api/mcp` is an unauthenticated remote MCP server (Streamable HTTP). The `create_receipt_room` tool validates a receipt seed with the shared zod schema in `src/domain/receipt/receiptSeed.ts` (its field descriptions are the extraction rules agents see) and returns an `/ingest` link; the room is created when the link is opened. `skill://receipt-generation/SKILL.md` serves the skill file. POST bodies are capped at 64 KB (413), and `tools/call` is limited to 30/min per client IP (IPv6 by /64) with a JSON-RPC 429 and `Retry-After`. The in-app limiter is per-instance and best effort. The per-IP limit across instances is a Vercel Firewall rule. [`vercel/firewall.json`](vercel/firewall.json) holds the project's whole firewall configuration, and [the Firewall workflow](docs/engineering/ci.md#the-firewall-workflow) applies it, replacing whatever the dashboard holds. Try it with `npx @modelcontextprotocol/inspector` against `http://localhost:3000/api/mcp`.
+`/api/mcp` is an unauthenticated remote MCP server (Streamable HTTP). The `create_receipt_room` tool validates a receipt seed with the shared zod schema in `src/domain/receipt/receiptSeed.ts` (its field descriptions are the extraction rules agents see). It creates a Liveblocks room holding the receipt, and returns the room's `/r/<room>` link, as text and as `structuredContent.roomUrl`. When Liveblocks fails or `LIVEBLOCKS_SECRET_KEY` is missing, it returns a tool error and no link, and deletes a room it created. `skill://receipt-generation/SKILL.md` serves the skill file. POST bodies are capped at 64 KB (413), and `tools/call` is limited to 30/min per client IP (IPv6 by /64) with a JSON-RPC 429 and `Retry-After`. The in-app limiter is per-instance and best effort. The per-IP limit across instances is a Vercel Firewall rule. [`vercel/firewall.json`](vercel/firewall.json) holds the project's whole firewall configuration, and [the Firewall workflow](docs/engineering/ci.md#the-firewall-workflow) applies it, replacing whatever the dashboard holds. Try it with `npx @modelcontextprotocol/inspector` against `http://localhost:3000/api/mcp`.
 
 Room IDs use the `urn:split:room:<uuid>` format and are base64url-encoded in the URL path (`/r/<room>`); links to rooms created before that format still work when their id has the form the app generated then, `split-` and one to four base36 characters. Any other room id is rejected: a room path redirects home, and a `#room=` link opens a new room. Room ids are typed as `RoomId`, defined in `src/domain/room/roomId.ts` with the functions that create and parse them; only parsing produces one. Receipt seeds can be shared as compressed URL hash parameters. Claims are stored as flat `itemId::participantId` values in Yjs so independently hydrated rooms can merge claims without replacing nested item data.
 

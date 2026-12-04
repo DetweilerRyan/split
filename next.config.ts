@@ -1,9 +1,12 @@
 import type { NextConfig } from 'next';
-// Importing env.ts checks the app's environment when this config loads, so `next build` fails on a
+// Importing env.ts checks the app's public environment when this config loads, so `next build` fails on a
 // malformed value, naming the variable and the form it takes, as the owner chose for #183.
 import './src/env';
 
 const nextConfig: NextConfig = {
+  // Stops `next dev` writing its own block into AGENTS.md when an agent runs it. docs/engineering/nextjs.md
+  // points at Next's guides instead, as the owner chose on #242.
+  agentRules: false,
   reactCompiler: true,
   outputFileTracingIncludes: {
     '/api/mcp': ['./skills/receipt-generation/SKILL.md'],

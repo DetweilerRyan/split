@@ -1,9 +1,11 @@
 import { createMcpHandler } from 'mcp-handler';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { buildIngestUrl } from '../../../src/sync/seedCodec';
-import { receiptSeedSchema } from '../../../src/domain/receipt/receiptSeed';
-import { guardMcp } from '../../../src/server/mcpGuard';
+import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
+import { serverEnv } from '@/env';
+import { guardMcp } from '@/server/mcpGuard';
+import { createReceiptRoom, receiptRoomOutputSchema } from './_mcp-route/createReceiptRoom';
+import { liveblocksRooms } from './_mcp-route/liveblocksRooms';
 
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
@@ -12,20 +14,18 @@ const handler = createMcpHandler(
     server.registerTool(
       'create_receipt_room',
       {
-        title: 'Create SplitSmart receipt link',
+        title: 'Create SplitSmart receipt room',
         description:
-          'Turn an extracted restaurant receipt into a shareable SplitSmart link. Follow the field descriptions strictly: unroll multi-quantity lines into 1x items, never add tax/VAT/subtotal lines as items, and apply defaults (0 tips and bankUsd, [] roster) instead of asking for optional metadata. The link opens a new live room that anyone with the link can join.',
+          'Create a live SplitSmart room holding an extracted restaurant receipt, and return its shareable link. Follow the field descriptions strictly: unroll multi-quantity lines into 1x items, never add tax/VAT/subtotal lines as items, and apply defaults (0 tips and bankUsd, [] roster) instead of asking for optional metadata. Anyone with the link can open and edit the room.',
         inputSchema: receiptSeedSchema,
+        outputSchema: receiptRoomOutputSchema,
       },
-      (seed, ctx) => {
-        const origin = new URL(ctx.http?.req?.url ?? 'https://split.detweiler.me').origin;
-        const url = buildIngestUrl(origin, seed);
-        return {
-          content: [
-            { type: 'text', text: `Receipt room link (anyone with it can open it): ${url}` },
-          ],
-        };
-      },
+      (seed, ctx) =>
+        createReceiptRoom(
+          () => liveblocksRooms(serverEnv()),
+          new URL(ctx.http?.req?.url ?? 'https://split.detweiler.me').origin,
+          seed,
+        ),
     );
 
     server.registerResource(

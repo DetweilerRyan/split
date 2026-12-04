@@ -18,7 +18,7 @@ import {
   roomMetaSchema,
 } from '../domain/receipt/roomSnapshot';
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
-import { env } from '../env';
+import { publicEnv } from '../env';
 import { type HydrationOptions, hydrateFromSeed } from './seedCodec';
 import { storedParticipantId, storedParticipants } from './storedParticipants';
 import { storedTextSchema } from '@/utils/schemas/storedText';
@@ -139,7 +139,7 @@ const ITEM_ENCODERS: {
 };
 
 const configuredProvider: RoomSnapshot['connection']['provider'] =
-  env.liveblocksPublicKey !== null ? 'Liveblocks' : 'WebRTC';
+  publicEnv.liveblocksPublicKey !== null ? 'Liveblocks' : 'WebRTC';
 
 export const EMPTY_SNAPSHOT: RoomSnapshot = {
   ...roomMetaSchema.parse({ title: 'Loading receipt…' }),

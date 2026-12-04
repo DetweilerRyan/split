@@ -57,11 +57,14 @@ The example's `address`, `phone`, `website`, `purchasedAt` and `mealType` are op
   - Pause and ask if item text, quantities, or prices are illegible, if the sum of `items[].eur` does not match the printed total, or if the currency cannot be determined (ask which currency it is; never silently assume one or invent a conversion).
   - Do not pause for missing optional metadata (`cardTipEur`, `cashTipEur`, `bankUsd`, `displayCurrency`, `roster`, `title`). Immediately apply defaults (`0` for tips and `bankUsd`, `[]` for `roster`, the merchant name or `"Receipt"` for `title`), generate the link on the first turn, and list the applied defaults in the response.
 
-## 2. Generate the ingest link
+## 2. Create the room
 
-If the SplitSmart MCP server (`https://split.detweiler.me/api/mcp`) is connected, call its `create_receipt_room` tool with the seed object and share the link it returns; skip the manual steps below.
+If the SplitSmart MCP server (`https://split.detweiler.me/api/mcp`) is connected, call its `create_receipt_room` tool with the seed object; skip the manual steps below. The tool creates the room on the server, holding the receipt, and returns its `/r/` link, also as `structuredContent.roomUrl`. Share that link.
 
-Otherwise use the Vercel app URL `https://split.detweiler.me/`. Do not direct the user to a manual JSON import workflow.
+- **If the tool says the receipt is invalid,** fix what it names and call it again. The tool refuses a receipt with no items.
+- **If it returns any other error,** it made no room and no link. Follow what the error says; don't build an ingest link in its place.
+
+If the MCP server isn't connected, use the Vercel app URL `https://split.detweiler.me/`. Do not direct the user to a manual JSON import workflow.
 
 Serialize the seed object as minified JSON (`JSON.stringify(seed)`) and percent-encode it with `encodeURIComponent` inside the `#ingest=` hash parameter:
 

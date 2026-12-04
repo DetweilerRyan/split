@@ -180,6 +180,16 @@ export function hydrateFromSeed(
 }
 
 /**
+ * A new room's document holding `seed`, as one Yjs update, for the server to write into the room
+ * it creates. A browser that joins the room reads what `hydrateFromSeed` would have written.
+ */
+export function seedUpdate(seed: ReceiptSeed): Uint8Array {
+  const doc = new Y.Doc();
+  hydrateFromSeed(doc, seed);
+  return Y.encodeStateAsUpdate(doc);
+}
+
+/**
  * Stores the seed's details of the room in its `meta` map: its title, address and the rest, tips
  * and currencies. A detail the room already has is kept: `forceReset` clears them all first.
  * A blank address, phone, website, time or meal type is left out. A missing currency is stored as
