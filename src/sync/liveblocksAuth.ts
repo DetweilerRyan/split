@@ -18,15 +18,19 @@ type IdStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /**
  * This device's session user id, made and kept in `storage` the first time. A kept value that
- * isn't one is replaced. When storage refuses the write, as in some private windows, the id lasts
- * only this call, and Liveblocks counts the next as another user.
+ * isn't one is replaced. When storage can't be reached or refuses the write, as when a browser
+ * blocks site data, the id lasts only this call, and Liveblocks counts the next as another user.
  */
-export function sessionUserId(storage: IdStorage): SessionUserId {
-  const kept = parseSessionUserId(storage.getItem(SESSION_USER_ID_KEY));
-  if (kept !== null) return kept;
+export function sessionUserId(storage: () => IdStorage): SessionUserId {
+  try {
+    const kept = parseSessionUserId(storage().getItem(SESSION_USER_ID_KEY));
+    if (kept !== null) return kept;
+  } catch {
+    // Unreadable: make one, as above.
+  }
   const made = createSessionUserId();
   try {
-    storage.setItem(SESSION_USER_ID_KEY, made);
+    storage().setItem(SESSION_USER_ID_KEY, made);
   } catch {
     // Kept for this call only, as above.
   }
@@ -40,9 +44,9 @@ const issuedToken = z.object({ token: z.string() });
 type Forbidden = { readonly error: 'forbidden'; readonly reason: string };
 
 /**
- * Liveblocks' auth callback: it asks the token route for a token for `room`. A 400 or 403 is
- * refused for good, and Liveblocks' client stops trying; any other failure rejects, and the client
- * tries again later.
+ * Liveblocks' auth callback: it asks the token route for a token for `room`. A 4xx answer other
+ * than 429 is refused for good, and Liveblocks' client stops trying; any other failure rejects,
+ * and the client tries again later.
  */
 export function liveblocksAuthEndpoint(
   fetcher: typeof fetch = (input, init) => window.fetch(input, init),
@@ -52,9 +56,10 @@ export function liveblocksAuthEndpoint(
     const response = await fetcher(LIVEBLOCKS_AUTH_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room, userId: sessionUserId(storage()) }),
+      body: JSON.stringify({ room, userId: sessionUserId(storage) }),
     });
-    if (response.status === 400 || response.status === 403) {
+    // Asking again won't change a 4xx answer, except a 429, which says to wait.
+    if (response.status >= 400 && response.status < 500 && response.status !== 429) {
       return { error: 'forbidden', reason: await response.text() };
     }
     if (!response.ok) {

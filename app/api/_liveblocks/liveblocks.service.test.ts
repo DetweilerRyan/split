@@ -144,7 +144,7 @@ describe("Liveblocks' tokens", () => {
   });
 });
 
-describe("Liveblocks' rooms, when Liveblocks doesn't answer", () => {
+describe("Liveblocks' rooms and tokens, when Liveblocks doesn't answer", () => {
   // A local server that takes each request and never answers it. An address, not `localhost`,
   // which can name a different address than the one the server listens on.
   const silent = createServer(() => {});
@@ -167,6 +167,15 @@ describe("Liveblocks' rooms, when Liveblocks doesn't answer", () => {
 
   it.each(Object.entries(calls))('gives up on %s after the timeout', async (_name, call) => {
     await expect(call(liveblocksRooms(silentEnv, 100))).rejects.toMatchObject({
+      name: 'TimeoutError',
+      message: 'The operation was aborted due to timeout',
+    });
+  });
+
+  it('gives up on issuing a token after the timeout', async () => {
+    await expect(
+      liveblocksTokens(silentEnv, 100).issue(createRoomId(), createSessionUserId()),
+    ).rejects.toMatchObject({
       name: 'TimeoutError',
       message: 'The operation was aborted due to timeout',
     });
