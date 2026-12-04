@@ -87,7 +87,8 @@ Choices #118 didn't settle:
 - **Chosen by the owner on [#239](https://github.com/DetweilerRyan/split/pull/239#issuecomment-7364101050),** 2026-12-03, for `app/api/mcp/_mcp-route/liveblocksRooms.ts`: "would it be better to leave the new server side only code in the app/ folder similar to how the RoomView component was moved into app/", then "q9: yes".
 - **Why not `src/services/`:** its oxlint override keeps out `@liveblocks/*` and `yjs`, which the module needs. `src/server/` was offered and not taken.
 - **The import rule came with it:** only `app/api/` may import `app/api/**`, so code holding a secret can't reach a browser bundle. There is no `server-only` package to mark it instead.
-- **`mcpGuard.ts` and `rateLimit.ts` stay in `src/server/` for now.** Moving them beside the route is [#240](https://github.com/DetweilerRyan/split/issues/240).
+- **Two routes share `app/api/_liveblocks/`.** The token route of [#237](https://github.com/DetweilerRyan/split/issues/237) also needs the secret key, so the module moved there from `_mcp-route/`. That follows "code that routes or modules in one folder share stays in that folder", and keeps one module importing `@liveblocks/node`.
+- **`mcpGuard.ts`, `rateLimit.ts`, `readCapped.ts` and `liveblocksAuthGuard.ts` stay in `src/server/` for now.** Moving the guards beside their routes is [#240](https://github.com/DetweilerRyan/split/issues/240).
 
 ### The folder rule lives here
 

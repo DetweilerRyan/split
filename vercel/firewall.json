@@ -2,14 +2,36 @@
   "firewallEnabled": true,
   "rules": [
     {
-      "name": "Limit MCP requests per IP",
-      "description": "At most 30 POST requests to /api/mcp per IP a minute, answered with 429. Applied by .github/workflows/firewall.yml.",
+      "name": "Limit MCP and token requests per IP",
+      "description": "At most 30 POST requests to /api/mcp and /api/liveblocks-auth together per IP a minute, answered with 429. Applied by .github/workflows/firewall.yml.",
       "active": true,
       "conditionGroup": [
         {
           "conditions": [
-            { "type": "path", "op": "eq", "value": "/api/mcp" },
-            { "type": "method", "op": "eq", "value": "POST" }
+            {
+              "type": "path",
+              "op": "eq",
+              "value": "/api/mcp"
+            },
+            {
+              "type": "method",
+              "op": "eq",
+              "value": "POST"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "type": "path",
+              "op": "eq",
+              "value": "/api/liveblocks-auth"
+            },
+            {
+              "type": "method",
+              "op": "eq",
+              "value": "POST"
+            }
           ]
         }
       ],

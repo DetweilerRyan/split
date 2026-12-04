@@ -18,10 +18,7 @@ export const LIVEBLOCKS_DEV_SERVER_PORT = 1153;
  */
 export const LIVEBLOCKS_TEST_SERVER_PORT = 1154;
 
-/** The public key the dev server accepts, which the app is built with for the tests. */
-export const LIVEBLOCKS_DEV_PUBLIC_KEY = 'pk_localdev';
-
-/** The secret key the dev server accepts, which the app's server creates rooms with. */
+/** The secret key the dev server accepts, which the app's server creates rooms and tokens with. */
 export const LIVEBLOCKS_DEV_SECRET_KEY = 'sk_localdev';
 
 /** What LIVEBLOCKS_DEV_SERVER_URL names; a blank value names nothing. */

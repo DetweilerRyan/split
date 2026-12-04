@@ -18,7 +18,6 @@ import {
   roomMetaSchema,
 } from '../domain/receipt/roomSnapshot';
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
-import { publicEnv } from '../env';
 import { type HydrationOptions, hydrateFromSeed } from './seedCodec';
 import { storedParticipantId, storedParticipants } from './storedParticipants';
 import { storedTextSchema } from '@/utils/schemas/storedText';
@@ -138,14 +137,11 @@ const ITEM_ENCODERS: {
   eur: (amount) => amountSchema.encode(amount),
 };
 
-const configuredProvider: RoomSnapshot['connection']['provider'] =
-  publicEnv.liveblocksPublicKey !== null ? 'Liveblocks' : 'WebRTC';
-
 export const EMPTY_SNAPSHOT: RoomSnapshot = {
   ...roomMetaSchema.parse({ title: 'Loading receipt…' }),
   participants: [],
   items: [],
-  connection: { provider: configuredProvider, status: 'connecting' },
+  connection: { status: 'connecting' },
   peers: [],
 };
 
@@ -157,10 +153,7 @@ export class ReceiptStore {
   private readonly items: Y.Map<unknown>;
   private readonly claims: Y.Map<unknown>;
   private listeners = new Set<() => void>();
-  private connection: RoomSnapshot['connection'] = {
-    provider: configuredProvider,
-    status: 'connecting',
-  };
+  private connection: RoomSnapshot['connection'] = { status: 'connecting' };
   private peers: RoomSnapshot['peers'] = [];
   private snapshot: RoomSnapshot;
   /** The room's details as last read, kept while what's stored is unchanged. */
