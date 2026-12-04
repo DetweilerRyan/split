@@ -25,30 +25,38 @@ function fakeStorage(kept: Readonly<Record<string, string>> = {}, full = false) 
 
 describe('sessionUserId', () => {
   it('reads the id kept on this device', () => {
-    expect(sessionUserId(fakeStorage({ [SESSION_USER_ID_KEY]: keptId }))).toBe(keptId);
+    expect(sessionUserId(() => fakeStorage({ [SESSION_USER_ID_KEY]: keptId }))).toBe(keptId);
   });
 
   it('makes an id the first time, and keeps it for the next', () => {
     const storage = fakeStorage();
 
-    const made = sessionUserId(storage);
+    const made = sessionUserId(() => storage);
 
     expect(parseSessionUserId(made)).toBe(made);
     expect(storage.items.get(SESSION_USER_ID_KEY)).toBe(made);
-    expect(sessionUserId(storage)).toBe(made);
+    expect(sessionUserId(() => storage)).toBe(made);
   });
 
   it("replaces a kept value that isn't a session user id", () => {
     const storage = fakeStorage({ [SESSION_USER_ID_KEY]: 'anonymous' });
 
-    const made = sessionUserId(storage);
+    const made = sessionUserId(() => storage);
 
     expect(parseSessionUserId(made)).toBe(made);
     expect(storage.items.get(SESSION_USER_ID_KEY)).toBe(made);
   });
 
+  it("still makes an id when storage can't be reached, as when the browser blocks site data", () => {
+    const made = sessionUserId(() => {
+      throw new DOMException('Access is denied for this document.', 'SecurityError');
+    });
+
+    expect(parseSessionUserId(made)).toBe(made);
+  });
+
   it('still makes an id when storage refuses to keep it', () => {
-    const made = sessionUserId(fakeStorage({}, true));
+    const made = sessionUserId(() => fakeStorage({}, true));
 
     expect(parseSessionUserId(made)).toBe(made);
   });
@@ -85,13 +93,16 @@ describe('liveblocksAuthEndpoint', () => {
     ]);
   });
 
-  it.each([400, 403])('refuses for good when the route answers %i', async (status) => {
-    const { fetcher } = tokenRoute(() => new Response('Not a room', { status }));
+  it.each([400, 403, 404, 405, 413])(
+    'refuses for good when the route answers %i',
+    async (status) => {
+      const { fetcher } = tokenRoute(() => new Response('Not a room', { status }));
 
-    const result = await liveblocksAuthEndpoint(fetcher, () => fakeStorage())(roomId);
+      const result = await liveblocksAuthEndpoint(fetcher, () => fakeStorage())(roomId);
 
-    expect(result).toStrictEqual({ error: 'forbidden', reason: 'Not a room' });
-  });
+      expect(result).toStrictEqual({ error: 'forbidden', reason: 'Not a room' });
+    },
+  );
 
   it.each([429, 500, 503])(
     'rejects, so the client tries again, when the route answers %i',
