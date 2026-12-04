@@ -20,8 +20,9 @@ export type LiveblocksRooms = {
 };
 
 /**
- * How long one call may take. The route has 30 s: three calls that each time out still leave
- * time to answer, so a failed write deletes its room and the agent hears why.
+ * How long one call may take. The MCP route has 30 s: three calls that each time out still leave
+ * time to answer, so a failed write deletes its room and the agent hears why. The token route has
+ * 15 s for its one call.
  */
 export const LIVEBLOCKS_CALL_TIMEOUT_MS = 8_000;
 
@@ -68,17 +69,21 @@ const issuedToken = z.object({ token: z.string() });
 
 /**
  * Liveblocks' tokens for the project the secret key belongs to, on the server `env` names. A
- * refused key rejects with a `LiveblocksKeyRefusedError`.
+ * call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`, and a refused
+ * key rejects with a `LiveblocksKeyRefusedError`.
  */
-export function liveblocksTokens(env: ServerEnv): LiveblocksTokens {
+export function liveblocksTokens(
+  env: ServerEnv,
+  timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
+): LiveblocksTokens {
   const client = liveblocksClient(env);
   return {
     issue: async (roomId, userId) => {
       // `room:write`, the older name for `*:write`, which Liveblocks' dev server also accepts.
-      const { status, body, error } = await client
-        .prepareSession(userId)
-        .allow(roomId, ['room:write'])
-        .authorize();
+      const { status, body, error } = await timedOut(
+        client.prepareSession(userId).allow(roomId, ['room:write']).authorize(),
+        timeoutMs,
+      );
       if (status === 401 || status === 403) {
         throw new LiveblocksKeyRefusedError(
           `Liveblocks refused LIVEBLOCKS_SECRET_KEY (${String(status)}: ${body}).`,
@@ -92,6 +97,23 @@ export function liveblocksTokens(env: ServerEnv): LiveblocksTokens {
       return issuedToken.parse(JSON.parse(body)).token;
     },
   };
+}
+
+/**
+ * `call`, or a `TimeoutError` once `timeoutMs` has passed. `authorize()` takes no abort signal, so
+ * the call itself carries on, and only its answer is dropped.
+ */
+function timedOut<T>(call: Promise<T>, timeoutMs: number): Promise<T> {
+  const signal = AbortSignal.timeout(timeoutMs);
+  return Promise.race([
+    call,
+    new Promise<never>((_resolve, reject) => {
+      signal.addEventListener('abort', () => {
+        // The error AbortSignal.timeout gives the other calls, so callers can treat them alike.
+        reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+      });
+    }),
+  ]);
 }
 
 /** A Liveblocks client with the secret key, for the server `env` names. */

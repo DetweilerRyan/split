@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { readCapped } from './readCapped';
+
+function post(body: BodyInit | null, headers: Readonly<Record<string, string>> = {}) {
+  return new Request('https://x.test/', {
+    method: 'POST',
+    body,
+    headers,
+    ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
+  });
+}
+
+/** A stream of `chunks`, with no declared length, as a chunked upload sends it. */
+function streamed(chunks: readonly string[]) {
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    },
+  });
+}
+
+describe('readCapped', () => {
+  it('reads a body up to the cap as text', async () => {
+    expect(await readCapped(post('héllo'), 6)).toBe('héllo');
+  });
+
+  it('reads no body as empty', async () => {
+    expect(await readCapped(post(null), 6)).toBe('');
+  });
+
+  it('refuses a body whose declared length is over the cap, before reading it', async () => {
+    expect(await readCapped(post('short', { 'content-length': '7' }), 6)).toBeNull();
+  });
+
+  it('refuses a body with no declared length once more than the cap has arrived', async () => {
+    expect(await readCapped(post(streamed(['abcd', 'efg'])), 6)).toBeNull();
+  });
+
+  it('reads a streamed body of exactly the cap', async () => {
+    expect(await readCapped(post(streamed(['abc', 'def'])), 6)).toBe('abcdef');
+  });
+});
