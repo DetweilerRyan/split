@@ -4,7 +4,7 @@ import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
 import { roomPath } from '@/domain/room/roomPath';
 import { seedUpdate } from '@/sync/seedCodec';
-import { LiveblocksKeyRefusedError, type LiveblocksRooms } from './liveblocksRooms';
+import { LiveblocksKeyRefusedError, type LiveblocksRooms } from '../../_liveblocks/liveblocks';
 
 /** What the `create_receipt_room` tool gives back besides its text: the new room's link. */
 export const receiptRoomOutputSchema = z.object({

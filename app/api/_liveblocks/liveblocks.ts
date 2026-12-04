@@ -1,0 +1,139 @@
+// Every Liveblocks server call the app makes, and the only app module that imports
+// @liveblocks/node, so replacing Liveblocks changes this file. The MCP route and the token route
+// both use it. It holds the REST calls alone: what to write, and what to do when a call fails, are
+// their callers'. Its contract tests, in liveblocks.service.test.ts, run against Liveblocks' dev
+// server.
+import { Liveblocks, LiveblocksError } from '@liveblocks/node';
+import { z } from 'zod';
+import type { RoomId } from '@/domain/room/roomId';
+import type { SessionUserId } from '@/domain/user/sessionUserId';
+import type { ServerEnv } from '@/env';
+
+/** Liveblocks' rooms, as the MCP route uses them. Each call rejects when Liveblocks refuses it. */
+export type LiveblocksRooms = {
+  /** Creates the room, open only to a browser with a token for it. Rejects if it already exists. */
+  readonly create: (roomId: RoomId) => Promise<void>;
+  /** Applies a Yjs update to the room's document. Rejects if the room doesn't exist. */
+  readonly write: (roomId: RoomId, update: Readonly<Uint8Array>) => Promise<void>;
+  /** Deletes the room and its document. */
+  readonly delete: (roomId: RoomId) => Promise<void>;
+};
+
+/**
+ * How long one call may take. The MCP route has 30 s: three calls that each time out still leave
+ * time to answer, so a failed write deletes its room and the agent hears why. The token route has
+ * 15 s for its one call.
+ */
+export const LIVEBLOCKS_CALL_TIMEOUT_MS = 8_000;
+
+/** Liveblocks refused the secret key: the server is set up wrong, and trying again won't help. */
+export class LiveblocksKeyRefusedError extends Error {
+  override readonly name = 'LiveblocksKeyRefusedError';
+}
+
+/**
+ * The rooms of the Liveblocks project the secret key belongs to, on the server `env` names. A
+ * call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`, and a refused
+ * key rejects with a `LiveblocksKeyRefusedError`.
+ */
+export function liveblocksRooms(
+  env: ServerEnv,
+  timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
+): LiveblocksRooms {
+  const client = liveblocksClient(env);
+  function options() {
+    return { signal: AbortSignal.timeout(timeoutMs) };
+  }
+  return {
+    create: async (roomId) => {
+      // No default access: a browser joins with a token for this room, from liveblocksTokens.
+      await keyChecked(client.createRoom(roomId, { defaultAccesses: [] }, options()));
+    },
+    write: (roomId, update) =>
+      keyChecked(client.sendYjsBinaryUpdate(roomId, update, {}, options())),
+    delete: (roomId) => keyChecked(client.deleteRoom(roomId, options())),
+  };
+}
+
+/** Liveblocks' access tokens, as the token route issues them to browsers. */
+export type LiveblocksTokens = {
+  /**
+   * A token that lets `userId` read and write `roomId`, and no other room. Rejects when Liveblocks
+   * refuses or can't be reached.
+   */
+  readonly issue: (roomId: RoomId, userId: SessionUserId) => Promise<string>;
+};
+
+/** What Liveblocks answers when it issues a token. */
+const issuedToken = z.object({ token: z.string() });
+
+/**
+ * Liveblocks' tokens for the project the secret key belongs to, on the server `env` names. A
+ * call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`, and a refused
+ * key rejects with a `LiveblocksKeyRefusedError`.
+ */
+export function liveblocksTokens(
+  env: ServerEnv,
+  timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
+): LiveblocksTokens {
+  const client = liveblocksClient(env);
+  return {
+    issue: async (roomId, userId) => {
+      // `room:write`, the older name for `*:write`, which Liveblocks' dev server also accepts.
+      const { status, body, error } = await timedOut(
+        client.prepareSession(userId).allow(roomId, ['room:write']).authorize(),
+        timeoutMs,
+      );
+      if (status === 401 || status === 403) {
+        throw new LiveblocksKeyRefusedError(
+          `Liveblocks refused LIVEBLOCKS_SECRET_KEY (${String(status)}: ${body}).`,
+        );
+      }
+      if (status !== 200) {
+        throw new Error(`Liveblocks didn't issue a token (${String(status)}: ${body}).`, {
+          cause: error,
+        });
+      }
+      return issuedToken.parse(JSON.parse(body)).token;
+    },
+  };
+}
+
+/**
+ * `call`, or a `TimeoutError` once `timeoutMs` has passed. `authorize()` takes no abort signal, so
+ * the call itself carries on, and only its answer is dropped.
+ */
+function timedOut<T>(call: Promise<T>, timeoutMs: number): Promise<T> {
+  const signal = AbortSignal.timeout(timeoutMs);
+  return Promise.race([
+    call,
+    new Promise<never>((_resolve, reject) => {
+      signal.addEventListener('abort', () => {
+        // The error AbortSignal.timeout gives the other calls, so callers can treat them alike.
+        reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+      });
+    }),
+  ]);
+}
+
+/** A Liveblocks client with the secret key, for the server `env` names. */
+function liveblocksClient(env: ServerEnv): Liveblocks {
+  return new Liveblocks({
+    secret: env.liveblocksSecretKey,
+    ...(env.liveblocksBaseUrl !== null ? { baseUrl: env.liveblocksBaseUrl } : {}),
+  });
+}
+
+/** `call`, with Liveblocks' refusal of the secret key turned into a `LiveblocksKeyRefusedError`. */
+async function keyChecked<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (error) {
+    if (error instanceof LiveblocksError && (error.status === 401 || error.status === 403)) {
+      throw new LiveblocksKeyRefusedError(
+        `Liveblocks refused LIVEBLOCKS_SECRET_KEY (${String(error.status)}: ${error.message}).`,
+      );
+    }
+    throw error;
+  }
+}

@@ -1,7 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
 import {
-  LIVEBLOCKS_DEV_PUBLIC_KEY,
   LIVEBLOCKS_DEV_SECRET_KEY,
   LIVEBLOCKS_DEV_SERVER_IMAGE,
   LIVEBLOCKS_DEV_SERVER_PORT,
@@ -35,9 +34,8 @@ const app = {
   // Built here rather than reused: NEXT_PUBLIC_ variables are fixed at build time, and a server
   // already listening could be an older build pointing at Liveblocks itself.
   command: `npm run build && npm run start -- --port ${appPort}`,
-  // A production build doesn't read .env.development, so the dev server's keys are set here.
+  // A production build doesn't read .env.development, so the dev server and its key are set here.
   env: {
-    NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY: LIVEBLOCKS_DEV_PUBLIC_KEY,
     NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksDevServerUrl,
     LIVEBLOCKS_SECRET_KEY: LIVEBLOCKS_DEV_SECRET_KEY,
   },

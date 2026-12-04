@@ -1,10 +1,10 @@
 import { IndexeddbPersistence } from 'y-indexeddb';
-import { WebrtcProvider } from 'y-webrtc';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 import { createClient } from '@liveblocks/client';
 import { getYjsProviderForRoom } from '@liveblocks/yjs';
 import { z } from 'zod';
 import { publicEnv } from '../env';
+import { liveblocksAuthEndpoint } from './liveblocksAuth';
 import { hydrateFromSeed } from './seedCodec';
 import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
 import type { RoomId } from '../domain/room/roomId';
@@ -26,15 +26,9 @@ export type RoomProvider = {
 
 /** The IndexedDB database a room's document is persisted in. */
 export type IndexedDbName = `splitsmart-p2p-${RoomId}`;
-/** The WebRTC room peers join to sync a room's document. */
-export type WebrtcRoomName = `splitsmart-p2p-room-${RoomId}`;
 
 export function indexedDbName(roomId: RoomId): IndexedDbName {
   return `splitsmart-p2p-${roomId}` as const;
-}
-
-export function webrtcRoomName(roomId: RoomId): WebrtcRoomName {
-  return `splitsmart-p2p-room-${roomId}` as const;
 }
 
 type ProviderRegistry = typeof globalThis & {
@@ -68,15 +62,13 @@ const participantColors = [
 ] as const;
 
 /**
- * The room's Liveblocks room, entered without connecting, and the Yjs provider over it, or null when
- * no Liveblocks key is configured. Every room shares one Liveblocks client.
+ * The room's Liveblocks room, entered without connecting, and the Yjs provider over it. Every room
+ * shares one Liveblocks client, which gets each room's token from the app's token route.
  */
 function enterLiveblocksRoom(roomId: RoomId) {
-  const publicApiKey = publicEnv.liveblocksPublicKey;
-  if (publicApiKey === null) return null;
   const baseUrl = publicEnv.liveblocksBaseUrl;
   providerRegistry.__splitLiveblocksClient ??= createClient({
-    publicApiKey,
+    authEndpoint: liveblocksAuthEndpoint(),
     ...(baseUrl !== null ? { baseUrl } : {}),
   });
   const { room } = providerRegistry.__splitLiveblocksClient.enterRoom(roomId, {
@@ -102,7 +94,6 @@ function followLiveblocks(
 ): PeerAwareness {
   function updateStatus(status: string) {
     store.setConnection({
-      provider: 'Liveblocks',
       status:
         status === 'connected'
           ? 'connected'
@@ -118,25 +109,7 @@ function followLiveblocks(
   return liveblocks.yjs.awareness;
 }
 
-/**
- * Connects the room's document to its peers over WebRTC, shows the connection's status in the
- * store as it changes, and returns the awareness peers share their states through.
- */
-function connectWebrtc(roomId: RoomId, doc: Y.Doc, store: Pick<ReceiptStore, 'setConnection'>) {
-  store.setConnection({ provider: 'WebRTC', status: 'connecting' });
-  const webrtc = new WebrtcProvider(webrtcRoomName(roomId), doc, {
-    signaling: [...publicEnv.signalingUrls],
-  });
-  webrtc.on('status', ({ connected }) => {
-    store.setConnection({
-      provider: 'WebRTC',
-      status: connected ? 'connected' : 'disconnected',
-    });
-  });
-  return webrtc.awareness;
-}
-
-/** What the room reads and sets of an awareness, which Liveblocks' and y-webrtc's both have. */
+/** What the room reads and sets of Liveblocks' awareness. */
 type PeerAwareness = {
   readonly getStates: () => ReadonlyMap<number, unknown>;
   readonly on: (event: 'change', listener: () => void) => void;
@@ -169,7 +142,7 @@ function showPeers(awareness: PeerAwareness, store: Pick<ReceiptStore, 'setPeers
 
 async function createProvider(roomId: RoomId, seed: ReceiptSeed | null): Promise<RoomProvider> {
   const liveblocks = enterLiveblocksRoom(roomId);
-  const doc = liveblocks?.yjs.getYDoc() ?? new Y.Doc();
+  const doc = liveblocks.yjs.getYDoc();
   const persistence = new IndexeddbPersistence(indexedDbName(roomId), doc);
   await persistence.whenSynced;
 
@@ -179,10 +152,9 @@ async function createProvider(roomId: RoomId, seed: ReceiptSeed | null): Promise
   }
 
   const store = new ReceiptStore(doc);
-  const awareness =
-    liveblocks !== null ? followLiveblocks(liveblocks, store) : connectWebrtc(roomId, doc, store);
+  const awareness = followLiveblocks(liveblocks, store);
   showPeers(awareness, store);
-  liveblocks?.room.connect();
+  liveblocks.room.connect();
 
   return {
     doc,

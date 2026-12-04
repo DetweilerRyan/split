@@ -120,7 +120,7 @@ function snapshotOf(r: Receipt): RoomSnapshot {
       rate: r.rate,
       rateDate: '',
     }),
-    connection: { provider: 'WebRTC', status: 'connected' },
+    connection: { status: 'connected' },
     peers: [],
     participants,
     items: r.items.map((item, order) => ({

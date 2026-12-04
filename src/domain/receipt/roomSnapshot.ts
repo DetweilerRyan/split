@@ -124,7 +124,6 @@ export type RoomSnapshot = RoomMeta & {
   readonly participants: readonly Participant[];
   readonly items: readonly ReceiptItem[];
   readonly connection: {
-    readonly provider: 'Liveblocks' | 'WebRTC';
     readonly status: 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
   };
   readonly peers: readonly {

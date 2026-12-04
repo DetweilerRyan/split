@@ -15,7 +15,7 @@ const enzo = {
   title: 'Trattoria Da Enzo',
   purchasedAt: purchasedAt('2026-03-06T19:30'),
   mealType: 'Dinner',
-  connection: { provider: 'WebRTC', status: 'connected' },
+  connection: { status: 'connected' },
   peers: [{ id: 'peer-1', name: 'Alex' }],
 } as const;
 
@@ -95,7 +95,7 @@ describe('AppBar', () => {
 
   it('says how the room is connected and how many people are online', async () => {
     const { banner } = await renderBar({
-      connection: { provider: 'Liveblocks', status: 'reconnecting' },
+      connection: { status: 'reconnecting' },
     });
     await expect
       .element(banner.getByRole('status'))

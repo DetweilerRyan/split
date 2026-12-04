@@ -46,7 +46,7 @@ describe('receipt currency math', () => {
         rate: 0,
         rateDate: '',
       }),
-      connection: { provider: 'WebRTC', status: 'connected' },
+      connection: { status: 'connected' },
       peers: [],
       participants: [
         { id: ryan, name: 'Ryan', colorIdx: 0 },
@@ -94,7 +94,7 @@ describe('receipt currency math', () => {
         rate: 1.085,
         rateDate: '2026-01-02',
       }),
-      connection: { provider: 'WebRTC', status: 'connected' },
+      connection: { status: 'connected' },
       peers: [],
       participants: [{ id: ryan, name: 'Ryan', colorIdx: 0 }],
       items: [
@@ -128,7 +128,7 @@ function makeSnapshot(
   const labels = ['a', 'b', 'c'] as const;
   return {
     ...roomMetaSchema.parse({ title: 't', currency, ...details }),
-    connection: { provider: 'WebRTC', status: 'connected' },
+    connection: { status: 'connected' },
     peers: [],
     participants: labels.map((label, colorIdx) => ({ id: id(label), name: label, colorIdx })),
     items: amounts.map((eur, order) => ({

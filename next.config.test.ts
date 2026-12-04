@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const KEY = 'NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY';
+const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';
 describe('next.config.ts', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -8,13 +8,15 @@ describe('next.config.ts', () => {
   });
 
   it('checks the environment when it loads, so a malformed value fails the build (#183)', async () => {
-    vi.stubEnv(KEY, 'sk_prod_secret');
+    vi.stubEnv(BASE_URL, 'localhost:1153');
     vi.resetModules();
-    await expect(import('./next.config')).rejects.toThrow(`- ${KEY} must be a Liveblocks`);
+    await expect(import('./next.config')).rejects.toThrow(
+      `- ${BASE_URL} must be an http:// or https:// URL`,
+    );
   });
 
   it('loads when the environment is well formed', async () => {
-    vi.stubEnv(KEY, 'pk_prod_abc123');
+    vi.stubEnv(BASE_URL, 'http://localhost:1153');
     vi.resetModules();
     await expect(import('./next.config')).resolves.toHaveProperty('default');
   });

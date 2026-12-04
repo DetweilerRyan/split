@@ -1,0 +1,13 @@
+import { serverEnv } from '@/env';
+import { guardLiveblocksAuth } from '@/server/liveblocksAuthGuard';
+import { liveblocksTokens } from '../_liveblocks/liveblocks';
+import { issueRoomToken } from './_liveblocks-auth-route/issueRoomToken';
+
+// Issues the Liveblocks token a browser opens a room with, so the browser needs no Liveblocks key
+// of its own. The owner chose tokens over the public key on #237.
+
+// One Liveblocks call, which gives up after LIVEBLOCKS_CALL_TIMEOUT_MS, leaving time to answer.
+export const maxDuration = 15;
+export const POST = guardLiveblocksAuth((body) =>
+  issueRoomToken(() => liveblocksTokens(serverEnv()), body),
+);
