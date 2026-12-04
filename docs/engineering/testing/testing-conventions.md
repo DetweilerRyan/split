@@ -68,7 +68,6 @@ Two kinds of test sit outside these projects:
 
 - **Never make a request to the internet from a test,** not even to a public endpoint. That rules out, among others:
   - Liveblocks;
-  - a WebRTC signaling server;
   - the exchange-rate service;
   - the npm registry.
 

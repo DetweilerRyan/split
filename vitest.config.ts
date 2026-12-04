@@ -116,14 +116,12 @@ export default defineConfig({
         extends: true,
         // There is no `process` in the browser. Next replaces each `process.env.NEXT_PUBLIC_*` the
         // app reads with its value when it builds, so the store and providers can be imported here,
-        // as if built with none set: no Liveblocks key or server, and the default signaling servers.
+        // as if built with none set: Liveblocks' own server.
         // The secret key is the server's, and never built in; it's here so a test that reaches
         // serverEnv() by mistake reads it as unset rather than failing on `process`.
         define: {
           'process.env.LIVEBLOCKS_SECRET_KEY': 'undefined',
-          'process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY': 'undefined',
           'process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL': 'undefined',
-          'process.env.NEXT_PUBLIC_WEBRTC_SIGNALING_URLS': 'undefined',
         },
         // Logs each request the test server fails, so a test file that fails to import says why (#227).
         plugins: [logFailedRequests()],

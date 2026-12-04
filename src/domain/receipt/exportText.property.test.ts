@@ -71,7 +71,7 @@ function snapshotOf(r: Receipt): RoomSnapshot {
       rate: r.conversion.rate,
       rateDate: '',
     }),
-    connection: { provider: 'WebRTC', status: 'connected' },
+    connection: { status: 'connected' },
     peers: [],
     participants: names
       .slice(0, r.participantCount)

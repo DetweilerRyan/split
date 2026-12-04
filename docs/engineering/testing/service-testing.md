@@ -15,7 +15,7 @@ A test of a module that calls a third-party service from the app's server, run a
 
   ```ts
   // ✅ Specific: the room's access, as Liveblocks holds it
-  expect((await liveblocks.getRoom(roomId)).defaultAccesses).toStrictEqual(['room:write']);
+  expect((await liveblocks.getRoom(roomId)).defaultAccesses).toStrictEqual([]);
 
   // ❌ Vague: only that the call didn't fail
   await expect(rooms.create(roomId)).resolves.toBeUndefined();
@@ -28,7 +28,7 @@ A test of a module that calls a third-party service from the app's server, run a
 
 ### When to write one
 
-Write one for each module that calls a third-party service from the app's server, such as `app/api/mcp/_mcp-route/liveblocksRooms.ts`. Test each behaviour that the code using the module relies on, refusals and timeouts included. Test the code that uses the module over a fake, in its own unit test.
+Write one for each module that calls a third-party service from the app's server, such as `app/api/_liveblocks/liveblocks.ts`. Test each behaviour that the code using the module relies on, refusals and timeouts included. Test the code that uses the module over a fake, in its own unit test.
 
 ### Writing one
 

@@ -1,0 +1,69 @@
+import { z } from 'zod';
+import { parseRoomId } from '@/domain/room/roomId';
+import { parseSessionUserId } from '@/domain/user/sessionUserId';
+import { LiveblocksKeyRefusedError, type LiveblocksTokens } from '../../_liveblocks/liveblocks';
+
+/** What a browser sends to ask for a token: the room it's opening, and its session user id. */
+const tokenRequest = z.object({ room: z.unknown().optional(), userId: z.unknown().optional() });
+
+/**
+ * The answer to a browser's request for a Liveblocks token, `body`: the token, as `{ "token" }`,
+ * for the room it names and no other. Anyone with a room's link may open it, so any room id the
+ * app makes gets a token. The answer is an error, as text, when the body isn't a request (400),
+ * the room isn't a SplitSmart room id (403), the server isn't set up (500), or Liveblocks can't
+ * issue a token (503). The browser stops asking after a 400 or 403, and retries after the others.
+ */
+export async function issueRoomToken(
+  tokens: () => LiveblocksTokens,
+  body: string,
+): Promise<Response> {
+  const request = tokenRequest.safeParse(parsedJson(body));
+  if (!request.success) {
+    return refusal(400, 'Send JSON of the form {"room": "<room id>", "userId": "<user id>"}.');
+  }
+  const roomId = parseRoomId(request.data.room);
+  if (roomId === null) return refusal(403, "That isn't a SplitSmart room id.");
+  const userId = parseSessionUserId(request.data.userId);
+  if (userId === null) {
+    return refusal(400, "That isn't a session user id, urn:split:user:session:<uuid>.");
+  }
+  let opened: LiveblocksTokens;
+  try {
+    opened = tokens();
+  } catch (error) {
+    return notSetUp(error);
+  }
+  try {
+    const token = await opened.issue(roomId, userId);
+    return Response.json({ token }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    if (error instanceof LiveblocksKeyRefusedError) return notSetUp(error);
+    console.error('Liveblocks issued no token:', error);
+    return refusal(503, "Liveblocks couldn't issue a token. Try again.");
+  }
+}
+
+/**
+ * The answer when the server's Liveblocks secret key is missing, malformed or refused. The browser
+ * shows only that it can't connect, so the server's log says why.
+ */
+function notSetUp(error: unknown): Response {
+  console.error("SplitSmart's server isn't set up to issue Liveblocks tokens:", error);
+  return refusal(500, "SplitSmart's server isn't set up to open rooms.");
+}
+
+/** `body` parsed as JSON, or `undefined` when it isn't JSON. */
+function parsedJson(body: string): unknown {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}
+
+function refusal(status: number, reason: string): Response {
+  return new Response(reason, {
+    status,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}

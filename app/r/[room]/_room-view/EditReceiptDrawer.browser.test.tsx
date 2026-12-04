@@ -46,7 +46,7 @@ async function renderDrawer(
         ...roomMetaSchema.parse({ ...receipt, ...details }),
         participants: [],
         items: [],
-        connection: { provider: 'WebRTC', status: 'connected' },
+        connection: { status: 'connected' },
         peers: [],
       }}
       refresh={refresh}
