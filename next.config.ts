@@ -4,8 +4,8 @@ import type { NextConfig } from 'next';
 import './src/env';
 
 const nextConfig: NextConfig = {
-  // Stops `next dev` writing its own block into AGENTS.md when an agent runs it. The owner chose a
-  // row in docs/engineering/README.md's index instead, on #242.
+  // Stops `next dev` writing its own block into AGENTS.md when an agent runs it. docs/engineering/nextjs.md
+  // points at Next's guides instead, as the owner chose on #242.
   agentRules: false,
   reactCompiler: true,
   outputFileTracingIncludes: {
