@@ -3,14 +3,20 @@
 // both use it. It holds the REST calls alone: what to write, and what to do when a call fails, are
 // their callers'. Its contract tests, in liveblocks.service.test.ts, run against Liveblocks' dev
 // server.
+// The routes depend on RoomProvisioner, RoomTokenIssuer and SecretKeyRefusedError, which are named
+// for what each route needs, not for Liveblocks. Only the functions that build them name it. The
+// owner chose the names on #243.
 import { Liveblocks, LiveblocksError } from '@liveblocks/node';
 import { z } from 'zod';
 import type { RoomId } from '@/domain/room/roomId';
 import type { SessionUserId } from '@/domain/user/sessionUserId';
 import type { ServerEnv } from '@/env';
 
-/** Liveblocks' rooms, as the MCP route uses them. Each call rejects when Liveblocks refuses it. */
-export type LiveblocksRooms = {
+/**
+ * What the MCP route needs to make a room: create it, write the receipt in, and delete it if the
+ * write fails. Each call rejects when the rooms' server refuses it.
+ */
+export type RoomProvisioner = {
   /** Creates the room, open only to a browser with a token for it. Rejects if it already exists. */
   readonly create: (roomId: RoomId) => Promise<void>;
   /** Applies a Yjs update to the room's document. Rejects if the room doesn't exist. */
@@ -26,27 +32,31 @@ export type LiveblocksRooms = {
  */
 export const LIVEBLOCKS_CALL_TIMEOUT_MS = 8_000;
 
-/** Liveblocks refused the secret key: the server is set up wrong, and trying again won't help. */
-export class LiveblocksKeyRefusedError extends Error {
-  override readonly name = 'LiveblocksKeyRefusedError';
+/**
+ * The rooms' server refused the server's secret key: it's set up wrong, and trying again won't
+ * help. The routes check for it without knowing which service refused.
+ */
+export class SecretKeyRefusedError extends Error {
+  override readonly name = 'SecretKeyRefusedError';
 }
 
 /**
- * The rooms of the Liveblocks project the secret key belongs to, on the server `env` names. A
- * call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`, and a refused
- * key rejects with a `LiveblocksKeyRefusedError`.
+ * A room provisioner over the Liveblocks project the secret key belongs to, on the server `env`
+ * names. A call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`, and a
+ * refused key rejects with a `SecretKeyRefusedError`.
  */
-export function liveblocksRooms(
+export function liveblocksRoomProvisioner(
   env: ServerEnv,
   timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
-): LiveblocksRooms {
+): RoomProvisioner {
   const client = liveblocksClient(env);
   function options() {
     return { signal: AbortSignal.timeout(timeoutMs) };
   }
   return {
     create: async (roomId) => {
-      // No default access: a browser joins with a token for this room, from liveblocksTokens.
+      // No default access: a browser joins with a token for this room, from
+      // liveblocksRoomTokenIssuer.
       await keyChecked(client.createRoom(roomId, { defaultAccesses: [] }, options()));
     },
     write: (roomId, update) =>
@@ -55,11 +65,11 @@ export function liveblocksRooms(
   };
 }
 
-/** Liveblocks' access tokens, as the token route issues them to browsers. */
-export type LiveblocksTokens = {
+/** What the token route needs: a token for one browser to open one room. */
+export type RoomTokenIssuer = {
   /**
-   * A token that lets `userId` read and write `roomId`, and no other room. Rejects when Liveblocks
-   * refuses or can't be reached.
+   * A token that lets `userId` read and write `roomId`, and no other room. Rejects when the
+   * issuer refuses or can't be reached.
    */
   readonly issue: (roomId: RoomId, userId: SessionUserId) => Promise<string>;
 };
@@ -68,14 +78,14 @@ export type LiveblocksTokens = {
 const issuedToken = z.object({ token: z.string() });
 
 /**
- * Liveblocks' tokens for the project the secret key belongs to, on the server `env` names. A
- * call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`, and a refused
- * key rejects with a `LiveblocksKeyRefusedError`.
+ * A room token issuer over the Liveblocks project the secret key belongs to, on the server `env`
+ * names. A call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`, and a
+ * refused key rejects with a `SecretKeyRefusedError`.
  */
-export function liveblocksTokens(
+export function liveblocksRoomTokenIssuer(
   env: ServerEnv,
   timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
-): LiveblocksTokens {
+): RoomTokenIssuer {
   const client = liveblocksClient(env);
   return {
     issue: async (roomId, userId) => {
@@ -85,7 +95,7 @@ export function liveblocksTokens(
         timeoutMs,
       );
       if (status === 401 || status === 403) {
-        throw new LiveblocksKeyRefusedError(
+        throw new SecretKeyRefusedError(
           `Liveblocks refused LIVEBLOCKS_SECRET_KEY (${String(status)}: ${body}).`,
         );
       }
@@ -124,13 +134,13 @@ function liveblocksClient(env: ServerEnv): Liveblocks {
   });
 }
 
-/** `call`, with Liveblocks' refusal of the secret key turned into a `LiveblocksKeyRefusedError`. */
+/** `call`, with Liveblocks' refusal of the secret key turned into a `SecretKeyRefusedError`. */
 async function keyChecked<T>(call: Promise<T>): Promise<T> {
   try {
     return await call;
   } catch (error) {
     if (error instanceof LiveblocksError && (error.status === 401 || error.status === 403)) {
-      throw new LiveblocksKeyRefusedError(
+      throw new SecretKeyRefusedError(
         `Liveblocks refused LIVEBLOCKS_SECRET_KEY (${String(error.status)}: ${error.message}).`,
       );
     }

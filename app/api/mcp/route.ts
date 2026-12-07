@@ -5,7 +5,7 @@ import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { serverEnv } from '@/env';
 import { guardMcp } from '@/server/mcpGuard';
 import { createReceiptRoom, receiptRoomOutputSchema } from './_mcp-route/createReceiptRoom';
-import { liveblocksRooms } from '../_liveblocks/liveblocks';
+import { liveblocksRoomProvisioner } from '../_liveblocks/liveblocks';
 
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
@@ -22,7 +22,7 @@ const handler = createMcpHandler(
       },
       (seed, ctx) =>
         createReceiptRoom(
-          () => liveblocksRooms(serverEnv()),
+          () => liveblocksRoomProvisioner(serverEnv()),
           new URL(ctx.http?.req?.url ?? 'https://split.detweiler.me').origin,
           seed,
         ),

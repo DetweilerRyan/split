@@ -4,7 +4,7 @@ import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
 import { roomPath } from '@/domain/room/roomPath';
 import { seedUpdate } from '@/sync/seedCodec';
-import { LiveblocksKeyRefusedError, type LiveblocksRooms } from '../../_liveblocks/liveblocks';
+import { SecretKeyRefusedError, type RoomProvisioner } from '../../_liveblocks/liveblocks';
 
 /** What the `create_receipt_room` tool gives back besides its text: the new room's link. */
 export const receiptRoomOutputSchema = z.object({
@@ -17,12 +17,12 @@ const TRY_AGAIN =
 /**
  * Creates a Liveblocks room holding `seed`, and the tool's answer: the room's link, under
  * `origin`, as text and as `structuredContent`. The answer is a tool error with no link when the
- * receipt has no items, when `rooms` can't be opened or Liveblocks refuses the secret key, or
+ * receipt has no items, when `openProvisioner` fails or Liveblocks refuses the secret key, or
  * when Liveblocks can't be reached or refuses a call. A room that was created is deleted first, so nothing
  * half-made stays behind.
  */
 export async function createReceiptRoom(
-  rooms: () => LiveblocksRooms,
+  openProvisioner: () => RoomProvisioner,
   origin: string,
   seed: ReceiptSeed,
 ): Promise<CallToolResult> {
@@ -33,28 +33,28 @@ export async function createReceiptRoom(
       "Invalid receipt: items: must have at least one entry, since a room needs an item to split. No link was made. Add the receipt's items and call the tool again.",
     );
   }
-  let opened: LiveblocksRooms;
+  let provisioner: RoomProvisioner;
   try {
-    opened = rooms();
+    provisioner = openProvisioner();
   } catch (error) {
     return notSetUp(error);
   }
   const roomId = createRoomId();
   try {
-    await opened.create(roomId);
+    await provisioner.create(roomId);
   } catch (error) {
-    if (error instanceof LiveblocksKeyRefusedError) return notSetUp(error);
+    if (error instanceof SecretKeyRefusedError) return notSetUp(error);
     // A call that timed out may still have created the room, and deleting one that doesn't exist
     // succeeds, so delete it either way.
     return toolError(
-      `The room could not be created: ${reason(error)}.${await deleted(opened, roomId)} ${TRY_AGAIN}`,
+      `The room could not be created: ${reason(error)}.${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
     );
   }
   try {
-    await opened.write(roomId, seedUpdate(seed));
+    await provisioner.write(roomId, seedUpdate(seed));
   } catch (error) {
     return toolError(
-      `The receipt could not be written into a new room: ${reason(error)}.${await deleted(opened, roomId)} ${TRY_AGAIN}`,
+      `The receipt could not be written into a new room: ${reason(error)}.${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
     );
   }
   const roomUrl = `${origin}${roomPath(roomId)}`;
@@ -65,9 +65,9 @@ export async function createReceiptRoom(
 }
 
 /** Deletes the half-made room, and what the error adds about it: nothing, or that it's left. */
-async function deleted(rooms: LiveblocksRooms, roomId: RoomId): Promise<string> {
+async function deleted(provisioner: RoomProvisioner, roomId: RoomId): Promise<string> {
   try {
-    await rooms.delete(roomId);
+    await provisioner.delete(roomId);
     return '';
   } catch (error) {
     return ` The empty room ${roomId} could not be deleted either: ${reason(error)}.`;
