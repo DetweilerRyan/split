@@ -1,7 +1,10 @@
 import type { NextConfig } from 'next';
 // Importing env.ts checks the app's public environment when this config loads, so `next build` fails on a
-// malformed value, naming the variable and the form it takes, as the owner chose for #183.
-import './src/env';
+// malformed value, naming the variable and the form it takes, as the owner chose for #183. On Vercel's
+// production and preview builds, a missing or malformed server variable fails it too (#243).
+import { checkDeployedServerEnv } from './src/env';
+
+checkDeployedServerEnv();
 
 const nextConfig: NextConfig = {
   // Stops `next dev` writing its own block into AGENTS.md when an agent runs it. docs/engineering/nextjs.md

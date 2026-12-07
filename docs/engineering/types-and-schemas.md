@@ -49,6 +49,7 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Read an unset or blank variable as its default.**
 - **Refuse a variable that's set but malformed,** with an error naming it and the form it takes. `next.config.ts` imports `env.ts`, so `next build` fails.
 - **Read a server variable through `serverEnv()`, which checks it when called.** Give it no `NEXT_PUBLIC_` prefix, so Next never inlines it. `next build` runs without secrets, and the browser loads `env.ts` too, so `serverEnv()` refuses a missing required variable only when the server calls it.
+- **Fail a Vercel production or preview build whose server variables are missing or malformed.** `next.config.ts` calls `checkDeployedServerEnv()`, which checks them when `VERCEL_ENV` is `production` or `preview`. CI and local builds skip it.
 
 ### Ids and the strings built from them
 

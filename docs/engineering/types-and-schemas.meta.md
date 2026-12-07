@@ -82,9 +82,12 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 - **It lives at `src/`'s root, as `src/env.ts`,** where t3-env's convention puts it. The owner chose it over `src/sync/`, a new `src/config/` layer and `src/utils/` ([decision](https://github.com/DetweilerRyan/split/pull/221#issuecomment-7334178620)). Settings aren't sync's concern, and `src/utils/` holds only helpers that know nothing about the app.
 
 - **`publicEnv` and `serverEnv()`,** the owner's answer on [#239](https://github.com/DetweilerRyan/split/pull/239#issuecomment-7364101050) to "should the env split be publicEnv, and secretEnv?": "yes, publicEnv and serverEnv()". A `SPLIT_ENV` variable naming the deployment was recommended against, and the owner accepted that.
-  - **A function, checked when called:** `next build` runs without the secret key, and the browser loads `env.ts`. A missing key gives the MCP tool an error, not a failed build or page.
+  - **A function, checked when called:** `next build` runs without the secret key, and the browser loads `env.ts`. Outside a Vercel deploy, a missing key gives the MCP tool an error, not a failed build or page.
   - **The secret key's form is `sk_` and at least one more character, with no space,** matching the public key's check. The dev server's `sk_localdev` fits it.
   - **It reads `NEXT_PUBLIC_LIVEBLOCKS_BASE_URL` too,** so the server reaches the same Liveblocks server the browser does.
+- **A Vercel deploy without the server's environment fails its build,** as the owner chose on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7496331908): "there's no reason for the app to succesffuly deploy if it can't function."
+  - **Why `VERCEL_ENV`:** Vercel sets it on its own builds, so no `SPLIT_ENV` of our own is needed. CI and local builds have no secret, and no `VERCEL_ENV`.
+  - **Why the build, not the first request:** Vercel builds with the same variables the functions run with, and a changed variable needs a redeploy. A failed build stops the deploy before it takes traffic.
 
 ## Ids and the strings built from them
 
