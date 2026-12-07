@@ -56,6 +56,7 @@ describe('issuing a room token', () => {
     ['a room that is no SplitSmart room id', { room: 'someone-elses-room', userId }],
     ['a room prefix pattern', { room: 'urn:split:room:*', userId }],
     ['no room', { userId }],
+    ['a bad room and a bad user id, judged by the room', { room: 'x', userId: 'anonymous' }],
   ])('refuses %s as forbidden, issuing nothing', async (_label, request) => {
     const { issued, tokens } = fakeTokens();
 
