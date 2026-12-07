@@ -6,11 +6,13 @@
 // The routes depend on RoomProvisioner, RoomTokenIssuer and SecretKeyRefusedError, which are named
 // for what each route needs, not for Liveblocks. Only the functions that build them name it. The
 // owner chose the names on #243.
+// The routes share one client per function instance, made on first use, as the owner chose on
+// #243. The client opens no connection; Node's fetch reuses connections whichever client calls it.
 import { Liveblocks, LiveblocksError } from '@liveblocks/node';
 import { z } from 'zod';
 import type { RoomId } from '@/domain/room/roomId';
 import type { SessionUserId } from '@/domain/user/sessionUserId';
-import type { ServerEnv } from '@/env';
+import { serverEnv, type ServerEnv } from '@/env';
 
 /**
  * What the MCP route needs to make a room: create it, write the receipt in, and delete it if the
@@ -41,15 +43,14 @@ export class SecretKeyRefusedError extends Error {
 }
 
 /**
- * A room provisioner over the Liveblocks project the secret key belongs to, on the server `env`
- * names. A call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`, and a
- * refused key rejects with a `SecretKeyRefusedError`.
+ * A room provisioner over `client`'s Liveblocks project. A call Liveblocks hasn't answered after
+ * `timeoutMs` rejects with a `TimeoutError`, and a refused key rejects with a
+ * `SecretKeyRefusedError`.
  */
 export function liveblocksRoomProvisioner(
-  env: ServerEnv,
+  client: Liveblocks,
   timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
 ): RoomProvisioner {
-  const client = liveblocksClient(env);
   function options() {
     return { signal: AbortSignal.timeout(timeoutMs) };
   }
@@ -78,15 +79,14 @@ export type RoomTokenIssuer = {
 const issuedToken = z.object({ token: z.string() });
 
 /**
- * A room token issuer over the Liveblocks project the secret key belongs to, on the server `env`
- * names. A call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`, and a
- * refused key rejects with a `SecretKeyRefusedError`.
+ * A room token issuer over `client`'s Liveblocks project. A call Liveblocks hasn't answered after
+ * `timeoutMs` rejects with a `TimeoutError`, and a refused key rejects with a
+ * `SecretKeyRefusedError`.
  */
 export function liveblocksRoomTokenIssuer(
-  env: ServerEnv,
+  client: Liveblocks,
   timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
 ): RoomTokenIssuer {
-  const client = liveblocksClient(env);
   return {
     issue: async (roomId, userId) => {
       // `room:write`, the older name for `*:write`, which Liveblocks' dev server also accepts.
@@ -126,13 +126,29 @@ function timedOut<T>(call: Promise<T>, timeoutMs: number): Promise<T> {
   ]);
 }
 
-/** A Liveblocks client with the secret key, for the server `env` names. */
-function liveblocksClient(env: ServerEnv): Liveblocks {
+/** A Liveblocks client with the secret key, for the server `env` names. It opens no connection. */
+export function liveblocksClient(env: ServerEnv): Liveblocks {
   return new Liveblocks({
     secret: env.liveblocksSecretKey,
     ...(env.liveblocksBaseUrl !== null ? { baseUrl: env.liveblocksBaseUrl } : {}),
   });
 }
+
+/**
+ * A getter for one Liveblocks client, made from the server's environment on its first call. A
+ * missing or malformed variable throws, and keeps nothing, so the next call checks again. The
+ * client lives in the closure, as contained state asks of state outside src/sync/.
+ */
+function keepClientOnFirstUse(): () => Liveblocks {
+  let kept: Liveblocks | undefined;
+  return () => {
+    kept ??= liveblocksClient(serverEnv());
+    return kept;
+  };
+}
+
+/** This function instance's one Liveblocks client, kept while the instance is warm. */
+export const sharedLiveblocksClient = keepClientOnFirstUse();
 
 /** `call`, with Liveblocks' refusal of the secret key turned into a `SecretKeyRefusedError`. */
 async function keyChecked<T>(call: Promise<T>): Promise<T> {
