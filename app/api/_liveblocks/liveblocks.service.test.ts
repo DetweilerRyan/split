@@ -9,10 +9,10 @@ import { LIVEBLOCKS_DEV_SECRET_KEY } from '../../../e2e/liveblocksDevServer';
 import { z } from 'zod';
 import { createSessionUserId } from '@/domain/user/sessionUserId';
 import {
-  LiveblocksKeyRefusedError,
-  type LiveblocksRooms,
-  liveblocksRooms,
-  liveblocksTokens,
+  SecretKeyRefusedError,
+  type RoomProvisioner,
+  liveblocksRoomProvisioner,
+  liveblocksRoomTokenIssuer,
 } from './liveblocks';
 
 // The contracts createReceiptRoom's and issueRoomToken's fakes keep, checked against Liveblocks'
@@ -36,26 +36,28 @@ describe("Liveblocks' rooms", () => {
   it('creates a room open only to a browser with a token for it', async () => {
     const roomId = createRoomId();
 
-    await liveblocksRooms(env).create(roomId);
+    await liveblocksRoomProvisioner(env).create(roomId);
     // The dev server keeps the setting but ignores it, so a refused connection is checked on a
     // preview deployment instead, as service-testing.md says.
     expect((await liveblocks.getRoom(roomId)).defaultAccesses).toStrictEqual([]);
   });
 
   it('refuses to create a room that already exists', async () => {
-    const rooms = liveblocksRooms(env);
+    const provisioner = liveblocksRoomProvisioner(env);
     const roomId = createRoomId();
-    await rooms.create(roomId);
+    await provisioner.create(roomId);
 
-    await expect(rooms.create(roomId)).rejects.toThrow(`Room with id "${roomId}" already exists.`);
+    await expect(provisioner.create(roomId)).rejects.toThrow(
+      `Room with id "${roomId}" already exists.`,
+    );
   });
 
   it("writes an update into the room's document", async () => {
-    const rooms = liveblocksRooms(env);
+    const provisioner = liveblocksRoomProvisioner(env);
     const roomId = createRoomId();
-    await rooms.create(roomId);
+    await provisioner.create(roomId);
 
-    await rooms.write(roomId, titled('Taverna'));
+    await provisioner.write(roomId, titled('Taverna'));
     const doc = new Y.Doc();
     Y.applyUpdate(doc, new Uint8Array(await liveblocks.getYjsDocumentAsBinaryUpdate(roomId)));
     expect(doc.getMap('meta').toJSON()).toStrictEqual({ title: 'Taverna' });
@@ -64,29 +66,32 @@ describe("Liveblocks' rooms", () => {
   it("refuses to write to a room that doesn't exist", async () => {
     const roomId = createRoomId();
 
-    await expect(liveblocksRooms(env).write(roomId, titled('Taverna'))).rejects.toThrow(
+    await expect(liveblocksRoomProvisioner(env).write(roomId, titled('Taverna'))).rejects.toThrow(
       `Room with id "${roomId}" not found.`,
     );
   });
 
   it("deletes a room that doesn't exist without refusing", async () => {
-    await expect(liveblocksRooms(env).delete(createRoomId())).resolves.toBeUndefined();
+    await expect(liveblocksRoomProvisioner(env).delete(createRoomId())).resolves.toBeUndefined();
   });
 
   it('deletes the room', async () => {
-    const rooms = liveblocksRooms(env);
+    const provisioner = liveblocksRoomProvisioner(env);
     const roomId = createRoomId();
-    await rooms.create(roomId);
+    await provisioner.create(roomId);
 
-    await rooms.delete(roomId);
+    await provisioner.delete(roomId);
     await expect(liveblocks.getRoom(roomId)).rejects.toThrow(`Room with id "${roomId}" not found.`);
   });
 
   it("refuses a secret key Liveblocks doesn't accept, as a key refusal", async () => {
-    const rooms = liveblocksRooms({ ...env, liveblocksSecretKey: 'sk_not_this_project' });
+    const provisioner = liveblocksRoomProvisioner({
+      ...env,
+      liveblocksSecretKey: 'sk_not_this_project',
+    });
 
-    await expect(rooms.create(createRoomId())).rejects.toStrictEqual(
-      new LiveblocksKeyRefusedError(
+    await expect(provisioner.create(createRoomId())).rejects.toStrictEqual(
+      new SecretKeyRefusedError(
         "Liveblocks refused LIVEBLOCKS_SECRET_KEY (403: Invalid secret key. You can only use 'sk_localdev' as a secret key).",
       ),
     );
@@ -111,34 +116,42 @@ describe("Liveblocks' tokens", () => {
     const roomId = createRoomId();
     const userId = createSessionUserId();
 
-    const token = await liveblocksTokens(env).issue(roomId, userId);
+    const token = await liveblocksRoomTokenIssuer(env).issue(roomId, userId);
 
     expect(payloadOf(token)).toMatchObject({ k: 'acc', uid: userId });
     expect(payloadOf(token).perms).toStrictEqual({ [roomId]: ['room:write'] });
   });
 
   it('issues a new token each time', async () => {
-    const tokens = liveblocksTokens(env);
+    const tokenIssuer = liveblocksRoomTokenIssuer(env);
     const roomId = createRoomId();
     const userId = createSessionUserId();
 
-    expect(await tokens.issue(roomId, userId)).not.toBe(await tokens.issue(roomId, userId));
+    expect(await tokenIssuer.issue(roomId, userId)).not.toBe(
+      await tokenIssuer.issue(roomId, userId),
+    );
   });
 
   it("refuses a secret key Liveblocks doesn't accept, as a key refusal", async () => {
-    const tokens = liveblocksTokens({ ...env, liveblocksSecretKey: 'sk_not_this_project' });
+    const tokenIssuer = liveblocksRoomTokenIssuer({
+      ...env,
+      liveblocksSecretKey: 'sk_not_this_project',
+    });
 
-    await expect(tokens.issue(createRoomId(), createSessionUserId())).rejects.toStrictEqual(
-      new LiveblocksKeyRefusedError(
+    await expect(tokenIssuer.issue(createRoomId(), createSessionUserId())).rejects.toStrictEqual(
+      new SecretKeyRefusedError(
         `Liveblocks refused LIVEBLOCKS_SECRET_KEY (403: {"error":"Forbidden","message":"Invalid secret key. You can only use 'sk_localdev' as a secret key"}).`,
       ),
     );
   });
 
   it("rejects, naming Liveblocks, when it can't be reached", async () => {
-    const tokens = liveblocksTokens({ ...env, liveblocksBaseUrl: 'http://127.0.0.1:1' });
+    const tokenIssuer = liveblocksRoomTokenIssuer({
+      ...env,
+      liveblocksBaseUrl: 'http://127.0.0.1:1',
+    });
 
-    await expect(tokens.issue(createRoomId(), createSessionUserId())).rejects.toThrow(
+    await expect(tokenIssuer.issue(createRoomId(), createSessionUserId())).rejects.toThrow(
       "Liveblocks didn't issue a token (503: ",
     );
   });
@@ -159,14 +172,14 @@ describe("Liveblocks' rooms and tokens, when Liveblocks doesn't answer", () => {
     silent.close();
   });
 
-  const calls: Readonly<Record<string, (rooms: LiveblocksRooms) => Promise<void>>> = {
-    create: (rooms) => rooms.create(createRoomId()),
-    write: (rooms) => rooms.write(createRoomId(), titled('Taverna')),
-    delete: (rooms) => rooms.delete(createRoomId()),
+  const calls: Readonly<Record<string, (provisioner: RoomProvisioner) => Promise<void>>> = {
+    create: (provisioner) => provisioner.create(createRoomId()),
+    write: (provisioner) => provisioner.write(createRoomId(), titled('Taverna')),
+    delete: (provisioner) => provisioner.delete(createRoomId()),
   };
 
   it.each(Object.entries(calls))('gives up on %s after the timeout', async (_name, call) => {
-    await expect(call(liveblocksRooms(silentEnv, 100))).rejects.toMatchObject({
+    await expect(call(liveblocksRoomProvisioner(silentEnv, 100))).rejects.toMatchObject({
       name: 'TimeoutError',
       message: 'The operation was aborted due to timeout',
     });
@@ -174,7 +187,7 @@ describe("Liveblocks' rooms and tokens, when Liveblocks doesn't answer", () => {
 
   it('gives up on issuing a token after the timeout', async () => {
     await expect(
-      liveblocksTokens(silentEnv, 100).issue(createRoomId(), createSessionUserId()),
+      liveblocksRoomTokenIssuer(silentEnv, 100).issue(createRoomId(), createSessionUserId()),
     ).rejects.toMatchObject({
       name: 'TimeoutError',
       message: 'The operation was aborted due to timeout',
