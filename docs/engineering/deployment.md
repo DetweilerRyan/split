@@ -1,0 +1,23 @@
+# Deployment
+
+How SplitSmart's environments differ, and what a build checks before it deploys. More will go here as it's decided.
+
+## Environments
+
+- **Local runs and CI** build and test with no secrets and no `VERCEL_ENV`. They use Liveblocks' dev server.
+- **Previews and production** are Vercel deploys. Vercel sets `VERCEL_ENV` to `preview` or `production`, and gives the build that environment's variables.
+- **Keep local and CI builds running without secrets.** Skip only the checks that need a secret there, and keep every other check.
+
+Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](../sandbox/secrets.md).
+
+## The environment's variables
+
+These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How `src/env.ts` reads and checks each variable is in [Types and schemas](types-and-schemas.md#the-environment).
+
+- **Fail `next build` on any public variable that's set but malformed.** `next.config.ts` imports `env.ts`, which checks the public environment when it loads.
+- **Fail a Vercel production or preview build whose server variables are missing or malformed.** `next.config.ts` calls `checkDeployedServerEnv()`, which checks them when `VERCEL_ENV` is `production` or `preview`.
+- **Check the server variables again when the server reads them,** through `serverEnv()`, since local and CI builds skip that check. A route then answers with an error, and logs which variable is wrong.
+
+## Changing this document
+
+The reasons for these rules and the decisions behind them are in [deployment.meta.md](deployment.meta.md). Read it only when changing or questioning a rule here.
