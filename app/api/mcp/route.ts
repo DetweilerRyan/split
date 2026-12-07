@@ -8,6 +8,8 @@ import { liveblocksRoomProvisioner, sharedLiveblocksClient } from '../_liveblock
 
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
+const provisioner = liveblocksRoomProvisioner(sharedLiveblocksClient);
+
 const handler = createMcpHandler(
   (server) => {
     server.registerTool(
@@ -21,7 +23,7 @@ const handler = createMcpHandler(
       },
       (seed, ctx) =>
         createReceiptRoom(
-          () => liveblocksRoomProvisioner(sharedLiveblocksClient()),
+          provisioner,
           new URL(ctx.http?.req?.url ?? 'https://split.detweiler.me').origin,
           seed,
         ),

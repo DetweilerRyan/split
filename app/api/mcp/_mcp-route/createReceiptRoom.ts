@@ -4,7 +4,7 @@ import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
 import { roomPath } from '@/domain/room/roomPath';
 import { seedUpdate } from '@/sync/seedCodec';
-import { SecretKeyRefusedError, type RoomProvisioner } from '../../_liveblocks/liveblocks';
+import { ServerNotSetUpError, type RoomProvisioner } from '../../_liveblocks/liveblocks';
 
 /** What the `create_receipt_room` tool gives back besides its text: the new room's link. */
 export const receiptRoomOutputSchema = z.object({
@@ -17,12 +17,12 @@ const TRY_AGAIN =
 /**
  * Creates a Liveblocks room holding `seed`, and the tool's answer: the room's link, under
  * `origin`, as text and as `structuredContent`. The answer is a tool error with no link when the
- * receipt has no items, when `openProvisioner` fails or Liveblocks refuses the secret key, or
+ * receipt has no items, when the server isn't set up to reach Liveblocks, or
  * when Liveblocks can't be reached or refuses a call. A room that was created is deleted first, so nothing
  * half-made stays behind.
  */
 export async function createReceiptRoom(
-  openProvisioner: () => RoomProvisioner,
+  provisioner: RoomProvisioner,
   origin: string,
   seed: ReceiptSeed,
 ): Promise<CallToolResult> {
@@ -33,17 +33,11 @@ export async function createReceiptRoom(
       "Invalid receipt: items: must have at least one entry, since a room needs an item to split. No link was made. Add the receipt's items and call the tool again.",
     );
   }
-  let provisioner: RoomProvisioner;
-  try {
-    provisioner = openProvisioner();
-  } catch (error) {
-    return notSetUp(error);
-  }
   const roomId = createRoomId();
   try {
     await provisioner.create(roomId);
   } catch (error) {
-    if (error instanceof SecretKeyRefusedError) return notSetUp(error);
+    if (error instanceof ServerNotSetUpError) return notSetUp(error);
     // A call that timed out may still have created the room, and deleting one that doesn't exist
     // succeeds, so delete it either way.
     return toolError(
