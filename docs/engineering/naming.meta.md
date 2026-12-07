@@ -21,7 +21,8 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
   - **The technology in the implementation's name:** [Xebia, How to name abstract types](https://xebia.com/blog/how-to-name-abstract-types/) and [OctoPerf, Impl classes are evil](https://blog.octoperf.com/impl-classes-are-evil/) name implementations after their technology, such as `MySqlPersonRepository`.
   - **"Issuer" over "Provider":** an issuer is who creates a token, as in JWT's `iss` claim. "Provider" often means an identity provider in auth.
   - **No consensus beyond these:** hexagonal-architecture writers disagree on port names. Some suggest `ForStoringRooms`, while others say such names are rarely used.
-- **The `open<Type>` parameter:** each route takes a function that builds its dependency, so a missing secret key fails inside the route, which answers with an error. A name starting `open` says the call makes one.
+- **The `open<Type>` rule was removed** on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7500069420). The owner asked why `openTokenIssuer` was a factory. The seams now read their client when called, so building one can't throw, and the routes pass them as plain objects. No code took a factory, so the rule had nothing to name.
+- **`SecretKeyRefusedError` became `ServerNotSetUpError`** in the same change. One error now covers a missing, malformed or refused key, which both routes answer alike. The name still says what went wrong.
 - **What would reopen it:** a second service behind one of these types would confirm the rule. A type that only ever wraps one service, and gains nothing from a role name, would question it.
 
 ## Older names

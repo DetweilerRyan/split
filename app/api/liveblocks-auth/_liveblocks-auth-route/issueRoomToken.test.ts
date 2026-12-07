@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomId } from '@/domain/room/roomId';
 import type { SessionUserId } from '@/domain/user/sessionUserId';
 import { issueRoomToken } from './issueRoomToken';
-import { SecretKeyRefusedError, type RoomTokenIssuer } from '../../_liveblocks/liveblocks';
+import { ServerNotSetUpError, type RoomTokenIssuer } from '../../_liveblocks/liveblocks';
 
 const roomId = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
 const userId = 'urn:split:user:session:9a8b7c6d-5555-4666-9777-888899990000';
@@ -20,7 +20,7 @@ function fakeTokenIssuer(refusal?: Error) {
       return Promise.resolve(`token for ${user} in ${room}`);
     },
   };
-  return { issued, openTokenIssuer: () => tokenIssuer };
+  return { issued, tokenIssuer };
 }
 
 function body(request: Readonly<Record<string, unknown>>): string {
@@ -33,9 +33,9 @@ afterEach(() => {
 
 describe('issuing a room token', () => {
   it('answers with a token for the room and user the browser names', async () => {
-    const { issued, openTokenIssuer } = fakeTokenIssuer();
+    const { issued, tokenIssuer } = fakeTokenIssuer();
 
-    const response = await issueRoomToken(openTokenIssuer, body({ room: roomId, userId }));
+    const response = await issueRoomToken(tokenIssuer, body({ room: roomId, userId }));
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -44,9 +44,9 @@ describe('issuing a room token', () => {
   });
 
   it('gives a token for a room id in the form the app made before UUIDs', async () => {
-    const { issued, openTokenIssuer } = fakeTokenIssuer();
+    const { issued, tokenIssuer } = fakeTokenIssuer();
 
-    const response = await issueRoomToken(openTokenIssuer, body({ room: 'split-k3x9', userId }));
+    const response = await issueRoomToken(tokenIssuer, body({ room: 'split-k3x9', userId }));
 
     expect(response.status).toBe(200);
     expect(issued).toStrictEqual([{ roomId: 'split-k3x9', userId }]);
@@ -58,9 +58,9 @@ describe('issuing a room token', () => {
     ['no room', { userId }],
     ['a bad room and a bad user id, judged by the room', { room: 'x', userId: 'anonymous' }],
   ])('refuses %s as forbidden, issuing nothing', async (_label, request) => {
-    const { issued, openTokenIssuer } = fakeTokenIssuer();
+    const { issued, tokenIssuer } = fakeTokenIssuer();
 
-    const response = await issueRoomToken(openTokenIssuer, body(request));
+    const response = await issueRoomToken(tokenIssuer, body(request));
 
     expect(response.status).toBe(403);
     expect(await response.text()).toBe("That isn't a SplitSmart room id.");
@@ -73,9 +73,9 @@ describe('issuing a room token', () => {
     ['a body that is not JSON', 'room=x', 'form'],
     ['a JSON body that is not an object', '"x"', 'form'],
   ])('refuses %s as a bad request, issuing nothing', async (_label, request, problem) => {
-    const { issued, openTokenIssuer } = fakeTokenIssuer();
+    const { issued, tokenIssuer } = fakeTokenIssuer();
 
-    const response = await issueRoomToken(openTokenIssuer, request);
+    const response = await issueRoomToken(tokenIssuer, request);
 
     expect(response.status).toBe(400);
     expect(await response.text()).toBe(
@@ -88,14 +88,12 @@ describe('issuing a room token', () => {
 
   it("answers that the server isn't set up, and logs why, when the secret key is missing", async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const missing = new Error('LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key');
-
-    const response = await issueRoomToken(
-      () => {
-        throw missing;
-      },
-      body({ room: roomId, userId }),
+    const missing = new ServerNotSetUpError(
+      'LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key',
     );
+    const { tokenIssuer } = fakeTokenIssuer(missing);
+
+    const response = await issueRoomToken(tokenIssuer, body({ room: roomId, userId }));
 
     expect(response.status).toBe(500);
     expect(await response.text()).toBe("SplitSmart's server isn't set up to open rooms.");
@@ -104,9 +102,9 @@ describe('issuing a room token', () => {
 
   it("answers that the server isn't set up when Liveblocks refuses the secret key", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { openTokenIssuer } = fakeTokenIssuer(new SecretKeyRefusedError('refused'));
+    const { tokenIssuer } = fakeTokenIssuer(new ServerNotSetUpError('refused'));
 
-    const response = await issueRoomToken(openTokenIssuer, body({ room: roomId, userId }));
+    const response = await issueRoomToken(tokenIssuer, body({ room: roomId, userId }));
 
     expect(response.status).toBe(500);
     expect(await response.text()).toBe("SplitSmart's server isn't set up to open rooms.");
@@ -115,9 +113,9 @@ describe('issuing a room token', () => {
   it('answers that Liveblocks can be tried again, and logs why, when it issues no token', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const unreachable = new Error('fetch failed');
-    const { openTokenIssuer } = fakeTokenIssuer(unreachable);
+    const { tokenIssuer } = fakeTokenIssuer(unreachable);
 
-    const response = await issueRoomToken(openTokenIssuer, body({ room: roomId, userId }));
+    const response = await issueRoomToken(tokenIssuer, body({ room: roomId, userId }));
 
     expect(response.status).toBe(503);
     expect(await response.text()).toBe("Liveblocks couldn't issue a token. Try again.");

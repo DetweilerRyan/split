@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { sessionUserIdSchema } from '@/domain/user/sessionUserId';
-import { SecretKeyRefusedError, type RoomTokenIssuer } from '../../_liveblocks/liveblocks';
+import { ServerNotSetUpError, type RoomTokenIssuer } from '../../_liveblocks/liveblocks';
 
 /** What a browser sends to ask for a token: the room it's opening, and its session user id. */
 const tokenRequest = z.object({ room: roomIdSchema, userId: sessionUserIdSchema });
@@ -14,23 +14,17 @@ const tokenRequest = z.object({ room: roomIdSchema, userId: sessionUserIdSchema 
  * issue a token (503). The browser stops asking after a 400 or 403, and retries after the others.
  */
 export async function issueRoomToken(
-  openTokenIssuer: () => RoomTokenIssuer,
+  tokenIssuer: RoomTokenIssuer,
   body: string,
 ): Promise<Response> {
   const request = tokenRequest.safeParse(parsedJson(body));
   if (!request.success) return refusalFor(request.error.issues);
   const { room: roomId, userId } = request.data;
-  let tokenIssuer: RoomTokenIssuer;
-  try {
-    tokenIssuer = openTokenIssuer();
-  } catch (error) {
-    return notSetUp(error);
-  }
   try {
     const token = await tokenIssuer.issue(roomId, userId);
     return Response.json({ token }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    if (error instanceof SecretKeyRefusedError) return notSetUp(error);
+    if (error instanceof ServerNotSetUpError) return notSetUp(error);
     console.error('Liveblocks issued no token:', error);
     return refusal(503, "Liveblocks couldn't issue a token. Try again.");
   }

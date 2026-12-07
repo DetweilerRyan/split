@@ -3,11 +3,13 @@
 // both use it. It holds the REST calls alone: what to write, and what to do when a call fails, are
 // their callers'. Its contract tests, in liveblocks.service.test.ts, run against Liveblocks' dev
 // server.
-// The routes depend on RoomProvisioner, RoomTokenIssuer and SecretKeyRefusedError, which are named
+// The routes depend on RoomProvisioner, RoomTokenIssuer and ServerNotSetUpError, which are named
 // for what each route needs, not for Liveblocks. Only the functions that build them name it. The
 // owner chose the names on #243.
 // The routes share one client per function instance, made on first use, as the owner chose on
 // #243. The client opens no connection; Node's fetch reuses connections whichever client calls it.
+// Each seam reads the client when it's called, so building one can't throw, and a server that
+// isn't set up rejects the call with a ServerNotSetUpError, as the owner chose on #243.
 import { Liveblocks, LiveblocksError } from '@liveblocks/node';
 import { z } from 'zod';
 import type { RoomId } from '@/domain/room/roomId';
@@ -16,7 +18,8 @@ import { serverEnv, type ServerEnv } from '@/env';
 
 /**
  * What the MCP route needs to make a room: create it, write the receipt in, and delete it if the
- * write fails. Each call rejects when the rooms' server refuses it.
+ * write fails. Each call rejects when the rooms' server refuses it, and with a
+ * `ServerNotSetUpError` when the server isn't set up to reach it.
  */
 export type RoomProvisioner = {
   /** Creates the room, open only to a browser with a token for it. Rejects if it already exists. */
@@ -35,20 +38,21 @@ export type RoomProvisioner = {
 export const LIVEBLOCKS_CALL_TIMEOUT_MS = 8_000;
 
 /**
- * The rooms' server refused the server's secret key: it's set up wrong, and trying again won't
- * help. The routes check for it without knowing which service refused.
+ * The server isn't set up to reach the rooms' service: a setting is missing or malformed, or the
+ * service refused the secret key. Trying again won't help until someone fixes the deploy. The
+ * routes check for it without knowing which service it is.
  */
-export class SecretKeyRefusedError extends Error {
-  override readonly name = 'SecretKeyRefusedError';
+export class ServerNotSetUpError extends Error {
+  override readonly name = 'ServerNotSetUpError';
 }
 
 /**
- * A room provisioner over `client`'s Liveblocks project. A call Liveblocks hasn't answered after
- * `timeoutMs` rejects with a `TimeoutError`, and a refused key rejects with a
- * `SecretKeyRefusedError`.
+ * A room provisioner over the Liveblocks project of the client `getClient` gives, read on each
+ * call. A call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`. A
+ * refused key rejects with a `ServerNotSetUpError`, as does `getClient` when it throws one.
  */
 export function liveblocksRoomProvisioner(
-  client: Liveblocks,
+  getClient: () => Liveblocks,
   timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
 ): RoomProvisioner {
   function options() {
@@ -58,11 +62,14 @@ export function liveblocksRoomProvisioner(
     create: async (roomId) => {
       // No default access: a browser joins with a token for this room, from
       // liveblocksRoomTokenIssuer.
-      await keyChecked(client.createRoom(roomId, { defaultAccesses: [] }, options()));
+      await keyChecked(getClient().createRoom(roomId, { defaultAccesses: [] }, options()));
     },
-    write: (roomId, update) =>
-      keyChecked(client.sendYjsBinaryUpdate(roomId, update, {}, options())),
-    delete: (roomId) => keyChecked(client.deleteRoom(roomId, options())),
+    write: async (roomId, update) => {
+      await keyChecked(getClient().sendYjsBinaryUpdate(roomId, update, {}, options()));
+    },
+    delete: async (roomId) => {
+      await keyChecked(getClient().deleteRoom(roomId, options()));
+    },
   };
 }
 
@@ -70,7 +77,8 @@ export function liveblocksRoomProvisioner(
 export type RoomTokenIssuer = {
   /**
    * A token that lets `userId` read and write `roomId`, and no other room. Rejects when the
-   * issuer refuses or can't be reached.
+   * issuer refuses or can't be reached, and with a `ServerNotSetUpError` when the server isn't set
+   * up to reach it.
    */
   readonly issue: (roomId: RoomId, userId: SessionUserId) => Promise<string>;
 };
@@ -79,23 +87,23 @@ export type RoomTokenIssuer = {
 const issuedToken = z.object({ token: z.string() });
 
 /**
- * A room token issuer over `client`'s Liveblocks project. A call Liveblocks hasn't answered after
- * `timeoutMs` rejects with a `TimeoutError`, and a refused key rejects with a
- * `SecretKeyRefusedError`.
+ * A room token issuer over the Liveblocks project of the client `getClient` gives, read on each
+ * call. A call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`. A
+ * refused key rejects with a `ServerNotSetUpError`, as does `getClient` when it throws one.
  */
 export function liveblocksRoomTokenIssuer(
-  client: Liveblocks,
+  getClient: () => Liveblocks,
   timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
 ): RoomTokenIssuer {
   return {
     issue: async (roomId, userId) => {
       // `room:write`, the older name for `*:write`, which Liveblocks' dev server also accepts.
       const { status, body, error } = await timedOut(
-        client.prepareSession(userId).allow(roomId, ['room:write']).authorize(),
+        getClient().prepareSession(userId).allow(roomId, ['room:write']).authorize(),
         timeoutMs,
       );
       if (status === 401 || status === 403) {
-        throw new SecretKeyRefusedError(
+        throw new ServerNotSetUpError(
           `Liveblocks refused LIVEBLOCKS_SECRET_KEY (${String(status)}: ${body}).`,
         );
       }
@@ -136,13 +144,22 @@ export function liveblocksClient(env: ServerEnv): Liveblocks {
 
 /**
  * A getter for one Liveblocks client, made from the server's environment on its first call. A
- * missing or malformed variable throws, and keeps nothing, so the next call checks again. The
- * client lives in the closure, as contained state asks of state outside src/sync/.
+ * missing or malformed variable throws a `ServerNotSetUpError`, with the environment's message,
+ * and keeps nothing, so the next call checks again. The client lives in the closure, as contained
+ * state asks of state outside src/sync/.
  */
 function keepClientOnFirstUse(): () => Liveblocks {
   let kept: Liveblocks | undefined;
   return () => {
-    kept ??= liveblocksClient(serverEnv());
+    if (kept === undefined) {
+      try {
+        kept = liveblocksClient(serverEnv());
+      } catch (error) {
+        throw new ServerNotSetUpError(error instanceof Error ? error.message : String(error), {
+          cause: error,
+        });
+      }
+    }
     return kept;
   };
 }
@@ -150,13 +167,13 @@ function keepClientOnFirstUse(): () => Liveblocks {
 /** This function instance's one Liveblocks client, kept while the instance is warm. */
 export const sharedLiveblocksClient = keepClientOnFirstUse();
 
-/** `call`, with Liveblocks' refusal of the secret key turned into a `SecretKeyRefusedError`. */
+/** `call`, with Liveblocks' refusal of the secret key turned into a `ServerNotSetUpError`. */
 async function keyChecked<T>(call: Promise<T>): Promise<T> {
   try {
     return await call;
   } catch (error) {
     if (error instanceof LiveblocksError && (error.status === 401 || error.status === 403)) {
-      throw new SecretKeyRefusedError(
+      throw new ServerNotSetUpError(
         `Liveblocks refused LIVEBLOCKS_SECRET_KEY (${String(error.status)}: ${error.message}).`,
       );
     }
