@@ -8,6 +8,8 @@ import { issueRoomToken } from './_liveblocks-auth-route/issueRoomToken';
 
 // One Liveblocks call, which gives up after LIVEBLOCKS_CALL_TIMEOUT_MS, leaving time to answer.
 export const maxDuration = 15;
-export const POST = guardLiveblocksAuth((body) =>
-  issueRoomToken(() => liveblocksRoomTokenIssuer(serverEnv()), body),
-);
+export async function POST(request: Request): Promise<Response> {
+  const guarded = await guardLiveblocksAuth(request);
+  if (guarded.status === 'refused') return guarded.response;
+  return issueRoomToken(() => liveblocksRoomTokenIssuer(serverEnv()), guarded.body);
+}
