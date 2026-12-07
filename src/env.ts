@@ -108,6 +108,24 @@ export function serverEnv(): ServerEnv {
   });
 }
 
+/**
+ * On a Vercel production or preview build, checks the server's environment too, so a deploy that
+ * couldn't open rooms fails its build, as the owner chose on #243. CI and local builds have no
+ * `VERCEL_ENV` and no secret, so they skip it. next.config.ts calls this; the browser never does.
+ */
+export function checkDeployedServerEnv(): void {
+  const deployment = process.env.VERCEL_ENV;
+  if (deployment !== 'production' && deployment !== 'preview') return;
+  try {
+    serverEnv();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`A Vercel ${deployment} build needs the server's environment. ${reason}`, {
+      cause: error,
+    });
+  }
+}
+
 /** The public environment, checked when this module loads. */
 export const publicEnv: PublicEnv = parsePublicEnv({
   NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
