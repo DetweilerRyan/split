@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { parseRoomId } from '@/domain/room/roomId';
-import { parseSessionUserId } from '@/domain/user/sessionUserId';
+import { roomIdSchema } from '@/domain/room/roomId';
+import { sessionUserIdSchema } from '@/domain/user/sessionUserId';
 import { LiveblocksKeyRefusedError, type LiveblocksTokens } from '../../_liveblocks/liveblocks';
 
 /** What a browser sends to ask for a token: the room it's opening, and its session user id. */
-const tokenRequest = z.object({ room: z.unknown().optional(), userId: z.unknown().optional() });
+const tokenRequest = z.object({ room: roomIdSchema, userId: sessionUserIdSchema });
 
 /**
  * The answer to a browser's request for a Liveblocks token, `body`: the token, as `{ "token" }`,
@@ -18,15 +18,8 @@ export async function issueRoomToken(
   body: string,
 ): Promise<Response> {
   const request = tokenRequest.safeParse(parsedJson(body));
-  if (!request.success) {
-    return refusal(400, 'Send JSON of the form {"room": "<room id>", "userId": "<user id>"}.');
-  }
-  const roomId = parseRoomId(request.data.room);
-  if (roomId === null) return refusal(403, "That isn't a SplitSmart room id.");
-  const userId = parseSessionUserId(request.data.userId);
-  if (userId === null) {
-    return refusal(400, "That isn't a session user id, urn:split:user:session:<uuid>.");
-  }
+  if (!request.success) return refusalFor(request.error.issues);
+  const { room: roomId, userId } = request.data;
   let opened: LiveblocksTokens;
   try {
     opened = tokens();
@@ -50,6 +43,19 @@ export async function issueRoomToken(
 function notSetUp(error: unknown): Response {
   console.error("SplitSmart's server isn't set up to issue Liveblocks tokens:", error);
   return refusal(500, "SplitSmart's server isn't set up to open rooms.");
+}
+
+/**
+ * The refusal for a request that doesn't parse, by the field its issues name: the room first, as a
+ * 403, since no token can open it; then the user id; then a body that isn't a request at all.
+ */
+function refusalFor(issues: readonly z.core.$ZodIssue[]): Response {
+  const fields = new Set(issues.map((issue) => issue.path[0]));
+  if (fields.has('room')) return refusal(403, "That isn't a SplitSmart room id.");
+  if (fields.has('userId')) {
+    return refusal(400, "That isn't a session user id, urn:split:user:session:<uuid>.");
+  }
+  return refusal(400, 'Send JSON of the form {"room": "<room id>", "userId": "<user id>"}.');
 }
 
 /** `body` parsed as JSON, or `undefined` when it isn't JSON. */
