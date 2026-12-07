@@ -1,6 +1,5 @@
-import { serverEnv } from '@/env';
 import { guardLiveblocksAuth } from '@/server/liveblocksAuthGuard';
-import { liveblocksRoomTokenIssuer } from '../_liveblocks/liveblocks';
+import { liveblocksRoomTokenIssuer, sharedLiveblocksClient } from '../_liveblocks/liveblocks';
 import { issueRoomToken } from './_liveblocks-auth-route/issueRoomToken';
 
 // Issues the Liveblocks token a browser opens a room with, so the browser needs no Liveblocks key
@@ -11,5 +10,5 @@ export const maxDuration = 15;
 export async function POST(request: Request): Promise<Response> {
   const guarded = await guardLiveblocksAuth(request);
   if (guarded.status === 'refused') return guarded.response;
-  return issueRoomToken(() => liveblocksRoomTokenIssuer(serverEnv()), guarded.body);
+  return issueRoomToken(() => liveblocksRoomTokenIssuer(sharedLiveblocksClient()), guarded.body);
 }
