@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { guardLiveblocksAuth, MAX_TOKEN_REQUEST_BYTES } from './liveblocksAuthGuard';
 
-/** Answers with the body it was passed. */
-const echo = guardLiveblocksAuth((body) => Promise.resolve(new Response(body)));
+/** The guard's refusal, or an answer holding the body it accepted. */
+async function echo(request: Request): Promise<Response> {
+  const guarded = await guardLiveblocksAuth(request);
+  return guarded.status === 'refused' ? guarded.response : new Response(guarded.body);
+}
 
 function post(body: string, ip: string) {
   return new Request('https://x.test/api/liveblocks-auth', {

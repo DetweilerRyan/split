@@ -7,23 +7,30 @@ export const MAX_TOKEN_REQUEST_BYTES = 1024;
 const LIMIT = 30;
 const WINDOW_MS = 60_000;
 
+/** The guard's verdict on a token request: its body, as text, or the answer that refuses it. */
+export type GuardedTokenRequest =
+  | { readonly status: 'accepted'; readonly body: string }
+  | { readonly status: 'refused'; readonly response: Response };
+
 /**
  * Caps the token route's body and rate limits it per IP, counted apart from the MCP route's
  * limit. The firewall rule in vercel/firewall.json limits both routes together, across instances.
- * Passes `handle` the body as text.
  */
-export function guardLiveblocksAuth(handle: (body: string) => Promise<Response>) {
-  return async (request: Request): Promise<Response> => {
-    const body = await readCapped(request, MAX_TOKEN_REQUEST_BYTES);
-    if (body === null) return new Response('Request body too large', { status: 413 });
+export async function guardLiveblocksAuth(request: Request): Promise<GuardedTokenRequest> {
+  const body = await readCapped(request, MAX_TOKEN_REQUEST_BYTES);
+  if (body === null) {
+    return { status: 'refused', response: new Response('Request body too large', { status: 413 }) };
+  }
 
-    const rawIp = ipAddress(request);
-    if (
-      rawIp !== undefined &&
-      rawIp !== '' &&
-      isRateLimited(`liveblocks-auth ${normalizeIp(rawIp)}`, LIMIT, WINDOW_MS)
-    ) {
-      return new Response('Rate limit exceeded', {
+  const rawIp = ipAddress(request);
+  if (
+    rawIp !== undefined &&
+    rawIp !== '' &&
+    isRateLimited(`liveblocks-auth ${normalizeIp(rawIp)}`, LIMIT, WINDOW_MS)
+  ) {
+    return {
+      status: 'refused',
+      response: new Response('Rate limit exceeded', {
         status: 429,
         headers: {
           'Retry-After': String(WINDOW_MS / 1000),
@@ -31,8 +38,8 @@ export function guardLiveblocksAuth(handle: (body: string) => Promise<Response>)
           'RateLimit-Remaining': '0',
           'RateLimit-Reset': String(WINDOW_MS / 1000),
         },
-      });
-    }
-    return handle(body);
-  };
+      }),
+    };
+  }
+  return { status: 'accepted', body };
 }
