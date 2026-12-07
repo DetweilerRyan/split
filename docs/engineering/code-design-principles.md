@@ -32,7 +32,7 @@ const share = item.eur / claimants.length;
 const { perPerson } = computeReceiptMath(snapshot);
 ```
 
-Where code goes is in [Code layout](code-layout.md), and what each layer may import is in [Dependency direction](dependency-direction.md). How to pass a fake in a test is in [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies).
+Where code goes is in [Code layout](code-layout.md), and what each layer may import is in [Dependency direction](dependency-direction.md). How to pass a fake in a test is in [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies), and how to name the interface is in [Naming](naming.md#a-dependencys-type).
 
 ## 2. Contained state: keep state minimal, immutable and contained
 
