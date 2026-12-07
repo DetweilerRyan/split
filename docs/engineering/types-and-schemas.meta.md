@@ -85,8 +85,8 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - **A function, checked when called:** `next build` runs without the secret key, and the browser loads `env.ts`. A missing key gives the MCP tool an error, not a failed build or page.
   - **The secret key's form is `sk_` and at least one more character, with no space,** matching the public key's check. The dev server's `sk_localdev` fits it.
   - **It reads `NEXT_PUBLIC_LIVEBLOCKS_BASE_URL` too,** so the server reaches the same Liveblocks server the browser does.
-  - **Since [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7496331908), a Vercel production or preview build checks it too.** The reasons are in [failing-fast.meta.md](failing-fast.meta.md).
-- **The document's scope,** set by the owner on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497948577): it "is about how to use typescript types and zod schemas". The deploy rule had gone here, and moved to `failing-fast.md`.
+  - **Since [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7496331908), a Vercel production or preview build checks it too.** The reasons are in [deployment.meta.md](deployment.meta.md).
+- **The document's scope,** set by the owner on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497948577): it "is about how to use typescript types and zod schemas". The deploy rule had gone here, and moved to `deployment.md`, with its principle in `error-handling.md`.
 
 ## Ids and the strings built from them
 
