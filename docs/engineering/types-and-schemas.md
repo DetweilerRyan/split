@@ -1,6 +1,15 @@
 # Types and schemas
 
-Where types and zod schemas are defined, how codecs parse values with rules, how types stay readonly, and how an indexed read is handled.
+How to write TypeScript types and zod schemas: where each is defined, how codecs parse values with rules, how types stay readonly, and how an indexed read is handled.
+
+## What this document covers
+
+- **Covered:** writing a type or a schema, and how code reads the values one checks.
+- **Not covered,** with where each belongs:
+  - what the app does when a deploy's value fails its schema, in [Failing fast](failing-fast.md);
+  - what to call a type, in [Naming](naming.md);
+  - a component's props and state, in [Components](components.md).
+- **Before adding a rule here, check that it's about writing a type or a schema.** Otherwise put it in the document that owns its subject, or propose a new one.
 
 ## Where a type lives
 
@@ -47,9 +56,8 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Read every environment variable the app uses in [`src/env.ts`](../../src/env.ts) and nowhere else,** through its schema there, not a domain codec. App code reads the checked values it exports.
 - **Read each variable there as `process.env.NAME`,** written out. Next inlines a `NEXT_PUBLIC_` value only where it's read that way, never through destructuring or an alias.
 - **Read an unset or blank variable as its default.**
-- **Refuse a variable that's set but malformed,** with an error naming it and the form it takes. `next.config.ts` imports `env.ts`, so `next build` fails.
+- **Refuse a variable that's set but malformed,** with an error naming it and the form it takes. When that fails a build is in [Failing fast](failing-fast.md#the-environments-variables).
 - **Read a server variable through `serverEnv()`, which checks it when called.** Give it no `NEXT_PUBLIC_` prefix, so Next never inlines it. `next build` runs without secrets, and the browser loads `env.ts` too, so `serverEnv()` refuses a missing required variable only when the server calls it.
-- **Fail a Vercel production or preview build whose server variables are missing or malformed.** `next.config.ts` calls `checkDeployedServerEnv()`, which checks them when `VERCEL_ENV` is `production` or `preview`. CI and local builds skip it.
 
 ### Ids and the strings built from them
 
