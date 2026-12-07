@@ -99,6 +99,8 @@ Two kinds of test sit outside these projects:
 
   A [collaboration test](collaboration-testing-conventions.md#collaboration-and-contract-tests) needs the dependency inverted.
 
+- **Name the dependency's type and its fake** as [Naming](../naming.md#a-dependencys-type) says.
+
 - **You may use `vi.fn()` when the test checks how something was called:** for a fake's methods, or for a callback the test passes in.
 - **Use `vi.mock` only for a third-party module the code imports directly,** and can't reasonably take as a parameter.
 - **Never mock React or its hooks.**
