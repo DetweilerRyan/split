@@ -38,9 +38,15 @@ describe.skipIf(process.platform !== 'linux')(
     const plain = { noNullPrototype: true } as const;
     const action = fc.constantFrom('rate_limit', 'deny', 'log');
     const ruleAction = fc.record({ mitigate: fc.record({ action }, plain) }, plain);
+    // A file rule may have an id of its own, never one a live rule has.
     const fileRule = fc.record(
-      { name: fc.string({ maxLength: 4 }), active: fc.boolean(), action: ruleAction },
-      plain,
+      {
+        id: fc.string({ maxLength: 4 }).map((id) => `own_${id}`),
+        name: fc.string({ maxLength: 4 }),
+        active: fc.boolean(),
+        action: ruleAction,
+      },
+      { ...plain, requiredKeys: ['name', 'active', 'action'] },
     );
     const liveRule = fc.record(
       {
@@ -55,12 +61,10 @@ describe.skipIf(process.platform !== 'linux')(
       plain,
     );
 
-    /** How many of the rules have this action. */
-    function count(
-      rules: readonly { readonly action: { readonly mitigate: { readonly action: string } } }[],
-      kind: string,
-    ) {
-      return rules.filter((rule) => rule.action.mitigate.action === kind).length;
+    /** The rule's place among the rules before it with the same action. */
+    function place(rules: Sent['rules'], index: number) {
+      const kind = rules[index]!.action.mitigate.action;
+      return rules.slice(0, index).filter((rule) => rule.action.mitigate.action === kind).length;
     }
 
     it("sends the file's rules unchanged but for ids, each from a live rule with the same action", () => {
@@ -70,42 +74,43 @@ describe.skipIf(process.platform !== 'linux')(
           expect(result.status).toBe(0);
           expect(result.stderr).toBe('');
           const sent = JSON.parse(result.stdout) as Sent;
-          expect({ ...sent, rules: sent.rules.map(({ id: _id, ...rest }) => rest) }).toStrictEqual(
-            settings,
-          );
-          for (const rule of sent.rules.filter((r) => r.id !== undefined)) {
+          expect(sent.firewallEnabled).toBe(settings.firewallEnabled);
+          expect(sent.rules).toHaveLength(settings.rules.length);
+          settings.rules.forEach((own, index) => {
+            const rule = sent.rules[index]!;
+            if (own.id !== undefined) {
+              expect(rule).toStrictEqual(own);
+              return;
+            }
+            const { id, ...rest } = rule;
+            expect(rest).toStrictEqual(own);
+            if (id === undefined) return;
             expect(
               liveRules.some(
                 (live) =>
-                  live.id === rule.id &&
-                  live.action.mitigate.action === rule.action.mitigate.action,
+                  live.id === id && live.action.mitigate.action === own.action.mitigate.action,
               ),
             ).toBe(true);
-          }
+          });
         }),
       );
     });
 
-    it('gives an id to as many rules with each action as the live configuration has to replace', () => {
+    it('gives a rule with no id of its own an id exactly when a live rule with its action is left at its place', () => {
       fc.assert(
-        fc.property(
-          file,
-          fc.array(liveRule, { maxLength: 4 }),
-          action,
-          (settings, liveRules, kind) => {
-            const result = request(settings, {
-              active: { firewallEnabled: true, rules: liveRules },
-            });
-            expect(result.status).toBe(0);
-            const sent = JSON.parse(result.stdout) as Sent;
-            expect(
-              count(
-                sent.rules.filter((rule) => rule.id !== undefined),
-                kind,
-              ),
-            ).toBe(Math.min(count(settings.rules, kind), count(liveRules, kind)));
-          },
-        ),
+        fc.property(file, fc.array(liveRule, { maxLength: 4 }), (settings, liveRules) => {
+          const result = request(settings, { active: { firewallEnabled: true, rules: liveRules } });
+          expect(result.status).toBe(0);
+          const sent = JSON.parse(result.stdout) as Sent;
+          settings.rules.forEach((own, index) => {
+            if (own.id !== undefined) return;
+            const kind = own.action.mitigate.action;
+            const replaced = liveRules.filter((live) => live.action.mitigate.action === kind)[
+              place(settings.rules, index)
+            ];
+            expect(sent.rules[index]!.id).toBe(replaced?.id);
+          });
+        }),
       );
     });
   },

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Checks Vercel's answer to the Firewall workflow's PUT against the firewall file it sent. Every
 # setting in the file must be live as written, and every live rule valid and active. Settings the
-# file leaves out, and fields Vercel adds, such as a rule's id, are ignored. Arrays match in order.
+# file leaves out, and fields Vercel adds, such as a rule's id, are ignored. Arrays match in order,
+# except the value list of an `inc` or `ninc` condition, a set Vercel may answer in another order.
 #
 # Usage: sh scripts/check-firewall-config.sh <firewall file> <Vercel's response to the PUT>
 set -eu
@@ -17,8 +18,11 @@ problems=$(jq -n --raw-output --slurpfile file "$file" --slurpfile applied "$app
     elif type == "array" then ($live | type) == "array" and length == ($live | length)
       and ([., $live] | transpose | all(.[1] as $l | .[0] | within($l)))
     else . == $live end;
+  # The value with each `inc` and `ninc` list sorted, so those lists match in any order.
+  def sets: walk(if type == "object" and (.op == "inc" or .op == "ninc")
+    and (.value | type) == "array" then .value |= sort else . end);
   $applied[0].active as $live
-  | (if ($file[0] | within($live)) then empty else "The live configuration differs from the file." end),
+  | (if ($file[0] | sets | within($live | sets)) then empty else "The live configuration differs from the file." end),
     ($live.rules[]? | select(.valid != true or .active != true)
       | "Rule \(.name | tojson) is not in force: valid \(.valid), active \(.active), \(.validationErrors | tojson)")
 ')
