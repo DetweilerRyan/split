@@ -138,26 +138,52 @@ describe.skipIf(process.platform !== 'linux')(
     );
     const op = fc.constantFrom('inc', 'ninc');
 
-    /** A file whose one rule matches any of the values, and has its own keys list. */
-    function fileWith(kind: string, values: readonly string[], keys: readonly string[]) {
-      const condition = { type: 'path', op: kind, value: values };
-      return {
-        firewallEnabled: true,
-        rules: [{ active: true, conditionGroup: [{ conditions: [condition] }], keys }],
-      };
+    /**
+     * Where the list's condition sits: in which rule and group, among how many, and whether a
+     * method condition comes before it. Every other group holds only the method condition.
+     */
+    const where = fc
+      .record({ rules: fc.integer({ min: 1, max: 3 }), groups: fc.integer({ min: 1, max: 3 }) })
+      .chain(({ rules, groups }) =>
+        fc.record({
+          rules: fc.constant(rules),
+          groups: fc.constant(groups),
+          rule: fc.nat({ max: rules - 1 }),
+          group: fc.nat({ max: groups - 1 }),
+          methodFirst: fc.boolean(),
+        }),
+      );
+    type Where = typeof where extends fc.Arbitrary<infer T> ? T : never;
+
+    /** A list condition, and its rules' keys list, as one side of the comparison holds them. */
+    type Side = {
+      readonly kind: string;
+      readonly values: readonly string[];
+      readonly keys: readonly string[];
+    };
+
+    /** The rules, with the list's condition where it sits; `live` adds the fields Vercel adds. */
+    function rulesWith(place: Where, { kind, values, keys }: Side, live: boolean) {
+      const added = live ? { neg: false } : {};
+      const method = { type: 'method', op: 'eq', value: 'POST', ...added };
+      const list = { type: 'path', op: kind, value: values, ...added };
+      const pair = place.methodFirst ? [method, list] : [list, method];
+      return Array.from({ length: place.rules }, (_, r) => ({
+        active: true,
+        conditionGroup: Array.from({ length: place.groups }, (_, g) => ({
+          conditions: r === place.rule && g === place.group ? pair : [method],
+        })),
+        keys,
+        ...(live ? { id: `rule_${r}`, valid: true, validationErrors: null } : {}),
+      }));
     }
 
-    /** Vercel's answer for that file, with the fields Vercel adds. */
-    function liveWith(kind: string, values: readonly string[], keys: readonly string[]) {
-      const condition = { type: 'path', op: kind, value: values, neg: false };
-      const rule = { active: true, conditionGroup: [{ conditions: [condition] }], keys };
-      return {
-        active: {
-          firewallEnabled: true,
-          version: 2,
-          rules: [{ ...rule, id: 'rule_abc', valid: true, validationErrors: null }],
-        },
-      };
+    function fileWith(place: Where, side: Side) {
+      return { firewallEnabled: true, rules: rulesWith(place, side, false) };
+    }
+
+    function liveWith(place: Where, side: Side) {
+      return { active: { firewallEnabled: true, version: 2, rules: rulesWith(place, side, true) } };
     }
 
     /** What the check prints when the answer differs from the file. */
@@ -168,11 +194,11 @@ describe.skipIf(process.platform !== 'linux')(
       );
     }
 
-    it('passes for any `inc` or `ninc` list live in any order', () => {
+    it('passes for any `inc` or `ninc` list live in any order, wherever it sits', () => {
       fc.assert(
-        fc.property(op, lists, (kind, { list, reordered }) => {
-          const response = liveWith(kind, reordered, list);
-          const result = check(fileWith(kind, list, list), response);
+        fc.property(op, lists, where, (kind, { list, reordered }, place) => {
+          const response = liveWith(place, { kind, values: reordered, keys: list });
+          const result = check(fileWith(place, { kind, values: list, keys: list }), response);
           expect(result.status).toBe(0);
           expect(result.stderr).toBe('');
           expect(JSON.parse(result.stdout)).toStrictEqual({
@@ -183,22 +209,24 @@ describe.skipIf(process.platform !== 'linux')(
       );
     });
 
-    it('fails for any `inc` or `ninc` list live with an element dropped, added or changed', () => {
+    it('fails for any `inc` or `ninc` list live with an element dropped, added, repeated or changed', () => {
       fc.assert(
         fc.property(
           op,
           lists,
-          fc.constantFrom('dropped', 'added', 'changed'),
+          where,
+          fc.constantFrom('dropped', 'added', 'repeated', 'changed'),
           fc.nat(),
-          (kind, { list, reordered }, change, pick) => {
+          (kind, { list, reordered }, place, change, pick) => {
             const at = pick % reordered.length;
             const changed = {
               dropped: reordered.filter((_, index) => index !== at),
               added: [...reordered, 'z'],
+              repeated: [...reordered, reordered[at]!],
               changed: reordered.map((value, index) => (index === at ? 'z' : value)),
             }[change];
-            const response = liveWith(kind, changed, list);
-            const result = check(fileWith(kind, list, list), response);
+            const response = liveWith(place, { kind, values: changed, keys: list });
+            const result = check(fileWith(place, { kind, values: list, keys: list }), response);
             expect(result.status).toBe(1);
             expect(result.stderr).toBe('');
             expect(result.stdout).toBe(differs(response));
@@ -207,15 +235,31 @@ describe.skipIf(process.platform !== 'linux')(
       );
     });
 
-    it('fails for any other list live in another order', () => {
+    it("fails for any other list live in another order: a rule's keys, or another op's list", () => {
       fc.assert(
-        fc.property(op, lists, (kind, { list }) => {
-          const response = liveWith(kind, list, [...list].reverse());
-          const result = check(fileWith(kind, list, list), response);
-          expect(result.status).toBe(1);
-          expect(result.stderr).toBe('');
-          expect(result.stdout).toBe(differs(response));
-        }),
+        fc.property(
+          lists,
+          where,
+          fc.constantFrom('keys', 'eq', 're', 'pre'),
+          ({ list }, place, other) => {
+            const reversed = [...list].reverse();
+            const [file, live]: readonly [Side, Side] =
+              other === 'keys'
+                ? [
+                    { kind: 'inc', values: list, keys: list },
+                    { kind: 'inc', values: list, keys: reversed },
+                  ]
+                : [
+                    { kind: other, values: list, keys: list },
+                    { kind: other, values: reversed, keys: list },
+                  ];
+            const response = liveWith(place, live);
+            const result = check(fileWith(place, file), response);
+            expect(result.status).toBe(1);
+            expect(result.stderr).toBe('');
+            expect(result.stdout).toBe(differs(response));
+          },
+        ),
       );
     });
   },

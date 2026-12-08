@@ -136,6 +136,21 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
         `The live configuration differs from the file.\nThe live configuration:\n${JSON.stringify(response.active, null, 2)}\n`,
       );
     });
+
+    it("compares another op's list in order", () => {
+      /** The rule with a POST, then an `eq` path condition whose value is a list. */
+      function listUnder(base: object, values: readonly string[]) {
+        const path = { type: 'path', op: 'eq', value: values };
+        return { ...base, conditionGroup: [{ conditions: [method, path] }] };
+      }
+      const response = { active: { ...live, rules: [listUnder(liveRule, [...paths].reverse())] } };
+      const result = check({ firewallEnabled: true, rules: [listUnder(rule, paths)] }, response);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toBe('');
+      expect(result.stdout).toBe(
+        `The live configuration differs from the file.\nThe live configuration:\n${JSON.stringify(response.active, null, 2)}\n`,
+      );
+    });
   });
 
   it("compares any other list in order, such as a rate limit's keys", () => {
