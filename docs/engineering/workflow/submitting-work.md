@@ -25,7 +25,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
 4. **Mark it ready only when:**
    - every check in [`AGENTS.md`'s definition of done](../../../AGENTS.md#definition-of-done) passes on the pushed branch;
    - its [CI](../ci.md) run has passed;
-   - any preview check its description lists has passed, as [Verifying work](verifying-work.md) says;
+   - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
    - every question for the owner has been answered.
 
    ```bash

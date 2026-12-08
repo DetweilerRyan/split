@@ -47,25 +47,29 @@ sbx secret set-custom --sandbox <sandbox-name> --host <api.example.com> --env <V
 
 ## Vercel's preview bypass
 
-Previews are behind Vercel Authentication. An agent [verifying work](../engineering/workflow/verifying-work.md) reaches one through the project's bypass secret, which the proxy adds to its requests.
+Previews are behind Vercel Authentication. An agent [verifying work](../engineering/workflow/verifying-work.md) reaches one through a bypass secret, which the proxy adds to its requests. Run these steps on your machine, not in the sandbox.
 
-1. **Create the secret once,** in the Vercel project's Settings, under Deployment Protection, as a Protection Bypass for Automation.
-2. **Set it for one preview's host,** on the host, with a command that prints the secret:
+1. **Create a bypass secret only for agents' checks,** in the Vercel project's Deployment Protection settings, as a Protection Bypass for Automation.
+2. **Choose a different secret as the one Vercel sets in deployments,** as `VERCEL_AUTOMATION_BYPASS_SECRET`. A preview's code can read that one.
+3. **Set the agents' secret for one pull request's preview,** and enter the secret at the prompt:
 
    ```bash
-   sbx secret set-custom --sandbox <sandbox-name> --host <preview host> --header x-vercel-protection-bypass --env VERCEL_PROTECTION_BYPASS --command '<command that prints the secret>'
+   sbx secret set-custom --sandbox <sandbox-name> --host <preview host> --header x-vercel-protection-bypass --env VERCEL_PROTECTION_BYPASS_<n>
    ```
 
    - **Give an exact host,** the branch's preview alias, never a wildcard such as `*.vercel.app`. A wildcard would also send the secret to other Vercel sites.
-   - **Have the command read the secret from a credential store,** such as PowerShell's `Get-Secret -AsPlainText`. Or pass `--ref` with a 1Password `op://` reference instead of `--command`.
+   - **Replace `<n>` with the pull request's number.** A variable's name must be unique in its scope, and each pull request gets its own secret.
+   - **To read the secret from 1Password instead of a prompt,** pass `--ref` with its `op://` reference.
    - **Never write the secret into a script or a file.**
 
-3. **Give the agent the placeholder it prints.** `sbx secret ls --host <preview host>` shows it again. A running session doesn't see the variable, but sending the placeholder works without it.
-4. **Remove the host's secret once its branch merges.** Each host gets its own secret and placeholder, so they build up otherwise:
+4. **Give the agent the placeholder it prints.** `sbx secret ls --host <preview host>` shows it again.
+5. **Remove the secret once its pull request merges or closes:**
 
    ```bash
    sbx secret rm --sandbox <sandbox-name> --placeholder <placeholder>
    ```
+
+6. **Revoke the agents' secret in Vercel if a preview could have exposed it,** then create a new one. Each secret opens every deployment in the project until it's revoked.
 
 ## Secrets this repository uses
 
@@ -73,7 +77,7 @@ Previews are behind Vercel Authentication. An agent [verifying work](../engineer
 | :-------------------- | :-------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GitHub                | built-in                    | git push, `gh`, and the [dev container](../../.devcontainer/README.md#what-it-sets-up)'s Git and GitHub extension, through the proxy                                                                                                                                                                                                                                                                       |
 | Vercel                | GitHub Actions secret       | `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, and `VERCEL_TEAM_ID` when the project belongs to a team, for [the Firewall workflow](../../.github/workflows/firewall.yml). Make the token project-scoped, with an expiry. Set all three in the `vercel-firewall` environment, set up as [GitHub workflows](../engineering/github-workflows.md#security) says. They never enter a sandbox.                            |
-| Vercel preview bypass | custom secret               | The project's Protection Bypass for Automation secret, sent as `x-vercel-protection-bypass` to one preview's host, as [above](#vercels-preview-bypass). It never enters a sandbox.                                                                                                                                                                                                                         |
+| Vercel preview bypass | custom secret               | A Protection Bypass for Automation secret only for agents' checks, sent as `x-vercel-protection-bypass` to one preview's host, as [above](#vercels-preview-bypass). It never enters a sandbox.                                                                                                                                                                                                             |
 | Liveblocks            | Vercel environment variable | `LIVEBLOCKS_SECRET_KEY`, which the MCP route creates rooms with, and the token route issues browsers' tokens with. Set it in Vercel's Production environment from the production Liveblocks project, and in Preview from a separate free Liveblocks dev project, so test rooms don't use production's quotas. Mark it sensitive. It never enters a sandbox: local runs use the dev server's `sk_localdev`. |
 
 Browsers hold no Liveblocks key: the token route issues each a token for the room it opens ([README](../../README.md#liveblocks-sync)). The dev server's `sk_localdev`, which [`.env.development`](../../.env.development) holds, is not a secret.
