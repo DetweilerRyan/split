@@ -113,7 +113,7 @@ describe('generate', () => {
     );
   });
 
-  it('writes the same module again from the module it wrote', () => {
+  it('writes the same file again from the file it wrote', () => {
     fc.assert(
       fc.property(lists, (input) => {
         const first = generated(input);
