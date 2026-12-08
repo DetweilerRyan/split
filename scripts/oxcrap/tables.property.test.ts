@@ -9,7 +9,8 @@ import type { Imported } from './tables.ts';
 // scores with no table, however many entries the table holds (#263). Each run writes the table one
 // way of many, and adds code that must, or must not, change the answer. The answer comes from code
 // with no table at all, never from tables.ts:
-// - **Where the table lives:** in the file, imported whole, or with its handlers imported.
+// - **Where the table lives:** in the file, imported whole, or with its handlers imported, under
+//   their own names or aliased (`import { h0 as u0 }`), which the table names by the alias.
 // - **How its handlers are written:** as arrows in the table, or every entry naming one function
 //   the file declares, exports or default-exports. A default-exported function expression,
 //   `export default (function h() {})`, binds no `h` in the module, so it reads as no table.
@@ -21,7 +22,8 @@ import type { Imported } from './tables.ts';
 // - **How it's read:** plainly or through a cast, with a runtime key or, for a dispatch, a static
 //   one or none, which reads as no table.
 // - **Decoy functions:** they read the table, change another object, or change the table, in the
-//   file or in the table's own module. A table something changes is state, so it reads as no table.
+//   file or in the table's own module. Each is a declaration, a top-level arrow or a top-level
+//   function expression. A table something changes is state, so it reads as no table.
 // - **A local of the same name:** a parameter, a `const`, or a hoisted `var` hides the table, so
 //   it reads as no table; one in a sibling block doesn't hide it.
 
@@ -45,12 +47,15 @@ type Decoy = {
   readonly where: 'main' | 'other';
   readonly does: 'read' | 'changeOther' | 'changeTable';
   readonly form: number;
+  readonly style: 'declaration' | 'arrow' | 'expression';
 };
 type Shadow = 'none' | 'param' | 'local' | 'hoistedVar' | 'siblingBlock';
 type Case = {
   readonly names: readonly string[];
   readonly kind: Kind;
   readonly placement: Placement;
+  /** Whether imported handlers are aliased, so the table names them by local names of its own. */
+  readonly aliased: boolean;
   readonly handler: Handler;
   readonly added: Added;
   readonly lookAlike: LookAlike;
@@ -118,16 +123,24 @@ function addedForms(defaultTaken: boolean): readonly Added[] {
 }
 
 /**
- * Where the table lives and how a named handler is declared, drawn together so each way of
- * declaring it comes up as often as a placement does. Only `namedHandler` declares one.
+ * Where the table lives, whether imported handlers are aliased, and how a named handler is
+ * declared, drawn together so each way of importing or declaring a handler comes up often. Only
+ * `importedHandlers` aliases, and only `namedHandler` declares one.
  */
 const placements = fc.oneof(
   fc.record({
-    placement: fc.constantFrom<Placement>('same', 'importedTable', 'importedHandlers'),
+    placement: fc.constantFrom<Placement>('same', 'importedTable'),
+    aliased: fc.constant(false),
+    handler: fc.constant<Handler>('function'),
+  }),
+  fc.record({
+    placement: fc.constant<Placement>('importedHandlers'),
+    aliased: fc.boolean(),
     handler: fc.constant<Handler>('function'),
   }),
   fc.record({
     placement: fc.constant<Placement>('namedHandler'),
+    aliased: fc.constant(false),
     handler: fc.constantFrom<Handler>(
       'function',
       'exported',
@@ -143,10 +156,11 @@ const placements = fc.oneof(
  * The placement and handler, how the last entry gets in, and the look-alike beside the table: a
  * module has one `export default` at most, so at most one of them uses it.
  */
-const handlerAndAdded = placements.chain(({ placement, handler }) =>
+const handlerAndAdded = placements.chain(({ placement, aliased, handler }) =>
   fc.constantFrom(...addedForms(handler.startsWith('default'))).chain((added) =>
     fc.record({
       placement: fc.constant(placement),
+      aliased: fc.constant(aliased),
       handler: fc.constant(handler),
       added: fc.constant(added),
       lookAlike: fc.constantFrom<LookAlike>(
@@ -170,6 +184,7 @@ const rest = fc.record({
       where: fc.constantFrom('main' as const, 'other' as const),
       does: fc.constantFrom('read' as const, 'changeOther' as const, 'changeTable' as const),
       form: fc.nat(),
+      style: fc.constantFrom('declaration' as const, 'arrow' as const, 'expression' as const),
     }),
     { maxLength: 3 },
   ),
@@ -184,11 +199,14 @@ function isDispatch(kind: Kind) {
   return kind === 'object' || kind === 'map';
 }
 
-/** Entry `i`'s handler: `h<i>` when they're imported, `h` when one is named, or an arrow. */
+/**
+ * Entry `i`'s handler: `h<i>` when they're imported, or `u<i>` when they're imported under an
+ * alias; `h` when one is named; or an arrow.
+ */
 function handlerOf(test: Case, i: number) {
   switch (test.placement) {
     case 'importedHandlers':
-      return `h${i}`;
+      return test.aliased ? `u${i}` : `h${i}`;
     case 'namedHandler':
       return 'h';
     case 'importedTable':
@@ -349,6 +367,16 @@ function decoyBody(decoy: Decoy) {
   return forms[decoy.form % forms.length];
 }
 
+/** Decoy `i`, written as its style says. */
+function decoyCode(decoy: Decoy, i: number) {
+  const body = decoyBody(decoy);
+  return {
+    declaration: `function d${i}(x: any) { ${body} }`,
+    arrow: `const d${i} = (x: any) => { ${body} };`,
+    expression: `const d${i} = function (x: any) { ${body} };`,
+  }[decoy.style];
+}
+
 /** The two modules: the file scored, `main`, and `./other.ts`, if the case imports from it. */
 function modules(test: Case, table: string) {
   const handlers = test.names.map((_, i) => `export function h${i}() { return ${i}; }`);
@@ -356,7 +384,7 @@ function modules(test: Case, table: string) {
     return test.decoys
       .map((decoy, i) => ({ decoy, i }))
       .filter(({ decoy }) => (test.placement === 'same' ? 'main' : decoy.where) === where)
-      .map(({ decoy, i }) => `function d${i}(x: any) { ${decoyBody(decoy)} }`);
+      .map(({ decoy, i }) => decoyCode(decoy, i));
   }
   const other: string[] = [];
   const main: string[] = [];
@@ -365,7 +393,8 @@ function modules(test: Case, table: string) {
     main.push("import { T } from './other.ts';");
   } else if (test.placement === 'importedHandlers' && isDispatch(test.kind)) {
     other.push(...handlers);
-    main.push(`import { ${test.names.map((_, i) => `h${i}`).join(', ')} } from './other.ts';`);
+    const specifiers = test.names.map((_, i) => (test.aliased ? `h${i} as u${i}` : `h${i}`));
+    main.push(`import { ${specifiers.join(', ')} } from './other.ts';`);
     main.push(`const T = ${definition(test)};`, ...addition(test));
   } else if (test.placement === 'namedHandler' && isDispatch(test.kind)) {
     main.push(namedHandler(test), `const T = ${definition(test)};`, ...addition(test));

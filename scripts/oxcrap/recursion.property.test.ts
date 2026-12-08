@@ -15,7 +15,8 @@ import { parse } from './functions.ts';
 //   `const` in a function with a default value. The call reaches that binding, so it's no call to
 //   the function.
 // - **A binding that doesn't hide it:** one in a sibling block, a nested function's parameter
-//   around a different call, or a static block's `var`. The call still reaches the function.
+//   around a different call, a static block's `var`, or a `var` in a nested arrow or function
+//   expression. The call still reaches the function.
 // - **The class around methods:** public, private or static methods. Each has a stub of the same
 //   name that `this` mustn't reach: in the other privacy, which a decoy calls, or for a static
 //   method, on the instance. A public or static method may have a field of its name, before or
@@ -40,7 +41,13 @@ type Hiding =
   | 'staticVar'
   | 'bodyPastDefault';
 /** A binding of the same name beside the call that leaves it reaching the function. */
-type Nearby = 'none' | 'siblingBlock' | 'nestedParam' | 'staticVar';
+type Nearby =
+  | 'none'
+  | 'siblingBlock'
+  | 'nestedParam'
+  | 'staticVar'
+  | 'nestedArrowVar'
+  | 'nestedExpressionVar';
 /**
  * A field of a method's name: on the method's own side, instance or static, it hides the method
  * from `this`; on the other side it doesn't.
@@ -131,6 +138,11 @@ function nearbyCode(nearby: Nearby, name: string) {
     // A static block's `var` stays in the block.
     case 'staticVar':
       return `void class { static { var ${name} = 0; } }; `;
+    // A nested function's `var` stays in that function.
+    case 'nestedArrowVar':
+      return `(() => { var ${name} = 0; void ${name}; })(); `;
+    case 'nestedExpressionVar':
+      return `(function () { var ${name} = 0; void ${name}; })(); `;
     case 'none':
       return '';
   }
@@ -394,7 +406,14 @@ const call = fc.record<Call>({
     'staticVar',
     'bodyPastDefault',
   ),
-  nearby: fc.constantFrom<Nearby>('none', 'siblingBlock', 'nestedParam', 'staticVar'),
+  nearby: fc.constantFrom<Nearby>(
+    'none',
+    'siblingBlock',
+    'nestedParam',
+    'staticVar',
+    'nestedArrowVar',
+    'nestedExpressionVar',
+  ),
 });
 const fn = fc.record<Fn>({
   calls: fc.array(call, { maxLength: 3 }),
