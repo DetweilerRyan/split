@@ -123,7 +123,7 @@ Each kind of test follows the rules above, and its own document's:
 - [Real testing](real-testing.md): the `real` project's own rules.
 - [Component and hook testing](component-and-hook-testing.md): how to write a component or hook test.
 - [End-to-end testing](end-to-end-testing.md): how to write an end-to-end test.
-- [Tooling testing](tooling-testing.md): how to test the repository's own dev tools.
+- [Tooling testing](tooling-testing.md): how to test the repository's own dev tools, or the end-to-end tests' setup.
 
 Every feature test also follows [Feature testing conventions](feature-testing-conventions.md): its scenarios, its Screenplay, and a deep module's feature contract.
 

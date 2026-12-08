@@ -18,7 +18,7 @@ Researched on 2026-11-21 and settled on [#55](https://github.com/DetweilerRyan/s
   - **Why the image, not `npx liveblocks dev`:** the CLI needs Bun, which neither the sandbox nor CI's Playwright image has.
   - **Not covered:** permissions. The dev server ignores a room's `defaultAccesses`.
   - **Not taken:** a real Liveblocks test project, which would need a secret in CI and the network.
-- **Actors' browsers reach no other host,** since [#161](https://github.com/DetweilerRyan/split/issues/161), on 2026-12-08.
+- **Actors' browsers reach no other server,** since [#161](https://github.com/DetweilerRyan/split/issues/161), on 2026-12-08.
   - **What #161 found:** an online fact-check on #159 found two gaps. y-webrtc's peers used simple-peer's default STUN servers at Google and Twilio, so every scenario sent UDP to the internet. And `context.route` sees HTTP only, not WebSockets.
   - **What still applied:** #235 moved room sync to Liveblocks, over a WebSocket, and the app no longer uses WebRTC. So the issue's first step, `iceServers: []` when signaling is local, had nothing left to change. WebSockets to other hosts were still unrouted, and nothing stopped a page's own WebRTC.
   - **What's refused, and how:**
