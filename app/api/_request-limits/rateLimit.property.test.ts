@@ -71,7 +71,9 @@ describe('isRateLimited', () => {
 });
 
 describe('normalizeIp', () => {
-  it('gives every way of writing an IPv6 address its first four groups, as /64', () => {
+  // This includes IPv4-mapped addresses written in hex, which share one /64; #252 is to key them on
+  // their IPv4 address.
+  it('keys an address of eight hex groups, in any case, padding or `::` form, on its first four', () => {
     fc.assert(
       fc.property(
         groups,
