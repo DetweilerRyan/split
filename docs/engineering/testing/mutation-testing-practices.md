@@ -32,7 +32,7 @@ Mutation testing makes small changes to code, such as flipping `<` to `<=` or de
 
 ### Without the property tests
 
-[Property testing](property-testing.md#writing-one) asks for an example test for each mutant only a property test kills. To find them, run Stryker twice on the module, with and without its property tests. Each run needs throwaway configs:
+To find the mutants [property testing's rule on property-only mutants](property-testing.md#writing-one) asks about, run Stryker twice on the module, with and without its property tests. Each run needs throwaway configs:
 
 1. **Write a Vitest config for each run,** with no `projects`.
    - **For the run with the property tests,** include the module's example and property tests.
@@ -42,8 +42,12 @@ Mutation testing makes small changes to code, such as flipping `<` to `<=` or de
 3. **Copy `stryker.config.json` for each run.** Change only `mutate`, to the module, and `vitest.configFile`, to that run's Vitest config.
 4. **Set `thresholds.break` to `null` in each copy.** Otherwise a run scoring below it exits 1, after its report.
 5. **Run each copy** with `npx stryker run <copy>`.
-6. **Compare the survived and no-coverage mutants each run prints.** A mutant only the run without the property tests lists needs an example test.
-7. **Before adding an example test for a mutant step 6 finds, run it through the hand-mutant command** in [property testing](property-testing.md#writing-one), which also runs `.real.test.ts`.
+6. **Compare the survived and no-coverage mutants each run prints.** Take each mutant that only the run without the property tests lists.
+7. **Check each of those mutants by hand before adding an example test:**
+   - **Make its change in the source by hand.**
+   - **Run the [hand-mutant command](property-testing.md#writing-one),** which also runs `.real.test.ts`.
+   - **Put the code back.**
+   - **If a test failed, add no example test for it.** Otherwise, apply [property testing's rule on property-only mutants](property-testing.md#writing-one).
 8. **Commit none of the configs.**
 
 ## When oxCrap's code changes
@@ -57,7 +61,7 @@ Mutation testing makes small changes to code, such as flipping `<` to `<=` or de
    Never weaken, edit away or delete an existing test to kill a mutant.
 
 3. **Stop after four rounds** of adding tests and running the changed lines again. Report what still survives in the pull request, rather than keep going.
-4. **Then check for mutants only a property test kills,** as [property testing](property-testing.md#writing-one) says.
+4. **Then apply [property testing's rule on property-only mutants](property-testing.md#writing-one).**
 5. **A second judge confirms each proposed equivalent mutant:** a fresh-context reviewer subagent, as in [reviewing work](../workflow/reviewing-work.md), or the owner. The author of the tests mustn't be the only judge. List each one in the pull request; a disable comment stays only if the reviewer agrees.
 
 ## Changing this document

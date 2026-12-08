@@ -40,7 +40,7 @@ When a finding says the tests can't catch a bug, answer it with a test that can,
 
 ## Mutants only a property kills
 
-A mutant that a property test kills and none of its module's example tests kills is a finding. [Property testing](../testing/property-testing.md#writing-one) says what to add and how to check.
+A mutant that [property testing's rule on property-only mutants](../testing/property-testing.md#writing-one) asks about, with no example test added, is a finding. That rule says what to add and how to check.
 
 ## Changing this document
 
