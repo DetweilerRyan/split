@@ -81,8 +81,8 @@ export default defineConfig<object, CastOptions>({
       use: { browserLacksTemporal: true },
       grepInvert: /@no-browser/,
     },
-    // The check that an actor's browser reaches no host but the app and the dev server, by any
-    // way a page has. It's a tooling test (docs/engineering/testing/tooling-testing.md), run here
+    // The check that an actor's browser reaches no server but the app and the dev server, by host
+    // and port, by any way a page has. It's a tooling test (docs/engineering/testing/tooling-testing.md), run here
     // because it needs the real browser, the actors and the app.
     { name: 'offline', testDir: 'e2e', testMatch: 'offline.spec.ts' },
   ],
