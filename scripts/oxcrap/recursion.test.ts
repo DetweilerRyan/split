@@ -101,6 +101,16 @@ describe('recursion', () => {
       { f: 2 },
     ],
     [
+      'a call past a nested arrow’s var',
+      'function f() { (() => { var f = 1; })(); return f(); }',
+      { f: 2 },
+    ],
+    [
+      'a call past a nested function expression’s var',
+      'function f() { (function () { var f = 1; })(); return f(); }',
+      { f: 2 },
+    ],
+    [
       'a call in a class the function returns, past a parameter of another name',
       'function f() { return class { constructor(private g) { f(); } }; }',
       { f: 2 },

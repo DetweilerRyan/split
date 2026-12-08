@@ -259,6 +259,15 @@ describe('which tables count', () => {
     expect(last(code)).toBe(1);
   });
 
+  it.each([
+    ['an arrow', 'const change = (x: any) => S.add(x);'],
+    ['a function expression', 'const change = function (x: any) { S.add(x); };'],
+  ])('makes a table state, not a table, when %s at the top level changes it', (_, change) => {
+    const code = `const S = new Set(['a', 'b', 'c']);\n${change}\nexport function is(x: string) { return S.has(x); }`;
+    expect(tables(code).own.size).toBe(0);
+    expect(last(code)).toBe(1);
+  });
+
   it('leaves a table static when a function only reads it, or changes another', () => {
     const code =
       "const S = new Set(['a', 'b', 'c']);\nfunction other(o: any) { o.add(1); S.forEach(log); }\nexport function is(x: string) { return S.has(x); }";
@@ -524,6 +533,17 @@ describe('reading a table', () => {
     }
     const code =
       "import { one, two } from './handlers.ts';\nconst T = { a: one, b: two };\nexport function run(k: string) { const handle = T[k]; return handle(); }";
+    expect(last(code, COUNT_ALL, imported)).toBe(1 + 2);
+  });
+
+  it('counts a handler imported under another name by the name the table uses', () => {
+    function imported(from: string): Exports | undefined {
+      return from === './handlers.ts'
+        ? { tables: new Map(), functions: new Set(['one', 'two']) }
+        : undefined;
+    }
+    const code =
+      "import { one as uno, two as dos } from './handlers.ts';\nconst T = { a: uno, b: dos };\nexport function run(k: string) { const handle = T[k]; return handle(); }";
     expect(last(code, COUNT_ALL, imported)).toBe(1 + 2);
   });
 
