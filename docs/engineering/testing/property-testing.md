@@ -52,13 +52,19 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
 - **Show a new property can fail.** Break the code it checks, for example by removing a branch or changing a rule, and confirm the property fails. Then put the code back. A property that passes either way tests nothing.
   - **Mutation testing breaks most of the rules a generator varies for you,** where it runs, as [mutation testing practices](mutation-testing-practices.md) says. A mutant on such a rule that survives means no dimension reaches it. Break by hand only the rules no mutant can undo, such as a call wrapped around a value, which no mutator removes.
 - **When a property kills a mutant that no example test kills, add an example test that kills it.** This holds for a mutant you made by hand and for one Stryker made.
-  - **To check, run each mutant against the example tests alone,** leaving out the property files:
+  - **To check a mutant you made by hand, run it against the example test files alone.** Name each one as a filter, so no property file runs:
 
     ```bash
-    npx vitest run <path> --exclude '**/*.property.test.ts' --coverage.enabled=false
+    npx vitest run <folder>/<module>.test <folder>/<module>.browser.test --coverage.enabled=false
     ```
 
-    For a file under `scripts/`, add the same `-c` as for its soak. For Stryker, run it again with a Vitest config that leaves them out, and compare the mutants killed. Don't commit that config.
+    For a `.real.property.test.ts`, name `<module>.real.test` instead. For a file under `scripts/`, add the same `-c` as for its soak. Don't use `--exclude` for this; it doesn't reach the projects in `vitest.config.ts`.
+
+  - **To check Stryker's mutants, run Stryker again without the property tests,** and compare the mutants each run killed.
+  - **For code outside oxCrap, run the first Stryker run with throwaway configs too,** with the property tests in.
+  - **Give the run without them a throwaway Stryker config.** Set its `mutate` to the module, and its `vitest.configFile` to a throwaway Vitest config.
+  - **Make that Vitest config run only the module's example tests,** with no `projects`. Stryker's Vitest runner can't choose a project.
+  - **Commit neither config.** Run Stryker with `npx stryker run <throwaway Stryker config>`.
 - **When a review or a mutation run finds a bug a property test missed,** add the dimension that would have caught it. Then confirm the property fails with the fix undone.
 - **Leave `numRuns` and `seed` out of a new property until it has been soaked.** A soak can't reach a property that sets its own.
 - **Keep it fast.** fast-check runs 100 inputs by default. After the soak, raise `numRuns` only for a check that's cheap to run. This is the count CI runs.
