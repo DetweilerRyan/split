@@ -26,6 +26,8 @@ describe('moduleTests', () => {
       'Dialog.escape.browser.test.tsx',
       'Dialog.escape.focus.browser.test.tsx',
       'DialogBox.escape.browser.test.tsx',
+      'Dialig.browser.test.tsx',
+      'Dialig.escape.browser.test.tsx',
     ];
     expect(moduleTests('app/Dialog.tsx', names).browserExamples).toEqual([
       'app/Dialog.browser.test.tsx',
