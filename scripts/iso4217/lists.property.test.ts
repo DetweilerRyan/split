@@ -2,12 +2,27 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { generate, knownIn, readListOne, readListThree } from './lists.ts';
 
-/** Three upper-case letters, the shape of every code SIX lists. */
-const code = fc.string({
-  unit: fc.constantFrom(...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'),
-  minLength: 3,
-  maxLength: 3,
-});
+/**
+ * Three upper-case letters, the shape of every code SIX lists: mostly from a small pool, so a code
+ * often has several entries, as EUR has one for each country that uses it.
+ */
+const code = fc.oneof(
+  fc.constantFrom('AAA', 'BBB', 'CCC', 'DDD'),
+  fc.string({ unit: fc.constantFrom(...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), minLength: 3, maxLength: 3 }),
+);
+
+/**
+ * How an entry marks a fund, not at all or with `IsFund` as SIX spells it, and whether that makes
+ * the currency a fund.
+ */
+const fundMark = fc.constantFrom(
+  { mark: undefined, fund: false },
+  { mark: 'true', fund: true },
+  { mark: 'WAHR', fund: true },
+  { mark: 'True', fund: true },
+  { mark: 'false', fund: false },
+  { mark: 'FALSCH', fund: false },
+);
 
 /**
  * An entry of List One: a code, or none as for Antarctica, a fund or not, and its minor units, or
@@ -15,13 +30,13 @@ const code = fc.string({
  */
 const entry = fc.record({
   code: fc.option(code, { nil: undefined }),
-  fund: fc.boolean(),
+  fund: fundMark,
   minorUnits: fc.constantFrom('0', '2', '3', '4', 'N.A.'),
 });
 
 type Entry = {
   readonly code: string | undefined;
-  readonly fund: boolean;
+  readonly fund: { readonly mark: string | undefined; readonly fund: boolean };
   readonly minorUnits: string;
 };
 
@@ -30,7 +45,7 @@ function listOneEntry({ code: ccy, fund, minorUnits }: Entry): string {
   if (ccy === undefined) {
     return '<CcyNtry><CtryNm>ANTARCTICA</CtryNm><CcyNm>No universal currency</CcyNm></CcyNtry>';
   }
-  const name = `<CcyNm${fund ? ' IsFund="true"' : ''}>Name</CcyNm>`;
+  const name = `<CcyNm${fund.mark === undefined ? '' : ` IsFund="${fund.mark}"`}>Name</CcyNm>`;
   return `<CcyNtry>\n\t<CtryNm>X</CtryNm>\n\t${name}\n\t<Ccy>${ccy}</Ccy>\n\t<CcyNbr>001</CcyNbr>\n\t<CcyMnrUnts>${minorUnits}</CcyMnrUnts>\n</CcyNtry>`;
 }
 
@@ -91,7 +106,7 @@ describe('generate', () => {
     fc.assert(
       fc.property(lists, (input) => {
         const offered = input.one.flatMap(({ code: ccy, fund, minorUnits }) =>
-          ccy !== undefined && !fund && minorUnits !== 'N.A.' ? [ccy] : [],
+          ccy !== undefined && !fund.fund && minorUnits !== 'N.A.' ? [ccy] : [],
         );
         expect(offeredIn(generated(input).text)).toStrictEqual([...new Set(offered)].sort());
       }),
