@@ -38,8 +38,20 @@ const outsideHighGroups = fc
   })
   .map(({ high, position, value }) => high.map((group, i) => (i === position ? value : group)));
 
-const byte = fc.integer({ min: 0, max: 255 });
-const nonZeroByte = fc.integer({ min: 1, max: 255 });
+/**
+ * A byte from `small` three times in four, else any from `min` to 255. `small` holds the values
+ * `::/96`'s boundary with `::` and `::1` turns on, which a uniform byte would rarely give.
+ */
+function boundaryByte(small: fc.Arbitrary<number>, min: number) {
+  return fc.oneof(
+    { arbitrary: small, weight: 3 },
+    { arbitrary: fc.integer({ min, max: 255 }), weight: 1 },
+  );
+}
+
+const byte = boundaryByte(fc.constantFrom(0, 1), 0);
+const nonZeroByte = boundaryByte(fc.constant(1), 1);
+const byteOverOne = boundaryByte(fc.constant(2), 2);
 
 /** The four bytes of any IPv4 address. */
 const ipv4Bytes = fc.tuple(byte, byte, byte, byte);
@@ -52,7 +64,7 @@ const ipv4BytesPastOne = fc.oneof(
   fc.tuple(nonZeroByte, byte, byte, byte),
   fc.tuple(fc.constant(0), nonZeroByte, byte, byte),
   fc.tuple(fc.constant(0), fc.constant(0), nonZeroByte, byte),
-  fc.tuple(fc.constant(0), fc.constant(0), fc.constant(0), fc.integer({ min: 2, max: 255 })),
+  fc.tuple(fc.constant(0), fc.constant(0), fc.constant(0), byteOverOne),
 );
 
 /**
@@ -160,6 +172,23 @@ function writtenWithLow(
   return `${head}${head.endsWith('::') ? '' : ':'}${bytes.join('.')}`;
 }
 
+/**
+ * A character no IPv6 address without a zone holds: any code point but a hex digit, `.` or `:`.
+ * It's often one a URL's parser strips or reads as more than a host, or a zone's `%`.
+ */
+const foreignCharacter = fc.oneof(
+  fc.constantFrom('\t', '\n', '\r', ' ', '%', ']', '[', '@', '/', '?', '#'),
+  fc
+    .oneof(
+      fc.integer({ min: 0, max: 0x2d }),
+      fc.constant(0x2f),
+      fc.integer({ min: 0x3b, max: 0x40 }),
+      fc.integer({ min: 0x47, max: 0x60 }),
+      fc.integer({ min: 0x67, max: 0x10ffff }),
+    )
+    .map((codePoint) => String.fromCodePoint(codePoint)),
+);
+
 describe('isRateLimited', () => {
   it('lets through each call that finds fewer than `limit` let through in the window before it', async () => {
     await fc.assert(
@@ -203,6 +232,29 @@ describe('normalizeIp', () => {
       fc.property(insidePrefixes, writing, ({ high, bytes, key }, how) => {
         expect(normalizeIp(writtenWithLow(high, bytes, how))).toBe(key);
       }),
+      // The boundary of `::/96` with `::` and `::1` is a narrow corner, and each run is cheap.
+      { numRuns: 1000 },
+    );
+  });
+
+  it('leaves text alone that holds a character no IPv6 address does, wherever it is', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.tuple(outsideHighGroups, ipv4Bytes),
+          insidePrefixes.map(({ high, bytes }) => [high, bytes] as const),
+        ),
+        writing,
+        foreignCharacter,
+        fc.nat(),
+        ([high, bytes], how, foreign, at) => {
+          const address = writtenWithLow(high, bytes, how);
+          const position = at % (address.length + 1);
+          const text = `${address.slice(0, position)}${foreign}${address.slice(position)}`;
+
+          expect(normalizeIp(text)).toBe(text);
+        },
+      ),
     );
   });
 

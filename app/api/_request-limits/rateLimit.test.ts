@@ -39,6 +39,17 @@ describe('normalizeIp', () => {
     expect(normalizeIp('::FFFF:0808:0808')).toBe('8.8.8.8');
     expect(normalizeIp('::1.2.3.4')).toBe('1.2.3.4');
     expect(normalizeIp('::102:304')).toBe('1.2.3.4');
+    expect(normalizeIp('::1.2.0.1')).toBe('1.2.0.1');
+    expect(normalizeIp('::0.1.0.0')).toBe('0.1.0.0');
+  });
+
+  it('leaves text that is not an IPv6 address alone', () => {
+    expect(normalizeIp('fe80::1%eth0')).toBe('fe80::1%eth0');
+    expect(normalizeIp('::1]@[2001:db8::5')).toBe('::1]@[2001:db8::5');
+    expect(normalizeIp('\t::1')).toBe('\t::1');
+    expect(normalizeIp('1::2::3')).toBe('1::2::3');
+    expect(normalizeIp('::ffff:01.2.3.4')).toBe('::ffff:01.2.3.4');
+    expect(normalizeIp('1:2:3:4:5:6:7:8:9')).toBe('1:2:3:4:5:6:7:8:9');
   });
 
   it('keys other mixed-notation addresses, `::` and `::1` on their /64', () => {
