@@ -17,15 +17,13 @@ const groups = fc.array(fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 0xfff
 });
 
 /**
- * The ways RFC 4291 §2.2 lets an IPv6 address end in a dotted IPv4 address: IPv4-mapped, in either
- * case, compressed or written out, and the deprecated IPv4-compatible form.
+ * The six high-order 16-bit groups of RFC 4291 §2.2's mixed form, `x:x:x:x:x:x:d.d.d.d`: any six,
+ * or those of an IPv4-mapped or IPv4-compatible address (§2.5.5), `0:0:0:0:0:ffff` or all zeros.
  */
-const ipv6Prefix = fc.constantFrom(
-  '::ffff:',
-  '::FFFF:',
-  '0:0:0:0:0:ffff:',
-  '0000:0000:0000:0000:0000:FFFF:',
-  '::',
+const highGroups = fc.oneof(
+  groups.map((address) => address.slice(0, 6)),
+  fc.constant([0, 0, 0, 0, 0, 0xffff]),
+  fc.constant([0, 0, 0, 0, 0, 0]),
 );
 
 /** One way to write a group: in any case, with up to four digits of leading zeros. */
@@ -55,6 +53,24 @@ function zeroRuns(address: readonly number[]) {
     }
   }
   return runs;
+}
+
+/**
+ * `address` written with `forms`, and, when `compress` holds and it has a run of zero groups, the
+ * run `pick` chooses as `::`.
+ */
+function writtenAnyWay(
+  address: readonly number[],
+  forms: readonly { readonly upper: boolean; readonly digits: number }[],
+  pick: number,
+  compress: boolean,
+) {
+  const runs = zeroRuns(address);
+  return written(
+    address,
+    forms,
+    compress && runs.length > 0 ? runs[pick % runs.length] : undefined,
+  );
 }
 
 describe('isRateLimited', () => {
@@ -95,23 +111,41 @@ describe('normalizeIp', () => {
         fc.nat(),
         fc.boolean(),
         (address, forms, pick, compress) => {
-          const runs = zeroRuns(address);
-          const zeros = compress && runs.length > 0 ? runs[pick % runs.length] : undefined;
           const prefix = address.slice(0, 4).map((group) => group.toString(16));
 
-          expect(normalizeIp(written(address, forms, zeros))).toBe(`${prefix.join(':')}::/64`);
+          expect(normalizeIp(writtenAnyWay(address, forms, pick, compress))).toBe(
+            `${prefix.join(':')}::/64`,
+          );
         },
       ),
     );
   });
 
-  it('leaves an IPv4 address alone, on its own or at the end of an IPv6 address', () => {
+  it('leaves an IPv4 address alone, on its own or after any six IPv6 groups written any way', () => {
     fc.assert(
-      fc.property(fc.ipV4(), fc.option(ipv6Prefix, { nil: undefined }), (ip, prefix) => {
-        const address = `${prefix ?? ''}${ip}`;
+      fc.property(
+        fc.ipV4(),
+        fc.option(
+          fc.record({
+            high: highGroups,
+            forms: fc.array(groupForm, { minLength: 6, maxLength: 6 }),
+            pick: fc.nat(),
+            compress: fc.boolean(),
+          }),
+          { nil: undefined },
+        ),
+        (ip, ipv6) => {
+          const head =
+            ipv6 === undefined
+              ? ''
+              : writtenAnyWay(ipv6.high, ipv6.forms, ipv6.pick, ipv6.compress);
+          // Groups that end in `::` already end in a separator.
+          const separator = head === '' || head.endsWith('::') ? '' : ':';
+          const address = `${head}${separator}${ip}`;
 
-        expect(normalizeIp(address)).toBe(address);
-      }),
+          expect(normalizeIp(address)).toBe(address);
+        },
+      ),
     );
   });
 });
