@@ -53,7 +53,7 @@ The container is for editing, reviewing agents' worktrees and the quick checks. 
 
 ## Troubleshooting
 
-- **Docker can't pull the Node.js image:** check the sandbox's network policy, and approve the registry access it asks for.
+- **Docker can't pull the Node.js image:** check the sandbox may reach Docker Hub's hosts, which the kit's [network section](../.sbx-kits/splitsmart/README.md#network-and-credentials) lists. Approve any other registry access it asks for.
 - **Extensions don't install:** the kit's [network section](../.sbx-kits/splitsmart/README.md#network-and-credentials) lists the marketplace hosts they need.
 - **The build fails with `no space left on device`:** the sandbox's Docker has its own disk, which old images and build cache fill. In a terminal in the sandbox, such as Remote - SSH's, check it with `df -h /var/lib/docker` and `docker system df`. Then free space and choose **Retry**:
 
