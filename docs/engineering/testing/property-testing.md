@@ -31,7 +31,7 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
   - **an invariant:** the shares of a split add up to the total;
   - **an answer the generator knows:** a generator that builds each input also records its answer;
   - **agreement with a simpler version** of the same code.
-- **Don't write one** for components, or for code whose right answer you'd have to work out the same way the code does. Example tests say those more clearly.
+- **Don't write one** for components, or for code whose right answer you'd have to work out the same way the code does. [Example tests](testing-conventions.md#which-project-a-test-belongs-in) say those more clearly.
 - **Keep the example tests too.** A property test adds inputs nobody thought of; it doesn't replace the cases a reader needs to see.
 
 ### Writing one
