@@ -97,22 +97,41 @@ const REGION_CURRENCIES: Readonly<Record<string, string>> = {
   SK: 'EUR',
 };
 
-export function isValidCurrency(code: unknown): code is string {
-  if (typeof code !== 'string' || !/^[A-Za-z]{3}$/.test(code)) return false;
+/**
+ * The currencies this runtime's `Intl` lists, read once, or the common ones where it lists none.
+ * The list is the runtime's own, so a code one browser lists may be missing from another's.
+ */
+const LISTED_CURRENCIES = readListedCurrencies();
+
+function readListedCurrencies(): readonly string[] {
   try {
-    new Intl.NumberFormat('en', { style: 'currency', currency: code });
-    return true;
-  } catch {
-    return false;
-  }
+    // TypeScript's lib declares Intl.supportedValuesOf, but older browsers don't have it.
+    const supported =
+      typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('currency') : [];
+    if (supported.length > 0) return supported;
+  } catch {}
+  return COMMON_CURRENCIES;
+}
+
+/**
+ * Whether `code` is three ASCII letters, in any case, naming a currency `listCurrencies` lists.
+ * `Intl.NumberFormat` alone isn't enough: it accepts any three letters, such as `XYZ`.
+ */
+export function isValidCurrency(code: unknown): code is string {
+  return (
+    typeof code === 'string' &&
+    /^[A-Za-z]{3}$/.test(code) &&
+    LISTED_CURRENCIES.includes(code.toUpperCase())
+  );
 }
 
 const ISO_4217 = 'must be an ISO 4217 currency code';
 
 /**
- * An ISO 4217 currency code, as `isValidCurrency` decides, decoded from text in any case to upper
- * case, and encoded as that upper-case text. A currency is chosen from a list, so a field that
- * holds one falls back to a default when it doesn't decode, rather than keeping what was stored.
+ * An ISO 4217 currency code the app lists, as `isValidCurrency` decides, decoded from text in any
+ * case to upper case, and encoded as that upper-case text. A currency is chosen from a list, so a
+ * field that holds one falls back to a default when it doesn't decode, rather than keeping what was
+ * stored.
  */
 export const currencyCodeSchema = z.codec(
   z.string().refine(isValidCurrency, { error: ISO_4217 }),
@@ -169,14 +188,9 @@ export function localeCurrency(language: string): string {
   }
 }
 
+/** The currencies a receipt can be in: those `Intl` lists, so the app can format each one. */
 export function listCurrencies(): readonly string[] {
-  try {
-    // TypeScript's lib declares Intl.supportedValuesOf, but older browsers don't have it.
-    const supported =
-      typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('currency') : [];
-    if (supported.length > 0) return supported;
-  } catch {}
-  return COMMON_CURRENCIES;
+  return LISTED_CURRENCIES;
 }
 
 export function currencyLabel(code: string): string {

@@ -33,8 +33,8 @@ describe('currencyCodeSchema', () => {
     expect(currencyCodeSchema.decode(written)).toBe(code);
   });
 
-  it.each(['', 'EU', 'EURO', ' EUR', 'EUR ', 'E1R', '€€€', 'ÉUR'])(
-    'refuses %j, which is not an ISO 4217 code',
+  it.each(['', 'EU', 'EURO', ' EUR', 'EUR ', 'E1R', '€€€', 'ÉUR', 'XYZ', 'abc', 'ıLS'])(
+    'refuses %j, which is not an ISO 4217 code the app lists',
     (written) => {
       expect(currencyCodeSchema.safeDecode(written).error?.issues[0]?.message).toBe(
         'must be an ISO 4217 currency code',
