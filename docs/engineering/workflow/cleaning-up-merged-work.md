@@ -48,7 +48,13 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
    git pull --ff-only origin main
    ```
 
-6. **Verify.** `git branch -a` shows none of the pull request's branches, `git worktree list` doesn't show its worktree, and the [definition-of-done checks](../../../AGENTS.md#definition-of-done) pass on `main`.
+6. **Refresh the mutation baseline if the pull request changed oxCrap** (`scripts/oxcrap/`). Run a full run in the main checkout, as [mutation testing practices](../testing/mutation-testing-practices.md#running-it) says.
+
+   ```bash
+   npm run test:mutation
+   ```
+
+7. **Verify.** `git branch -a` shows none of the pull request's branches, `git worktree list` doesn't show its worktree, and the [definition-of-done checks](../../../AGENTS.md#definition-of-done) pass on `main`.
 
 ## Never
 
