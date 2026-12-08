@@ -127,9 +127,9 @@ describe('normalizeIp', () => {
     );
   });
 
-  // Leaving a mixed-notation address outside `::ffff:0:0/96` and `::/96` unchanged, such as
-  // `2001:db8:1:2:3:4:1.2.3.4`, is today's answer, not the intended rule: each change in its last
-  // 32 bits gets its own key. #252 is to key it on its /64.
+  // Every mixed-notation address comes back unchanged today. #252 is to key an IPv4-mapped one on
+  // its IPv4 address and other mixed-notation addresses on their /64. It leaves open what the
+  // deprecated IPv4-compatible form, `::/96`, should give.
   it('leaves an IPv4 address alone, on its own or after any six IPv6 groups, in lower or upper case, padded or with `::`', () => {
     fc.assert(
       fc.property(
