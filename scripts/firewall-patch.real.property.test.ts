@@ -72,6 +72,7 @@ describe.skipIf(process.platform !== 'linux')(
     });
 
     it("updates the earliest live rate limit rule to the file's earliest, less its id", () => {
+      const log = { mitigate: { action: 'log' } } as const;
       fc.assert(
         fc.property(fileRules, fileRule, liveRules(1), (before, fileLimit, liveSide) => {
           // Each side ends with a rate limit rule, after any number of rules of every action.
@@ -80,23 +81,27 @@ describe.skipIf(process.platform !== 'linux')(
           const live = [...liveSide.slice(0, -1), { ...liveSide.at(-1)!, action: limit }];
           const result = patch({ rules: file }, { active: { rules: live } });
           expect(result.status).toBe(0);
-          const sent = JSON.parse(result.stdout) as {
-            readonly action: string;
-            readonly id: string;
-            readonly value: Rule;
-          };
-          expect(sent.action).toBe('rules.update');
-          const at = live.findIndex((rule) => rule.id === sent.id);
-          expect(isLimit(live[at]!)).toBe(true);
-          expect(live.slice(0, at).some(isLimit)).toBe(false);
-          const from = file.findIndex((rule) => {
-            const { id: _id, ...rest } = rule;
-            return JSON.stringify(rest) === JSON.stringify(sent.value);
+          // The earliest rate limit rule on each side, found by place, not by id.
+          const { id: _id, ...own } = file[file.findIndex(isLimit)]!;
+          expect(JSON.parse(result.stdout)).toStrictEqual({
+            action: 'rules.update',
+            id: live[live.findIndex(isLimit)]!.id,
+            value: own,
           });
-          expect(isLimit(file[from]!)).toBe(true);
-          expect(file.slice(0, from).some(isLimit)).toBe(false);
-          expect(sent.value).not.toHaveProperty('id');
         }),
+        {
+          examples: [
+            // Found by a soak run on #280.
+            [
+              [],
+              { name: '', action: log },
+              [
+                { id: 'live_E', name: '', action: log },
+                { id: 'live_E', name: '', action: log },
+              ],
+            ],
+          ],
+        },
       );
     });
   },

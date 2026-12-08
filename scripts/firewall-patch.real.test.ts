@@ -97,7 +97,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall PATCH', () => {
   });
 
   // Found by a soak run on #280.
-  it("takes the rate limit rule's id when a rule with another action has the same id", () => {
+  it("writes the PATCH when a rule of another action has the rate limit rule's id", () => {
     const limit = { name: '', action: { mitigate: { action: 'rate_limit' } } };
     const result = patch(
       fileWith([limit]),

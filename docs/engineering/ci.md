@@ -12,7 +12,7 @@
 - **While a rate limit rule is live, change only that rule in the file.** Any other change goes by `PUT`, which Hobby has refused while a rate limit rule was live ([#277](https://github.com/DetweilerRyan/split/issues/277)).
 - **Keep the file to one rate limit rule, with one condition group.** The project is on Hobby, which allows one rate limit rule. Match several paths in one condition, such as `inc` with a list of paths.
 - **When a run fails, find what it left from the failed step,** then check the live configuration in Vercel's dashboard:
-  - **Building the `PATCH`, or checking whether the file is live:** the step itself changes nothing. After a `PATCH`, the rate limit rule may already be the file's.
+  - **Building the `PATCH`:** the step changes nothing.
   - **The `PATCH`:** the live configuration is likely as it was. Vercel's 402 refusals of a `PUT` changed nothing.
   - **Reading the configuration after the `PATCH`:** the rate limit rule may be the file's. Run the workflow again by hand.
   - **The `PUT`:** the rate limit rule may be the file's, and the rest is likely as it was. The step before it logs what still differed from the file.
