@@ -38,7 +38,7 @@ type OtherServers = {
   readonly webTransport: string;
 };
 
-/** A connection that reached the other host, and what it sent first, once it sends or closes. */
+/** A connection that reached a listener, and what it sent first, once it sends or closes. */
 type Connection = { readonly fromPort: number | undefined; readonly sent: Promise<string> };
 
 /** What a connection sent first, read one character a byte: a STUN message, or an HTTP line. */
