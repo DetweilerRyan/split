@@ -50,8 +50,6 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
 
 6. **Verify.** `git branch -a` shows none of the pull request's branches, `git worktree list` doesn't show its worktree, and the [definition-of-done checks](../../../AGENTS.md#definition-of-done) pass on `main`.
 
-7. **Ask the owner to remove the preview's bypass secret,** if one was set for this branch, as [Verifying work](verifying-work.md#when-the-pull-request-closes) says.
-
 ## Never
 
 - Delete a branch before step 2 passes.
