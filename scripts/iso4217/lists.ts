@@ -1,6 +1,7 @@
 // The pure part of the ISO 4217 generator: reads SIX's List One and List Three, and writes the
-// JSON file the app decodes currency codes against. iso4217.ts reads and writes the files. The
-// README beside it says what the lists hold and which codes the app offers.
+// JSON file the app decodes currency codes against, and takes each one's decimals from.
+// iso4217.ts reads and writes the files. The README beside it says what the lists hold, which
+// codes the app offers, and each code's minor units.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 import { z } from 'zod';
@@ -8,8 +9,28 @@ import { z } from 'zod';
 /** One of SIX's lists, read: the day it was published, and its codes. */
 export type List<Code> = { readonly published: string; readonly codes: readonly Code[] };
 
-/** A code in List One, and whether the app offers it as a receipt's currency. */
-export type CurrentCode = { readonly code: string; readonly offered: boolean };
+/**
+ * A code in List One, whether the app offers it as a receipt's currency, and its number of minor
+ * units, or `undefined` when List One gives it none, as `N.A.` for gold.
+ */
+export type CurrentCode = {
+  readonly code: string;
+  readonly offered: boolean;
+  readonly minorUnits: number | undefined;
+};
+
+/** What an earlier run wrote that the next run reads: the codes it knew, and their minor units. */
+export type Previous = {
+  readonly known: readonly string[];
+  readonly minorUnits: Readonly<Record<string, number>>;
+};
+
+/** A code whose number of minor units the file gives differently from before. */
+export type MinorUnitsChange = {
+  readonly code: string;
+  readonly from: number;
+  readonly to: number;
+};
 
 /** What the generated file holds, and where each code came from. */
 export type Generated = {
@@ -19,7 +40,15 @@ export type Generated = {
   readonly kept: readonly string[];
   /** Codes the file didn't list before. */
   readonly added: readonly string[];
+  /** Codes whose minor units changed, because List One now gives them another number. */
+  readonly changed: readonly MinorUnitsChange[];
 };
+
+/**
+ * The minor units of a code that List One gives no number, and no earlier run gave one: a
+ * historic code such as DEM, or one List One gives as `N.A.`, such as gold (XAU).
+ */
+const DEFAULT_MINOR_UNITS = 2;
 
 const CODE = /^[A-Z]{3}$/;
 
@@ -78,6 +107,43 @@ function isFund(entry: string, code: string): boolean {
 }
 
 /**
+ * The number of minor units a List One entry gives its code, in `CcyMnrUnts`, or `undefined` when
+ * it gives none: `N.A.`, as for gold, or no element. Any other text throws, so a new spelling
+ * can't change a currency's decimals unnoticed.
+ */
+function entryMinorUnits(entry: string, code: string): number | undefined {
+  const text = /<CcyMnrUnts>([^<]*)<\/CcyMnrUnts>/.exec(entry)?.[1];
+  if (text === undefined || text === 'N.A.') return undefined;
+  if (!/^\d+$/.test(text)) {
+    throw new Error(
+      `List One gives ${code} the minor units "${text}", which is neither a number nor N.A. Check SIX's list, then teach entryMinorUnits in scripts/iso4217/lists.ts the new value.`,
+    );
+  }
+  return Number(text);
+}
+
+/** A List One entry, read. */
+type ListOneEntry = {
+  readonly code: string;
+  readonly fund: boolean;
+  readonly minorUnits: number | undefined;
+};
+
+/**
+ * The minor units List One's entries for one code give it, or `undefined` when none gives a
+ * number. Entries that give two numbers throw, since the app can't tell which decimals it has.
+ */
+function codeMinorUnits(entries: readonly ListOneEntry[], code: string): number | undefined {
+  const numbers = [...new Set(entries.flatMap(({ minorUnits }) => minorUnits ?? []))];
+  if (numbers.length > 1) {
+    throw new Error(
+      `List One gives ${code} different minor units in different entries: ${numbers.join(' and ')}. Check SIX's list, then decide which the app uses.`,
+    );
+  }
+  return numbers[0];
+}
+
+/**
  * Reads List One, SIX's current codes. A code is offered when an entry for it is no fund and
  * has a number of minor units: that leaves out funds such as CLF, and units with no minor unit,
  * such as gold (XAU), the SDR (XDR) and the testing code (XTS).
@@ -85,20 +151,21 @@ function isFund(entry: string, code: string): boolean {
 export function readListOne(xml: string): List<CurrentCode> {
   const entries = elements(xml, 'CcyNtry');
   if (entries.length === 0) throw new Error('List One has no <CcyNtry> entries.');
-  const codes = entries.flatMap((entry) => {
+  const read: readonly ListOneEntry[] = entries.flatMap((entry) => {
     const code = entryCode(entry, 'List One');
     if (code === undefined) return [];
-    const fund = isFund(entry, code);
-    const minorUnits = /<CcyMnrUnts>\d+<\/CcyMnrUnts>/.test(entry);
-    return [{ code, offered: !fund && minorUnits }];
+    return [{ code, fund: isFund(entry, code), minorUnits: entryMinorUnits(entry, code) }];
   });
-  const offered = new Set(codes.filter((code) => code.offered).map((code) => code.code));
   return {
     published: published(xml, 'List One'),
-    codes: [...new Set(codes.map(({ code }) => code))].map((code) => ({
-      code,
-      offered: offered.has(code),
-    })),
+    codes: [...new Set(read.map(({ code }) => code))].map((code) => {
+      const own = read.filter((entry) => entry.code === code);
+      return {
+        code,
+        offered: own.some((entry) => !entry.fund && entry.minorUnits !== undefined),
+        minorUnits: codeMinorUnits(own, code),
+      };
+    }),
   };
 }
 
@@ -112,19 +179,28 @@ export function readListThree(xml: string): List<string> {
   };
 }
 
-/** The part of a file this generator wrote that the next run reads: the codes it knows. */
-const writtenSchema = z.object({ known: z.array(z.string().regex(CODE)) });
+/**
+ * The part of a file this generator wrote that the next run reads: the codes it knows, and their
+ * minor units. A file written before minor units were recorded has none.
+ */
+const writtenSchema = z.object({
+  known: z.array(z.string().regex(CODE)).readonly(),
+  minorUnits: z.record(z.string().regex(CODE), z.int().nonnegative()).readonly().default({}),
+});
 
-/** The codes a file this generator wrote lists as known, or none when there's no file yet. */
-export function knownIn(file: string | undefined): readonly string[] {
-  if (file === undefined) return [];
+/**
+ * The codes a file this generator wrote lists as known, and the minor units it gives them, or none
+ * when there's no file yet.
+ */
+export function previousIn(file: string | undefined): Previous {
+  if (file === undefined) return { known: [], minorUnits: {} };
   const written = writtenSchema.safeParse(json(file));
   if (!written.success) {
     throw new Error(
-      'The current file has no "known" array of codes, so the codes it knows can\'t be kept. Restore it from git, then run this again.',
+      'The current file has no "known" array of codes, or gives a code minor units that aren\'t a whole number, so what it knows can\'t be kept. Restore it from git, then run this again.',
     );
   }
-  return written.data.known;
+  return written.data;
 }
 
 /** `text` read as JSON, or `undefined` when it isn't JSON. */
@@ -137,32 +213,55 @@ function json(text: string): unknown {
 }
 
 /**
+ * Each known code with its minor units: List One's number, when it gives one. Otherwise the number
+ * an earlier run gave, so a code SIX withdraws keeps its decimals, and failing that 2. List Three
+ * gives no minor units.
+ */
+function minorUnitsOf(
+  known: readonly string[],
+  listOne: List<CurrentCode>,
+  previous: Previous,
+): readonly (readonly [string, number])[] {
+  const current = new Map(listOne.codes.map(({ code, minorUnits }) => [code, minorUnits]));
+  const before = new Map(Object.entries(previous.minorUnits));
+  return known.map((code) => [code, current.get(code) ?? before.get(code) ?? DEFAULT_MINOR_UNITS]);
+}
+
+/**
  * The file for List One and List Three. Its known codes are both lists' codes, and every code
- * `previous` knew, so no code a room may hold stops decoding when SIX withdraws it.
+ * `previous` knew, so no code a room may hold stops decoding when SIX withdraws it. It gives each
+ * known code its minor units, as `minorUnitsOf` decides.
  */
 export function generate(
   listOne: List<CurrentCode>,
   listThree: List<string>,
-  previous: readonly string[],
+  previous: Previous,
 ): Generated {
   const listed = new Set([...listOne.codes.map(({ code }) => code), ...listThree.codes]);
-  const kept = previous.filter((code) => !listed.has(code));
+  const kept = previous.known.filter((code) => !listed.has(code));
   const known = [...new Set([...listed, ...kept])].sort();
-  const before = new Set(previous);
+  const before = new Set(previous.known);
   const offered = listOne.codes
     .filter(({ offered: isOffered }) => isOffered)
     .map(({ code }) => code)
     .sort();
+  const minorUnits = minorUnitsOf(known, listOne, previous);
   const file = {
     $comment: COMMENT,
     listOnePublished: listOne.published,
     listThreePublished: listThree.published,
     offered,
     known,
+    minorUnits: Object.fromEntries(minorUnits),
   };
+  const was = new Map(Object.entries(previous.minorUnits));
   return {
     text: `${JSON.stringify(file, null, 2)}\n`,
     kept: [...kept].sort(),
     added: known.filter((code) => !before.has(code)),
+    changed: minorUnits.flatMap(([code, to]) => {
+      const from = was.get(code);
+      return from === undefined || from === to ? [] : [{ code, from, to }];
+    }),
   };
 }

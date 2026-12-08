@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Generates src/domain/money/iso4217.json, the currency codes the app decodes and offers, from
+// Generates src/domain/money/iso4217.json, the currency codes the app decodes and offers, and
+// each one's minor units, from
 // SIX's ISO 4217 List One (current codes) and List Three (historic codes). It keeps every code the
 // file already lists, so a code never stops decoding. Run it from the repository root by hand,
 // when SIX publishes a change; nothing runs it automatically. README.md beside it says more.
@@ -9,7 +10,7 @@
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { generate, knownIn, readListOne, readListThree } from './lists.ts';
+import { generate, previousIn, readListOne, readListThree } from './lists.ts';
 
 /** Where SIX publishes the lists. */
 const SIX =
@@ -42,14 +43,16 @@ async function lists(args: readonly string[]): Promise<readonly [string, string]
 
 async function main(args: readonly string[]): Promise<void> {
   const [one, three] = await lists(args);
-  const previous = knownIn(existsSync(FILE) ? readFileSync(FILE, 'utf8') : undefined);
-  const { text, kept, added } = generate(readListOne(one), readListThree(three), previous);
+  const previous = previousIn(existsSync(FILE) ? readFileSync(FILE, 'utf8') : undefined);
+  const { text, kept, added, changed } = generate(readListOne(one), readListThree(three), previous);
   writeFileSync(FILE, text);
   console.log(`Wrote ${FILE}.`);
   console.log(`Added: ${added.length === 0 ? 'none' : added.join(' ')}.`);
   console.log(
     `Kept, though neither list holds them: ${kept.length === 0 ? 'none' : kept.join(' ')}.`,
   );
+  const changes = changed.map(({ code, from, to }) => `${code} ${from} to ${to}`);
+  console.log(`Minor units changed: ${changes.length === 0 ? 'none' : changes.join(', ')}.`);
 }
 
 try {

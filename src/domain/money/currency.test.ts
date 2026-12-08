@@ -156,15 +156,66 @@ describe('minor units', () => {
     expect(currencyExponent(currencyCodeSchema.decode(code))).toBe(decimals);
   });
 
+  // ISO 4217 List One's minor units, which Node's and Chromium's Intl don't all give (#258).
+  it.each([
+    ['RSD', 2],
+    ['HUF', 2],
+    ['IDR', 2],
+    ['COP', 2],
+    ['IQD', 3],
+    ['BHD', 3],
+  ])("gives %s ISO 4217's %i decimals, whatever the runtime's Intl says", (code, decimals) => {
+    expect(currencyExponent(currencyCodeSchema.decode(code))).toBe(decimals);
+  });
+
+  it.each([
+    ['DEM', 'a historic code, which List Three gives no minor units'],
+    ['ITL', 'a historic code that Intl gives 0 decimals'],
+    ['XAU', 'gold, which List One gives as N.A.'],
+    ['XXX', '"no currency", which List One gives as N.A.'],
+  ])('gives %s, %s, 2 decimals', (code) => {
+    expect(currencyExponent(currencyCodeSchema.decode(code))).toBe(2);
+  });
+
+  it('gives every code that decodes a number of decimals', () => {
+    const without = iso4217.known.filter(
+      (code) => !Number.isInteger(currencyExponent(currencyCodeSchema.decode(code))),
+    );
+    expect(without).toStrictEqual([]);
+  });
+
   it("converts an amount to and from the currency's minor units", () => {
     const kwd = currencyCodeSchema.decode('KWD');
     expect(toMinor(12.345, kwd)).toBe(12_345);
     expect(fromMinor(12_345, kwd)).toBe(12.345);
+  });
+
+  it('counts forints in fill\u00e9r, so a split of 1000 HUF three ways leaves no forint over', () => {
+    const huf = currencyCodeSchema.decode('HUF');
+    expect(toMinor(333.33, huf)).toBe(33_333);
+    expect(fromMinor(33_334, huf)).toBe(333.34);
   });
 });
 
 describe('formatMoney', () => {
   it('formats a code with no symbol as the code itself, with two decimals', () => {
     expect(formatMoney(1234.5, currencyCodeSchema.decode('DEM'), 'en')).toBe('DEM\u00a01,234.50');
+  });
+
+  it.each([
+    ['RSD', 'RSD\u00a01,234.50'],
+    ['HUF', 'HUF\u00a01,234.50'],
+    ['IDR', 'IDR\u00a01,234.50'],
+    ['JPY', '\u00a51,235'],
+    ['KWD', 'KWD\u00a01,234.500'],
+    ['BHD', 'BHD\u00a01,234.500'],
+    ['IQD', 'IQD\u00a01,234.500'],
+  ])("formats 1234.5 %s with exactly ISO 4217's decimals, as %j", (code, text) => {
+    expect(formatMoney(1234.5, currencyCodeSchema.decode(code), 'en')).toBe(text);
+  });
+
+  it("rounds an amount to the currency's decimals", () => {
+    expect(formatMoney(0.125, currencyCodeSchema.decode('USD'), 'en')).toBe('$0.13');
+    expect(formatMoney(0.0625, currencyCodeSchema.decode('KWD'), 'en')).toBe('KWD\u00a00.063');
   });
 });

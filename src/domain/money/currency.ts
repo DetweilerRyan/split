@@ -129,14 +129,22 @@ const REGION_CURRENCIES: ReadonlyMap<string, CurrencyCode> = new Map(
   ]),
 );
 
-/** Number of minor-unit decimals for a currency (JPY 0, USD 2, KWD 3). */
+/** The number of minor units of each known code, as the generated list gives it. */
+const MINOR_UNITS: ReadonlyMap<string, number> = new Map(Object.entries(iso4217.minorUnits));
+
+/**
+ * The number of decimals a currency's amounts have, its minor units, such as JPY 0, USD 2 and KWD
+ * 3. It comes from ISO 4217, through the generated list, not from `Intl`, whose answer differs
+ * between runtimes, so every peer rounds and splits a room alike.
+ */
 export function currencyExponent(code: CurrencyCode): number {
-  return (
-    new Intl.NumberFormat('en', {
-      style: 'currency',
-      currency: code,
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  );
+  const exponent = MINOR_UNITS.get(code);
+  if (exponent === undefined) {
+    throw new Error(
+      `iso4217.json gives ${code} no minor units. Run scripts/iso4217/iso4217.ts again, as its README says.`,
+    );
+  }
+  return exponent;
 }
 
 export function toMinor(amount: number, code: CurrencyCode): number {
@@ -147,10 +155,17 @@ export function fromMinor(minor: number, code: CurrencyCode): number {
   return minor / 10 ** currencyExponent(code);
 }
 
+/**
+ * An amount as it's shown, in the viewer's locale unless `locale` names another, with exactly its
+ * currency's decimals, so what's shown is what the split counts.
+ */
 export function formatMoney(amount: number, code: CurrencyCode, locale?: string): string {
+  const decimals = currencyExponent(code);
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: code,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   }).format(amount);
 }
 

@@ -184,6 +184,8 @@ describe('DecimalInput with a currency', () => {
   const eur = currencyCodeSchema.decode('EUR');
   const jpy = currencyCodeSchema.decode('JPY');
   const kwd = currencyCodeSchema.decode('KWD');
+  const rsd = currencyCodeSchema.decode('RSD');
+  const huf = currencyCodeSchema.decode('HUF');
 
   /** Renders a price field in `currency`, showing `value`. */
   async function renderPrice(value: number | '', currency: CurrencyCode) {
@@ -200,6 +202,9 @@ describe('DecimalInput with a currency', () => {
     ['a whole euro amount with its two decimals', 12, eur, '12.00'],
     ['a yen amount with none', 1250, jpy, '1250'],
     ['a dinar amount with its three decimals', 1.5, kwd, '1.500'],
+    // Chromium's Intl gives RSD and HUF 0 decimals; ISO 4217 gives them 2 (#258).
+    ['a Serbian dinar amount with its two decimals', 1250, rsd, '1250.00'],
+    ['a forint amount with its two decimals', 1250.5, huf, '1250.50'],
     ['an amount with more decimals than its currency, unrounded', 12.345, eur, '12.345'],
     ['a large amount without grouping', 1234567.5, eur, '1234567.50'],
     ['a negative amount', -3.5, eur, '-3.50'],
