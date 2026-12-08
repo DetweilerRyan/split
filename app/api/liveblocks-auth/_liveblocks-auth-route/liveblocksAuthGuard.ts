@@ -1,6 +1,6 @@
 import { ipAddress } from '@vercel/functions';
-import { isRateLimited, normalizeIp } from './rateLimit';
-import { readCapped } from './readCapped';
+import { isRateLimited, normalizeIp } from '../../_request-limits/rateLimit';
+import { readCapped } from '../../_request-limits/readCapped';
 
 /** A token request names a room and a user, so a few hundred bytes are plenty. */
 export const MAX_TOKEN_REQUEST_BYTES = 1024;

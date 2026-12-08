@@ -2,7 +2,7 @@ import { createMcpHandler } from 'mcp-handler';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
-import { guardMcp } from '@/server/mcpGuard';
+import { guardMcp } from './_mcp-route/mcpGuard';
 import { createReceiptRoom, receiptRoomOutputSchema } from './_mcp-route/createReceiptRoom';
 import { liveblocksRoomProvisioner, sharedLiveblocksClient } from '../_liveblocks/liveblocks';
 

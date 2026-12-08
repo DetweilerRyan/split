@@ -1,7 +1,7 @@
 import { ipAddress } from '@vercel/functions';
 import { z } from 'zod';
-import { isRateLimited, normalizeIp } from './rateLimit';
-import { readCapped } from './readCapped';
+import { isRateLimited, normalizeIp } from '../../_request-limits/rateLimit';
+import { readCapped } from '../../_request-limits/readCapped';
 
 export const MAX_BODY_BYTES = 64 * 1024;
 const LIMIT = 30;
