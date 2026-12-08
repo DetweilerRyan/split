@@ -148,6 +148,19 @@ describe('complexity', () => {
     ]);
   });
 
+  it('leaves out the branches of a nested function declaration or expression when each is scored on its own', () => {
+    const { functions } = parse(
+      'example.ts',
+      'function outer(a) { if (a) x(); function inner(n) { return n ? 1 : 2; } return [1].map(function (n) { return n ? 1 : 2; }); }',
+      SEPARATELY,
+    );
+    expect(functions.map((fn) => [fn.name, fn.complexity])).toEqual([
+      ['outer', 2],
+      ['outer > inner', 2],
+      ['outer > [1].map callback', 2],
+    ]);
+  });
+
   it('counts a nested function’s branches towards the outermost function by default', () => {
     const { functions, nested } = parse(
       'example.ts',
