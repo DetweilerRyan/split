@@ -3,7 +3,7 @@ import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { PRESETS } from '@/data/presets';
 import { amountSchema } from '@/domain/money/amount';
-import { localeCurrency } from '@/domain/money/currency';
+import { currencyCodeSchema, localeCurrency } from '@/domain/money/currency';
 import { parseRoomPath } from '@/domain/room/roomPath';
 import { pendingSeedKey } from '@/sync/seedCodec';
 import { ReceiptStore } from '@/sync/receiptStore';
@@ -99,7 +99,7 @@ describe('useSeedImport', () => {
       cardTipEur: 0,
       cashTipEur: 0,
       bankUsd: 0,
-      currency: localeCurrency(navigator.language),
+      currency: currencyCodeSchema.encode(localeCurrency(navigator.language)),
       roster: [],
       items: [],
     });
