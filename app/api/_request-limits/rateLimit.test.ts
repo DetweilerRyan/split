@@ -33,4 +33,18 @@ describe('normalizeIp', () => {
     expect(normalizeIp('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBe(normalizeIp('2001:DB8:1:2::1'));
     expect(normalizeIp('1.2.3.4')).toBe('1.2.3.4');
   });
+
+  it('keys an IPv4-mapped or IPv4-compatible address on its IPv4 address, written either way', () => {
+    expect(normalizeIp('::ffff:8.8.8.8')).toBe('8.8.8.8');
+    expect(normalizeIp('::FFFF:0808:0808')).toBe('8.8.8.8');
+    expect(normalizeIp('::1.2.3.4')).toBe('1.2.3.4');
+    expect(normalizeIp('::102:304')).toBe('1.2.3.4');
+  });
+
+  it('keys other mixed-notation addresses, `::` and `::1` on their /64', () => {
+    expect(normalizeIp('2001:db8:1:2:3:4:1.2.3.4')).toBe('2001:db8:1:2::/64');
+    expect(normalizeIp('::')).toBe('0:0:0:0::/64');
+    expect(normalizeIp('::1')).toBe('0:0:0:0::/64');
+    expect(normalizeIp('::0.0.0.1')).toBe('0:0:0:0::/64');
+  });
 });
