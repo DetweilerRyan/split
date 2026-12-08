@@ -107,8 +107,8 @@ describe('complexity', () => {
     expect(complexityOf('function f(a, b, c) { return (a && b) || c; }', sequence)).toBe(3);
   });
 
-  it('adds nothing for an assignment that isn’t logical, though default values count', () => {
-    expect(complexityOf('function f(a) { a = 1; a += 2; return a; }')).toBe(1);
+  it('adds nothing for an assignment that isn’t logical, even with defaultValues counted', () => {
+    expect(complexityOf('function f(a) { a = 1; a += 2; return a; }', COUNT_ALL)).toBe(1);
   });
 
   it('counts nothing for a switch with only default:, even with switchCases "once"', () => {
