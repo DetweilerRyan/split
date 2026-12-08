@@ -54,8 +54,10 @@ export type ReceiptMath = {
 
 /**
  * Splits `total` (integer minor units) across `weights` proportionally using the
- * largest-remainder method. Ties go to the lowest index, so the result is deterministic
- * and always sums to exactly `total`.
+ * largest-remainder method. It always sums to exactly `total`, and is deterministic: of parts
+ * whose computed remainders are equal, the lowest index gets a leftover unit first. Remainders
+ * equal only in exact arithmetic, such as those of 8⁄6 and 2⁄6, can compute unequal and go either
+ * way (https://github.com/DetweilerRyan/split/issues/282).
  */
 export function allocateMinor(total: number, weights: readonly number[]): readonly number[] {
   return allocate(total, weights, (weight) => weight).map(({ share }) => share);
@@ -75,8 +77,8 @@ function allocate<T>(
   });
   const remainder = total - exact.reduce((sum, { share }) => sum + share, 0);
   // The `remainder` parts with the largest fractions get one more unit each, then go back in order.
-  // Ties keep index order with no tie-break: `exact` is in index order, and since ES2019 `sort` is
-  // stable (https://tc39.es/ecma262/#sec-sortindexedproperties).
+  // Parts with equal computed fractions keep index order with no tie-break: `exact` is in index
+  // order, and since ES2019 `sort` is stable (https://tc39.es/ecma262/#sec-sortindexedproperties).
   return exact
     .sort((a, b) => b.fraction - a.fraction)
     .map(({ part, index, share }, rank) => ({
