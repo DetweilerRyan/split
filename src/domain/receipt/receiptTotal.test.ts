@@ -34,9 +34,9 @@ describe('totalMismatch', () => {
   });
 
   it.each([
-    ['EUR', EUR, 10.02, 10, { itemsSum: 10, total: 10.02, difference: 0.02 }],
-    ['JPY', JPY, 998, 1000, { itemsSum: 1000, total: 998, difference: -2 }],
-    ['KWD', KWD, 10.002, 10, { itemsSum: 10, total: 10.002, difference: 0.002 }],
+    ['EUR', EUR, 10.02, 10, { itemsSum: 10, total: 10.02, difference: 0.02, short: true }],
+    ['JPY', JPY, 998, 1000, { itemsSum: 1000, total: 998, difference: -2, short: false }],
+    ['KWD', KWD, 10.002, 10, { itemsSum: 10, total: 10.002, difference: 0.002, short: true }],
   ])(
     'gives the sum, the total and the difference when a %s total is two minor units off',
     (_, currency, total, item, mismatch) => {
@@ -50,6 +50,7 @@ describe('totalMismatch', () => {
       itemsSum: 15,
       total: 20,
       difference: 5,
+      short: true,
     });
   });
 
@@ -60,6 +61,7 @@ describe('totalMismatch', () => {
       itemsSum: 0,
       total: 0.02,
       difference: 0.02,
+      short: true,
     });
   });
 
@@ -69,6 +71,7 @@ describe('totalMismatch', () => {
       itemsSum: 0.18,
       total: 0,
       difference: -0.18,
+      short: false,
     });
   });
 
@@ -78,6 +81,7 @@ describe('totalMismatch', () => {
       itemsSum: 10,
       total: 10.02,
       difference: 0.02,
+      short: true,
     });
   });
 
@@ -87,6 +91,7 @@ describe('totalMismatch', () => {
       itemsSum: 0,
       total: 0.02,
       difference: 0.02,
+      short: true,
     });
   });
 
@@ -96,6 +101,7 @@ describe('totalMismatch', () => {
       itemsSum: Infinity,
       total: Infinity,
       difference: Number.NaN,
+      short: false,
     });
   });
 });

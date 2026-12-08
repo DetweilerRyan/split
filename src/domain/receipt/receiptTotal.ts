@@ -11,6 +11,8 @@ export type TotalMismatch = {
   readonly total: number;
   /** The total less the items' sum: above 0 when the items add up to less. */
   readonly difference: number;
+  /** Whether the items add up to less than the total, so a line is missing, not extra. */
+  readonly short: boolean;
 };
 
 /**
@@ -27,11 +29,13 @@ export function totalMismatch(
   // Adding 0 makes minus zero, which a tiny negative total rounds to, 0, so none shows as "-0.00".
   const totalMinor = toMinor(total, currency) + 0;
   const differenceMinor = totalMinor - itemsMinor;
+  const short = differenceMinor > 1;
   // Written so a NaN difference, from two sums too large to be finite, is a mismatch.
-  if (Math.abs(differenceMinor) <= 1) return null;
+  if (!short && differenceMinor >= -1) return null;
   return {
     itemsSum: fromMinor(itemsMinor, currency),
     total: fromMinor(totalMinor, currency),
     difference: fromMinor(differenceMinor, currency),
+    short,
   };
 }

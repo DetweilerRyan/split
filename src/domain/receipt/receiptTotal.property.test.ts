@@ -73,6 +73,7 @@ describe('totalMismatch', () => {
           itemsSum: itemsMinor / unit,
           total: withoutMinusZero((itemsMinor + off) / unit),
           difference: off / unit,
+          short: off > 0,
         });
       }),
       {
