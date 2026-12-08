@@ -52,7 +52,7 @@ describe('normalizeIp', () => {
     expect(normalizeIp('1:2:3:4:5:6:7:8:9')).toBe('1:2:3:4:5:6:7:8:9');
   });
 
-  it('keys other mixed-notation addresses, `::` and `::1` on their /64', () => {
+  it('keys other mixed-notation addresses, and `::` and `::1`, on their /64', () => {
     expect(normalizeIp('2001:db8:1:2:3:4:1.2.3.4')).toBe('2001:db8:1:2::/64');
     expect(normalizeIp('::')).toBe('0:0:0:0::/64');
     expect(normalizeIp('::1')).toBe('0:0:0:0::/64');
