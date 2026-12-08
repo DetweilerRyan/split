@@ -29,12 +29,13 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 
 ## The end-to-end setup's test
 
-- **`e2e/offline.spec.ts` is a tooling test,** of root tooling config: `playwright.config.ts`'s browser flags and the actors' network blocks. The owner chose it on #251 ([comment](https://github.com/DetweilerRyan/split/pull/251#issuecomment-7505612315)): "yes, document it as a tooling test".
+- **`e2e/offline.spec.ts` is a tooling test,** of the end-to-end tests' setup: `playwright.config.ts`'s browser flags and the actors' network blocks. On #251 the session asked: "Should #251's offline spec be documented as a tooling test that runs in the Playwright end-to-end project (recommended), rather than as a new kind of end-to-end file?" The owner answered "yes, document it as a tooling test" ([question](https://github.com/DetweilerRyan/split/pull/251#issuecomment-7506538852), [answer](https://github.com/DetweilerRyan/split/pull/251#issuecomment-7505612315)).
+  - **Running it in `Definition of done`** is an exception to the owner's #203 rule that no tooling test runs there ([CI's sidecar](../ci.meta.md)). The question didn't name that rule; the owner has been told and can overrule it.
 - **Why not an end-to-end test:** it checks the harness, not a journey a person takes, so it doesn't fit end-to-end testing's definition. That definition stays as it is.
 - **Why it runs under `npm run test:e2e`, not Vitest:** it needs the real browser, the actors and the running app, which the end-to-end run already starts. That run happens on every pull request, while CI's `Tooling tests` job skips when no tooling path changed.
 - **Why `.spec.ts`, not `.test.ts`:** the app's `unit` project in `vitest.config.ts` includes every `**/*.test.ts` outside its ignored list. An `e2e/<name>.test.ts` not in that list would run in `npm test` too. A Playwright test there fails without Playwright's runner. `.spec.ts` keeps a browser test out with no list to keep. A browser-free `e2e/<module>.test.ts` is a Vitest test, so it's listed in `ignored` instead. The round 3 review of #251 asked for the naming to be written down.
 - **`e2e/thisMachine.test.ts` is a plain unit test,** of the module that builds the routes' hosts and Chromium's resolver rules. So it runs in `tooling-unit`, ignored by `vitest.config.ts`, and is in CI's tooling path filter and the stop hook's `TOOLING`.
-- **No new kind of test:** the owner's comment kept it under the existing root-config kind.
+- **No new kind of test:** the owner chose a tooling test over a new kind of end-to-end file. Classing it with root tooling config, and then naming the end-to-end setup as tooling's third scope, was the session's reading, not the owner's words.
 - **Its reasons and measurements** live with the blocks it checks, in [end-to-end testing's sidecar](end-to-end-testing.meta.md).
 
 ## Other kinds' documents

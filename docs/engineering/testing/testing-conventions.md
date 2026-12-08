@@ -44,7 +44,7 @@ The app's tests use [Vitest](https://vitest.dev/), with five [projects](https://
 Two kinds of test sit outside these projects:
 
 - a journey through the whole running app is an [end-to-end test](end-to-end-testing.md);
-- a test of the repository's own dev tools is a [tooling test](tooling-testing.md).
+- a test of the repository's own dev tools, or of the end-to-end tests' setup, is a [tooling test](tooling-testing.md).
 
 | Project    | File name                                                                               | Runs in                                   | Put here                                                                                                                                                                                                                                        |
 | :--------- | :-------------------------------------------------------------------------------------- | :---------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
