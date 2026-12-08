@@ -52,15 +52,8 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
 - **Show a new property can fail.** Break the code it checks, for example by removing a branch or changing a rule, and confirm the property fails. Then put the code back. A property that passes either way tests nothing.
   - **Mutation testing breaks most of the rules a generator varies for you,** where it runs, as [mutation testing practices](mutation-testing-practices.md) says. A mutant on such a rule that survives means no dimension reaches it. Break by hand only the rules no mutant can undo, such as a call wrapped around a value, which no mutator removes.
 - **When a property kills a mutant that none of its module's example tests kills, add one to them that kills it.** This holds for a mutant you made by hand and for one Stryker made.
-  - **To check a mutant you made by hand, run it against the example test files alone.** Name each one as a filter, so no property file runs:
-
-    ```bash
-    npx vitest run <folder>/<module>.test <folder>/<module>.browser.test <folder>/<module>.real.test --coverage.enabled=false --passWithNoTests
-    ```
-
-    A filter that matches no file does no harm. The mutant survives the example tests when each run exits 0 and no test fails. For a file under `scripts/`, add `-c vitest.tooling.config.ts`. Then run the same command with `-c vitest.tooling-real.config.ts`, which runs `<module>.real.test`. Don't use `--exclude` for this; it doesn't reach the projects in `vitest.config.ts`.
-
-  - **To check Stryker's mutants, compare a Stryker run without the property tests,** as [mutation testing practices](mutation-testing-practices.md#without-the-property-tests) says.
+  - **To check a mutant you made by hand, run the module's example tests alone** with `npm run test:examples -- <module path>`. The mutant survives them when it exits 0.
+  - **To find Stryker's mutants of this kind,** follow [Without the property tests](mutation-testing-practices.md#without-the-property-tests) in mutation testing practices.
 - **When a review or a mutation run finds a bug a property test missed,** add the dimension that would have caught it. Then confirm the property fails with the fix undone.
 - **Leave `numRuns` and `seed` out of a new property until it has been soaked.** A soak can't reach a property that sets its own.
 - **Keep it fast.** fast-check runs 100 inputs by default. After the soak, raise `numRuns` only for a check that's cheap to run. This is the count CI runs.

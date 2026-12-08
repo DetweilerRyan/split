@@ -19,6 +19,8 @@ test-results/
 # Mutation testing: Stryker's sandbox and its reports (docs/engineering/testing/mutation-testing-practices.md)
 .stryker-tmp/
 /reports/
+# scripts/property-only-mutants.ts's throwaway configs, while it runs
+/.property-only-mutants-*/
 # Local environment files, such as the .env.local `vercel env pull` writes. .env.development is
 # committed: it holds only the Liveblocks dev server's fixed keys.
 .env*.local
