@@ -125,6 +125,7 @@ The project's Claude Code Stop hook runs `npm run oxcrap:app` or `npm run oxcrap
         - **Depth comes from soaking.** A copy without `numRuns` passed a two-minute soak on 2026-12-08: 298,462 inputs for this property and 392,667 for the class property.
         - **The class property stays at 300.** It took 0.1 to 0.4 s with coverage in the measured runs.
         - **The owner chose 300** over removing `numRuns`, which would let a soak reach the property at fast-check's default of 100: "Keep 300" ([decision](https://github.com/DetweilerRyan/split/pull/256#issuecomment-7521694346)).
+          - **Why:** the first independent review's Stryker run on `recursion.ts` showed 300 lost nothing against 1,000. The property alone killed 221 mutants at either count, and 218 at 100, losing three ([the recommendation the owner answered](https://github.com/DetweilerRyan/split/pull/256#issuecomment-7522967133)).
     - **The first version matched calls by display name,** across scopes. An independent review found it counted a bare `m()` as calling a class method `m`, and a parameter named `f` as `f` calling itself. It was also slow when many functions shared a name. Resolving by scope, and one strongly-connected-components pass, fixed both.
   - **`switchCases`' `"once"` mode counts a `switch` only if it has a case beyond `default:`,** so it never adds a path `"each"` wouldn't. ESLint's `"modified"` variant counts every `switch`.
   - **`labelledJumps`:** Sonar counts a `break` or `continue` to a label. A plain `break` adds nothing, since the loop it leaves is already counted.
@@ -429,6 +430,7 @@ It checks that each function's complexity, which functions a `@crap-allow` match
   - **It runs 400 since [#253](https://github.com/DetweilerRyan/split/issues/253).** On that issue's slow CI run, 1,000 took 4.8 s, near Vitest's default 5 s. With coverage, alone, 1,000 took 0.55 to 0.58 s on 2026-12-08, and 400 take 0.22 to 0.25 s.
   - **The owner chose to lower it in #256,** with mutation testing showing nothing is lost ([decision](https://github.com/DetweilerRyan/split/pull/256#issuecomment-7522283444)). The [call-graph property's entry](#counting-everything-that-branches) gives the mutation runs, which covered this property's files too.
   - **Depth comes from soaking.** A copy without `numRuns`, outside the worktree, passed a two-minute soak on 2026-12-08 with 422,761 inputs.
+  - **A nested `function`, not an arrow, was checked only by this property,** found in the fifth review of #256. In `enters`, testing for an arrow in place of any function type passed every example test, since they nested only arrows. No Stryker mutator makes that change. The property failed on it, and so does an example test since: "leaves out the branches of a nested function declaration or expression when each is scored on its own".
 
 ### A finding is recorded only in its comment or a sidecar
 
