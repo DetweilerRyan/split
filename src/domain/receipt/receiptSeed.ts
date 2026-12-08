@@ -174,13 +174,13 @@ function convertsOrNone(seed: SeedCurrencies): boolean {
 }
 
 /**
- * `seed`, frozen, without its display currency when that's the receipt's own currency, which is USD
- * when the seed names none.
+ * `seed` without its display currency when that's the receipt's own currency, which is USD when the
+ * seed names none.
  */
 function withoutOwnDisplayCurrency<T extends SeedCurrencies>(seed: T): Omit<T, 'displayCurrency'> {
   if (convertsOrNone(seed)) return seed;
   const { displayCurrency: _own, ...rest } = seed;
-  return Object.freeze(rest);
+  return rest;
 }
 
 /** The seed's fields, each decoded through its codec, as an agent writes them. */
@@ -248,9 +248,14 @@ export const receiptSeedSchema = z.codec(
   writtenSeed,
   // Only `writtenSeed` makes the value decoding checks here, and encoding hands it on to
   // `writtenSeed`, which checks every field; so this checks only the rule between the currencies.
-  z
-    .custom<z.output<typeof writtenSeed>>()
-    .refine(convertsOrNone, { error: 'displayCurrency must differ from currency' }),
+  immutable(
+    z
+      .custom<z.output<typeof writtenSeed>>(
+        (value) => typeof value === 'object' && value !== null,
+        { error: 'must be an object' },
+      )
+      .refine(convertsOrNone, { error: 'displayCurrency must differ from currency' }),
+  ),
   { decode: withoutOwnDisplayCurrency, encode: (seed) => seed },
 );
 

@@ -149,6 +149,14 @@ describe('receiptSeedSchema', () => {
     ).toBe('USD');
   });
 
+  it('refuses to encode a value that is no seed, saying so', () => {
+    // @ts-expect-error A seed is an object, which encoding takes.
+    const encoded = receiptSeedSchema.safeEncode(null);
+    expect(encoded.error?.issues.map(({ message }) => message)).toStrictEqual([
+      'must be an object',
+    ]);
+  });
+
   it('refuses to encode a seed holding its own currency as display currency', () => {
     const decoded = receiptSeedSchema.parse({ ...seed, currency: 'JPY' });
     const encoded = receiptSeedSchema.safeEncode({ ...decoded, displayCurrency: decoded.currency });
@@ -228,6 +236,12 @@ describe('receiptSeedSchema', () => {
     expect(() => {
       // @ts-expect-error The seed's fields are readonly.
       parsed.title = 'x';
+    }).toThrow(TypeError);
+    // A seed whose display currency decodes as none is a new object, frozen too.
+    const own = receiptSeedSchema.parse({ ...seed, currency: 'EUR', displayCurrency: 'EUR' });
+    expect(() => {
+      // @ts-expect-error The seed's fields are readonly.
+      own.title = 'x';
     }).toThrow(TypeError);
     expect(() => {
       // @ts-expect-error Its roster is a readonly array.
