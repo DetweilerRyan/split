@@ -27,7 +27,8 @@ Keep the YAML to orchestration, and put logic in scripts.
 - **Pin each action to a full commit SHA,** with its release tag in a comment: `uses: actions/checkout@<sha> # v7.0.1`.
   - Choose a release published at least two weeks earlier, as [dependencies](dependencies.md#after-approval) says for packages.
   - Resolve the SHA with `gh api repos/<owner>/<action>/commits/<tag> -q .sha`.
-- **Pin each image by digest:** `ghcr.io/<owner>/<image>@sha256:<digest>`. The same two-week rule applies.
+- **Pin each image by digest:** `<registry>/<owner>/<image>:<version>@sha256:<digest>`. Docker pulls by the digest; the version tag only labels it. The same two-week rule applies.
+  - Get a release's digest by pulling its tag, which prints it: `docker pull <registry>/<owner>/<image>:<version>`.
   - The exception is CI's Playwright image, pinned by a tag that equals the npm version, as [CI](ci.md#updating-what-ci-runs) says.
 - **Set `persist-credentials: false` on every checkout.** zizmor fails a checkout that leaves its Git credential on the runner.
 - **Keep a secret in an environment that only `main` may deploy to,** never as a repository secret.
@@ -41,28 +42,22 @@ Keep the YAML to orchestration, and put logic in scripts.
 
 - **Use the standard `ubuntu-latest` runner,** never a larger runner. Larger runners are billed even on a public repository.
 - **A new action or image is a new dependency.** It needs the owner's approval, as [dependencies](dependencies.md) says.
-- **zizmor's and actionlint's images are pinned in `package.json`'s `lint:workflows:zizmor` and `lint:workflows:actionlint` scripts,** as `<image>:<version>@sha256:<digest>`. Docker runs the digest; the version tag is only a label. To update one:
-  1. Choose a release published at least two weeks earlier.
-  2. Pull its tag, which prints the digest to pin:
-
-     ```bash
-     docker pull <image>:<version>
-     ```
-
-  3. Put the version and the digest in the script, then run `npm run lint:workflows`.
+- **zizmor's and actionlint's images are pinned in `package.json`'s `lint:workflows:zizmor` and `lint:workflows:actionlint` scripts.** Update each as [Security](#security) says for an image, then run `npm run lint:workflows`.
 
 ## Checking a workflow
 
 - **Run `npm run lint:workflows` before pushing.** It's in the [definition of done](../../AGENTS.md#definition-of-done), and the `Workflow security` check runs it in CI.
 - **Suppress a shellcheck finding in a `run:` script only on a simple command.** Put `# shellcheck disable=SC<code>` on the line before it, with the reason after it.
   - A directive before `if`, `while`, `case` or a function covers the whole block. Move the command out of the block, or fix the finding.
-- **Fix SC2086 on a list of words with an array,** not a suppression:
+- **Fix SC2086 on a list of words with an array,** not a suppression. Read the whole value, since `read` without `-d ''` stops at the first line:
 
   ```yaml
   run: |
-    read -ra files <<< "$FILES"
+    read -r -d '' -a files <<< "$FILES" || true
     cat "${files[@]}"
   ```
+
+  - For one item per line, items that may hold spaces, use `mapfile -t files <<< "$FILES"` instead.
 
 - **Trial a workflow a pull request can't run** on a throwaway branch, such as one that runs only on `main`.
   - Push a copy, triggered on a push to that branch, with no secrets and no production calls.
