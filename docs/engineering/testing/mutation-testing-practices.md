@@ -2,7 +2,7 @@
 
 ## What mutation testing is
 
-Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for oxCrap (`scripts/oxcrap/`) only, apart from the throwaway runs in [Without the property tests](#without-the-property-tests). Stryker runs only locally: it's in neither CI nor the Stop hook.
+Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for oxCrap (`scripts/oxcrap/`) only, apart from `npm run test:mutation:property-only`, in [Without the property tests](#without-the-property-tests). Stryker runs only locally: it's in neither CI nor the Stop hook.
 
 ## What it runs
 
@@ -32,27 +32,18 @@ Mutation testing makes small changes to code, such as flipping `<` to `<=` or de
 
 ### Without the property tests
 
-To find the mutants [property testing's rule on property-only mutants](property-testing.md#writing-one) asks about, run Stryker twice on the module, with and without its property tests. Each run needs throwaway configs:
+To find the mutants [property testing's rule on property-only mutants](property-testing.md#writing-one) asks about:
 
-1. **Write a Vitest config for each run,** with no `projects`.
-   - **For the run with the property tests,** include the module's example and property tests.
-   - **For the run without them,** include only its example tests.
-   - **Leave out its `.real.test.ts` files from both.**
-2. **Take each config's alias, plugins and `setupFiles` from the config the module's tests run in:** `vitest.config.ts`'s `unit` project for the app, or `vitest.tooling.config.ts` for `scripts/`.
-3. **Copy `stryker.config.json` for each run.** Set its `mutate` to the module, and its `vitest.configFile` to that run's Vitest config.
-4. **Set `thresholds.break` to `null` in each copy.** Otherwise a run scoring below it exits 1, after its report.
-5. **Run each copy** with `npx stryker run <copy>`.
-6. **Compare the survived and no-coverage mutants each run prints.** Take each mutant that only the run without the property tests lists.
-7. **Check each of those mutants by hand before adding an example test:**
-   - **Make its change in the source by hand.**
-   - **Run the [hand-mutant command](property-testing.md#writing-one),** which also runs `.real.test.ts`.
+1. **Run `npm run test:mutation:property-only -- <module path>`.** It runs Stryker on the module with and without its property tests, and lists the mutants only the first run killed.
+2. **Check each listed mutant by hand,** since Stryker leaves out `.real.test.ts` files:
+   - **Make its change in the source.**
+   - **Run `npm run test:examples -- <module path>`.**
    - **Put the code back.**
-   - **If a test failed, add no example test for it.** Otherwise, apply [property testing's rule on property-only mutants](property-testing.md#writing-one).
-8. **Commit none of the configs.**
+3. **If that check exits 1, add no example test for the mutant.** Otherwise, apply [property testing's rule on property-only mutants](property-testing.md#writing-one).
 
 ## When oxCrap's code changes
 
-1. **Run it once, after the [definition of done](../../../AGENTS.md#definition-of-done) passes.** It's expensive. Don't run it in the middle of a change, or to probe. Step 4's two runs, with and without the property tests, are the one exception.
+1. **Run it once, after the [definition of done](../../../AGENTS.md#definition-of-done) passes.** It's expensive. Don't run it in the middle of a change, or to probe. The runs of `npm run test:mutation:property-only` that step 4 can call for are the one exception.
 2. **Take each survivor in turn:**
    - **Add a test with an assertion that fails on that mutant,** as [testing conventions](testing-conventions.md) and [tooling testing](tooling-testing.md) say. Make it a [property test](property-testing.md#when-to-write-one) where property testing says one is called for.
    - **If it's in a guard for a case that can't happen, delete the guard:** restructure so the type proves the value is there. Keep the guard only when a library's type forces it.

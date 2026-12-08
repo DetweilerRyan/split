@@ -12,6 +12,8 @@
     "test:tooling": "vitest run -c vitest.tooling.config.ts && vitest run -c vitest.tooling-real.config.ts && bddgen -c scripts/oxcrap/features/playwright.config.ts && playwright test -c scripts/oxcrap/features/playwright.config.ts",
     "test:mutation": "node scripts/mutation.ts",
     "test:mutation:changed": "node scripts/mutation.ts --changed",
+    "test:mutation:property-only": "node scripts/property-only-mutants.ts",
+    "test:examples": "node scripts/example-tests.ts",
     "test:e2e": "bddgen && playwright test",
     "test:service": "vitest run --project service --coverage.enabled=false",
     "typecheck": "tsc --noEmit",

@@ -1,0 +1,38 @@
+# property-only-mutants.ts: reasons and sources
+
+Why [`property-only-mutants.ts`](property-only-mutants.ts) works as it does. Read this only when changing or questioning the script. Running it needs nothing from this file; [mutation testing practices](../docs/engineering/testing/mutation-testing-practices.md#without-the-property-tests) says when to run it.
+
+## Why a script
+
+- **The owner asked for one** on [#261](https://github.com/DetweilerRyan/split/pull/261#discussion_r4844910305), on 2026-12-08: "this is a lot of steps, anyway to simply them? maybe add a new npm script or compose/decompose the existing npm scripts to make this easier". The steps it replaces had grown to eight in "Without the property tests", each found by an independent review of #261 to be needed.
+- **Beside `mutation.ts`, not a flag on it:** `mutation.ts` runs oxCrap's committed config with incremental results and a shared baseline. This runs any one module, with throwaway configs and no incremental file. The two share nothing but the Stryker binary.
+- **Its throwaway configs are a stopgap.** Stryker covers only oxCrap until [#85](https://github.com/DetweilerRyan/split/issues/85) extends it to the app. #85 is to give a committed way to run Stryker on the example tests alone, which would replace them.
+
+## The configs it writes
+
+- **Copied from `stryker.config.json`,** changing only `mutate`, the Vitest config, the reports and `thresholds.break`. The second independent review of #261 ran the manual steps as first written, on 2026-12-08:
+  - **A config of only `testRunner`, `mutate` and `vitest.configFile` crashed** with `ts.parseConfigFileTextToJson is not a function`. That's the tsconfig step that `tsconfigFile` skips, as [mutation testing practices' sidecar](../docs/engineering/testing/mutation-testing-practices.meta.md#decisions) says.
+  - **Without `ignorePatterns`,** Stryker copies `.claude/`, every worktree included, into its sandbox.
+  - **`thresholds.break` of 99 made a run exit 1** below it, after printing its report. The script sets it to `null`, since a low score is what it looks for.
+- **Each Vitest config imports the config the module's tests run in,** and takes its alias, plugins and setup files: the `unit` project's for the app, and `vitest.tooling.config.ts` for `scripts/`. A config written from scratch lacked the `@` alias most app modules import, the same review found. Importing keeps them from drifting.
+- **No `projects`:** Stryker's Vitest runner can't choose a project, as mutation testing practices' sidecar says.
+- **In a folder at the root, `.property-only-mutants-*`,** which `.gitignore` lists. Stryker runs Vitest in a copy of the repository, so the configs must be among the files it copies. It leaves out `/reports`, `.stryker-tmp` and `node_modules`, as `@stryker-mutator/core` 10.1.1's `ProjectReader` shows, so the configs can't go there. The script deletes the folder when it finishes, failed or not.
+
+## The tests each run includes
+
+- **The module's `<module>.test.ts(x)`, and its `<module>.property.test.ts` in the first run only.**
+- **No `.real.test.ts`:** a real test usually runs programs in processes of their own, where no mutant is active. Some import their module too, as `scripts/oxcrap/functions.real.test.ts` imports `parse`. The third independent review of #261 ran Stryker on `scripts/lint/functional` with `functional.real.test.ts`, which spawns oxlint; its JSON report listed none of that file's tests. So the script leaves every real test to `npm run test:examples`, which runs them against a mutant applied by hand.
+- **No `.browser.test.ts`:** whether Stryker's Vitest runner can drive Vitest's browser mode is open on #85.
+- **Only the module's own tests,** as the owner chose for the rule ([recorded](https://github.com/DetweilerRyan/split/pull/261#issuecomment-7524524793)).
+
+## Comparing the runs
+
+- **It compares the two JSON reports,** each written to its own file under `reports/mutation/property-only/`. A mutant is listed when the first run killed it, or timed it out, and the second didn't.
+  - **The manual steps compared what each run printed instead.** Stryker's clear-text reporter, in 10.1.1, prints only survived and no-coverage mutants, and both runs wrote the same report file. The third review found this. A script can read both reports, so it does.
+  - **A mutant is matched across the runs by file, line, column, mutator and replacement.** Both runs instrument the same source, so these agree.
+- **Exit status 0 whatever it finds.** It's a report for the next step, not a check, and nothing in CI runs it. 1 means Stryker failed, and 2 a module it can't check.
+
+## What would reopen this
+
+- **#85 landing,** which gives the app a committed Stryker config that can leave the property tests out.
+- **Stryker's Vitest runner driving browser mode,** which would let browser tests count.
