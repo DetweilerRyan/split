@@ -62,7 +62,10 @@ function chooseCurrency(value: string, choose: (code: CurrencyCode) => void) {
  * The currencies a select offers, with the one the room holds first when it isn't among them, such
  * as a historic code a seed named, so the select shows what the room holds.
  */
-function withChosen(currencies: readonly string[], chosen: CurrencyCode | null): readonly string[] {
+function withChosen(
+  currencies: readonly CurrencyCode[],
+  chosen: CurrencyCode | null,
+): readonly CurrencyCode[] {
   return chosen === null || currencies.includes(chosen) ? currencies : [chosen, ...currencies];
 }
 

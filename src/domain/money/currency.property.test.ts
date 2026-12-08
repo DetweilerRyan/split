@@ -8,7 +8,7 @@ import {
   fromMinor,
   formatMoney,
 } from './currency';
-import { KNOWN_CURRENCIES } from './iso4217';
+import iso4217 from './iso4217.json' with { type: 'json' };
 
 /** A string written in any mix of cases. */
 function anyCase(text: string) {
@@ -36,10 +36,10 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 /** Every three upper-case ASCII letters that are no ISO 4217 code, current or historic, such as `XYZ`. */
 const UNKNOWN = LETTERS.flatMap((a) =>
   LETTERS.flatMap((b) => LETTERS.map((c) => a + b + c)),
-).filter((code) => !KNOWN_CURRENCIES.includes(code));
+).filter((code) => !iso4217.known.includes(code));
 
 /** A current or historic ISO 4217 code, such as `EUR` or `DEM`, in any case, such as `eUr`. */
-const knownCode = fc.constantFrom(...KNOWN_CURRENCIES).chain(anyCase);
+const knownCode = fc.constantFrom(...iso4217.known).chain(anyCase);
 
 /** Three ASCII letters that are no ISO 4217 code, in any case: well formed, but unknown. */
 const unknownCode = fc.constantFrom(...UNKNOWN).chain(anyCase);
@@ -60,7 +60,7 @@ const UPPER_TO_ASCII = Array.from({ length: 0x110000 - 0x80 }, (_, i) => i + 0x8
  * take for the code.
  */
 const lookAlike = fc.constantFrom(
-  ...KNOWN_CURRENCIES.flatMap((code) =>
+  ...iso4217.known.flatMap((code) =>
     UPPER_TO_ASCII.filter(({ upper }) => code.includes(upper)).map(({ char, upper }) =>
       code.replace(upper, char),
     ),

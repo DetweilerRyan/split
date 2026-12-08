@@ -9,7 +9,7 @@ import {
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from './roomSnapshot';
-import { KNOWN_CURRENCIES } from '../money/iso4217';
+import iso4217 from '../money/iso4217.json' with { type: 'json' };
 
 /**
  * How one character of a word is written: as it is, upper-cased, with its accent as a separate
@@ -303,7 +303,7 @@ describe("a participant's colour", () => {
 });
 
 /** Every current and historic ISO 4217 code, which the room reads, in every runtime. */
-const KNOWN = new Set(KNOWN_CURRENCIES);
+const KNOWN = new Set(iso4217.known);
 
 /**
  * Three ASCII letters as a peer might store them for a currency: a known code in upper or lower
@@ -311,7 +311,7 @@ const KNOWN = new Set(KNOWN_CURRENCIES);
  */
 const storedCode = fc.oneof(
   fc
-    .tuple(fc.constantFrom(...KNOWN_CURRENCIES), fc.boolean())
+    .tuple(fc.constantFrom(...iso4217.known), fc.boolean())
     .map(([code, lower]) => (lower ? code.toLowerCase() : code)),
   fc.string({
     unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'),

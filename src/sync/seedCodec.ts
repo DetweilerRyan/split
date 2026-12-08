@@ -1,7 +1,7 @@
 import LZString from 'lz-string';
 import * as Y from 'yjs';
 import type { z } from 'zod';
-import { DEFAULT_CURRENCY } from '../domain/money/currency';
+import { defaultCurrencyCode } from '../domain/money/currency';
 import {
   type ReceiptSeed,
   formatSeedIssues,
@@ -207,7 +207,7 @@ function addDetails(meta: Y.Map<unknown>, seed: StoredSeed): void {
     cardTipEur: seed.cardTipEur,
     cashTipEur: seed.cashTipEur,
     bankUsd: seed.bankUsd,
-    currency: seed.currency ?? DEFAULT_CURRENCY,
+    currency: seed.currency ?? defaultCurrencyCode,
     ...(seed.displayCurrency !== undefined
       ? {
           displayCurrency: seed.displayCurrency,

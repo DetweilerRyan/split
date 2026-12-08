@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 const script = fileURLToPath(new URL('./iso4217.ts', import.meta.url));
-const MODULE = 'src/domain/money/iso4217.ts';
+const FILE = 'src/domain/money/iso4217.json';
 
 /** List One holding `codes`, each with two minor units. */
 function listOne(codes: readonly string[]): string {
@@ -48,30 +48,30 @@ function run(
 }
 
 describe('iso4217', () => {
-  it('writes the module from the two lists, and says which codes it added', () => {
+  it('writes the file from the two lists, and says which codes it added', () => {
     const cwd = project(listOne(['EUR', 'JPY']), listThree(['DEM']));
     expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
       status: 0,
-      stdout: `Wrote ${MODULE}.\nAdded: DEM EUR JPY.\nKept, though neither list holds them: none.\n`,
+      stdout: `Wrote ${FILE}.\nAdded: DEM EUR JPY.\nKept, though neither list holds them: none.\n`,
       stderr: '',
     });
-    expect(readFileSync(join(cwd, MODULE), 'utf8')).toContain(
-      "export const KNOWN_CURRENCIES: readonly string[] = [\n  'DEM',\n  'EUR',\n  'JPY',\n];\n",
+    expect(readFileSync(join(cwd, FILE), 'utf8')).toContain(
+      '"known": [\n    "DEM",\n    "EUR",\n    "JPY"\n  ]\n}\n',
     );
   });
 
-  it('keeps a code the module knew after SIX drops it from both lists', () => {
+  it('keeps a code the file knew after SIX drops it from both lists', () => {
     const cwd = project(listOne(['EUR', 'JPY']), listThree(['DEM']));
     run(cwd, ['one.xml', 'three.xml']);
     writeFileSync(join(cwd, 'three.xml'), listThree(['FRF']));
     expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
       status: 0,
-      stdout: `Wrote ${MODULE}.\nAdded: FRF.\nKept, though neither list holds them: DEM.\n`,
+      stdout: `Wrote ${FILE}.\nAdded: FRF.\nKept, though neither list holds them: DEM.\n`,
       stderr: '',
     });
   });
 
-  it('refuses one path, without writing the module', () => {
+  it('refuses one path, without writing the file', () => {
     const cwd = project(listOne(['EUR']), listThree(['DEM']));
     expect(run(cwd, ['one.xml'])).toStrictEqual({
       status: 1,
@@ -80,7 +80,7 @@ describe('iso4217', () => {
     });
   });
 
-  it('refuses three paths, without writing the module', () => {
+  it('refuses three paths, without writing the file', () => {
     const cwd = project(listOne(['EUR']), listThree(['DEM']));
     expect(run(cwd, ['one.xml', 'three.xml', 'one.xml'])).toStrictEqual({
       status: 1,
@@ -89,7 +89,7 @@ describe('iso4217', () => {
     });
   });
 
-  it('refuses a file that is no list, without writing the module', () => {
+  it('refuses a file that is no list, without writing the file', () => {
     const cwd = project('<html>Not found</html>', listThree(['DEM']));
     expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
       status: 1,

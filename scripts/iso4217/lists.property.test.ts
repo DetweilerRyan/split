@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { generate, knownIn, readListOne, readListThree } from './lists.ts';
 
 /**
@@ -78,10 +79,9 @@ const lists: fc.Arbitrary<Lists> = fc.record({
   previous: fc.array(code, { maxLength: 20 }),
 });
 
-/** The codes the generated module offers. */
+/** The codes the generated file offers. */
 function offeredIn(text: string): readonly string[] {
-  const array = /OFFERED_CURRENCIES[^=]*=\s*\[([^\]]*)\]/.exec(text)?.[1] ?? '';
-  return [...array.matchAll(/'([A-Z]{3})'/g)].map((match) => match[1] ?? '');
+  return z.object({ offered: z.array(z.string()) }).parse(JSON.parse(text)).offered;
 }
 
 function generated({ one, three, previous }: Lists) {
