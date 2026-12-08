@@ -94,6 +94,15 @@ The owner had the survivors split into three batches, each worked by a subagent 
 - **A full run starts from no results.** Measuring this showed `oxcrap.ts` still reported as mutated after it left `mutate`. Stryker keeps a file from old incremental results, and the baseline every new worktree is seeded from still held it. A full run reuses nothing anyway, so it now deletes the worktree's file first.
 - **A guard for a case that can't happen is proved away, not marked** (#127). The owner chose "Prove it in the type, else disable" on [#127](https://github.com/DetweilerRyan/split/pull/127), extending "Delete dead code first". The case was `noUncheckedIndexedAccess`: guards for a nested function's outer function and a JSX expression's attribute left equivalent mutants. So `NestedFn` types `parents` as non-empty, and the walk carries a node's parent and grandparent as a pair below the top level, which deletes both guards and their disable comments.
 
+## Marking `allow.ts`'s survivor (#269)
+
+[#272](https://github.com/DetweilerRyan/split/pull/272) marked the survivor #79 left, `fn.offset.start >= statement.start` → `>` in `functionsAt`, with a disable comment. [#269](https://github.com/DetweilerRyan/split/issues/269) found it again on 2026-12-08. The comment also hides the `>=` → `<` mutant on the same bound, which tests kill.
+
+- **The owner's #79 rule allows that:** "Use a disable comment only where the code can't be simplified, and list in the PR any killed mutants a comment hides" ([comment](https://github.com/DetweilerRyan/split/issues/79#issuecomment-7122471072), 2026-11-24). #272 lists it.
+- **No restructure removes the equivalent.** Once no function starts on the line, none can start at the statement's start, so any lower bound leaves one: `>`, a line comparison, or a bound on the function's end.
+- **The start bound's `ConditionalExpression` mutants stay on and are killed,** so a test still fails if the bound goes missing.
+- **Stryker's disable syntax targets mutators, not replacements** ([disabling mutants](https://stryker-mutator.io/docs/stryker-js/disable-mutants/)), so no comment can hide `>` and keep `<`. The start bound has a line of its own, so the comment leaves the end bound's mutants on.
+
 ## Where it lives
 
 - **In `docs/engineering/testing/`, moved from `docs/engineering/` on [#154](https://github.com/DetweilerRyan/split/pull/154).** The session advised that `crap.md` stay in engineering, since a CRAP finding is a check on the code that is often fixed by refactoring or a `@crap-allow`, and that mutation testing was the stronger candidate, since it checks how strong the tests are and [property testing](property-testing.md) relies on it to show a property can fail. The owner said: "move mutation testing in this pr" ([recorded](https://github.com/DetweilerRyan/split/pull/154#issuecomment-7175415375)). `crap.md` later moved here too, as `crap-testing-practices.md`, which [testing conventions' sidecar](testing-conventions.meta.md#split-into-documents) records.
