@@ -58,6 +58,14 @@ function chooseCurrency(value: string, choose: (code: CurrencyCode) => void) {
   if (code.success) choose(code.data);
 }
 
+/**
+ * The currencies a select offers, with the one the room holds first when it isn't among them, such
+ * as a historic code a seed named, so the select shows what the room holds.
+ */
+function withChosen(currencies: readonly string[], chosen: CurrencyCode | null): readonly string[] {
+  return chosen === null || currencies.includes(chosen) ? currencies : [chosen, ...currencies];
+}
+
 /** Calls `choose` with no currency for the select's "None", or the currency its value names. */
 function chooseDisplayCurrency(value: string, choose: (code: CurrencyCode | null) => void) {
   if (value === '') choose(null);
@@ -332,7 +340,7 @@ export function EditReceiptDrawer({
             value={snapshot.currency}
             onChange={(event) => chooseCurrency(event.target.value, onCurrency)}
           >
-            {currencies.map((code) => (
+            {withChosen(currencies, snapshot.currency).map((code) => (
               <option key={code} value={code}>
                 {currencyLabel(code)}
               </option>
@@ -347,7 +355,7 @@ export function EditReceiptDrawer({
             onChange={(event) => chooseDisplayCurrency(event.target.value, onDisplayCurrency)}
           >
             <option value="">None</option>
-            {currencies
+            {withChosen(currencies, snapshot.displayCurrency)
               .filter((code) => code !== snapshot.currency)
               .map((code) => (
                 <option key={code} value={code}>

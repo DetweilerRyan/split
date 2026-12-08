@@ -31,6 +31,8 @@ capabilities:
           - registry-1.docker.io:443
           - auth.docker.io:443
           - production.cloudfront.docker.com:443
+          # SIX's ISO 4217 lists, which scripts/iso4217/iso4217.ts downloads when run by hand.
+          - www.six-group.com:443
           # VS Code Marketplace, for the extensions in .devcontainer/devcontainer.json: the gallery
           # API on marketplace.visualstudio.com, and each extension's files from its publisher's
           # subdomain, such as oxc.gallery.vsassets.io and oxc.gallerycdn.vsassets.io.

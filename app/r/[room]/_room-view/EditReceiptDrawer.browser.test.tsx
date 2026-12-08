@@ -73,7 +73,21 @@ describe('EditReceiptDrawer: the receipt', () => {
     expect(onCurrency).toHaveBeenCalledExactlyOnceWith('JPY');
   });
 
-  it('shows a stored receipt currency the browser does not list as USD, and offers no XYZ', async () => {
+  it('keeps a historic receipt currency the list does not offer, as its first choice', async () => {
+    const { screen } = await renderDrawer({ currency: 'DEM' });
+    const currency = screen.getByRole('combobox', { name: 'Receipt currency' });
+    await expect.element(currency).toHaveValue('DEM');
+    await expect.element(currency.getByRole('option').first()).toHaveTextContent('DEM');
+  });
+
+  it('keeps a historic display currency the list does not offer, after "None"', async () => {
+    const { screen } = await renderDrawer({ displayCurrency: 'DEM' });
+    const display = screen.getByRole('combobox', { name: 'Convert shares to (optional)' });
+    await expect.element(display).toHaveValue('DEM');
+    await expect.element(display.getByRole('option').nth(1)).toHaveTextContent('DEM');
+  });
+
+  it('shows a stored receipt currency that is no ISO 4217 code as USD, and offers no XYZ', async () => {
     const { screen } = await renderDrawer({ currency: 'XYZ' });
     const currency = screen.getByRole('combobox', { name: 'Receipt currency' });
     await expect.element(currency).toHaveValue('USD');

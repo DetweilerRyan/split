@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// Generates src/domain/money/iso4217.ts, the currency codes the app decodes and offers, from SIX's
+// ISO 4217 List One (current codes) and List Three (historic codes). It keeps every code the
+// module already lists, so a code never stops decoding. Run it from the repository root by hand,
+// when SIX publishes a change; nothing runs it automatically. README.md beside it says more.
+//
+// Usage: node scripts/iso4217/iso4217.ts [<list-one.xml> <list-three.xml>]
+// With no arguments it downloads both lists from six-group.com. With two, it reads those files.
+// Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
+// namespaces or parameter properties.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { generate, knownIn, readListOne, readListThree } from './lists.ts';
+
+/** Where SIX publishes the lists. */
+const SIX =
+  'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists';
+
+/** The module this writes, from the repository root. */
+const MODULE = 'src/domain/money/iso4217.ts';
+
+async function download(name: string): Promise<string> {
+  const response = await fetch(`${SIX}/${name}`);
+  if (!response.ok) {
+    throw new Error(
+      `${SIX}/${name} answered ${response.status}. Download it in a browser, then pass both files as arguments.`,
+    );
+  }
+  return response.text();
+}
+
+async function lists(args: readonly string[]): Promise<readonly [string, string]> {
+  if (args.length === 0) return [await download('list-one.xml'), await download('list-three.xml')];
+  const [one, three] = args;
+  if (args.length !== 2 || one === undefined || three === undefined) {
+    throw new Error('Pass no arguments, or the paths of List One and List Three, in that order.');
+  }
+  return [readFileSync(one, 'utf8'), readFileSync(three, 'utf8')];
+}
+
+async function main(args: readonly string[]): Promise<void> {
+  const [one, three] = await lists(args);
+  const previous = knownIn(existsSync(MODULE) ? readFileSync(MODULE, 'utf8') : undefined);
+  const { text, kept, added } = generate(readListOne(one), readListThree(three), previous);
+  writeFileSync(MODULE, text);
+  console.log(`Wrote ${MODULE}.`);
+  console.log(`Added: ${added.length === 0 ? 'none' : added.join(' ')}.`);
+  console.log(
+    `Kept, though neither list holds them: ${kept.length === 0 ? 'none' : kept.join(' ')}.`,
+  );
+}
+
+try {
+  await main(process.argv.slice(2));
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+}

@@ -54,6 +54,7 @@ The kit requests runtime access to these hosts:
 - `cdn.playwright.dev`, `playwright.download.prss.microsoft.com` and `playwright.azureedge.net`, for the browser download.
 - `ghcr.io` and `pkg-containers.githubusercontent.com`, for the Liveblocks dev server image.
 - `registry-1.docker.io`, `auth.docker.io` and `production.cloudfront.docker.com`, for Docker Hub: actionlint's image and the dev container's Node.js image.
+- `www.six-group.com`, for SIX's ISO 4217 lists, which [the ISO 4217 generator](../../scripts/iso4217/README.md) downloads.
 - `marketplace.visualstudio.com`, with the `*.gallery.vsassets.io` and `*.gallerycdn.vsassets.io` publisher subdomains, for the dev container's VS Code extensions.
 
 Chromium's system libraries come from the image's own apt sources. Agent kits and host policies may add or restrict access. Check redirect destinations and request narrowly scoped host approvals when needed; do not broaden the policy just to suppress an error. Application features may require additional network access, for example the optional exchange-rate service.
