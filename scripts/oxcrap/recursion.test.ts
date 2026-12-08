@@ -477,14 +477,15 @@ describe('recursion', () => {
     });
   });
 
-  it('finds cycles in a large file quickly', () => {
+  // The cycle check searches from each function, so 2,000 functions in one cycle take about 1 s in
+  // CI. A busy runner slowed it to 5.8 s, past Vitest's default 5 s (#253). 15 s leaves room for
+  // that. oxcrap.meta.md says what a 15 s limit no longer catches, and the options not taken.
+  it('finds cycles in a large file quickly', { timeout: 15_000 }, () => {
     const code = Array.from(
       { length: 2000 },
       (_, i) => `function f${i}() { return f${(i + 1) % 2000}(); }`,
     ).join('\n');
-    const started = performance.now();
-    const scored = complexities(code);
-    expect(Object.values(scored).every((c) => c === 2)).toBe(true);
-    expect(performance.now() - started).toBeLessThan(5000);
+    const names = Array.from({ length: 2000 }, (_, i) => `f${i}`);
+    expect(complexities(code)).toEqual(Object.fromEntries(names.map((name) => [name, 2])));
   });
 });
