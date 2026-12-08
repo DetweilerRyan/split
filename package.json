@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "liveblocks": "docker run --rm --init -p 1153:1153 ghcr.io/liveblocks/dev-server@sha256:6195ea758462aeb9abc53e310179cdad59502ee267c00db3a3cff3a4b103eabc",
+    "liveblocks": "docker run --rm --init -p 1153:1153 ghcr.io/liveblocks/dev-server:1.4.0@sha256:6195ea758462aeb9abc53e310179cdad59502ee267c00db3a3cff3a4b103eabc",
     "build": "next build",
     "start": "next start",
     "test": "vitest run --project unit --project browser && vitest run --project real --project polyfill --coverage.enabled=false --passWithNoTests",

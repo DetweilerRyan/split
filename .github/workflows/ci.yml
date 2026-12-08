@@ -33,7 +33,7 @@ jobs:
       # Liveblocks' dev server, which the end-to-end and service tests use. Must be the image
       # e2e/liveblocksDevServer.ts and package.json's `liveblocks` script name; update all three.
       liveblocks:
-        image: ghcr.io/liveblocks/dev-server@sha256:6195ea758462aeb9abc53e310179cdad59502ee267c00db3a3cff3a4b103eabc
+        image: ghcr.io/liveblocks/dev-server:1.4.0@sha256:6195ea758462aeb9abc53e310179cdad59502ee267c00db3a3cff3a4b103eabc
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:

@@ -7,7 +7,7 @@
  * `liveblocks` script in package.json must name the same image; update all three together.
  */
 export const LIVEBLOCKS_DEV_SERVER_IMAGE =
-  'ghcr.io/liveblocks/dev-server@sha256:6195ea758462aeb9abc53e310179cdad59502ee267c00db3a3cff3a4b103eabc';
+  'ghcr.io/liveblocks/dev-server:1.4.0@sha256:6195ea758462aeb9abc53e310179cdad59502ee267c00db3a3cff3a4b103eabc';
 
 /** The port the image listens on. */
 export const LIVEBLOCKS_DEV_SERVER_PORT = 1153;
