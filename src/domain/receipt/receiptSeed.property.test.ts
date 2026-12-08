@@ -799,9 +799,13 @@ describe('receiptSeedSchema', () => {
         seedWith({ minLength: 0, maxLength: MAX_ITEMS, off }),
         ({ written, code, exponent, itemsMinor, totalMinor }) => {
           const difference = totalMinor - itemsMinor;
-          const gap = `${moneyText(Math.abs(difference), exponent, code)} ${difference > 0 ? 'less' : 'more'}`;
+          const short = difference > 0;
+          const gap = `${moneyText(Math.abs(difference), exponent, code)} ${short ? 'less' : 'more'}`;
+          const advice = short
+            ? 'find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item'
+            : 'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed discount';
           expect(problems(written)).toStrictEqual([
-            `total is ${moneyText(totalMinor, exponent, code)}, but the items add up to ${moneyText(itemsMinor, exponent, code)}, ${gap}; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total`,
+            `total is ${moneyText(totalMinor, exponent, code)}, but the items add up to ${moneyText(itemsMinor, exponent, code)}, ${gap}; ${advice}`,
           ]);
         },
       ),

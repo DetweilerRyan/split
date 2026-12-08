@@ -191,19 +191,19 @@ describe('receiptSeedSchema', () => {
       'EUR',
       10.02,
       10,
-      'total is 10.02 EUR, but the items add up to 10.00 EUR, 0.02 EUR less; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total',
+      'total is 10.02 EUR, but the items add up to 10.00 EUR, 0.02 EUR less; find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item',
     ],
     [
       'JPY',
       998,
       1000,
-      'total is 998 JPY, but the items add up to 1000 JPY, 2 JPY more; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total',
+      'total is 998 JPY, but the items add up to 1000 JPY, 2 JPY more; remove a subtotal, VAT already in the prices or a line counted twice, or add a missed discount',
     ],
     [
       'KWD',
       10.002,
       10,
-      'total is 10.002 KWD, but the items add up to 10.000 KWD, 0.002 KWD less; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total',
+      'total is 10.002 KWD, but the items add up to 10.000 KWD, 0.002 KWD less; find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item',
     ],
   ])(
     'refuses a %s total of %s for items of %s, giving the sum, the total and the difference',
@@ -213,9 +213,27 @@ describe('receiptSeedSchema', () => {
     },
   );
 
+  it('says to remove an extra line when the items add up to more than the total', () => {
+    // VAT already in the price, entered as an item too.
+    const items = [
+      { id: 'item-0', name: 'Pizza', en: 'Pizza', eur: 19 },
+      { id: 'item-1', name: 'PDV 25%', en: 'VAT 25%', eur: 3.8 },
+    ];
+    expect(problems({ ...seed, currency: 'EUR', total: 19, items })).toEqual([
+      'total is 19.00 EUR, but the items add up to 22.80 EUR, 3.80 EUR more; remove a subtotal, VAT already in the prices or a line counted twice, or add a missed discount',
+    ]);
+  });
+
+  it('says to find the missed line when the items add up to less than the total', () => {
+    const items = [{ id: 'item-0', name: 'Pizza', en: 'Pizza', eur: 19 }];
+    expect(problems({ ...seed, currency: 'EUR', total: 22.8, items })).toEqual([
+      'total is 22.80 EUR, but the items add up to 19.00 EUR, 3.80 EUR less; find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item',
+    ]);
+  });
+
   it('compares a seed that names no currency in USD', () => {
     expect(problems({ ...seed, total: 5.02 })).toEqual([
-      'total is 5.02 USD, but the items add up to 5.00 USD, 0.02 USD less; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total',
+      'total is 5.02 USD, but the items add up to 5.00 USD, 0.02 USD less; find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item',
     ]);
   });
 
@@ -232,7 +250,7 @@ describe('receiptSeedSchema', () => {
       { code: 'custom', path: ['total'] },
     ]);
     expect(formatSeedIssues(encoded.error?.issues ?? [])).toStrictEqual([
-      'total is 6.00 USD, but the items add up to 5.00 USD, 1.00 USD less; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total',
+      'total is 6.00 USD, but the items add up to 5.00 USD, 1.00 USD less; find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item',
     ]);
   });
 
@@ -375,7 +393,7 @@ describe('receiptSeedSchema', () => {
             "type": "string",
           },
           "items": {
-            "description": "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. Enter each tax, service charge and discount the receipt adds or takes off as an item, a discount with a negative eur. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur must equal total.",
+            "description": "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. When the unit price doesn't divide the line's printed amount evenly, put the leftover on its last entry, so each line's entries add up to its printed amount. Enter each tax, service charge, discount, deposit and cash-rounding line as an item, with a negative eur for one that takes money off. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur must equal total.",
             "items": {
               "properties": {
                 "en": {
@@ -449,7 +467,7 @@ describe('receiptSeedSchema', () => {
             "type": "string",
           },
           "total": {
-            "description": "The grand total printed on the receipt, before any tip, in the receipt currency. Enter tax, service charges and discounts as items, so the items add up to it.",
+            "description": "The grand total printed on the receipt, before any tip, in the receipt currency: the amount the receipt's own lines add up to, any cash rounding included. Enter tax, service charges, discounts, deposits and rounding lines as items, so the items add up to it.",
             "type": "number",
           },
           "website": {

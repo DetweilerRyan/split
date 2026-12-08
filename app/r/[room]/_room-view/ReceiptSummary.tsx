@@ -13,18 +13,39 @@ type ReceiptSummaryProps = {
   readonly onCopySummary: () => void;
 };
 
-type TotalRowProps = {
+/**
+ * The printed total, when the room has one. A room made before rooms stored a total has none, so
+ * it shows nothing.
+ */
+function TotalRow({
+  total,
+  currency,
+}: {
+  readonly total: RoomSnapshot['total'];
+  readonly currency: CurrencyCode;
+}) {
+  if (total.kind === 'empty') return null;
+  return (
+    <div className="flex justify-between">
+      <dt>Receipt total</dt>
+      <dd className="font-mono">
+        <AmountText amount={total} format={(amount) => formatMoney(amount, currency)} />
+      </dd>
+    </div>
+  );
+}
+
+type TotalNoticeProps = {
   readonly total: RoomSnapshot['total'];
   readonly items: RoomSnapshot['items'];
   readonly currency: CurrencyCode;
 };
 
 /**
- * The printed total, when the room has one, with a notice when the items no longer add up to it.
- * A room made before rooms stored a total has none, so it shows nothing.
+ * A live region, always there, so a screen reader announces the notice when an edit makes the
+ * items stop adding up to the printed total. It's empty while they add up, or there's no total.
  */
-function TotalRow({ total, items, currency }: TotalRowProps) {
-  if (total.kind === 'empty') return null;
+function TotalNotice({ total, items, currency }: TotalNoticeProps) {
   const mismatch =
     total.kind === 'valid'
       ? totalMismatch(
@@ -34,18 +55,20 @@ function TotalRow({ total, items, currency }: TotalRowProps) {
         )
       : null;
   return (
-    <div className="flex flex-wrap justify-between gap-x-2">
-      <dt>Receipt total</dt>
-      <dd className="font-mono">
-        <AmountText amount={total} format={(amount) => formatMoney(amount, currency)} />
-      </dd>
+    <p
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is a notice.
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      className="flex items-start gap-1 text-xs text-amber-800"
+    >
       {mismatch !== null && (
-        <dd className="flex basis-full items-start gap-1 text-xs text-amber-800">
+        <>
           <Info size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
           {`Items add up to ${formatMoney(mismatch.itemsSum, currency)}; receipt total is ${formatMoney(mismatch.total, currency)}.`}
-        </dd>
+        </>
       )}
-    </div>
+    </p>
   );
 }
 
@@ -65,50 +88,55 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
           Copy summary
         </button>
       </div>
-      <dl className="space-y-1 border-t border-slate-100 pt-3 text-sm">
-        <div className="flex justify-between">
-          <dt>Currency</dt>
-          <dd className="font-mono">{math.currency}</dd>
-        </div>
-        <div className="flex justify-between">
-          <dt>Items subtotal</dt>
-          <dd className="font-mono font-bold">{formatMoney(math.itemsSubtotal, math.currency)}</dd>
-        </div>
-        <TotalRow total={snapshot.total} items={snapshot.items} currency={math.currency} />
-        <div className="flex justify-between">
-          <dt>Card total</dt>
-          <dd className="font-mono">{formatMoney(math.cardTotal, math.currency)}</dd>
-        </div>
-        {displayCurrency !== null && math.effectiveRate !== null && (
-          <>
-            {(snapshot.bankUsd.kind === 'invalid' || amountOrZero(snapshot.bankUsd) > 0) && (
-              <div className="flex justify-between">
-                <dt>Bank charge</dt>
+      <div className="space-y-1 border-t border-slate-100 pt-3 text-sm">
+        <dl className="space-y-1">
+          <div className="flex justify-between">
+            <dt>Currency</dt>
+            <dd className="font-mono">{math.currency}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>Items subtotal</dt>
+            <dd className="font-mono font-bold">
+              {formatMoney(math.itemsSubtotal, math.currency)}
+            </dd>
+          </div>
+          <TotalRow total={snapshot.total} currency={math.currency} />
+          <div className="flex justify-between">
+            <dt>Card total</dt>
+            <dd className="font-mono">{formatMoney(math.cardTotal, math.currency)}</dd>
+          </div>
+          {displayCurrency !== null && math.effectiveRate !== null && (
+            <>
+              {(snapshot.bankUsd.kind === 'invalid' || amountOrZero(snapshot.bankUsd) > 0) && (
+                <div className="flex justify-between">
+                  <dt>Bank charge</dt>
+                  <dd className="font-mono">
+                    <AmountText
+                      amount={snapshot.bankUsd}
+                      format={(amount) => formatMoney(amount, displayCurrency)}
+                    />
+                  </dd>
+                </div>
+              )}
+              <div className="flex justify-between border-t border-slate-100 pt-1 font-bold">
+                <dt>
+                  Exchange rate
+                  {math.isEstimatedRate && rateDate !== null && (
+                    <>
+                      {` (${rateDate})`}
+                      {snapshot.rateDate.kind === 'invalid' && <UnreadableNote what="date" />}
+                    </>
+                  )}
+                </dt>
                 <dd className="font-mono">
-                  <AmountText
-                    amount={snapshot.bankUsd}
-                    format={(amount) => formatMoney(amount, displayCurrency)}
-                  />
+                  {formatRate(math.effectiveRate)} {math.displayCurrency} / {math.currency}
                 </dd>
               </div>
-            )}
-            <div className="flex justify-between border-t border-slate-100 pt-1 font-bold">
-              <dt>
-                Exchange rate
-                {math.isEstimatedRate && rateDate !== null && (
-                  <>
-                    {` (${rateDate})`}
-                    {snapshot.rateDate.kind === 'invalid' && <UnreadableNote what="date" />}
-                  </>
-                )}
-              </dt>
-              <dd className="font-mono">
-                {formatRate(math.effectiveRate)} {math.displayCurrency} / {math.currency}
-              </dd>
-            </div>
-          </>
-        )}
-      </dl>
+            </>
+          )}
+        </dl>
+        <TotalNotice total={snapshot.total} items={snapshot.items} currency={math.currency} />
+      </div>
     </section>
   );
 }
