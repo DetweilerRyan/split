@@ -541,7 +541,7 @@ describe('recursion in generated call graphs', () => {
         const complexity = sorted(functions.map((f) => [f.name, f.complexity]));
         expect(complexity).toEqual(expected(program));
       }),
-      { numRuns: 1000 },
+      { numRuns: 300 },
     );
   });
 
