@@ -167,10 +167,39 @@ function writtenWithLow(
       how.compress,
     );
   }
+  return writtenWithTail(high, how, bytes.join('.'));
+}
+
+/** Six high-order groups `high`, written as `how` says, then `tail` in place of the low 32 bits. */
+function writtenWithTail(
+  high: readonly number[],
+  how: {
+    readonly forms: readonly { readonly upper: boolean; readonly digits: number }[];
+    readonly pick: number;
+    readonly compress: boolean;
+  },
+  tail: string,
+) {
   const head = writtenAnyWay(high, how.forms, how.pick, how.compress);
   // Groups that end in `::` already end in a separator.
-  return `${head}${head.endsWith('::') ? '' : ':'}${bytes.join('.')}`;
+  return `${head}${head.endsWith('::') ? '' : ':'}${tail}`;
 }
+
+/** The text of an IPv4 address with one of its bytes picked by `position` written as `byte`. */
+function dottedWith(bytes: readonly number[], position: number, byte: string) {
+  return bytes.map((each, i) => (i === position ? byte : String(each))).join('.');
+}
+
+/** Dotted text that isn't an IPv4 address: a byte with a leading zero, one over 255, or three bytes. */
+const brokenIpv4 = fc.oneof(
+  fc
+    .tuple(ipv4Bytes, fc.integer({ min: 0, max: 3 }))
+    .map(([bytes, position]) => dottedWith(bytes, position, `0${bytes[position] ?? 0}`)),
+  fc
+    .tuple(ipv4Bytes, fc.integer({ min: 0, max: 3 }), fc.integer({ min: 256, max: 999 }))
+    .map(([bytes, position, over]) => dottedWith(bytes, position, String(over))),
+  ipv4Bytes.map((bytes) => bytes.slice(0, 3).join('.')),
+);
 
 /** Any address, outside both prefixes or inside one, as its six high-order groups and low bytes. */
 const addressParts: fc.Arbitrary<readonly [readonly number[], readonly number[]]> = fc.oneof(
@@ -184,8 +213,8 @@ const anyAddress = fc
   .map(([[high, bytes], how]) => writtenWithLow(high, bytes, how));
 
 /**
- * Text of only hex digits, `.` and `:` that RFC 4291 §2.2 forbids: an address with one of its
- * rules broken.
+ * Text of only hex digits, `.` and `:` that RFC 4291 §2.2, or the URL standard's IPv6 parser,
+ * forbids: an address with one of its rules broken.
  */
 const malformedAddress = fc.oneof(
   // More than eight groups.
@@ -205,6 +234,16 @@ const malformedAddress = fc.oneof(
         forms: how.forms.map((form, i) => (i === position ? { ...form, digits: 5 } : form)),
       }),
     ),
+  // Fewer than eight groups, with no `::` to stand for the rest: one to five high-order groups gone.
+  fc
+    .tuple(addressParts, writing, fc.integer({ min: 1, max: 5 }))
+    .map(([[high, bytes], how, drop]) =>
+      writtenWithLow(high.slice(drop), bytes, { ...how, compress: false }),
+    ),
+  // Low 32 bits in dotted form that aren't an IPv4 address.
+  fc
+    .tuple(addressParts, writing, brokenIpv4)
+    .map(([[high], how, tail]) => writtenWithTail(high, how, tail)),
 );
 
 /**
