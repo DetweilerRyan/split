@@ -21,20 +21,50 @@ export function OpenRoomLinkFrom(assistant: Actor): Task {
   };
 }
 
-/** Opens the app's home page, with no link, and waits for it to open a new room. */
+/** Opens the app's home page, with no link. */
 export async function OpenTheAppWithoutALink(actor: Actor): Promise<void> {
   const page = await actor.browseTheWeb();
   await page.goto('/');
-  await page.waitForURL(/\/r\/[^/]+$/);
 }
 
-/** Opens a room link whose id isn't a room's, and waits to be sent to a new room instead. */
+/** Opens a room link whose id isn't a room's, and waits to be sent to the home page instead. */
 export async function OpenARoomLinkThatNamesNoRoom(actor: Actor): Promise<void> {
   const page = await actor.browseTheWeb();
   await page.goto('/r/not-a-room');
-  await page.waitForURL(
-    (url) => /^\/r\/[^/]+$/.test(url.pathname) && url.pathname !== '/r/not-a-room',
-  );
+  await page.waitForURL((url) => url.pathname === '/');
+}
+
+/** A link that carried the receipt itself, from before the app's server made rooms. */
+export type OldLink = 'receipt link' | 'room link carrying its receipt';
+
+export function isOldLink(name: string): name is OldLink {
+  return name === 'receipt link' || name === 'room link carrying its receipt';
+}
+
+/** A receipt as an old link carried it, in its hash. */
+const oldReceipt = encodeURIComponent(
+  JSON.stringify({
+    title: "Luigi's",
+    cardTipEur: 0,
+    cashTipEur: 0,
+    bankUsd: 0,
+    roster: [],
+    items: [{ id: 'item-0', name: 'Burger', en: 'Burger', eur: 12 }],
+  }),
+);
+
+/** Where each old link pointed. */
+const oldLinks = {
+  'receipt link': `/ingest#ingest=${oldReceipt}`,
+  'room link carrying its receipt': `/#room=split-k3x9&seed=${oldReceipt}`,
+} as const satisfies Readonly<Record<OldLink, string>>;
+
+/** Opens an old link, which the app no longer opens a room from. */
+export function OpenOldLink(link: OldLink): Task {
+  return async (actor) => {
+    const page = await actor.browseTheWeb();
+    await page.goto(oldLinks[link]);
+  };
 }
 
 /** Opens the room another actor is in, as if they had shared its link, and waits to connect. */
@@ -48,15 +78,10 @@ export function JoinRoomOf(host: Actor): Task {
 }
 
 /** A window the room opens over itself, in the words of the people at the table. */
-export type RoomWindow = 'share' | 'restaurant details' | "who's at the table" | 'receipt presets';
+export type RoomWindow = 'share' | 'restaurant details' | "who's at the table";
 
 export function isRoomWindow(name: string): name is RoomWindow {
-  return (
-    name === 'share' ||
-    name === 'restaurant details' ||
-    name === "who's at the table" ||
-    name === 'receipt presets'
-  );
+  return name === 'share' || name === 'restaurant details' || name === "who's at the table";
 }
 
 /** The control that opens a window for `actor`, and the window's name once it's open. */
@@ -83,11 +108,6 @@ function controls(
           name: new RegExp(`^(${actor.name}|Who are you\\?)$`),
         }),
         title: /^Who are you on this bill\?$/,
-      };
-    case 'receipt presets':
-      return {
-        opener: actor.page.getByRole('button', { name: 'Seed / presets', exact: true }),
-        title: /^Seed and receipt presets$/,
       };
     default: {
       const unhandled: never = window;

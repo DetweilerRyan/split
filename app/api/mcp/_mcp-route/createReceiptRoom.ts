@@ -17,22 +17,14 @@ const TRY_AGAIN =
 /**
  * Creates a Liveblocks room holding `seed`, and the tool's answer: the room's link, under
  * `origin`, as text and as `structuredContent`. The answer is a tool error with no link when the
- * receipt has no items, when the server isn't set up to reach Liveblocks, or
- * when Liveblocks can't be reached or refuses a call. A room that was created is deleted first, so nothing
- * half-made stays behind.
+ * server isn't set up to reach Liveblocks, or when Liveblocks can't be reached or refuses a call. A
+ * room that was created is deleted first, so nothing half-made stays behind.
  */
 export async function createReceiptRoom(
   provisioner: RoomProvisioner,
   origin: string,
   seed: ReceiptSeed,
 ): Promise<CallToolResult> {
-  // The seed schema allows no items, for the app's blank rooms, until #235's last pull request
-  // removes them. A room made from a receipt needs one.
-  if (seed.items.length === 0) {
-    return toolError(
-      "Invalid receipt: items: must have at least one entry, since a room needs an item to split. No link was made. Add the receipt's items and call the tool again.",
-    );
-  }
   const roomId = createRoomId();
   try {
     await provisioner.create(roomId);

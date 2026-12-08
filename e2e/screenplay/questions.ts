@@ -66,9 +66,19 @@ export function ReceiptTitle(title: string): Question<Locator> {
   return ({ page }) => page.getByRole('heading', { name: title, exact: true });
 }
 
-/** How many people and items the receipt has, as the room counts them: "2 people · 3 items". */
-export function ReceiptCounts({ page }: Actor): Locator {
-  return page.getByText(/^\d+ people · \d+ items$/);
+/** The home page's steps for starting a room, one item each. */
+export function StepsToStartARoom({ page }: Actor): Locator {
+  return page
+    .getByRole('main')
+    .filter({ has: page.getByRole('heading', { name: 'Start a room', exact: true }) })
+    .getByRole('listitem');
+}
+
+/** The page an old link opens, by its heading. */
+export function OldLinkNotice({ page }: Actor): Locator {
+  return page
+    .getByRole('main')
+    .filter({ has: page.getByRole('heading', { name: 'This link no longer works', exact: true }) });
 }
 
 /** When the receipt was paid, as the room's bar shows it under the receipt's title. */
@@ -81,10 +91,7 @@ export function ReceiptDetails(title: string): Question<Locator> {
   return ({ page }) => page.getByRole('dialog', { name: title, exact: true });
 }
 
-/**
- * The id of the room the actor has open, read from the page's address as the app reads it. The
- * link an assistant is given holds only the receipt: the app makes the room when the link opens.
- */
+/** The id of the room the actor has open, read from the page's address as the app reads it. */
 export function OpenRoomId({ page }: Actor): string {
   const id = parseRoomPath(new URL(page.url()).pathname);
   if (id === null) throw new Error(`No room is open at ${page.url()}.`);

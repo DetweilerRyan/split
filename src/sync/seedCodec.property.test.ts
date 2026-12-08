@@ -2,8 +2,9 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { currencyCodeSchema, fromMinor, toMinor } from '../domain/money/currency';
-import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
-import { hydrateFromSeed, seedUpdate } from './seedCodec';
+import { type ReceiptSeed, receiptSeedSchema } from '../domain/receipt/receiptSeed';
+import { participantId } from '../domain/receipt/roomSnapshot';
+import { seedUpdate } from './seedCodec';
 
 // Ids that never start `item-`, the form an empty id is stored as, so every id stays distinct.
 const itemId = fc.oneof(fc.constant(''), fc.stringMatching(/^[a-z0-9]{1,12}$/));
@@ -33,13 +34,13 @@ const detail = fc.option(fc.constantFrom('', '  ', 'Via Roma 1', '  +39 06 1234 
   nil: undefined,
 });
 
-// Every part hydration writes: items with and without ids, a roster with blank, repeated and
-// look-alike names, each optional detail set, blank or left out, and the currencies with and
+// Every part the room is written from: items with and without ids, a roster with blank, repeated
+// and look-alike names, each optional detail set, blank or left out, and the currencies with and
 // without a display currency.
 const seed = fc
   .record({
     title: fc.string({ minLength: 1, maxLength: 30 }),
-    items: fc.uniqueArray(item, { selector: (i) => i.id, maxLength: 12 }),
+    items: fc.uniqueArray(item, { selector: (i) => i.id, minLength: 1, maxLength: 12 }),
     roster: fc.array(fc.constantFrom('Ana', 'ana', ' Ana ', 'Bo', '', '!!', 'Cy'), {
       maxLength: 6,
     }),
@@ -66,20 +67,40 @@ const constructorItem = receiptSeedSchema.parse({
   items: [{ id: 'constructor', name: '', en: '', eur: 0 }],
 });
 
+/** The room the server writes for `receipt`, as a browser that joins it reads it. */
+function roomFrom(receipt: ReceiptSeed): Y.Doc {
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, seedUpdate(receipt));
+  return doc;
+}
+
+/** A map stored in the room's `map`, as JSON, `undefined` when it holds none under `key`. */
+function storedJson(doc: Y.Doc, map: string, key: string): unknown {
+  const stored = doc.getMap<unknown>(map).get(key);
+  return stored instanceof Y.Map ? stored.toJSON() : undefined;
+}
+
 describe("a new room's document as one update", () => {
-  it('holds what hydrating an empty room writes, for any seed', () => {
+  it("holds each of the seed's items under its id, in the seed's order, and nothing else", () => {
     fc.assert(
       fc.property(seed, (receipt) => {
-        const hydrated = new Y.Doc();
-        hydrateFromSeed(hydrated, receipt);
-        const fromUpdate = new Y.Doc();
+        const doc = roomFrom(receipt);
 
-        Y.applyUpdate(fromUpdate, seedUpdate(receipt));
-        // toEqual, not toStrictEqual: an item id such as "constructor" is an own key of the map's
-        // JSON, which toStrictEqual compares as the object's type.
-        for (const map of ['meta', 'participants', 'items', 'claims']) {
-          expect(fromUpdate.getMap(map).toJSON()).toEqual(hydrated.getMap(map).toJSON());
-        }
+        const { items } = receiptSeedSchema.encode(receipt);
+        expect(doc.getMap('items').size).toBe(items.length);
+        items.forEach(({ id, name, en, eur }, order) => {
+          // toEqual, not toStrictEqual: an item id such as "constructor" is an own key of the
+          // map's JSON, which toStrictEqual compares as the object's type.
+          expect(storedJson(doc, 'items', id)).toEqual({
+            id,
+            order,
+            // A receipt may print no name: the item is then stored as "Receipt Item".
+            name: name !== '' ? name : 'Receipt Item',
+            en,
+            eur,
+          });
+        });
+        expect(doc.getMap('claims').size).toBe(0);
       }),
       {
         examples: [
@@ -87,6 +108,44 @@ describe("a new room's document as one update", () => {
           [constructorItem],
         ],
       },
+    );
+  });
+
+  it('holds one participant for each person the roster names, however often it names them', () => {
+    fc.assert(
+      fc.property(seed, (receipt) => {
+        const doc = roomFrom(receipt);
+
+        const ids = receipt.roster.flatMap((name) => participantId(name) ?? []);
+        expect([...doc.getMap('participants').keys()].toSorted()).toStrictEqual(
+          [...new Set(ids)].toSorted(),
+        );
+      }),
+    );
+  });
+
+  it("holds the seed's title, total, tips and currency, USD when it names none", () => {
+    fc.assert(
+      fc.property(seed, (receipt) => {
+        const meta = roomFrom(receipt).getMap('meta');
+
+        const stored = receiptSeedSchema.encode(receipt);
+        expect({
+          title: meta.get('title'),
+          total: meta.get('total'),
+          cardTipEur: meta.get('cardTipEur'),
+          cashTipEur: meta.get('cashTipEur'),
+          bankUsd: meta.get('bankUsd'),
+          currency: meta.get('currency'),
+        }).toStrictEqual({
+          title: stored.title,
+          total: stored.total,
+          cardTipEur: stored.cardTipEur,
+          cashTipEur: stored.cashTipEur,
+          bankUsd: stored.bankUsd,
+          currency: stored.currency ?? 'USD',
+        });
+      }),
     );
   });
 });

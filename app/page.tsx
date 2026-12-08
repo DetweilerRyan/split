@@ -1,5 +1,5 @@
-import { RoomEntry } from './RoomApp';
+import { HomeEntry } from './RoomApp';
 
 export default function Page() {
-  return <RoomEntry />;
+  return <HomeEntry />;
 }

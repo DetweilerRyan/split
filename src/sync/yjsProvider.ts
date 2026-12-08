@@ -5,8 +5,6 @@ import { getYjsProviderForRoom } from '@liveblocks/yjs';
 import { z } from 'zod';
 import { publicEnv } from '../env';
 import { liveblocksAuthEndpoint } from './liveblocksAuth';
-import { hydrateFromSeed } from './seedCodec';
-import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
 import type { RoomId } from '../domain/room/roomId';
 import { storedTextSchema } from '@/utils/schemas/storedText';
 import { ReceiptStore } from './receiptStore';
@@ -140,16 +138,11 @@ function showPeers(awareness: PeerAwareness, store: Pick<ReceiptStore, 'setPeers
   updatePeers();
 }
 
-async function createProvider(roomId: RoomId, seed: ReceiptSeed | null): Promise<RoomProvider> {
+async function createProvider(roomId: RoomId): Promise<RoomProvider> {
   const liveblocks = enterLiveblocksRoom(roomId);
   const doc = liveblocks.yjs.getYDoc();
   const persistence = new IndexeddbPersistence(indexedDbName(roomId), doc);
   await persistence.whenSynced;
-
-  const items = doc.getMap<unknown>('items');
-  if (seed !== null && items.size === 0) {
-    hydrateFromSeed(doc, seed);
-  }
 
   const store = new ReceiptStore(doc);
   const awareness = followLiveblocks(liveblocks, store);
@@ -173,13 +166,10 @@ async function createProvider(roomId: RoomId, seed: ReceiptSeed | null): Promise
   };
 }
 
-export function getRoomProvider(
-  roomId: RoomId,
-  seed: ReceiptSeed | null = null,
-): Promise<RoomProvider> {
+export function getRoomProvider(roomId: RoomId): Promise<RoomProvider> {
   let provider = providers.get(roomId);
   if (provider === undefined) {
-    provider = createProvider(roomId, seed).catch((error: unknown) => {
+    provider = createProvider(roomId).catch((error: unknown) => {
       providers.delete(roomId);
       throw error;
     });

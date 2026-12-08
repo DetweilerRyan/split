@@ -4,6 +4,7 @@ import * as Y from 'yjs';
 import { currencyCodeSchema, fromMinor, toMinor } from '../domain/money/currency';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { ReceiptStore } from './receiptStore';
+import { seedUpdate } from './seedCodec';
 
 // Ids that never start `item-`, the form an empty id is stored as, so every id stays distinct.
 const itemId = fc.oneof(fc.constant(''), fc.stringMatching(/^[a-z0-9]{1,12}$/));
@@ -30,7 +31,7 @@ function totalOf(items: readonly { readonly eur: number }[], currency: string | 
 
 const seed = fc
   .record({
-    items: fc.uniqueArray(item, { selector: (i) => i.id, maxLength: 20 }),
+    items: fc.uniqueArray(item, { selector: (i) => i.id, minLength: 1, maxLength: 20 }),
     currency: fc.option(fc.constantFrom('EUR', 'JPY', 'KWD'), { nil: undefined }),
   })
   .map(({ items, currency }) =>
@@ -46,12 +47,13 @@ const seed = fc
     }),
   );
 
-describe('reading a hydrated seed back', () => {
+describe('reading back a room the server wrote from a seed', () => {
   it("lists one item per seed item, in the seed's order, with its id and name", () => {
     fc.assert(
       fc.property(seed, (receiptSeed) => {
-        const store = new ReceiptStore(new Y.Doc());
-        store.hydrateSeed(receiptSeed);
+        const doc = new Y.Doc();
+        Y.applyUpdate(doc, seedUpdate(receiptSeed));
+        const store = new ReceiptStore(doc);
 
         expect(store.getSnapshot().items.map(({ id, name }) => ({ id, name }))).toStrictEqual(
           receiptSeed.items.map((seedItem, index) => ({

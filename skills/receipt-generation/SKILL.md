@@ -51,7 +51,7 @@ The example's `address`, `phone`, `website`, `purchasedAt` and `mealType` are op
 - **Order and IDs:** Keep the receipt's printed item order. Assign sequential IDs (`item-0`, `item-1`, and so on).
 - **Unroll multi-quantity items:** If a printed line has a quantity greater than 1 (for example, `2.00 x 6.00 = 12.00`), unroll it into `N` separate `1x` entries named `"ITEM NAME (1/2)"`, `"ITEM NAME (2/2)"`, each with the single-unit price (`6.0`), so participants can claim individual units. When the unit price doesn't divide the line's amount evenly, put the leftover on the last entry, so each printed line's entries add up to its printed amount: `3 x … 10.00` becomes `3.33`, `3.33` and `3.34`.
 - **Bilingual text:** Preserve the printed item name in `name`. Put an English translation or concise explanation in `en`; for an English receipt, repeat the item name.
-- **Currency:** Set `currency` to the ISO 4217 code printed on the receipt (`EUR`, `JPY`, `KWD`, ...). Omitting it means `USD`, which keeps old links working. The `eur` and `*TipEur` field names are historical: they hold amounts in the receipt `currency`. Use the currency's own precision (`JPY` 0 decimals, `USD`/`EUR` 2, `KWD` 3).
+- **Currency:** Set `currency` to the ISO 4217 code printed on the receipt (`EUR`, `JPY`, `KWD`, ...). Omitting it means `USD`. The `eur` and `*TipEur` field names are historical: they hold amounts in the receipt `currency`. Use the currency's own precision (`JPY` 0 decimals, `USD`/`EUR` 2, `KWD` 3).
 - **Optional conversion:** `displayCurrency` (ISO 4217), `rate` (1 receipt-currency unit in display currency) and `rateDate` (`YYYY-MM-DD`) make every participant see the same converted shares. `bankUsd` is the bank/card charge in the display currency (USD when `displayCurrency` is omitted or equals `currency`); when set it overrides `rate`. A `displayCurrency` equal to `currency` is read as omitted. Do not invent a rate: leave these out unless the user supplies one.
 - **Numeric amounts:** Use numeric amounts, not formatted strings. Record item prices, `total` and both tip amounts in the receipt currency.
 - **Total:** Set `total` to the grand total printed on the receipt (`UKUPNO` / `TOTAL`), before any tip. It's the amount the receipt's own lines add up to, any cash rounding included.
@@ -64,25 +64,13 @@ The example's `address`, `phone`, `website`, `purchasedAt` and `mealType` are op
 
 ## 2. Create the room
 
-If the SplitSmart MCP server (`https://split.detweiler.me/api/mcp`) is connected, call its `create_receipt_room` tool with the seed object; skip the manual steps below. The tool creates the room on the server, holding the receipt, and returns its `/r/` link, also as `structuredContent.roomUrl`. Share that link.
+Create the room with the SplitSmart MCP server's `create_receipt_room` tool. It's the only way to make a room: SplitSmart opens no link you build yourself.
 
+- **Call the tool with the seed object.** It creates the room on the server, holding the receipt, and returns its `/r/` link, also as `structuredContent.roomUrl`. Share that link.
 - **If the tool says the receipt is invalid,** fix what it names and call it again. The tool refuses a receipt with no items.
-- **If it returns any other error,** it made no room and no link. Follow what the error says; don't build an ingest link in its place.
-
-If the MCP server isn't connected, use the Vercel app URL `https://split.detweiler.me/`. Do not direct the user to a manual JSON import workflow.
-
-Serialize the seed object as minified JSON (`JSON.stringify(seed)`) and percent-encode it with `encodeURIComponent` inside the `#ingest=` hash parameter:
-
-```text
-https://split.detweiler.me/ingest#ingest=<percent-encoded JSON>
-```
-
-Equivalent JavaScript:
-
-```js
-const link = `https://split.detweiler.me/ingest#ingest=${encodeURIComponent(JSON.stringify(seed))}`;
-```
-
-The app validates the seed, creates a fresh room, saves it, and replaces the ingest URL with the clean room link. Do not generate a room ID, compress the seed, or use an external script.
+- **If it returns any other error,** it made no room and no link. Follow what the error says.
+- **If the tool isn't available,** don't make a link. Tell the user to connect the SplitSmart MCP server, `https://split.detweiler.me/api/mcp`, to their assistant. Then they can ask again.
+  - **Say where to add it:** a custom connector or a remote MCP server, in their assistant's settings.
+  - **Keep the receipt you extracted,** so the user doesn't have to send it again.
 
 Tell the user the link can be opened by anyone who has it; it is not private or encrypted. Share the link, a concise summary of the extracted receipt, and any default values applied.

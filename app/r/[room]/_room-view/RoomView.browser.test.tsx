@@ -4,10 +4,8 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { ToastContext } from './Toast';
-import { PRESETS } from '@/data/presets';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
-import { parseRoomPath } from '@/domain/room/roomPath';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { amountSchema } from '@/domain/money/amount';
 import { ReceiptStore } from '@/sync/receiptStore';
@@ -17,14 +15,13 @@ import { TOAST_MS } from './useToast';
 // Each fake shows what RoomView gives it, and offers a button for each callback it's handed, so
 // these tests check only how RoomView wires its slots and hooks together. Each slot's component
 // and each hook has tests of its own, so what a hook does with a call is checked here only far
-// enough to tell which handler the call reached. The identity and seed fakes keep a field's text
-// as their state, as the real dialogs do, so a test can see whether it survives closing.
+// enough to tell which handler the call reached. The identity fake keeps a field's text as its
+// state, as the real dialog does, so a test can see whether it survives closing.
 type PropsOf<Slot extends keyof RoomSlots> = RoomSlots[Slot] extends (props: infer Props) => unknown
   ? Readonly<Props>
   : never;
 
 const roomId = roomIdSchema.parse('split-r1');
-const plitvice = PRESETS.plitvice;
 
 function FakeAppBar(props: PropsOf<'appBar'>) {
   return (
@@ -73,17 +70,6 @@ function FakePeople(props: PropsOf<'people'>) {
   return <p>Cards for {props.snapshot.participants.length} people</p>;
 }
 
-function FakeSeedCard(props: PropsOf<'seedCard'>) {
-  return (
-    <section aria-label="Seed card">
-      <p>
-        Seed for {props.participantCount} people, {props.itemCount} items
-      </p>
-      <button onClick={props.onOpen}>Seed / presets</button>
-    </section>
-  );
-}
-
 function FakeIdentityModal(props: PropsOf<'identityModal'>) {
   return (
     <dialog open aria-label="Identity">
@@ -119,19 +105,6 @@ function FakeShareModal(props: PropsOf<'shareModal'>) {
   );
 }
 
-function FakeSeedModal(props: PropsOf<'seedModal'>) {
-  return (
-    <dialog open aria-label="Seed">
-      <FakeToast />
-      <textarea aria-label="Seed text" />
-      <button onClick={() => props.onImport(plitvice, true)}>Import Plitvice</button>
-      <button onClick={() => props.onPreset(plitvice)}>Load Plitvice</button>
-      <button onClick={props.onBlankRoom}>Blank room</button>
-      <button onClick={props.onClose}>Close seed</button>
-    </dialog>
-  );
-}
-
 function FakeToast() {
   const { message, pause, resume } = use(ToastContext);
   return (
@@ -149,11 +122,9 @@ const fakeSlots: RoomSlots = {
   editor: (props) => <FakeEditor {...props} />,
   summary: (props) => <FakeSummary {...props} />,
   people: (props) => <FakePeople {...props} />,
-  seedCard: (props) => <FakeSeedCard {...props} />,
   identityModal: (props) => <FakeIdentityModal {...props} />,
   restaurantModal: (props) => <FakeRestaurantModal {...props} />,
   shareModal: (props) => <FakeShareModal {...props} />,
-  seedModal: (props) => <FakeSeedModal {...props} />,
   toast: <FakeToast />,
 };
 
@@ -164,9 +135,8 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
   store.addItem('Pizza', '', amountSchema.decode(10));
   names.forEach((name) => store.addParticipant(name));
   const provider = { store, setIdentity: vi.fn() };
-  const navigate = vi.fn<(path: string) => void>();
   const clipboard = { writeText: vi.fn<(text: string) => Promise<void>>(() => Promise.resolve()) };
-  const services = { clipboard, navigate };
+  const services = { clipboard };
   const screen = await render(
     <RoomView roomId={roomId} provider={provider} slots={fakeSlots} services={services} />,
   );
@@ -176,7 +146,7 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
   function dialog(name: string) {
     return screen.getByRole('dialog', { name });
   }
-  return { screen, button, dialog, navigate, clipboard };
+  return { screen, button, dialog, clipboard };
 }
 
 // Advances the fake timers, then waits a frame, which isn't faked, so a clear they fire has
@@ -191,7 +161,6 @@ async function advanceTimers(ms: number) {
 
 beforeEach(() => {
   window.localStorage.clear();
-  window.sessionStorage.clear();
   // A toast clears after `TOAST_MS`; frozen timers keep it up for as long as a test checks it.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
@@ -206,7 +175,6 @@ describe('RoomView', () => {
     await expect.element(screen.getByRole('heading', { name: 'Trattoria Da Enzo' })).toBeVisible();
     await expect.element(screen.getByText('Summary of Trattoria Da Enzo')).toBeVisible();
     await expect.element(screen.getByText('Cards for 2 people')).toBeVisible();
-    await expect.element(screen.getByText('Seed for 2 people, 1 items')).toBeVisible();
   });
 
   it('gives the app bar and the items nobody while there are no participants', async () => {
@@ -318,47 +286,6 @@ describe('RoomView', () => {
     await button('Edit');
     await button('Notify');
     await expect.element(screen.getByRole('status')).toHaveTextContent('Rate unavailable');
-  });
-
-  it("opens the seed dialog from the seed card, imports into the room, and gives the toast the hook's message", async () => {
-    const { screen, button, dialog } = await renderRoom();
-    await button('Seed / presets');
-    await button('Import Plitvice');
-    await expect.element(dialog('Seed')).not.toBeInTheDocument();
-    await expect
-      .element(screen.getByRole('heading', { name: 'Konoba Lička Kuća — Plitvice' }))
-      .toBeVisible();
-    await expect.element(screen.getByRole('status')).toBeVisible();
-  });
-
-  it('loads a preset from the seed dialog into the room', async () => {
-    const { screen, button } = await renderRoom();
-    await button('Seed / presets');
-    await button('Load Plitvice');
-    await expect
-      .element(screen.getByRole('heading', { name: 'Konoba Lička Kuća — Plitvice' }))
-      .toBeVisible();
-  });
-
-  it('goes to a new room from the seed dialog, and closes it', async () => {
-    const { button, dialog, navigate } = await renderRoom();
-    await button('Seed / presets');
-    await button('Blank room');
-    expect(navigate).toHaveBeenCalledOnce();
-    expect(parseRoomPath(navigate.mock.calls[0]?.[0] ?? '')).not.toBeNull();
-    await button('Close seed');
-    await expect.element(dialog('Seed')).not.toBeInTheDocument();
-  });
-
-  it('opens the seed dialog afresh, without the text pasted before it closed', async () => {
-    const { button, dialog } = await renderRoom();
-    await button('Seed / presets');
-    await userEvent.fill(dialog('Seed').getByRole('textbox', { name: 'Seed text' }), 'not a seed');
-    await button('Close seed');
-    await button('Seed / presets');
-    await expect
-      .element(dialog('Seed').getByRole('textbox', { name: 'Seed text' }))
-      .toHaveValue('');
   });
 
   it('leaves its toast to an open dialog, which shows it', async () => {

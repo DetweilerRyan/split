@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { participantIdSchema } from '../domain/receipt/roomSnapshot';
 import { roomIdSchema } from '../domain/room/roomId';
 import { indexedDbName } from './yjsProvider';
@@ -101,7 +100,6 @@ describe('room sync provider selection', () => {
       ),
       connect: vi.fn(() => {
         expect(doc.getMap('meta').get('title')).toBe('Restored locally');
-        expect(doc.getMap('items').has('seed-item')).toBe(true);
         onRoomStatus?.('connected');
       }),
     };
@@ -118,16 +116,7 @@ describe('room sync provider selection', () => {
     mocks.getYjsProviderForRoom.mockReturnValue({ getYDoc: () => doc, awareness });
 
     const { getRoomProvider } = await import('./yjsProvider');
-    const seed = receiptSeedSchema.parse({
-      title: 'Link title',
-      total: 1,
-      cardTipEur: 0,
-      cashTipEur: 0,
-      bankUsd: 0,
-      roster: [],
-      items: [{ id: 'seed-item', name: 'Seed item', en: 'Seed item', eur: 1 }],
-    });
-    const providerPromise = getRoomProvider(roomIdSchema.parse('split-lb'), seed);
+    const providerPromise = getRoomProvider(roomIdSchema.parse('split-lb'));
     expect(getRoomProvider(roomIdSchema.parse('split-lb'))).toBe(providerPromise);
 
     expect(mocks.createClient).toHaveBeenCalledWith({
@@ -149,7 +138,6 @@ describe('room sync provider selection', () => {
     expect(room.subscribe).toHaveBeenCalledWith('status', expect.any(Function));
     expect(provider.store.getSnapshot().connection).toEqual({ status: 'connected' });
     expect(provider.store.getSnapshot().title).toBe('Restored locally');
-    expect(provider.store.getSnapshot().items.map((item) => item.id)).toEqual(['seed-item']);
     expect(provider.store.getSnapshot().peers).toEqual([
       { id: '1', name: 'Peer' },
       { id: '2', name: 'Duplicate identity' },
@@ -186,7 +174,7 @@ describe('room sync provider selection', () => {
     doc.destroy();
   });
 
-  it('keeps a new room empty until Liveblocks syncs it, when it has no seed', async () => {
+  it('keeps a new room empty until Liveblocks syncs it', async () => {
     const doc = new Y.Doc();
     mockLiveblocks(doc, fakeAwareness(new Map([[1, { user: { name: 'Same person' } }]])));
 
@@ -200,42 +188,6 @@ describe('room sync provider selection', () => {
     expect(provider.store.getSnapshot().connection).toEqual({ status: 'connecting' });
     expect(provider.store.getSnapshot().peers).toEqual([{ id: '1', name: 'Same person' }]);
     doc.destroy();
-  });
-
-  it('does not apply a legacy seed to a room that already has items', async () => {
-    mockLiveblocks();
-    let persistedDoc: Y.Doc | undefined;
-    mocks.IndexeddbPersistence.mockImplementation(function (_name: string, doc: Y.Doc) {
-      const item = new Y.Map<unknown>();
-      item.set('id', 'existing-item');
-      item.set('name', 'Existing item');
-      item.set('en', 'Existing item');
-      item.set('eur', 2);
-      item.set('order', 0);
-      doc.getMap('items').set('existing-item', item);
-      doc.getMap('meta').set('title', 'Existing room');
-      persistedDoc = doc;
-      return { whenSynced: Promise.resolve() };
-    });
-
-    const { getRoomProvider } = await import('./yjsProvider');
-    const provider = await getRoomProvider(
-      roomIdSchema.parse('split-data'),
-      receiptSeedSchema.parse({
-        title: 'Link title',
-        total: 1,
-        cardTipEur: 0,
-        cashTipEur: 0,
-        bankUsd: 0,
-        roster: ['Link participant'],
-        items: [{ id: 'seed-item', name: 'Seed item', en: 'Seed item', eur: 1 }],
-      }),
-    );
-
-    expect(provider.store.getSnapshot().title).toBe('Existing room');
-    expect(provider.store.getSnapshot().items.map(({ id }) => id)).toEqual(['existing-item']);
-    expect(provider.store.getSnapshot().participants).toEqual([]);
-    persistedDoc?.destroy();
   });
 
   it.each([

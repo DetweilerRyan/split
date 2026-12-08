@@ -1,13 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  currencyCodeSchema,
-  isValidCurrency,
-  localeCurrency,
-  toMinor,
-  fromMinor,
-  formatMoney,
-} from './currency';
+import { currencyCodeSchema, isValidCurrency, toMinor, fromMinor, formatMoney } from './currency';
 import iso4217 from './iso4217.json' with { type: 'json' };
 
 /** A string written in any mix of cases. */
@@ -184,40 +177,6 @@ describe('formatMoney', () => {
       fc.property(knownCode, fc.integer({ min: 0, max: 999_999 }), (written, whole) => {
         const formatted = formatMoney(whole, currencyCodeSchema.decode(written), 'en');
         expect(formatted.replaceAll(/\D/g, '').startsWith(String(whole))).toBe(true);
-      }),
-    );
-  });
-});
-
-/** Region subtags, and the currency each one's receipts are in. AQ, Antarctica, has none. */
-const region = fc.constantFrom(
-  { code: 'US', currency: 'USD' },
-  { code: 'GB', currency: 'GBP' },
-  { code: 'JP', currency: 'JPY' },
-  { code: 'DE', currency: 'EUR' },
-  { code: 'IE', currency: 'EUR' },
-  { code: 'BR', currency: 'BRL' },
-  { code: 'KW', currency: 'KWD' },
-  { code: 'AQ', currency: 'USD' },
-);
-
-/** Language subtags, which a tag with a region doesn't take its currency from. */
-const language = fc.constantFrom('en', 'fr', 'de', 'ja', 'pt', 'ar', 'zh-Hant');
-
-describe('localeCurrency', () => {
-  it("takes the currency from a tag's region, whatever its language and case", () => {
-    fc.assert(
-      fc.property(language, region, fc.boolean(), (lang, { code, currency }, upper) => {
-        const tag = `${lang}-${code}`;
-        expect(localeCurrency(upper ? tag.toUpperCase() : tag.toLowerCase())).toBe(currency);
-      }),
-    );
-  });
-
-  it('gives a valid currency for any string, a tag or not', () => {
-    fc.assert(
-      fc.property(fc.string(), (text) => {
-        expect(isValidCurrency(localeCurrency(text))).toBe(true);
       }),
     );
   });
