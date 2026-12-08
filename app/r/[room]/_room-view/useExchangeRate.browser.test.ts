@@ -6,7 +6,7 @@ import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import { ReceiptStore } from '@/sync/receiptStore';
 import { useReceiptStore } from '@/sync/useReceiptStore';
-import type { FetchRate, RateService, RefreshStatus } from './exchangeRateState';
+import type { FetchRate, RateFetcher, RefreshStatus } from './exchangeRateState';
 import { useExchangeRate } from './useExchangeRate';
 
 // 12:00 UTC on 24 November 2026, when the hook first renders.
@@ -40,7 +40,7 @@ function fetchesRate(rate: number, date: string) {
 }
 
 /** Rates that `get` gives; `refresh` gives none. */
-function getsOnly(get: FetchRate): RateService {
+function getsOnly(get: FetchRate): RateFetcher {
   return { get, refresh: vi.fn<FetchRate>(() => Promise.resolve(null)) };
 }
 
@@ -63,7 +63,7 @@ function fakeClock(start: number) {
 
 type Exchange = ReturnType<typeof useExchangeRate>;
 
-async function setup(rates: RateService, timeZone = 'UTC') {
+async function setup(rateFetcher: RateFetcher, timeZone = 'UTC') {
   const doc = new Y.Doc();
   const store = new ReceiptStore(doc);
   store.setMeta('currency', eur);
@@ -71,7 +71,7 @@ async function setup(rates: RateService, timeZone = 'UTC') {
   const clock = fakeClock(openedAt);
   const hook = await renderHook(() => {
     const snapshot = useReceiptStore(store);
-    return useExchangeRate(store, snapshot, rates, clock.now, showToast, () => timeZone);
+    return useExchangeRate(store, snapshot, rateFetcher, clock.now, showToast, () => timeZone);
   });
   function current() {
     return hook.result.current;

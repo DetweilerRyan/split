@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { ReceiptEditor } from './ReceiptEditor';
-import type { RateService } from './exchangeRateState';
+import type { RateFetcher } from './exchangeRateState';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import {
@@ -51,13 +51,13 @@ async function renderEditor() {
     },
     fetch: network,
   };
-  const rateService: RateService = {
+  const rateFetcher: RateFetcher = {
     get: (base, quote) => getExchangeRate(base, quote, { now: clock.now() }, sources),
     refresh: (base, quote) => refreshExchangeRate(base, quote, { now: clock.now() }, sources),
   };
   const notify = vi.fn<(message: string) => void>();
   const screen = await render(
-    <ReceiptEditor store={store} rates={rateService} now={clock.now} notify={notify} />,
+    <ReceiptEditor store={store} rateFetcher={rateFetcher} now={clock.now} notify={notify} />,
   );
   return { screen, store, network, notify, clock };
 }

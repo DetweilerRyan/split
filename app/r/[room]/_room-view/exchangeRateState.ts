@@ -15,8 +15,8 @@ export type Reply = { readonly rate: Rate; readonly date: RateDate | null } | nu
 /** Gets the rate from `base` to `quote`, or null when none is available. */
 export type FetchRate = (base: CurrencyCode, quote: CurrencyCode) => Promise<Reply>;
 
-/** Where rates come from. */
-export type RateService = {
+/** Gets exchange rates: from the cache while fresh, or from the provider again. */
+export type RateFetcher = {
   /** Gets a rate, from the cache while it's fresh, as `getExchangeRate` does. */
   readonly get: FetchRate;
   /** Gets a rate from the provider even when one is cached, or null when it can't. */

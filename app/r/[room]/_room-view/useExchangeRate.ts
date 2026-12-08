@@ -6,7 +6,7 @@ import {
   type CheckRecord,
   type Clock,
   type FetchRate,
-  type RateService,
+  type RateFetcher,
   type RateState,
   type RefreshEnd,
   type RoomRate,
@@ -21,12 +21,12 @@ import {
 
 /**
  * Changing the receipt's currency, the currency it's shown in, and the rate between them. A new
- * display currency's rate comes from `rates`, and `now` tells the time.
+ * display currency's rate comes from `rateFetcher`, and `now` tells the time.
  */
 export function useExchangeRate(
   store: Pick<ReceiptStore, 'getSnapshot' | 'setMeta' | 'setExchangeRate'>,
   snapshot: RoomRate,
-  rates: RateService,
+  rateFetcher: RateFetcher,
   now: Clock,
   showToast: (message: string) => void,
   /** The person's time zone, which dates a rate they type; the browser's, unless a test gives one. */
@@ -54,7 +54,7 @@ export function useExchangeRate(
   }
 
   function changeDisplayCurrency(code: CurrencyCode | null) {
-    return showIn(code, snapshot.currency, rates.get);
+    return showIn(code, snapshot.currency, rateFetcher.get);
   }
 
   // Asks the provider again for the rate to the display currency, unless a refresh of the same rate
@@ -71,7 +71,7 @@ export function useExchangeRate(
     setOut(outNow.current);
     let reply: Reply;
     try {
-      reply = await rates.refresh(base, code);
+      reply = await rateFetcher.refresh(base, code);
     } catch {
       // A refresh that throws, as a network can, failed just as one that gives no rate did.
       reply = null;
@@ -89,7 +89,8 @@ export function useExchangeRate(
   // A new receipt currency needs a new rate to the display currency.
   function changeCurrency(code: CurrencyCode) {
     store.setMeta('currency', code);
-    if (snapshot.displayCurrency !== null) void showIn(snapshot.displayCurrency, code, rates.get);
+    if (snapshot.displayCurrency !== null)
+      void showIn(snapshot.displayCurrency, code, rateFetcher.get);
   }
 
   // A rate typed by hand is dated today in the person's time zone, as the owner chose on #183; no
