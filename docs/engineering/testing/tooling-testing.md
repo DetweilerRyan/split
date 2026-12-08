@@ -40,7 +40,7 @@ These apply to tooling tests:
 
 - **For the feature contract of [a deep module that's a program](#a-deep-module-thats-a-program),** feature testing conventions apply with these:
   - **Its screenplay is the tool's own, inside its folder,** so the tool imports nothing from outside it. A [dependency-direction](../dependency-direction.md) rule can enforce that.
-    - **The actor's abilities** are a throwaway project folder and running programs in it: the tool, and any the developer runs first, such as their tests. A browser or an MCP session isn't one.
+    - **The actor's abilities** are a throwaway project folder and running programs in it: the tool, and any the developer runs first, such as their tests. Neither a browser nor an MCP session is one of its abilities.
     - **The fixtures take no `browser` or `page`,** so Playwright never starts one.
   - **Run the program as a process, by its path,** as a developer would, and assert its exit status and the exact text it prints. Put a message longer than a step allows, or one holding double quotes, in a DocString.
   - **A scenario covers what the program as a whole does with its arguments and files.**
