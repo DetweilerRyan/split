@@ -72,7 +72,7 @@ jobs:
 
   tooling:
     # The Tooling tests check, then oxCrap's score of its own code. On a pull request they run only
-    # when a path the tooling's tests depend on changed; on main they always run.
+    # when a path the tests they run depend on changed; on main they always run.
     name: Tooling tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -85,9 +85,9 @@ jobs:
       - name: Check for tooling changes
         id: changes
         env:
-          # The stop hook's TOOLING list (scripts/stop-hook.ts), with the other files the tooling's
-          # tests read: the lockfile, the app's Vitest config, this workflow, and the dev server's URL
-          # that e2e/thisMachine.ts reads.
+          # The stop hook's TOOLING list (scripts/stop-hook.ts), with the other files the job's tests
+          # read: the lockfile, the app's Vitest config, this workflow, and the dev server's URL that
+          # e2e/thisMachine.ts reads.
           PATHS: >-
             scripts vitest.tooling.config.ts vitest.tooling-real.config.ts .oxlintrc.json
             .rev-dep.config.jsonc rev-dep.config.real.test.ts oxlintrc.real.test.ts
@@ -99,7 +99,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- $PATHS; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
-            echo "No tooling changes, so the tooling tests are skipped."
+            echo "No tooling changes, so this job's tests are skipped."
           fi
       - if: steps.changes.outputs.run == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
