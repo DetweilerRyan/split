@@ -54,12 +54,13 @@ These apply to tooling tests:
 
 ### Writing one
 
-- **List a root file's tooling test** in `include` in `vitest.tooling-real.config.ts`, or `vitest.tooling.config.ts` when it isn't `.real.`, and in `ignored` in `vitest.config.ts`. `vitest.config.browser.test.ts` stays an app test, since it guards the app's compiler setup.
+- **List a root file's tooling test** in `include` in `vitest.tooling-real.config.ts`, and in `ignored` in `vitest.config.ts`. `vitest.config.browser.test.ts` stays an app test, since it guards the app's compiler setup.
 - **Write a test of the end-to-end tests' setup that needs no browser as `e2e/<module>.test.ts`,** beside its module. Wire it in:
   - list it in `include` in `vitest.tooling.config.ts`, and in `ignored` in `vitest.config.ts`;
   - add the test and its module to the stop hook's `TOOLING` in `scripts/stop-hook.ts`;
   - add them, and each file the module reads, to `PATHS` in CI's `Tooling tests` job, as [CI](../ci.md#updating-what-ci-runs) says.
 - **Write a test of the end-to-end tests' setup that needs the browser as a Playwright test,** named `e2e/<name>.spec.ts`, in its own project in `playwright.config.ts`. `npm run test:e2e` runs it on every pull request.
+  - **Name it for what it checks, not after one module,** since it covers several files. It's the exception to naming a tooling test as a sidecar.
 - **`e2e/offline.spec.ts` checks the actors' network blocks** in `e2e/screenplay/actor.ts` and `playwright.config.ts`.
   - **It fails** when an actor's browser reaches a server but the app and the dev server. It also fails when a way it tries stops reaching that server from an unblocked browser.
   - **When a page gains a way to reach a server, or a block changes,** add a probe for it there.
