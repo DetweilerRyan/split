@@ -15,8 +15,8 @@ import { logFailedRequests } from './scripts/log-failed-requests';
 // `polyfill` in a second pass with coverage off, as docs/engineering/testing/crap-testing-practices.md
 // says. A fifth project, `service`, holds `<module>.service.test.ts`: tests against a local copy of
 // a service the app's server calls, which `npm run test:service` runs, not `npm test`, since they
-// need Docker. The tooling tests, of scripts/, root tooling config and the end-to-end tests'
-// setup, are vitest.tooling.config.ts's, which `npm run test:tooling` runs.
+// need Docker. The tooling's Vitest tests are vitest.tooling.config.ts's and
+// vitest.tooling-real.config.ts's, which `npm run test:tooling` runs.
 const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
 const realTests = ['**/*.real.test.ts', '**/*.real.property.test.ts'] as const;
 const serviceTests = ['**/*.service.test.ts'] as const;

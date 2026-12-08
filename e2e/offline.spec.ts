@@ -54,7 +54,7 @@ async function listening(emitter: EventEmitter): Promise<void> {
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'EADDRNOTAVAIL')
       throw new Error(
-        `This machine has no ${otherHost}. Run the tests in the sandbox or the dev container, ` +
+        `This machine has no ${otherHost}. Run the tests in the sandbox, ` +
           `or on macOS add it with: sudo ifconfig lo0 alias ${otherHost} up`,
         { cause: error },
       );
