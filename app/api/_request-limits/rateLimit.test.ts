@@ -41,6 +41,18 @@ describe('normalizeIp', () => {
     expect(normalizeIp('::102:304')).toBe('1.2.3.4');
     expect(normalizeIp('::1.2.0.1')).toBe('1.2.0.1');
     expect(normalizeIp('::0.1.0.0')).toBe('0.1.0.0');
+    // The lowest IPv4-compatible address past `::1`.
+    expect(normalizeIp('::0.0.0.2')).toBe('0.0.0.2');
+  });
+
+  it('keys an address whose `::` stands for groups among its first four on those four', () => {
+    expect(normalizeIp('1::4:5:6:7:8')).toBe('1:0:0:4::/64');
+  });
+
+  it('keys an address one group away from `::ffff:0:0/96` or `::/96` on its /64', () => {
+    expect(normalizeIp('1:0:0:0:0:ffff:808:808')).toBe('1:0:0:0::/64');
+    expect(normalizeIp('::1:ffff:808:808')).toBe('0:0:0:0::/64');
+    expect(normalizeIp('::1:808:808')).toBe('0:0:0:0::/64');
   });
 
   it('leaves text that is not an IPv6 address alone', () => {
@@ -50,6 +62,9 @@ describe('normalizeIp', () => {
     expect(normalizeIp('1::2::3')).toBe('1::2::3');
     expect(normalizeIp('::ffff:01.2.3.4')).toBe('::ffff:01.2.3.4');
     expect(normalizeIp('1:2:3:4:5:6:7:8:9')).toBe('1:2:3:4:5:6:7:8:9');
+    expect(normalizeIp('1:2:3:4:5:6:7')).toBe('1:2:3:4:5:6:7');
+    expect(normalizeIp('::ffff:1.2.3.256')).toBe('::ffff:1.2.3.256');
+    expect(normalizeIp('::ffff:1.2.3')).toBe('::ffff:1.2.3');
   });
 
   it('keys other mixed-notation addresses, and `::` and `::1`, on their /64', () => {
