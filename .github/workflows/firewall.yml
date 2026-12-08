@@ -87,7 +87,7 @@ jobs:
             exit 1
           fi
           # The update likely goes to the active configuration; a draft holding the file's rule
-          # would mean it went to a draft instead.
+          # while the old rule stays active would mean it went to a draft instead.
           jq '{draft}' patched.json
       # When the file is already live, as it is when the update above was all it needed, the
       # answer it was checked against stands in for the PUT's.
