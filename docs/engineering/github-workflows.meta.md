@@ -41,4 +41,5 @@ The owner asked for this document on 2026-12-03, on [#239](https://github.com/De
 
 ## Checking a workflow
 
+- **A shellcheck suppression names one command and its reason,** as `AGENTS.md`'s definition of done asks of any disabled rule. shellcheck applies a `disable` directive to the command after it, and allows a comment after the directive ([shellcheck's directive docs](https://github.com/koalaman/shellcheck/wiki/Directive)). [#241](https://github.com/DetweilerRyan/split/issues/241) added actionlint, which runs shellcheck on each `run:` script.
 - **The trial branch:** `harden-runner`'s block mode could only be tested in Actions. On 2026-12-03 a throwaway `trial/harden-runner` branch ran a copy with no secrets, and was deleted after. [#239](https://github.com/DetweilerRyan/split/pull/239) reports what it showed.

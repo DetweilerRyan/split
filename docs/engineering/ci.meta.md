@@ -102,6 +102,18 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
 
 - **Versions chosen on 2026-11-21:** `actions/checkout` v7.0.1 (published 2026-07-20) and `actions/setup-node` v7.1.0 (published 2026-10-08), the newest releases at least two weeks old. The image is `v1.65.0-noble`, matching `playwright` 1.65.0.
 
+## actionlint
+
+- **The owner approved actionlint on 2026-12-08, as option A of [#241](https://github.com/DetweilerRyan/split/issues/241)** ([comment](https://github.com/DetweilerRyan/split/issues/241#issuecomment-7520986099)): "go ahead with option A". So it runs from its official image, pinned by digest, beside zizmor in `npm run lint:workflows` and the `Workflow security` job.
+- **Why it's needed:** zizmor audits security only. actionlint checks workflow syntax and `${{ }}` expressions, and runs shellcheck on each `run:` script. Without it, a misspelt key or broken expression shows up only when the workflow runs; for the Firewall workflow, only on `main`.
+- **Not taken: option B, actionlint's download script.** shellcheck isn't bundled with it, so the sandbox and the dev container would need shellcheck installed and pinned too. The image bundles shellcheck (0.11.0 in actionlint 1.7.12) and pyflakes, and runs the same way zizmor does. It runs wherever Docker does: the sandbox and CI, not the dev container.
+- **The pin:** 1.7.12, published 2026-03-30, the newest release on 2026-12-08. The digest is the tag's multi-platform index, which `docker pull` prints and Docker Hub lists for the tag. The image is on Docker Hub only; GHCR has no `rhysd/actionlint`.
+- **Docker Hub's hosts are in the sandbox kit's policy.** Docker's [allowlist page](https://docs.docker.com/desktop/setup/allow-list/) (read 2026-12-08) lists `auth.docker.io`, `registry-1.docker.io` and `production.cloudfront.docker.com` for pulls. A traced pull on 2026-12-08 got its token from the first and its layers from the last, through a redirect. The sandbox used for #241 allowed every host, so a pull under the kit's policy alone wasn't tried.
+- **Two scripts, chained by `lint:workflows`,** as `oxcrap` chains its two. Each tool can run alone, and `package.json` keeps one command per line. zizmor runs first, so when it fails, actionlint doesn't run.
+- **Findings go to the job log.** Not taken: actionlint's [problem matcher](https://github.com/rhysd/actionlint/blob/main/docs/usage.md#problem-matchers), which #241 called optional. It would annotate the pull request's lines, for a matcher file and a step to load it.
+- **Its first run found one finding,** as #241's trial on 2026-12-03 did: shellcheck's SC2086 on `git diff --quiet HEAD^1 HEAD -- $PATHS` in the `Tooling tests` job. `$PATHS` is a space-separated list, left unquoted so it splits into one path per argument, so the finding is suppressed on that command.
+- **It fails a broken workflow.** On 2026-12-08, a scratch copy of `ci.yml` with a misspelt `timeout-minutes` and a wrong step ID in `if:` failed with both reported. So did `firewall.yml` with a misspelt `runs-on`, run through `npm run lint:workflows:actionlint`.
+
 ## The Firewall workflow
 
 - **The firewall is configured from the repository,** through a `PUT` to Vercel's REST API, as [#235](https://github.com/DetweilerRyan/split/issues/235) settled. The owner preferred that to configuring it in the dashboard. The workflow sends it with `curl` and checks the answer with `jq`, both already on GitHub's `ubuntu-latest` runner.
