@@ -17,6 +17,7 @@ Why [`property-only-mutants.ts`](property-only-mutants.ts) works as it does. Rea
 - **Each Vitest config imports the config the module's tests run in,** and takes its alias, plugins and setup files: the `unit` project's for the app, and `vitest.tooling.config.ts` for `scripts/`. A config written from scratch lacked the `@` alias most app modules import, the same review found. Importing keeps them from drifting.
 - **No `projects`:** Stryker's Vitest runner can't choose a project, as mutation testing practices' sidecar says.
 - **In a folder at the root, `.property-only-mutants-*`,** which `.gitignore` lists. Stryker runs Vitest in a copy of the repository, so the configs must be among the files it copies. It leaves out `/reports`, `.stryker-tmp` and `node_modules`, as `@stryker-mutator/core` 10.1.1's `ProjectReader` shows, so the configs can't go there. The script deletes the folder when it finishes, failed or not.
+  - **Ctrl-C deletes it too.** Without a handler, `SIGINT` would end the script before its `finally` ran, and leave the folder behind; the eighth review found this. The handler lets the interrupted Stryker run fail, so the folder goes, and the script exits 1, as for any failed run. It can't exit 130: Stryker catches `SIGINT` and exits 1 itself, and Node doesn't run a signal handler before a synchronous script ends. Checked on 2026-12-08 by sending `SIGINT` to the script's process group partway through a run.
 
 ## The tests each run includes
 
@@ -29,7 +30,8 @@ Why [`property-only-mutants.ts`](property-only-mutants.ts) works as it does. Rea
 
 - **It compares the two JSON reports,** each written to its own file under `reports/mutation/property-only/`. A mutant is listed when the first run killed it, or timed it out, and the second didn't.
   - **The manual steps compared what each run printed instead.** Stryker's clear-text reporter, in 10.1.1, prints only survived and no-coverage mutants, and both runs wrote the same report file. The third review found this. A script can read both reports, so it does.
-  - **A mutant is matched across the runs by file, line, column, mutator and replacement.** Both runs instrument the same source, so these agree.
+  - **A mutant is matched across the runs by its file, where it starts and ends, its mutator and its whole replacement.** That's the key Stryker's own incremental mode uses, in `incremental-differ.ts`. Both runs instrument the same source, so the keys agree.
+    - **The first version matched on the start alone, and a replacement cut to 57 characters.** The eighth independent review of #261 found that nested `&&` chains give several mutants with one start and different ends: `scripts/oxcrap/tables.ts` had 13 such keys. A killed twin then hid a property-only mutant. The printed line still cuts a long replacement short, but now shows the end too.
 - **Exit status 0 whatever it finds.** It's a report for the next step, not a check, and nothing in CI runs it. 1 means Stryker failed, and 2 a module it can't check.
 
 ## What would reopen this

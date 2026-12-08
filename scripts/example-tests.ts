@@ -2,8 +2,9 @@
 // Runs a module's own example tests, without its property tests: `<module>.test`,
 // `<module>.browser.test` and `<module>.real.test`, under every Vitest config that runs them. It's
 // the check docs/engineering/testing/property-testing.md asks for on a mutant a property kills:
-// apply the mutant by hand, run this, then put the code back. It exits 1 when any test fails, and
-// 0 when every test passes or the module has none. scripts/mutation.ts uses its test-file lookup.
+// apply the mutant by hand, run this, then put the code back. It exits 1 when any test fails, 2
+// for a path it can't check, and 0 when every test passes or the module has none.
+// scripts/property-only-mutants.ts uses its test-file lookup.
 // Why it works this way is in example-tests.meta.md beside it; read that only when changing or
 // questioning the script.
 //
@@ -90,6 +91,9 @@ export function moduleArgument(
   if (given === undefined || rest.length > 0) return { error: 'Give one module path.' };
   const path = relative(root, isAbsolute(given) ? given : resolve(root, given));
   if (path.startsWith('..')) return { error: `${given} is outside the repository.` };
+  if (!['src/', 'app/', 'scripts/'].some((folder) => path.startsWith(folder))) {
+    return { error: `${given} isn't in src/, app/ or scripts/, whose tests this can run.` };
+  }
   if (!/\.tsx?$/.test(path) || basename(path).includes('.test.')) {
     return { error: `${given} isn't a module: give a .ts or .tsx file that isn't a test.` };
   }

@@ -8,12 +8,12 @@ import {
   vitestConfig,
 } from './property-only-mutants.ts';
 
-function mutant(line: number, status: string, replacement = '{}'): ReportedMutant {
+function mutant(line: number, status: string, replacement = '{}', endColumn = 9): ReportedMutant {
   return {
     mutatorName: 'BlockStatement',
     replacement,
     status,
-    location: { start: { line, column: 3 } },
+    location: { start: { line, column: 3 }, end: { line, column: endColumn } },
   };
 }
 
@@ -26,8 +26,8 @@ describe('propertyOnly', () => {
     const withProperties = report([mutant(1, 'Killed'), mutant(2, 'Killed'), mutant(3, 'Timeout')]);
     const without = report([mutant(1, 'Killed'), mutant(2, 'Survived'), mutant(3, 'NoCoverage')]);
     expect(propertyOnly(withProperties, without)).toEqual([
-      'src/grade.ts:2:3 BlockStatement: {}',
-      'src/grade.ts:3:3 BlockStatement: {}',
+      'src/grade.ts:2:3-2:9 BlockStatement: {}',
+      'src/grade.ts:3:3-3:9 BlockStatement: {}',
     ]);
   });
 
@@ -37,10 +37,31 @@ describe('propertyOnly', () => {
     expect(propertyOnly(withProperties, without)).toEqual([]);
   });
 
+  it('tells apart mutants that start in the same place and end in different ones', () => {
+    const withProperties = report([
+      mutant(1, 'Killed', 'true', 20),
+      mutant(1, 'Killed', 'true', 40),
+    ]);
+    const without = report([mutant(1, 'Killed', 'true', 20), mutant(1, 'Survived', 'true', 40)]);
+    expect(propertyOnly(withProperties, without)).toEqual([
+      'src/grade.ts:1:3-1:40 BlockStatement: true',
+    ]);
+  });
+
+  it('tells apart replacements that differ only past the 60 characters it shows', () => {
+    const first = `{ ${'x'.repeat(80)} }`;
+    const second = `{ ${'x'.repeat(79)}y }`;
+    const withProperties = report([mutant(1, 'Killed', first), mutant(1, 'Killed', second)]);
+    const without = report([mutant(1, 'Killed', first), mutant(1, 'Survived', second)]);
+    expect(propertyOnly(withProperties, without)).toEqual([
+      `src/grade.ts:1:3-1:9 BlockStatement: { ${'x'.repeat(55)}...`,
+    ]);
+  });
+
   it('shows a long or multi-line replacement on one line, cut to 60 characters', () => {
     const long = `{\n  return ${'x'.repeat(80)};\n}`;
     expect(propertyOnly(report([mutant(1, 'Killed', long)]), report([]))).toEqual([
-      `src/grade.ts:1:3 BlockStatement: { return ${'x'.repeat(48)}...`,
+      `src/grade.ts:1:3-1:9 BlockStatement: { return ${'x'.repeat(48)}...`,
     ]);
   });
 });
