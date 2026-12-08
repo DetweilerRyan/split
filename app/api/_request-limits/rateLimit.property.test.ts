@@ -16,14 +16,58 @@ const groups = fc.array(fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 0xfff
   maxLength: 8,
 });
 
-/**
- * The six high-order 16-bit groups of RFC 4291 §2.2's mixed form, `x:x:x:x:x:x:d.d.d.d`: any six,
- * or those of an IPv4-mapped or IPv4-compatible address (§2.5.5), `0:0:0:0:0:ffff` or all zeros.
- */
-const highGroups = fc.oneof(
+/** The six high-order groups of an IPv4-compatible address, and of an IPv4-mapped one. */
+const COMPATIBLE_HIGH: readonly number[] = [0, 0, 0, 0, 0, 0];
+const MAPPED_HIGH: readonly number[] = [0, 0, 0, 0, 0, 0xffff];
+
+/** Any six high-order groups, or those of either prefix. */
+const anyHighGroups: fc.Arbitrary<readonly number[]> = fc.oneof(
   groups.map((address) => address.slice(0, 6)),
-  fc.constant([0, 0, 0, 0, 0, 0xffff]),
-  fc.constant([0, 0, 0, 0, 0, 0]),
+  fc.constantFrom(COMPATIBLE_HIGH, MAPPED_HIGH),
+);
+
+/**
+ * The six high-order groups of an address outside `::ffff:0:0/96` and `::/96`: any six, or those
+ * of either prefix, with one set to a value neither prefix has there, neither 0 nor `ffff`.
+ */
+const outsideHighGroups = fc
+  .record({
+    high: anyHighGroups,
+    position: fc.integer({ min: 0, max: 5 }),
+    value: fc.integer({ min: 1, max: 0xfffe }),
+  })
+  .map(({ high, position, value }) => high.map((group, i) => (i === position ? value : group)));
+
+const byte = fc.integer({ min: 0, max: 255 });
+const nonZeroByte = fc.integer({ min: 1, max: 255 });
+
+/** The four bytes of any IPv4 address. */
+const ipv4Bytes = fc.tuple(byte, byte, byte, byte);
+
+/**
+ * The bytes of any IPv4 address but 0.0.0.0 and 0.0.0.1, one case for each byte that can be its
+ * first over zero: the last must then be over one.
+ */
+const ipv4BytesPastOne = fc.oneof(
+  fc.tuple(nonZeroByte, byte, byte, byte),
+  fc.tuple(fc.constant(0), nonZeroByte, byte, byte),
+  fc.tuple(fc.constant(0), fc.constant(0), nonZeroByte, byte),
+  fc.tuple(fc.constant(0), fc.constant(0), fc.constant(0), fc.integer({ min: 2, max: 255 })),
+);
+
+/**
+ * An address inside `::ffff:0:0/96` or `::/96`, as its six high-order groups and the bytes of its
+ * low 32 bits, with the key it should get.
+ */
+const insidePrefixes = fc.oneof(
+  // IPv4-mapped (RFC 4291 §2.5.5.2), with any IPv4 address.
+  ipv4Bytes.map((bytes) => ({ high: MAPPED_HIGH, bytes, key: bytes.join('.') })),
+  // IPv4-compatible (§2.5.5.1), which holds neither 0.0.0.0 nor 0.0.0.1.
+  ipv4BytesPastOne.map((bytes) => ({ high: COMPATIBLE_HIGH, bytes, key: bytes.join('.') })),
+  // `::` and `::1`, the unspecified and loopback addresses (§2.5.2, §2.5.3), embed no IPv4 address.
+  fc
+    .constantFrom([0, 0, 0, 0], [0, 0, 0, 1])
+    .map((bytes) => ({ high: COMPATIBLE_HIGH, bytes, key: '0:0:0:0::/64' })),
 );
 
 /** One way to write a group: in lower or upper case, padded with zeros to one to four digits. */
@@ -79,6 +123,43 @@ function writtenAnyWay(
   );
 }
 
+/**
+ * One way to write an address: its groups' forms, the run of zeros `pick` chooses as `::` when
+ * `compress` holds, and its low 32 bits in hex or, in RFC 4291 §2.2's mixed form, as an IPv4
+ * address.
+ */
+const writing = fc.record({
+  forms: fc.array(groupForm, { minLength: 8, maxLength: 8 }),
+  pick: fc.nat(),
+  compress: fc.boolean(),
+  low: fc.constantFrom('hex', 'dotted'),
+});
+
+/** The address of six high-order groups `high` and low 32 bits `bytes`, written as `how` says. */
+function writtenWithLow(
+  high: readonly number[],
+  bytes: readonly number[],
+  how: {
+    readonly forms: readonly { readonly upper: boolean; readonly digits: number }[];
+    readonly pick: number;
+    readonly compress: boolean;
+    readonly low: 'hex' | 'dotted';
+  },
+) {
+  const [b0 = 0, b1 = 0, b2 = 0, b3 = 0] = bytes;
+  if (how.low === 'hex') {
+    return writtenAnyWay(
+      [...high, b0 * 256 + b1, b2 * 256 + b3],
+      how.forms,
+      how.pick,
+      how.compress,
+    );
+  }
+  const head = writtenAnyWay(high, how.forms, how.pick, how.compress);
+  // Groups that end in `::` already end in a separator.
+  return `${head}${head.endsWith('::') ? '' : ':'}${bytes.join('.')}`;
+}
+
 describe('isRateLimited', () => {
   it('lets through each call that finds fewer than `limit` let through in the window before it', async () => {
     await fc.assert(
@@ -107,54 +188,29 @@ describe('isRateLimited', () => {
 });
 
 describe('normalizeIp', () => {
-  // This includes IPv4-mapped addresses written in hex, which share one /64; #252 is to key them on
-  // their IPv4 address.
-  it('keys an address of eight hex groups, in lower or upper case, padded or with `::`, on its first four', () => {
+  it('keys an IPv6 address outside `::ffff:0:0/96` and `::/96` on its first four groups, however it is written', () => {
     fc.assert(
-      fc.property(
-        groups,
-        fc.array(groupForm, { minLength: 8, maxLength: 8 }),
-        fc.nat(),
-        fc.boolean(),
-        (address, forms, pick, compress) => {
-          const prefix = address.slice(0, 4).map((group) => group.toString(16));
+      fc.property(outsideHighGroups, ipv4Bytes, writing, (high, bytes, how) => {
+        const prefix = high.slice(0, 4).map((group) => group.toString(16));
 
-          expect(normalizeIp(writtenAnyWay(address, forms, pick, compress))).toBe(
-            `${prefix.join(':')}::/64`,
-          );
-        },
-      ),
+        expect(normalizeIp(writtenWithLow(high, bytes, how))).toBe(`${prefix.join(':')}::/64`);
+      }),
     );
   });
 
-  // Every mixed-notation address comes back unchanged today. #252 is to key an IPv4-mapped one on
-  // its IPv4 address and other mixed-notation addresses on their /64. It leaves open what the
-  // deprecated IPv4-compatible form, `::/96`, should give.
-  it('leaves an IPv4 address alone, on its own or after any six IPv6 groups, in lower or upper case, padded or with `::`', () => {
+  it('keys an address inside `::ffff:0:0/96` or `::/96` on its IPv4 address, and `::` and `::1` on their /64, however it is written', () => {
     fc.assert(
-      fc.property(
-        fc.ipV4(),
-        fc.option(
-          fc.record({
-            high: highGroups,
-            forms: fc.array(groupForm, { minLength: 6, maxLength: 6 }),
-            pick: fc.nat(),
-            compress: fc.boolean(),
-          }),
-          { nil: undefined },
-        ),
-        (ip, ipv6) => {
-          const head =
-            ipv6 === undefined
-              ? ''
-              : writtenAnyWay(ipv6.high, ipv6.forms, ipv6.pick, ipv6.compress);
-          // Groups that end in `::` already end in a separator.
-          const separator = head === '' || head.endsWith('::') ? '' : ':';
-          const address = `${head}${separator}${ip}`;
+      fc.property(insidePrefixes, writing, ({ high, bytes, key }, how) => {
+        expect(normalizeIp(writtenWithLow(high, bytes, how))).toBe(key);
+      }),
+    );
+  });
 
-          expect(normalizeIp(address)).toBe(address);
-        },
-      ),
+  it('leaves an IPv4 address alone', () => {
+    fc.assert(
+      fc.property(fc.ipV4(), (ip) => {
+        expect(normalizeIp(ip)).toBe(ip);
+      }),
     );
   });
 });
