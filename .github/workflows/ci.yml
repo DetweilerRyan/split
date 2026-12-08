@@ -86,12 +86,14 @@ jobs:
         id: changes
         env:
           # The stop hook's TOOLING list (scripts/stop-hook.ts), with the other files the tooling's
-          # tests read: the lockfile, the app's Vitest config and this workflow.
+          # tests read: the lockfile, the app's Vitest config, this workflow, and the dev server's URL
+          # that e2e/thisMachine.ts reads.
           PATHS: >-
             scripts vitest.tooling.config.ts vitest.tooling-real.config.ts .oxlintrc.json
             .rev-dep.config.jsonc rev-dep.config.real.test.ts oxlintrc.real.test.ts
             stryker.config.json package.json package-lock.json vitest.config.ts
-            .github/workflows/ci.yml
+            e2e/thisMachine.ts e2e/thisMachine.test.ts .github/workflows/ci.yml
+            e2e/liveblocksDevServer.ts
         # git diff exits 1 for a change and 128 for an error, so an error runs the tests too.
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- $PATHS; then

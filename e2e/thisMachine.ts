@@ -3,30 +3,33 @@
 // everything else away, and playwright.config.ts stops the browser resolving any other host.
 import { liveblocksDevServerUrl } from './liveblocksDevServer';
 
-/** The app's and the dev server's URLs, for the app at `baseURL`. */
-function servers(baseURL: string): readonly URL[] {
-  return [new URL(baseURL), new URL(liveblocksDevServerUrl)];
+/** The URLs of the servers an actor's browser may reach: the app at `baseURL`, and the dev server. */
+export function serversFor(baseURL: string): readonly string[] {
+  return [baseURL, liveblocksDevServerUrl];
 }
 
 /**
- * The `host` (name and port) of each server an actor's browser may reach, as the URLs Playwright
- * routes give it, so an IPv6 address keeps its brackets.
+ * The `host` of each server, name and port, as the URLs Playwright's routes give: an IPv6 address
+ * keeps its brackets, and a default port is left out.
  */
-export function allowedHosts(baseURL: string): ReadonlySet<string> {
-  return new Set(servers(baseURL).map(({ host }) => host));
+export function allowedHosts(servers: readonly string[]): ReadonlySet<string> {
+  return new Set(servers.map((server) => new URL(server).host));
+}
+
+/** A server's name and port, with the port always written, as Chromium's resolver rules see it. */
+function hostAndPort(server: string): string {
+  const { hostname, port, protocol } = new URL(server);
+  const defaultPort = protocol === 'https:' || protocol === 'wss:' ? '443' : '80';
+  return `${hostname}:${port === '' ? defaultPort : port}`;
 }
 
 /**
- * Chromium's `--host-resolver-rules`, which fail every host's lookup but the servers', IP addresses
- * included. They stop what routes don't see, such as a worker's WebSocket or WebTransport. The
- * `^NOTFOUND` form is the one net/dns/mapped_host_resolver.h documents. The rules match an IPv6
- * address without its brackets, which a URL's `hostname` keeps, so they're taken off.
+ * Chromium's `--host-resolver-rules`: each server's name and port maps to itself, and every other
+ * lookup fails, IP addresses included. They stop what routes don't see, such as a worker's
+ * WebSocket or WebTransport. An `EXCLUDE` rule would match a name at any port, so each server is
+ * mapped to itself instead, port and all. net/dns/mapped_host_resolver.h documents the syntax.
  */
-export function hostResolverRules(baseURL: string): string {
-  const names = new Set(
-    servers(baseURL).map(({ hostname }) =>
-      hostname.startsWith('[') ? hostname.slice(1, -1) : hostname,
-    ),
-  );
-  return ['MAP * ^NOTFOUND', ...[...names].map((name) => `EXCLUDE ${name}`)].join(', ');
+export function hostResolverRules(servers: readonly string[]): string {
+  const own = [...new Set(servers.map(hostAndPort))].map((server) => `MAP ${server} ${server}`);
+  return [...own, 'MAP * ^NOTFOUND'].join(', ');
 }

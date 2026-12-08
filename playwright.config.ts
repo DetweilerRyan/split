@@ -9,7 +9,7 @@ import {
   liveblocksDevServerUrl,
 } from './e2e/liveblocksDevServer';
 import type { CastOptions } from './e2e/screenplay/fixtures';
-import { hostResolverRules } from './e2e/thisMachine';
+import { hostResolverRules, serversFor } from './e2e/thisMachine';
 
 // End-to-end acceptance tests: Gherkin features in e2e/features, run by Playwright Test through
 // playwright-bdd. docs/engineering/testing/end-to-end-testing.md says how to write them. The app and
@@ -66,7 +66,7 @@ export default defineConfig<object, CastOptions>({
     // over TCP. They don't stop WebRTC sending UDP to an IP address, which the policy stops.
     launchOptions: {
       args: [
-        `--host-resolver-rules=${hostResolverRules(appUrl)}`,
+        `--host-resolver-rules=${hostResolverRules(serversFor(appUrl))}`,
         '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       ],
     },

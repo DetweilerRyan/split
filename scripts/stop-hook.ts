@@ -46,6 +46,8 @@ const TOOLING = [
   'rev-dep.config.real.test.ts',
   'stryker.config.json',
   'package.json',
+  'e2e/thisMachine.ts',
+  'e2e/thisMachine.test.ts',
 ] as const;
 const WATCHED = [...new Set([...APP, ...TOOLING])];
 /** How long a session's fingerprint is kept after its last stop. */
