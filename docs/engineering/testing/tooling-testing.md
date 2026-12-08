@@ -61,7 +61,7 @@ These apply to tooling tests:
   - add the test and its module to the stop hook's `TOOLING` in `scripts/stop-hook.ts`;
   - add them, and each file the module reads, to `PATHS` in CI's `Tooling tests` job, as [CI](../ci.md#updating-what-ci-runs) says.
 - **Write a test of the end-to-end tests' setup that needs the browser as a Playwright test,** named `e2e/<name>.spec.ts`, in its own project in `playwright.config.ts`. `npm run test:e2e` runs it on every pull request.
-  - **Name it for what it checks, not after one module,** since it covers several files. It's the exception to naming a tooling test as a sidecar.
+  - **Name it for what it checks, not after one module,** since it covers several files. It's the exception to tooling tests' naming: it's no sidecar, and has no `.real.`, since it's a Playwright test, not a Vitest one.
 - **`e2e/offline.spec.ts` checks the actors' network blocks** in `e2e/screenplay/actor.ts` and `playwright.config.ts`.
   - **It fails** when an actor's browser reaches a server other than the app and the dev server. It also fails when a way it tries stops reaching that server from an unblocked browser.
   - **When a page gains a way to reach a server, or a block changes,** add a probe for it there.
