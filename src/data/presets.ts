@@ -5,6 +5,7 @@ import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 export const PRESETS = {
   plitvice: receiptSeedSchema.parse({
     title: 'Konoba Lička Kuća — Plitvice',
+    total: 84,
     cardTipEur: 0,
     cashTipEur: 12,
     bankUsd: 147.56,
@@ -35,6 +36,7 @@ export const PRESETS = {
   }),
   osteria: receiptSeedSchema.parse({
     title: 'Trattoria da Enzo al 29 — Roma',
+    total: 55,
     cardTipEur: 5,
     cashTipEur: 8,
     bankUsd: 121.52,

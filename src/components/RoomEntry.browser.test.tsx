@@ -14,6 +14,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const seed = receiptSeedSchema.parse({
   title: 'Taverna',
+  total: 5,
   cardTipEur: 0,
   cashTipEur: 0,
   bankUsd: 0,

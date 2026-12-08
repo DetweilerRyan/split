@@ -96,6 +96,7 @@ describe('useSeedImport', () => {
     const pending = window.sessionStorage.getItem(pendingSeedKey(roomId!));
     expect(JSON.parse(pending!)).toEqual({
       title: 'New Receipt',
+      total: 0,
       cardTipEur: 0,
       cashTipEur: 0,
       bankUsd: 0,

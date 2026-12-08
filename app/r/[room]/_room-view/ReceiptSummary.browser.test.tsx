@@ -56,6 +56,70 @@ async function renderSummary(snapshot: RoomSnapshot) {
   return { screen, expectRow, onCopySummary };
 }
 
+describe('ReceiptSummary: the printed total', () => {
+  it('shows no total, and no notice, for a room that has none', async () => {
+    const { screen } = await renderSummary(receipt);
+    await expect.element(screen.getByText('Receipt total')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('shows the total, with no notice, when the items add up to it', async () => {
+    const { screen } = await renderSummary(receiptWith({ total: 15.5 }));
+    await expect
+      .element(screen.getByRole('term').and(screen.getByText('Receipt total', { exact: true })))
+      .toBeVisible();
+    // The items subtotal and the total are both €15.50.
+    await expect
+      .element(screen.getByRole('definition').and(screen.getByText('€15.50', { exact: true })))
+      .toHaveLength(2);
+    await expect.element(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('shows the total, with no notice, when the items are one minor unit from it', async () => {
+    const { screen, expectRow } = await renderSummary(receiptWith({ total: 15.51 }));
+    await expectRow('Receipt total', '€15.51');
+    await expect.element(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('says what the items add up to when they no longer add up to the total', async () => {
+    const { screen, expectRow } = await renderSummary(receiptWith({ total: 17 }));
+    await expectRow('Receipt total', '€17.00');
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent('Items add up to €15.50; receipt total is €17.00.');
+  });
+
+  it('announces the notice in a region that is there before the items stop adding up', async () => {
+    const screen = await render(
+      <ReceiptSummary snapshot={receiptWith({ total: 15.5 })} onCopySummary={vi.fn()} />,
+    );
+    const status = screen.getByRole('status');
+    await expect.element(status).toHaveAttribute('aria-live', 'polite');
+    await expect.element(status).toBeEmptyDOMElement();
+    await screen.rerender(
+      <ReceiptSummary snapshot={receiptWith({ total: 17 })} onCopySummary={vi.fn()} />,
+    );
+    await expect
+      .element(status)
+      .toHaveTextContent('Items add up to €15.50; receipt total is €17.00.');
+  });
+
+  it("shows a total that isn't an amount as written, marked, with no notice", async () => {
+    const { screen } = await renderSummary(receiptWith({ total: 'seventeen' }));
+    await expect
+      .element(screen.getByRole('definition').and(screen.getByText(/^seventeen/)))
+      .toHaveTextContent("seventeen Can't read this amount");
+    await expect.element(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('compares the items with a total of 0', async () => {
+    const { screen } = await renderSummary(receiptWith({ total: 0 }));
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent('Items add up to €15.50; receipt total is €0.00.');
+  });
+});
+
 describe('ReceiptSummary', () => {
   it('names the receipt and gives its currency, items subtotal and card total', async () => {
     const { screen, expectRow } = await renderSummary(receipt);

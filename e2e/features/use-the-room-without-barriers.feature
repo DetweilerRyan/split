@@ -3,7 +3,7 @@ Feature: Use the room without barriers
   An automated check finds the barriers it can; people still check the rest by hand.
 
   Scenario Outline: Nothing in the <window> window stands in the way
-    Given Claude has read a receipt from "Luigi's" for "Alice" and "Bob":
+    Given Claude has read a receipt from "Luigi's" for "Alice" and "Bob", totalling "12.00":
       | item   | price |
       | Burger | 12.00 |
     And Claude has created a receipt room

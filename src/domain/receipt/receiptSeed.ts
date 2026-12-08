@@ -5,10 +5,12 @@ import {
   type CurrencyCode,
   convertsTo,
   currencyCodeSchema,
+  currencyExponent,
   defaultCurrencyCode,
 } from '../money/currency';
 import { rateDateSchema } from '../money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
+import { type TotalMismatch, totalMismatch } from './receiptTotal';
 import { phoneSchema, websiteSchema } from './restaurantLinks';
 import { MAX_ITEM_ID, itemIdSchema } from './roomSnapshot';
 
@@ -103,7 +105,7 @@ const writtenItems = immutable(
     )
     .max(MAX_ITEMS, { error: `must have at most ${MAX_ITEMS} entries` })
     .describe(
-      'Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. Never add VAT, tax, discount or subtotal lines as items. The sum of eur must equal the printed total.',
+      "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. When the unit price doesn't divide the line's printed amount evenly, put the leftover on its last entry, so each line's entries add up to its printed amount. Enter each tax, service charge, discount, deposit and cash-rounding line as an item, with a negative eur for one that takes money off. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur must equal total.",
     )
     // `when` keeps this running alongside per-item type errors, as the old validator did.
     .check(
@@ -183,6 +185,47 @@ function withoutOwnDisplayCurrency<T extends SeedCurrencies>(seed: T): Omit<T, '
   return rest;
 }
 
+/** `amount` as an agent reads it, with its currency's decimals and code, such as `16.50 EUR`. */
+function moneyText(amount: number, currency: CurrencyCode): string {
+  return `${amount.toFixed(currencyExponent(currency))} ${currency}`;
+}
+
+/** What an agent does when the items add up to less than the total: a line is missing. */
+const ITEMS_SHORT =
+  'find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item';
+
+/** What an agent does when the items add up to more than the total: a line is extra. */
+const ITEMS_OVER =
+  'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
+
+/**
+ * Why a seed's total is refused, saying by how much its items miss it, and what to change, by
+ * whether they add up to less or more, so an agent can correct the seed and call again.
+ */
+function totalMismatchMessage(
+  { itemsSum, total, difference, short }: TotalMismatch,
+  currency: CurrencyCode,
+): string {
+  const gap = `${moneyText(Math.abs(difference), currency)} ${short ? 'less' : 'more'}`;
+  return `is ${moneyText(total, currency)}, but the items add up to ${moneyText(itemsSum, currency)}, ${gap}; ${short ? ITEMS_SHORT : ITEMS_OVER}`;
+}
+
+/**
+ * Why a seed is refused when its items don't add up to its total, as `totalMismatch` decides, or
+ * `null` when they do.
+ */
+function totalProblem(
+  seed: Pick<z.output<typeof writtenSeed>, 'currency' | 'items' | 'total'>,
+): string | null {
+  const currency = seed.currency ?? defaultCurrencyCode;
+  const mismatch = totalMismatch(
+    seed.items.map(({ eur }) => eur),
+    seed.total,
+    currency,
+  );
+  return mismatch === null ? null : totalMismatchMessage(mismatch, currency);
+}
+
 /** The seed's fields, each decoded through its codec, as an agent writes them. */
 const writtenSeed = immutable(
   z.object({
@@ -206,6 +249,9 @@ const writtenSeed = immutable(
       .describe(
         'Short agent-inferred label for the occasion, e.g. "Dinner", "Birthday dinner", "Thanksgiving lunch". Omit when there is no basis for a guess.',
       ),
+    total: amount.describe(
+      "The grand total printed on the receipt, before any tip, in the receipt currency: the amount the receipt's own lines add up to, any cash rounding included. Enter tax, service charges, discounts, deposits and rounding lines as items, so the items add up to it.",
+    ),
     cardTipEur: amount.describe('Tip paid by card, in the receipt currency. Use 0 when unknown.'),
     cashTipEur: amount.describe('Tip paid in cash, in the receipt currency. Use 0 when unknown.'),
     bankUsd: amount.describe(
@@ -242,19 +288,25 @@ const writtenSeed = immutable(
  * `create_receipt_room` tool. It decodes each value with rules through the codec the room reads it
  * with, and refuses a seed holding one that doesn't decode. It encodes a seed for a link or storage.
  * A display currency equal to the receipt currency decodes as none, as the owner decided on #262,
- * and encoding refuses a seed holding one, which wouldn't decode back to itself.
+ * and encoding refuses a seed holding one, which wouldn't decode back to itself. It refuses a seed
+ * whose items don't add up to its total, as #235 decided.
  */
 export const receiptSeedSchema = z.codec(
   writtenSeed,
   // Only `writtenSeed` makes the value decoding checks here, and encoding hands it on to
-  // `writtenSeed`, which checks every field; so this checks only the rule between the currencies.
+  // `writtenSeed`, which checks every field; so this checks only the rules between fields: the
+  // currencies, and the items against the total.
   immutable(
     z
       .custom<z.output<typeof writtenSeed>>(
         (value) => typeof value === 'object' && value !== null,
         { error: 'must be an object' },
       )
-      .refine(convertsOrNone, { error: 'displayCurrency must differ from currency' }),
+      .refine(convertsOrNone, { error: 'displayCurrency must differ from currency' })
+      .superRefine((seed, ctx) => {
+        const message = totalProblem(seed);
+        if (message !== null) ctx.addIssue({ code: 'custom', path: ['total'], message });
+      }),
   ),
   { decode: withoutOwnDisplayCurrency, encode: (seed) => seed },
 );
