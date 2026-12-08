@@ -355,6 +355,10 @@ export function EditReceiptDrawer({
             onChange={(event) => chooseDisplayCurrency(event.target.value, onDisplayCurrency)}
           >
             <option value="">None</option>
+            {/* Drops the receipt currency before adding the stored display currency, so a display
+                currency equal to the receipt currency, which a seed or two peers' edits can store,
+                still shows, once, and "None" clears it. The owner chose this on #257; the rest of
+                that state is #262. */}
             {withChosen(
               currencies.filter((code) => code !== snapshot.currency),
               snapshot.displayCurrency,
