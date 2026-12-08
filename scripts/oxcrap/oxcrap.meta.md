@@ -296,13 +296,18 @@ The project's Claude Code Stop hook runs `npm run oxcrap:app` or `npm run oxcrap
 - **It has a column,** unlike the issue's proposal, which judged a function's line enough to find it. The research below settled it, and the owner can overrule it on [#201](https://github.com/DetweilerRyan/split/pull/201).
   - **Several functions often share a line in TypeScript,** such as two arrows. With `nestedFunctions: "own"`, only the column tells their lines apart.
   - **Comparable tools print one:** tsc, oxlint's `-f unix`, ruff's concise output and gocyclo.
-  - **oxCrap keeps columns from 0, in UTF-16 units,** as a function's `Position` holds them, and adds 1 only where it prints one.
+  - **oxCrap keeps columns from 0, in UTF-16 units,** as a function's `Position` holds them, and changes one only where it prints it. It adds 1, and takes 1 off a first-line column after a byte-order mark, as below.
   - **A function's column is where its node starts:** the `function` keyword of a declaration, after any `export`, an arrow's parameters, or a method's or object shorthand's `(`, not its name or `async`.
   - **It counts as tsc and VS Code do, not as GNU does:** in UTF-16 units, with a tab as 1. GNU's page also asks for tab stops every 8 columns and display widths for wide characters, which editors don't use to jump to a column.
   - **A byte-order mark at the start of a file isn't counted,** since editors and tsc drop it ([#206](https://github.com/DetweilerRyan/split/issues/206)). Before #206, every first-line column in such a file printed 1 higher than an editor shows.
     - **Positions keep the mark, and only the printed column drops it.** oxCrap matches coverage to functions by position, and Vitest's v8 report counts the mark on line 1.
     - **The evidence,** from Vitest 5.0.5 with v8 coverage on two files that differ only by a leading mark: every first-line column in the report was 1 higher for the marked file, and every other line was the same.
+    - **Babel-instrumented reports count the mark too,** such as Jest's default coverage, on 2026-12-08:
+      - Jest's [`ScriptTransformer`](https://raw.githubusercontent.com/jestjs/jest/main/packages/jest-transform/src/ScriptTransformer.ts) reads a file as UTF-8 and removes only a shebang, never the mark.
+      - `@babel/parser` 7.29.15, which babel-plugin-istanbul instruments with, puts `function` after a mark at column 8, not 7.
+      - nyc and `@vitest/coverage-istanbul` weren't checked.
     - **Stripping the mark before parsing was rejected,** though #206 preferred it if both kept the match. It moved oxCrap's first-line positions 1 left of the report's, and the match went wrong. An uncalled arrow after `export const handlers = [` scored 100%. The report put the array's statement, which ran, 1 column right of the array, so at the stripped arrow's start.
+    - **Stripping the mark and shifting the report's first-line columns 1 left was rejected too.** It makes two changes where one does, and it changes the report oxCrap is given. A report written without the mark would then be shifted wrongly.
     - **The scenario in `coverage-report.feature` checks both,** from a real Vitest run: it fails with the old columns, and with stripping.
 - **A finding about a `@crap-allow` comment points at the comment,** at its first line and its column there, as it already did by line.
 - **Findings are sorted together by file, line and column.** Comment findings used to print before the functions' findings, so with a column on every line, `src/a.ts:3:44:` could print before `src/a.ts:1:1:`. A review on [#201](https://github.com/DetweilerRyan/split/pull/201) found it, and the owner chose to sort them ([feedback](https://github.com/DetweilerRyan/split/pull/201#issuecomment-7296045110)). The sort is stable, so a comment and a function at the same place keep the comment first.

@@ -3,7 +3,8 @@ import type { Comment, Fn, Parsed } from './functions.ts';
 
 /**
  * Something to print about a place in a file: a 1-based line and a 0-based column in UTF-16
- * units, as a function's `Position` gives them.
+ * units, as a function's `Position` gives them. In a file that starts with a byte-order mark,
+ * run.ts takes 1 off a first-line column before printing it, as editors don't count the mark.
  */
 export type Finding = {
   readonly file: string;
