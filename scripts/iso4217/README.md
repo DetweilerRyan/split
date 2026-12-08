@@ -42,9 +42,10 @@ A JSON file, formatted as oxfmt writes it, holding:
 
 - **Each entry holds a code, its minor units and an https `source`,** and may hold a `note`.
 - **List a withdrawn code the file knows whose ISO number isn't 2.** A code ISO gave 2 needs an entry only when a runtime shows another number, as MRO's note says.
-- **Take the number from archived SIX or ISO XML where an edition lists the code.** The Wayback Machine holds SIX's `list_one.xml` from 2015 and ISO's `table_a1.xml` from 2013. Otherwise take it from the BSI table that [SAP's documentation](https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm) copies.
+- **Take the number from archived SIX or ISO XML where an edition lists the code.** The Wayback Machine holds SIX's `list_one.xml` from 2015 and ISO's `table_a1.xml` from 2013. Otherwise take it from ISO's Table A.1 as BSI published it, [archived in 2004](https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc).
 - **Never take it from CLDR or a runtime's `Intl`.** CLDR's `digits` differ from ISO's.
-- **Give a code 2, with a note saying so, when its sources disagree,** as for ROL and BYB.
+- **Note where another source gives another number,** as ROL's note says OpenJDK gives 0.
+- **Give a code 2, with a note saying so, when no ISO source lists it but another source gives another number,** as for BYB, which only OpenJDK lists, as 0.
 - **A withdrawn code ISO gives as `N.A.`,** such as XFO and XFU, needs no entry. It gets 2, as a current one does.
 
 The generator refuses a table that isn't that shape, that lists a code twice, or that names a code it doesn't know.
