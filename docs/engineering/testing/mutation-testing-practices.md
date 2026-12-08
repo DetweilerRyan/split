@@ -39,7 +39,7 @@ To find the mutants [property testing's rule on property-only mutants](property-
    - **For the run without them,** include only its example tests.
    - **Leave out its `.real.test.ts` files from both.**
 2. **Take each config's alias, plugins and `setupFiles` from the config the module's tests run in:** `vitest.config.ts`'s `unit` project for the app, or `vitest.tooling.config.ts` for `scripts/`.
-3. **Copy `stryker.config.json` for each run.** Change only `mutate`, to the module, and `vitest.configFile`, to that run's Vitest config.
+3. **Copy `stryker.config.json` for each run.** Set its `mutate` to the module, and its `vitest.configFile` to that run's Vitest config.
 4. **Set `thresholds.break` to `null` in each copy.** Otherwise a run scoring below it exits 1, after its report.
 5. **Run each copy** with `npx stryker run <copy>`.
 6. **Compare the survived and no-coverage mutants each run prints.** Take each mutant that only the run without the property tests lists.

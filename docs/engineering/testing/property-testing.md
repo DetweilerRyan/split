@@ -55,10 +55,10 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
   - **To check a mutant you made by hand, run it against the example test files alone.** Name each one as a filter, so no property file runs:
 
     ```bash
-    npx vitest run <folder>/<module>.test <folder>/<module>.browser.test <folder>/<module>.real.test --coverage.enabled=false
+    npx vitest run <folder>/<module>.test <folder>/<module>.browser.test <folder>/<module>.real.test --coverage.enabled=false --passWithNoTests
     ```
 
-    A filter that matches no file does no harm. For a file under `scripts/`, add `-c vitest.tooling.config.ts`. Then run the same command with `-c vitest.tooling-real.config.ts`, which runs `<module>.real.test`. Don't use `--exclude` for this; it doesn't reach the projects in `vitest.config.ts`.
+    A filter that matches no file does no harm. The mutant survives the example tests when each run exits 0 and no test fails. For a file under `scripts/`, add `-c vitest.tooling.config.ts`. Then run the same command with `-c vitest.tooling-real.config.ts`, which runs `<module>.real.test`. Don't use `--exclude` for this; it doesn't reach the projects in `vitest.config.ts`.
 
   - **To check Stryker's mutants, compare a Stryker run without the property tests,** as [mutation testing practices](mutation-testing-practices.md#without-the-property-tests) says.
 - **When a review or a mutation run finds a bug a property test missed,** add the dimension that would have caught it. Then confirm the property fails with the fix undone.
