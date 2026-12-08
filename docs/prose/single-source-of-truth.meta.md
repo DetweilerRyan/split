@@ -8,9 +8,10 @@ The reasons for [Single source of truth](single-source-of-truth.md)'s rules. The
 - **Why here:** a catalogue of code is a second copy of facts the code already holds, which is what single source of truth exists to stop. It drifts each time the code changes, as #169 showed. A container's rename and a change to its slots each meant editing the testing documents and the code design principles.
 - **What counts as the point,** and so stays:
   - **the file the reader opens or changes,** since a rule about a config file can't be followed without its name;
-  - **a fact the code owns,** which rule 4 already sends to the code;
-  - **one example,** where a rule is unclear without it.
-- **An example written in the document is preferred,** because it's under the document's control. A snippet with made-up names stays true when the code that inspired it is renamed, moved or deleted.
+  - **a fact the code owns,** which rule 4 already sends to the code.
+- **No example from the codebase,** as the owner asked on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7500259470), 2026-12-08: "stop putting examples from the code base into the docs". Until then, a rule could name code as its one example, and an example written in the document was only preferred.
+  - **Why:** on #243 itself, `naming.md`'s examples named code the same pull request renamed twice. Each rename meant editing the rule as well as the code.
+  - **Why made-up names:** a snippet about something the app doesn't have is under the document's control. No rename, move or deletion makes it stale, and no reader takes it for a list of where the rule applies.
 - **Concepts aren't code.** A list such as the services a test must never call names no file, and it sets a rule's scope, so it stays.
 - **Tool documentation and sidecars are exempt.** A script's README is about that script's code. A sidecar's history records the code of its time, and rewriting it would falsify the record.
 - **What the sweep on #171 kept as generic rules:** facts a removed example had carried. Examples are the `readOnly` hazard of a served JSON Schema, and the "within one module" condition on keeping a `switch`. An independent comparison found each of these when it was first cut.

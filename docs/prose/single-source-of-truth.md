@@ -37,9 +37,8 @@ Code changes far more often than the rules it follows. A document that names the
 - **Write a rule in terms of what to do,** not of where the code already does it. Don't list the files, components or functions that follow a rule.
 - **Name code only where the name is the point:**
   - the file the reader opens or changes, such as the config file a rule is about, or the script a procedure runs;
-  - a fact the code owns, as [rule 4](#rules) says;
-  - one example, when a rule is unclear without it.
-- **Prefer an example written in the document** to a pointer at the code. A short snippet stays true when the code that inspired it changes.
+  - a fact the code owns, as [rule 4](#rules) says.
+- **Make up an example's names, and never take an example from the codebase.** Write it about something the app doesn't have, so no code change makes it stale.
 - **A tool's own documentation describes the tool's code.** A script's README names its files and options, since they're what it documents.
 - **A sidecar records cases as they were.** Its history names the code of the time; leave that as it is.
 

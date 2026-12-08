@@ -12,11 +12,11 @@ Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](..
 
 ## The environment's variables
 
-These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How `src/env.ts` reads and checks each variable is in [Types and schemas](types-and-schemas.md#the-environment).
+These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How the app reads and checks each variable is in [Types and schemas](types-and-schemas.md#the-environment).
 
-- **Fail `next build` on any public variable that's set but malformed.** `next.config.ts` imports `env.ts`, which checks the public environment when it loads.
-- **Fail a Vercel production or preview build whose server variables are missing or malformed.** `next.config.ts` calls `checkDeployedServerEnv()`, which checks them when `VERCEL_ENV` is `production` or `preview`.
-- **Check the server variables again when the server reads them,** through `serverEnv()`, since local and CI builds skip that check. A route then answers with an error, and logs which variable is wrong.
+- **Fail `next build` on any public variable that's set but malformed.**
+- **Fail a Vercel production or preview build whose server variables are missing or malformed.**
+- **Check the server variables again when the server reads them,** since local and CI builds skip that check. A route then answers with an error, and logs which variable is wrong.
 
 ## Changing this document
 

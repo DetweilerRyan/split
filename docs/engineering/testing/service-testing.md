@@ -14,11 +14,11 @@ A test of a module that calls a third-party service from the app's server, run a
 - **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For a service test, what the service holds or answers, in full:
 
   ```ts
-  // ✅ Specific: the room's access, as Liveblocks holds it
-  expect((await liveblocks.getRoom(roomId)).defaultAccesses).toStrictEqual([]);
+  // ✅ Specific: the bucket's access, as the service holds it
+  expect((await storage.getBucket(bucketName)).publicAccess).toBe(false);
 
   // ❌ Vague: only that the call didn't fail
-  await expect(rooms.create(roomId)).resolves.toBeUndefined();
+  await expect(buckets.create(bucketName)).resolves.toBeUndefined();
   ```
 
 - **It reaches only the local copy,** as [Tests stay offline](testing-conventions.md#tests-stay-offline) says. Use the copy's fixed keys, such as `sk_localdev`, never a real one.
@@ -28,7 +28,7 @@ A test of a module that calls a third-party service from the app's server, run a
 
 ### When to write one
 
-Write one for each module that calls a third-party service from the app's server, such as `app/api/_liveblocks/liveblocks.ts`. Test each behaviour that the code using the module relies on, refusals and timeouts included. Test the code that uses the module over a fake, in its own unit test.
+Write one for each module that calls a third-party service from the app's server. Test each behaviour that the code using the module relies on, refusals and timeouts included. Test the code that uses the module over a fake, in its own unit test.
 
 ### Writing one
 
