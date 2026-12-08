@@ -2,7 +2,7 @@ import { devices, type Browser, type Page } from '@playwright/test';
 import type { z } from 'zod';
 import type { receiptSeedSchema } from '../../src/domain/receipt/receiptSeed';
 import type { ReadonlyURL } from '../../src/utils/types/readonlyURL';
-import { allowedHosts } from '../thisMachine';
+import { allowedHosts, serversFor } from '../thisMachine';
 import { connectToMcpServer, type McpSession, type ToolResult } from './mcp';
 
 /** Something an actor does, made of interactions with the abilities the actor has. */
@@ -76,7 +76,7 @@ export function createActor(
 ): Actor {
   let page: Page | undefined;
   let mcp: McpSession | undefined;
-  const servers = allowedHosts(baseURL);
+  const servers = allowedHosts(serversFor(baseURL));
   function isElsewhere(url: ReadonlyURL): boolean {
     return !servers.has(url.host);
   }

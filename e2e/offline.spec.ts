@@ -4,29 +4,34 @@ import { createServer as createHttpServer } from 'node:http';
 import { connect, createServer, type AddressInfo } from 'node:net';
 import { chromium, expect, test } from '@playwright/test';
 import { createActor } from './screenplay/actor';
-import { hostResolverRules } from './thisMachine';
 
 // Tests stay offline (docs/engineering/testing/end-to-end-testing.md): this checks that an actor's
-// browser can't reach another host by any way a page has. The other host is a second address on
+// browser can't reach another server by any way a page has. The other host is a second address on
 // this machine's loopback, which the actor treats as any other host, so the test sees what
-// reaches it without anything leaving the machine.
+// reaches it without anything leaving the machine. Another port on localhost stands for a server
+// on this machine that's neither the app nor the dev server.
 const otherHost = '127.0.0.2';
 
-/** What reaches the other host when nothing stops it: one entry for each way `reachEveryWay` tries. */
+/** What reaches them when nothing stops it: one entry for each way `reachEveryWay` tries. */
 const everyWay = [
-  'TCP: GET /by-fetch HTTP/1.1',
-  'TCP: GET /by-service-worker HTTP/1.1',
-  'TCP: GET /by-websocket HTTP/1.1',
-  'TCP: GET /by-worker-websocket HTTP/1.1',
-  'TCP: a STUN message, as TURN over TCP sends',
-  'UDP: to the STUN port',
-  'UDP: to the WebTransport port',
+  'TCP to 127.0.0.2: GET /by-fetch HTTP/1.1',
+  'TCP to 127.0.0.2: GET /by-service-worker HTTP/1.1',
+  'TCP to 127.0.0.2: GET /by-websocket HTTP/1.1',
+  'TCP to 127.0.0.2: GET /by-worker-websocket HTTP/1.1',
+  'TCP to 127.0.0.2: a STUN message, as TURN over TCP sends',
+  'TCP to another port on localhost: GET /by-fetch HTTP/1.1',
+  'TCP to another port on localhost: GET /by-worker-websocket HTTP/1.1',
+  'UDP to 127.0.0.2: to the STUN port',
+  'UDP to 127.0.0.2: to the WebTransport port',
 ];
 
-/** The other host's addresses, for each way a page reaches a host. */
-type OtherHost = {
-  readonly http: string;
-  readonly webSocket: string;
+/** A server's addresses for HTTP and WebSockets. */
+type TcpServer = { readonly http: string; readonly webSocket: string };
+
+/** The other servers' addresses, for each way a page reaches one. */
+type OtherServers = {
+  readonly otherHost: TcpServer;
+  readonly anotherPort: TcpServer;
   readonly stun: string;
   readonly turnOverTcp: string;
   readonly webTransport: string;
@@ -74,21 +79,20 @@ async function listenForUdp(label: string) {
     const arrived = new Promise<void>((resolve) => (sentinelArrived = resolve));
     socket.send('sentinel', port, otherHost);
     await arrived;
-    return Array.from({ length: count }, () => `UDP: to the ${label} port`);
+    return Array.from({ length: count }, () => `UDP to ${otherHost}: to the ${label} port`);
   }
 
   return { port, settle, close: () => socket.close() };
 }
 
 /**
- * Listens on the other host for TCP, as HTTP and WebSockets use, and UDP, as STUN and WebTransport
- * use. `settle` makes a last connection and sends a last datagram to each port, and waits for them.
- * Each socket's queue is first in, first out, so everything that arrived before them is counted.
+ * Listens for TCP on `address`. `settle` makes a last connection of its own and waits for it, then
+ * for what each earlier connection sent first.
  */
-async function listenOnOtherHost() {
+async function listenForTcp(address: string, label: string) {
   const connections: Connection[] = [];
-  let tcpArrivedFrom: ((fromPort: number | undefined) => void) | undefined;
-  const tcp = createServer((socket) => {
+  let arrivedFrom: ((fromPort: number | undefined) => void) | undefined;
+  const server = createServer((socket) => {
     const sent = new Promise<string>((resolve) => {
       socket.once('data', (data) => {
         resolve(whatItSent(Buffer.from(data).toString('latin1')));
@@ -99,21 +103,19 @@ async function listenOnOtherHost() {
       setTimeout(() => resolve('a connection that sent nothing'), 2_000);
     });
     connections.push({ fromPort: socket.remotePort, sent });
-    tcpArrivedFrom?.(socket.remotePort);
+    arrivedFrom?.(socket.remotePort);
   });
-  tcp.listen(0, otherHost);
-  await listening(tcp);
-  const tcpPort = (tcp.address() as AddressInfo).port;
-  const stun = await listenForUdp('STUN');
-  const webTransport = await listenForUdp('WebTransport');
+  server.listen(0, address);
+  await listening(server);
+  const { port } = server.address() as AddressInfo;
 
-  /** Everything that reached the other host before the sentinels did. */
-  async function settleTcp(): Promise<readonly string[]> {
-    const sentinel = connect(tcpPort, otherHost);
+  /** What each connection that arrived before the sentinel sent first. */
+  async function settle(): Promise<readonly string[]> {
+    const sentinel = connect(port, address);
     await once(sentinel, 'connect');
     const sentinelPort = sentinel.localPort;
     await new Promise<void>((resolve) => {
-      tcpArrivedFrom = (fromPort) => {
+      arrivedFrom = (fromPort) => {
         if (fromPort === sentinelPort) resolve();
       };
       if (connections.some(({ fromPort }) => fromPort === sentinelPort)) resolve();
@@ -122,43 +124,63 @@ async function listenOnOtherHost() {
     const sent = await Promise.all(
       connections.filter(({ fromPort }) => fromPort !== sentinelPort).map(({ sent }) => sent),
     );
-    return sent.map((what) => `TCP: ${what}`);
+    return sent.map((what) => `TCP to ${label}: ${what}`);
   }
 
+  return { port, settle, close: () => server.close() };
+}
+
+/**
+ * Listens on the other host for TCP, as HTTP and WebSockets use, and UDP, as STUN and WebTransport
+ * use, and on another port on localhost for TCP. `settle` sends a last connection or datagram to
+ * each and waits for them. Each socket's queue is first in, first out, so everything that arrived
+ * before them is counted.
+ */
+async function listenForOtherServers() {
+  const tcp = await listenForTcp(otherHost, otherHost);
+  const anotherPort = await listenForTcp('127.0.0.1', 'another port on localhost');
+  const stun = await listenForUdp('STUN');
+  const webTransport = await listenForUdp('WebTransport');
+  const listeners = [tcp, anotherPort, stun, webTransport];
+
   async function settle(): Promise<readonly string[]> {
-    const arrivals = await Promise.all([settleTcp(), stun.settle(), webTransport.settle()]);
+    const arrivals = await Promise.all(listeners.map((listener) => listener.settle()));
     return arrivals.flat();
   }
 
   function close() {
-    tcp.close();
-    stun.close();
-    webTransport.close();
+    for (const listener of listeners) listener.close();
   }
 
-  const addresses: OtherHost = {
-    http: `http://${otherHost}:${tcpPort}`,
-    webSocket: `ws://${otherHost}:${tcpPort}`,
+  const addresses: OtherServers = {
+    otherHost: {
+      http: `http://${otherHost}:${tcp.port}`,
+      webSocket: `ws://${otherHost}:${tcp.port}`,
+    },
+    anotherPort: {
+      http: `http://localhost:${anotherPort.port}`,
+      webSocket: `ws://localhost:${anotherPort.port}`,
+    },
     stun: `stun:${otherHost}:${stun.port}`,
-    turnOverTcp: `turn:${otherHost}:${tcpPort}?transport=tcp`,
+    turnOverTcp: `turn:${otherHost}:${tcp.port}?transport=tcp`,
     webTransport: `https://${otherHost}:${webTransport.port}/`,
   };
   return { addresses, settle, close };
 }
 
 /** The service worker the page registers, which installs only once its own request has settled. */
-function serviceWorkerReaching(otherHost: OtherHost): string {
-  const url = JSON.stringify(`${otherHost.http}/by-service-worker`);
+function serviceWorkerReaching(others: OtherServers): string {
+  const url = JSON.stringify(`${others.otherHost.http}/by-service-worker`);
   return `self.addEventListener('install', (event) => event.waitUntil(fetch(${url}).catch(() => undefined)));`;
 }
 
 const serviceWorkerPath = '/offline-probe-worker.js';
 
 /**
- * Runs in the page: reaches for the other host every way a page can, and waits for each. STUN and
- * WebTransport keep waiting for a host that never answers, but their first packets go at once.
+ * Runs in the page: reaches for the other servers every way a page can, and waits for each. STUN
+ * and WebTransport keep waiting for a host that never answers, but their first packets go at once.
  */
-async function reachEveryWay(otherHost: OtherHost): Promise<void> {
+async function reachEveryWay(others: OtherServers): Promise<void> {
   function briefly(promise: Promise<unknown>) {
     return Promise.race([
       promise.catch(() => undefined),
@@ -166,20 +188,23 @@ async function reachEveryWay(otherHost: OtherHost): Promise<void> {
     ]);
   }
 
-  await fetch(`${otherHost.http}/by-fetch`).catch(() => undefined);
+  /** A worker's WebSocket, which no route sees. */
+  async function workerWebSocket(url: string) {
+    const source = `const socket = new WebSocket(${JSON.stringify(url)});
+socket.addEventListener('close', () => postMessage('closed'));`;
+    const worker = new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
+    await new Promise((resolve) => worker.addEventListener('message', resolve));
+    worker.terminate();
+  }
+
+  for (const server of [others.otherHost, others.anotherPort]) {
+    await fetch(`${server.http}/by-fetch`).catch(() => undefined);
+    await workerWebSocket(`${server.webSocket}/by-worker-websocket`);
+  }
 
   await new Promise((resolve) => {
-    new WebSocket(`${otherHost.webSocket}/by-websocket`).addEventListener('close', resolve);
+    new WebSocket(`${others.otherHost.webSocket}/by-websocket`).addEventListener('close', resolve);
   });
-
-  // A worker's WebSocket, which no route sees.
-  const workerSource = `const socket = new WebSocket(${JSON.stringify(`${otherHost.webSocket}/by-worker-websocket`)});
-socket.addEventListener('close', () => postMessage('closed'));`;
-  const worker = new Worker(
-    URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' })),
-  );
-  await new Promise((resolve) => worker.addEventListener('message', resolve));
-  worker.terminate();
 
   const registration = await navigator.serviceWorker
     // serviceWorkerPath: a function that runs in the page can't read the test's constants.
@@ -188,7 +213,7 @@ socket.addEventListener('close', () => postMessage('closed'));`;
   if (registration !== undefined) await navigator.serviceWorker.ready;
 
   try {
-    const transport = new WebTransport(otherHost.webTransport);
+    const transport = new WebTransport(others.webTransport);
     await briefly(transport.ready);
     transport.close();
   } catch {
@@ -198,8 +223,8 @@ socket.addEventListener('close', () => postMessage('closed'));`;
   // STUN over UDP, and TURN over TCP, which WebRTC still uses when it may not send UDP.
   const peer = new RTCPeerConnection({
     iceServers: [
-      { urls: otherHost.stun },
-      { urls: otherHost.turnOverTcp, username: 'probe', credential: 'probe' },
+      { urls: others.stun },
+      { urls: others.turnOverTcp, username: 'probe', credential: 'probe' },
     ],
   });
   peer.createDataChannel('probe');
@@ -214,11 +239,11 @@ socket.addEventListener('close', () => postMessage('closed'));`;
 }
 
 /** A page on this machine, with the service worker, for a browser that nothing blocks. */
-async function serveProbePage(otherHost: OtherHost) {
+async function serveProbePage(others: OtherServers) {
   const server = createHttpServer((request, response) => {
     if (request.url === serviceWorkerPath) {
       response.setHeader('content-type', 'text/javascript');
-      response.end(serviceWorkerReaching(otherHost));
+      response.end(serviceWorkerReaching(others));
     } else {
       response.setHeader('content-type', 'text/html');
       response.end('<!doctype html><title>Probe</title>');
@@ -232,14 +257,14 @@ async function serveProbePage(otherHost: OtherHost) {
   };
 }
 
-test("an actor's browser reaches no other host, by any way a page has", async ({
+test("an actor's browser reaches no other server, by any way a page has", async ({
   browser,
   baseURL,
 }) => {
   if (baseURL === undefined) throw new Error('playwright.config.ts must set use.baseURL.');
 
-  await test.step('every way reaches the other host from a browser nothing blocks', async () => {
-    const other = await listenOnOtherHost();
+  await test.step('every way reaches them from a browser nothing blocks', async () => {
+    const other = await listenForOtherServers();
     const site = await serveProbePage(other.addresses);
     // The test runner launches with the config's launch options unless they're overridden.
     const unblocked = await chromium.launch({ args: [] });
@@ -255,8 +280,8 @@ test("an actor's browser reaches no other host, by any way a page has", async ({
     }
   });
 
-  await test.step("nothing reaches it from an actor's browser", async () => {
-    const other = await listenOnOtherHost();
+  await test.step("nothing reaches them from an actor's browser", async () => {
+    const other = await listenForOtherServers();
     const actor = createActor('Probe', browser, baseURL, { lacksTemporal: false });
     try {
       const page = await actor.browseTheWeb();
@@ -274,11 +299,4 @@ test("an actor's browser reaches no other host, by any way a page has", async ({
       other.close();
     }
   });
-});
-
-test('the resolver rules name an IPv6 server by its address, without brackets', () => {
-  // Chromium matches the rules against a host without its brackets, so `[::1]` would exclude nothing.
-  const rules = hostResolverRules('http://[::1]:3100/').split(', ');
-  expect(rules).toContain('EXCLUDE ::1');
-  expect(rules).not.toContain('EXCLUDE [::1]');
 });

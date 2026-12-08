@@ -32,6 +32,7 @@ const ignored = [
   'scripts/**',
   'rev-dep.config.real.test.ts',
   'oxlintrc.real.test.ts',
+  'e2e/thisMachine.test.ts',
 ];
 
 export default defineConfig({
