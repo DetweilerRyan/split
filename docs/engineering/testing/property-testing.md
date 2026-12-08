@@ -51,7 +51,7 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
 - **Don't write a property that only restates what the generator guarantees,** such as checking that a generated positive number is positive. It passes whatever the code does.
 - **Show a new property can fail.** Break the code it checks, for example by removing a branch or changing a rule, and confirm the property fails. Then put the code back. A property that passes either way tests nothing.
   - **Mutation testing breaks most of the rules a generator varies for you,** where it runs, as [mutation testing practices](mutation-testing-practices.md) says. A mutant on such a rule that survives means no dimension reaches it. Break by hand only the rules no mutant can undo, such as a call wrapped around a value, which no mutator removes.
-- **When a property kills a mutant that no example test kills, add an example test that kills it.** This holds for a mutant you made by hand and for one Stryker made.
+- **When a property kills a mutant that none of its module's example tests kills, add one to them that kills it.** This holds for a mutant you made by hand and for one Stryker made.
   - **To check a mutant you made by hand, run it against the example test files alone.** Name each one as a filter, so no property file runs:
 
     ```bash
