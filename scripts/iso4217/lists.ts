@@ -50,6 +50,28 @@ function entryCode(entry: string, name: string): string | undefined {
 }
 
 /**
+ * Whether an entry marks its currency a fund, with `IsFund` on its name. SIX writes `"true"` in
+ * List One, but `"WAHR"`, German for true, in List Three, so it reads both, in any case. Any other
+ * value throws, so a new spelling can't make a fund look offered.
+ */
+function isFund(entry: string, code: string): boolean {
+  const value = /<CcyNm[^>]*\bIsFund="([^"]*)"/.exec(entry)?.[1];
+  switch (value?.toLowerCase()) {
+    case undefined:
+    case 'false':
+    case 'falsch':
+      return false;
+    case 'true':
+    case 'wahr':
+      return true;
+    default:
+      throw new Error(
+        `List One marks ${code} IsFund="${value}", which is neither true nor false. Check SIX's list, then teach isFund in scripts/iso4217/lists.ts the new value.`,
+      );
+  }
+}
+
+/**
  * Reads List One, SIX's current codes. A code is offered when an entry for it is no fund and
  * has a number of minor units: that leaves out funds such as CLF, and units with no minor unit,
  * such as gold (XAU), the SDR (XDR) and the testing code (XTS).
@@ -60,7 +82,7 @@ export function readListOne(xml: string): List<CurrentCode> {
   const codes = entries.flatMap((entry) => {
     const code = entryCode(entry, 'List One');
     if (code === undefined) return [];
-    const fund = /<CcyNm[^>]*\bIsFund="true"/.test(entry);
+    const fund = isFund(entry, code);
     const minorUnits = /<CcyMnrUnts>\d+<\/CcyMnrUnts>/.test(entry);
     return [{ code, offered: !fund && minorUnits }];
   });

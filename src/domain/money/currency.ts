@@ -60,9 +60,9 @@ const REGION_CURRENCIES: Readonly<Record<string, string>> = {
   SK: 'EUR',
 };
 
-/* @crap-allow CRAP 309, complexity 309. A membership test in ISO 4217's 307 codes, which oxCrap
+/* @crap-allow CRAP 309, complexity 309. A membership test in ISO 4217's codes, which oxCrap
    counts as a branch per code. The codes are SIX's data, generated into iso4217.ts, not rules to
-   split; the property tests cover them. Its numbers change when the list does. */
+   split; the tests cover them. Its numbers change when the list does. */
 /**
  * Whether `code` is ASCII letters, in any case, naming a current or historic ISO 4217 code.
  * `Intl.NumberFormat` alone isn't enough: it accepts any three letters, such as `XYZ`. The list is

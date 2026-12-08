@@ -33,8 +33,8 @@ function project(one: string, three: string) {
   return cwd;
 }
 
-function run(cwd: string, args: readonly string[]) {
-  const result = spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8' });
+function run(cwd: string, args: readonly string[], env: Readonly<NodeJS.ProcessEnv> = process.env) {
+  const result = spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', env });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -77,6 +77,25 @@ describe('iso4217', () => {
       status: 1,
       stdout: '',
       stderr: 'List One has no <CcyNtry> entries.\n',
+    });
+  });
+
+  it("says to download the lists by hand when SIX can't be reached", () => {
+    const cwd = project(listOne(['EUR']), listThree(['DEM']));
+    // Node's fetch sends every request through this proxy, on a port nothing listens on.
+    const unreachable = {
+      ...process.env,
+      NODE_USE_ENV_PROXY: '1',
+      HTTPS_PROXY: 'http://127.0.0.1:9',
+      https_proxy: 'http://127.0.0.1:9',
+      NO_PROXY: '',
+      no_proxy: '',
+    };
+    expect(run(cwd, [], unreachable)).toStrictEqual({
+      status: 1,
+      stdout: '',
+      stderr:
+        "https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml couldn't be reached: fetch failed. Download it in a browser, then pass both files as arguments.\n",
     });
   });
 });

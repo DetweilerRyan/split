@@ -110,6 +110,48 @@ describe('readListOne', () => {
     );
   });
 
+  it('reads IsFund="WAHR", as SIX writes it in List Three, as a fund', () => {
+    const xml = LIST_ONE.replace('<CcyNm IsFund="true">', '<CcyNm IsFund="WAHR">');
+    expect(readListOne(xml).codes[0]).toStrictEqual({ code: 'CLF', offered: false });
+  });
+
+  it.each(['false', 'FALSCH'])('reads IsFund="%s" as no fund', (value) => {
+    const xml = LIST_ONE.replace('<CcyNm IsFund="true">', `<CcyNm IsFund="${value}">`);
+    expect(readListOne(xml).codes[0]).toStrictEqual({ code: 'CLF', offered: true });
+  });
+
+  it('refuses an IsFund value that is neither true nor false', () => {
+    const xml = LIST_ONE.replace('<CcyNm IsFund="true">', '<CcyNm IsFund="ja">');
+    expect(() => readListOne(xml)).toThrow(
+      new Error(
+        `List One marks CLF IsFund="ja", which is neither true nor false. Check SIX's list, then teach isFund in scripts/iso4217/lists.ts the new value.`,
+      ),
+    );
+  });
+
+  it('offers a code when any of its entries is no fund and has minor units', () => {
+    const xml = LIST_ONE.replace(
+      '<Ccy>XAU</Ccy>\n\t\t\t<CcyNbr>959</CcyNbr>',
+      '<Ccy>CLF</Ccy>\n\t\t\t<CcyNbr>959</CcyNbr>',
+    )
+      .replace('<CcyNm>Gold</CcyNm>', '<CcyNm>Peso</CcyNm>')
+      .replace('<CcyMnrUnts>N.A.</CcyMnrUnts>', '<CcyMnrUnts>2</CcyMnrUnts>');
+    expect(readListOne(xml).codes).toStrictEqual([
+      { code: 'CLF', offered: true },
+      { code: 'EUR', offered: true },
+      { code: 'JPY', offered: true },
+    ]);
+  });
+
+  it('offers a code whose first entry has no minor unit, when a later one has', () => {
+    const xml = LIST_ONE.replace('<Ccy>XAU</Ccy>', '<Ccy>JPY</Ccy>');
+    expect(readListOne(xml).codes).toStrictEqual([
+      { code: 'CLF', offered: false },
+      { code: 'EUR', offered: true },
+      { code: 'JPY', offered: true },
+    ]);
+  });
+
   it('reads a fund marked after another attribute, and minor units of two digits', () => {
     const xml = LIST_ONE.replace('<CcyNm IsFund="true">', '<CcyNm lang="es" IsFund="true">')
       .replace('<CcyMnrUnts>0</CcyMnrUnts>', '<CcyMnrUnts>10</CcyMnrUnts>')

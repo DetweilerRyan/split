@@ -18,13 +18,16 @@ const SIX =
 /** The module this writes, from the repository root. */
 const MODULE = 'src/domain/money/iso4217.ts';
 
+/** What to do when a download fails. */
+const BY_HAND = 'Download it in a browser, then pass both files as arguments.';
+
 async function download(name: string): Promise<string> {
-  const response = await fetch(`${SIX}/${name}`);
-  if (!response.ok) {
-    throw new Error(
-      `${SIX}/${name} answered ${response.status}. Download it in a browser, then pass both files as arguments.`,
-    );
-  }
+  const url = `${SIX}/${name}`;
+  const response = await fetch(url).catch((error: unknown) => {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`${url} couldn't be reached: ${reason}. ${BY_HAND}`);
+  });
+  if (!response.ok) throw new Error(`${url} answered ${response.status}. ${BY_HAND}`);
   return response.text();
 }
 
