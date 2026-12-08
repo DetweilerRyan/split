@@ -37,6 +37,8 @@ describe('normalizeIp', () => {
   it('keys an IPv4-mapped or IPv4-compatible address on its IPv4 address, written either way', () => {
     expect(normalizeIp('::ffff:8.8.8.8')).toBe('8.8.8.8');
     expect(normalizeIp('::FFFF:0808:0808')).toBe('8.8.8.8');
+    // Every byte over 127, so each keeps its high bit.
+    expect(normalizeIp('::ffff:128.129.130.131')).toBe('128.129.130.131');
     expect(normalizeIp('::1.2.3.4')).toBe('1.2.3.4');
     expect(normalizeIp('::102:304')).toBe('1.2.3.4');
     expect(normalizeIp('::1.2.0.1')).toBe('1.2.0.1');
@@ -49,16 +51,31 @@ describe('normalizeIp', () => {
     expect(normalizeIp('1::4:5:6:7:8')).toBe('1:0:0:4::/64');
   });
 
-  it('keys an address one group away from `::ffff:0:0/96` or `::/96` on its /64', () => {
+  it('keys an address that differs from `::ffff:0:0/96` in any one of its first six groups on its /64', () => {
     expect(normalizeIp('1:0:0:0:0:ffff:808:808')).toBe('1:0:0:0::/64');
+    expect(normalizeIp('0:1:0:0:0:ffff:808:808')).toBe('0:1:0:0::/64');
+    expect(normalizeIp('0:0:1:0:0:ffff:808:808')).toBe('0:0:1:0::/64');
+    expect(normalizeIp('0:0:0:1:0:ffff:808:808')).toBe('0:0:0:1::/64');
     expect(normalizeIp('::1:ffff:808:808')).toBe('0:0:0:0::/64');
+    expect(normalizeIp('::fffe:808:808')).toBe('0:0:0:0::/64');
+  });
+
+  it('keys an address that differs from `::/96` in any one of its first six groups on its /64', () => {
+    expect(normalizeIp('1::808:808')).toBe('1:0:0:0::/64');
+    expect(normalizeIp('0:1::808:808')).toBe('0:1:0:0::/64');
+    expect(normalizeIp('0:0:1::808:808')).toBe('0:0:1:0::/64');
+    expect(normalizeIp('0:0:0:1::808:808')).toBe('0:0:0:1::/64');
+    expect(normalizeIp('::1:0:808:808')).toBe('0:0:0:0::/64');
     expect(normalizeIp('::1:808:808')).toBe('0:0:0:0::/64');
   });
 
   it('leaves text that is not an IPv6 address alone', () => {
     expect(normalizeIp('fe80::1%eth0')).toBe('fe80::1%eth0');
     expect(normalizeIp('::1]@[2001:db8::5')).toBe('::1]@[2001:db8::5');
+    // A URL's parser strips a tab, line feed or carriage return anywhere in it.
     expect(normalizeIp('\t::1')).toBe('\t::1');
+    expect(normalizeIp('::1\n')).toBe('::1\n');
+    expect(normalizeIp('::\r1')).toBe('::\r1');
     expect(normalizeIp('1::2::3')).toBe('1::2::3');
     expect(normalizeIp('::ffff:01.2.3.4')).toBe('::ffff:01.2.3.4');
     expect(normalizeIp('1:2:3:4:5:6:7:8:9')).toBe('1:2:3:4:5:6:7:8:9');
