@@ -1,21 +1,21 @@
 {
-  "$comment": "The minor units ISO gave withdrawn codes, which SIX's List Three doesn't give. Edited by hand and reviewed; scripts/iso4217/iso4217.ts reads it. Each entry names its source: archived SIX or ISO XML where an edition lists the code, otherwise the BSI table. scripts/iso4217/README.md says which codes it holds and why.",
+  "$comment": "The minor units ISO gave withdrawn codes, which SIX's List Three doesn't give. Edited by hand and reviewed; scripts/iso4217/iso4217.ts reads it. Each entry names its source: archived SIX or ISO XML where an edition lists the code, otherwise ISO's Table A.1 as BSI published it, archived from 2004. scripts/iso4217/README.md says which codes it holds and why.",
   "codes": [
     {
       "code": "ADP",
       "minorUnits": 0,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc"
     },
     {
       "code": "BEF",
       "minorUnits": 0,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc"
     },
     {
       "code": "BYB",
       "minorUnits": 2,
       "source": "https://raw.githubusercontent.com/openjdk/jdk/master/src/java.base/share/data/currency/CurrencyData.properties",
-      "note": "Sources disagree, so it stays 2: OpenJDK gives 0, and no archived ISO edition or the BSI table lists it."
+      "note": "Only OpenJDK lists it, as 0; no ISO source confirms it, so it gets the default 2."
     },
     {
       "code": "BYR",
@@ -25,27 +25,27 @@
     {
       "code": "ESP",
       "minorUnits": 0,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc"
     },
     {
       "code": "GRD",
       "minorUnits": 0,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc"
     },
     {
       "code": "ITL",
       "minorUnits": 0,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc"
     },
     {
       "code": "LUF",
       "minorUnits": 0,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc"
     },
     {
       "code": "MGF",
       "minorUnits": 0,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc"
     },
     {
       "code": "MRO",
@@ -56,13 +56,13 @@
     {
       "code": "PTE",
       "minorUnits": 0,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc"
     },
     {
       "code": "ROL",
       "minorUnits": 2,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm",
-      "note": "Sources disagree, so it stays 2: the BSI table gives 2, OpenJDK gives 0, and no archived ISO edition lists it."
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc",
+      "note": "ISO's Table A.1 as BSI published it gives 2; OpenJDK gives 0."
     },
     {
       "code": "SLL",
@@ -79,18 +79,18 @@
     {
       "code": "TMM",
       "minorUnits": 2,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm",
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc",
       "note": "CLDR gives 0, which isn't ISO's."
     },
     {
       "code": "TPE",
       "minorUnits": 0,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc"
     },
     {
       "code": "TRL",
       "minorUnits": 0,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc"
     },
     {
       "code": "ZMK",
@@ -101,7 +101,7 @@
     {
       "code": "ZWD",
       "minorUnits": 2,
-      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm",
+      "source": "https://web.archive.org/web/20040702015452id_/http://www.bsi-global.com:80/Technical%2BInformation/Publications/_Publications/tig90x.doc",
       "note": "CLDR gives 0, which isn't ISO's."
     }
   ]

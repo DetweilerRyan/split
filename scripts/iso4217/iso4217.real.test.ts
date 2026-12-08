@@ -92,7 +92,11 @@ describe('iso4217', () => {
 
   it("gives a withdrawn code the historic table's minor units", () => {
     const cwd = project(listOne(['EUR']), listThree(['DEM', 'ITL']), { ITL: 0 });
-    expect(run(cwd, ['one.xml', 'three.xml']).status).toBe(0);
+    expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
+      status: 0,
+      stdout: `Wrote ${FILE}.\nAdded: DEM EUR ITL.\nKept, though neither list holds them: none.\nMinor units changed: none.\n`,
+      stderr: '',
+    });
     expect(readFileSync(join(cwd, FILE), 'utf8')).toContain(
       '"minorUnits": {\n    "DEM": 2,\n    "EUR": 2,\n    "ITL": 0\n  }\n}\n',
     );
