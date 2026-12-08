@@ -11,6 +11,11 @@ export function writesFile(path: string, content: string): Task {
   };
 }
 
+/** Writes `content` to `path` after a byte-order mark (U+FEFF), as some editors save a file. */
+export function writesFileWithByteOrderMark(path: string, content: string): Task {
+  return writesFile(path, `\uFEFF${content}`);
+}
+
 /** A function with `complexity - 1` if statements, so its complexity is `complexity`. */
 export function functionSource(name: string, complexity: number) {
   const ifs = Array.from({ length: complexity - 1 }, (_, i) => `  if (n === ${i}) return ${i};`);
@@ -58,6 +63,24 @@ export function runsTests(path: string, covered: string): Task {
       };
     }
     writeFileSync(join(actor.project, 'coverage.json'), JSON.stringify(report));
+  };
+}
+
+/**
+ * Runs the project's tests with Vitest's v8 coverage, written as JSON, as the README's example does.
+ * It writes coverage/coverage-final.json, a real report rather than one made up from the lines.
+ * The tests use Vitest's globals, since the project has no node_modules to import Vitest from.
+ */
+export function runsVitest(): Task {
+  return (actor) => {
+    const run = actor.runsVitest([
+      'run',
+      '--globals',
+      '--coverage.enabled',
+      '--coverage.provider=v8',
+      '--coverage.reporter=json',
+    ]);
+    if (run.status !== 0) throw new Error(`Vitest failed:\n${run.stdout}${run.stderr}`);
   };
 }
 

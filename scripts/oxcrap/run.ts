@@ -208,6 +208,23 @@ function coverageByPath(
   return byPath;
 }
 
+/** The byte-order mark a file may start with, which editors and tsc don't count as a column. */
+const BYTE_ORDER_MARK = '\uFEFF';
+
+/**
+ * `found` with columns as editors and tsc count them. In the files in `marked`, which start with a
+ * byte-order mark, they don't count the mark, so each first-line column is 1 lower. Positions keep
+ * the mark until now because the coverage report counts it, and coverage is matched by position.
+ * The order doesn't change, since every first-line column of a file moves together.
+ */
+function editorColumns(found: readonly Finding[], marked: ReadonlySet<string>) {
+  return found.map((finding) =>
+    finding.line === 1 && marked.has(finding.file)
+      ? { ...finding, column: finding.column - 1 }
+      : finding,
+  );
+}
+
 /**
  * Every finding in `sources`, the @crap-allow comments' problems and the scores' together, by
  * file, line and column, and every function's score, for --verbose.
@@ -223,11 +240,13 @@ function findings(
   const scored: Scored[] = [];
   const allowed = new Map<Fn, Allow>();
   const problems: Finding[] = [];
+  const marked = new Set<string>();
   // Each imported module's exports, read once however many files import it.
   const modules = new Map<string, Exports>();
   for (const path of sources) {
     const file = shown(host, path);
     const source = host.read(path);
+    if (source.startsWith(BYTE_ORDER_MARK)) marked.add(file);
     const parsed = parse(file, source, config.counting, (from) =>
       exportsAt(host, resolveImport(host, path, from), modules),
     );
@@ -240,9 +259,10 @@ function findings(
     for (const [fn, allow] of allows.allowed) allowed.set(fn, allow);
     problems.push(...allows.problems);
   }
+  const all = [...problems, ...check(scored, allowed, config.limits)].toSorted(order);
   return {
-    problems: [...problems, ...check(scored, allowed, config.limits)].toSorted(order),
-    scores: scores(scored, allowed, config.limits),
+    problems: editorColumns(all, marked),
+    scores: editorColumns(scores(scored, allowed, config.limits), marked),
   };
 }
 
