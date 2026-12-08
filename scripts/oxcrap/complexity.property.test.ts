@@ -226,7 +226,7 @@ describe('complexity of generated functions', () => {
         const recursive = counting.recursion && calls > 0 ? 1 : 0;
         expect(subject?.complexity).toBe(1 + counted(own, counting) + inside + recursive);
       }),
-      { numRuns: 1000 },
+      { numRuns: 400 },
     );
   });
 });

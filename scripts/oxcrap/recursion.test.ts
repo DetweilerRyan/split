@@ -477,6 +477,15 @@ describe('recursion', () => {
     });
   });
 
+  it('adds nothing for a function calling itself when recursion isn’t counted', () => {
+    const code = 'function f(n) { return f(n - 1); }';
+    expect(complexities(code, COUNT_SEPARATELY)).toEqual({ f: 1 });
+  });
+
+  it('counts a function calling itself before a call it can’t resolve', () => {
+    expect(complexities('function f(n) { f(n - 1); go(); }')).toEqual({ f: 2 });
+  });
+
   // The timeout leaves room for a busy CI runner (#253). Why 15 s, and what it no longer catches,
   // is in scripts/oxcrap/oxcrap.meta.md.
   it('finds every function in a 2,000-function cycle', { timeout: 15_000 }, () => {
