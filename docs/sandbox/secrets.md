@@ -45,12 +45,29 @@ sbx secret set-custom --sandbox <sandbox-name> --host <api.example.com> --env <V
 - **Keep the token out of shell history** with `--command`, or `--ref` for a password-manager reference. `-t` and `--value` also work but leave the token in history.
 - **Pitfall:** `sbx secret set <name>` with a name that isn't a built-in service stores the secret and lists it, but never injects it.
 
+## Vercel's preview bypass
+
+Previews are behind Vercel Authentication. An agent [verifying work](../engineering/workflow/verifying-work.md) reaches one through the project's bypass secret, which the proxy adds to its requests.
+
+1. **Create the secret once,** in the Vercel project's Settings, under Deployment Protection, as a Protection Bypass for Automation.
+2. **Set it for one preview's host,** on the host, with a command that prints the secret:
+
+   ```bash
+   sbx secret set-custom --sandbox <sandbox-name> --host <preview host> --header x-vercel-protection-bypass --env VERCEL_PROTECTION_BYPASS --command '<command that prints the secret>'
+   ```
+
+   - **Give an exact host,** the branch's preview alias, never a wildcard such as `*.vercel.app`. A wildcard would also send the secret to other Vercel sites.
+   - **On Windows, the command can run a PowerShell script,** such as `powershell -NoProfile -File <script path>`. Keep the script outside any repository.
+
+3. **Give the agent the placeholder it prints.** `sbx secret ls` shows it again. A running session doesn't see the variable, but sending the placeholder works without it.
+
 ## Secrets this repository uses
 
-| Service    | Kind                        | Details                                                                                                                                                                                                                                                                                                                                                                                                    |
-| :--------- | :-------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GitHub     | built-in                    | git push, `gh`, and the [dev container](../../.devcontainer/README.md#what-it-sets-up)'s Git and GitHub extension, through the proxy                                                                                                                                                                                                                                                                       |
-| Vercel     | GitHub Actions secret       | `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, and `VERCEL_TEAM_ID` when the project belongs to a team, for [the Firewall workflow](../../.github/workflows/firewall.yml). Make the token project-scoped, with an expiry. Set all three in the `vercel-firewall` environment, set up as [GitHub workflows](../engineering/github-workflows.md#security) says. They never enter a sandbox.                            |
-| Liveblocks | Vercel environment variable | `LIVEBLOCKS_SECRET_KEY`, which the MCP route creates rooms with, and the token route issues browsers' tokens with. Set it in Vercel's Production environment from the production Liveblocks project, and in Preview from a separate free Liveblocks dev project, so test rooms don't use production's quotas. Mark it sensitive. It never enters a sandbox: local runs use the dev server's `sk_localdev`. |
+| Service               | Kind                        | Details                                                                                                                                                                                                                                                                                                                                                                                                    |
+| :-------------------- | :-------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub                | built-in                    | git push, `gh`, and the [dev container](../../.devcontainer/README.md#what-it-sets-up)'s Git and GitHub extension, through the proxy                                                                                                                                                                                                                                                                       |
+| Vercel                | GitHub Actions secret       | `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, and `VERCEL_TEAM_ID` when the project belongs to a team, for [the Firewall workflow](../../.github/workflows/firewall.yml). Make the token project-scoped, with an expiry. Set all three in the `vercel-firewall` environment, set up as [GitHub workflows](../engineering/github-workflows.md#security) says. They never enter a sandbox.                            |
+| Vercel preview bypass | custom secret               | The project's Protection Bypass for Automation secret, sent as `x-vercel-protection-bypass` to one preview's host, as [above](#vercels-preview-bypass). It never enters a sandbox.                                                                                                                                                                                                                         |
+| Liveblocks            | Vercel environment variable | `LIVEBLOCKS_SECRET_KEY`, which the MCP route creates rooms with, and the token route issues browsers' tokens with. Set it in Vercel's Production environment from the production Liveblocks project, and in Preview from a separate free Liveblocks dev project, so test rooms don't use production's quotas. Mark it sensitive. It never enters a sandbox: local runs use the dev server's `sk_localdev`. |
 
 Browsers hold no Liveblocks key: the token route issues each a token for the room it opens ([README](../../README.md#liveblocks-sync)). The dev server's `sk_localdev`, which [`.env.development`](../../.env.development) holds, is not a secret.
