@@ -88,7 +88,8 @@ Choices #118 didn't settle:
 - **Why not `src/services/`:** its oxlint override keeps out `@liveblocks/*` and `yjs`, which the module needs. `src/server/` was offered and not taken.
 - **The import rule came with it:** only `app/api/` may import `app/api/**`, so code holding a secret can't reach a browser bundle. There is no `server-only` package to mark it instead.
 - **Two routes share `app/api/_liveblocks/`.** The token route of [#237](https://github.com/DetweilerRyan/split/issues/237) also needs the secret key, so the module moved there from `_mcp-route/`. That follows "code that routes or modules in one folder share stays in that folder", and keeps one module importing `@liveblocks/node`.
-- **`mcpGuard.ts`, `rateLimit.ts`, `readCapped.ts` and `liveblocksAuthGuard.ts` stay in `src/server/` for now.** Moving the guards beside their routes is [#240](https://github.com/DetweilerRyan/split/issues/240).
+- **[#240](https://github.com/DetweilerRyan/split/issues/240) moved `src/server/`'s modules beside their routes,** and deleted the folder. Each guard went to its route's private folder, since one route uses it.
+- **The rate limiter and the capped body reader went to `app/api/_request-limits/`,** since both guards use them. The name says what they share: each limits a request, by its rate or its size. Not taken: `_guards/`, which would also suit the guards themselves, and `_http/`, which says nothing about limits.
 
 ### The folder rule lives here
 
@@ -97,7 +98,7 @@ Choices #118 didn't settle:
 
 ## Known gaps
 
-- **`src/server/`, `src/data/` and `src/polyfills/` have no layer.** #94's table didn't place them, and placing them wasn't decided. `src/data/presets.ts` imports a domain type; `src/server/` serves the MCP route.
+- **`src/data/` and `src/polyfills/` have no layer.** #94's table didn't place them, and placing them wasn't decided. `src/data/presets.ts` imports a domain type.
 - **The UI row has no rule.** UI may import anything above it, so there is nothing to refuse.
 
 ## What would reopen this

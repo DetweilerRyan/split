@@ -1,4 +1,4 @@
-import { guardLiveblocksAuth } from '@/server/liveblocksAuthGuard';
+import { guardLiveblocksAuth } from './_liveblocks-auth-route/liveblocksAuthGuard';
 import { liveblocksRoomTokenIssuer, sharedLiveblocksClient } from '../_liveblocks/liveblocks';
 import { issueRoomToken } from './_liveblocks-auth-route/issueRoomToken';
 
