@@ -196,17 +196,16 @@ const ITEMS_SHORT =
 
 /** What an agent does when the items add up to more than the total: a line is extra. */
 const ITEMS_OVER =
-  'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed discount';
+  'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
 
 /**
  * Why a seed's total is refused, saying by how much its items miss it, and what to change, by
  * whether they add up to less or more, so an agent can correct the seed and call again.
  */
 function totalMismatchMessage(
-  { itemsSum, total, difference }: TotalMismatch,
+  { itemsSum, total, difference, short }: TotalMismatch,
   currency: CurrencyCode,
 ): string {
-  const short = difference > 0;
   const gap = `${moneyText(Math.abs(difference), currency)} ${short ? 'less' : 'more'}`;
   return `is ${moneyText(total, currency)}, but the items add up to ${moneyText(itemsSum, currency)}, ${gap}; ${short ? ITEMS_SHORT : ITEMS_OVER}`;
 }

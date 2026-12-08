@@ -803,7 +803,7 @@ describe('receiptSeedSchema', () => {
           const gap = `${moneyText(Math.abs(difference), exponent, code)} ${short ? 'less' : 'more'}`;
           const advice = short
             ? 'find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item'
-            : 'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed discount';
+            : 'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
           expect(problems(written)).toStrictEqual([
             `total is ${moneyText(totalMinor, exponent, code)}, but the items add up to ${moneyText(itemsMinor, exponent, code)}, ${gap}; ${advice}`,
           ]);

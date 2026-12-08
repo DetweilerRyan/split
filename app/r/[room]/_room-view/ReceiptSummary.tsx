@@ -55,9 +55,7 @@ function TotalNotice({ total, items, currency }: TotalNoticeProps) {
         )
       : null;
   return (
-    <p
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is a notice.
-      role="status"
+    <output
       aria-live="polite"
       aria-atomic="true"
       className="flex items-start gap-1 text-xs text-amber-800"
@@ -68,7 +66,7 @@ function TotalNotice({ total, items, currency }: TotalNoticeProps) {
           {`Items add up to ${formatMoney(mismatch.itemsSum, currency)}; receipt total is ${formatMoney(mismatch.total, currency)}.`}
         </>
       )}
-    </p>
+    </output>
   );
 }
 
