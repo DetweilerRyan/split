@@ -57,11 +57,43 @@ jobs:
             404) echo 'The project has no firewall configuration yet.' ;;
             *) echo "Reading the live configuration failed with HTTP $status:"; cat live.json; exit 1 ;;
           esac
-      # Carries each live rule's id into the rule that replaces it, so Vercel needn't count it as a
-      # new rule beside the live one (#277). A failure here stops the run before the PUT.
-      - name: Build the request from vercel/firewall.json
+      # Hobby has refused every PUT that replaced a live rate limit rule (#277), so a live one is
+      # updated in place. A failure here stops the run before any change.
+      - name: Build the PATCH from vercel/firewall.json
         run: |
-          sh scripts/firewall-request.sh vercel/firewall.json live.json > request.json
+          sh scripts/firewall-patch.sh vercel/firewall.json live.json > patch.json
+          cat patch.json
+      - name: Update the live rate limit rule in place
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+        run: |
+          if [ ! -s patch.json ]; then
+            echo 'There is no live rate limit rule to update.'; cp live.json patched.json; exit 0
+          fi
+          url="https://api.vercel.com/v1/security/firewall/config?projectId=$VERCEL_PROJECT_ID"
+          if [ -n "$VERCEL_TEAM_ID" ]; then url="$url&teamId=$VERCEL_TEAM_ID"; fi
+          status=$(curl -sS -o patch-answer.json -w '%{http_code}' -X PATCH \
+            -H "Authorization: Bearer $VERCEL_TOKEN" -H 'Content-Type: application/json' \
+            --data @patch.json "$url")
+          if [ "$status" != 200 ]; then
+            echo "Vercel refused the update with HTTP $status:"; cat patch-answer.json; exit 1
+          fi
+          status=$(curl -sS -o patched.json -w '%{http_code}' \
+            -H "Authorization: Bearer $VERCEL_TOKEN" "$url")
+          if [ "$status" != 200 ]; then
+            echo "Reading the updated configuration failed with HTTP $status:"; cat patched.json
+            exit 1
+          fi
+      # Carries each live rule's id into the rule that replaces it. Writes no PUT when the file is
+      # already live, as it is when the update above was all it needed.
+      - name: Build the PUT from vercel/firewall.json, unless the file is live
+        run: |
+          if sh scripts/check-firewall-config.sh vercel/firewall.json patched.json; then
+            cp patched.json applied.json; exit 0
+          fi
+          sh scripts/firewall-request.sh vercel/firewall.json patched.json > request.json
           jq . request.json
       - name: Apply vercel/firewall.json
         env:
@@ -69,6 +101,7 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
         run: |
+          if [ ! -f request.json ]; then echo 'The file is live, so there is nothing to PUT.'; exit 0; fi
           url="https://api.vercel.com/v1/security/firewall/config?projectId=$VERCEL_PROJECT_ID"
           if [ -n "$VERCEL_TEAM_ID" ]; then url="$url&teamId=$VERCEL_TEAM_ID"; fi
           status=$(curl -sS -o applied.json -w '%{http_code}' -X PUT \
