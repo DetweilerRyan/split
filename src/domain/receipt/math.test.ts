@@ -9,6 +9,7 @@ import {
   roomMetaSchema,
 } from './roomSnapshot';
 import {
+  allocateMinor,
   bankChargeCurrency,
   claimedPercent,
   claimProgress,
@@ -350,6 +351,22 @@ describe("amounts that don't decode", () => {
     expect(result.effectiveRate).toBe(1.05);
     expect(result.isEstimatedRate).toBe(true);
     expect(result.perPerson[id('a')]?.converted).toBe(105);
+  });
+});
+
+describe('allocateMinor', () => {
+  it('gives the leftover unit to the largest remainder, not the first or the largest share', () => {
+    // 5 split 2:1 is 3⅓ and 1⅔: the floors give out 4, and the ⅔ beats the ⅓ to the last unit.
+    expect(allocateMinor(5, [2, 1])).toStrictEqual([3, 2]);
+  });
+
+  it('gives units left over after a tie to the earliest weights', () => {
+    // 2 split three ways is ⅔ each: the floors give out nothing, and the first two take a unit.
+    expect(allocateMinor(2, [1, 1, 1])).toStrictEqual([1, 1, 0]);
+  });
+
+  it('gives every share 0 when the weights add up to 0', () => {
+    expect(allocateMinor(100, [0, 0])).toStrictEqual([0, 0]);
   });
 });
 
