@@ -1,10 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import { ToastContext } from './Toast';
 import { useIdentity } from './useIdentity';
-import { useSeedImport } from './useSeedImport';
 import { type CopyTarget, useSharing } from './useSharing';
 import { useToast } from './useToast';
-import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { useReceiptStore } from '@/sync/useReceiptStore';
@@ -54,12 +52,6 @@ export type RoomSlots = {
   }) => ReactNode;
   /** What each person pays. */
   readonly people: (props: { readonly snapshot: RoomSnapshot }) => ReactNode;
-  /** The card that opens the seed dialog. */
-  readonly seedCard: (props: {
-    readonly participantCount: number;
-    readonly itemCount: number;
-    readonly onOpen: () => void;
-  }) => ReactNode;
   readonly identityModal: (
     props: DialogProps & {
       readonly participants: readonly Participant[];
@@ -85,13 +77,6 @@ export type RoomSlots = {
       readonly onCopy: () => void;
     },
   ) => ReactNode;
-  readonly seedModal: (
-    props: DialogProps & {
-      readonly onImport: (seed: ReceiptSeed, forceReset: boolean) => void;
-      readonly onPreset: (seed: ReceiptSeed) => void;
-      readonly onBlankRoom: () => void;
-    },
-  ) => ReactNode;
   /** Shows the message in `ToastContext`, which the room provides, while no dialog is open. */
   readonly toast: ReactNode;
 };
@@ -102,10 +87,6 @@ export type RoomStore = {
   readonly getSnapshot: () => RoomSnapshot;
   readonly addParticipant: (name: string) => Participant | null;
   readonly removeParticipant: (id: ParticipantId) => void;
-  readonly hydrateSeed: (
-    seed: ReceiptSeed,
-    options?: { readonly forceReset?: boolean | undefined },
-  ) => void;
 };
 
 /** The room's store, and who you are to its peers, in the room's own terms. */
@@ -124,8 +105,6 @@ export type RoomConnection = {
 export type RoomServices = {
   /** Where the room's link and summary are copied to. */
   readonly clipboard: CopyTarget;
-  /** Goes to another page of the app, such as a new room. */
-  readonly navigate: (path: string) => void;
 };
 
 type RoomViewProps = {
@@ -148,8 +127,7 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
   const toast = useToast();
   const identity = useIdentity(provider, roomId, snapshot.participants, toast.showToast);
   const sharing = useSharing(roomId, snapshot, services.clipboard, toast.showToast);
-  const seed = useSeedImport(store, toast.showToast, services.navigate);
-  const dialogOpen = [identity.pickerOpen, detailsOpen, sharing.open, seed.open].some(Boolean);
+  const dialogOpen = [identity.pickerOpen, detailsOpen, sharing.open].some(Boolean);
 
   return (
     <div className="min-h-screen pb-12">
@@ -177,11 +155,6 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
         <aside className="space-y-4">
           {slots.summary({ snapshot, onCopySummary: sharing.copySummary })}
           {slots.people({ snapshot })}
-          {slots.seedCard({
-            participantCount: snapshot.participants.length,
-            itemCount: snapshot.items.length,
-            onOpen: seed.openDialog,
-          })}
         </aside>
       </main>
       <ToastContext value={toast}>
@@ -209,13 +182,6 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
             url: sharing.url,
             onClose: sharing.closeDialog,
             onCopy: sharing.copyLink,
-          })}
-        {seed.open &&
-          slots.seedModal({
-            onClose: seed.closeDialog,
-            onImport: seed.importSeed,
-            onPreset: seed.loadPreset,
-            onBlankRoom: seed.newBlankRoom,
           })}
         {!dialogOpen && slots.toast}
       </ToastContext>

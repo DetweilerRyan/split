@@ -5,11 +5,12 @@ import { Given, Then, When } from '../screenplay/fixtures';
 import {
   BarriersOnScreen,
   ItemRow,
+  OldLinkNotice,
   OpenRoomId,
   PaidAt,
-  ReceiptCounts,
   ReceiptDetails,
   ReceiptTitle,
+  StepsToStartARoom,
   ToolCallFailed,
   ToolResultText,
   TotalMismatchNotice,
@@ -18,9 +19,11 @@ import {
 import {
   Claim,
   CreateReceiptRoom,
+  isOldLink,
   isRoomWindow,
   JoinRoomOf,
   OpenARoomLinkThatNamesNoRoom,
+  OpenOldLink,
   OpenReceiptDetails,
   OpenRoomLinkFrom,
   OpenTheAppWithoutALink,
@@ -136,9 +139,35 @@ When('{word} opens a room link that names no room', async ({ actorCalled }, pers
   await actorCalled(person).attemptsTo(OpenARoomLinkThatNamesNoRoom);
 });
 
-Then('{word} sees an empty receipt in a new room', async ({ actorCalled }, person: string) => {
-  await expect(actorCalled(person).answer(ReceiptCounts)).toHaveText('0 people · 0 items');
+When(/^(\w+) opens an old (.+)$/, async ({ actorCalled }, person: string, link: string) => {
+  if (!isOldLink(link)) {
+    throw new Error(
+      `No old link is called "${link}". Use receipt link or room link carrying its receipt, ` +
+        'or add the link to OldLink in e2e/screenplay/tasks.ts.',
+    );
+  }
+  await actorCalled(person).attemptsTo(OpenOldLink(link));
 });
+
+Then(
+  '{word} is told to have an assistant start a room from the receipt',
+  async ({ actorCalled }, person: string) => {
+    await expect(actorCalled(person).answer(StepsToStartARoom)).toHaveText([
+      /^Connect your AI assistant to the SplitSmart MCP server at http:\/\/.+\/api\/mcp\.$/,
+      'Send it a photo of the receipt.',
+      'Share the room link it gives you with the table.',
+    ]);
+  },
+);
+
+Then(
+  '{word} is told the link no longer works, and to ask for a new room link',
+  async ({ actorCalled }, person: string) => {
+    await expect(actorCalled(person).answer(OldLinkNotice)).toContainText(
+      'SplitSmart no longer opens links in this format. Ask whoever sent it for a new room link.',
+    );
+  },
+);
 
 Given("{word} has joined {word}'s room", async ({ actorCalled }, person: string, host: string) => {
   await actorCalled(person).attemptsTo(JoinRoomOf(actorCalled(host)));
@@ -158,8 +187,8 @@ When(
 When(/^(\w+) opens the (.+) window$/, async ({ actorCalled }, person: string, window: string) => {
   if (!isRoomWindow(window)) {
     throw new Error(
-      `The room has no "${window}" window. Use share, restaurant details, who's at the table ` +
-        'or receipt presets, or add the window to RoomWindow in e2e/screenplay/tasks.ts.',
+      `The room has no "${window}" window. Use share, restaurant details or who's at the table, ` +
+        'or add the window to RoomWindow in e2e/screenplay/tasks.ts.',
     );
   }
   await actorCalled(person).attemptsTo(OpenWindow(window));

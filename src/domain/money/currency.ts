@@ -8,64 +8,6 @@ import iso4217 from './iso4217.json' with { type: 'json' };
  */
 const KNOWN_CURRENCIES: ReadonlySet<string> = new Set(iso4217.known);
 
-/** The currency of each region a language tag can name or imply, as text, decoded below. */
-const REGION_CURRENCY_TEXT: Readonly<Record<string, string>> = {
-  US: 'USD',
-  GB: 'GBP',
-  JP: 'JPY',
-  CH: 'CHF',
-  CA: 'CAD',
-  AU: 'AUD',
-  NZ: 'NZD',
-  CN: 'CNY',
-  HK: 'HKD',
-  SG: 'SGD',
-  KR: 'KRW',
-  IN: 'INR',
-  MX: 'MXN',
-  BR: 'BRL',
-  SE: 'SEK',
-  NO: 'NOK',
-  DK: 'DKK',
-  PL: 'PLN',
-  CZ: 'CZK',
-  HU: 'HUF',
-  RO: 'RON',
-  TR: 'TRY',
-  ZA: 'ZAR',
-  AE: 'AED',
-  IL: 'ILS',
-  TH: 'THB',
-  ID: 'IDR',
-  MY: 'MYR',
-  PH: 'PHP',
-  KW: 'KWD',
-  BH: 'BHD',
-  JO: 'JOD',
-  OM: 'OMR',
-  TN: 'TND',
-  AT: 'EUR',
-  BE: 'EUR',
-  CY: 'EUR',
-  DE: 'EUR',
-  EE: 'EUR',
-  ES: 'EUR',
-  FI: 'EUR',
-  FR: 'EUR',
-  GR: 'EUR',
-  HR: 'EUR',
-  IE: 'EUR',
-  IT: 'EUR',
-  LT: 'EUR',
-  LU: 'EUR',
-  LV: 'EUR',
-  MT: 'EUR',
-  NL: 'EUR',
-  PT: 'EUR',
-  SI: 'EUR',
-  SK: 'EUR',
-};
-
 /**
  * Whether `code` is ASCII letters, in any case, naming a current or historic ISO 4217 code: the
  * check `currencyCodeSchema` decodes with. It makes no `CurrencyCode`; only decoding does.
@@ -121,14 +63,6 @@ const OFFERED_CURRENCIES: readonly CurrencyCode[] = iso4217.offered.map((code) =
   currencyCodeSchema.decode(code),
 );
 
-/** The currency of each region a language tag can name or imply. */
-const REGION_CURRENCIES: ReadonlyMap<string, CurrencyCode> = new Map(
-  Object.entries(REGION_CURRENCY_TEXT).map(([region, code]) => [
-    region,
-    currencyCodeSchema.decode(code),
-  ]),
-);
-
 /** The number of minor units of each known code, as the generated list gives it. */
 const MINOR_UNITS: ReadonlyMap<string, number> = new Map(Object.entries(iso4217.minorUnits));
 
@@ -167,22 +101,6 @@ export function formatMoney(amount: number, code: CurrencyCode, locale?: string)
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(amount);
-}
-
-/**
- * The currency of the region a BCP 47 language tag names or implies, such as `navigator.language`:
- * `en-GB` is GBP, and `fr`, which implies France, is EUR. USD for a region it doesn't know, or a
- * tag that isn't one.
- */
-export function localeCurrency(language: string): CurrencyCode {
-  try {
-    const region = new Intl.Locale(language).maximize().region;
-    return (
-      (region !== undefined ? REGION_CURRENCIES.get(region) : undefined) ?? defaultCurrencyCode
-    );
-  } catch {
-    return defaultCurrencyCode;
-  }
 }
 
 /**

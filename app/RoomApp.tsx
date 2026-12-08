@@ -10,25 +10,24 @@ import { loadTemporalPolyfill } from '@/polyfills/temporal';
 // Nothing this module imports statically may reach `Temporal`, as
 // scripts/check-entry-imports/README.md says.
 
+function homeLoading() {
+  return (
+    <main className="mx-auto max-w-xl p-8 text-center text-slate-600">Loading SplitSmart…</main>
+  );
+}
+
 function loading() {
   return (
     <main className="mx-auto max-w-xl p-8 text-center text-slate-600">Restoring this room…</main>
   );
 }
 
-export const RoomEntry = dynamic(
+export const HomeEntry = dynamic(
   async () => {
     await loadTemporalPolyfill();
-    return import('@/components/RoomEntry');
+    return import('./_home/Home');
   },
-  { ssr: false, loading },
-);
-export const IngestEntry = dynamic(
-  async () => {
-    await loadTemporalPolyfill();
-    return import('./ingest/_ingest-entry/IngestEntry');
-  },
-  { ssr: false, loading },
+  { ssr: false, loading: homeLoading },
 );
 export const RoomViewRoot = dynamic(
   async () => {

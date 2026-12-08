@@ -33,9 +33,9 @@ export function parseParticipantId(value: unknown): ParticipantId | null {
 
 export const MAX_ITEM_ID = 64;
 
-// Item ids have never had a format: the app mints `item-<time>-<random>`, presets use `item-0`,
-// and a seed may give any text up to 64 characters. So any non-empty string up to that length is
-// one, as the owner chose on #124.
+// Item ids have never had a format: the app mints `item-<time>-<random>`, and a seed may give any
+// text up to 64 characters, such as `item-0`. So any non-empty string up to that length is one, as
+// the owner chose on #124.
 export const itemIdSchema = z.string().min(1).max(MAX_ITEM_ID).brand<'ItemId'>();
 
 /** An item id that has been checked. Only parsing produces one. */

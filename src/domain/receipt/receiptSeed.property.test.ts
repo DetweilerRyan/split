@@ -696,7 +696,7 @@ const lookAlikes: readonly LookAlike[] = [
 describe('receiptSeedSchema', () => {
   it('decodes every seed within the limits, and encodes it to its stored form and back', () => {
     fc.assert(
-      fc.property(seedWith({ minLength: 0, maxLength: MAX_ITEMS }), ({ written, stored }) => {
+      fc.property(seedWith({ minLength: 1, maxLength: MAX_ITEMS }), ({ written, stored }) => {
         expect(receiptSeedSchema.encode(receiptSeedSchema.parse(written))).toStrictEqual(stored);
         expect(receiptSeedSchema.encode(receiptSeedSchema.parse(stored))).toStrictEqual(stored);
       }),
@@ -707,7 +707,7 @@ describe('receiptSeedSchema', () => {
     fc.assert(
       fc.property(
         // Whole units, which every currency counts alike, as the currency is chosen after them.
-        seedWith({ minLength: 0, maxLength: 3, whole: true, off: fc.constant(0) }),
+        seedWith({ minLength: 1, maxLength: 3, whole: true, off: fc.constant(0) }),
         ownDisplayCurrency,
         ({ written, stored }, own) => {
           const { currency: _written, ...writtenRest } = written;
@@ -726,7 +726,7 @@ describe('receiptSeedSchema', () => {
 
   it("refuses a look-alike in a field with rules with that field's codec's message alone", () => {
     const withLookAlike = fc
-      .tuple(seedWith({ minLength: 0, maxLength: MAX_ITEMS }), fc.constantFrom(...lookAlikes))
+      .tuple(seedWith({ minLength: 1, maxLength: MAX_ITEMS }), fc.constantFrom(...lookAlikes))
       .chain(([{ written }, lookAlike]) =>
         lookAlike.value.map(({ written: value }) => ({
           seed: { ...written, [lookAlike.field]: value },
@@ -796,7 +796,7 @@ describe('receiptSeedSchema', () => {
       .map(([gap, over]) => (over ? gap : -gap));
     fc.assert(
       fc.property(
-        seedWith({ minLength: 0, maxLength: MAX_ITEMS, off }),
+        seedWith({ minLength: 1, maxLength: MAX_ITEMS, off }),
         ({ written, code, exponent, itemsMinor, totalMinor }) => {
           const difference = totalMinor - itemsMinor;
           const short = difference > 0;

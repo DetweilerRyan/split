@@ -1,5 +1,5 @@
 import type { RateFetcher } from './exchangeRateState';
-import { redirect, useRouter } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { useState } from 'react';
 import { AppBar } from './_app-bar/AppBar';
 import { IdentityModal } from './IdentityModal';
@@ -9,8 +9,6 @@ import { ReceiptSummary } from './ReceiptSummary';
 import { RestaurantModal } from './RestaurantModal';
 import { type ItemsStore, RoomItems } from './RoomItems';
 import { type RoomServices, type RoomSlots, RoomView } from './RoomView';
-import { SeedCard } from './SeedCard';
-import { SeedModal } from './SeedModal';
 import { ShareModal } from './ShareModal';
 import { Toast } from './Toast';
 import { useRoomProvider } from './useRoomProvider';
@@ -48,20 +46,15 @@ function roomSlots(
     ),
     summary: (props) => <ReceiptSummary {...props} />,
     people: (props) => <ParticipantCards {...props} />,
-    seedCard: (props) => <SeedCard {...props} />,
     identityModal: (props) => <IdentityModal {...props} />,
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
-    seedModal: (props) => <SeedModal {...props} />,
     toast: <Toast />,
   };
 }
 
-function browserServices(navigate: (path: string) => void): RoomServices {
-  return {
-    clipboard: navigator.clipboard,
-    navigate,
-  };
+function browserServices(): RoomServices {
+  return { clipboard: navigator.clipboard };
 }
 
 /**
@@ -80,9 +73,8 @@ export default function RoomViewRoot({ param }: { readonly param: unknown }) {
  * `RoomView`'s composition root: it passes in the real provider, slots and services.
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
-  const router = useRouter();
   const provider = useRoomProvider(roomId);
-  const [services] = useState(() => browserServices((path) => router.push(path)));
+  const [services] = useState(browserServices);
   return (
     <RoomView
       roomId={roomId}

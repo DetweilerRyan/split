@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import type { RoomId } from '@/domain/room/roomId';
 import { parseRoomPath } from '@/domain/room/roomPath';
-import { hydrateFromSeed } from '@/sync/seedCodec';
+import { seedUpdate } from '@/sync/seedCodec';
 import { createReceiptRoom, receiptRoomOutputSchema } from './createReceiptRoom';
 import { ServerNotSetUpError, type RoomProvisioner } from '../../_liveblocks/liveblocks';
 
@@ -72,10 +72,10 @@ describe('creating a receipt room', () => {
     });
     expect(roomUrl.origin).toBe(origin);
     expect(parseRoomPath(roomUrl.pathname)).toBe(roomId);
-    const hydrated = new Y.Doc();
-    hydrateFromSeed(hydrated, seed);
+    const written = new Y.Doc();
+    Y.applyUpdate(written, seedUpdate(seed));
     for (const map of ['meta', 'participants', 'items', 'claims']) {
-      expect(doc.getMap(map).toJSON()).toStrictEqual(hydrated.getMap(map).toJSON());
+      expect(doc.getMap(map).toJSON()).toStrictEqual(written.getMap(map).toJSON());
     }
   });
 
@@ -100,21 +100,6 @@ describe('creating a receipt room', () => {
       bankUsd: 0,
       currency: 'JPY',
     });
-  });
-
-  it('refuses a receipt with no items, and makes no room', async () => {
-    const { docs, provisioner } = fakeProvisioner();
-
-    expect(await createReceiptRoom(provisioner, origin, { ...seed, items: [] })).toStrictEqual({
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: "Invalid receipt: items: must have at least one entry, since a room needs an item to split. No link was made. Add the receipt's items and call the tool again.",
-        },
-      ],
-    });
-    expect(docs.size).toBe(0);
   });
 
   it("answers with an error, and makes no room, when the server can't open Liveblocks", async () => {

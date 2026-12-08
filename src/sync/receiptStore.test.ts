@@ -6,7 +6,7 @@ import { rateDateSchema } from '../domain/money/rateDate';
 import { computeReceiptMath } from '../domain/receipt/math';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { itemIdSchema, participantIdSchema } from '../domain/receipt/roomSnapshot';
-import { encodeSeed, hydrateFromSeed, readSeed } from './seedCodec';
+import { seedUpdate } from './seedCodec';
 import { type ClaimKey, ReceiptStore, claimKey } from './receiptStore';
 
 const alex = participantIdSchema.parse('p-alex');
@@ -17,7 +17,7 @@ function amount(n: number) {
   return amountSchema.decode(n);
 }
 
-describe('Yjs synchronization and seed hydration', () => {
+describe('Yjs synchronization of a room the server wrote', () => {
   const sampleSeed = receiptSeedSchema.parse({
     title: 'Sample receipt',
     total: 12,
@@ -33,7 +33,7 @@ describe('Yjs synchronization and seed hydration', () => {
 
   it('publishes nested item changes through the deep-observed store', () => {
     const doc = new Y.Doc();
-    hydrateFromSeed(doc, sampleSeed);
+    Y.applyUpdate(doc, seedUpdate(sampleSeed));
     const store = new ReceiptStore(doc);
     const listener = vi.fn();
     store.subscribe(listener);
@@ -45,25 +45,16 @@ describe('Yjs synchronization and seed hydration', () => {
     doc.destroy();
   });
 
-  it('merges claims from peers that independently hydrate the same seed', () => {
-    const reading = readSeed(encodeSeed(sampleSeed));
-    expect(reading.kind).toBe('seed');
-    if (reading.kind !== 'seed') return;
-    const { seed } = reading;
-
+  it('merges claims from peers that each loaded the room the server wrote', () => {
+    const written = seedUpdate(sampleSeed);
     const docA = new Y.Doc();
     const docB = new Y.Doc();
-    hydrateFromSeed(docA, seed);
-    hydrateFromSeed(docB, seed);
+    Y.applyUpdate(docA, written);
+    Y.applyUpdate(docB, written);
 
-    const originalItem = docA.getMap('items').get('item-0');
     docA.getMap<boolean>('claims').set('item-0::p-alex', true);
     docB.getMap<boolean>('claims').set('item-0::p-sam', true);
     docB.getMap<boolean>('claims').set('item-1::p-sam', true);
-
-    hydrateFromSeed(docA, seed);
-    expect(docA.getMap('items').get('item-0')).toBe(originalItem);
-    expect(docA.getMap<boolean>('claims').get('item-0::p-alex')).toBe(true);
 
     Y.applyUpdate(docB, Y.encodeStateAsUpdate(docA));
     Y.applyUpdate(docA, Y.encodeStateAsUpdate(docB));
@@ -82,32 +73,6 @@ describe('Yjs synchronization and seed hydration', () => {
     expect(math.perPerson[sam]?.itemsSubtotal).toBe(9);
     docA.destroy();
     docB.destroy();
-  });
-});
-
-describe('hydrating a seed through the store', () => {
-  it("writes the seed into the store's own document, and resets it when asked", () => {
-    const store = new ReceiptStore(new Y.Doc());
-    const seed = receiptSeedSchema.parse({
-      title: 'Lunch',
-      total: 5,
-      cardTipEur: 0,
-      cashTipEur: 0,
-      bankUsd: 0,
-      roster: ['Alex'],
-      items: [{ id: 'item-0', name: 'Soup', en: 'Soup', eur: 5 }],
-    });
-    store.addItem('Bread', '', amount(3));
-    store.hydrateSeed(seed);
-    expect(store.getSnapshot().title).toBe('Lunch');
-    expect(
-      store
-        .getSnapshot()
-        .items.map((item) => item.name)
-        .toSorted(),
-    ).toStrictEqual(['Bread', 'Soup']);
-    store.hydrateSeed(seed, { forceReset: true });
-    expect(store.getSnapshot().items.map((item) => item.name)).toStrictEqual(['Soup']);
   });
 });
 

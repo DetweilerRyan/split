@@ -103,6 +103,7 @@ const writtenItems = immutable(
       ),
       { error: 'must be an array' },
     )
+    .min(1, { error: 'must have at least one entry, since a room needs an item to split' })
     .max(MAX_ITEMS, { error: `must have at most ${MAX_ITEMS} entries` })
     .describe(
       "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. When the unit price doesn't divide the line's printed amount evenly, put the leftover on its last entry, so each line's entries add up to its printed amount. Enter each tax, service charge, discount, deposit and cash-rounding line as an item, with a negative eur for one that takes money off. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur must equal total.",
@@ -289,7 +290,7 @@ const writtenSeed = immutable(
  * with, and refuses a seed holding one that doesn't decode. It encodes a seed for a link or storage.
  * A display currency equal to the receipt currency decodes as none, as the owner decided on #262,
  * and encoding refuses a seed holding one, which wouldn't decode back to itself. It refuses a seed
- * whose items don't add up to its total, as #235 decided.
+ * whose items don't add up to its total, or that has no items, as #235 decided.
  */
 export const receiptSeedSchema = z.codec(
   writtenSeed,

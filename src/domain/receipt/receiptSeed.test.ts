@@ -60,6 +60,12 @@ describe('receiptSeedSchema', () => {
     ).toEqual(['item-0', 'item-1', 'item-5']);
   });
 
+  it('refuses a receipt with no items, since a room needs an item to split', () => {
+    expect(problems({ ...seed, total: 0, items: [] })).toEqual([
+      'items must have at least one entry, since a room needs an item to split',
+    ]);
+  });
+
   it('rejects oversized payloads and non-finite amounts', () => {
     const many = Array.from({ length: 201 }, (_, i) => ({ ...seed.items[0], id: `item-${i}` }));
     expect(problems({ ...seed, items: many })).toEqual(['items must have at most 200 entries']);
@@ -432,6 +438,7 @@ describe('receiptSeedSchema', () => {
               "type": "object",
             },
             "maxItems": 200,
+            "minItems": 1,
             "type": "array",
           },
           "mealType": {
