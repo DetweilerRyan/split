@@ -48,6 +48,16 @@ describe('propertyOnly', () => {
     ]);
   });
 
+  it('tells apart mutants that differ only in their mutator', () => {
+    const block = mutant(1, 'Killed');
+    const other = { ...mutant(1, 'Killed'), mutatorName: 'ObjectLiteral' };
+    const withProperties = report([block, other]);
+    const without = report([block, { ...other, status: 'Survived' }]);
+    expect(propertyOnly(withProperties, without)).toEqual([
+      'src/grade.ts:1:3-1:9 ObjectLiteral: {}',
+    ]);
+  });
+
   it('tells apart replacements that differ only past the 60 characters it shows', () => {
     const first = `{ ${'x'.repeat(80)} }`;
     const second = `{ ${'x'.repeat(79)}y }`;

@@ -35,6 +35,29 @@ function check(args: readonly string[], root: string, statuses: readonly number[
 }
 
 describe('checkExamples', () => {
+  it("runs a component's example and browser tests, with a topic of its own or not", () => {
+    const root = project([
+      'app/Dialog.tsx',
+      'app/Dialog.test.tsx',
+      'app/Dialog.browser.test.tsx',
+      'app/Dialog.escape.browser.test.tsx',
+    ]);
+    expect(check(['app/Dialog.tsx'], root)).toEqual({
+      status: 0,
+      runs: [
+        [
+          'run',
+          'app/Dialog.test.tsx',
+          'app/Dialog.browser.test.tsx',
+          'app/Dialog.escape.browser.test.tsx',
+          '--coverage.enabled=false',
+        ],
+      ],
+      stdout: ['Every example test of app/Dialog.tsx passed.'],
+      stderr: [],
+    });
+  });
+
   it("runs an app module's example tests, and not its property tests, in one run", () => {
     const root = project([
       'src/grade.ts',
