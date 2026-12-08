@@ -67,7 +67,7 @@ export function runsTests(path: string, covered: string): Task {
 }
 
 /**
- * Runs the project's tests with Vitest's v8 coverage, written as JSON, as the README's example does.
+ * Runs the project's tests with Vitest's v8 coverage, written as JSON, like the README's example.
  * It writes coverage/coverage-final.json, a real report rather than one made up from the lines.
  * The tests use Vitest's globals, since the project has no node_modules to import Vitest from.
  */

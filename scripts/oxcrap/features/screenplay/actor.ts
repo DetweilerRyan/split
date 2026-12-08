@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,10 +29,17 @@ export type Notes = {
 // The CLI under test, run as a program, as a developer runs it. oxCrap's folder imports nothing
 // from outside it, so the screenplay reaches the CLI by path rather than by importing it.
 const cli = fileURLToPath(new URL('../../oxcrap.ts', import.meta.url));
-// The repository's own Vitest, run by path too: the project folder has no node_modules of its own.
-const vitest = fileURLToPath(
-  new URL('../../../../node_modules/vitest/vitest.mjs', import.meta.url),
-);
+// The installed Vitest, run by path too, since the project folder has no node_modules of its own.
+// It's found as Node finds a package, and run by its package.json's `bin`.
+const vitest = vitestBin(import.meta.resolve('vitest/package.json'));
+
+/** The path of the program Vitest's package.json at `packageJson` names as its `vitest` bin. */
+function vitestBin(packageJson: string) {
+  const { bin } = JSON.parse(readFileSync(new URL(packageJson), 'utf8')) as {
+    readonly bin: { readonly vitest: string };
+  };
+  return fileURLToPath(new URL(bin.vitest, packageJson));
+}
 
 /**
  * A developer in a scenario. Their abilities: a project folder of their own, a plain folder with

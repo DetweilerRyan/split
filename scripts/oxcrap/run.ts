@@ -212,7 +212,7 @@ function coverageByPath(
 const BYTE_ORDER_MARK = '\uFEFF';
 
 /**
- * `found` with columns as editors and tsc count them. In the files in `marked`, which start with a
+ * `found` with columns as tsc and VS Code count them. In the files in `marked`, which start with a
  * byte-order mark, they don't count the mark, so each first-line column is 1 lower. Positions keep
  * the mark until now because the coverage report counts it, and coverage is matched by position.
  * The order doesn't change, since every first-line column of a file moves together.

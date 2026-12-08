@@ -301,7 +301,7 @@ The project's Claude Code Stop hook runs `npm run oxcrap:app` or `npm run oxcrap
   - **It counts as tsc and VS Code do, not as GNU does:** in UTF-16 units, with a tab as 1. GNU's page also asks for tab stops every 8 columns and display widths for wide characters, which editors don't use to jump to a column.
   - **A byte-order mark at the start of a file isn't counted,** since editors and tsc drop it ([#206](https://github.com/DetweilerRyan/split/issues/206)). Before #206, every first-line column in such a file printed 1 higher than an editor shows.
     - **Positions keep the mark, and only the printed column drops it.** oxCrap matches coverage to functions by position, and Vitest's v8 report counts the mark on line 1.
-    - **The evidence,** from Vitest 5.0.5 with v8 coverage on two files that differ only by a leading mark: every first-line column in the report was 1 higher for the marked file, and every other line was the same.
+    - **The evidence** came from Vitest 5.0.5 with v8 coverage, on two files that differ only by a leading mark. Every first-line column in the report was 1 higher for the marked file. Every other line was the same.
     - **Babel-instrumented reports count the mark too,** such as Jest's default coverage, on 2026-12-08:
       - Jest's [`ScriptTransformer`](https://raw.githubusercontent.com/jestjs/jest/main/packages/jest-transform/src/ScriptTransformer.ts) reads a file as UTF-8 and removes only a shebang, never the mark.
       - `@babel/parser` 7.29.15, which babel-plugin-istanbul instruments with, puts `function` after a mark at column 8, not 7.
