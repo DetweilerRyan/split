@@ -19,16 +19,24 @@ function anyCase(text: string) {
     );
 }
 
-/** Currencies with 0, 2 and 3 decimals, and the decimals each has. */
+/**
+ * Currencies with 0, 2, 3 and 4 decimals, and the decimals ISO 4217 gives each, including those
+ * whose decimals Intl gives otherwise on some runtime, such as RSD, HUF and IQD (#258).
+ */
 const currencyWithExponent = fc.constantFrom(
   { code: 'JPY', exponent: 0 },
   { code: 'KRW', exponent: 0 },
   { code: 'USD', exponent: 2 },
   { code: 'EUR', exponent: 2 },
   { code: 'GBP', exponent: 2 },
+  { code: 'RSD', exponent: 2 },
+  { code: 'HUF', exponent: 2 },
+  { code: 'IDR', exponent: 2 },
   { code: 'KWD', exponent: 3 },
   { code: 'BHD', exponent: 3 },
   { code: 'TND', exponent: 3 },
+  { code: 'IQD', exponent: 3 },
+  { code: 'CLF', exponent: 4 },
 );
 
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
@@ -144,6 +152,33 @@ describe('minor units', () => {
 });
 
 describe('formatMoney', () => {
+  it('shows an amount of whole minor units as exactly those digits, in any currency', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          currencyWithExponent,
+          fc.constantFrom(...Object.entries(iso4217.minorUnits)).map(([code, exponent]) => ({
+            code,
+            exponent,
+          })),
+        ),
+        fc.integer({ min: 0, max: 1_000_000_000_000 }),
+        ({ code, exponent }, minor) => {
+          const formatted = formatMoney(
+            minor / 10 ** exponent,
+            currencyCodeSchema.decode(code),
+            'en',
+          );
+          const decimals = /\.(\d+)/.exec(formatted)?.[1] ?? '';
+          expect([formatted.replaceAll(/\D/g, ''), decimals.length]).toStrictEqual([
+            String(minor).padStart(exponent + 1, '0'),
+            exponent,
+          ]);
+        },
+      ),
+    );
+  });
+
   it("formats an amount in any known currency, the runtime's or not, with its digits", () => {
     fc.assert(
       fc.property(knownCode, fc.integer({ min: 0, max: 999_999 }), (written, whole) => {

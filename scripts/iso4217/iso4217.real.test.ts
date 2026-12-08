@@ -8,11 +8,11 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 const script = fileURLToPath(new URL('./iso4217.ts', import.meta.url));
 const FILE = 'src/domain/money/iso4217.json';
 
-/** List One holding `codes`, each with two minor units. */
-function listOne(codes: readonly string[]): string {
+/** List One holding `codes`, each with `minorUnits` minor units, two unless it says. */
+function listOne(codes: readonly string[], minorUnits = 2): string {
   const entries = codes.map(
     (code) =>
-      `<CcyNtry><CtryNm>X</CtryNm><CcyNm>Name</CcyNm><Ccy>${code}</Ccy><CcyNbr>001</CcyNbr><CcyMnrUnts>2</CcyMnrUnts></CcyNtry>`,
+      `<CcyNtry><CtryNm>X</CtryNm><CcyNm>Name</CcyNm><Ccy>${code}</Ccy><CcyNbr>001</CcyNbr><CcyMnrUnts>${minorUnits}</CcyMnrUnts></CcyNtry>`,
   );
   return `<ISO_4217 Pblshd="2026-09-17"><CcyTbl>${entries.join('')}</CcyTbl></ISO_4217>`;
 }
@@ -52,11 +52,25 @@ describe('iso4217', () => {
     const cwd = project(listOne(['EUR', 'JPY']), listThree(['DEM']));
     expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
       status: 0,
-      stdout: `Wrote ${FILE}.\nAdded: DEM EUR JPY.\nKept, though neither list holds them: none.\n`,
+      stdout: `Wrote ${FILE}.\nAdded: DEM EUR JPY.\nKept, though neither list holds them: none.\nMinor units changed: none.\n`,
       stderr: '',
     });
     expect(readFileSync(join(cwd, FILE), 'utf8')).toContain(
-      '"known": [\n    "DEM",\n    "EUR",\n    "JPY"\n  ]\n}\n',
+      '"known": [\n    "DEM",\n    "EUR",\n    "JPY"\n  ],\n  "minorUnits": {\n    "DEM": 2,\n    "EUR": 2,\n    "JPY": 2\n  }\n}\n',
+    );
+  });
+
+  it('says which codes List One now gives other minor units, and writes them', () => {
+    const cwd = project(listOne(['EUR', 'JPY']), listThree(['DEM']));
+    run(cwd, ['one.xml', 'three.xml']);
+    writeFileSync(join(cwd, 'one.xml'), listOne(['EUR', 'JPY'], 0));
+    expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
+      status: 0,
+      stdout: `Wrote ${FILE}.\nAdded: none.\nKept, though neither list holds them: none.\nMinor units changed: EUR 2 to 0, JPY 2 to 0.\n`,
+      stderr: '',
+    });
+    expect(readFileSync(join(cwd, FILE), 'utf8')).toContain(
+      '"minorUnits": {\n    "DEM": 2,\n    "EUR": 0,\n    "JPY": 0\n  }\n}\n',
     );
   });
 
@@ -66,7 +80,7 @@ describe('iso4217', () => {
     writeFileSync(join(cwd, 'three.xml'), listThree(['FRF']));
     expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
       status: 0,
-      stdout: `Wrote ${FILE}.\nAdded: FRF.\nKept, though neither list holds them: DEM.\n`,
+      stdout: `Wrote ${FILE}.\nAdded: FRF.\nKept, though neither list holds them: DEM.\nMinor units changed: none.\n`,
       stderr: '',
     });
   });

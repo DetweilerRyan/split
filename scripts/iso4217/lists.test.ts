@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generate, knownIn, readListOne, readListThree } from './lists.ts';
+import { type Previous, generate, previousIn, readListOne, readListThree } from './lists.ts';
 
 /** List One as SIX writes it, trimmed to the entries each test needs. */
 const LIST_ONE = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -76,16 +76,15 @@ const LIST_THREE = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 	</HstrcCcyTbl>
 </ISO_4217>
 `;
-
 describe('readListOne', () => {
   it('reads each code once, offering those that are no fund and have minor units', () => {
     expect(readListOne(LIST_ONE)).toStrictEqual({
       published: '2026-09-17',
       codes: [
-        { code: 'CLF', offered: false },
-        { code: 'EUR', offered: true },
-        { code: 'XAU', offered: false },
-        { code: 'JPY', offered: true },
+        { code: 'CLF', offered: false, minorUnits: 4 },
+        { code: 'EUR', offered: true, minorUnits: 2 },
+        { code: 'XAU', offered: false, minorUnits: undefined },
+        { code: 'JPY', offered: true, minorUnits: 0 },
       ],
     });
   });
@@ -112,12 +111,12 @@ describe('readListOne', () => {
 
   it('reads IsFund="WAHR", as SIX writes it in List Three, as a fund', () => {
     const xml = LIST_ONE.replace('<CcyNm IsFund="true">', '<CcyNm IsFund="WAHR">');
-    expect(readListOne(xml).codes[0]).toStrictEqual({ code: 'CLF', offered: false });
+    expect(readListOne(xml).codes[0]).toStrictEqual({ code: 'CLF', offered: false, minorUnits: 4 });
   });
 
   it.each(['false', 'FALSCH'])('reads IsFund="%s" as no fund', (value) => {
     const xml = LIST_ONE.replace('<CcyNm IsFund="true">', `<CcyNm IsFund="${value}">`);
-    expect(readListOne(xml).codes[0]).toStrictEqual({ code: 'CLF', offered: true });
+    expect(readListOne(xml).codes[0]).toStrictEqual({ code: 'CLF', offered: true, minorUnits: 4 });
   });
 
   it('refuses an IsFund value that is neither true nor false', () => {
@@ -135,20 +134,20 @@ describe('readListOne', () => {
       '<Ccy>CLF</Ccy>\n\t\t\t<CcyNbr>959</CcyNbr>',
     )
       .replace('<CcyNm>Gold</CcyNm>', '<CcyNm>Peso</CcyNm>')
-      .replace('<CcyMnrUnts>N.A.</CcyMnrUnts>', '<CcyMnrUnts>2</CcyMnrUnts>');
+      .replace('<CcyMnrUnts>N.A.</CcyMnrUnts>', '<CcyMnrUnts>4</CcyMnrUnts>');
     expect(readListOne(xml).codes).toStrictEqual([
-      { code: 'CLF', offered: true },
-      { code: 'EUR', offered: true },
-      { code: 'JPY', offered: true },
+      { code: 'CLF', offered: true, minorUnits: 4 },
+      { code: 'EUR', offered: true, minorUnits: 2 },
+      { code: 'JPY', offered: true, minorUnits: 0 },
     ]);
   });
 
   it('offers a code whose first entry has no minor unit, when a later one has', () => {
     const xml = LIST_ONE.replace('<Ccy>XAU</Ccy>', '<Ccy>JPY</Ccy>');
     expect(readListOne(xml).codes).toStrictEqual([
-      { code: 'CLF', offered: false },
-      { code: 'EUR', offered: true },
-      { code: 'JPY', offered: true },
+      { code: 'CLF', offered: false, minorUnits: 4 },
+      { code: 'EUR', offered: true, minorUnits: 2 },
+      { code: 'JPY', offered: true, minorUnits: 0 },
     ]);
   });
 
@@ -159,12 +158,47 @@ describe('readListOne', () => {
     expect(readListOne(xml)).toStrictEqual({
       published: '2026-09-17',
       codes: [
-        { code: 'CLF', offered: false },
-        { code: 'EUR', offered: true },
-        { code: 'XAU', offered: false },
-        { code: 'JPY', offered: true },
+        { code: 'CLF', offered: false, minorUnits: 4 },
+        { code: 'EUR', offered: true, minorUnits: 2 },
+        { code: 'XAU', offered: false, minorUnits: undefined },
+        { code: 'JPY', offered: true, minorUnits: 10 },
       ],
     });
+  });
+
+  it('reads an entry with no minor units element as having no minor unit', () => {
+    const xml = LIST_ONE.replace('<CcyMnrUnts>0</CcyMnrUnts>', '');
+    expect(readListOne(xml).codes[3]).toStrictEqual({
+      code: 'JPY',
+      offered: false,
+      minorUnits: undefined,
+    });
+  });
+
+  it('refuses minor units that are neither a number nor N.A.', () => {
+    const xml = LIST_ONE.replace('<CcyMnrUnts>N.A.</CcyMnrUnts>', '<CcyMnrUnts>n/a</CcyMnrUnts>');
+    expect(() => readListOne(xml)).toThrow(
+      new Error(
+        `List One gives XAU the minor units "n/a", which is neither a number nor N.A. Check SIX's list, then teach entryMinorUnits in scripts/iso4217/lists.ts the new value.`,
+      ),
+    );
+  });
+
+  it('refuses a code whose entries give it different minor units', () => {
+    const xml = LIST_ONE.replace(
+      '<CtryNm>FRANCE</CtryNm>\n\t\t\t<CcyNm>Euro</CcyNm>\n\t\t\t<Ccy>EUR</Ccy>\n\t\t\t<CcyNbr>978</CcyNbr>\n\t\t\t<CcyMnrUnts>2</CcyMnrUnts>',
+      '<CtryNm>FRANCE</CtryNm>\n\t\t\t<CcyNm>Euro</CcyNm>\n\t\t\t<Ccy>EUR</Ccy>\n\t\t\t<CcyNbr>978</CcyNbr>\n\t\t\t<CcyMnrUnts>3</CcyMnrUnts>',
+    );
+    expect(() => readListOne(xml)).toThrow(
+      new Error(
+        "List One gives EUR different minor units in different entries: 2 and 3. Check SIX's list, then decide which the app uses.",
+      ),
+    );
+  });
+
+  it("doesn't count an entry with N.A. as differing from one with a number", () => {
+    const xml = LIST_ONE.replace('<Ccy>XAU</Ccy>', '<Ccy>EUR</Ccy>');
+    expect(readListOne(xml).codes[1]).toStrictEqual({ code: 'EUR', offered: true, minorUnits: 2 });
   });
 });
 
@@ -202,12 +236,17 @@ describe('readListThree', () => {
   });
 });
 
+/** What an earlier run knew, with no minor units, as a file written before they were recorded. */
+function knew(known: readonly string[]): Previous {
+  return { known, minorUnits: {} };
+}
+
 describe('generate', () => {
   const one = readListOne(LIST_ONE);
   const three = readListThree(LIST_THREE);
 
-  it('writes the offered codes and the known codes, sorted, with the days the lists were published', () => {
-    expect(generate(one, three, []).text).toBe(`{
+  it('writes the offered codes, the known codes and their minor units, sorted, with the days the lists were published', () => {
+    expect(generate(one, three, knew([])).text).toBe(`{
   "$comment": "Generated by scripts/iso4217/iso4217.ts from SIX's ISO 4217 lists. Don't edit it by hand: scripts/iso4217/README.md says how to generate it again.",
   "listOnePublished": "2026-09-17",
   "listThreePublished": "2026-01-01",
@@ -222,14 +261,22 @@ describe('generate', () => {
     "EUR",
     "JPY",
     "XAU"
-  ]
+  ],
+  "minorUnits": {
+    "BGN": 2,
+    "CLF": 4,
+    "DEM": 2,
+    "EUR": 2,
+    "JPY": 0,
+    "XAU": 2
+  }
 }
 `);
   });
 
   it('keeps a code an earlier run knew that neither list holds, and says which it added', () => {
-    const generated = generate(one, three, ['EUR', 'HRK', 'JPY']);
-    expect(knownIn(generated.text)).toStrictEqual([
+    const generated = generate(one, three, knew(['EUR', 'HRK', 'JPY']));
+    expect(previousIn(generated.text).known).toStrictEqual([
       'BGN',
       'CLF',
       'DEM',
@@ -248,37 +295,82 @@ describe('generate', () => {
     const listOne = {
       published: '2026-09-17',
       codes: [
-        { code: 'JPY', offered: true },
-        { code: 'EUR', offered: true },
+        { code: 'JPY', offered: true, minorUnits: 0 },
+        { code: 'EUR', offered: true, minorUnits: 2 },
       ],
     };
-    expect(generate(listOne, three, []).text).toContain(
+    expect(generate(listOne, three, knew([])).text).toContain(
       '"offered": [\n    "EUR",\n    "JPY"\n  ],',
     );
   });
 
   it('lists the codes it kept in alphabetical order, whatever order it knew them in', () => {
-    expect(generate(one, three, ['ZWD', 'HRK']).kept).toStrictEqual(['HRK', 'ZWD']);
+    expect(generate(one, three, knew(['ZWD', 'HRK'])).kept).toStrictEqual(['HRK', 'ZWD']);
+  });
+
+  it('keeps the minor units an earlier run gave a code List One gives no number', () => {
+    const previous = {
+      known: ['BGN', 'HRK', 'XAU'],
+      minorUnits: { BGN: 2, HRK: 3, XAU: 0 },
+    };
+    const generated = generate(one, three, previous);
+    expect(previousIn(generated.text).minorUnits).toStrictEqual({
+      BGN: 2,
+      CLF: 4,
+      DEM: 2,
+      EUR: 2,
+      HRK: 3,
+      JPY: 0,
+      XAU: 0,
+    });
+    expect(generated.changed).toStrictEqual([]);
+  });
+
+  it("takes List One's minor units over an earlier run's, and says which changed", () => {
+    const previous = { known: ['EUR', 'JPY'], minorUnits: { EUR: 2, JPY: 2 } };
+    const generated = generate(one, three, previous);
+    expect(previousIn(generated.text).minorUnits).toMatchObject({ EUR: 2, JPY: 0 });
+    expect(generated.changed).toStrictEqual([{ code: 'JPY', from: 2, to: 0 }]);
   });
 });
 
-describe('knownIn', () => {
+describe('previousIn', () => {
   it('reads no codes when there is no file yet', () => {
-    expect(knownIn(undefined)).toStrictEqual([]);
+    expect(previousIn(undefined)).toStrictEqual({ known: [], minorUnits: {} });
   });
 
-  it('reads the known codes, whatever else the file holds', () => {
-    expect(knownIn('{"offered": ["EUR"], "known": ["DEM", "EUR"]}')).toStrictEqual(['DEM', 'EUR']);
+  it('reads the known codes and their minor units, whatever else the file holds', () => {
+    expect(
+      previousIn(
+        '{"offered": ["EUR"], "known": ["DEM", "EUR"], "minorUnits": {"DEM": 2, "EUR": 2}}',
+      ),
+    ).toStrictEqual({ known: ['DEM', 'EUR'], minorUnits: { DEM: 2, EUR: 2 } });
+  });
+
+  it('reads no minor units from a file written before they were recorded', () => {
+    expect(previousIn('{"offered": ["EUR"], "known": ["DEM", "EUR"]}')).toStrictEqual({
+      known: ['DEM', 'EUR'],
+      minorUnits: {},
+    });
   });
 
   it.each([
     ['is no JSON', "export const KNOWN_CURRENCIES = ['DEM'];\n"],
     ['has no known array', '{"offered": ["EUR"]}'],
     ['holds a known code that is not three upper-case letters', '{"known": ["DEM", "eur"]}'],
-  ])('refuses a file that %s, rather than forgetting its codes', (_case, file) => {
-    expect(() => knownIn(file)).toThrow(
+    [
+      'gives a code minor units that are no whole number',
+      '{"known": ["EUR"], "minorUnits": {"EUR": 2.5}}',
+    ],
+    ['gives a code negative minor units', '{"known": ["EUR"], "minorUnits": {"EUR": -1}}'],
+    [
+      'gives minor units to a code that is not three upper-case letters',
+      '{"known": ["EUR"], "minorUnits": {"eur": 2}}',
+    ],
+  ])('refuses a file that %s, rather than forgetting what it knows', (_case, file) => {
+    expect(() => previousIn(file)).toThrow(
       new Error(
-        'The current file has no "known" array of codes, so the codes it knows can\'t be kept. Restore it from git, then run this again.',
+        'The current file has no "known" array of codes, or gives a code minor units that aren\'t a whole number, so what it knows can\'t be kept. Restore it from git, then run this again.',
       ),
     );
   });
