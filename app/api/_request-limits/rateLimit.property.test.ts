@@ -172,6 +172,41 @@ function writtenWithLow(
   return `${head}${head.endsWith('::') ? '' : ':'}${bytes.join('.')}`;
 }
 
+/** Any address, outside both prefixes or inside one, as its six high-order groups and low bytes. */
+const addressParts: fc.Arbitrary<readonly [readonly number[], readonly number[]]> = fc.oneof(
+  fc.tuple(outsideHighGroups, ipv4Bytes),
+  insidePrefixes.map(({ high, bytes }) => [high, bytes] as const),
+);
+
+/** Any address, written any way `writing` allows. */
+const anyAddress = fc
+  .tuple(addressParts, writing)
+  .map(([[high, bytes], how]) => writtenWithLow(high, bytes, how));
+
+/**
+ * Text of only hex digits, `.` and `:` that RFC 4291 §2.2 forbids: an address with one of its
+ * rules broken.
+ */
+const malformedAddress = fc.oneof(
+  // More than eight groups.
+  anyAddress.map((address) => `1:2:3:4:5:6:7:8:${address}`),
+  // A lone `:` at the start or the end.
+  anyAddress.map((address) => `:${address}`),
+  anyAddress.map((address) => `${address}:`),
+  // `::` after a whole address: a second `::`, or a ninth group.
+  anyAddress.map((address) => `${address}::`),
+  // A group of five hex digits, among the six high-order groups, written out in full.
+  fc
+    .tuple(addressParts, writing, fc.integer({ min: 0, max: 5 }))
+    .map(([[high, bytes], how, position]) =>
+      writtenWithLow(high, bytes, {
+        ...how,
+        compress: false,
+        forms: how.forms.map((form, i) => (i === position ? { ...form, digits: 5 } : form)),
+      }),
+    ),
+);
+
 /**
  * A character no IPv6 address without a zone holds: any code point but a hex digit, `.` or `:`.
  * It's often one a URL's parser strips or reads as more than a host, or a zone's `%`.
@@ -237,24 +272,22 @@ describe('normalizeIp', () => {
     );
   });
 
-  it('leaves text alone that holds a character no IPv6 address does, wherever it is', () => {
+  it('leaves text alone that holds a character no IPv6 address without a zone does, wherever it is', () => {
     fc.assert(
-      fc.property(
-        fc.oneof(
-          fc.tuple(outsideHighGroups, ipv4Bytes),
-          insidePrefixes.map(({ high, bytes }) => [high, bytes] as const),
-        ),
-        writing,
-        foreignCharacter,
-        fc.nat(),
-        ([high, bytes], how, foreign, at) => {
-          const address = writtenWithLow(high, bytes, how);
-          const position = at % (address.length + 1);
-          const text = `${address.slice(0, position)}${foreign}${address.slice(position)}`;
+      fc.property(anyAddress, foreignCharacter, fc.nat(), (address, foreign, at) => {
+        const position = at % (address.length + 1);
+        const text = `${address.slice(0, position)}${foreign}${address.slice(position)}`;
 
-          expect(normalizeIp(text)).toBe(text);
-        },
-      ),
+        expect(normalizeIp(text)).toBe(text);
+      }),
+    );
+  });
+
+  it('leaves text of IPv6 characters alone that breaks a rule of how an address is written', () => {
+    fc.assert(
+      fc.property(malformedAddress, (text) => {
+        expect(normalizeIp(text)).toBe(text);
+      }),
     );
   });
 
