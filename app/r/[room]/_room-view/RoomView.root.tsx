@@ -1,4 +1,4 @@
-import type { RateService } from './exchangeRateState';
+import type { RateFetcher } from './exchangeRateState';
 import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AppBar } from './_app-bar/AppBar';
@@ -23,8 +23,8 @@ function now() {
   return Temporal.Now.instant().epochMilliseconds;
 }
 
-/** The exchange-rate service the editor gets rates from, which tells the time by `now`. */
-const rates: RateService = {
+/** Gets the editor's rates from Frankfurter, through the cache, telling the time by `now`. */
+const frankfurterRateFetcher: RateFetcher = {
   get: (base, quote) => getExchangeRate(base, quote, { now: now() }),
   refresh: (base, quote) => refreshExchangeRate(base, quote, { now: now() }),
 };
@@ -34,7 +34,7 @@ const rates: RateService = {
  * component accepts what its slot passes; contract tests check it uses them. What a component
  * needs that the room doesn't compute is added here, so `RoomView` never sees it: the
  * restaurant dialog's `roomId`, the store the items and the editor read and change, and the
- * editor's exchange-rate service and clock.
+ * editor's rate fetcher and clock.
  */
 function roomSlots(
   roomId: RoomId,
@@ -43,7 +43,9 @@ function roomSlots(
   return {
     appBar: (props) => <AppBar {...props} />,
     items: (props) => <RoomItems {...props} store={store} />,
-    editor: (props) => <ReceiptEditor {...props} store={store} rates={rates} now={now} />,
+    editor: (props) => (
+      <ReceiptEditor {...props} store={store} rateFetcher={frankfurterRateFetcher} now={now} />
+    ),
     summary: (props) => <ReceiptSummary {...props} />,
     people: (props) => <ParticipantCards {...props} />,
     seedCard: (props) => <SeedCard {...props} />,
