@@ -27,6 +27,14 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 
 **What would reopen this:** the features growing slow enough to delay the hook, or the first deep module used through code, which needs its own layout and runner.
 
+## The end-to-end setup's test
+
+- **`e2e/offline.spec.ts` is a tooling test,** of root tooling config: `playwright.config.ts`'s browser flags and the actors' network blocks. The owner chose it on #251 ([comment](https://github.com/DetweilerRyan/split/pull/251#issuecomment-7505612315)): "yes, document it as a tooling test".
+- **Why not an end-to-end test:** it checks the harness, not a journey a person takes, so it doesn't fit end-to-end testing's definition. That definition stays as it is.
+- **Why it runs under `npm run test:e2e`, not Vitest:** it needs the real browser, the actors and the running app, which the end-to-end run already starts. That run happens on every pull request, while CI's `Tooling tests` job skips when no tooling path changed.
+- **No new kind of test:** the owner's comment kept it under the existing root-config kind.
+- **Its reasons and measurements** live with the blocks it checks, in [end-to-end testing's sidecar](end-to-end-testing.meta.md).
+
 ## Other kinds' documents
 
 - **A tooling test follows every other kind's document that applies to it,** such as real testing's or property testing's. The owner asked for it in a Claude Code session on 2026-12-01: "can you make sure that the tool testing doc does not exclude the reading of the other test documentation".
