@@ -57,6 +57,12 @@ jobs:
             404) echo 'The project has no firewall configuration yet.' ;;
             *) echo "Reading the live configuration failed with HTTP $status:"; cat live.json; exit 1 ;;
           esac
+      # Carries each live rule's id into the rule that replaces it, so Vercel needn't count it as a
+      # new rule beside the live one (#277). A failure here stops the run before the PUT.
+      - name: Build the request from vercel/firewall.json
+        run: |
+          sh scripts/firewall-request.sh vercel/firewall.json live.json > request.json
+          jq . request.json
       - name: Apply vercel/firewall.json
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -67,7 +73,7 @@ jobs:
           if [ -n "$VERCEL_TEAM_ID" ]; then url="$url&teamId=$VERCEL_TEAM_ID"; fi
           status=$(curl -sS -o applied.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer $VERCEL_TOKEN" -H 'Content-Type: application/json' \
-            --data @vercel/firewall.json "$url")
+            --data @request.json "$url")
           if [ "$status" != 200 ]; then
             echo "Vercel refused the configuration with HTTP $status:"; cat applied.json; exit 1
           fi
