@@ -101,6 +101,16 @@ describe('complexity', () => {
     ).toBe(2);
   });
 
+  it('counts a lone && as one run, and && then || as two, with logicalOperators "sequence"', () => {
+    const sequence = { ...COUNT_ALL, logicalOperators: 'sequence' } as const;
+    expect(complexityOf('function f(a, b) { return a && b; }', sequence)).toBe(2);
+    expect(complexityOf('function f(a, b, c) { return (a && b) || c; }', sequence)).toBe(3);
+  });
+
+  it('adds nothing for an assignment that isn’t logical, though default values count', () => {
+    expect(complexityOf('function f(a) { a = 1; a += 2; return a; }')).toBe(1);
+  });
+
   it('counts nothing for a switch with only default:, even with switchCases "once"', () => {
     const code = 'function f(n) { switch (n) { default: return 0; } }';
     expect(complexityOf(code, { ...COUNT_ALL, switchCases: 'once' })).toBe(1);

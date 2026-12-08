@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoomId, roomIdSchema } from './roomId';
+import { isUuidRoomId, parseRoomId, roomIdSchema } from './roomId';
 
 const uuidRoomId = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
 
@@ -36,6 +36,13 @@ describe('parseRoomId', () => {
   it('rejects values that are not strings', () => {
     expect(parseRoomId(null)).toBeNull();
     expect(parseRoomId(42)).toBeNull();
+  });
+});
+
+describe('isUuidRoomId', () => {
+  it('is true for a UUID room id and false for a legacy one', () => {
+    expect(isUuidRoomId(roomIdSchema.parse(uuidRoomId))).toBe(true);
+    expect(isUuidRoomId(roomIdSchema.parse('split-k3x9'))).toBe(false);
   });
 });
 

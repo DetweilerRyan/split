@@ -141,6 +141,7 @@ tester.run('no-module-let', noModuleLet, {
     'export const count = 0;',
     'function f() { let count = 0; var total = 0; return count + total; }',
     'const f = () => { let count = 0; return count; };',
+    'const f = () => { var total = 0; return total; };',
     'const o = { m() { var x = 1; return x; } };',
     'class S { static { var x = 1; let y = 2; } }',
     'for (let i = 0; i < 3; i++) use(i);',
