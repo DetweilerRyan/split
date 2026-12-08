@@ -87,7 +87,11 @@ function functionsAt<F extends Fn>(line: number | undefined, parsed: Parsed, amo
   const statement = parsed.statements.find((s) => parsed.position(s.start).line === line);
   const inside =
     statement !== undefined
-      ? among.filter((fn) => fn.offset.start >= statement.start && fn.offset.end <= statement.end)
+      ? among.filter((fn) => {
+          // Stryker disable next-line EqualityOperator: `>` picks the same functions. A function starting at `statement.start` starts on `line`, so `starting` returned it above.
+          const startsInside = fn.offset.start >= statement.start;
+          return startsInside && fn.offset.end <= statement.end;
+        })
       : [];
   const callbacks = outermost(inside).filter((fn) => fn.passedToCall);
   return { candidates: callbacks, where: `are passed to calls in the statement on line ${line}` };
