@@ -2,17 +2,31 @@ import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { normalizeIp } from './rateLimit';
 
-/** Calls for a few keys, each some milliseconds after the one before, as a monotonic clock gives. */
-const calls = fc.array(
-  fc.record({ key: fc.constantFrom('a', 'b', 'c'), after: fc.nat({ max: 30 }) }),
-  { maxLength: 60 },
-);
+/**
+ * Calls for two keys, each some milliseconds after the one before, as a monotonic clock gives. So
+ * few keys and gaps this short make a key reach its limit, and pass it, often.
+ */
+const calls = fc.array(fc.record({ key: fc.constantFrom('a', 'b'), after: fc.nat({ max: 10 }) }), {
+  maxLength: 60,
+});
 
 /** An IPv6 address as eight 16-bit groups, with plenty of zeros to compress. */
 const groups = fc.array(fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 0xffff })), {
   minLength: 8,
   maxLength: 8,
 });
+
+/**
+ * The ways RFC 4291 §2.2 lets an IPv6 address end in a dotted IPv4 address: IPv4-mapped, in either
+ * case, compressed or written out, and the deprecated IPv4-compatible form.
+ */
+const ipv6Prefix = fc.constantFrom(
+  '::ffff:',
+  '::FFFF:',
+  '0:0:0:0:0:ffff:',
+  '0000:0000:0000:0000:0000:FFFF:',
+  '::',
+);
 
 /** One way to write a group: in any case, with up to four digits of leading zeros. */
 const groupForm = fc.record({ upper: fc.boolean(), digits: fc.integer({ min: 1, max: 4 }) });
@@ -48,8 +62,8 @@ describe('isRateLimited', () => {
     await fc.assert(
       fc.asyncProperty(
         calls,
-        fc.integer({ min: 1, max: 5 }),
-        fc.integer({ min: 1, max: 30 }),
+        fc.integer({ min: 1, max: 3 }),
+        fc.integer({ min: 1, max: 20 }),
         async (sequence, limit, windowMs) => {
           // A fresh module, so no other run's keys are in it.
           vi.resetModules();
@@ -91,10 +105,10 @@ describe('normalizeIp', () => {
     );
   });
 
-  it('leaves an IPv4 address alone, on its own or inside IPv6', () => {
+  it('leaves an IPv4 address alone, on its own or at the end of an IPv6 address', () => {
     fc.assert(
-      fc.property(fc.ipV4(), fc.boolean(), (ip, mapped) => {
-        const address = mapped ? `::ffff:${ip}` : ip;
+      fc.property(fc.ipV4(), fc.option(ipv6Prefix, { nil: undefined }), (ip, prefix) => {
+        const address = `${prefix ?? ''}${ip}`;
 
         expect(normalizeIp(address)).toBe(address);
       }),
