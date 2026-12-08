@@ -96,6 +96,7 @@ jobs:
             e2e/liveblocksDevServer.ts
         # git diff exits 1 for a change and 128 for an error, so an error runs the tests too.
         run: |
+          # shellcheck disable=SC2086 # $PATHS stays unquoted, so it splits into one path per argument.
           if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- $PATHS; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
@@ -117,8 +118,9 @@ jobs:
         run: npm run oxcrap:tooling
 
   workflows:
-    # zizmor's security audit of these workflows. It runs zizmor's image in Docker, which the
-    # Definition of done job's container doesn't have.
+    # zizmor's security audit of these workflows, then actionlint's check of their syntax,
+    # expressions and shell scripts. Both run their images in Docker, which the Definition of done
+    # job's container doesn't have.
     name: Workflow security
     runs-on: ubuntu-latest
     timeout-minutes: 5

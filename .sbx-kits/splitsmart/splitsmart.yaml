@@ -25,6 +25,11 @@ capabilities:
           # registry, and the storage its layers download from.
           - ghcr.io:443
           - pkg-containers.githubusercontent.com:443
+          # actionlint's image (package.json's lint:workflows:actionlint), from Docker Hub: the
+          # registry, its token service, and the CDN its layers download from.
+          - registry-1.docker.io:443
+          - auth.docker.io:443
+          - production.cloudfront.docker.com:443
           # VS Code Marketplace, for the extensions in .devcontainer/devcontainer.json: the gallery
           # API on marketplace.visualstudio.com, and each extension's files from its publisher's
           # subdomain, such as oxc.gallery.vsassets.io and oxc.gallerycdn.vsassets.io.

@@ -41,11 +41,20 @@ Keep the YAML to orchestration, and put logic in scripts.
 
 - **Use the standard `ubuntu-latest` runner,** never a larger runner. Larger runners are billed even on a public repository.
 - **A new action or image is a new dependency.** It needs the owner's approval, as [dependencies](dependencies.md) says.
-- **zizmor's image is pinned by digest in `package.json`'s `lint:workflows` script.** Update it as an action: a release at least two weeks old.
+- **zizmor's and actionlint's images are pinned by digest in `package.json`'s `lint:workflows:zizmor` and `lint:workflows:actionlint` scripts.** Update each as an action: a release at least two weeks old.
+  - [CI](ci.md#updating-what-ci-runs) says how to update actionlint's.
 
 ## Checking a workflow
 
 - **Run `npm run lint:workflows` before pushing.** It's in the [definition of done](../../AGENTS.md#definition-of-done), and the `Workflow security` check runs it in CI.
+- **Suppress a shellcheck finding in a `run:` script only for the command it flags.** Put `# shellcheck disable=SC<code>` on the line before that command, with the reason after it:
+
+  ```yaml
+  run: |
+    # shellcheck disable=SC2086 # $FILES stays unquoted, so it splits into one file per argument.
+    cat $FILES
+  ```
+
 - **Trial a workflow a pull request can't run** on a throwaway branch, such as one that runs only on `main`.
   - Push a copy, triggered on a push to that branch, with no secrets and no production calls.
   - Read its log, then delete the branch.
