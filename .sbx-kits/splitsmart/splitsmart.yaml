@@ -25,8 +25,9 @@ capabilities:
           # registry, and the storage its layers download from.
           - ghcr.io:443
           - pkg-containers.githubusercontent.com:443
-          # actionlint's image (package.json's lint:workflows:actionlint), from Docker Hub: the
-          # registry, its token service, and the CDN its layers download from.
+          # Docker Hub, for actionlint's image (package.json's lint:workflows:actionlint) and the
+          # dev container's Node.js image: the registry, its token service, and the CDN its layers
+          # download from.
           - registry-1.docker.io:443
           - auth.docker.io:443
           - production.cloudfront.docker.com:443
