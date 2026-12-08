@@ -52,7 +52,7 @@ To find the mutants [property testing's rule on property-only mutants](property-
 
 ## When oxCrap's code changes
 
-1. **Run it once, after the [definition of done](../../../AGENTS.md#definition-of-done) passes.** It's expensive. Don't run it in the middle of a change, or to probe. Step 4's run without the property tests is the one exception.
+1. **Run it once, after the [definition of done](../../../AGENTS.md#definition-of-done) passes.** It's expensive. Don't run it in the middle of a change, or to probe. Step 4's two runs, with and without the property tests, are the one exception.
 2. **Take each survivor in turn:**
    - **Add a test with an assertion that fails on that mutant,** as [testing conventions](testing-conventions.md) and [tooling testing](tooling-testing.md) say. Make it a [property test](property-testing.md#when-to-write-one) where property testing says one is called for.
    - **If it's in a guard for a case that can't happen, delete the guard:** restructure so the type proves the value is there. Keep the guard only when a library's type forces it.
