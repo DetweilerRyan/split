@@ -30,6 +30,7 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 ## The end-to-end setup's test
 
 - **`e2e/offline.spec.ts` is a tooling test,** of the end-to-end tests' setup: `playwright.config.ts`'s browser flags and the actors' network blocks. On #251 the session asked: "Should #251's offline spec be documented as a tooling test that runs in the Playwright end-to-end project (recommended), rather than as a new kind of end-to-end file?" The owner answered "yes, document it as a tooling test" ([question](https://github.com/DetweilerRyan/split/pull/251#issuecomment-7506538852), [answer](https://github.com/DetweilerRyan/split/pull/251#issuecomment-7505612315)).
+  - **Running it with the end-to-end tests** departs from #65's decision, above, that the tooling tests run apart from the app's, with one command. `npm run test:tooling` doesn't run it.
   - **Running it in `Definition of done`** is an exception to the owner's #203 rule that no tooling test runs there ([CI's sidecar](../ci.meta.md)). The question didn't name that rule; the owner has been told and can overrule it.
 - **Why not an end-to-end test:** it checks the harness, not a journey a person takes, so it doesn't fit end-to-end testing's definition. That definition stays as it is.
 - **Why it runs under `npm run test:e2e`, not Vitest:** it needs the real browser, the actors and the running app, which the end-to-end run already starts. That run happens on every pull request, while CI's `Tooling tests` job skips when no tooling path changed.

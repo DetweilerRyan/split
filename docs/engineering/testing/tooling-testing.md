@@ -8,7 +8,7 @@ A tooling test checks the repository's own dev tools:
 - root tooling config, such as `.rev-dep.config.jsonc`, whose sidecar is `rev-dep.config.real.test.ts`;
 - the end-to-end tests' setup: the actors' network blocks, `playwright.config.ts`'s launch arguments, and the modules that build them.
 
-Tooling tests run apart from the app's, in the projects below. `npm run test:tooling` runs the two Vitest projects, and `npm test` runs none. A tool that's a deep module also has a feature contract, which is a feature test. The subsection [A deep module that's a program](#a-deep-module-thats-a-program) below lists that contract's files.
+Tooling tests run in the projects below. `npm run test:tooling` runs the two Vitest projects, apart from the app's tests. `npm run test:e2e` runs `offline` with the end-to-end tests. `npm test` runs none. A tool that's a deep module also has a feature contract, which is a feature test. The subsection [A deep module that's a program](#a-deep-module-thats-a-program) below lists that contract's files.
 
 | Project        | Config                                                                    | File name                                                                                                          | Runs in                            |
 | :------------- | :------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------- | :--------------------------------- |
