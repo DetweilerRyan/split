@@ -6,15 +6,17 @@
 
 [`.github/workflows/firewall.yml`](../../.github/workflows/firewall.yml) applies [`vercel/firewall.json`](../../vercel/firewall.json) as the Vercel project's whole firewall configuration. It runs when either file changes on `main`, and can be run by hand on `main`.
 
-- **Each run makes every firewall setting the file's,** so change the firewall in the file, never in the dashboard.
+- **Change the firewall in the file, never in the dashboard.** Each run sets the live configuration from the file.
 - **Each run updates a live rate limit rule in place,** with a `PATCH`, as [`scripts/firewall-patch.sh`](../../scripts/firewall-patch.sh)'s header comment says. Hobby has refused every `PUT` that replaced one.
-- **Each run sends a `PUT` only when the file still isn't live after that,** with the live rules' ids, as [`scripts/firewall-request.sh`](../../scripts/firewall-request.sh)'s header comment says.
+- **Each run sends `vercel/firewall.json` in a `PUT` only when the file still isn't live after that.**
+- **While a rate limit rule is live, change only that rule in the file.** Any other change goes by `PUT`, which Hobby has refused while a rate limit rule was live ([#277](https://github.com/DetweilerRyan/split/issues/277)).
 - **Keep the file to one rate limit rule, with one condition group.** The project is on Hobby, which allows one rate limit rule. Match several paths in one condition, such as `inc` with a list of paths.
 - **When a run fails, find what it left from the failed step,** then check the live configuration in Vercel's dashboard:
-  - **Building the `PATCH` or the `PUT`:** nothing has changed since the steps before it.
+  - **Building the `PATCH`, or checking whether the file is live:** the step itself changes nothing. After a `PATCH`, the rate limit rule may already be the file's.
   - **The `PATCH`:** the live configuration is likely as it was. Vercel's 402 refusals of a `PUT` changed nothing.
   - **Reading the configuration after the `PATCH`:** the rate limit rule may be the file's. Run the workflow again by hand.
   - **The `PUT`:** the rate limit rule may be the file's, and the rest is likely as it was. The step before it logs what still differed from the file.
+- **When the `PATCH` passed but the old rule is still active, read the `draft` it logged.** If the draft holds the file's rule, the update went to a draft. Ask the owner whether to publish the draft in the dashboard, or to add a step that activates it.
 - **When Vercel accepts the file but the check fails,** the live rules may not be in force. Restore them from the last working file:
 
   1. **Find the commit of the last successful Firewall run:**

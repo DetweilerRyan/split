@@ -96,6 +96,25 @@ describe.skipIf(process.platform !== 'linux')('the firewall PATCH', () => {
     });
   });
 
+  // Found by a soak run on #280.
+  it("takes the rate limit rule's id when a rule with another action has the same id", () => {
+    const limit = { name: '', action: { mitigate: { action: 'rate_limit' } } };
+    const result = patch(
+      fileWith([limit]),
+      liveWith([
+        { id: 'live_E', name: '', action: { mitigate: { action: 'log' } } },
+        { id: 'live_E', ...limit },
+      ]),
+    );
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout)).toStrictEqual({
+      action: 'rules.update',
+      id: 'live_E',
+      value: limit,
+    });
+  });
+
   it.each([
     ['no live rule with that action', liveWith([liveRule('rule_deny', 'deny')])],
     ['no live rules', liveWith([])],

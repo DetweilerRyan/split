@@ -4,7 +4,7 @@ FROM node:26-bookworm
 # at build time, because the container's user has no sudo; scripts/prepare-dependencies.sh then
 # downloads the browser itself as that user. Playwright owns the list of libraries, and the
 # version pinned in package.json decides which list. The build context is the repository root.
-# jq is for scripts/check-firewall-config.sh and scripts/firewall-request.sh, which the tooling
+# jq is for scripts/check-firewall-config.sh and scripts/firewall-patch.sh, which the tooling
 # tests run.
 COPY package.json /tmp/splitsmart/package.json
 RUN version=$(node -p "require('/tmp/splitsmart/package.json').devDependencies.playwright") \

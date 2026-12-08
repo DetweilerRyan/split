@@ -86,27 +86,28 @@ jobs:
             echo "Reading the updated configuration failed with HTTP $status:"; cat patched.json
             exit 1
           fi
-      # Carries each live rule's id into the rule that replaces it. Writes no PUT when the file is
-      # already live, as it is when the update above was all it needed.
-      - name: Build the PUT from vercel/firewall.json, unless the file is live
+          # The update likely goes to the active configuration; a draft holding the file's rule
+          # would mean it went to a draft instead.
+          jq '{draft}' patched.json
+      # When the file is already live, as it is when the update above was all it needed, the
+      # answer it was checked against stands in for the PUT's.
+      - name: Check whether the file is live after the update
         run: |
           if sh scripts/check-firewall-config.sh vercel/firewall.json patched.json; then
-            cp patched.json applied.json; exit 0
+            cp patched.json applied.json
           fi
-          sh scripts/firewall-request.sh vercel/firewall.json patched.json > request.json
-          jq . request.json
       - name: Apply vercel/firewall.json
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
         run: |
-          if [ ! -f request.json ]; then echo 'The file is live, so there is nothing to PUT.'; exit 0; fi
+          if [ -f applied.json ]; then echo 'The file is live, so there is nothing to PUT.'; exit 0; fi
           url="https://api.vercel.com/v1/security/firewall/config?projectId=$VERCEL_PROJECT_ID"
           if [ -n "$VERCEL_TEAM_ID" ]; then url="$url&teamId=$VERCEL_TEAM_ID"; fi
           status=$(curl -sS -o applied.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer $VERCEL_TOKEN" -H 'Content-Type: application/json' \
-            --data @request.json "$url")
+            --data @vercel/firewall.json "$url")
           if [ "$status" != 200 ]; then
             echo "Vercel refused the configuration with HTTP $status:"; cat applied.json; exit 1
           fi
