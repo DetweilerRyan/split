@@ -40,8 +40,9 @@ Mutation testing makes small changes to code, such as flipping `<` to `<=` or de
 
    Never weaken, edit away or delete an existing test to kill a mutant.
 
-3. **Stop after four rounds** of adding tests and running the changed lines again. Report what still survives in the pull request, rather than keep going.
-4. **A second judge confirms each proposed equivalent mutant:** a fresh-context reviewer subagent, as in [reviewing work](../workflow/reviewing-work.md), or the owner. The author of the tests mustn't be the only judge. List each one in the pull request; a disable comment stays only if the reviewer agrees.
+3. **Check for mutants only a property test kills,** as [property testing](property-testing.md#writing-one) says.
+4. **Stop after four rounds** of adding tests and running the changed lines again. Report what still survives in the pull request, rather than keep going.
+5. **A second judge confirms each proposed equivalent mutant:** a fresh-context reviewer subagent, as in [reviewing work](../workflow/reviewing-work.md), or the owner. The author of the tests mustn't be the only judge. List each one in the pull request; a disable comment stays only if the reviewer agrees.
 
 ## Changing this document
 
