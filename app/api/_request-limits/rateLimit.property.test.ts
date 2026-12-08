@@ -1,0 +1,101 @@
+import fc from 'fast-check';
+import { describe, expect, it, vi } from 'vitest';
+import { normalizeIp } from './rateLimit';
+
+/** Calls for a few keys, each some milliseconds after the one before, as a monotonic clock gives. */
+const calls = fc.array(
+  fc.record({ key: fc.constantFrom('a', 'b', 'c'), after: fc.nat({ max: 30 }) }),
+  { maxLength: 60 },
+);
+
+/** An IPv6 address as eight 16-bit groups, with plenty of zeros to compress. */
+const groups = fc.array(fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 0xffff })), {
+  minLength: 8,
+  maxLength: 8,
+});
+
+/** One way to write a group: in any case, with up to four digits of leading zeros. */
+const groupForm = fc.record({ upper: fc.boolean(), digits: fc.integer({ min: 1, max: 4 }) });
+
+/** `address` written with `forms`, and with the zero groups from `start` to `end` as `::`. */
+function written(
+  address: readonly number[],
+  forms: readonly { readonly upper: boolean; readonly digits: number }[],
+  zeros: readonly [number, number] | undefined,
+) {
+  const text = address.map((group, i) => {
+    const form = forms[i] ?? { upper: false, digits: 1 };
+    const hex = group.toString(16).padStart(form.digits, '0');
+    return form.upper ? hex.toUpperCase() : hex;
+  });
+  if (zeros === undefined) return text.join(':');
+  return `${text.slice(0, zeros[0]).join(':')}::${text.slice(zeros[1]).join(':')}`;
+}
+
+/** Each run of zero groups in `address`, as its start and end. */
+function zeroRuns(address: readonly number[]) {
+  const runs: [number, number][] = [];
+  for (let start = 0; start < address.length; start++) {
+    for (let end = start + 1; end <= address.length && address[end - 1] === 0; end++) {
+      runs.push([start, end]);
+    }
+  }
+  return runs;
+}
+
+describe('isRateLimited', () => {
+  it('lets through each call that finds fewer than `limit` let through in the window before it', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        calls,
+        fc.integer({ min: 1, max: 5 }),
+        fc.integer({ min: 1, max: 30 }),
+        async (sequence, limit, windowMs) => {
+          // A fresh module, so no other run's keys are in it.
+          vi.resetModules();
+          const { isRateLimited } = await import('./rateLimit');
+          const accepted = new Map<string, readonly number[]>();
+          let now = 0;
+          for (const { key, after } of sequence) {
+            now += after;
+            const earlier = accepted.get(key) ?? [];
+            const inWindow = earlier.filter((time) => now - time < windowMs).length;
+
+            expect(isRateLimited(key, limit, windowMs, now)).toBe(inWindow >= limit);
+            if (inWindow < limit) accepted.set(key, [...earlier, now]);
+          }
+        },
+      ),
+    );
+  });
+});
+
+describe('normalizeIp', () => {
+  it('gives every way of writing an IPv6 address its first four groups, as /64', () => {
+    fc.assert(
+      fc.property(
+        groups,
+        fc.array(groupForm, { minLength: 8, maxLength: 8 }),
+        fc.nat(),
+        fc.boolean(),
+        (address, forms, pick, compress) => {
+          const runs = zeroRuns(address);
+          const zeros = compress && runs.length > 0 ? runs[pick % runs.length] : undefined;
+          const prefix = address.slice(0, 4).map((group) => group.toString(16));
+
+          expect(normalizeIp(written(address, forms, zeros))).toBe(`${prefix.join(':')}::/64`);
+        },
+      ),
+    );
+  });
+
+  it('leaves an IPv4 address alone, on its own or inside IPv6', () => {
+    fc.assert(
+      fc.property(fc.ipV4(), fc.boolean(), (ip, mapped) => {
+        const address = mapped ? `::ffff:${ip}` : ip;
+
+        expect(normalizeIp(address)).toBe(address);
+      }),
+    );
+  });
+});
