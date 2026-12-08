@@ -122,24 +122,31 @@ function addedForms(defaultTaken: boolean): readonly Added[] {
   ];
 }
 
+/** Every kind of table: dispatch or membership. */
+const kinds = fc.constantFrom<Kind>('object', 'map', 'set', 'array', 'in');
+
 /**
- * Where the table lives, whether imported handlers are aliased, and how a named handler is
- * declared, drawn together so each way of importing or declaring a handler comes up often. Only
- * `importedHandlers` aliases, and only `namedHandler` declares one.
+ * Where the table lives, its kind, whether imported handlers are aliased, and how a named handler
+ * is declared, drawn together so each way of importing or declaring a handler comes up often. Only
+ * `importedHandlers` aliases, and only a dispatch table imports handlers, so that branch draws
+ * only those kinds. Only `namedHandler` declares one.
  */
 const placements = fc.oneof(
   fc.record({
     placement: fc.constantFrom<Placement>('same', 'importedTable'),
+    kind: kinds,
     aliased: fc.constant(false),
     handler: fc.constant<Handler>('function'),
   }),
   fc.record({
     placement: fc.constant<Placement>('importedHandlers'),
+    kind: fc.constantFrom<Kind>('object', 'map'),
     aliased: fc.boolean(),
     handler: fc.constant<Handler>('function'),
   }),
   fc.record({
     placement: fc.constant<Placement>('namedHandler'),
+    kind: kinds,
     aliased: fc.constant(false),
     handler: fc.constantFrom<Handler>(
       'function',
@@ -153,13 +160,14 @@ const placements = fc.oneof(
 );
 
 /**
- * The placement and handler, how the last entry gets in, and the look-alike beside the table: a
+ * The placement, kind and handler, how the last entry gets in, and the look-alike beside the table: a
  * module has one `export default` at most, so at most one of them uses it.
  */
-const handlerAndAdded = placements.chain(({ placement, aliased, handler }) =>
+const handlerAndAdded = placements.chain(({ placement, kind, aliased, handler }) =>
   fc.constantFrom(...addedForms(handler.startsWith('default'))).chain((added) =>
     fc.record({
       placement: fc.constant(placement),
+      kind: fc.constant(kind),
       aliased: fc.constant(aliased),
       handler: fc.constant(handler),
       added: fc.constant(added),
@@ -175,7 +183,6 @@ const handlerAndAdded = placements.chain(({ placement, aliased, handler }) =>
 
 const rest = fc.record({
   names: keys,
-  kind: fc.constantFrom<Kind>('object', 'map', 'set', 'array', 'in'),
   cast: fc.constantFrom<Cast>('none', 'any', 'record', 'parens', 'nonNull'),
   // A runtime key, 0, half the time: the static ones are look-alikes of the read that counts.
   key: fc.oneof(fc.constant(0), fc.nat()),
@@ -391,7 +398,7 @@ function modules(test: Case, table: string) {
   if (test.placement === 'importedTable') {
     other.push(`export const T = ${definition(test)};`, ...addition(test));
     main.push("import { T } from './other.ts';");
-  } else if (test.placement === 'importedHandlers' && isDispatch(test.kind)) {
+  } else if (test.placement === 'importedHandlers') {
     other.push(...handlers);
     const specifiers = test.names.map((_, i) => (test.aliased ? `h${i} as u${i}` : `h${i}`));
     main.push(`import { ${specifiers.join(', ')} } from './other.ts';`);
