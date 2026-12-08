@@ -95,7 +95,7 @@ export function createActor(
       // Tests stay offline: the browser registers no service worker, and refuses any request or
       // WebSocket to a server but the app and the Liveblocks dev server, such as web fonts.
       // playwright.config.ts stops what no route sees, such as WebRTC and a worker's WebSocket.
-      // e2e/offline.spec.ts checks that none of these reaches another host.
+      // e2e/offline.spec.ts checks that none of these reaches another server.
       const context = await browser.newContext({ ...phone, baseURL, serviceWorkers: 'block' });
       await context.route(isElsewhere, (route) => route.abort('blockedbyclient'));
       await context.routeWebSocket(isElsewhere, (socket) =>
