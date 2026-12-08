@@ -41,18 +41,27 @@ Keep the YAML to orchestration, and put logic in scripts.
 
 - **Use the standard `ubuntu-latest` runner,** never a larger runner. Larger runners are billed even on a public repository.
 - **A new action or image is a new dependency.** It needs the owner's approval, as [dependencies](dependencies.md) says.
-- **zizmor's and actionlint's images are pinned by digest in `package.json`'s `lint:workflows:zizmor` and `lint:workflows:actionlint` scripts.** Update each as an action: a release at least two weeks old.
-  - [CI](ci.md#updating-what-ci-runs) says how to update actionlint's.
+- **zizmor's and actionlint's images are pinned in `package.json`'s `lint:workflows:zizmor` and `lint:workflows:actionlint` scripts,** as `<image>:<version>@sha256:<digest>`. Docker runs the digest; the version tag is only a label. To update one:
+  1. Choose a release published at least two weeks earlier.
+  2. Pull its tag, which prints the digest to pin:
+
+     ```bash
+     docker pull <image>:<version>
+     ```
+
+  3. Put the version and the digest in the script, then run `npm run lint:workflows`.
 
 ## Checking a workflow
 
 - **Run `npm run lint:workflows` before pushing.** It's in the [definition of done](../../AGENTS.md#definition-of-done), and the `Workflow security` check runs it in CI.
-- **Suppress a shellcheck finding in a `run:` script only for the command it flags.** Put `# shellcheck disable=SC<code>` on the line before that command, with the reason after it:
+- **Suppress a shellcheck finding in a `run:` script only on a simple command.** Put `# shellcheck disable=SC<code>` on the line before it, with the reason after it.
+  - A directive before `if`, `while`, `case` or a function covers the whole block. Move the command out of the block, or fix the finding.
+- **Fix SC2086 on a list of words with an array,** not a suppression:
 
   ```yaml
   run: |
-    # shellcheck disable=SC2086 # $FILES stays unquoted, so it splits into one file per argument.
-    cat $FILES
+    read -ra files <<< "$FILES"
+    cat "${files[@]}"
   ```
 
 - **Trial a workflow a pull request can't run** on a throwaway branch, such as one that runs only on `main`.

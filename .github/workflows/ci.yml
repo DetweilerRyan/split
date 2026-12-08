@@ -96,8 +96,8 @@ jobs:
             e2e/liveblocksDevServer.ts
         # git diff exits 1 for a change and 128 for an error, so an error runs the tests too.
         run: |
-          # shellcheck disable=SC2086 # $PATHS stays unquoted, so it splits into one path per argument.
-          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- $PATHS; then
+          read -ra paths <<< "$PATHS"
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- "${paths[@]}"; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
             echo "No tooling changes, so this job's tests are skipped."
