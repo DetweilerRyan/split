@@ -9,7 +9,6 @@ An end-to-end test checks a journey that a person or an assistant takes through 
 | `e2e/features/<journey>.feature` | Scenarios, in the words of the people at the table                                                              |
 | `e2e/steps/<journey>.steps.ts`   | Step definitions                                                                                                |
 | `e2e/screenplay/`                | The cast (`fixtures.ts`), actors and their abilities (`actor.ts`), and the shared `tasks.ts` and `questions.ts` |
-| `e2e/offline.spec.ts`            | The check that an actor's browser reaches no other host                                                         |
 
 ## How the conventions apply
 
@@ -30,11 +29,13 @@ An end-to-end test checks a journey that a person or an assistant takes through 
   await expect(actorCalled(person).answer(ItemRow(item))).toBeVisible();
   ```
 
-- **End-to-end tests use servers on this machine only.** `playwright.config.ts` starts the app, and Liveblocks' dev server in Docker. It builds the app with Next.js's telemetry off. In CI, the dev server runs as a service container instead, at the host `LIVEBLOCKS_DEV_SERVER_URL` names. Every actor's browser counts that host as this machine. For any other host, every actor's browser:
-  - refuses every HTTP request and WebSocket;
+- **End-to-end tests use servers on this machine only.** `playwright.config.ts` starts the app, and Liveblocks' dev server in Docker. It builds the app with Next.js's telemetry off. In CI, the dev server runs as a service container instead, at the host `LIVEBLOCKS_DEV_SERVER_URL` names.
+- **Every actor's browser may reach only the app and the dev server.** For any other host, every actor's browser:
+  - refuses every HTTP request and WebSocket, a worker's included;
   - registers no service worker;
+  - fails to resolve its name or address, so WebTransport and other connections fail too;
   - sends WebRTC no UDP, so it reaches no STUN server.
-- **Keep `e2e/offline.spec.ts` covering every way a page can reach another host.** It fails when an actor's browser reaches one. When the app starts using another way, such as a new browser API, add it there.
+- **These blocks cover actors' browsers only.** Nothing stops the app's server, the MCP client, Docker or the build reaching another host. Point each at this machine's servers through its settings, such as the dev server's URL.
 - **Use receipts in USD,** so nothing fetches an exchange rate. A scenario that needs another outside service waits until a test can replace that service at its edge.
 - **Find elements as [testing conventions](testing-conventions.md#what-a-test-checks) says,** by role and accessible name first, and assert the text a user reads.
 

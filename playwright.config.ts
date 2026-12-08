@@ -9,12 +9,14 @@ import {
   liveblocksDevServerUrl,
 } from './e2e/liveblocksDevServer';
 import type { CastOptions } from './e2e/screenplay/fixtures';
+import { hostResolverRules } from './e2e/thisMachine';
 
 // End-to-end acceptance tests: Gherkin features in e2e/features, run by Playwright Test through
 // playwright-bdd. docs/engineering/testing/end-to-end-testing.md says how to write them. The app and
 // the Liveblocks dev server it syncs through stay on this machine, so a run makes no request to the
 // internet.
 const appPort = 3100;
+const appUrl = `http://localhost:${appPort}`;
 const liveblocksContainer = 'splitsmart-e2e-liveblocks';
 
 // Liveblocks' dev server, in Docker. CI runs it as a service instead. docker run passes the stop
@@ -41,7 +43,7 @@ const app = {
     LIVEBLOCKS_SECRET_KEY: LIVEBLOCKS_DEV_SECRET_KEY,
     NEXT_TELEMETRY_DISABLED: '1',
   },
-  url: `http://localhost:${appPort}`,
+  url: appUrl,
   timeout: 240_000,
   reuseExistingServer: false,
 } as const;
@@ -57,11 +59,17 @@ export default defineConfig<object, CastOptions>({
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
   use: {
-    baseURL: `http://localhost:${appPort}`,
+    baseURL: appUrl,
     trace: 'retain-on-failure',
-    // WebRTC sends UDP to STUN servers, which no route in e2e/screenplay/actor.ts sees. With no
-    // proxy, this policy stops it sending UDP at all.
-    launchOptions: { args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] },
+    // What e2e/screenplay/actor.ts's routes don't see. The resolver rules fail every lookup but
+    // the app's and the dev server's, which stops a worker's WebSocket and WebTransport. They
+    // don't stop WebRTC sending UDP to an IP address, so with no proxy, the policy stops all of it.
+    launchOptions: {
+      args: [
+        `--host-resolver-rules=${hostResolverRules(appUrl)}`,
+        '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+      ],
+    },
   },
   projects: [
     { name: 'chromium' },
@@ -73,8 +81,9 @@ export default defineConfig<object, CastOptions>({
       use: { browserLacksTemporal: true },
       grepInvert: /@no-browser/,
     },
-    // The check that an actor's browser reaches no host but this machine and the dev server, by
-    // any of the ways a page can. It's not a journey, so it's a plain test rather than a feature.
+    // The check that an actor's browser reaches no host but the app and the dev server, by any
+    // way a page has. It's a tooling test (docs/engineering/testing/tooling-testing.md), run here
+    // because it needs the real browser, the actors and the app.
     { name: 'offline', testDir: 'e2e', testMatch: 'offline.spec.ts' },
   ],
   webServer: [...(liveblocksDevServerIsExternal ? [] : [liveblocksDevServer]), app],

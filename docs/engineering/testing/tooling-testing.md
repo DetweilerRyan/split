@@ -7,7 +7,7 @@ A tooling test checks the repository's own dev tools:
 - everything in `scripts/`;
 - root tooling config, such as `.rev-dep.config.jsonc`, whose sidecar is `rev-dep.config.real.test.ts`.
 
-Tooling tests run apart from the app's, from two configs, and `npm run test:tooling` runs both. `npm test` doesn't. A tool that's a deep module also has a feature contract, which is a feature test. The subsection [A deep module that's a program](#a-deep-module-thats-a-program) below lists that contract's files.
+Tooling tests run apart from the app's, from two configs, and `npm run test:tooling` runs both. `npm test` doesn't. A test of the end-to-end tests' setup runs under `npm run test:e2e` instead, as [Writing one](#writing-one) says. A tool that's a deep module also has a feature contract, which is a feature test. The subsection [A deep module that's a program](#a-deep-module-thats-a-program) below lists that contract's files.
 
 | Project        | Config                                                                    | File name                                                     | Runs in |
 | :------------- | :------------------------------------------------------------------------ | :------------------------------------------------------------ | :------ |
@@ -55,6 +55,10 @@ These apply to tooling tests:
 ### Writing one
 
 - **List a root file's tooling test** in `include` in `vitest.tooling-real.config.ts`, and in `ignored` in `vitest.config.ts`. `vitest.config.browser.test.ts` stays an app test, since it guards the app's compiler setup.
+- **Write a test of the end-to-end tests' setup as a Playwright test under `e2e/`,** in its own project in `playwright.config.ts`. It's a tooling test of root config that needs the real browser, the actors and the running app. `npm run test:e2e` runs it on every pull request.
+- **Keep `e2e/offline.spec.ts` covering every way a page can reach another host.** It checks the actors' network blocks in `e2e/screenplay/actor.ts` and `playwright.config.ts`.
+  - **It fails** when an actor's browser reaches another host, or when a way it tries no longer reaches that host from an unblocked browser.
+  - **When the app starts using another way,** such as a new browser API, add a probe for it there.
 - **Tooling tests get no React Compiler and no `@` alias,** so a tooling test can't import app code.
 - **Only `tooling-unit` collects coverage,** of oxCrap's code, into `coverage-tooling/`, for [its CRAP score](crap-testing-practices.md). `tooling-real` collects none.
 
@@ -82,6 +86,12 @@ In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) appl
 - a step with no definition;
 - a step that two definitions match;
 - a step definition no feature uses.
+
+`e2e/offline.spec.ts` needs `127.0.0.2` on this machine's loopback, which Linux has and macOS hasn't. If it fails with "This machine has no 127.0.0.2", run it in the sandbox or the dev container. On macOS, you can add the address instead:
+
+```bash
+sudo ifconfig lo0 alias 127.0.0.2 up
+```
 
 ## Changing this document
 

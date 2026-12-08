@@ -2,7 +2,7 @@ import { devices, type Browser, type Page } from '@playwright/test';
 import type { z } from 'zod';
 import type { receiptSeedSchema } from '../../src/domain/receipt/receiptSeed';
 import type { ReadonlyURL } from '../../src/utils/types/readonlyURL';
-import { liveblocksDevServerUrl } from '../liveblocksDevServer';
+import { allowedHosts } from '../thisMachine';
 import { connectToMcpServer, type McpSession, type ToolResult } from './mcp';
 
 /** Something an actor does, made of interactions with the abilities the actor has. */
@@ -19,17 +19,6 @@ export type Notes = {
 
 // SplitSmart is designed for phones first, so every actor browses on one.
 const phone = { ...devices['Pixel 7'], locale: 'en-US' };
-
-/** The Liveblocks dev server's host, which in CI is a service container rather than localhost. */
-const liveblocksDevServerHost = new URL(liveblocksDevServerUrl).hostname;
-
-function isLocal(url: ReadonlyURL): boolean {
-  return (
-    url.hostname === 'localhost' ||
-    url.hostname === '127.0.0.1' ||
-    url.hostname === liveblocksDevServerHost
-  );
-}
 
 /**
  * A person or assistant in a scenario. Each actor gets abilities as they first need them:
@@ -87,6 +76,10 @@ export function createActor(
 ): Actor {
   let page: Page | undefined;
   let mcp: McpSession | undefined;
+  const servers = allowedHosts(baseURL);
+  function isElsewhere(url: ReadonlyURL): boolean {
+    return !servers.has(url.host);
+  }
   const notes = new Map<keyof Notes, Notes[keyof Notes]>();
 
   async function attemptsTo(...tasks: readonly Task[]): Promise<void> {
@@ -100,17 +93,13 @@ export function createActor(
   async function browseTheWeb(): Promise<Page> {
     if (page === undefined) {
       // Tests stay offline: the browser registers no service worker, and refuses any request or
-      // WebSocket not served by this machine or the Liveblocks dev server, such as web fonts.
-      // playwright.config.ts stops WebRTC's traffic, which no route sees. e2e/offline.spec.ts
-      // checks that none of these reaches another host.
+      // WebSocket to a server but the app and the Liveblocks dev server, such as web fonts.
+      // playwright.config.ts stops what no route sees, such as WebRTC and a worker's WebSocket.
+      // e2e/offline.spec.ts checks that none of these reaches another host.
       const context = await browser.newContext({ ...phone, baseURL, serviceWorkers: 'block' });
-      await context.route(
-        (url) => !isLocal(url),
-        (route) => route.abort('blockedbyclient'),
-      );
-      await context.routeWebSocket(
-        (url) => !isLocal(url),
-        (socket) => socket.close({ code: 1008, reason: 'Tests stay offline.' }),
+      await context.route(isElsewhere, (route) => route.abort('blockedbyclient'));
+      await context.routeWebSocket(isElsewhere, (socket) =>
+        socket.close({ code: 1008, reason: 'Tests stay offline.' }),
       );
       if (traits.lacksTemporal) {
         await context.addInitScript(() => Reflect.deleteProperty(globalThis, 'Temporal'));
