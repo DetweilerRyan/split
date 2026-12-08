@@ -2,7 +2,7 @@
 
 ## What mutation testing is
 
-Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for oxCrap (`scripts/oxcrap/`) only. Stryker runs only locally: it's in neither CI nor the Stop hook.
+Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for oxCrap (`scripts/oxcrap/`) only, apart from the throwaway runs in [Without the property tests](#without-the-property-tests). Stryker runs only locally: it's in neither CI nor the Stop hook.
 
 ## What it runs
 
@@ -37,11 +37,12 @@ Mutation testing makes small changes to code, such as flipping `<` to `<=` or de
 1. **Write a Vitest config for each run,** with no `projects`.
    - **For the run with the property tests,** include the module's example and property tests.
    - **For the run without them,** include only its example tests.
+   - **Leave out its `.real.test.ts` files from both.** Check a mutant only they might kill with the hand-mutant command in [property testing](property-testing.md#writing-one).
 2. **Take each config's alias, plugins and `setupFiles` from the config the module's tests run in:** `vitest.config.ts`'s `unit` project for the app, or `vitest.tooling.config.ts` for `scripts/`.
 3. **Copy `stryker.config.json` for each run.** Change only `mutate`, to the module, and `vitest.configFile`, to that run's Vitest config.
 4. **Set `thresholds.break` to `null` in each copy.** Otherwise a run scoring below it exits 1, after its report.
 5. **Run each copy** with `npx stryker run <copy>`.
-6. **Compare the mutants each run killed.** A mutant only the first run killed needs an example test.
+6. **Compare the survived and no-coverage mutants each run prints.** A mutant only the run without the property tests lists needs an example test.
 7. **Commit none of the configs.**
 
 ## When oxCrap's code changes
