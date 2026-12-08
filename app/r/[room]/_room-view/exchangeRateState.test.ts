@@ -8,7 +8,6 @@ import {
   type RateState,
   type RefreshEnd,
   type RoomRate,
-  converts,
   rateState,
   refreshEnded,
   refreshStatus,
@@ -56,20 +55,6 @@ const poundsState: RateState = {
   rate: 0.86,
   rateDate: '2026-11-20',
 };
-
-describe('converts', () => {
-  it('converts to another currency', () => {
-    expect(converts(eur, usd)).toBe(true);
-  });
-
-  it('converts to no currency when there is none', () => {
-    expect(converts(eur, '')).toBe(false);
-  });
-
-  it('needs no conversion to the receipt currency itself', () => {
-    expect(converts(eur, eur)).toBe(false);
-  });
-});
 
 describe('rateState', () => {
   it('writes the room’s rate as it is stored', () => {
@@ -176,14 +161,6 @@ describe('sendsRefresh', () => {
 
   it('sends no second refresh of a rate already out', () => {
     expect(sendsRefresh(dollarsState, [{ ...dollarsState }])).toBe(false);
-  });
-
-  it('sends no refresh when there is no display currency', () => {
-    expect(sendsRefresh(rateState(inEuros), [])).toBe(false);
-  });
-
-  it('sends no refresh when the display currency is the receipt currency', () => {
-    expect(sendsRefresh({ ...dollarsState, displayCurrency: eur }, [])).toBe(false);
   });
 });
 

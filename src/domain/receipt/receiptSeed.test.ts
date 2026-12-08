@@ -149,11 +149,12 @@ describe('receiptSeedSchema', () => {
     ).toBe('USD');
   });
 
-  it('encodes a decoded seed holding its own currency as display currency without it', () => {
+  it('refuses to encode a seed holding its own currency as display currency', () => {
     const decoded = receiptSeedSchema.parse({ ...seed, currency: 'JPY' });
-    expect(
-      receiptSeedSchema.encode({ ...decoded, displayCurrency: decoded.currency }),
-    ).toStrictEqual({ ...seed, currency: 'JPY' });
+    const encoded = receiptSeedSchema.safeEncode({ ...decoded, displayCurrency: decoded.currency });
+    expect(encoded.error?.issues.map(({ message }) => message)).toStrictEqual([
+      'displayCurrency must differ from currency',
+    ]);
   });
 
   it('refuses a rate that is not above 0', () => {
@@ -283,7 +284,7 @@ describe('receiptSeedSchema', () => {
             "type": "string",
           },
           "displayCurrency": {
-            "description": "ISO 4217 code that participant shares are converted to. Only set when the user supplies it. A code equal to currency converts nothing, and is read as omitted.",
+            "description": "ISO 4217 code that participant shares are converted to. Only set when the user supplies it. A code equal to currency is read as omitted.",
             "type": "string",
           },
           "items": {
