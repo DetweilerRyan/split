@@ -1,5 +1,5 @@
 {
-  "$comment": "The minor units ISO gave withdrawn codes, which SIX's List Three doesn't give. Edited by hand and reviewed; scripts/iso4217/iso4217.ts reads it. Each entry names its source: archived SIX or ISO XML where an edition lists the code, otherwise ISO's Table A.1 as BSI published it, archived from 2004. scripts/iso4217/README.md says which codes it holds and why.",
+  "$comment": "The minor units ISO gave withdrawn codes, which SIX's List Three doesn't give. Edited by hand and reviewed; scripts/iso4217/iso4217.ts reads it. Each entry names its source: archived SIX or ISO XML where an edition lists the code, otherwise ISO's Table A.1 as BSI published it, archived from 2004. An entry no ISO source lists cites the source its note discusses. scripts/iso4217/README.md says which codes it holds and why.",
   "codes": [
     {
       "code": "ADP",
