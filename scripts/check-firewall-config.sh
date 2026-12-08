@@ -1,14 +1,14 @@
 #!/bin/sh
-# Checks Vercel's answer to the Firewall workflow's PUT against the firewall file it sent. Every
+# Checks Vercel's answer to the Firewall workflow's PUT or GET against the firewall file. Every
 # setting in the file must be live as written, and every live rule valid and active. Settings the
 # file leaves out, and fields Vercel adds, such as a rule's id, are ignored. Arrays match in order,
 # except the value list of an `inc` or `ninc` condition, a set Vercel may answer in another order.
 #
-# Usage: sh scripts/check-firewall-config.sh <firewall file> <Vercel's response to the PUT>
+# Usage: sh scripts/check-firewall-config.sh <firewall file> <Vercel's response to the PUT or GET>
 set -eu
 
 file=${1:?Name the firewall file, such as vercel/firewall.json}
-applied=${2:?Name the file holding the response Vercel gave to the PUT}
+applied=${2:?Name the file holding the response Vercel gave to the PUT or the GET}
 
 problems=$(jq -n --raw-output --slurpfile file "$file" --slurpfile applied "$applied" '
   # Whether every field of this value is in $live with the same value; arrays match in order.

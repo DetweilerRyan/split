@@ -239,7 +239,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
     [[], /^\S+: \d+: 1: Name the firewall file, such as vercel\/firewall\.json\n$/],
     [
       ['firewall.json'],
-      /^\S+: \d+: 2: Name the file holding the response Vercel gave to the PUT\n$/,
+      /^\S+: \d+: 2: Name the file holding the response Vercel gave to the PUT or the GET\n$/,
     ],
   ])('names the file it needs when given %j', (args, message) => {
     const result = spawnSync('sh', [script, ...args], { encoding: 'utf8' });

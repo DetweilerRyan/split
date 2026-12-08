@@ -6,10 +6,15 @@
 
 [`.github/workflows/firewall.yml`](../../.github/workflows/firewall.yml) applies [`vercel/firewall.json`](../../vercel/firewall.json) as the Vercel project's whole firewall configuration. It runs when either file changes on `main`, and can be run by hand on `main`.
 
-- **Each run replaces every firewall setting,** so change the firewall in the file, never in the dashboard.
-- **Each run sends the file with the live rules' ids,** as [`scripts/firewall-request.sh`](../../scripts/firewall-request.sh)'s header comment says.
+- **Each run makes every firewall setting the file's,** so change the firewall in the file, never in the dashboard.
+- **Each run updates a live rate limit rule in place,** with a `PATCH`, as [`scripts/firewall-patch.sh`](../../scripts/firewall-patch.sh)'s header comment says. Hobby has refused every `PUT` that replaced one.
+- **Each run sends a `PUT` only when the file still isn't live after that,** with the live rules' ids, as [`scripts/firewall-request.sh`](../../scripts/firewall-request.sh)'s header comment says.
 - **Keep the file to one rate limit rule, with one condition group.** The project is on Hobby, which allows one rate limit rule. Match several paths in one condition, such as `inc` with a list of paths.
-- **A 402 refusal has left the live configuration as it was.** That's the one refusal seen so far. After any other failed run, check the live configuration in Vercel's dashboard.
+- **When a run fails, find what it left from the failed step,** then check the live configuration in Vercel's dashboard:
+  - **Building the `PATCH` or the `PUT`:** nothing has changed since the steps before it.
+  - **The `PATCH`:** the live configuration is likely as it was. Vercel's 402 refusals of a `PUT` changed nothing.
+  - **Reading the configuration after the `PATCH`:** the rate limit rule may be the file's. Run the workflow again by hand.
+  - **The `PUT`:** the rate limit rule may be the file's, and the rest is likely as it was. The step before it logs what still differed from the file.
 - **When Vercel accepts the file but the check fails,** the live rules may not be in force. Restore them from the last working file:
 
   1. **Find the commit of the last successful Firewall run:**
