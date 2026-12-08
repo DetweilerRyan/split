@@ -9,6 +9,7 @@ import {
   localeCurrency,
   toMinor,
 } from './currency';
+import { KNOWN_CURRENCIES } from './iso4217';
 
 describe('localeCurrency', () => {
   it('gives the currency of the region a language tag names', () => {
@@ -84,6 +85,13 @@ describe('currencyCodeSchema', () => {
     const stored = currencyCodeSchema.catch(currencyCodeSchema.decode('USD'));
     expect(stored.parse('not a code')).toBe('USD');
     expect(stored.parse(42)).toBe('USD');
+  });
+
+  it('decodes every current and historic ISO 4217 code, upper-case or lower-case', () => {
+    const refused = KNOWN_CURRENCIES.flatMap((code) => [code, code.toLowerCase()]).filter(
+      (written) => !currencyCodeSchema.safeDecode(written).success,
+    );
+    expect(refused).toStrictEqual([]);
   });
 
   it("decodes every code Node's Intl lists, so a Node upgrade flags a code SIX added", () => {
