@@ -1,8 +1,8 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
 // The tooling's unit and property tests: every `<module>.test.ts` under scripts/,
-// `<module>.property.test.ts` included, and each unit test of the end-to-end tests' setup listed
-// under e2e/. `npm run test:tooling` runs them, then the real tests
+// `<module>.property.test.ts` included, and each `e2e/<module>.test.ts` that `include` lists.
+// `npm run test:tooling` runs them, then the real tests
 // (vitest.tooling-real.config.ts) and oxCrap's features. `npm test` runs only the app's, from
 // vitest.config.ts. docs/engineering/testing/tooling-testing.md says which a test belongs in.
 //

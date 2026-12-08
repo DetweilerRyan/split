@@ -93,7 +93,7 @@ In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) appl
 - a step that two definitions match;
 - a step definition no feature uses.
 
-`e2e/offline.spec.ts` needs `127.0.0.2` on this machine's loopback, which Linux has and macOS hasn't. If it fails with "This machine has no 127.0.0.2", run it in the sandbox or the dev container. On macOS, you can add the address instead:
+`e2e/offline.spec.ts` needs `127.0.0.2` on this machine's loopback, which Linux has and macOS hasn't. If it fails with "This machine has no 127.0.0.2", run it in the sandbox, where `npm run test:e2e` runs, as the [dev container README](../../../.devcontainer/README.md#what-runs-where) says. On macOS, you can add the address instead:
 
 ```bash
 sudo ifconfig lo0 alias 127.0.0.2 up
