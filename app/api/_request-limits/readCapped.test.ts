@@ -54,6 +54,10 @@ describe('readCapped', () => {
     expect(await readCapped(post('héllo'), 6)).toBe('héllo');
   });
 
+  it('drops a byte order mark at the start of the body, as TextDecoder does by default', async () => {
+    expect(await readCapped(post('\uFEFF{}'), 6)).toBe('{}');
+  });
+
   it('reads no body as empty', async () => {
     expect(await readCapped(post(null), 6)).toBe('');
   });

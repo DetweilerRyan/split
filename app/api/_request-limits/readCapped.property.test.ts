@@ -2,11 +2,19 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { readCapped } from './readCapped';
 
-/** A body's text, cut into chunks at any bytes, even inside a character. */
+/**
+ * A body, sometimes starting with a byte order mark, cut into chunks at any bytes, even inside a
+ * character. `text` is what reading it gives: the body without its byte order mark, which
+ * `TextDecoder` drops by default.
+ */
 const body = fc
-  .tuple(fc.string({ unit: 'grapheme', maxLength: 40 }), fc.array(fc.nat(), { maxLength: 6 }))
-  .map(([text, cuts]) => {
-    const bytes = new TextEncoder().encode(text);
+  .tuple(
+    fc.boolean(),
+    fc.string({ unit: 'grapheme', maxLength: 40 }),
+    fc.array(fc.nat(), { maxLength: 6 }),
+  )
+  .map(([bom, text, cuts]) => {
+    const bytes = new TextEncoder().encode(bom ? `\uFEFF${text}` : text);
     const at = [...new Set(cuts.map((cut) => cut % (bytes.length + 1)))].toSorted((a, b) => a - b);
     const chunks = [0, ...at].map((start, i) =>
       Array.from(bytes.subarray(start, at[i] ?? bytes.length)),
@@ -73,7 +81,7 @@ function post(stream: ReadableStream<Uint8Array>, declared: number | undefined) 
 }
 
 describe('readCapped', () => {
-  it('reads a body no longer than the cap, and refuses a longer one or a longer declared length', async () => {
+  it('reads a body no longer than the cap, without a byte order mark, and refuses a longer one or a longer declared length', async () => {
     await fc.assert(
       fc.asyncProperty(sent, async ({ body: { text, size, chunks }, maxBytes, declared }) => {
         const fits = size <= maxBytes && (declared === undefined || declared <= maxBytes);
