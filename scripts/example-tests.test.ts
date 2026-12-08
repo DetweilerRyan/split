@@ -19,6 +19,20 @@ describe('moduleTests', () => {
     });
   });
 
+  it('counts a browser test with a topic of its own among the browser tests', () => {
+    const names = [
+      'Dialog.tsx',
+      'Dialog.browser.test.tsx',
+      'Dialog.escape.browser.test.tsx',
+      'Dialog.escape.focus.browser.test.tsx',
+      'DialogBox.escape.browser.test.tsx',
+    ];
+    expect(moduleTests('app/Dialog.tsx', names).browserExamples).toEqual([
+      'app/Dialog.browser.test.tsx',
+      'app/Dialog.escape.browser.test.tsx',
+    ]);
+  });
+
   it("leaves out another module's tests, even one whose name starts with this one's", () => {
     const names = ['grade.ts', 'gradeBook.test.ts', 'upgrade.test.ts', 'grade.helpers.ts'];
     expect(moduleTests('src/marks/grade.ts', names)).toEqual({

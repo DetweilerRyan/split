@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Runs a module's own example tests, without its property tests: `<module>.test`,
-// `<module>.browser.test` and `<module>.real.test`, under every Vitest config that runs them. It's
-// the check docs/engineering/testing/property-testing.md asks for on a mutant a property kills:
-// apply the mutant by hand, run this, then put the code back. It exits 1 when any test fails, 2
-// for a path it can't check, and 0 when every test passes or the module has none.
+// `<module>.browser.test`, `<module>.<topic>.browser.test` and `<module>.real.test`, under every
+// Vitest config that runs them. It's the check docs/engineering/testing/property-testing.md asks
+// for on a mutant a property kills: apply the mutant by hand, run this, then put the code back.
+// It exits 1 when any test fails, 2 for a path it can't check, and 0 when every test passes or the
+// module has none.
 // scripts/property-only-mutants.ts uses its test-file lookup.
 // Why it works this way is in example-tests.meta.md beside it; read that only when changing or
 // questioning the script.
@@ -48,7 +49,15 @@ export function moduleTests(module: string, names: readonly string[]): ModuleTes
   }
   return {
     examples: named(['test.ts', 'test.tsx']),
-    browserExamples: named(['browser.test.ts', 'browser.test.tsx']),
+    // Includes `<stem>.<topic>.browser.test.tsx`, the file of its own that a browser test needing a
+    // fresh page gets, as docs/engineering/testing/component-and-hook-testing.md says.
+    browserExamples: names
+      .filter(
+        (name) =>
+          name.startsWith(`${stem}.`) &&
+          /^(?:[^.]+\.)?browser\.test\.tsx?$/.test(name.slice(stem.length + 1)),
+      )
+      .map((name) => join(dirname(module), name)),
     realExamples: named(['real.test.ts']),
     properties: named(['property.test.ts']),
   };
