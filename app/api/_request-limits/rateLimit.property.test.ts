@@ -39,32 +39,52 @@ const outsideHighGroups = fc
   .map(({ high, position, value }) => high.map((group, i) => (i === position ? value : group)));
 
 /**
- * A byte from `small` three times in four, else any from `min` to 255. `small` holds the values
- * `::/96`'s boundary with `::` and `::1` turns on, which a uniform byte would rarely give.
+ * A byte from `edges` three times in four, else any from `min` to 255. `edges` holds the values
+ * the prefixes' boundaries turn on, which a uniform byte would rarely give: the lowest, past `::`
+ * and `::1`, and 255, which makes a 16-bit half `ffff`.
  */
-function boundaryByte(small: fc.Arbitrary<number>, min: number) {
+function boundaryByte(edges: fc.Arbitrary<number>, min: number) {
   return fc.oneof(
-    { arbitrary: small, weight: 3 },
+    { arbitrary: edges, weight: 3 },
     { arbitrary: fc.integer({ min, max: 255 }), weight: 1 },
   );
 }
 
-const byte = boundaryByte(fc.constantFrom(0, 1), 0);
-const nonZeroByte = boundaryByte(fc.constant(1), 1);
-const byteOverOne = boundaryByte(fc.constant(2), 2);
+const byte = boundaryByte(fc.constantFrom(0, 1, 255), 0);
+const nonZeroByte = boundaryByte(fc.constantFrom(1, 255), 1);
+const byteOverOne = boundaryByte(fc.constantFrom(2, 255), 2);
 
 /** The four bytes of any IPv4 address. */
 const ipv4Bytes = fc.tuple(byte, byte, byte, byte);
 
 /**
+ * The bytes of the IPv4 addresses at the prefixes' boundaries: the lowest three, and each 16-bit
+ * half at 0, 1 or `ffff` with the other at 0 or `ffff`.
+ */
+const EDGES = [
+  [0, 0, 0, 0],
+  [0, 0, 0, 1],
+  [0, 0, 0, 2],
+  [0, 0, 255, 255],
+  [0, 1, 0, 0],
+  [255, 255, 0, 0],
+  [255, 255, 0, 1],
+  [255, 255, 255, 255],
+] as const;
+
+/** The bytes of any IPv4 address, often one at the boundaries. */
+const anyIpv4Bytes = fc.oneof(ipv4Bytes, fc.constantFrom(...EDGES));
+
+/**
  * The bytes of any IPv4 address but 0.0.0.0 and 0.0.0.1, one case for each byte that can be its
- * first over zero: the last must then be over one.
+ * first over zero: the last must then be over one. Often one at the boundaries.
  */
 const ipv4BytesPastOne = fc.oneof(
   fc.tuple(nonZeroByte, byte, byte, byte),
   fc.tuple(fc.constant(0), nonZeroByte, byte, byte),
   fc.tuple(fc.constant(0), fc.constant(0), nonZeroByte, byte),
   fc.tuple(fc.constant(0), fc.constant(0), fc.constant(0), byteOverOne),
+  fc.constantFrom(...EDGES.slice(2)),
 );
 
 /**
@@ -73,7 +93,7 @@ const ipv4BytesPastOne = fc.oneof(
  */
 const insidePrefixes = fc.oneof(
   // IPv4-mapped (RFC 4291 §2.5.5.2), with any IPv4 address.
-  ipv4Bytes.map((bytes) => ({ high: MAPPED_HIGH, bytes, key: bytes.join('.') })),
+  anyIpv4Bytes.map((bytes) => ({ high: MAPPED_HIGH, bytes, key: bytes.join('.') })),
   // IPv4-compatible (§2.5.5.1), which holds neither 0.0.0.0 nor 0.0.0.1.
   ipv4BytesPastOne.map((bytes) => ({ high: COMPATIBLE_HIGH, bytes, key: bytes.join('.') })),
   // `::` and `::1`, the unspecified and loopback addresses (§2.5.2, §2.5.3), embed no IPv4 address.
@@ -263,6 +283,31 @@ const foreignCharacter = fc.oneof(
     .map((codePoint) => String.fromCodePoint(codePoint)),
 );
 
+/** `inserted` put into `address` at `at`, wrapped to its length. */
+function insertedAt(address: string, inserted: string, at: number) {
+  const position = at % (address.length + 1);
+  return `${address.slice(0, position)}${inserted}${address.slice(position)}`;
+}
+
+/**
+ * Text that holds at least one foreign character, in one of three ways:
+ * - one to three of them anywhere in an address;
+ * - a tab, line feed or carriage return anywhere in one, which a URL's parser strips;
+ * - a whole address, then `]` and one of `/ ? # \`, or `]@[`, then another. These end a URL's host
+ *   and let the rest of the URL parse.
+ */
+const textWithForeign = fc.oneof(
+  fc
+    .tuple(anyAddress, fc.array(foreignCharacter, { minLength: 1, maxLength: 3 }), fc.nat())
+    .map(([address, characters, at]) => insertedAt(address, characters.join(''), at)),
+  fc
+    .tuple(anyAddress, fc.constantFrom('\t', '\n', '\r'), fc.nat())
+    .map(([address, stripped, at]) => insertedAt(address, stripped, at)),
+  fc
+    .tuple(anyAddress, fc.constantFrom(']/', ']?', ']#', ']\\', ']@['), anyAddress)
+    .map(([address, escape, rest]) => `${address}${escape}${rest}`),
+);
+
 describe('isRateLimited', () => {
   it('lets through each call that finds fewer than `limit` let through in the window before it', async () => {
     await fc.assert(
@@ -311,12 +356,9 @@ describe('normalizeIp', () => {
     );
   });
 
-  it('leaves text alone that holds a character no IPv6 address without a zone does, wherever it is', () => {
+  it('leaves text alone that holds a character no IPv6 address without a zone does', () => {
     fc.assert(
-      fc.property(anyAddress, foreignCharacter, fc.nat(), (address, foreign, at) => {
-        const position = at % (address.length + 1);
-        const text = `${address.slice(0, position)}${foreign}${address.slice(position)}`;
-
+      fc.property(textWithForeign, (text) => {
         expect(normalizeIp(text)).toBe(text);
       }),
     );

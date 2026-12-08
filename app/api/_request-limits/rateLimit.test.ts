@@ -34,17 +34,30 @@ describe('normalizeIp', () => {
     expect(normalizeIp('1.2.3.4')).toBe('1.2.3.4');
   });
 
-  it('keys an IPv4-mapped or IPv4-compatible address on its IPv4 address, written either way', () => {
+  it('keys an IPv4-mapped address on its IPv4 address, written either way, from 0.0.0.0 to 255.255.255.255', () => {
     expect(normalizeIp('::ffff:8.8.8.8')).toBe('8.8.8.8');
     expect(normalizeIp('::FFFF:0808:0808')).toBe('8.8.8.8');
     // Every byte over 127, so each keeps its high bit.
     expect(normalizeIp('::ffff:128.129.130.131')).toBe('128.129.130.131');
+    // Unlike `::/96`, the mapped prefix has no exception at its low end.
+    expect(normalizeIp('::ffff:0.0.0.0')).toBe('0.0.0.0');
+    expect(normalizeIp('::ffff:0:1')).toBe('0.0.0.1');
+    expect(normalizeIp('::ffff:255.255.255.255')).toBe('255.255.255.255');
+    // The longest way to write an address: 45 characters.
+    expect(normalizeIp('0000:0000:0000:0000:0000:ffff:255.255.255.255')).toBe('255.255.255.255');
+  });
+
+  it('keys an IPv4-compatible address on its IPv4 address, written either way, from 0.0.0.2 to 255.255.255.255', () => {
     expect(normalizeIp('::1.2.3.4')).toBe('1.2.3.4');
     expect(normalizeIp('::102:304')).toBe('1.2.3.4');
     expect(normalizeIp('::1.2.0.1')).toBe('1.2.0.1');
     expect(normalizeIp('::0.1.0.0')).toBe('0.1.0.0');
     // The lowest IPv4-compatible address past `::1`.
     expect(normalizeIp('::0.0.0.2')).toBe('0.0.0.2');
+    expect(normalizeIp('::255.255.255.255')).toBe('255.255.255.255');
+    // Each 16-bit half at `ffff` while the other is at 0, below `::/96`'s exception.
+    expect(normalizeIp('::255.255.0.0')).toBe('255.255.0.0');
+    expect(normalizeIp('::0.0.255.255')).toBe('0.0.255.255');
   });
 
   it('keys an address whose `::` stands for groups among its first four on those four', () => {
@@ -71,7 +84,12 @@ describe('normalizeIp', () => {
 
   it('leaves text that is not an IPv6 address alone', () => {
     expect(normalizeIp('fe80::1%eth0')).toBe('fe80::1%eth0');
+    // Text that ends a URL's host, `]`, then lets the rest of the URL parse.
     expect(normalizeIp('::1]@[2001:db8::5')).toBe('::1]@[2001:db8::5');
+    expect(normalizeIp('::1]/1')).toBe('::1]/1');
+    expect(normalizeIp('::1]#1')).toBe('::1]#1');
+    expect(normalizeIp('::1]?1')).toBe('::1]?1');
+    expect(normalizeIp('::1]\\1')).toBe('::1]\\1');
     // A URL's parser strips a tab, line feed or carriage return anywhere in it.
     expect(normalizeIp('\t::1')).toBe('\t::1');
     expect(normalizeIp('::1\n')).toBe('::1\n');
@@ -84,8 +102,11 @@ describe('normalizeIp', () => {
     expect(normalizeIp('::ffff:1.2.3')).toBe('::ffff:1.2.3');
   });
 
-  it('keys other mixed-notation addresses, and `::` and `::1`, on their /64', () => {
+  it('keys other mixed-notation addresses on their /64', () => {
     expect(normalizeIp('2001:db8:1:2:3:4:1.2.3.4')).toBe('2001:db8:1:2::/64');
+  });
+
+  it('keys `::` and `::1`, written either way, on their /64', () => {
     expect(normalizeIp('::')).toBe('0:0:0:0::/64');
     expect(normalizeIp('::1')).toBe('0:0:0:0::/64');
     expect(normalizeIp('::0.0.0.1')).toBe('0:0:0:0::/64');
