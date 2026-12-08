@@ -1,16 +1,24 @@
 #!/usr/bin/env node
 // Generates src/domain/money/iso4217.json, the currency codes the app decodes and offers, and
-// each one's minor units, from
-// SIX's ISO 4217 List One (current codes) and List Three (historic codes). It keeps every code the
-// file already lists, so a code never stops decoding. Run it from the repository root by hand,
-// when SIX publishes a change; nothing runs it automatically. README.md beside it says more.
+// each one's minor units, from SIX's ISO 4217 List One (current codes) and List Three (historic
+// codes), and from historic-minor-units.json beside it, for the withdrawn codes' minor units. It
+// keeps every code the file already lists, so a code never stops decoding. Run it from the
+// repository root by hand, when SIX publishes a change; nothing runs it automatically. README.md
+// beside it says more.
 //
 // Usage: node scripts/iso4217/iso4217.ts [<list-one.xml> <list-three.xml>]
 // With no arguments it downloads both lists from six-group.com. With two, it reads those files.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { generate, previousIn, readListOne, readListThree } from './lists.ts';
+import {
+  HISTORIC_FILE,
+  generate,
+  previousIn,
+  readHistoric,
+  readListOne,
+  readListThree,
+} from './lists.ts';
 
 /** Where SIX publishes the lists. */
 const SIX =
@@ -43,8 +51,17 @@ async function lists(args: readonly string[]): Promise<readonly [string, string]
 
 async function main(args: readonly string[]): Promise<void> {
   const [one, three] = await lists(args);
+  if (!existsSync(HISTORIC_FILE)) {
+    throw new Error(`${HISTORIC_FILE} is missing. Run this from the repository root.`);
+  }
+  const historic = readHistoric(readFileSync(HISTORIC_FILE, 'utf8'));
   const previous = previousIn(existsSync(FILE) ? readFileSync(FILE, 'utf8') : undefined);
-  const { text, kept, added, changed } = generate(readListOne(one), readListThree(three), previous);
+  const { text, kept, added, changed } = generate(
+    readListOne(one),
+    readListThree(three),
+    historic,
+    previous,
+  );
   writeFileSync(FILE, text);
   console.log(`Wrote ${FILE}.`);
   console.log(`Added: ${added.length === 0 ? 'none' : added.join(' ')}.`);

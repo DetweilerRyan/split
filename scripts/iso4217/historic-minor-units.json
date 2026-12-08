@@ -1,0 +1,108 @@
+{
+  "$comment": "The minor units ISO gave withdrawn codes, which SIX's List Three doesn't give. Edited by hand and reviewed; scripts/iso4217/iso4217.ts reads it. Each entry names its source: archived SIX or ISO XML where an edition lists the code, otherwise the BSI table. scripts/iso4217/README.md says which codes it holds and why.",
+  "codes": [
+    {
+      "code": "ADP",
+      "minorUnits": 0,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+    },
+    {
+      "code": "BEF",
+      "minorUnits": 0,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+    },
+    {
+      "code": "BYB",
+      "minorUnits": 2,
+      "source": "https://raw.githubusercontent.com/openjdk/jdk/master/src/java.base/share/data/currency/CurrencyData.properties",
+      "note": "Sources disagree, so it stays 2: OpenJDK gives 0, and no archived ISO edition or the BSI table lists it."
+    },
+    {
+      "code": "BYR",
+      "minorUnits": 0,
+      "source": "https://web.archive.org/web/20150810014414id_/http://www.currency-iso.org/dam/downloads/lists/list_one.xml"
+    },
+    {
+      "code": "ESP",
+      "minorUnits": 0,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+    },
+    {
+      "code": "GRD",
+      "minorUnits": 0,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+    },
+    {
+      "code": "ITL",
+      "minorUnits": 0,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+    },
+    {
+      "code": "LUF",
+      "minorUnits": 0,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+    },
+    {
+      "code": "MGF",
+      "minorUnits": 0,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+    },
+    {
+      "code": "MRO",
+      "minorUnits": 2,
+      "source": "https://web.archive.org/web/20150810014414id_/http://www.currency-iso.org/dam/downloads/lists/list_one.xml",
+      "note": "CLDR gives 0, which isn't ISO's."
+    },
+    {
+      "code": "PTE",
+      "minorUnits": 0,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+    },
+    {
+      "code": "ROL",
+      "minorUnits": 2,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm",
+      "note": "Sources disagree, so it stays 2: the BSI table gives 2, OpenJDK gives 0, and no archived ISO edition lists it."
+    },
+    {
+      "code": "SLL",
+      "minorUnits": 2,
+      "source": "https://web.archive.org/web/20150810014414id_/http://www.currency-iso.org/dam/downloads/lists/list_one.xml",
+      "note": "CLDR gives 0, which isn't ISO's."
+    },
+    {
+      "code": "STD",
+      "minorUnits": 2,
+      "source": "https://web.archive.org/web/20150810014414id_/http://www.currency-iso.org/dam/downloads/lists/list_one.xml",
+      "note": "CLDR gives 0, which isn't ISO's."
+    },
+    {
+      "code": "TMM",
+      "minorUnits": 2,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm",
+      "note": "CLDR gives 0, which isn't ISO's."
+    },
+    {
+      "code": "TPE",
+      "minorUnits": 0,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+    },
+    {
+      "code": "TRL",
+      "minorUnits": 0,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm"
+    },
+    {
+      "code": "ZMK",
+      "minorUnits": 2,
+      "source": "https://web.archive.org/web/20130102154125id_/http://www.currency-iso.org:80/dam/isocy/downloads/dl_iso_table_a1.xml",
+      "note": "CLDR gives 0, which isn't ISO's."
+    },
+    {
+      "code": "ZWD",
+      "minorUnits": 2,
+      "source": "https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm",
+      "note": "CLDR gives 0, which isn't ISO's."
+    }
+  ]
+}
