@@ -57,7 +57,7 @@ Keep the YAML to orchestration, and put logic in scripts.
     cat "${files[@]}"
   ```
 
-  - For one item per line, items that may hold spaces, use `mapfile -t files <<< "$FILES"` instead.
+  - When each line holds one item, which may contain spaces, use `mapfile -t files < <(printf '%s' "$FILES")` instead. A here-string would add an empty last item.
 
 - **Trial a workflow a pull request can't run** on a throwaway branch, such as one that runs only on `main`.
   - Push a copy, triggered on a push to that branch, with no secrets and no production calls.
