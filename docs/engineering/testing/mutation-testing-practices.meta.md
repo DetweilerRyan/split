@@ -49,6 +49,11 @@ Why [mutation testing](mutation-testing-practices.md) works the way it does here
     - **Without `ignorePatterns`,** Stryker copies `.claude/`, every worktree included, into its sandbox.
     - **The copy's `thresholds.break` of 99 made a run exit 1** below it, after printing its report. Setting `break` to `null` turns that off, as Stryker's own message says.
     - **A Vitest config written from scratch lacks the `@` alias** that most app modules import. So the steps take the alias, plugins and `setupFiles` from the config the tests already run in.
+  - **Compare what each run prints, not what each killed:** the third independent review of #261 ran the steps on four modules, on 2026-12-08. They worked, and found property-only mutants in two.
+    - **Stryker doesn't print killed mutants.** Its clear-text reporter, in `@stryker-mutator/core` 10.1.1, prints survived and no-coverage mutants, and sends killed and timed-out ones to debug output.
+    - **The second run overwrites the first's report,** since both copies keep `stryker.config.json`'s report file names.
+    - **Options not taken:** copying the JSON report aside before the second run, or giving each copy its own `jsonReporter.fileName`. Each adds a step, and the printed lists already answer the question: a mutant the first run kills isn't in its list.
+  - **No `.real.test.ts` in the Stryker runs:** a real test runs programs in processes of their own, where no mutant is active. The review's runs on `scripts/lint/functional` included `functional.real.test.ts`, which spawns oxlint. Their JSON report lists none of its tests, so none counted towards a kill. The hand-mutant command runs it against an edited file, which a spawned program does read.
   - **Here, not in property testing:** the owner asked on #261 whether any documentation would move if mutation testing covered the whole app ([recorded](https://github.com/DetweilerRyan/split/pull/261#issuecomment-7523975460)). The rule stays in property testing, and these mechanics, how to run Stryker, moved here. [#85](https://github.com/DetweilerRyan/split/issues/85) is to replace them with a committed way to run Stryker on the example tests alone.
 
 ## The baseline
