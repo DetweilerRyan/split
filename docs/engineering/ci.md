@@ -7,9 +7,10 @@
 [`.github/workflows/firewall.yml`](../../.github/workflows/firewall.yml) applies [`vercel/firewall.json`](../../vercel/firewall.json) as the Vercel project's whole firewall configuration. It runs when either file changes on `main`, and can be run by hand on `main`.
 
 - **Each run replaces every firewall setting,** so change the firewall in the file, never in the dashboard.
-- **Each run sends each rule with the id of the live rule it replaces.** [`scripts/firewall-request.sh`](../../scripts/firewall-request.sh) gives each rule in the file the id of the live rule with the same action at the same place. The workflow sends that.
+- **Each run sends the file with the live rules' ids,** as [`scripts/firewall-request.sh`](../../scripts/firewall-request.sh)'s header comment says.
 - **Keep the file to one rate limit rule, with one condition group.** The project is on Hobby, which allows one rate limit rule. Match several paths in one condition, such as `inc` with a list of paths.
-- **A refused run changes nothing.** The `PUT` replaces the whole configuration at once, so a refusal leaves the live configuration as it was.
+- **A 402 refusal has left the live configuration as it was.** That's the one refusal seen so far. After any other failed run, check the live configuration in Vercel's dashboard.
+- **When Vercel accepts the file but the check fails,** the live rules may not be in force. Revert `vercel/firewall.json` to its last working version in a pull request. Its merge runs the workflow again; if no run starts, run it by hand on `main`.
 - **Its job can reach only Vercel's API and GitHub.** `step-security/harden-runner` blocks every other host. A step that needs another host fails until it's added to `allowed-endpoints`.
 - **A run fails unless the live configuration matches the file,** with every rule valid and active. Its log shows the configuration it replaced, and Vercel's errors.
 - **Its secrets live in the `vercel-firewall` environment,** which [Sandbox secrets](../sandbox/secrets.md#secrets-this-repository-uses) lists. Set the environment up as [GitHub workflows](github-workflows.md#security) says.

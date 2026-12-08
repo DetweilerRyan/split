@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,25 +77,82 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
     expect(JSON.parse(result.stdout)).toStrictEqual({ firewallEnabled: true, rules: [liveRule] });
   });
 
-  it("passes for the repository's own file, live with the fields Vercel adds, and fails when a path is dropped", () => {
-    const own = JSON.parse(
-      readFileSync(fileURLToPath(new URL('../vercel/firewall.json', import.meta.url)), 'utf8'),
-    ) as { readonly rules: readonly (typeof rule)[] };
-    const [ownRule] = own.rules;
-    const ownLive = {
-      ...ownRule!,
-      id: 'rule_limit_mcp_and_token_requests_per_ip_abc123',
-      valid: true,
-      validationErrors: null,
-    };
-    expect(check(own, { active: { ...live, ...own, rules: [ownLive] } }).status).toBe(0);
+  describe('on a rule matching a list of paths', () => {
+    const paths = ['/api/one', '/api/two'];
+    const method = { type: 'method', op: 'eq', value: 'POST' };
 
-    const [pathCondition, ...others] = ownRule!.conditionGroup[0]!.conditions;
-    const onePath = { ...pathCondition!, value: ['/api/mcp'] };
-    const narrowed = { ...ownLive, conditionGroup: [{ conditions: [onePath, ...others] }] };
-    const result = check(own, { active: { ...live, ...own, rules: [narrowed] } });
+    /** The rule with one condition group: a path that is any of these, and a POST. */
+    function matching(base: object, values: readonly string[]) {
+      const path = { type: 'path', op: 'inc', value: values };
+      return { ...base, conditionGroup: [{ conditions: [path, method] }] };
+    }
+
+    const listFile = { firewallEnabled: true, rules: [matching(rule, paths)] };
+
+    /** Vercel's answer, its rule matching these paths. */
+    function liveMatching(values: readonly string[]) {
+      return { active: { ...live, rules: [matching(liveRule, values)] } };
+    }
+
+    it.each([
+      ['in order', paths],
+      ['in another order', [...paths].reverse()],
+    ])('passes when the list is live %s', (_order, values) => {
+      const result = check(listFile, liveMatching(values));
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      expect(JSON.parse(result.stdout)).toStrictEqual({
+        firewallEnabled: true,
+        rules: [matching(liveRule, values)],
+      });
+    });
+
+    it('passes when a list of paths to leave out is live in another order', () => {
+      function leavingOut(base: object, values: readonly string[]) {
+        const path = { type: 'path', op: 'ninc', value: values };
+        return { ...base, conditionGroup: [{ conditions: [path] }] };
+      }
+      const response = { active: { ...live, rules: [leavingOut(liveRule, [...paths].reverse())] } };
+      const result = check({ firewallEnabled: true, rules: [leavingOut(rule, paths)] }, response);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      expect(JSON.parse(result.stdout)).toStrictEqual({
+        firewallEnabled: true,
+        rules: response.active.rules,
+      });
+    });
+
+    it.each([
+      ['a path dropped', ['/api/one']],
+      ['a path added', [...paths, '/api/three']],
+      ['a path changed', ['/api/one', '/api/three']],
+    ])('fails with %s, and prints the live configuration', (_change, values) => {
+      const response = liveMatching(values);
+      const result = check(listFile, response);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toBe('');
+      expect(result.stdout).toBe(
+        `The live configuration differs from the file.\nThe live configuration:\n${JSON.stringify(response.active, null, 2)}\n`,
+      );
+    });
+  });
+
+  it("compares any other list in order, such as a rate limit's keys", () => {
+    function withKeys(keys: readonly string[]) {
+      const rateLimit = { ...rule.action.mitigate.rateLimit, keys };
+      return { mitigate: { ...rule.action.mitigate, rateLimit } };
+    }
+    const keysFile = {
+      firewallEnabled: true,
+      rules: [{ ...rule, action: withKeys(['ip', 'ja4']) }],
+    };
+    const response = liveWith({}, { action: withKeys(['ja4', 'ip']) });
+    const result = check(keysFile, response);
     expect(result.status).toBe(1);
-    expect(result.stdout).toMatch(/^The live configuration differs from the file\.\n/);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe(
+      `The live configuration differs from the file.\nThe live configuration:\n${JSON.stringify(response.active, null, 2)}\n`,
+    );
   });
 
   it.each([

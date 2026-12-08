@@ -124,6 +124,21 @@ describe.skipIf(process.platform !== 'linux')('the firewall request', () => {
     );
   });
 
+  it.each([
+    ['an array', '[]'],
+    ['a string', '"x"'],
+    ['null', 'null'],
+    ['two objects', '{} {}'],
+  ])('fails, writing nothing, when the live answer holds %s', (_case, live) => {
+    const file = fileWith([rule('Limit requests per IP', 'rate_limit')]);
+    const result = request(JSON.stringify(file), live);
+    expect(result.status).toBe(5);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe(
+      'jq: error (at <unknown>): live.json must be empty or hold one JSON object\n',
+    );
+  });
+
   it('fails, writing nothing, when the live answer is not JSON', () => {
     const file = fileWith([rule('Limit requests per IP', 'rate_limit')]);
     const result = request(JSON.stringify(file), '<html>Bad gateway</html>');
