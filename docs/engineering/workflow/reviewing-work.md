@@ -38,6 +38,10 @@ For each module the work adds, and each module it moves code into:
 
 When a finding says the tests can't catch a bug, answer it with a test that can, such as a property test, not only with examples of the case the finding names.
 
+## Mutants only a property kills
+
+A mutant that a property test kills and no example test kills is a finding. [Property testing](../testing/property-testing.md#writing-one) says what to add and how to check.
+
 ## Changing this document
 
 The reasons for these rules, their sources, and the cases behind them are in [reviewing-work.meta.md](reviewing-work.meta.md). Read it only when changing or questioning a rule here.

@@ -41,6 +41,7 @@ Why [mutation testing](mutation-testing-practices.md) works the way it does here
   - **The first version had none.** It was judged a small parse that example tests could cover. The review then found it filed hunks under the wrong file when a path was quoted, and dropped paths with spaces, which git ends with a tab. Under the reviewing-work check, that was the wrong call.
   - **Run against the buggy version,** the property and both new example tests failed.
   - **Git is run with explicit flags,** prefixes and unquoted paths, so a user's git settings can't change what the parser reads.
+- **Check for mutants only a property test kills:** a pointer to [property testing](property-testing.md#writing-one), which owns the rule, added on [#260](https://github.com/DetweilerRyan/split/issues/260). Its reasons are in [property testing's sidecar](property-testing.meta.md#where-the-rules-came-from).
 
 ## The baseline
 

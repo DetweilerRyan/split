@@ -51,6 +51,14 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
 - **Don't write a property that only restates what the generator guarantees,** such as checking that a generated positive number is positive. It passes whatever the code does.
 - **Show a new property can fail.** Break the code it checks, for example by removing a branch or changing a rule, and confirm the property fails. Then put the code back. A property that passes either way tests nothing.
   - **Mutation testing breaks most of the rules a generator varies for you,** where it runs, as [mutation testing practices](mutation-testing-practices.md) says. A mutant on such a rule that survives means no dimension reaches it. Break by hand only the rules no mutant can undo, such as a call wrapped around a value, which no mutator removes.
+- **When a property kills a mutant that no example test kills, add an example test that kills it.** This holds for a mutant you made by hand and for one Stryker made.
+  - **To check, run each mutant against the example tests alone,** leaving out the property files:
+
+    ```bash
+    npx vitest run <path> --exclude '**/*.property.test.ts' --coverage.enabled=false
+    ```
+
+    For a file under `scripts/`, add the same `-c` as for its soak. For Stryker, run it again with a Vitest config that leaves them out, and compare the mutants killed. Don't commit that config.
 - **When a review or a mutation run finds a bug a property test missed,** add the dimension that would have caught it. Then confirm the property fails with the fix undone.
 - **Leave `numRuns` and `seed` out of a new property until it has been soaked.** A soak can't reach a property that sets its own.
 - **Keep it fast.** fast-check runs 100 inputs by default. After the soak, raise `numRuns` only for a check that's cheap to run. This is the count CI runs.
