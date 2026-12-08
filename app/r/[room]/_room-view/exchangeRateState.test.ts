@@ -45,30 +45,30 @@ const inEuros: RoomRate = {
 };
 
 const dollarsState: RateState = {
-  currency: 'EUR',
-  displayCurrency: 'USD',
+  currency: eur,
+  displayCurrency: usd,
   rate: 1.08,
   rateDate: '2026-11-20',
 };
 
 const poundsState: RateState = {
-  currency: 'EUR',
-  displayCurrency: 'GBP',
+  currency: eur,
+  displayCurrency: gbp,
   rate: 0.86,
   rateDate: '2026-11-20',
 };
 
 describe('converts', () => {
   it('converts to another currency', () => {
-    expect(converts('EUR', 'USD')).toBe(true);
+    expect(converts(eur, usd)).toBe(true);
   });
 
   it('converts to no currency when there is none', () => {
-    expect(converts('EUR', '')).toBe(false);
+    expect(converts(eur, '')).toBe(false);
   });
 
   it('needs no conversion to the receipt currency itself', () => {
-    expect(converts('EUR', 'EUR')).toBe(false);
+    expect(converts(eur, eur)).toBe(false);
   });
 });
 
@@ -114,8 +114,8 @@ describe('sameRateState', () => {
   });
 
   it.each([
-    ['receipt currency', { currency: 'GBP' }],
-    ['display currency', { displayCurrency: 'GBP' }],
+    ['receipt currency', { currency: gbp }],
+    ['display currency', { displayCurrency: gbp }],
     ['rate', { rate: 1.09 }],
     ['rate date', { rateDate: '2026-11-21' }],
   ])('counts two rates with a different %s as different', (_case, change) => {
@@ -198,7 +198,7 @@ describe('sendsRefresh', () => {
   });
 
   it('sends no refresh when the display currency is the receipt currency', () => {
-    expect(sendsRefresh({ ...dollarsState, displayCurrency: 'EUR' }, [])).toBe(false);
+    expect(sendsRefresh({ ...dollarsState, displayCurrency: eur }, [])).toBe(false);
   });
 });
 

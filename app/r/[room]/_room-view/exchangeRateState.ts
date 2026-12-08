@@ -44,8 +44,8 @@ export type RoomRate = Pick<RoomSnapshot, 'currency' | 'displayCurrency' | 'rate
  * rate is 0, and the rate date is its text.
  */
 export type RateState = {
-  readonly currency: string;
-  readonly displayCurrency: string;
+  readonly currency: CurrencyCode;
+  readonly displayCurrency: CurrencyCode | '';
   readonly rate: number;
   readonly rateDate: string;
 };
@@ -67,7 +67,7 @@ export type RefreshEnd =
 export type CheckRecord = { readonly at: number; readonly about: RateState };
 
 /** Whether showing the receipt, kept in `base`, in `code` needs a rate between them. */
-export function converts(base: string, code: string): boolean {
+export function converts(base: CurrencyCode, code: CurrencyCode | ''): boolean {
   return code !== '' && code !== base;
 }
 

@@ -9,7 +9,7 @@ import {
   localeCurrency,
   toMinor,
 } from './currency';
-import { KNOWN_CURRENCIES } from './iso4217';
+import iso4217 from './iso4217.json' with { type: 'json' };
 
 describe('localeCurrency', () => {
   it('gives the currency of the region a language tag names', () => {
@@ -88,9 +88,9 @@ describe('currencyCodeSchema', () => {
   });
 
   it('decodes every current and historic ISO 4217 code, upper-case or lower-case', () => {
-    const refused = KNOWN_CURRENCIES.flatMap((code) => [code, code.toLowerCase()]).filter(
-      (written) => !currencyCodeSchema.safeDecode(written).success,
-    );
+    const refused = iso4217.known
+      .flatMap((code) => [code, code.toLowerCase()])
+      .filter((written) => !currencyCodeSchema.safeDecode(written).success);
     expect(refused).toStrictEqual([]);
   });
 
@@ -104,7 +104,7 @@ describe('currencyCodeSchema', () => {
 
 describe('listCurrencies', () => {
   it('offers current currencies, but not withdrawn ones, funds, metals or the testing code', () => {
-    const offered = listCurrencies();
+    const offered: readonly string[] = listCurrencies();
     expect(
       ['EUR', 'JPY', 'KWD', 'SLE', 'XCG', 'XOF'].filter((code) => !offered.includes(code)),
     ).toStrictEqual([]);
@@ -116,11 +116,15 @@ describe('listCurrencies', () => {
   });
 
   it('offers only codes that decode, in alphabetical order', () => {
-    const offered = listCurrencies();
+    const offered: readonly string[] = listCurrencies();
     expect(offered.filter((code) => !currencyCodeSchema.safeDecode(code).success)).toStrictEqual(
       [],
     );
     expect(offered).toStrictEqual([...offered].sort());
+  });
+
+  it('offers every code the generated list offers, decoded', () => {
+    expect(listCurrencies()).toStrictEqual(iso4217.offered);
   });
 });
 

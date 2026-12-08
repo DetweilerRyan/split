@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Generates src/domain/money/iso4217.ts, the currency codes the app decodes and offers, from SIX's
-// ISO 4217 List One (current codes) and List Three (historic codes). It keeps every code the
-// module already lists, so a code never stops decoding. Run it from the repository root by hand,
+// Generates src/domain/money/iso4217.json, the currency codes the app decodes and offers, from
+// SIX's ISO 4217 List One (current codes) and List Three (historic codes). It keeps every code the
+// file already lists, so a code never stops decoding. Run it from the repository root by hand,
 // when SIX publishes a change; nothing runs it automatically. README.md beside it says more.
 //
 // Usage: node scripts/iso4217/iso4217.ts [<list-one.xml> <list-three.xml>]
@@ -15,8 +15,8 @@ import { generate, knownIn, readListOne, readListThree } from './lists.ts';
 const SIX =
   'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists';
 
-/** The module this writes, from the repository root. */
-const MODULE = 'src/domain/money/iso4217.ts';
+/** The file this writes, from the repository root. */
+const FILE = 'src/domain/money/iso4217.json';
 
 /** What to do when a download fails. */
 const BY_HAND = 'Download it in a browser, then pass both files as arguments.';
@@ -42,10 +42,10 @@ async function lists(args: readonly string[]): Promise<readonly [string, string]
 
 async function main(args: readonly string[]): Promise<void> {
   const [one, three] = await lists(args);
-  const previous = knownIn(existsSync(MODULE) ? readFileSync(MODULE, 'utf8') : undefined);
+  const previous = knownIn(existsSync(FILE) ? readFileSync(FILE, 'utf8') : undefined);
   const { text, kept, added } = generate(readListOne(one), readListThree(three), previous);
-  writeFileSync(MODULE, text);
-  console.log(`Wrote ${MODULE}.`);
+  writeFileSync(FILE, text);
+  console.log(`Wrote ${FILE}.`);
   console.log(`Added: ${added.length === 0 ? 'none' : added.join(' ')}.`);
   console.log(
     `Kept, though neither list holds them: ${kept.length === 0 ? 'none' : kept.join(' ')}.`,
