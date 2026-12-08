@@ -10,22 +10,8 @@
           "conditions": [
             {
               "type": "path",
-              "op": "eq",
-              "value": "/api/mcp"
-            },
-            {
-              "type": "method",
-              "op": "eq",
-              "value": "POST"
-            }
-          ]
-        },
-        {
-          "conditions": [
-            {
-              "type": "path",
-              "op": "eq",
-              "value": "/api/liveblocks-auth"
+              "op": "inc",
+              "value": ["/api/mcp", "/api/liveblocks-auth"]
             },
             {
               "type": "method",

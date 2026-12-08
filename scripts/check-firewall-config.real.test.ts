@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,6 +75,27 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
     expect(JSON.parse(result.stdout)).toStrictEqual({ firewallEnabled: true, rules: [liveRule] });
+  });
+
+  it("passes for the repository's own file, live with the fields Vercel adds, and fails when a path is dropped", () => {
+    const own = JSON.parse(
+      readFileSync(fileURLToPath(new URL('../vercel/firewall.json', import.meta.url)), 'utf8'),
+    ) as { readonly rules: readonly (typeof rule)[] };
+    const [ownRule] = own.rules;
+    const ownLive = {
+      ...ownRule!,
+      id: 'rule_limit_mcp_and_token_requests_per_ip_abc123',
+      valid: true,
+      validationErrors: null,
+    };
+    expect(check(own, { active: { ...live, ...own, rules: [ownLive] } }).status).toBe(0);
+
+    const [pathCondition, ...others] = ownRule!.conditionGroup[0]!.conditions;
+    const onePath = { ...pathCondition!, value: ['/api/mcp'] };
+    const narrowed = { ...ownLive, conditionGroup: [{ conditions: [onePath, ...others] }] };
+    const result = check(own, { active: { ...live, ...own, rules: [narrowed] } });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toMatch(/^The live configuration differs from the file\.\n/);
   });
 
   it.each([
