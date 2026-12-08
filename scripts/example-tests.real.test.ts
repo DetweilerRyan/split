@@ -93,6 +93,7 @@ describe('checkExamples', () => {
     [[], 'Give one module path.'],
     [['src/grade.ts', 'src/other.ts'], 'Give one module path.'],
     [['../grade.ts'], '../grade.ts is outside the repository.'],
+    [['e2e/grade.ts'], "e2e/grade.ts isn't in src/, app/ or scripts/, whose tests this can run."],
     [
       ['src/grade.test.ts'],
       "src/grade.test.ts isn't a module: give a .ts or .tsx file that isn't a test.",

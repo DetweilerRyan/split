@@ -10,6 +10,7 @@ Why [`example-tests.ts`](example-tests.ts) works as it does. Read this only when
 
 - **The module's own example tests:** `<module>.test.ts(x)`, `<module>.browser.test.ts(x)` and `<module>.real.test.ts`, beside it. Only the module's own count, as the owner chose for the rule ([recorded](https://github.com/DetweilerRyan/split/pull/261#issuecomment-7524524793)).
 - **It names the files it finds, rather than excluding the property files.** Vitest's `--exclude` doesn't reach a project's own `exclude`: with `--exclude '**/*.property.test.ts'`, `vitest list src/domain/money/currency` still listed `currency.property.test.ts` in `unit` and `polyfill`. An independent review of #261 found this, citing [vitest#7373](https://github.com/vitest-dev/vitest/issues/7373). Checked on 2026-12-08 with Vitest 5.0.5.
+- **Only modules in `src/`, `app/` and `scripts/`:** those are the folders whose tests the configs it runs pick up. The tooling config also runs `e2e/thisMachine.test.ts`, but the eighth independent review of #261 found the script ran no test for `e2e/thisMachine.ts` and still reported a failure. It now refuses such a path with exit status 2.
 - **The real tests too:** a real test can kill a mutant that no other example test kills, and a tooling module can keep its example tests in a `.real.test.ts` beside a plain `.property.test.ts`. The second independent review of #261 found this, in `scripts/lint/`.
 
 ## Which configs run them
@@ -21,5 +22,5 @@ Why [`example-tests.ts`](example-tests.ts) works as it does. Read this only when
 
 ## What it prints and exits with
 
-- **Exit status 1 when any test fails, 2 for a path that isn't a module, and 0 otherwise,** including a module with no example tests. A mutant applied by hand survives the example tests when it exits 0.
+- **Exit status 1 when any test fails, 2 for a path it can't check, and 0 otherwise,** including a module with no example tests. A mutant applied by hand survives the example tests when it exits 0.
 - **Vitest's own output, then one line of its own,** saying whether every test passed.

@@ -22,12 +22,15 @@ const REPORTS = 'reports/mutation/property-only';
 /** The two runs, and which tests each includes. */
 export type RunName = 'with' | 'without';
 
+/** A place in a file, as Stryker's JSON report gives it. */
+export type Position = { readonly line: number; readonly column: number };
+
 /** One mutant from Stryker's JSON report, with only the fields this reads. */
 export type ReportedMutant = {
   readonly mutatorName: string;
   readonly replacement?: string;
   readonly status: string;
-  readonly location: { readonly start: { readonly line: number; readonly column: number } };
+  readonly location: { readonly start: Position; readonly end: Position };
 };
 
 /** Stryker's JSON report, with only the fields this reads. */
@@ -78,26 +81,34 @@ function killed(status: string) {
   return status === 'Killed' || status === 'Timeout';
 }
 
-/** Where a mutant is and what it changes, as one line. */
+/**
+ * What tells a mutant apart from every other in both runs: its file, where it starts and ends, its
+ * mutator and its whole replacement, as Stryker's own incremental mode tells them apart.
+ */
+function identity(file: string, mutant: ReportedMutant) {
+  const { start, end } = mutant.location;
+  return `${file}@${start.line}:${start.column}-${end.line}:${end.column}\n${mutant.mutatorName}: ${mutant.replacement ?? ''}`;
+}
+
+/** Where a mutant is and what it changes, as one line, with a long replacement cut short. */
 function describe(file: string, mutant: ReportedMutant) {
-  const { line, column } = mutant.location.start;
+  const { start, end } = mutant.location;
   const replacement = (mutant.replacement ?? '').replaceAll(/\s+/g, ' ');
   const shown = replacement.length > 60 ? `${replacement.slice(0, 57)}...` : replacement;
-  return `${file}:${line}:${column} ${mutant.mutatorName}: ${shown}`;
+  return `${file}:${start.line}:${start.column}-${end.line}:${end.column} ${mutant.mutatorName}: ${shown}`;
 }
 
 /** The mutants the run with the property tests killed and the run without them didn't, as lines. */
 export function propertyOnly(withProperties: Report, without: Report): readonly string[] {
   const killedWithout = new Set(
     Object.entries(without.files).flatMap(([file, { mutants }]) =>
-      mutants.filter((mutant) => killed(mutant.status)).map((mutant) => describe(file, mutant)),
+      mutants.filter((mutant) => killed(mutant.status)).map((mutant) => identity(file, mutant)),
     ),
   );
   return Object.entries(withProperties.files).flatMap(([file, { mutants }]) =>
     mutants
-      .filter((mutant) => killed(mutant.status))
-      .map((mutant) => describe(file, mutant))
-      .filter((line) => !killedWithout.has(line)),
+      .filter((mutant) => killed(mutant.status) && !killedWithout.has(identity(file, mutant)))
+      .map((mutant) => describe(file, mutant)),
   );
 }
 
@@ -117,17 +128,19 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isPosition(value: unknown): value is Position {
+  return isObject(value) && typeof value.line === 'number' && typeof value.column === 'number';
+}
+
 function isMutant(value: unknown): value is ReportedMutant {
-  if (!isObject(value) || !isObject(value.location) || !isObject(value.location.start)) {
-    return false;
-  }
-  const { line, column } = value.location.start;
   return (
+    isObject(value) &&
+    isObject(value.location) &&
+    isPosition(value.location.start) &&
+    isPosition(value.location.end) &&
     typeof value.mutatorName === 'string' &&
     typeof value.status === 'string' &&
-    (value.replacement === undefined || typeof value.replacement === 'string') &&
-    typeof line === 'number' &&
-    typeof column === 'number'
+    (value.replacement === undefined || typeof value.replacement === 'string')
   );
 }
 
@@ -231,6 +244,9 @@ export function listPropertyOnlyMutants(
 if (import.meta.main) {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const stryker = join(root, 'node_modules/.bin/stryker');
+  // Ctrl-C stops Stryker, and the run it was in fails, so `finally` still deletes the configs.
+  // Without a handler, the signal would end this process before `finally` ran.
+  process.on('SIGINT', () => undefined);
   process.exitCode = listPropertyOnlyMutants(
     process.argv.slice(2),
     root,

@@ -56,7 +56,7 @@ function list(args: readonly string[], root: string, exits: readonly number[] = 
         mutatorName: 'ConditionalExpression',
         replacement: 'true',
         status: each,
-        location: { start: { line: index + 1, column: 7 } },
+        location: { start: { line: index + 1, column: 7 }, end: { line: index + 1, column: 30 } },
       }));
       writeFileSync(report, JSON.stringify({ files: { 'src/grade.ts': { mutants } } }));
       return exits[configs.length - 1] ?? 0;
@@ -79,7 +79,7 @@ describe('listPropertyOnlyMutants', () => {
       'Running Stryker on src/grade.ts with its property tests.',
       'Running Stryker on src/grade.ts without its property tests.',
       'Only its property tests kill this mutant of src/grade.ts. Try each by hand with npm run test:examples -- src/grade.ts:',
-      '  src/grade.ts:2:7 ConditionalExpression: true',
+      '  src/grade.ts:2:7-2:30 ConditionalExpression: true',
     ]);
     expect(result.stderr).toEqual([]);
     const folder = dirname(result.configFiles[0] ?? '');
