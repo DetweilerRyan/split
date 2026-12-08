@@ -50,9 +50,10 @@ function entryCode(entry: string, name: string): string | undefined {
 }
 
 /**
- * Whether an entry marks its currency a fund, with `IsFund` on its name. SIX writes `"true"` in
- * List One, but `"WAHR"`, German for true, in List Three, so it reads both, in any case. Any other
- * value throws, so a new spelling can't make a fund look offered.
+ * Whether a List One entry marks its currency a fund, with `IsFund` on its name. List One writes
+ * `"true"`, but SIX also spells it `"WAHR"`, German for true, in its lists, so List One is read
+ * with either spelling, and with `"false"` or `"FALSCH"`, in any case. Any other value throws, so a
+ * new spelling can't make a fund look offered.
  */
 function isFund(entry: string, code: string): boolean {
   const value = /<CcyNm[^>]*\bIsFund="([^"]*)"/.exec(entry)?.[1];
