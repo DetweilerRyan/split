@@ -262,7 +262,7 @@ describe('which tables count', () => {
   it('leaves a table static when a function only reads it, or changes another', () => {
     const code =
       "const S = new Set(['a', 'b', 'c']);\nfunction other(o: any) { o.add(1); S.forEach(log); }\nexport function is(x: string) { return S.has(x); }";
-    expect(last(code)).toBe(3);
+    expect(last(code)).toBe(1 + 1);
   });
 
   it('leaves a table static when a function only checks an entry’s type or truth', () => {
@@ -370,22 +370,22 @@ describe('reading a table', () => {
     [
       'membership of a Set',
       "const S = new Set(['a', 'b', 'c']);\nexport function is(x: string) { return S.has(x); }",
-      3,
+      1 + 1,
     ],
     [
       'membership of an array',
       "const A = ['a', 'b', 'c', 'd'];\nexport function is(x: string) { return A.includes(x); }",
-      4,
+      1 + 1,
     ],
     [
       'membership of a Map',
       "const M = new Map([['a', 1], ['b', 2]]);\nexport function is(x: string) { return M.has(x); }",
-      2,
+      1 + 1,
     ],
     [
       'membership of an object’s keys',
       'const O = { a: 1, b: 2, c: 3 };\nexport function is(x: string) { return x in O; }',
-      3,
+      1 + 1,
     ],
     [
       'a dispatch through an array index',
@@ -411,7 +411,7 @@ describe('reading a table', () => {
     [
       'membership of a Set in a loop’s test, past a const of the same name in its block',
       "const S = new Set(['a', 'b', 'c']);\nexport function is(x: string) { while (S.has(x)) { const S = 1; log(S); } }",
-      1 + 1 + 2,
+      1 + 1 + 1,
     ],
   ])('%s counts', (_, code, expected) => {
     expect(last(code)).toBe(expected);
@@ -499,7 +499,7 @@ describe('reading a table', () => {
     }
     const code =
       "import { KINDS as K } from './types.ts';\nexport function is(x: string) { return K.has(x); }";
-    expect(complexities(code, COUNT_ALL, imported)).toEqual({ is: 4 });
+    expect(complexities(code, COUNT_ALL, imported)).toEqual({ is: 1 + 1 });
     expect(complexities(code)).toEqual({ is: 1 });
     expect(complexities(code, COUNT_ALL, () => undefined)).toEqual({ is: 1 });
   });
@@ -533,16 +533,20 @@ describe('reading a table', () => {
     expect(last(code)).toBe(1 + 3);
   });
 
-  it('adds nothing for membership of one entry, as `x === a` alone adds nothing', () => {
-    const code = "const S = new Set(['a']);\nexport function is(x: string) { return S.has(x); }";
-    expect(last(code)).toBe(1);
-    expect(last(code, { ...COUNT_ALL, logicalOperators: 'sequence' })).toBe(1);
+  it.each([
+    ['no entries', 'new Set([])'],
+    ['one entry', "new Set(['a'])"],
+    ['twelve entries', `new Set([${Array.from({ length: 12 }, (_, i) => `'k${i}'`).join(', ')}])`],
+  ])('adds 1 for membership of a table with %s, whatever logicalOperators says', (_, table) => {
+    const code = `const S = ${table};\nexport function is(x: string) { return S.has(x); }`;
+    expect(last(code)).toBe(1 + 1);
+    expect(last(code, { ...COUNT_ALL, logicalOperators: 'sequence' })).toBe(1 + 1);
   });
 
-  it('follows switchCases and logicalOperators, and lookupTables turns it off', () => {
+  it('follows switchCases for a dispatch, and lookupTables turns both off', () => {
     const code = `${DISPATCH}\nconst S = new Set(['a', 'b', 'c']);\nexport function run(k: string) { return S.has(k) && RULES.get(k)!(); }`;
-    // 1, the `&&`, 2 for membership of 3, and 3 for the dispatch.
-    expect(last(code)).toBe(1 + 1 + 2 + 3);
+    // 1, the `&&`, 1 for the membership test, and 3 for the dispatch.
+    expect(last(code)).toBe(1 + 1 + 1 + 3);
     expect(last(code, { ...COUNT_ALL, switchCases: 'once', logicalOperators: 'sequence' })).toBe(
       1 + 1 + 1 + 1,
     );

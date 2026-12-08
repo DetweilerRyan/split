@@ -1,7 +1,7 @@
 Feature: Counting what branches
   By default every kind of branching counts towards a function's complexity: a nested function's
   branches count towards the function around it, and so do default values, each ?. link, labelled
-  jumps, recursion and reading a lookup table that stands for a switch or a chain of conditions.
+  jumps, recursion and reading a lookup table that stands for a switch, or a membership test.
   The config's counting option turns any of them off.
 
   Scenario: A callback's branches count towards the function it's written in

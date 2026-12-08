@@ -320,16 +320,16 @@ describe('run', () => {
   });
 
   it('counts a lookup table a file imports from a relative path, without its extension', () => {
-    const kinds = `export const KINDS = new Set([${Array.from({ length: 11 }, (_, i) => `'k${i}'`).join(', ')}]);\n`;
+    const kinds = `export const KINDS = { ${Array.from({ length: 11 }, (_, i) => `k${i}: () => ${i}`).join(', ')} };\n`;
     const grade =
-      "import { KINDS } from './kinds';\nexport function grade(k: string) {\n  return KINDS.has(k);\n}\n";
+      "import { KINDS } from './kinds';\nexport function grade(k: string) {\n  return KINDS[k]();\n}\n";
     const code = { '/repo/src/kinds.ts': kinds, '/repo/src/grade.ts': grade };
     const files = { ...code, '/repo/coverage.json': report(code) };
     const scored = oxcrap(['--coverage', 'coverage.json', 'src'], files, {
       '/repo/coverage.json': 2,
     });
     expect(scored.stdout[0]).toContain(
-      'src/grade.ts:2:8: grade: CRAP 132, complexity 11, coverage 0%',
+      'src/grade.ts:2:8: grade: CRAP 156, complexity 12, coverage 0%',
     );
   });
 

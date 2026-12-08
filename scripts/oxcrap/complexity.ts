@@ -101,7 +101,8 @@ export type Counting = {
   readonly labelledJumps: boolean;
   /**
    * Whether reading a static lookup table adds the paths it stands for: a dispatch table, holding
-   * functions, as a switch; `.has`, `.includes` and `in` as an `||` chain. tables.ts says how.
+   * functions, as a switch; a membership test, `.has`, `.includes` or `in`, as one decision.
+   * tables.ts says how.
    */
   readonly lookupTables: boolean;
 };
@@ -145,7 +146,7 @@ function nodesIn(value: unknown): readonly AstNode[] {
 }
 
 /** How many paths a node adds, under `counting`. */
-// @crap-allow CRAP 32, complexity 32. One dispatch over the node types that add paths, each case a line: splitting it would scatter one idea, and a lookup table would count its cases the same (#82).
+// @crap-allow CRAP 25, complexity 25. One dispatch over the node types that add paths, each case a line: splitting it would scatter one idea, and a lookup table would count its cases the same (#82).
 function adds(node: AstNode, parent: AstNode, counting: Counting) {
   if (BRANCHES.has(node.type)) return 1;
   switch (node.type) {
