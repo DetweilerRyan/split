@@ -365,6 +365,18 @@ describe('allocateMinor', () => {
     expect(allocateMinor(2, [1, 1, 1])).toStrictEqual([1, 1, 0]);
   });
 
+  it('gives a unit left over after the largest remainder to the earlier of two tied weights', () => {
+    // 3 split 3:1:2:1 is 9⁄7, 3⁄7, 6⁄7 and 3⁄7: the floors give out 1, the 6⁄7 takes the first
+    // leftover unit, and the two 3⁄7 tie for the last, which goes to the earlier one.
+    expect(allocateMinor(3, [3, 1, 2, 1])).toStrictEqual([1, 1, 1, 0]);
+  });
+
+  it('gives a unit left over after one tied group to the earliest weight of the next', () => {
+    // 5 split 1:3:1:3:1 is 5⁄9, 1⅔, 5⁄9, 1⅔ and 5⁄9: the floors give out 2, the two ⅔ take two of
+    // the three leftover units, and the first 5⁄9 takes the last.
+    expect(allocateMinor(5, [1, 3, 1, 3, 1])).toStrictEqual([1, 2, 0, 2, 0]);
+  });
+
   it('gives every share 0 when the weights add up to 0', () => {
     expect(allocateMinor(100, [0, 0])).toStrictEqual([0, 0]);
   });
