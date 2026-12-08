@@ -123,3 +123,100 @@ describe.skipIf(process.platform !== 'linux')('the firewall check, for any file'
     );
   });
 });
+
+describe.skipIf(process.platform !== 'linux')(
+  'the firewall check, for any list a rule matches',
+  () => {
+    // Unique, so a reversed list always differs from the list. No element is "z", so adding or
+    // changing one to "z" always changes the list.
+    const element = fc.string({ unit: fc.constantFrom('a', 'b', 'c'), minLength: 1, maxLength: 3 });
+    const lists = fc.uniqueArray(element, { minLength: 2, maxLength: 5 }).chain((list) =>
+      fc.record({
+        list: fc.constant(list),
+        reordered: fc.shuffledSubarray(list, { minLength: list.length, maxLength: list.length }),
+      }),
+    );
+    const op = fc.constantFrom('inc', 'ninc');
+
+    /** A file whose one rule matches any of the values, and has its own keys list. */
+    function fileWith(kind: string, values: readonly string[], keys: readonly string[]) {
+      const condition = { type: 'path', op: kind, value: values };
+      return {
+        firewallEnabled: true,
+        rules: [{ active: true, conditionGroup: [{ conditions: [condition] }], keys }],
+      };
+    }
+
+    /** Vercel's answer for that file, with the fields Vercel adds. */
+    function liveWith(kind: string, values: readonly string[], keys: readonly string[]) {
+      const condition = { type: 'path', op: kind, value: values, neg: false };
+      const rule = { active: true, conditionGroup: [{ conditions: [condition] }], keys };
+      return {
+        active: {
+          firewallEnabled: true,
+          version: 2,
+          rules: [{ ...rule, id: 'rule_abc', valid: true, validationErrors: null }],
+        },
+      };
+    }
+
+    /** What the check prints when the answer differs from the file. */
+    function differs(response: { readonly active: unknown }) {
+      return (
+        'The live configuration differs from the file.\nThe live configuration:\n' +
+        `${JSON.stringify(response.active, null, 2)}\n`
+      );
+    }
+
+    it('passes for any `inc` or `ninc` list live in any order', () => {
+      fc.assert(
+        fc.property(op, lists, (kind, { list, reordered }) => {
+          const response = liveWith(kind, reordered, list);
+          const result = check(fileWith(kind, list, list), response);
+          expect(result.status).toBe(0);
+          expect(result.stderr).toBe('');
+          expect(JSON.parse(result.stdout)).toStrictEqual({
+            firewallEnabled: true,
+            rules: response.active.rules,
+          });
+        }),
+      );
+    });
+
+    it('fails for any `inc` or `ninc` list live with an element dropped, added or changed', () => {
+      fc.assert(
+        fc.property(
+          op,
+          lists,
+          fc.constantFrom('dropped', 'added', 'changed'),
+          fc.nat(),
+          (kind, { list, reordered }, change, pick) => {
+            const at = pick % reordered.length;
+            const changed = {
+              dropped: reordered.filter((_, index) => index !== at),
+              added: [...reordered, 'z'],
+              changed: reordered.map((value, index) => (index === at ? 'z' : value)),
+            }[change];
+            const response = liveWith(kind, changed, list);
+            const result = check(fileWith(kind, list, list), response);
+            expect(result.status).toBe(1);
+            expect(result.stderr).toBe('');
+            expect(result.stdout).toBe(differs(response));
+          },
+        ),
+      );
+    });
+
+    it('fails for any other list live in another order', () => {
+      fc.assert(
+        fc.property(op, lists, (kind, { list }) => {
+          const response = liveWith(kind, list, [...list].reverse());
+          const result = check(fileWith(kind, list, list), response);
+          expect(result.status).toBe(1);
+          expect(result.stderr).toBe('');
+          expect(result.stdout).toBe(differs(response));
+        }),
+      );
+    });
+  },
+);

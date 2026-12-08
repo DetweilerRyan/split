@@ -10,7 +10,17 @@
 - **Each run sends the file with the live rules' ids,** as [`scripts/firewall-request.sh`](../../scripts/firewall-request.sh)'s header comment says.
 - **Keep the file to one rate limit rule, with one condition group.** The project is on Hobby, which allows one rate limit rule. Match several paths in one condition, such as `inc` with a list of paths.
 - **A 402 refusal has left the live configuration as it was.** That's the one refusal seen so far. After any other failed run, check the live configuration in Vercel's dashboard.
-- **When Vercel accepts the file but the check fails,** the live rules may not be in force. Revert `vercel/firewall.json` to its last working version in a pull request. Its merge runs the workflow again; if no run starts, run it by hand on `main`.
+- **When Vercel accepts the file but the check fails,** the live rules may not be in force. Restore them from the last working file:
+
+  1. **Find the commit of the last successful Firewall run:**
+
+     ```bash
+     gh run list --workflow firewall.yml --status success --limit 1 --json headSha
+     ```
+
+  2. **Restore `vercel/firewall.json` from that commit in a pull request:** `git checkout <headSha> -- vercel/firewall.json`.
+  3. **Check the run its merge starts.** If no run starts, run the workflow by hand on `main`.
+
 - **Its job can reach only Vercel's API and GitHub.** `step-security/harden-runner` blocks every other host. A step that needs another host fails until it's added to `allowed-endpoints`.
 - **A run fails unless the live configuration matches the file,** with every rule valid and active. Its log shows the configuration it replaced, and Vercel's errors.
 - **Its secrets live in the `vercel-firewall` environment,** which [Sandbox secrets](../sandbox/secrets.md#secrets-this-repository-uses) lists. Set the environment up as [GitHub workflows](github-workflows.md#security) says.
