@@ -55,16 +55,12 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
   - **To check a mutant you made by hand, run it against the example test files alone.** Name each one as a filter, so no property file runs:
 
     ```bash
-    npx vitest run <folder>/<module>.test <folder>/<module>.browser.test --coverage.enabled=false
+    npx vitest run <folder>/<module>.test <folder>/<module>.browser.test <folder>/<module>.real.test --coverage.enabled=false
     ```
 
-    For a `.real.property.test.ts`, name `<module>.real.test` instead. For a file under `scripts/`, add the same `-c` as for its soak. Don't use `--exclude` for this; it doesn't reach the projects in `vitest.config.ts`.
+    A filter that matches no file does no harm. For a file under `scripts/`, add `-c vitest.tooling.config.ts`. Then run the same command with `-c vitest.tooling-real.config.ts`, which runs `<module>.real.test`. Don't use `--exclude` for this; it doesn't reach the projects in `vitest.config.ts`.
 
-  - **To check Stryker's mutants, run Stryker again without the property tests,** and compare the mutants each run killed.
-  - **For code outside oxCrap, run the first Stryker run with throwaway configs too,** with the property tests in.
-  - **Give the run without them a throwaway Stryker config.** Set its `mutate` to the module, and its `vitest.configFile` to a throwaway Vitest config.
-  - **Make that Vitest config run only the module's example tests,** with no `projects`. Stryker's Vitest runner can't choose a project.
-  - **Commit neither config.** Run Stryker with `npx stryker run <throwaway Stryker config>`.
+  - **To check Stryker's mutants, compare a Stryker run without the property tests,** as [mutation testing practices](mutation-testing-practices.md#without-the-property-tests) says.
 - **When a review or a mutation run finds a bug a property test missed,** add the dimension that would have caught it. Then confirm the property fails with the fix undone.
 - **Leave `numRuns` and `seed` out of a new property until it has been soaked.** A soak can't reach a property that sets its own.
 - **Keep it fast.** fast-check runs 100 inputs by default. After the soak, raise `numRuns` only for a check that's cheap to run. This is the count CI runs.

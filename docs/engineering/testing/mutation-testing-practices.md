@@ -30,6 +30,20 @@ Mutation testing makes small changes to code, such as flipping `<` to `<=` or de
 - **A run scoring below `thresholds.break`** in [`stryker.config.json`](../../../stryker.config.json) exits non-zero. When a full run on `main`'s oxCrap scores higher, raise `break` to that score rounded down, in the pull request that raised it. Lower it only with the owner's approval.
 - **The report** is in `reports/mutation/mutation.html`, and Stryker's working copy is in `.stryker-tmp/`. Both are gitignored. Leave `.stryker-tmp/` out of any Vitest config.
 
+### Without the property tests
+
+[Property testing](property-testing.md#writing-one) asks for an example test for each mutant only a property test kills. To find them, run Stryker twice on the module, with and without its property tests. Each run needs throwaway configs:
+
+1. **Write a Vitest config for each run,** with no `projects`.
+   - **For the run with the property tests,** include the module's example and property tests.
+   - **For the run without them,** include only its example tests.
+2. **Take each config's alias, plugins and `setupFiles` from the config the module's tests run in:** `vitest.config.ts`'s `unit` project for the app, or `vitest.tooling.config.ts` for `scripts/`.
+3. **Copy `stryker.config.json` for each run.** Change only `mutate`, to the module, and `vitest.configFile`, to that run's Vitest config.
+4. **Set `thresholds.break` to `null` in each copy.** Otherwise a run scoring below it exits 1, after its report.
+5. **Run each copy** with `npx stryker run <copy>`.
+6. **Compare the mutants each run killed.** A mutant only the first run killed needs an example test.
+7. **Commit none of the configs.**
+
 ## When oxCrap's code changes
 
 1. **Run it once, after the [definition of done](../../../AGENTS.md#definition-of-done) passes.** It's expensive. Don't run it in the middle of a change, or to probe. Step 4's run without the property tests is the one exception.

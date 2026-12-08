@@ -42,6 +42,14 @@ Why [mutation testing](mutation-testing-practices.md) works the way it does here
   - **Run against the buggy version,** the property and both new example tests failed.
   - **Git is run with explicit flags,** prefixes and unquoted paths, so a user's git settings can't change what the parser reads.
 - **Check for mutants only a property test kills:** a pointer to [property testing](property-testing.md#writing-one), which owns the rule, added on [#260](https://github.com/DetweilerRyan/split/issues/260). Its reasons are in [property testing's sidecar](property-testing.meta.md#where-the-rules-came-from).
+  - **Step 1 allows that run:** it compares two runs, so it isn't a probe.
+  - **Without the property tests, through throwaway configs:** `stryker.config.json` mutates only oxCrap, and runs `vitest.tooling.config.ts`, property tests included. Stryker's Vitest runner can't choose a project, as above. So #254 and #257 ran Stryker with throwaway configs, once with the property tests and once without.
+  - **Copy `stryker.config.json`, rather than write one:** the second independent review of #261 ran the steps as first written, on 2026-12-08.
+    - **A config of only `testRunner`, `mutate` and `vitest.configFile` crashed** with `ts.parseConfigFileTextToJson is not a function`. That is the tsconfig step `tsconfigFile` skips, as above.
+    - **Without `ignorePatterns`,** Stryker copies `.claude/`, every worktree included, into its sandbox.
+    - **The copy's `thresholds.break` of 99 made a run exit 1** below it, after printing its report. Setting `break` to `null` turns that off, as Stryker's own message says.
+    - **A Vitest config written from scratch lacks the `@` alias** that most app modules import. So the steps take the alias, plugins and `setupFiles` from the config the tests already run in.
+  - **Here, not in property testing:** the owner asked on #261 whether any documentation would move if mutation testing covered the whole app ([recorded](https://github.com/DetweilerRyan/split/pull/261#issuecomment-7523975460)). The rule stays in property testing, and these mechanics, how to run Stryker, moved here. [#85](https://github.com/DetweilerRyan/split/issues/85) is to replace them with a committed way to run Stryker on the example tests alone.
 
 ## The baseline
 
