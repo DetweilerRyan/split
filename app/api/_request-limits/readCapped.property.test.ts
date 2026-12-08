@@ -36,12 +36,39 @@ const sent = body.chain((sentBody) =>
 // Node sends a stream body only half duplex, which TypeScript's RequestInit doesn't name.
 const halfDuplex = { duplex: 'half' };
 
-function streamed(chunks: readonly (readonly number[])[]) {
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      for (const chunk of chunks) controller.enqueue(new Uint8Array(chunk));
-      controller.close();
+/**
+ * A stream of `chunks` that hands over one chunk each time it's read and none ahead, and records
+ * the bytes read from it and whether its reader cancelled it.
+ */
+function counted(chunks: readonly (readonly number[])[]) {
+  const record = { pulledBytes: 0, cancelled: false };
+  const queue = [...chunks];
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        const chunk = queue.shift();
+        if (chunk === undefined) {
+          controller.close();
+          return;
+        }
+        record.pulledBytes += chunk.length;
+        controller.enqueue(new Uint8Array(chunk));
+      },
+      cancel() {
+        record.cancelled = true;
+      },
     },
+    { highWaterMark: 0 },
+  );
+  return { stream, record };
+}
+
+function post(stream: ReadableStream<Uint8Array>, declared: number | undefined) {
+  return new Request('https://x.test/', {
+    method: 'POST',
+    body: stream,
+    headers: declared === undefined ? {} : { 'content-length': String(declared) },
+    ...halfDuplex,
   });
 }
 
@@ -49,15 +76,31 @@ describe('readCapped', () => {
   it('reads a body no longer than the cap, and refuses a longer one or a longer declared length', async () => {
     await fc.assert(
       fc.asyncProperty(sent, async ({ body: { text, size, chunks }, maxBytes, declared }) => {
-        const request = new Request('https://x.test/', {
-          method: 'POST',
-          body: streamed(chunks),
-          headers: declared === undefined ? {} : { 'content-length': String(declared) },
-          ...halfDuplex,
-        });
         const fits = size <= maxBytes && (declared === undefined || declared <= maxBytes);
 
-        expect(await readCapped(request, maxBytes)).toBe(fits ? text : null);
+        expect(await readCapped(post(counted(chunks).stream, declared), maxBytes)).toBe(
+          fits ? text : null,
+        );
+      }),
+    );
+  });
+
+  it('stops reading a body once it passes the cap, and reads none whose declared length is over it', async () => {
+    await fc.assert(
+      fc.asyncProperty(sent, async ({ body: { size, chunks }, maxBytes, declared }) => {
+        const { stream, record } = counted(chunks);
+        const largestChunk = Math.max(0, ...chunks.map((chunk) => chunk.length));
+
+        await readCapped(post(stream, declared), maxBytes);
+
+        if (declared !== undefined && declared > maxBytes) {
+          expect(record.pulledBytes).toBe(0);
+        } else if (size > maxBytes) {
+          expect(record.cancelled).toBe(true);
+          expect(record.pulledBytes).toBeLessThanOrEqual(maxBytes + largestChunk);
+        } else {
+          expect(record.pulledBytes).toBe(size);
+        }
       }),
     );
   });
