@@ -42,7 +42,7 @@ Why [mutation testing](mutation-testing-practices.md) works the way it does here
   - **Run against the buggy version,** the property and both new example tests failed.
   - **Git is run with explicit flags,** prefixes and unquoted paths, so a user's git settings can't change what the parser reads.
 - **Check for mutants only a property test kills:** a pointer to [property testing](property-testing.md#writing-one), which owns the rule, added on [#260](https://github.com/DetweilerRyan/split/issues/260). Its reasons are in [property testing's sidecar](property-testing.meta.md#where-the-rules-came-from).
-  - **Step 1 allows that run:** it compares two runs, so it isn't a probe.
+  - **Step 1 allows those runs:** step 4 compares them, so they aren't a probe.
   - **Without the property tests, through throwaway configs:** `stryker.config.json` mutates only oxCrap, and runs `vitest.tooling.config.ts`, property tests included. Stryker's Vitest runner can't choose a project, as above. So #254 and #257 ran Stryker with throwaway configs, once with the property tests and once without.
   - **Copy `stryker.config.json`, rather than write one:** the second independent review of #261 ran the steps as first written, on 2026-12-08.
     - **A config of only `testRunner`, `mutate` and `vitest.configFile` crashed** with `ts.parseConfigFileTextToJson is not a function`. That is the tsconfig step `tsconfigFile` skips, as above.
