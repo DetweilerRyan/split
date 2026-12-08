@@ -87,6 +87,22 @@ describe('EditReceiptDrawer: the receipt', () => {
     await expect.element(display.getByRole('option').nth(1)).toHaveTextContent('DEM');
   });
 
+  it('offers the receipt currency and the display currency once each', async () => {
+    const { screen } = await renderDrawer({ currency: 'EUR', displayCurrency: 'USD' });
+    const currency = screen.getByRole('combobox', { name: 'Receipt currency' });
+    const display = screen.getByRole('combobox', { name: 'Convert shares to (optional)' });
+    await expect.element(display).toHaveValue('USD');
+    expect(currency.getByRole('option', { name: 'EUR — Euro' }).elements()).toHaveLength(1);
+    expect(display.getByRole('option', { name: 'USD — US Dollar' }).elements()).toHaveLength(1);
+  });
+
+  it('shows a display currency the same as the receipt currency, once', async () => {
+    const { screen } = await renderDrawer({ currency: 'EUR', displayCurrency: 'EUR' });
+    const display = screen.getByRole('combobox', { name: 'Convert shares to (optional)' });
+    await expect.element(display).toHaveValue('EUR');
+    expect(display.getByRole('option', { name: 'EUR — Euro' }).elements()).toHaveLength(1);
+  });
+
   it('shows a stored receipt currency that is no ISO 4217 code as USD, and offers no XYZ', async () => {
     const { screen } = await renderDrawer({ currency: 'XYZ' });
     const currency = screen.getByRole('combobox', { name: 'Receipt currency' });
