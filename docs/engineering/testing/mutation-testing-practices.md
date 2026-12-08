@@ -39,7 +39,7 @@ To find the mutants [property testing's rule on property-only mutants](property-
    - **Make its change in the source.**
    - **Run `npm run test:examples -- <module path>`.**
    - **Put the code back.**
-3. **If that check exits 1, add no example test for the mutant.** Otherwise, apply [property testing's rule on property-only mutants](property-testing.md#writing-one).
+3. **If that check exits 1, add no [example test](testing-conventions.md#which-project-a-test-belongs-in) for the mutant.** Otherwise, apply [property testing's rule on property-only mutants](property-testing.md#writing-one).
 
 ## When oxCrap's code changes
 

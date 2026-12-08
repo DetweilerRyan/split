@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Runs a module's own example tests, without its property tests: `<module>.test`,
-// `<module>.browser.test`, `<module>.<topic>.browser.test` and `<module>.real.test`, under every
-// Vitest config that runs them. It's the check docs/engineering/testing/property-testing.md asks
+// Runs a module's own example tests, apart from its service test, without its property tests:
+// `<module>.test`, `<module>.browser.test`, `<module>.<topic>.browser.test` and `<module>.real.test`,
+// under every Vitest config that runs them. It's the check docs/engineering/testing/property-testing.md asks
 // for on a mutant a property kills: apply the mutant by hand, run this, then put the code back.
 // It exits 1 when any test fails, 2 for a path it can't check, and 0 when every test passes or the
 // module has none.

@@ -24,6 +24,7 @@ Why [`property-only-mutants.ts`](property-only-mutants.ts) works as it does. Rea
 - **The module's `<module>.test.ts(x)`, and its `<module>.property.test.ts` in the first run only.**
 - **No `.real.test.ts`:** a real test usually runs programs in processes of their own, where no mutant is active. Some import their module too, as `scripts/oxcrap/functions.real.test.ts` imports `parse`. The third independent review of #261 ran Stryker on `scripts/lint/functional` with `functional.real.test.ts`, which spawns oxlint; its JSON report listed none of that file's tests. So the script leaves every real test to `npm run test:examples`, which runs them against a mutant applied by hand.
 - **No `.browser.test.ts`:** whether Stryker's Vitest runner can drive Vitest's browser mode is open on #85.
+- **No `.service.test.ts`:** a service test needs Docker and a local copy of its service, which only `npm run test:service` starts.
 - **Only the module's own tests,** as the owner chose for the rule ([recorded](https://github.com/DetweilerRyan/split/pull/261#issuecomment-7524524793)).
 
 ## Comparing the runs
