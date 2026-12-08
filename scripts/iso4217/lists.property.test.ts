@@ -1,7 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { type Previous, generate, previousIn, readListOne, readListThree } from './lists.ts';
+import {
+  type Previous,
+  generate,
+  previousIn,
+  readHistoric,
+  readListOne,
+  readListThree,
+} from './lists.ts';
 
 /**
  * Three upper-case letters, the shape of every code SIX lists: mostly from a small pool, so a code
@@ -89,6 +96,18 @@ type Lists = {
   readonly previous: Previous;
 };
 
+/** The generator's input, with a historic table naming some of the codes it knows. */
+type Input = Lists & {
+  /** The historic table's entries: codes it knows, each with minor units, and maybe a note. */
+  readonly historic: readonly HistoricEntry[];
+};
+
+type HistoricEntry = {
+  readonly code: string;
+  readonly minorUnits: number;
+  readonly note: string | undefined;
+};
+
 /** Minor units as SIX gives them: mostly 0, 2 or 3, rarely 4, as for CLF. */
 const units = fc.constantFrom(0, 2, 3, 4);
 
@@ -112,6 +131,38 @@ const lists: fc.Arbitrary<Lists> = fc.record({
   previous,
 });
 
+/**
+ * The lists, and a historic table naming some of the codes they know, in any order: List One's,
+ * List Three's or only an earlier run's. Each has minor units, and sometimes a note.
+ */
+const input: fc.Arbitrary<Input> = lists.chain((read) =>
+  fc
+    .shuffledSubarray([...knownCodes(read)])
+    .chain((codes) =>
+      fc.tuple(
+        ...codes.map((ccy) =>
+          fc.record({
+            code: fc.constant(ccy),
+            minorUnits: units,
+            note: fc.option(fc.constant('Sources disagree.'), { nil: undefined }),
+          }),
+        ),
+      ),
+    )
+    .map((historic) => ({ ...read, historic })),
+);
+
+/** The historic table as it's committed: a comment, then its entries, a note only where one is. */
+function historicText(entries: readonly HistoricEntry[]): string {
+  const codes = entries.map(({ code: ccy, minorUnits, note }) => ({
+    code: ccy,
+    minorUnits,
+    source: 'https://example.com/table_a1.xml',
+    ...(note === undefined ? {} : { note }),
+  }));
+  return JSON.stringify({ $comment: 'Withdrawn codes.', codes }, null, 2);
+}
+
 /** The codes the generated file offers, and the minor units it gives each code it knows. */
 function writtenIn(text: string) {
   return z
@@ -119,85 +170,85 @@ function writtenIn(text: string) {
     .parse(JSON.parse(text));
 }
 
-function generated({ one, unitsOf, three, previous: before }: Lists) {
+function generated({ one, unitsOf, three, historic, previous: before }: Input) {
   return generate(
     readListOne(listOneXml(one, unitsOf)),
     readListThree(listThreeXml(three)),
+    readHistoric(historicText(historic)),
     before,
   );
 }
 
 /** The codes `input` knows, in List One, List Three or an earlier run, sorted. */
-function knownCodes(input: Lists): readonly string[] {
+function knownCodes(read: Lists): readonly string[] {
   const every = [
-    ...input.one.flatMap(({ code: ccy }) => ccy ?? []),
-    ...input.three,
-    ...input.previous.known,
+    ...read.one.flatMap(({ code: ccy }) => ccy ?? []),
+    ...read.three,
+    ...read.previous.known,
   ];
   return [...new Set(every)].sort();
 }
 
 /**
  * The minor units the file should give `ccy`: its number, when an entry in List One gives one;
- * otherwise the earlier run's; otherwise 2.
+ * otherwise the historic table's; otherwise the earlier run's; otherwise 2.
  */
-function expectedUnits(input: Lists, ccy: string): number {
-  const numbered = input.one.some(
+function expectedUnits(read: Input, ccy: string): number {
+  const numbered = read.one.some(
     ({ code: own, minorUnits }) => own === ccy && minorUnits === 'number',
   );
-  if (numbered) return input.unitsOf(ccy);
-  return input.previous.minorUnits[ccy] ?? 2;
+  if (numbered) return read.unitsOf(ccy);
+  const historic = read.historic.find(({ code: own }) => own === ccy);
+  return historic?.minorUnits ?? read.previous.minorUnits[ccy] ?? 2;
 }
 
 describe('generate', () => {
   it('knows every code either list holds or an earlier run knew, and no other, sorted', () => {
     fc.assert(
-      fc.property(lists, (input) => {
-        expect(previousIn(generated(input).text).known).toStrictEqual(knownCodes(input));
+      fc.property(input, (read) => {
+        expect(previousIn(generated(read).text).known).toStrictEqual(knownCodes(read));
       }),
     );
   });
 
   it('offers each code with an entry that is no fund and has minor units, sorted', () => {
     fc.assert(
-      fc.property(lists, (input) => {
-        const offered = input.one.flatMap(({ code: ccy, fund, minorUnits }) =>
+      fc.property(input, (read) => {
+        const offered = read.one.flatMap(({ code: ccy, fund, minorUnits }) =>
           ccy !== undefined && !fund.fund && minorUnits === 'number' ? [ccy] : [],
         );
-        expect(writtenIn(generated(input).text).offered).toStrictEqual(
-          [...new Set(offered)].sort(),
-        );
+        expect(writtenIn(generated(read).text).offered).toStrictEqual([...new Set(offered)].sort());
       }),
     );
   });
 
-  it("gives each known code List One's minor units, else the earlier run's, else 2", () => {
+  it("gives each known code List One's minor units, else the historic table's, else the earlier run's, else 2", () => {
     fc.assert(
-      fc.property(lists, (input) => {
-        const expected = knownCodes(input).map((ccy) => [ccy, expectedUnits(input, ccy)]);
-        expect(Object.entries(writtenIn(generated(input).text).minorUnits)).toStrictEqual(expected);
+      fc.property(input, (read) => {
+        const expected = knownCodes(read).map((ccy) => [ccy, expectedUnits(read, ccy)]);
+        expect(Object.entries(writtenIn(generated(read).text).minorUnits)).toStrictEqual(expected);
       }),
     );
   });
 
-  it('says which codes the earlier run gave other minor units, and no other', () => {
+  it('says which codes the earlier run gave other minor units, and no other, wherever they come from', () => {
     fc.assert(
-      fc.property(lists, (input) => {
-        const changed = knownCodes(input).flatMap((ccy) => {
-          const from = input.previous.minorUnits[ccy];
-          const to = expectedUnits(input, ccy);
+      fc.property(input, (read) => {
+        const changed = knownCodes(read).flatMap((ccy) => {
+          const from = read.previous.minorUnits[ccy];
+          const to = expectedUnits(read, ccy);
           return from === undefined || from === to ? [] : [{ code: ccy, from, to }];
         });
-        expect(generated(input).changed).toStrictEqual(changed);
+        expect(generated(read).changed).toStrictEqual(changed);
       }),
     );
   });
 
   it('writes the same file again from the file it wrote', () => {
     fc.assert(
-      fc.property(lists, (input) => {
-        const first = generated(input);
-        const again = generated({ ...input, previous: previousIn(first.text) });
+      fc.property(input, (read) => {
+        const first = generated(read);
+        const again = generated({ ...read, previous: previousIn(first.text) });
         expect([again.text, again.added, again.changed]).toStrictEqual([first.text, [], []]);
       }),
     );

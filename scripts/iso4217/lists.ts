@@ -40,13 +40,20 @@ export type Generated = {
   readonly kept: readonly string[];
   /** Codes the file didn't list before. */
   readonly added: readonly string[];
-  /** Codes whose minor units changed, because List One now gives them another number. */
+  /**
+   * Codes whose minor units changed: List One or the historic table now gives them another number
+   * than the file did.
+   */
   readonly changed: readonly MinorUnitsChange[];
 };
 
+/** The historic table, read: the minor units ISO gave each withdrawn code it lists. */
+export type Historic = Readonly<Record<string, number>>;
+
 /**
- * The minor units of a code that List One gives no number, and no earlier run gave one: a
- * historic code such as DEM, or one List One gives as `N.A.`, such as gold (XAU).
+ * The minor units of a code that neither List One nor the historic table gives a number, and no
+ * earlier run gave one: a historic code such as DEM, or one List One gives as `N.A.`, such as
+ * gold (XAU).
  */
 const DEFAULT_MINOR_UNITS = 2;
 
@@ -212,40 +219,88 @@ function json(text: string): unknown {
   }
 }
 
+/** An entry of the historic table: a withdrawn code, the minor units ISO gave it, and where. */
+const historicEntrySchema = z.object({
+  code: z.string().regex(CODE),
+  minorUnits: z.int().nonnegative(),
+  source: z.url({ protocol: /^https$/ }),
+  note: z.string().optional(),
+});
+
+/** The historic table, as it's written: a comment, then its entries. */
+const historicSchema = z.object({ $comment: z.string(), codes: z.array(historicEntrySchema) });
+
+/** Where the historic table is, from the repository root, for the errors that name it. */
+export const HISTORIC_FILE = 'scripts/iso4217/historic-minor-units.json';
+
 /**
- * Each known code with its minor units: List One's number, when it gives one. Otherwise the number
- * an earlier run gave, so a code SIX withdraws keeps its decimals, and failing that 2. List Three
- * gives no minor units.
+ * Reads the historic table: the minor units ISO gave withdrawn codes, which List Three doesn't
+ * give. It refuses a table that isn't that shape, or that lists a code twice.
+ */
+export function readHistoric(text: string): Historic {
+  const table = historicSchema.safeParse(json(text));
+  if (!table.success) {
+    throw new Error(
+      `${HISTORIC_FILE} isn't a "codes" array of entries, each with a three-letter "code", whole "minorUnits" and an https "source". Fix it, then run this again.`,
+    );
+  }
+  const codes = table.data.codes.map(({ code }) => code);
+  const twice = codes.filter((code, at) => codes.indexOf(code) !== at);
+  if (twice.length > 0) {
+    throw new Error(
+      `${HISTORIC_FILE} lists ${twice.join(' ')} more than once. Keep one entry each.`,
+    );
+  }
+  return Object.fromEntries(table.data.codes.map(({ code, minorUnits }) => [code, minorUnits]));
+}
+
+/**
+ * Each known code with its minor units: List One's number, when it gives one. Otherwise the
+ * historic table's, since List Three gives none. Otherwise the number an earlier run gave, so a
+ * code SIX withdraws keeps its decimals, and failing that 2.
  */
 function minorUnitsOf(
   known: readonly string[],
   listOne: List<CurrentCode>,
+  historic: Historic,
   previous: Previous,
 ): readonly (readonly [string, number])[] {
   const current = new Map(listOne.codes.map(({ code, minorUnits }) => [code, minorUnits]));
+  const table = new Map(Object.entries(historic));
   const before = new Map(Object.entries(previous.minorUnits));
-  return known.map((code) => [code, current.get(code) ?? before.get(code) ?? DEFAULT_MINOR_UNITS]);
+  return known.map((code) => [
+    code,
+    current.get(code) ?? table.get(code) ?? before.get(code) ?? DEFAULT_MINOR_UNITS,
+  ]);
 }
 
 /**
  * The file for List One and List Three. Its known codes are both lists' codes, and every code
  * `previous` knew, so no code a room may hold stops decoding when SIX withdraws it. It gives each
- * known code its minor units, as `minorUnitsOf` decides.
+ * known code its minor units, as `minorUnitsOf` decides. It refuses a historic table naming a code
+ * it doesn't know, which is likely a typing mistake.
  */
 export function generate(
   listOne: List<CurrentCode>,
   listThree: List<string>,
+  historic: Historic,
   previous: Previous,
 ): Generated {
   const listed = new Set([...listOne.codes.map(({ code }) => code), ...listThree.codes]);
   const kept = previous.known.filter((code) => !listed.has(code));
   const known = [...new Set([...listed, ...kept])].sort();
+  const unknown = Object.keys(historic).filter((code) => !known.includes(code));
+  if (unknown.length > 0) {
+    throw new Error(
+      `${HISTORIC_FILE} gives minor units to ${unknown.join(' ')}, which neither list nor the current file knows. Check the code.`,
+    );
+  }
   const before = new Set(previous.known);
   const offered = listOne.codes
     .filter(({ offered: isOffered }) => isOffered)
     .map(({ code }) => code)
     .sort();
-  const minorUnits = minorUnitsOf(known, listOne, previous);
+  const minorUnits = minorUnitsOf(known, listOne, historic, previous);
   const file = {
     $comment: COMMENT,
     listOnePublished: listOne.published,

@@ -169,12 +169,14 @@ describe('minor units', () => {
   });
 
   it.each([
-    ['DEM', 'a historic code, which List Three gives no minor units'],
-    ['ITL', 'a historic code that Intl gives 0 decimals'],
-    ['XAU', 'gold, which List One gives as N.A.'],
-    ['XXX', '"no currency", which List One gives as N.A.'],
-  ])('gives %s, %s, 2 decimals', (code) => {
-    expect(currencyExponent(currencyCodeSchema.decode(code))).toBe(2);
+    ['DEM', 'a historic code, which List Three gives no minor units', 2],
+    ['ITL', 'a historic code ISO gave 0 decimals', 0],
+    ['BYR', 'a historic code ISO gave 0 decimals', 0],
+    ['MRO', 'a historic code ISO gave 2 decimals, which Intl gives 0', 2],
+    ['XAU', 'gold, which List One gives as N.A.', 2],
+    ['XXX', '"no currency", which List One gives as N.A.', 2],
+  ])('gives %s, %s, %i decimals', (code, _kind, decimals) => {
+    expect(currencyExponent(currencyCodeSchema.decode(code))).toBe(decimals);
   });
 
   it('gives every code that decodes a number of decimals', () => {
@@ -190,7 +192,7 @@ describe('minor units', () => {
     expect(fromMinor(12_345, kwd)).toBe(12.345);
   });
 
-  it('counts forints in fill\u00e9r, so a split of 1000 HUF three ways leaves no forint over', () => {
+  it('converts forints to and from fill\u00e9r, hundredths of a forint', () => {
     const huf = currencyCodeSchema.decode('HUF');
     expect(toMinor(333.33, huf)).toBe(33_333);
     expect(fromMinor(33_334, huf)).toBe(333.34);

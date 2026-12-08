@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +7,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 
 const script = fileURLToPath(new URL('./iso4217.ts', import.meta.url));
 const FILE = 'src/domain/money/iso4217.json';
+const HISTORIC = 'scripts/iso4217/historic-minor-units.json';
 
 /** List One holding `codes`, each with `minorUnits` minor units, two unless it says. */
 function listOne(codes: readonly string[], minorUnits = 2): string {
@@ -23,13 +24,28 @@ function listThree(codes: readonly string[]): string {
   return `<ISO_4217 Pblshd="2026-01-01"><HstrcCcyTbl>${entries.join('')}</HstrcCcyTbl></ISO_4217>`;
 }
 
-/** A throwaway project with src/domain/money/, and the lists, as files. */
-function project(one: string, three: string) {
+/** A historic table giving each of `codes` the minor units beside it. */
+function historic(codes: Readonly<Record<string, number>>): string {
+  const entries = Object.entries(codes).map(([code, minorUnits]) => ({
+    code,
+    minorUnits,
+    source: 'https://example.com/table_a1.xml',
+  }));
+  return JSON.stringify({ $comment: 'Withdrawn codes.', codes: entries });
+}
+
+/**
+ * A throwaway project with src/domain/money/, the lists, as files, and a historic table, empty
+ * unless `withdrawn` says otherwise.
+ */
+function project(one: string, three: string, withdrawn: Readonly<Record<string, number>> = {}) {
   const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-iso4217-'));
   onTestFinished(() => rmSync(cwd, { recursive: true }));
   mkdirSync(join(cwd, 'src/domain/money'), { recursive: true });
+  mkdirSync(join(cwd, 'scripts/iso4217'), { recursive: true });
   writeFileSync(join(cwd, 'one.xml'), one);
   writeFileSync(join(cwd, 'three.xml'), three);
+  writeFileSync(join(cwd, HISTORIC), historic(withdrawn));
   return cwd;
 }
 
@@ -72,6 +88,36 @@ describe('iso4217', () => {
     expect(readFileSync(join(cwd, FILE), 'utf8')).toContain(
       '"minorUnits": {\n    "DEM": 2,\n    "EUR": 0,\n    "JPY": 0\n  }\n}\n',
     );
+  });
+
+  it("gives a withdrawn code the historic table's minor units", () => {
+    const cwd = project(listOne(['EUR']), listThree(['DEM', 'ITL']), { ITL: 0 });
+    expect(run(cwd, ['one.xml', 'three.xml']).status).toBe(0);
+    expect(readFileSync(join(cwd, FILE), 'utf8')).toContain(
+      '"minorUnits": {\n    "DEM": 2,\n    "EUR": 2,\n    "ITL": 0\n  }\n}\n',
+    );
+  });
+
+  it('says which codes the historic table gives other minor units than the file did', () => {
+    const cwd = project(listOne(['EUR']), listThree(['DEM', 'ITL']));
+    run(cwd, ['one.xml', 'three.xml']);
+    writeFileSync(join(cwd, HISTORIC), historic({ ITL: 0 }));
+    expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
+      status: 0,
+      stdout: `Wrote ${FILE}.\nAdded: none.\nKept, though neither list holds them: none.\nMinor units changed: ITL 2 to 0.\n`,
+      stderr: '',
+    });
+  });
+
+  it('refuses to run without the historic table, without writing the file', () => {
+    const cwd = project(listOne(['EUR']), listThree(['DEM']));
+    rmSync(join(cwd, HISTORIC));
+    expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
+      status: 1,
+      stdout: '',
+      stderr: `${HISTORIC} is missing. Run this from the repository root.\n`,
+    });
+    expect(existsSync(join(cwd, FILE))).toBe(false);
   });
 
   it('keeps a code the file knew after SIX drops it from both lists', () => {
