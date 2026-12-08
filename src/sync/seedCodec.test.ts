@@ -38,6 +38,7 @@ const taco = { id: 'item-0', name: 'Taco (1/2)', en: 'Taco', eur: 5 };
 
 const written = {
   title: 'Taverna',
+  total: 5,
   cardTipEur: 0,
   cashTipEur: 0,
   bankUsd: 0,
@@ -57,6 +58,7 @@ const detailed = {
   displayCurrency: 'usd',
   rate: 1.08,
   rateDate: ' 2026-11-30 ',
+  total: 2,
   items: [{ id: '', name: 'Pane', en: 'Bread', eur: 2 }],
 } satisfies WrittenSeed;
 
@@ -157,7 +159,7 @@ describe('room hashes and ingest links', () => {
     const result = parseIngestUrl(`https://example.test/#ingest=${invalidSeed}`);
     expect(result).toEqual({
       error:
-        'Receipt data failed validation: Invalid seed: cardTipEur must be a finite number; cashTipEur must be a finite number; bankUsd must be a finite number; roster must be an array of strings; items must be an array.',
+        'Receipt data failed validation: Invalid seed: total must be a finite number; cardTipEur must be a finite number; cashTipEur must be a finite number; bankUsd must be a finite number; roster must be an array of strings; items must be an array.',
     });
   });
 
@@ -236,7 +238,7 @@ describe('reading a seed', () => {
     [
       'a seed with only a title and items',
       JSON.stringify({ title: 'No roster', items: [] }),
-      'cardTipEur must be a finite number; cashTipEur must be a finite number; bankUsd must be a finite number; roster must be an array of strings',
+      'total must be a finite number; cardTipEur must be a finite number; cashTipEur must be a finite number; bankUsd must be a finite number; roster must be an array of strings',
     ],
     [
       'a seed whose item has no price',
@@ -287,7 +289,15 @@ describe('reading a seed', () => {
 
 describe('receipt currency in seeds', () => {
   it('stores USD for a seed with no currency, and the code of an explicit one', () => {
-    const base = { title: 't', cardTipEur: 0, cashTipEur: 0, bankUsd: 0, roster: [], items: [] };
+    const base = {
+      title: 't',
+      total: 0,
+      cardTipEur: 0,
+      cashTipEur: 0,
+      bankUsd: 0,
+      roster: [],
+      items: [],
+    };
 
     const legacy = new Y.Doc();
     hydrateFromSeed(legacy, decoded(base));
@@ -367,7 +377,7 @@ describe('seed hydration into a room that already has data', () => {
       { id: 'item-1', name: '', en: 'Bread', eur: 2 },
     ];
 
-    hydrateFromSeed(doc, decoded({ ...written, items }));
+    hydrateFromSeed(doc, decoded({ ...written, total: 6, items }));
     expect(new ReceiptStore(doc).getSnapshot().items).toEqual([
       {
         id: 'item-0',
@@ -410,7 +420,7 @@ describe("a new room's document as one update, for an item whose id is a key eve
   it('holds the item under that id', () => {
     const doc = new Y.Doc();
     const update = seedUpdate(
-      decoded({ ...written, items: [{ id: 'constructor', name: '', en: '', eur: 0 }] }),
+      decoded({ ...written, total: 0, items: [{ id: 'constructor', name: '', en: '', eur: 0 }] }),
     );
 
     Y.applyUpdate(doc, update);
@@ -438,6 +448,7 @@ describe("the room's details in seeds", () => {
       phone: '+39 06 1234',
       website: 'daenzoal29.com',
       purchasedAt: '2026-11-24T19:30',
+      total: 2,
       cardTipEur: 0,
       cashTipEur: 0,
       bankUsd: 0,
@@ -503,6 +514,7 @@ describe('seed hydration with forceReset', () => {
         ...written,
         address: '1 Main St',
         roster: ['Sam'],
+        total: 8,
         items: [...written.items, { id: 'item-9', name: 'Flan', en: 'Flan', eur: 3 }],
       }),
     );
@@ -539,7 +551,7 @@ describe('item ids in seeds', () => {
       { id: '', name: 'Bread', en: 'Bread', eur: 2 },
     ];
 
-    hydrateFromSeed(doc, decoded({ ...written, items }));
+    hydrateFromSeed(doc, decoded({ ...written, total: 6, items }));
     expect(new ReceiptStore(doc).getSnapshot().items.map(({ id }) => id)).toEqual([
       'soup',
       'item-1',
@@ -548,7 +560,7 @@ describe('item ids in seeds', () => {
 });
 
 describe('the roster in seeds', () => {
-  const base = { title: 't', cardTipEur: 0, cashTipEur: 0, bankUsd: 0, items: [] };
+  const base = { title: 't', total: 0, cardTipEur: 0, cashTipEur: 0, bankUsd: 0, items: [] };
 
   it('adds nobody for a roster name with no letter or digit', () => {
     const doc = new Y.Doc();

@@ -6,16 +6,23 @@ import { ReceiptStore } from './receiptStore';
 
 // Ids that never start `item-`, the form an empty id is stored as, so every id stays distinct.
 const itemId = fc.oneof(fc.constant(''), fc.stringMatching(/^[a-z0-9]{1,12}$/));
+// Whole units, which every currency counts alike, so a seed's total is its items' sum.
 const item = fc.record({
   id: itemId,
   name: fc.string({ maxLength: 40 }),
   en: fc.string({ maxLength: 40 }),
-  eur: fc.double({ noNaN: true, noDefaultInfinity: true }),
+  eur: fc.integer({ min: -1e9, max: 1e9 }),
 });
+
+/** The total of a receipt holding `items`: their sum. */
+function totalOf(items: readonly { readonly eur: number }[]): number {
+  return items.reduce((sum, { eur }) => sum + eur, 0);
+}
 
 const seed = fc.uniqueArray(item, { selector: (i) => i.id, maxLength: 20 }).map((items) =>
   receiptSeedSchema.parse({
     title: 'Lunch',
+    total: totalOf(items),
     cardTipEur: 0,
     cashTipEur: 0,
     bankUsd: 0,

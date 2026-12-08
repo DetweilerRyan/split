@@ -43,6 +43,17 @@ function commitAmount(text: string, write: (amount: Amount) => void): boolean {
 }
 
 /**
+ * Writes the amount a person typed, through `write`: none for a blank field, the amount for a
+ * number. Returns false, writing nothing, when the text isn't a number.
+ */
+function commitOptionalAmount(text: string, write: (amount: Amount | null) => void): boolean {
+  const typed = amountFromField(text);
+  if (typed.kind === 'invalid') return false;
+  write(typed.kind === 'valid' ? typed.value : null);
+  return true;
+}
+
+/**
  * Writes the rate a person typed, through `write`: no rate for a blank field or 0, the rate for a
  * number above 0. Returns false, writing nothing, when the text isn't a rate.
  */
@@ -87,14 +98,15 @@ type AmountFieldProps = {
   readonly value: number | '';
   /** The amount's currency, whose decimals the field shows at least. */
   readonly currency: CurrencyCode;
-  readonly onChange: (amount: Amount) => void;
+  /** Writes what the person typed, as `commitAmount` or `commitOptionalAmount` does. */
+  readonly onCommit: (text: string) => boolean;
 };
 
 /**
  * A field that edits one of the receipt's amounts, with the text it holds when that didn't decode.
- * Blank writes 0; text that isn't a number writes nothing.
+ * Text that isn't a number writes nothing.
  */
-function AmountField({ label, amount, value, currency, onChange }: AmountFieldProps) {
+function AmountField({ label, amount, value, currency, onCommit }: AmountFieldProps) {
   const inputId = useId();
   const noteId = useId();
   return (
@@ -107,7 +119,7 @@ function AmountField({ label, amount, value, currency, onChange }: AmountFieldPr
         value={value}
         currency={currency}
         aria-describedby={amount.kind === 'invalid' ? noteId : undefined}
-        onCommit={(text) => commitAmount(text, onChange)}
+        onCommit={onCommit}
       />
       <UnreadableAmount amount={amount} id={noteId} />
     </div>
@@ -391,21 +403,28 @@ export function EditReceiptDrawer({
               : ''
           }
           currency={bankChargeCurrency(snapshot)}
-          onChange={(amount) => onMeta('bankUsd', amount)}
+          onCommit={(text) => commitAmount(text, (amount) => onMeta('bankUsd', amount))}
+        />
+        <AmountField
+          label={`Receipt total before tip (${snapshot.currency})`}
+          amount={snapshot.total}
+          value={snapshot.total.kind === 'valid' ? snapshot.total.value : ''}
+          currency={snapshot.currency}
+          onCommit={(text) => commitOptionalAmount(text, (amount) => onMeta('total', amount))}
         />
         <AmountField
           label={`Card tip (${snapshot.currency})`}
           amount={snapshot.cardTipEur}
           value={tipValue(snapshot.cardTipEur)}
           currency={snapshot.currency}
-          onChange={(amount) => onMeta('cardTipEur', amount)}
+          onCommit={(text) => commitAmount(text, (amount) => onMeta('cardTipEur', amount))}
         />
         <AmountField
           label={`Cash tip (${snapshot.currency})`}
           amount={snapshot.cashTipEur}
           value={tipValue(snapshot.cashTipEur)}
           currency={snapshot.currency}
-          onChange={(amount) => onMeta('cashTipEur', amount)}
+          onCommit={(text) => commitAmount(text, (amount) => onMeta('cashTipEur', amount))}
         />
       </div>
       <AddItemForm currency={snapshot.currency} onAddItem={onAddItem} />

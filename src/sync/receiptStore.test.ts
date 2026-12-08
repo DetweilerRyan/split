@@ -20,6 +20,7 @@ function amount(n: number) {
 describe('Yjs synchronization and seed hydration', () => {
   const sampleSeed = receiptSeedSchema.parse({
     title: 'Sample receipt',
+    total: 12,
     cardTipEur: 0,
     cashTipEur: 0,
     bankUsd: 0,
@@ -89,6 +90,7 @@ describe('hydrating a seed through the store', () => {
     const store = new ReceiptStore(new Y.Doc());
     const seed = receiptSeedSchema.parse({
       title: 'Lunch',
+      total: 5,
       cardTipEur: 0,
       cashTipEur: 0,
       bankUsd: 0,
@@ -165,6 +167,17 @@ describe("writing the room's details", () => {
     const doc = new Y.Doc();
     new ReceiptStore(doc).setMeta('cardTipEur', amountSchema.decode('2.5'));
     expect(doc.getMap('meta').get('cardTipEur')).toBe(2.5);
+  });
+
+  it('stores a total of 0 as 0, and no total as empty text, which reads back as none', () => {
+    const doc = new Y.Doc();
+    const store = new ReceiptStore(doc);
+    store.setMeta('total', amount(0));
+    expect(doc.getMap('meta').get('total')).toBe(0);
+    expect(store.getSnapshot().total).toStrictEqual({ kind: 'valid', value: 0 });
+    store.setMeta('total', null);
+    expect(doc.getMap('meta').get('total')).toBe('');
+    expect(store.getSnapshot().total).toStrictEqual({ kind: 'empty' });
   });
 
   it('stores a currency as its code', () => {

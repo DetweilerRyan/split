@@ -71,7 +71,7 @@ describe('SeedModal', () => {
     await userEvent.fill(field, JSON.stringify({ title: 'No roster', items: [] }));
     await userEvent.click(screen.getByRole('button', { name: 'Import seed' }));
     expect(alert).toHaveBeenCalledExactlyOnceWith(
-      'Could not import the seed. Invalid seed: cardTipEur must be a finite number; cashTipEur must be a finite number; bankUsd must be a finite number; roster must be an array of strings.',
+      'Could not import the seed. Invalid seed: total must be a finite number; cardTipEur must be a finite number; cashTipEur must be a finite number; bankUsd must be a finite number; roster must be an array of strings.',
     );
     expect(onImport).not.toHaveBeenCalled();
     alert.mockRestore();

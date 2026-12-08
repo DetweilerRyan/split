@@ -23,6 +23,7 @@ Read the receipt and produce a seed object with this shape:
   "displayCurrency": "USD",
   "rate": 1.085,
   "rateDate": "2026-01-02",
+  "total": 6.0,
   "cardTipEur": 0,
   "cashTipEur": 0,
   "bankUsd": 0,
@@ -52,9 +53,13 @@ The example's `address`, `phone`, `website`, `purchasedAt` and `mealType` are op
 - **Bilingual text:** Preserve the printed item name in `name`. Put an English translation or concise explanation in `en`; for an English receipt, repeat the item name.
 - **Currency:** Set `currency` to the ISO 4217 code printed on the receipt (`EUR`, `JPY`, `KWD`, ...). Omitting it means `USD`, which keeps old links working. The `eur` and `*TipEur` field names are historical: they hold amounts in the receipt `currency`. Use the currency's own precision (`JPY` 0 decimals, `USD`/`EUR` 2, `KWD` 3).
 - **Optional conversion:** `displayCurrency` (ISO 4217), `rate` (1 receipt-currency unit in display currency) and `rateDate` (`YYYY-MM-DD`) make every participant see the same converted shares. `bankUsd` is the bank/card charge in the display currency (USD when `displayCurrency` is omitted or equals `currency`); when set it overrides `rate`. A `displayCurrency` equal to `currency` is read as omitted. Do not invent a rate: leave these out unless the user supplies one.
-- **Numeric amounts and VAT:** Use numeric amounts, not formatted strings. Record item prices and both tip amounts in the receipt currency. European receipts include VAT and consumption taxes (PDV, IVA, TVA, MwSt) in the item prices; never add VAT, tax breakdown, or subtotal lines as items. Verify that the sum of `items[].eur` equals the printed receipt total (`UKUPNO` / `TOTAL`).
+- **Numeric amounts:** Use numeric amounts, not formatted strings. Record item prices, `total` and both tip amounts in the receipt currency.
+- **Total:** Set `total` to the grand total printed on the receipt (`UKUPNO` / `TOTAL`), before any tip.
+- **Tax, service charges and discounts:** Enter each one the receipt adds to or takes off the items as an item, so the items add up to `total`. Give a discount a negative `eur`.
+- **VAT and subtotals:** European receipts include VAT and consumption taxes (PDV, IVA, TVA, MwSt) in the item prices. Never add VAT already in the prices, a tax breakdown or a subtotal as an item.
+- **Items that don't add up:** The app refuses a receipt whose items differ from `total` by more than one minor unit, such as 0.01 EUR or 1 JPY. Its error gives the items' sum, the total and the difference: find the missed line and call again.
 - **Missing metadata vs. uncertain receipt text:**
-  - Pause and ask if item text, quantities, or prices are illegible, if the sum of `items[].eur` does not match the printed total, or if the currency cannot be determined (ask which currency it is; never silently assume one or invent a conversion).
+  - Pause and ask if item text, quantities, prices or the total are illegible, if the sum of `items[].eur` still doesn't match the printed total after you've entered every tax, service charge and discount, or if the currency cannot be determined (ask which currency it is; never silently assume one or invent a conversion).
   - Do not pause for missing optional metadata (`cardTipEur`, `cashTipEur`, `bankUsd`, `displayCurrency`, `roster`, `title`). Immediately apply defaults (`0` for tips and `bankUsd`, `[]` for `roster`, the merchant name or `"Receipt"` for `title`), generate the link on the first turn, and list the applied defaults in the response.
 
 ## 2. Create the room

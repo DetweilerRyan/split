@@ -10,6 +10,7 @@ import { ServerNotSetUpError, type RoomProvisioner } from '../../_liveblocks/liv
 const origin = 'https://split.example';
 const seed: ReceiptSeed = receiptSeedSchema.parse({
   title: 'Taverna',
+  total: 2,
   cardTipEur: 0,
   cashTipEur: 0,
   bankUsd: 0,
@@ -93,6 +94,7 @@ describe('creating a receipt room', () => {
     expect(result.isError).toBeUndefined();
     expect(doc.getMap('meta').toJSON()).toStrictEqual({
       title: 'Taverna',
+      total: 2,
       cardTipEur: 0,
       cashTipEur: 0,
       bankUsd: 0,

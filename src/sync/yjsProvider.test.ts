@@ -120,6 +120,7 @@ describe('room sync provider selection', () => {
     const { getRoomProvider } = await import('./yjsProvider');
     const seed = receiptSeedSchema.parse({
       title: 'Link title',
+      total: 1,
       cardTipEur: 0,
       cashTipEur: 0,
       bankUsd: 0,
@@ -222,6 +223,7 @@ describe('room sync provider selection', () => {
       roomIdSchema.parse('split-data'),
       receiptSeedSchema.parse({
         title: 'Link title',
+        total: 1,
         cardTipEur: 0,
         cashTipEur: 0,
         bankUsd: 0,

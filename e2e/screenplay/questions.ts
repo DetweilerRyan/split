@@ -56,6 +56,11 @@ export function TotalsFor(person: string): Question<Locator> {
       .filter({ has: page.getByRole('heading', { name: person, exact: true }) });
 }
 
+/** The summary's notice that the receipt's items no longer add up to its printed total. */
+export function TotalMismatchNotice({ page }: Actor): Locator {
+  return page.getByText(/^Items add up to /);
+}
+
 /** The receipt's title, as the room shows it. */
 export function ReceiptTitle(title: string): Question<Locator> {
   return ({ page }) => page.getByRole('heading', { name: title, exact: true });

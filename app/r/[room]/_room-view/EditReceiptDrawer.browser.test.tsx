@@ -236,6 +236,58 @@ describe('EditReceiptDrawer: the receipt', () => {
   });
 });
 
+describe('EditReceiptDrawer: the receipt total', () => {
+  const TOTAL = 'Receipt total before tip (EUR)';
+
+  it("shows the total with the receipt currency's decimals, on the decimal keyboard", async () => {
+    const { screen } = await renderDrawer({ total: 42.5 });
+    const total = screen.getByRole('textbox', { name: TOTAL });
+    await expect.element(total).toHaveValue('42.50');
+    await expect.element(total).toHaveAttribute('inputmode', 'decimal');
+  });
+
+  it('leaves the total empty for a room that has none, and sets it to the amount you type', async () => {
+    const { screen, onMeta } = await renderDrawer();
+    const total = screen.getByRole('textbox', { name: TOTAL });
+    await expect.element(total).toHaveValue('');
+    await userEvent.fill(total, '38,40');
+    await userEvent.tab();
+    expect(onMeta).toHaveBeenCalledExactlyOnceWith('total', 38.4);
+  });
+
+  it('shows a total of 0, and sets it to 0 when you type 0', async () => {
+    const { screen, onMeta } = await renderDrawer({ total: 12 });
+    const total = screen.getByRole('textbox', { name: TOTAL });
+    await userEvent.fill(total, '0');
+    await userEvent.tab();
+    expect(onMeta).toHaveBeenCalledExactlyOnceWith('total', 0);
+  });
+
+  it('sets no total when you clear its field', async () => {
+    const { screen, onMeta } = await renderDrawer({ total: 12 });
+    await userEvent.clear(screen.getByRole('textbox', { name: TOTAL }));
+    await userEvent.tab();
+    expect(onMeta).toHaveBeenCalledExactlyOnceWith('total', null);
+  });
+
+  it("keeps a total that isn't a number in its field, says so, and sets nothing", async () => {
+    const { screen, onMeta } = await renderDrawer();
+    const total = screen.getByRole('textbox', { name: TOTAL });
+    await userEvent.fill(total, 'forty');
+    await userEvent.tab();
+    await expect.element(total).toHaveValue('forty');
+    await expect.element(total).toHaveAccessibleDescription('Type a number, such as 12.50.');
+    expect(onMeta).not.toHaveBeenCalled();
+  });
+
+  it("leaves a total that isn't an amount out of its field, and shows it below, marked", async () => {
+    const { screen } = await renderDrawer({ total: 'forty' });
+    const total = screen.getByRole('textbox', { name: TOTAL, exact: true });
+    await expect.element(total).toHaveValue('');
+    await expect.element(total).toHaveAccessibleDescription("forty Can't read this amount");
+  });
+});
+
 describe('EditReceiptDrawer: converting shares', () => {
   it('converts to nothing at first, and asks for no rate', async () => {
     const { screen } = await renderDrawer();
