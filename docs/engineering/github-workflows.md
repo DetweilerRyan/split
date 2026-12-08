@@ -48,7 +48,7 @@ Keep the YAML to orchestration, and put logic in scripts.
 
 - **Run `npm run lint:workflows` before pushing.** It's in the [definition of done](../../AGENTS.md#definition-of-done), and the `Workflow security` check runs it in CI.
 - **Suppress a shellcheck finding in a `run:` script only on a simple command.** Put `# shellcheck disable=SC<code>` on the line before it, with the reason after it.
-  - A directive before `if`, `while`, `case` or a function covers the whole block. Move the command out of the block, or fix the finding.
+  - A directive before a compound command, such as `if`, `for`, `while`, `case`, `{ … }` or a function, covers the whole block. Move the command out of the block, or fix the finding.
 - **Fix SC2086 on a list of words with an array,** not a suppression. Read the whole value, since `read` without `-d ''` stops at the first line:
 
   ```yaml
