@@ -9,24 +9,24 @@ import type { ReceiptStore } from '@/sync/receiptStore';
 import type { RoomProvider } from '@/sync/yjsProvider';
 import { useActiveIdentity } from './useActiveIdentity';
 
-/** What `useIdentity` needs of the room's provider. */
-export type IdentityProvider = {
+/** What `useIdentity` needs of the room: it adds and removes participants, and sets who you are. */
+export type ParticipantRegistrar = {
   readonly store: Pick<ReceiptStore, 'addParticipant' | 'removeParticipant'>;
   readonly setIdentity: RoomProvider['setIdentity'];
 };
 
 /**
  * Who you are in the room, and the identity picker: whether it's open, and choosing, adding and
- * removing a participant. Pass the same `provider` on every render, since `useActiveIdentity`
+ * removing a participant. Pass the same `registrar` on every render, since `useActiveIdentity`
  * tells it the identity again whenever it changes.
  */
 export function useIdentity(
-  provider: IdentityProvider,
+  registrar: ParticipantRegistrar,
   roomId: RoomId,
   participants: readonly Participant[],
   showToast: (message: string) => void,
 ) {
-  const [activeId, setActiveId] = useActiveIdentity(provider, roomId, participants);
+  const [activeId, setActiveId] = useActiveIdentity(registrar, roomId, participants);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   function openPicker() {
@@ -44,14 +44,14 @@ export function useIdentity(
 
   // Adding a name already on the bill chooses that participant instead.
   function add(name: string) {
-    const participant = provider.store.addParticipant(name) ?? findParticipant(participants, name);
+    const participant = registrar.store.addParticipant(name) ?? findParticipant(participants, name);
     if (participant !== undefined) choose(participant.id);
     else if (name.trim() !== '') showToast('Enter a name with at least one letter or number.');
     else showToast('Enter a participant name.');
   }
 
   function remove(id: ParticipantId) {
-    provider.store.removeParticipant(id);
+    registrar.store.removeParticipant(id);
     if (id === activeId) setActiveId(null);
   }
 

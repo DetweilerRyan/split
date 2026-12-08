@@ -12,11 +12,11 @@ const roomId = roomIdSchema.parse('split-r1');
 async function setup(names: readonly string[], doc = new Y.Doc()) {
   const store = new ReceiptStore(doc);
   names.forEach((name) => store.addParticipant(name));
-  const provider = { store, setIdentity: vi.fn() };
+  const registrar = { store, setIdentity: vi.fn() };
   const showToast = vi.fn();
   const hook = await renderHook(() => {
     const snapshot = useReceiptStore(store);
-    return useIdentity(provider, roomId, snapshot.participants, showToast);
+    return useIdentity(registrar, roomId, snapshot.participants, showToast);
   });
   function current() {
     return hook.result.current;
