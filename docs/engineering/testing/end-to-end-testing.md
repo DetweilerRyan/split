@@ -34,7 +34,7 @@ An end-to-end test checks a journey that a person or an assistant takes through 
   - refuses every HTTP request and WebSocket, a worker's included;
   - registers no service worker;
   - fails to resolve its name or address, so WebTransport and other connections fail too;
-  - sends WebRTC no UDP, so it reaches no STUN server.
+  - sends WebRTC no UDP, so it reaches no STUN server, and no TCP to a TURN server or peer.
 - **These blocks cover actors' browsers only.** Nothing stops the app's server, the MCP client, Docker or the build reaching another host. Point each at this machine's servers through its settings, such as the dev server's URL.
 - **Use receipts in USD,** so nothing fetches an exchange rate. A scenario that needs another outside service waits until a test can replace that service at its edge.
 - **Find elements as [testing conventions](testing-conventions.md#what-a-test-checks) says,** by role and accessible name first, and assert the text a user reads.
