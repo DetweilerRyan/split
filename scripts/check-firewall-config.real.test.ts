@@ -78,7 +78,8 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
   });
 
   describe('on a rule matching a list of paths', () => {
-    const paths = ['/api/one', '/api/two'];
+    // Unsorted, as the real file's list is, so a check that sorts only one side fails.
+    const paths = ['/api/two', '/api/one'];
     const method = { type: 'method', op: 'eq', value: 'POST' };
 
     /** The rule with one condition group: a path that is any of these, and a POST. */
