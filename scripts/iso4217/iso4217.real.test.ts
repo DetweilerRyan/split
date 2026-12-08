@@ -1,0 +1,82 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, onTestFinished } from 'vitest';
+
+const script = fileURLToPath(new URL('./iso4217.ts', import.meta.url));
+const MODULE = 'src/domain/money/iso4217.ts';
+
+/** List One holding `codes`, each with two minor units. */
+function listOne(codes: readonly string[]): string {
+  const entries = codes.map(
+    (code) =>
+      `<CcyNtry><CtryNm>X</CtryNm><CcyNm>Name</CcyNm><Ccy>${code}</Ccy><CcyNbr>001</CcyNbr><CcyMnrUnts>2</CcyMnrUnts></CcyNtry>`,
+  );
+  return `<ISO_4217 Pblshd="2026-09-17"><CcyTbl>${entries.join('')}</CcyTbl></ISO_4217>`;
+}
+
+/** List Three holding `codes`. */
+function listThree(codes: readonly string[]): string {
+  const entries = codes.map((code) => `<HstrcCcyNtry><Ccy>${code}</Ccy></HstrcCcyNtry>`);
+  return `<ISO_4217 Pblshd="2026-01-01"><HstrcCcyTbl>${entries.join('')}</HstrcCcyTbl></ISO_4217>`;
+}
+
+/** A throwaway project with src/domain/money/, and the lists, as files. */
+function project(one: string, three: string) {
+  const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-iso4217-'));
+  onTestFinished(() => rmSync(cwd, { recursive: true }));
+  mkdirSync(join(cwd, 'src/domain/money'), { recursive: true });
+  writeFileSync(join(cwd, 'one.xml'), one);
+  writeFileSync(join(cwd, 'three.xml'), three);
+  return cwd;
+}
+
+function run(cwd: string, args: readonly string[]) {
+  const result = spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8' });
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+describe('iso4217', () => {
+  it('writes the module from the two lists, and says which codes it added', () => {
+    const cwd = project(listOne(['EUR', 'JPY']), listThree(['DEM']));
+    expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
+      status: 0,
+      stdout: `Wrote ${MODULE}.\nAdded: DEM EUR JPY.\nKept, though neither list holds them: none.\n`,
+      stderr: '',
+    });
+    expect(readFileSync(join(cwd, MODULE), 'utf8')).toContain(
+      "export const KNOWN_CURRENCIES: readonly string[] = [\n  'DEM',\n  'EUR',\n  'JPY',\n];\n",
+    );
+  });
+
+  it('keeps a code the module knew after SIX drops it from both lists', () => {
+    const cwd = project(listOne(['EUR', 'JPY']), listThree(['DEM']));
+    run(cwd, ['one.xml', 'three.xml']);
+    writeFileSync(join(cwd, 'three.xml'), listThree(['FRF']));
+    expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
+      status: 0,
+      stdout: `Wrote ${MODULE}.\nAdded: FRF.\nKept, though neither list holds them: DEM.\n`,
+      stderr: '',
+    });
+  });
+
+  it('refuses one path, without writing the module', () => {
+    const cwd = project(listOne(['EUR']), listThree(['DEM']));
+    expect(run(cwd, ['one.xml'])).toStrictEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'Pass no arguments, or the paths of List One and List Three, in that order.\n',
+    });
+  });
+
+  it('refuses a file that is no list, without writing the module', () => {
+    const cwd = project('<html>Not found</html>', listThree(['DEM']));
+    expect(run(cwd, ['one.xml', 'three.xml'])).toStrictEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'List One has no <CcyNtry> entries.\n',
+    });
+  });
+});

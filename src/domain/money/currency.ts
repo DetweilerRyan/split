@@ -1,44 +1,7 @@
 import { z } from 'zod';
+import { KNOWN_CURRENCIES, OFFERED_CURRENCIES } from './iso4217';
 
 export const DEFAULT_CURRENCY = 'USD';
-
-const COMMON_CURRENCIES = [
-  'USD',
-  'EUR',
-  'GBP',
-  'JPY',
-  'CHF',
-  'CAD',
-  'AUD',
-  'NZD',
-  'CNY',
-  'HKD',
-  'SGD',
-  'KRW',
-  'INR',
-  'MXN',
-  'BRL',
-  'SEK',
-  'NOK',
-  'DKK',
-  'PLN',
-  'CZK',
-  'HUF',
-  'RON',
-  'TRY',
-  'ZAR',
-  'AED',
-  'ILS',
-  'THB',
-  'IDR',
-  'MYR',
-  'PHP',
-  'KWD',
-  'BHD',
-  'JOD',
-  'OMR',
-  'TND',
-] as const;
 
 const REGION_CURRENCIES: Readonly<Record<string, string>> = {
   US: 'USD',
@@ -97,41 +60,30 @@ const REGION_CURRENCIES: Readonly<Record<string, string>> = {
   SK: 'EUR',
 };
 
+/* @crap-allow CRAP 309, complexity 309. A membership test in ISO 4217's 307 codes, which oxCrap
+   counts as a branch per code. The codes are SIX's data, generated into iso4217.ts, not rules to
+   split; the property tests cover them. Its numbers change when the list does. */
 /**
- * The currencies this runtime's `Intl` lists, read once, or the common ones where it lists none.
- * The list is the runtime's own, so a code one browser lists may be missing from another's.
- */
-const LISTED_CURRENCIES = readListedCurrencies();
-
-function readListedCurrencies(): readonly string[] {
-  try {
-    // TypeScript's lib declares Intl.supportedValuesOf, but older browsers don't have it.
-    const supported =
-      typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('currency') : [];
-    if (supported.length > 0) return supported;
-  } catch {}
-  return COMMON_CURRENCIES;
-}
-
-/**
- * Whether `code` is three ASCII letters, in any case, naming a currency `listCurrencies` lists.
- * `Intl.NumberFormat` alone isn't enough: it accepts any three letters, such as `XYZ`.
+ * Whether `code` is ASCII letters, in any case, naming a current or historic ISO 4217 code.
+ * `Intl.NumberFormat` alone isn't enough: it accepts any three letters, such as `XYZ`. The list is
+ * the app's own, not the runtime's, so every peer decodes the same codes.
  */
 export function isValidCurrency(code: unknown): code is string {
   return (
     typeof code === 'string' &&
-    /^[A-Za-z]{3}$/.test(code) &&
-    LISTED_CURRENCIES.includes(code.toUpperCase())
+    // Only ASCII letters, before upper-casing: `ı`, `ß` and `ﬆ` upper-case to ASCII letters.
+    !/[^A-Za-z]/.test(code) &&
+    KNOWN_CURRENCIES.includes(code.toUpperCase())
   );
 }
 
 const ISO_4217 = 'must be an ISO 4217 currency code';
 
 /**
- * An ISO 4217 currency code the app lists, as `isValidCurrency` decides, decoded from text in any
- * case to upper case, and encoded as that upper-case text. A currency is chosen from a list, so a
- * field that holds one falls back to a default when it doesn't decode, rather than keeping what was
- * stored.
+ * An ISO 4217 currency code, current or historic, as `isValidCurrency` decides, decoded from text
+ * in any case to upper case, and encoded as that upper-case text. A currency is chosen from a list,
+ * so a field that holds one falls back to a default when it doesn't decode, rather than keeping
+ * what was stored.
  */
 export const currencyCodeSchema = z.codec(
   z.string().refine(isValidCurrency, { error: ISO_4217 }),
@@ -188,9 +140,12 @@ export function localeCurrency(language: string): string {
   }
 }
 
-/** The currencies a receipt can be in: those `Intl` lists, so the app can format each one. */
+/**
+ * The current currencies a person can choose for a receipt. A room may hold another code that
+ * decodes, such as a historic one a seed named, so a picker shows that too.
+ */
 export function listCurrencies(): readonly string[] {
-  return LISTED_CURRENCIES;
+  return OFFERED_CURRENCIES;
 }
 
 export function currencyLabel(code: string): string {

@@ -259,6 +259,8 @@ describe('roomMetaSchema', () => {
       ['nope', 'USD'],
       ['XYZ', 'USD'],
       ['xyz', 'USD'],
+      ['CNH', 'USD'],
+      ['dem', 'DEM'],
       ['', 'USD'],
       [978, 'USD'],
     ])("reads the receipt's currency stored as %j as %j", (stored, currency) => {
@@ -270,6 +272,7 @@ describe('roomMetaSchema', () => {
       ['eur', 'EUR'],
       ['dollars', null],
       ['XYZ', null],
+      ['DEM', 'DEM'],
       ['', null],
       [null, null],
       [1, null],

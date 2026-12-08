@@ -6,7 +6,9 @@ import {
   localeCurrency,
   toMinor,
   fromMinor,
+  formatMoney,
 } from './currency';
+import { KNOWN_CURRENCIES } from './iso4217';
 
 /** A string written in any mix of cases. */
 function anyCase(text: string) {
@@ -18,7 +20,7 @@ function anyCase(text: string) {
 }
 
 /** Currencies with 0, 2 and 3 decimals, and the decimals each has. */
-const knownCurrency = fc.constantFrom(
+const currencyWithExponent = fc.constantFrom(
   { code: 'JPY', exponent: 0 },
   { code: 'KRW', exponent: 0 },
   { code: 'USD', exponent: 2 },
@@ -29,46 +31,44 @@ const knownCurrency = fc.constantFrom(
   { code: 'TND', exponent: 3 },
 );
 
-/** The codes this runtime lists, read from `Intl` itself rather than through the module. */
-const LISTED = new Set(Intl.supportedValuesOf('currency'));
-
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 
-/** Every three upper-case ASCII letters this runtime doesn't list, such as `XYZ`. */
-const UNLISTED = LETTERS.flatMap((a) =>
+/** Every three upper-case ASCII letters that are no ISO 4217 code, current or historic, such as `XYZ`. */
+const UNKNOWN = LETTERS.flatMap((a) =>
   LETTERS.flatMap((b) => LETTERS.map((c) => a + b + c)),
-).filter((code) => !LISTED.has(code));
+).filter((code) => !KNOWN_CURRENCIES.includes(code));
 
-/** A code this runtime lists, in any case, such as `eUr`. */
-const listedCode = fc.constantFrom(...LISTED).chain(anyCase);
+/** A current or historic ISO 4217 code, such as `EUR` or `DEM`, in any case, such as `eUr`. */
+const knownCode = fc.constantFrom(...KNOWN_CURRENCIES).chain(anyCase);
 
-/** Three ASCII letters this runtime doesn't list, in any case: well formed, but unknown. */
-const unlistedCode = fc.constantFrom(...UNLISTED).chain(anyCase);
-
-/** Characters outside ASCII that upper-case to ASCII letters: dotless i, long s and ligatures. */
-const UPPER_TO_ASCII = [
-  ['I', 'ı'],
-  ['S', 'ſ'],
-  ['FF', 'ﬀ'],
-  ['FI', 'ﬁ'],
-  ['FL', 'ﬂ'],
-  ['ST', 'ﬆ'],
-] as const;
+/** Three ASCII letters that are no ISO 4217 code, in any case: well formed, but unknown. */
+const unknownCode = fc.constantFrom(...UNKNOWN).chain(anyCase);
 
 /**
- * A listed code with letters written as a character that upper-cases to them, such as `ıLS` for
- * ILS or `ﬆN` for STN: text a check made after upper-casing alone would take for the code.
+ * Every character outside ASCII whose upper case is ASCII letters, such as `ß` (`SS`), `ı` (`I`)
+ * and `ﬃ` (`FFI`), found by scanning all of Unicode, with the letters each upper-cases to.
+ */
+const UPPER_TO_ASCII = Array.from({ length: 0x110000 - 0x80 }, (_, i) => i + 0x80)
+  .filter((point) => point < 0xd800 || point > 0xdfff)
+  .map((point) => String.fromCodePoint(point))
+  .map((char) => ({ char, upper: char.toUpperCase() }))
+  .filter(({ upper }) => /^[A-Z]+$/.test(upper));
+
+/**
+ * A known code with some of its letters written as a character that upper-cases to them, such as
+ * `ıLS` for ILS, `ßP` for SSP or `ﬆN` for STN: text a check made after upper-casing alone would
+ * take for the code.
  */
 const lookAlike = fc.constantFrom(
-  ...[...LISTED].flatMap((code) =>
-    UPPER_TO_ASCII.filter(([ascii]) => code.includes(ascii)).map(([ascii, other]) =>
-      code.replace(ascii, other),
+  ...KNOWN_CURRENCIES.flatMap((code) =>
+    UPPER_TO_ASCII.filter(({ upper }) => code.includes(upper)).map(({ char, upper }) =>
+      code.replace(upper, char),
     ),
   ),
 );
 
-/** Any three ASCII letters, in any case: the shape of an ISO 4217 code, listed or not. */
-const threeLetters = fc.oneof(listedCode, unlistedCode);
+/** Any three ASCII letters, in any case: the shape of an ISO 4217 code, known or not. */
+const threeLetters = fc.oneof(knownCode, unknownCode);
 
 /** Values that only look like a code, or aren't one at all. */
 const notACode = fc.oneof(
@@ -84,23 +84,23 @@ const notACode = fc.oneof(
 const minorAmount = fc.integer({ min: -1_000_000_000_000, max: 1_000_000_000_000 });
 
 describe('isValidCurrency', () => {
-  it('accepts a code the runtime lists, in any case', () => {
+  it('accepts a current or historic ISO 4217 code, in any case', () => {
     fc.assert(
-      fc.property(listedCode, (code) => {
+      fc.property(knownCode, (code) => {
         expect(isValidCurrency(code)).toBe(true);
       }),
     );
   });
 
-  it('refuses three letters the runtime does not list, in any case', () => {
+  it('refuses three letters that are no ISO 4217 code, in any case', () => {
     fc.assert(
-      fc.property(unlistedCode, (code) => {
+      fc.property(unknownCode, (code) => {
         expect(isValidCurrency(code)).toBe(false);
       }),
     );
   });
 
-  it('refuses a listed code written with a character that only upper-cases to its letters', () => {
+  it('refuses a known code written with a character that only upper-cases to its letters', () => {
     fc.assert(
       fc.property(lookAlike, (code) => {
         expect(isValidCurrency(code)).toBe(false);
@@ -120,7 +120,7 @@ describe('isValidCurrency', () => {
 describe('minor units', () => {
   it("counts an amount in the currency's own minor units", () => {
     fc.assert(
-      fc.property(knownCurrency, minorAmount, ({ code, exponent }, minor) => {
+      fc.property(currencyWithExponent, minorAmount, ({ code, exponent }, minor) => {
         expect(toMinor(minor / 10 ** exponent, currencyCodeSchema.decode(code))).toBe(minor);
       }),
     );
@@ -130,8 +130,8 @@ describe('minor units', () => {
     fc.assert(
       fc.property(
         fc.oneof(
-          listedCode,
-          knownCurrency.chain(({ code }) => anyCase(code)),
+          knownCode,
+          currencyWithExponent.chain(({ code }) => anyCase(code)),
         ),
         minorAmount,
         (written, minor) => {
@@ -139,6 +139,17 @@ describe('minor units', () => {
           expect(toMinor(fromMinor(minor, code), code)).toBe(minor);
         },
       ),
+    );
+  });
+});
+
+describe('formatMoney', () => {
+  it("formats an amount in any known currency, the runtime's or not, with its digits", () => {
+    fc.assert(
+      fc.property(knownCode, fc.integer({ min: 0, max: 999_999 }), (written, whole) => {
+        const formatted = formatMoney(whole, currencyCodeSchema.decode(written), 'en');
+        expect(formatted.replaceAll(/\D/g, '').startsWith(String(whole))).toBe(true);
+      }),
     );
   });
 });
@@ -178,9 +189,9 @@ describe('localeCurrency', () => {
 });
 
 describe('currencyCodeSchema', () => {
-  it('decodes a listed code in any case as its upper case, and encodes that back', () => {
+  it('decodes a known code in any case as its upper case, and encodes that back', () => {
     fc.assert(
-      fc.property(listedCode, (written) => {
+      fc.property(knownCode, (written) => {
         const code = currencyCodeSchema.decode(written);
         expect(code).toBe(written.toUpperCase());
         expect(currencyCodeSchema.encode(code)).toBe(written.toUpperCase());
@@ -192,8 +203,8 @@ describe('currencyCodeSchema', () => {
     fc.assert(
       fc.property(
         fc.oneof(
-          listedCode,
-          knownCurrency.chain(({ code }) => anyCase(code)),
+          knownCode,
+          currencyWithExponent.chain(({ code }) => anyCase(code)),
         ),
         (written) => {
           const code = currencyCodeSchema.decode(written);
@@ -203,9 +214,9 @@ describe('currencyCodeSchema', () => {
     );
   });
 
-  it('refuses a well-formed code the runtime does not list, or a look-alike of one it does', () => {
+  it('refuses a well-formed code that is no ISO 4217 code, or a look-alike of one', () => {
     fc.assert(
-      fc.property(fc.oneof(unlistedCode, lookAlike), (written) => {
+      fc.property(fc.oneof(unknownCode, lookAlike), (written) => {
         expect(currencyCodeSchema.safeDecode(written).error?.issues[0]?.message).toBe(
           'must be an ISO 4217 currency code',
         );

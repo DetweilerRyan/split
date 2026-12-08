@@ -9,6 +9,7 @@ import {
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from './roomSnapshot';
+import { KNOWN_CURRENCIES } from '../money/iso4217';
 
 /**
  * How one character of a word is written: as it is, upper-cased, with its accent as a separate
@@ -301,16 +302,16 @@ describe("a participant's colour", () => {
   });
 });
 
-/** The currency codes this runtime lists, read from `Intl` itself. */
-const LISTED_CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
+/** Every current and historic ISO 4217 code, which the room reads, in every runtime. */
+const KNOWN = new Set(KNOWN_CURRENCIES);
 
 /**
- * Three ASCII letters as a peer might store them for a currency: a listed code in upper or lower
- * case, or any three letters, which are mostly well formed but unlisted, such as `XYZ`.
+ * Three ASCII letters as a peer might store them for a currency: a known code in upper or lower
+ * case, such as `EUR` or `dem`, or any three letters, mostly no ISO 4217 code, such as `XYZ`.
  */
 const storedCode = fc.oneof(
   fc
-    .tuple(fc.constantFrom(...LISTED_CURRENCIES), fc.boolean())
+    .tuple(fc.constantFrom(...KNOWN_CURRENCIES), fc.boolean())
     .map(([code, lower]) => (lower ? code.toLowerCase() : code)),
   fc.string({
     unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'),
@@ -320,22 +321,22 @@ const storedCode = fc.oneof(
 );
 
 describe("a room's currencies", () => {
-  it('reads a listed code as itself, and any other as USD and as no display currency', () => {
+  it('reads a known code as itself, and any other as USD and as no display currency', () => {
     fc.assert(
       fc.property(storedCode, (written) => {
         const code = written.toUpperCase();
-        const listed = LISTED_CURRENCIES.has(code);
+        const known = KNOWN.has(code);
         expect(roomMetaSchema.parse({ currency: written, displayCurrency: written })).toMatchObject(
-          { currency: listed ? code : 'USD', displayCurrency: listed ? code : null },
+          { currency: known ? code : 'USD', displayCurrency: known ? code : null },
         );
       }),
     );
   });
 
-  it('reads anything a peer stores as a currency the runtime lists', () => {
+  it('reads anything a peer stores as a known currency', () => {
     fc.assert(
       fc.property(fc.oneof(storedCode, fc.jsonValue()), (currency) => {
-        expect(LISTED_CURRENCIES.has(roomMetaSchema.parse({ currency }).currency)).toBe(true);
+        expect(KNOWN.has(roomMetaSchema.parse({ currency }).currency)).toBe(true);
       }),
     );
   });
