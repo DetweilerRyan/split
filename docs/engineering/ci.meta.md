@@ -113,6 +113,7 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
 - **Findings go to the job log.** Not taken: actionlint's [problem matcher](https://github.com/rhysd/actionlint/blob/main/docs/usage.md#problem-matchers), which #241 called optional. It would annotate the pull request's lines, for a matcher file and a step to load it.
 - **Its first run found one finding,** as #241's trial on 2026-12-03 did: shellcheck's SC2086 on `git diff --quiet HEAD^1 HEAD -- $PATHS` in the `Tooling tests` job. `$PATHS` is a space-separated list, left unquoted so it splits into one path per argument, so the finding is suppressed on that command.
 - **It fails a broken workflow.** On 2026-12-08, a scratch copy of `ci.yml` with a misspelt `timeout-minutes` and a wrong step ID in `if:` failed with both reported. So did `firewall.yml` with a misspelt `runs-on`, run through `npm run lint:workflows:actionlint`.
+- **It costs about a second in CI.** The `Workflow security` job took 9 s before ([run 48084819776](https://github.com/DetweilerRyan/split/actions/runs/48084819776), `main`) and 9 s after ([run 48089272715](https://github.com/DetweilerRyan/split/actions/runs/48089272715), #255). Pulling and running actionlint took 1.3 s of the step's 4 s.
 
 ## The Firewall workflow
 
