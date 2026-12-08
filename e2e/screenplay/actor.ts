@@ -99,12 +99,18 @@ export function createActor(
 
   async function browseTheWeb(): Promise<Page> {
     if (page === undefined) {
-      const context = await browser.newContext({ ...phone, baseURL });
-      // Tests stay offline: anything not served by this machine or the Liveblocks dev server, such
-      // as web fonts, is refused.
+      // Tests stay offline: the browser registers no service worker, and refuses any request or
+      // WebSocket not served by this machine or the Liveblocks dev server, such as web fonts.
+      // playwright.config.ts stops WebRTC's traffic, which no route sees. e2e/offline.spec.ts
+      // checks that none of these reaches another host.
+      const context = await browser.newContext({ ...phone, baseURL, serviceWorkers: 'block' });
       await context.route(
         (url) => !isLocal(url),
         (route) => route.abort('blockedbyclient'),
+      );
+      await context.routeWebSocket(
+        (url) => !isLocal(url),
+        (socket) => socket.close({ code: 1008, reason: 'Tests stay offline.' }),
       );
       if (traits.lacksTemporal) {
         await context.addInitScript(() => Reflect.deleteProperty(globalThis, 'Temporal'));

@@ -35,9 +35,11 @@ const app = {
   // already listening could be an older build pointing at Liveblocks itself.
   command: `npm run build && npm run start -- --port ${appPort}`,
   // A production build doesn't read .env.development, so the dev server and its key are set here.
+  // The build would otherwise send Next.js's telemetry, which CI's job turns off for every step.
   env: {
     NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksDevServerUrl,
     LIVEBLOCKS_SECRET_KEY: LIVEBLOCKS_DEV_SECRET_KEY,
+    NEXT_TELEMETRY_DISABLED: '1',
   },
   url: `http://localhost:${appPort}`,
   timeout: 240_000,
@@ -57,6 +59,9 @@ export default defineConfig<object, CastOptions>({
   use: {
     baseURL: `http://localhost:${appPort}`,
     trace: 'retain-on-failure',
+    // WebRTC sends UDP to STUN servers, which no route in e2e/screenplay/actor.ts sees. With no
+    // proxy, this policy stops it sending UDP at all.
+    launchOptions: { args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] },
   },
   projects: [
     { name: 'chromium' },
@@ -68,6 +73,9 @@ export default defineConfig<object, CastOptions>({
       use: { browserLacksTemporal: true },
       grepInvert: /@no-browser/,
     },
+    // The check that an actor's browser reaches no host but this machine and the dev server, by
+    // any of the ways a page can. It's not a journey, so it's a plain test rather than a feature.
+    { name: 'offline', testDir: 'e2e', testMatch: 'offline.spec.ts' },
   ],
   webServer: [...(liveblocksDevServerIsExternal ? [] : [liveblocksDevServer]), app],
 });
