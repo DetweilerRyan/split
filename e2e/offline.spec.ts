@@ -8,7 +8,7 @@ import { createActor } from './screenplay/actor';
 // Every actor's browser may reach only the app and the dev server
 // (docs/engineering/testing/end-to-end-testing.md): this checks that an actor's browser can't
 // reach another server by any way a page has. The other host is a second address on
-// this machine's loopback, which the actor treats as any other host, so the test sees what
+// this machine's loopback, which the actor treats as any other server, so the test sees what
 // reaches it without anything leaving the machine. Another port on localhost stands for a server
 // on this machine that's neither the app nor the dev server.
 const otherHost = '127.0.0.2';
