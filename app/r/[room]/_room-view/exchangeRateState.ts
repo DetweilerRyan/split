@@ -66,11 +66,6 @@ export type RefreshEnd =
 /** When this device last got a rate from the provider, `at`, and the room's rate then, `about`. */
 export type CheckRecord = { readonly at: number; readonly about: RateState };
 
-/** Whether showing the receipt, kept in `base`, in `code` needs a rate between them. */
-export function converts(base: CurrencyCode, code: CurrencyCode | ''): boolean {
-  return convertsTo(base, code === '' ? null : code);
-}
-
 export function rateState({ currency, displayCurrency, rate, rateDate }: RoomRate): RateState {
   return {
     currency,
@@ -109,10 +104,9 @@ export function refreshStatus(
 
 /**
  * Whether to send a refresh of the room's rate `started`, while refreshes are out for the rates in
- * `out`: only when the rate converts, and isn't already being refreshed.
+ * `out`: only when it isn't already being refreshed. Whether the rate converts is refreshTarget's.
  */
 export function sendsRefresh(started: RateState, out: readonly RateState[]): boolean {
-  if (!converts(started.currency, started.displayCurrency)) return false;
   return !out.some((rate) => sameRateState(rate, started));
 }
 

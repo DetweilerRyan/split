@@ -159,83 +159,99 @@ const seedItems = z.codec(writtenItems, immutable(z.array(seedItem)), {
     })),
 });
 
-/**
- * `seed` without its display currency when that's the receipt's own currency, which is USD when the
- * seed names none, since it converts nothing. A zod check runs alike when decoding and encoding, so
- * encoding drops it too, rather than refusing it.
- */
-function withoutOwnDisplayCurrency<
-  T extends {
-    readonly currency?: CurrencyCode | undefined;
-    readonly displayCurrency?: CurrencyCode | undefined;
-  },
->(seed: T): Omit<T, 'displayCurrency'> {
-  if (seed.displayCurrency === undefined) return seed;
-  if (convertsTo(seed.currency ?? defaultCurrencyCode, seed.displayCurrency)) return seed;
-  const { displayCurrency: _own, ...rest } = seed;
-  return rest;
+/** A seed's currencies: no currency is USD. */
+type SeedCurrencies = {
+  readonly currency?: CurrencyCode | undefined;
+  readonly displayCurrency?: CurrencyCode | undefined;
+};
+
+/** Whether `seed`'s display currency, if it has one, converts its receipt currency. */
+function convertsOrNone(seed: SeedCurrencies): boolean {
+  return (
+    seed.displayCurrency === undefined ||
+    convertsTo(seed.currency ?? defaultCurrencyCode, seed.displayCurrency)
+  );
 }
+
+/**
+ * `seed`, frozen, without its display currency when that's the receipt's own currency, which is USD
+ * when the seed names none.
+ */
+function withoutOwnDisplayCurrency<T extends SeedCurrencies>(seed: T): Omit<T, 'displayCurrency'> {
+  if (convertsOrNone(seed)) return seed;
+  const { displayCurrency: _own, ...rest } = seed;
+  return Object.freeze(rest);
+}
+
+/** The seed's fields, each decoded through its codec, as an agent writes them. */
+const writtenSeed = immutable(
+  z.object({
+    title: text().describe(
+      'Restaurant or receipt title. Use the merchant name, or "Receipt" if unknown.',
+    ),
+    address: text()
+      .optional()
+      .describe('Restaurant street address as printed on the receipt. Omit when not printed.'),
+    phone: optionalText(64, phoneSchema).describe(
+      'Restaurant phone number as printed, with at least one digit. Omit when not printed.',
+    ),
+    website: optionalText(MAX_TEXT, websiteSchema).describe(
+      'Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when no website is printed, such as when only an email, a social handle, a phone number or an IP address is.',
+    ),
+    purchasedAt: optionalText(32, purchasedAtSchema).describe(
+      'When the meal was paid, the local time printed on the receipt, converted from the printed form to YYYY-MM-DDTHH:MM (or YYYY-MM-DD if no time). Omit when not printed.',
+    ),
+    mealType: text(64)
+      .optional()
+      .describe(
+        'Short agent-inferred label for the occasion, e.g. "Dinner", "Birthday dinner", "Thanksgiving lunch". Omit when there is no basis for a guess.',
+      ),
+    cardTipEur: amount.describe('Tip paid by card, in the receipt currency. Use 0 when unknown.'),
+    cashTipEur: amount.describe('Tip paid in cash, in the receipt currency. Use 0 when unknown.'),
+    bankUsd: amount.describe(
+      'Bank/card charge in the display currency (USD when displayCurrency is omitted or equals currency). Overrides rate when set. Use 0 when unknown.',
+    ),
+    currency: currencyCodeSchema
+      .optional()
+      .describe(
+        'ISO 4217 code printed on the receipt (EUR, JPY, KWD, ...). Omitted means USD. Ask the user if it cannot be determined.',
+      ),
+    displayCurrency: currencyCodeSchema
+      .optional()
+      .describe(
+        'ISO 4217 code that participant shares are converted to. Only set when the user supplies it. A code equal to currency is read as omitted.',
+      ),
+    rate: rate
+      .optional()
+      .describe(
+        '1 receipt-currency unit in the display currency. Never invent a rate; omit unless the user supplies one.',
+      ),
+    rateDate: optionalText(32, rateDateSchema).describe('Date of the rate, YYYY-MM-DD.'),
+    roster: immutable(
+      z
+        .array(text(), { error: 'must be an array of strings' })
+        .max(MAX_ROSTER, { error: `must have at most ${MAX_ROSTER} entries` })
+        .describe('Participant names. Use [] when unknown.'),
+    ),
+    items: seedItems,
+  }),
+);
 
 /**
  * Single source of truth for the receipt seed, and the input schema (with descriptions) of the MCP
  * `create_receipt_room` tool. It decodes each value with rules through the codec the room reads it
- * with, and refuses a seed holding one that doesn't decode. A display currency equal to the
- * receipt's own converts nothing, so it decodes, and encodes, as none, as the owner decided on #262.
- * It encodes a seed for a link or storage.
+ * with, and refuses a seed holding one that doesn't decode. It encodes a seed for a link or storage.
+ * A display currency equal to the receipt currency decodes as none, as the owner decided on #262,
+ * and encoding refuses a seed holding one, which wouldn't decode back to itself.
  */
-export const receiptSeedSchema = immutable(
+export const receiptSeedSchema = z.codec(
+  writtenSeed,
+  // Only `writtenSeed` makes the value decoding checks here, and encoding hands it on to
+  // `writtenSeed`, which checks every field; so this checks only the rule between the currencies.
   z
-    .object({
-      title: text().describe(
-        'Restaurant or receipt title. Use the merchant name, or "Receipt" if unknown.',
-      ),
-      address: text()
-        .optional()
-        .describe('Restaurant street address as printed on the receipt. Omit when not printed.'),
-      phone: optionalText(64, phoneSchema).describe(
-        'Restaurant phone number as printed, with at least one digit. Omit when not printed.',
-      ),
-      website: optionalText(MAX_TEXT, websiteSchema).describe(
-        'Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when no website is printed, such as when only an email, a social handle, a phone number or an IP address is.',
-      ),
-      purchasedAt: optionalText(32, purchasedAtSchema).describe(
-        'When the meal was paid, the local time printed on the receipt, converted from the printed form to YYYY-MM-DDTHH:MM (or YYYY-MM-DD if no time). Omit when not printed.',
-      ),
-      mealType: text(64)
-        .optional()
-        .describe(
-          'Short agent-inferred label for the occasion, e.g. "Dinner", "Birthday dinner", "Thanksgiving lunch". Omit when there is no basis for a guess.',
-        ),
-      cardTipEur: amount.describe('Tip paid by card, in the receipt currency. Use 0 when unknown.'),
-      cashTipEur: amount.describe('Tip paid in cash, in the receipt currency. Use 0 when unknown.'),
-      bankUsd: amount.describe(
-        'Bank/card charge in the display currency (USD when displayCurrency is omitted or equals currency). Overrides rate when set. Use 0 when unknown.',
-      ),
-      currency: currencyCodeSchema
-        .optional()
-        .describe(
-          'ISO 4217 code printed on the receipt (EUR, JPY, KWD, ...). Omitted means USD. Ask the user if it cannot be determined.',
-        ),
-      displayCurrency: currencyCodeSchema
-        .optional()
-        .describe(
-          'ISO 4217 code that participant shares are converted to. Only set when the user supplies it. A code equal to currency converts nothing, and is read as omitted.',
-        ),
-      rate: rate
-        .optional()
-        .describe(
-          '1 receipt-currency unit in the display currency. Never invent a rate; omit unless the user supplies one.',
-        ),
-      rateDate: optionalText(32, rateDateSchema).describe('Date of the rate, YYYY-MM-DD.'),
-      roster: immutable(
-        z
-          .array(text(), { error: 'must be an array of strings' })
-          .max(MAX_ROSTER, { error: `must have at most ${MAX_ROSTER} entries` })
-          .describe('Participant names. Use [] when unknown.'),
-      ),
-      items: seedItems,
-    })
-    .overwrite(withoutOwnDisplayCurrency),
+    .custom<z.output<typeof writtenSeed>>()
+    .refine(convertsOrNone, { error: 'displayCurrency must differ from currency' }),
+  { decode: withoutOwnDisplayCurrency, encode: (seed) => seed },
 );
 
 export type ReceiptSeed = z.infer<typeof receiptSeedSchema>;
