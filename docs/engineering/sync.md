@@ -20,6 +20,7 @@ Any peer in a room can write any value into its Yjs document, so the document is
 
 - **Write a field through the store's method for it,** passing its decoded type, such as `setMeta('cardTipEur', amount)`. The method encodes it as [Codecs](types-and-schemas.md#codecs) says.
 - **Write no value as `''` for text and 0 for a number,** as the document always has. An older version of the app then reads it as none.
+- **Write no value as `''` for a number whose 0 is a value,** not none. Read it through `parsedFieldGenericSchema`, which reads `''` as empty.
 
 ## Changing this document
 

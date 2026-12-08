@@ -44,6 +44,7 @@ export function useSeedImport(
   function newBlankRoom() {
     const blank = receiptSeedSchema.decode({
       title: 'New Receipt',
+      total: 0,
       cardTipEur: 0,
       cashTipEur: 0,
       bankUsd: 0,

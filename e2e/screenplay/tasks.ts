@@ -119,3 +119,11 @@ export function Claim(item: string): Task {
 export async function OpenReceiptDetails(actor: Actor): Promise<void> {
   await actor.page.getByRole('button', { name: /\(restaurant details\)$/ }).click();
 }
+
+/** Edits the receipt, and deletes the item called `item` from it. */
+export function RemoveItem(item: string): Task {
+  return async (actor) => {
+    await actor.page.getByRole('banner').getByRole('button', { name: 'Edit receipt' }).click();
+    await actor.page.getByRole('button', { name: `Delete ${item}`, exact: true }).click();
+  };
+}

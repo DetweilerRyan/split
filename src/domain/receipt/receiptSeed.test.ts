@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { amountSchema } from '../money/amount';
 import { formatSeedIssues, receiptSeedSchema } from './receiptSeed';
 
 const seed = {
   title: 'Taverna',
+  total: 5,
   cardTipEur: 0,
   cashTipEur: 0,
   bankUsd: 0,
@@ -53,11 +55,9 @@ describe('receiptSeedSchema', () => {
       { ...seed.items[0], id: '' },
       { ...seed.items[0], id: 'item-5' },
     ];
-    expect(receiptSeedSchema.parse({ ...seed, items }).items.map(({ id }) => id)).toEqual([
-      'item-0',
-      'item-1',
-      'item-5',
-    ]);
+    expect(
+      receiptSeedSchema.parse({ ...seed, total: 15, items }).items.map(({ id }) => id),
+    ).toEqual(['item-0', 'item-1', 'item-5']);
   });
 
   it('rejects oversized payloads and non-finite amounts', () => {
@@ -165,6 +165,77 @@ describe('receiptSeedSchema', () => {
     ]);
   });
 
+  it('accepts items that add up to the total, a discount and a tax line included', () => {
+    const items = [
+      { id: 'item-0', name: 'Pizza', en: 'Pizza', eur: 12 },
+      { id: 'item-1', name: 'Sconto', en: 'Discount', eur: -2 },
+      { id: 'item-2', name: 'Servizio', en: 'Service charge', eur: 1.5 },
+    ];
+    expect(problems({ ...seed, currency: 'EUR', total: 11.5, items })).toEqual([]);
+  });
+
+  it.each([
+    ['EUR', 10.01, 10],
+    ['EUR', 9.99, 10],
+    ['JPY', 1001, 1000],
+    ['JPY', 999, 1000],
+    ['KWD', 10.001, 10],
+    ['KWD', 9.999, 10],
+  ])('accepts a %s total of %s for items of %s, one minor unit apart', (currency, total, eur) => {
+    const items = [{ ...seed.items[0], eur }];
+    expect(problems({ ...seed, currency, total, items })).toEqual([]);
+  });
+
+  it.each([
+    [
+      'EUR',
+      10.02,
+      10,
+      'total is 10.02 EUR, but the items add up to 10.00 EUR, 0.02 EUR less; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total',
+    ],
+    [
+      'JPY',
+      998,
+      1000,
+      'total is 998 JPY, but the items add up to 1000 JPY, 2 JPY more; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total',
+    ],
+    [
+      'KWD',
+      10.002,
+      10,
+      'total is 10.002 KWD, but the items add up to 10.000 KWD, 0.002 KWD less; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total',
+    ],
+  ])(
+    'refuses a %s total of %s for items of %s, giving the sum, the total and the difference',
+    (currency, total, eur, message) => {
+      const items = [{ ...seed.items[0], eur }];
+      expect(problems({ ...seed, currency, total, items })).toEqual([message]);
+    },
+  );
+
+  it('compares a seed that names no currency in USD', () => {
+    expect(problems({ ...seed, total: 5.02 })).toEqual([
+      'total is 5.02 USD, but the items add up to 5.00 USD, 0.02 USD less; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total',
+    ]);
+  });
+
+  it('refuses a seed with no total, or one written as text', () => {
+    const { total: _total, ...noTotal } = seed;
+    expect(problems(noTotal)).toEqual(['total must be a finite number']);
+    expect(problems({ ...seed, total: '5' })).toEqual(['total must be a finite number']);
+  });
+
+  it('refuses to encode a seed whose items no longer add up to its total', () => {
+    const decoded = receiptSeedSchema.parse(seed);
+    const encoded = receiptSeedSchema.safeEncode({ ...decoded, total: amountSchema.decode(6) });
+    expect(encoded.error?.issues.map(({ code, path }) => ({ code, path }))).toStrictEqual([
+      { code: 'custom', path: ['total'] },
+    ]);
+    expect(formatSeedIssues(encoded.error?.issues ?? [])).toStrictEqual([
+      'total is 6.00 USD, but the items add up to 5.00 USD, 1.00 USD less; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total',
+    ]);
+  });
+
   it('refuses a rate that is not above 0', () => {
     expect(problems({ ...seed, rate: 0 })).toEqual(['rate must be a positive number']);
   });
@@ -202,6 +273,7 @@ describe('receiptSeedSchema', () => {
       website: '  daenzoal29.com ',
       purchasedAt: '2026-11-24 19:30:15',
       mealType: 'Dinner',
+      total: 18.5,
       cardTipEur: -0,
       cashTipEur: 2.5,
       bankUsd: 30.12,
@@ -269,7 +341,8 @@ describe('receiptSeedSchema', () => {
   // `.readonly()` must change nothing a client sees: no field, description or limit. Decoding
   // through the room's codecs (#183) changed only the website's description: an email is refused.
   // Reading a display currency equal to the receipt's as none (#262) changed the descriptions of
-  // displayCurrency and bankUsd.
+  // displayCurrency and bankUsd. The required total (#235) added `total`, and changed the items'
+  // description: tax, service charges and discounts are now items.
   it('serves the MCP tool the input schema it served before it was readonly', () => {
     expect(receiptSeedSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' }))
       .toMatchInlineSnapshot(`
@@ -302,7 +375,7 @@ describe('receiptSeedSchema', () => {
             "type": "string",
           },
           "items": {
-            "description": "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. Never add VAT, tax, discount or subtotal lines as items. The sum of eur must equal the printed total.",
+            "description": "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. Enter each tax, service charge and discount the receipt adds or takes off as an item, a discount with a negative eur. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur must equal total.",
             "items": {
               "properties": {
                 "en": {
@@ -375,6 +448,10 @@ describe('receiptSeedSchema', () => {
             "maxLength": 200,
             "type": "string",
           },
+          "total": {
+            "description": "The grand total printed on the receipt, before any tip, in the receipt currency. Enter tax, service charges and discounts as items, so the items add up to it.",
+            "type": "number",
+          },
           "website": {
             "description": "Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when no website is printed, such as when only an email, a social handle, a phone number or an IP address is.",
             "maxLength": 200,
@@ -383,6 +460,7 @@ describe('receiptSeedSchema', () => {
         },
         "required": [
           "title",
+          "total",
           "cardTipEur",
           "cashTipEur",
           "bankUsd",

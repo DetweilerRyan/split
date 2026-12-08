@@ -103,6 +103,8 @@ export const roomMetaSchema = z
     website: parsedFieldGenericSchema(websiteSchema),
     purchasedAt: parsedFieldGenericSchema(purchasedAtSchema),
     mealType: storedTextSchema(''),
+    // The printed total before tip. A room made before it was stored has none, read as `empty`.
+    total: parsedFieldGenericSchema(amountSchema),
     cardTipEur: parsedFieldGenericSchema(amountSchema),
     cashTipEur: parsedFieldGenericSchema(amountSchema),
     bankUsd: parsedFieldGenericSchema(amountSchema),

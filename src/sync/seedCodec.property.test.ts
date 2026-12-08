@@ -6,12 +6,18 @@ import { hydrateFromSeed, seedUpdate } from './seedCodec';
 
 // Ids that never start `item-`, the form an empty id is stored as, so every id stays distinct.
 const itemId = fc.oneof(fc.constant(''), fc.stringMatching(/^[a-z0-9]{1,12}$/));
+// Whole units, which every currency counts alike, so a seed's total is its items' sum.
 const item = fc.record({
   id: itemId,
   name: fc.string({ maxLength: 40 }),
   en: fc.string({ maxLength: 40 }),
-  eur: fc.double({ noNaN: true, noDefaultInfinity: true }),
+  eur: fc.integer({ min: -1e9, max: 1e9 }),
 });
+
+/** The total of a receipt holding `items`: their sum. */
+function totalOf(items: readonly { readonly eur: number }[]): number {
+  return items.reduce((sum, { eur }) => sum + eur, 0);
+}
 const amount = fc.double({ noNaN: true, noDefaultInfinity: true });
 // A detail the room keeps, leaves out when blank, or trims.
 const detail = fc.option(fc.constantFrom('', '  ', 'Via Roma 1', '  +39 06 1234 '), {
@@ -36,11 +42,12 @@ const seed = fc
     currency: fc.option(fc.constantFrom('EUR', 'JPY', 'KWD'), { nil: undefined }),
     displayCurrency: fc.option(fc.constantFrom('USD', 'EUR'), { nil: undefined }),
   })
-  .map((written) => receiptSeedSchema.parse(written));
+  .map((written) => receiptSeedSchema.parse({ ...written, total: totalOf(written.items) }));
 
 /** A seed whose one item's id is "constructor", a key every object has. */
 const constructorItem = receiptSeedSchema.parse({
   title: ' ',
+  total: 0,
   cardTipEur: 0,
   cashTipEur: 0,
   bankUsd: 0,

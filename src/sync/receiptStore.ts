@@ -104,6 +104,8 @@ function sameEntries(
 /** What each of the room's details that the app writes on its own takes: its decoded type. */
 type MetaWrites = {
   readonly title: string;
+  /** The printed total before tip, or none, which is stored as `''` since 0 is a total. */
+  readonly total: Amount | null;
   readonly cardTipEur: Amount;
   readonly cashTipEur: Amount;
   readonly bankUsd: Amount;
@@ -115,6 +117,7 @@ const META_ENCODERS: {
   readonly [K in keyof MetaWrites]: (value: MetaWrites[K]) => string | number;
 } = {
   title: (title) => title,
+  total: (amount) => (amount === null ? '' : amountSchema.encode(amount)),
   cardTipEur: (amount) => amountSchema.encode(amount),
   cashTipEur: (amount) => amountSchema.encode(amount),
   bankUsd: (amount) => amountSchema.encode(amount),

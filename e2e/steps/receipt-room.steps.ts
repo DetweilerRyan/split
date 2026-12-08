@@ -12,6 +12,7 @@ import {
   ReceiptTitle,
   ToolCallFailed,
   ToolResultText,
+  TotalMismatchNotice,
   TotalsFor,
 } from '../screenplay/questions';
 import {
@@ -24,20 +25,23 @@ import {
   OpenRoomLinkFrom,
   OpenTheAppWithoutALink,
   OpenWindow,
+  RemoveItem,
 } from '../screenplay/tasks';
 
 Given(
-  '{word} has read a receipt from {string} for {string} and {string}:',
+  '{word} has read a receipt from {string} for {string} and {string}, totalling {string}:',
   (
     { actorCalled },
     assistant: string,
     title: string,
     first: string,
     second: string,
+    total: string,
     table: DataTable,
   ) => {
     actorCalled(assistant).remember('receipt', {
       title,
+      total: Number(total),
       cardTipEur: 0,
       cashTipEur: 0,
       bankUsd: 0,
@@ -95,6 +99,14 @@ Given(
 );
 
 Given(
+  "{word} read the receipt's total as {string}",
+  ({ actorCalled }, assistant: string, total: string) => {
+    const actor = actorCalled(assistant);
+    actor.remember('receipt', { ...actor.recall('receipt'), total: Number(total) });
+  },
+);
+
+Given(
   '{word} read the website as {string}',
   ({ actorCalled }, assistant: string, website: string) => {
     const actor = actorCalled(assistant);
@@ -135,6 +147,13 @@ Given("{word} has joined {word}'s room", async ({ actorCalled }, person: string,
 When('{word} claims {string}', async ({ actorCalled }, person: string, item: string) => {
   await actorCalled(person).attemptsTo(Claim(item));
 });
+
+When(
+  '{word} removes {string} from the receipt',
+  async ({ actorCalled }, person: string, item: string) => {
+    await actorCalled(person).attemptsTo(RemoveItem(item));
+  },
+);
 
 When(/^(\w+) opens the (.+) window$/, async ({ actorCalled }, person: string, window: string) => {
   if (!isRoomWindow(window)) {
@@ -180,6 +199,15 @@ Then(
   '{word} sees {string} split at {string}',
   async ({ actorCalled }, person: string, item: string, share: string) => {
     await expect(actorCalled(person).answer(ItemRow(item))).toContainText(share);
+  },
+);
+
+Then(
+  '{word} sees the items add up to {string}, not the receipt total of {string}',
+  async ({ actorCalled }, person: string, items: string, total: string) => {
+    await expect(actorCalled(person).answer(TotalMismatchNotice)).toHaveText(
+      `Items add up to ${items}; receipt total is ${total}.`,
+    );
   },
 );
 

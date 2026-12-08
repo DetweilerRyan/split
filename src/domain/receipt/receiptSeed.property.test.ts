@@ -321,20 +321,86 @@ const itemId = text(64).map((id) => (id.startsWith('item-') ? `I${id.slice(1)}` 
 
 const item = fc.record({ id: itemId, name: text(), en: text(), eur: amount });
 
-/** Items whose ids, as they're stored, are all different: an empty one is stored by its place. */
-function items(count: { readonly minLength: number; readonly maxLength: number }) {
-  return fc.uniqueArray(item, { selector: (i) => i.id, ...count }).map((list) => ({
-    written: list.map((i) => ({ ...i, eur: i.eur.written })),
-    stored: list.map((i, index) => ({
-      ...i,
-      id: i.id !== '' ? i.id : `item-${index}`,
-      eur: i.eur.stored,
-    })),
-  }));
+/** The decimals ISO 4217 gives each code `currency` generates, and USD, which no code means. */
+const EXPONENTS: Readonly<Record<string, number>> = { USD: 2, EUR: 2, JPY: 0, CHF: 2, KWD: 3 };
+
+/**
+ * An amount that counts as `minor` minor units of a currency with `exponent` decimals, written with
+ * a fraction of a minor unit or none, such as 3.333 EUR for 333 cents, and minus zero for none.
+ */
+function minorAmount(
+  minor: number,
+  exponent: number,
+  fractions: fc.Arbitrary<number>,
+): fc.Arbitrary<Pair<number>> {
+  return fractions.map((fraction) => {
+    const value = minor === 0 ? fraction / 10 ** exponent : (minor + fraction) / 10 ** exponent;
+    return { written: value, stored: value === 0 ? 0 : value };
+  });
 }
 
-/** A seed within the limits as it's written, and as it's stored once decoded and encoded. */
-function seedWith(itemCount: { readonly minLength: number; readonly maxLength: number }) {
+/**
+ * Items whose ids, as they're stored, are all different: an empty one is stored by its place. Each
+ * counts as whole minor units of a currency with `exponent` decimals, discounts below 0 included,
+ * and `minor` is their sum.
+ */
+function items(
+  count: { readonly minLength: number; readonly maxLength: number },
+  exponent: number,
+  fractions: fc.Arbitrary<number>,
+) {
+  return fc
+    .uniqueArray(
+      fc.record({
+        id: itemId,
+        name: text(),
+        en: text(),
+        minor: fc.integer({ min: -1e12, max: 1e12 }),
+      }),
+      { selector: (i) => i.id, ...count },
+    )
+    .chain((list) =>
+      fc.tuple(...list.map(({ minor }) => minorAmount(minor, exponent, fractions))).map((eurs) => {
+        const priced = list.map(({ minor: _minor, ...i }, index) => ({ ...i, eur: eurs[index] }));
+        return {
+          minor: list.reduce((sum, { minor }) => sum + minor, 0),
+          pair: {
+            written: priced.map((i) => ({ ...i, eur: i.eur?.written })),
+            stored: priced.map((i, index) => ({
+              ...i,
+              id: i.id !== '' ? i.id : `item-${index}`,
+              eur: i.eur?.stored,
+            })),
+          },
+        };
+      }),
+    );
+}
+
+/** A fraction of a minor unit an amount may be written with, or none, minus zero included. */
+const subMinor = fc.oneof(fc.constantFrom(0, -0), fc.double({ min: -0.4, max: 0.4, noNaN: true }));
+
+/** How many minor units a seed's total is from its items: within one, which decodes. */
+const withinOneMinorUnit = fc.constantFrom(-1, 0, 1);
+
+/** A seed's limits, and the parts of it a test chooses. */
+type SeedOptions = {
+  readonly minLength: number;
+  readonly maxLength: number;
+  /** How many minor units the total is from the items. */
+  readonly off?: fc.Arbitrary<number> | undefined;
+  /**
+   * Whether the items and total are whole units, which a seed in any currency counts alike, with
+   * the total equal to the items' sum. Otherwise they're written in the currency's minor units.
+   */
+  readonly whole?: boolean | undefined;
+};
+
+/**
+ * A seed within the limits as it's written, and as it's stored once decoded and encoded, with its
+ * currency, as the total is compared in, and its items' sum and its total in minor units.
+ */
+function seedWith({ minLength, maxLength, off = withinOneMinorUnit, whole = false }: SeedOptions) {
   return fc
     .record(
       {
@@ -352,15 +418,31 @@ function seedWith(itemCount: { readonly minLength: number; readonly maxLength: n
         rate: same(fc.double({ min: Number.MIN_VALUE, max: 1e9, noNaN: true })),
         rateDate,
         roster: same(fc.array(text(), { maxLength: MAX_ROSTER })),
-        items: items(itemCount),
       },
-      { requiredKeys: ['title', 'cardTipEur', 'cashTipEur', 'bankUsd', 'roster', 'items'] },
+      { requiredKeys: ['title', 'cardTipEur', 'cashTipEur', 'bankUsd', 'roster'] },
     )
-    .map((pairs) => {
+    .chain((pairs) => {
+      const code = pairs.currency?.stored ?? 'USD';
+      const decimals = whole ? 0 : (EXPONENTS[code] ?? 2);
+      const fractions = whole ? fc.constantFrom(0, -0) : subMinor;
+      return fc
+        .tuple(items({ minLength, maxLength }, decimals, fractions), off)
+        .chain(([listed, by]) =>
+          minorAmount(listed.minor + by, decimals, fractions).map((total) => ({
+            pairs: { ...pairs, items: listed.pair, total },
+            code,
+            exponent: decimals,
+            itemsMinor: listed.minor,
+            totalMinor: listed.minor + by,
+          })),
+        );
+    })
+    .map(({ pairs, ...counted }) => {
       const entries = Object.entries(pairs);
       // A display currency that's the receipt's own, USD when it names none, is stored as none.
       const own = pairs.displayCurrency?.stored === (pairs.currency?.stored ?? 'USD');
       return {
+        ...counted,
         written: Object.fromEntries(
           entries.map(([key, pair]) => [key, pair.written]),
         ) as unknown as WrittenSeed,
@@ -371,6 +453,17 @@ function seedWith(itemCount: { readonly minLength: number; readonly maxLength: n
         ) as unknown as WrittenSeed,
       };
     });
+}
+
+/**
+ * `minor` minor units of `code`, a currency with `exponent` decimals, written as an agent reads
+ * them: its digits with a point before the last `exponent` of them, then the code.
+ */
+function moneyText(minor: number, exponent: number, code: string): string {
+  const digits = String(Math.abs(minor)).padStart(exponent + 1, '0');
+  const point = digits.length - exponent;
+  const number = exponent === 0 ? digits : `${digits.slice(0, point)}.${digits.slice(point)}`;
+  return `${minor < 0 ? '-' : ''}${number} ${code}`;
 }
 
 /** One text field of a seed, with its limit and how to put a value in it. */
@@ -613,7 +706,8 @@ describe('receiptSeedSchema', () => {
   it('reads a display currency equal to the receipt currency, each in any case, as none', () => {
     fc.assert(
       fc.property(
-        seedWith({ minLength: 0, maxLength: 3 }),
+        // Whole units, which every currency counts alike, as the currency is chosen after them.
+        seedWith({ minLength: 0, maxLength: 3, whole: true, off: fc.constant(0) }),
         ownDisplayCurrency,
         ({ written, stored }, own) => {
           const { currency: _written, ...writtenRest } = written;
@@ -693,6 +787,24 @@ describe('receiptSeedSchema', () => {
           `items[${copyAt}].id "${id}" is duplicated`,
         );
       }),
+    );
+  });
+
+  it('refuses a seed whose items miss its total by two minor units or more, saying by how much', () => {
+    const off = fc
+      .tuple(fc.integer({ min: 2, max: 1e12 }), fc.boolean())
+      .map(([gap, over]) => (over ? gap : -gap));
+    fc.assert(
+      fc.property(
+        seedWith({ minLength: 0, maxLength: MAX_ITEMS, off }),
+        ({ written, code, exponent, itemsMinor, totalMinor }) => {
+          const difference = totalMinor - itemsMinor;
+          const gap = `${moneyText(Math.abs(difference), exponent, code)} ${difference > 0 ? 'less' : 'more'}`;
+          expect(problems(written)).toStrictEqual([
+            `total is ${moneyText(totalMinor, exponent, code)}, but the items add up to ${moneyText(itemsMinor, exponent, code)}, ${gap}; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total`,
+          ]);
+        },
+      ),
     );
   });
 });

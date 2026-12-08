@@ -3,7 +3,7 @@ Feature: Create a receipt room through the MCP server
   and the people at the table open the link it returns.
 
   Background:
-    Given Claude has read a receipt from "Luigi's" for "Alice" and "Bob":
+    Given Claude has read a receipt from "Luigi's" for "Alice" and "Bob", totalling "16.00":
       | item   | price |
       | Burger | 12.00 |
       | Fries  |  4.00 |
@@ -42,8 +42,15 @@ Feature: Create a receipt room through the MCP server
     And Claude is told the receipt is invalid because "give each item its own id"
 
   @no-browser
+  Scenario: A receipt whose items don't add up to its total is refused, saying by how much
+    Given Claude read the receipt's total as "17.00"
+    When Claude creates a receipt room
+    Then Claude is told the receipt is invalid because "the items add up to 16.00 USD, 1.00 USD less"
+
+  @no-browser
   Scenario: A receipt with no items is refused
     Given Claude found no items on the receipt
+    And Claude read the receipt's total as "0.00"
     When Claude creates a receipt room
     Then Claude is told the receipt is invalid because "items: must have at least one entry"
 
