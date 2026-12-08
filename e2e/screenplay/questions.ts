@@ -58,7 +58,7 @@ export function TotalsFor(person: string): Question<Locator> {
 
 /** The summary's notice that the receipt's items no longer add up to its printed total. */
 export function TotalMismatchNotice({ page }: Actor): Locator {
-  return page.getByText(/^Items add up to /);
+  return page.getByRole('status').filter({ hasText: /^Items add up to / });
 }
 
 /** The receipt's title, as the room shows it. */

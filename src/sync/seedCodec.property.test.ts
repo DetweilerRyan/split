@@ -1,22 +1,31 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
+import { currencyCodeSchema, fromMinor, toMinor } from '../domain/money/currency';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { hydrateFromSeed, seedUpdate } from './seedCodec';
 
 // Ids that never start `item-`, the form an empty id is stored as, so every id stays distinct.
 const itemId = fc.oneof(fc.constant(''), fc.stringMatching(/^[a-z0-9]{1,12}$/));
-// Whole units, which every currency counts alike, so a seed's total is its items' sum.
+// Any price, fractions of a minor unit included, up to 1e11 either way: a KWD seed's items then
+// add up to under 2^53 minor units, so the sum is exact and its total counts alike.
 const item = fc.record({
   id: itemId,
   name: fc.string({ maxLength: 40 }),
   en: fc.string({ maxLength: 40 }),
-  eur: fc.integer({ min: -1e9, max: 1e9 }),
+  eur: fc.double({ min: -1e11, max: 1e11, noNaN: true }),
 });
 
-/** The total of a receipt holding `items`: their sum. */
-function totalOf(items: readonly { readonly eur: number }[]): number {
-  return items.reduce((sum, { eur }) => sum + eur, 0);
+/**
+ * The total of a receipt in `currency`, USD when it names none, holding `items`: their sum, each
+ * counted in whole minor units, as the receipt's printed lines would add up.
+ */
+function totalOf(items: readonly { readonly eur: number }[], currency: string | undefined): number {
+  const code = currencyCodeSchema.decode(currency ?? 'USD');
+  return fromMinor(
+    items.reduce((sum, { eur }) => sum + toMinor(eur, code), 0),
+    code,
+  );
 }
 const amount = fc.double({ noNaN: true, noDefaultInfinity: true });
 // A detail the room keeps, leaves out when blank, or trims.
@@ -42,7 +51,9 @@ const seed = fc
     currency: fc.option(fc.constantFrom('EUR', 'JPY', 'KWD'), { nil: undefined }),
     displayCurrency: fc.option(fc.constantFrom('USD', 'EUR'), { nil: undefined }),
   })
-  .map((written) => receiptSeedSchema.parse({ ...written, total: totalOf(written.items) }));
+  .map((written) =>
+    receiptSeedSchema.parse({ ...written, total: totalOf(written.items, written.currency) }),
+  );
 
 /** A seed whose one item's id is "constructor", a key every object has. */
 const constructorItem = receiptSeedSchema.parse({

@@ -105,7 +105,7 @@ const writtenItems = immutable(
     )
     .max(MAX_ITEMS, { error: `must have at most ${MAX_ITEMS} entries` })
     .describe(
-      'Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. Enter each tax, service charge and discount the receipt adds or takes off as an item, a discount with a negative eur. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur must equal total.',
+      "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. When the unit price doesn't divide the line's printed amount evenly, put the leftover on its last entry, so each line's entries add up to its printed amount. Enter each tax, service charge, discount, deposit and cash-rounding line as an item, with a negative eur for one that takes money off. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur must equal total.",
     )
     // `when` keeps this running alongside per-item type errors, as the old validator did.
     .check(
@@ -190,16 +190,25 @@ function moneyText(amount: number, currency: CurrencyCode): string {
   return `${amount.toFixed(currencyExponent(currency))} ${currency}`;
 }
 
+/** What an agent does when the items add up to less than the total: a line is missing. */
+const ITEMS_SHORT =
+  'find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item';
+
+/** What an agent does when the items add up to more than the total: a line is extra. */
+const ITEMS_OVER =
+  'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed discount';
+
 /**
- * Why a seed's total is refused, saying by how much its items miss it, so an agent can find the
- * missed line and call again.
+ * Why a seed's total is refused, saying by how much its items miss it, and what to change, by
+ * whether they add up to less or more, so an agent can correct the seed and call again.
  */
 function totalMismatchMessage(
   { itemsSum, total, difference }: TotalMismatch,
   currency: CurrencyCode,
 ): string {
-  const gap = `${moneyText(Math.abs(difference), currency)} ${difference > 0 ? 'less' : 'more'}`;
-  return `is ${moneyText(total, currency)}, but the items add up to ${moneyText(itemsSum, currency)}, ${gap}; find the missed line, and enter each tax, service charge and discount as an item, so the items add up to total`;
+  const short = difference > 0;
+  const gap = `${moneyText(Math.abs(difference), currency)} ${short ? 'less' : 'more'}`;
+  return `is ${moneyText(total, currency)}, but the items add up to ${moneyText(itemsSum, currency)}, ${gap}; ${short ? ITEMS_SHORT : ITEMS_OVER}`;
 }
 
 /**
@@ -242,7 +251,7 @@ const writtenSeed = immutable(
         'Short agent-inferred label for the occasion, e.g. "Dinner", "Birthday dinner", "Thanksgiving lunch". Omit when there is no basis for a guess.',
       ),
     total: amount.describe(
-      'The grand total printed on the receipt, before any tip, in the receipt currency. Enter tax, service charges and discounts as items, so the items add up to it.',
+      "The grand total printed on the receipt, before any tip, in the receipt currency: the amount the receipt's own lines add up to, any cash rounding included. Enter tax, service charges, discounts, deposits and rounding lines as items, so the items add up to it.",
     ),
     cardTipEur: amount.describe('Tip paid by card, in the receipt currency. Use 0 when unknown.'),
     cashTipEur: amount.describe('Tip paid in cash, in the receipt currency. Use 0 when unknown.'),
