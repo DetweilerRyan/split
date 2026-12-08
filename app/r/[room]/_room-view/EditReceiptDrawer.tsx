@@ -332,10 +332,7 @@ export function EditReceiptDrawer({
             value={snapshot.currency}
             onChange={(event) => chooseCurrency(event.target.value, onCurrency)}
           >
-            {(currencies.includes(snapshot.currency)
-              ? currencies
-              : [snapshot.currency, ...currencies]
-            ).map((code) => (
+            {currencies.map((code) => (
               <option key={code} value={code}>
                 {currencyLabel(code)}
               </option>

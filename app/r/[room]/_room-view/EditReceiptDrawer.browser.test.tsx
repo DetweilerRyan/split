@@ -73,11 +73,11 @@ describe('EditReceiptDrawer: the receipt', () => {
     expect(onCurrency).toHaveBeenCalledExactlyOnceWith('JPY');
   });
 
-  it('keeps a receipt currency the browser does not list, as its first choice', async () => {
+  it('shows a stored receipt currency the browser does not list as USD, and offers no XYZ', async () => {
     const { screen } = await renderDrawer({ currency: 'XYZ' });
     const currency = screen.getByRole('combobox', { name: 'Receipt currency' });
-    await expect.element(currency).toHaveValue('XYZ');
-    await expect.element(currency.getByRole('option').first()).toHaveTextContent('XYZ');
+    await expect.element(currency).toHaveValue('USD');
+    await expect.element(currency.getByRole('option', { name: /^XYZ/ })).not.toBeInTheDocument();
   });
 
   it("offers the decimal keyboard for the amounts, the rate and a new item's price", async () => {

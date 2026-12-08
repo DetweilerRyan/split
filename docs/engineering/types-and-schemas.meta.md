@@ -118,7 +118,9 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 
 Each decodes what the app accepted before it, so no stored value that read before is refused for a new reason, except as noted.
 
-- **`CurrencyCode`:** as `isValidCurrency` decides, which is any three ASCII letters `Intl.NumberFormat` takes as a currency, in any case. It's upper case once decoded.
+- **`CurrencyCode`:** as `isValidCurrency` decides, which is three ASCII letters, in any case, naming a code `listCurrencies` lists. It's upper case once decoded.
+  - **It accepted any three letters until #200,** since `Intl.NumberFormat` takes every well-formed code ([ECMA-402 §6.3](https://tc39.es/ecma402/#sec-currency-codes)). The owner decided on #200 to accept only the codes the app lists ([decision](https://github.com/DetweilerRyan/split/issues/200#issuecomment-7520660018)). A stored code it doesn't list now falls back, as an enum-like field does.
+  - **The list is the runtime's own:** `Intl.supportedValuesOf('currency')`, which [ECMA-402 §6.4](https://tc39.es/ecma402/#sec-availablecanonicalcurrencies) leaves to each implementation. A code one browser lists may fall back in another. A runtime without it lists 35 common codes.
 - **Purchase time:** as `parsePurchasedAt` in `mealInfo.ts` read it, including a space for the `T` and ignoring what follows the minutes. A union of a `Temporal.PlainDate` and a `Temporal.PlainDateTime`, each with its `kind`, says which was written, where `parsePurchasedAt` used a `Date` with a `hasTime` flag.
   - **A digit straight after the day or the minutes makes it invalid,** as the owner decided on #202 ([decision](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7301284873)): "go with your recommendations for both". `main` read `2026-11-245` as 24 November, and `T19:455` as 19:45. An independent review of #202 found it.
   - **It encodes only a value in the ISO calendar, in a year from 0001 to 9999.** The rate date makes the same check, now shared in `src/utils/isoDate.ts`. It had checked the year but not the calendar.

@@ -117,6 +117,10 @@ describe('receiptSeedSchema', () => {
     expect(problems({ ...seed, displayCurrency: 'EURO' })).toEqual([
       'displayCurrency must be an ISO 4217 currency code',
     ]);
+    expect(problems({ ...seed, currency: 'XYZ', displayCurrency: 'abc' })).toEqual([
+      'currency must be an ISO 4217 currency code',
+      'displayCurrency must be an ISO 4217 currency code',
+    ]);
     expect(receiptSeedSchema.parse({ ...seed, currency: 'kwd' }).currency).toBe('KWD');
   });
 
