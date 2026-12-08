@@ -39,5 +39,7 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 - **An actor may run programs other than the tool,** such as the developer's test runner. It was "running the program" until [#206](https://github.com/DetweilerRyan/split/issues/206).
 - **The owner approved it** on [#249](https://github.com/DetweilerRyan/split/pull/249), on 2026-12-08: "i approve the open question on 249" ([recorded](https://github.com/DetweilerRyan/split/pull/249#issuecomment-7505435550)).
 - **Why:** #206 asked for a scenario that scores a file from a real coverage report. A report the screenplay makes up can't show what a real test run writes, such as the columns a coverage tool counts.
-- **What it costs:** that scenario runs the repository's own Vitest by path, about 0.4 s. A tool lifted out of this repository needs its test runner installed, which its unit tests already need.
+- **What it costs:** that scenario runs the installed Vitest, found as Node finds a package, in about 0.4 s.
+  - **A tool lifted out of this repository needs Vitest and `@vitest/coverage-v8` installed.** Vitest loads its coverage provider as a separate package.
+  - **oxCrap's unit tests need both already,** since their run collects v8 coverage for oxCrap's own CRAP score.
 - **Option not taken:** a report recorded from one Vitest run and kept as a file. It's faster, but it can't notice when a new Vitest version writes a different report.
