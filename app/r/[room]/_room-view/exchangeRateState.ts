@@ -40,8 +40,8 @@ export type RefreshStatus = {
 export type RoomRate = Pick<RoomSnapshot, 'currency' | 'displayCurrency' | 'rate' | 'rateDate'>;
 
 /**
- * The room's rate as it's stored, so two can be compared by value: no display currency is `''`, no
- * rate is 0, and the rate date is its text.
+ * The room's rate in a form two can be compared in by value: no display currency is `''`, no rate
+ * is 0, and the rate date is its text.
  */
 export type RateState = {
   readonly currency: CurrencyCode;
