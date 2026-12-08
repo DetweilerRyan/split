@@ -23,7 +23,6 @@ export default defineConfig({
   test: {
     name: 'tooling-unit',
     environment: 'node',
-    // e2e/thisMachine.test.ts tests the end-to-end tests' setup, root tooling config.
     include: ['scripts/**/*.test.ts', 'e2e/thisMachine.test.ts'],
     exclude: [...ignored, '**/*.real.test.ts', '**/*.real.property.test.ts'],
     // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when

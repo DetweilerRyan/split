@@ -37,7 +37,7 @@ Follow [GitHub workflows](github-workflows.md) for any workflow change. These ru
 - **Run every tooling test, and oxCrap's score of itself, in the `Tooling tests` job only.** Keep the other checks in the `Definition of done` job.
   - **The exception is a tooling test that needs the browser.** It runs under `npm run test:e2e`, in the `Definition of done` job.
 - **Split another check into its own job only when a measured run shows it holding the others up, or slowed by them.** Say which in the pull request.
-- **Keep `Tooling tests`' path filter whole.** When a tooling test the job runs starts reading a file outside the filter's `PATHS`, or the stop hook's `TOOLING` list gains a path, add it to `PATHS` in the same pull request. Filter with a job step, not with the workflow's `paths:`, which leaves a required check pending when it skips.
+- **Keep `Tooling tests`' path filter whole.** When a tooling test the job runs starts reading a file outside `PATHS`, add the file to `PATHS`. Add each path the stop hook's `TOOLING` list gains, too. Do both in the same pull request. Filter with a job step, not with the workflow's `paths:`, which leaves a required check pending when it skips.
 - **Report the run time** in the pull request that changes `ci.yml`: the total, and the steps that changed.
 
 ## Changing this document
