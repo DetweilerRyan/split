@@ -78,6 +78,28 @@ describe('creating a receipt room', () => {
     }
   });
 
+  it('creates a room converting nothing for a receipt whose display currency is its own currency', async () => {
+    const { docs, provisioner } = fakeProvisioner();
+    const own = receiptSeedSchema.parse({
+      ...receiptSeedSchema.encode(seed),
+      currency: 'JPY',
+      displayCurrency: 'jpy',
+      rate: 1,
+    });
+
+    const result = await createReceiptRoom(provisioner, origin, own);
+    const [doc] = [...docs.values()];
+    assert(doc !== undefined && docs.size === 1, 'one room was created');
+    expect(result.isError).toBeUndefined();
+    expect(doc.getMap('meta').toJSON()).toStrictEqual({
+      title: 'Taverna',
+      cardTipEur: 0,
+      cashTipEur: 0,
+      bankUsd: 0,
+      currency: 'JPY',
+    });
+  });
+
   it('refuses a receipt with no items, and makes no room', async () => {
     const { docs, provisioner } = fakeProvisioner();
 

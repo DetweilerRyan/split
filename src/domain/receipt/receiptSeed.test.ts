@@ -124,6 +124,38 @@ describe('receiptSeedSchema', () => {
     expect(receiptSeedSchema.parse({ ...seed, currency: 'kwd' }).currency).toBe('KWD');
   });
 
+  it('reads a display currency equal to the receipt currency, in any case, as none', () => {
+    const decoded = receiptSeedSchema.parse({
+      ...seed,
+      currency: 'eur',
+      displayCurrency: 'Eur',
+      rate: 1.08,
+    });
+    expect(receiptSeedSchema.encode(decoded)).toStrictEqual({
+      ...seed,
+      currency: 'EUR',
+      rate: 1.08,
+    });
+  });
+
+  it('reads a display currency of USD as none when the seed names no currency, so is in USD', () => {
+    const decoded = receiptSeedSchema.parse({ ...seed, displayCurrency: 'usd' });
+    expect(receiptSeedSchema.encode(decoded)).toStrictEqual(seed);
+  });
+
+  it('keeps a display currency other than the receipt currency', () => {
+    expect(
+      receiptSeedSchema.parse({ ...seed, currency: 'EUR', displayCurrency: 'usd' }).displayCurrency,
+    ).toBe('USD');
+  });
+
+  it('encodes a decoded seed holding its own currency as display currency without it', () => {
+    const decoded = receiptSeedSchema.parse({ ...seed, currency: 'JPY' });
+    expect(
+      receiptSeedSchema.encode({ ...decoded, displayCurrency: decoded.currency }),
+    ).toStrictEqual({ ...seed, currency: 'JPY' });
+  });
+
   it('refuses a rate that is not above 0', () => {
     expect(problems({ ...seed, rate: 0 })).toEqual(['rate must be a positive number']);
   });
@@ -221,6 +253,8 @@ describe('receiptSeedSchema', () => {
   // The input the tool served before its schemas were readonly, recorded from that schema (#69).
   // `.readonly()` must change nothing a client sees: no field, description or limit. Decoding
   // through the room's codecs (#183) changed only the website's description: an email is refused.
+  // Reading a display currency equal to the receipt's as none (#262) changed the descriptions of
+  // displayCurrency and bankUsd.
   it('serves the MCP tool the input schema it served before it was readonly', () => {
     expect(receiptSeedSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' }))
       .toMatchInlineSnapshot(`
@@ -233,7 +267,7 @@ describe('receiptSeedSchema', () => {
             "type": "string",
           },
           "bankUsd": {
-            "description": "Bank/card charge in the display currency (USD when displayCurrency is omitted). Overrides rate when set. Use 0 when unknown.",
+            "description": "Bank/card charge in the display currency (USD when displayCurrency is omitted or equals currency). Overrides rate when set. Use 0 when unknown.",
             "type": "number",
           },
           "cardTipEur": {
@@ -249,7 +283,7 @@ describe('receiptSeedSchema', () => {
             "type": "string",
           },
           "displayCurrency": {
-            "description": "ISO 4217 code that participant shares are converted to. Only set when the user supplies it.",
+            "description": "ISO 4217 code that participant shares are converted to. Only set when the user supplies it. A code equal to currency converts nothing, and is read as omitted.",
             "type": "string",
           },
           "items": {

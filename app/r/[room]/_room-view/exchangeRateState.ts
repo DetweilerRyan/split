@@ -2,7 +2,7 @@
 // it ended, and dating a rate typed by hand. useExchangeRate.ts
 // holds the hook that uses them.
 import type { Rate } from '@/domain/money/amount';
-import type { CurrencyCode } from '@/domain/money/currency';
+import { type CurrencyCode, convertsTo } from '@/domain/money/currency';
 import { type RateDate, rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 
@@ -68,7 +68,7 @@ export type CheckRecord = { readonly at: number; readonly about: RateState };
 
 /** Whether showing the receipt, kept in `base`, in `code` needs a rate between them. */
 export function converts(base: CurrencyCode, code: CurrencyCode | ''): boolean {
-  return code !== '' && code !== base;
+  return convertsTo(base, code === '' ? null : code);
 }
 
 export function rateState({ currency, displayCurrency, rate, rateDate }: RoomRate): RateState {
@@ -133,11 +133,6 @@ export function refreshEnded(
   return sameRateState(started, about)
     ? { status: 'unchanged', about }
     : { status: 'updated', about, reply };
-}
-
-/** Whether showing the receipt, kept in `base`, in `code` needs a rate: a currency, and another. */
-export function convertsTo(base: CurrencyCode, code: CurrencyCode | null): code is CurrencyCode {
-  return code !== null && code !== base;
 }
 
 /**

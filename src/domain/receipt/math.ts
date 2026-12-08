@@ -2,6 +2,7 @@ import type { Participant, ParticipantId, ReceiptItem, RoomSnapshot } from './ro
 import { amountOrZero } from '../money/amount';
 import {
   type CurrencyCode,
+  convertsTo,
   currencyCodeSchema,
   currencyExponent,
   fromMinor,
@@ -11,9 +12,15 @@ import {
 /** The currency a bank charge is in, which totals show in when the room names no other. */
 const BANK_CURRENCY = currencyCodeSchema.decode('USD');
 
-/** The currency a room's bank charge is in: its display currency, or USD when it names none. */
-export function bankChargeCurrency(displayCurrency: CurrencyCode | null): CurrencyCode {
-  return displayCurrency ?? BANK_CURRENCY;
+/**
+ * The currency a room's bank charge is in: its display currency when that converts the receipt, or
+ * USD when it names none, or names the receipt's own currency.
+ */
+export function bankChargeCurrency({
+  currency,
+  displayCurrency,
+}: Pick<RoomSnapshot, 'currency' | 'displayCurrency'>): CurrencyCode {
+  return convertsTo(currency, displayCurrency) ? displayCurrency : BANK_CURRENCY;
 }
 
 export type PersonTotal = {
@@ -254,7 +261,7 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
   const cardTotalMinor = itemsSubtotalMinor + cardTipMinor;
   const cardTotal = fromMinor(cardTotalMinor, currency);
 
-  const conversion = conversionOf(snapshot, currency, cardTotal);
+  const conversion = conversionOf(snapshot, cardTotal);
   if (conversion.kind === 'converting') {
     const { displayCurrency, effectiveRate } = conversion;
     const grandMinor = people.reduce((sum, person) => sum + person.totalMinor, 0);
@@ -318,19 +325,18 @@ type Conversion =
 
 /**
  * Chooses the currency to show a receipt's totals in, and the rate to convert them at. The display
- * currency is the one the room set, else USD when a bank charge is entered. The
- * rate is the bank charge over the card total when both are above zero, else the stored rate.
- * There's no conversion to the receipt's own currency, nor without a rate above zero.
+ * currency is the one the room set, else the bank charge's currency when a bank charge is entered:
+ * one equal to the receipt's own currency counts as none. The rate is the bank charge over the card
+ * total when both are above zero, else the stored rate. There's no conversion to the receipt's own
+ * currency, nor without a rate above zero.
  */
 function conversionOf(
-  snapshot: Pick<RoomSnapshot, 'displayCurrency' | 'bankUsd' | 'rate'>,
-  currency: CurrencyCode,
+  snapshot: Pick<RoomSnapshot, 'currency' | 'displayCurrency' | 'bankUsd' | 'rate'>,
   cardTotal: number,
 ): Conversion {
   const bankCharge = amountOrZero(snapshot.bankUsd);
-  const displayCurrency =
-    bankCharge > 0 ? bankChargeCurrency(snapshot.displayCurrency) : snapshot.displayCurrency;
-  if (displayCurrency === null || displayCurrency === currency) return { kind: 'none' };
+  const displayCurrency = bankCharge > 0 ? bankChargeCurrency(snapshot) : snapshot.displayCurrency;
+  if (!convertsTo(snapshot.currency, displayCurrency)) return { kind: 'none' };
   if (bankCharge > 0 && cardTotal > 0) {
     return {
       kind: 'converting',
