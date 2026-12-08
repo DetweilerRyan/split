@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { localeCurrency } from '@/domain/money/currency';
+import { currencyCodeSchema, localeCurrency } from '@/domain/money/currency';
 import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { createRoomId } from '@/domain/room/roomId';
 import { roomPath } from '@/domain/room/roomPath';
@@ -47,7 +47,7 @@ export function useSeedImport(
       cardTipEur: 0,
       cashTipEur: 0,
       bankUsd: 0,
-      currency: localeCurrency(language ?? navigator.language),
+      currency: currencyCodeSchema.encode(localeCurrency(language ?? navigator.language)),
       roster: [],
       items: [],
     });
