@@ -62,8 +62,8 @@ export default defineConfig<object, CastOptions>({
     baseURL: appUrl,
     trace: 'retain-on-failure',
     // What e2e/screenplay/actor.ts's routes don't see. The resolver rules fail every lookup but
-    // the app's and the dev server's, which stops a worker's WebSocket and WebTransport. They
-    // don't stop WebRTC sending UDP to an IP address, so with no proxy, the policy stops all of it.
+    // the app's and the dev server's, which stops a worker's WebSocket, WebTransport and WebRTC
+    // over TCP. They don't stop WebRTC sending UDP to an IP address, which the policy stops.
     launchOptions: {
       args: [
         `--host-resolver-rules=${hostResolverRules(appUrl)}`,

@@ -4,6 +4,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { connect, createServer, type AddressInfo } from 'node:net';
 import { chromium, expect, test } from '@playwright/test';
 import { createActor } from './screenplay/actor';
+import { hostResolverRules } from './thisMachine';
 
 // Tests stay offline (docs/engineering/testing/end-to-end-testing.md): this checks that an actor's
 // browser can't reach another host by any way a page has. The other host is a second address on
@@ -17,6 +18,7 @@ const everyWay = [
   'TCP: GET /by-service-worker HTTP/1.1',
   'TCP: GET /by-websocket HTTP/1.1',
   'TCP: GET /by-worker-websocket HTTP/1.1',
+  'TCP: a STUN message, as TURN over TCP sends',
   'UDP: to the STUN port',
   'UDP: to the WebTransport port',
 ];
@@ -26,11 +28,19 @@ type OtherHost = {
   readonly http: string;
   readonly webSocket: string;
   readonly stun: string;
+  readonly turnOverTcp: string;
   readonly webTransport: string;
 };
 
-/** A connection that reached the other host, and the first line it sent, once it sends one. */
-type Connection = { readonly fromPort: number | undefined; readonly firstLine: string | undefined };
+/** A connection that reached the other host, and what it sent first, once it sends or closes. */
+type Connection = { readonly fromPort: number | undefined; readonly sent: Promise<string> };
+
+/** What a connection sent first, read one character a byte: a STUN message, or an HTTP line. */
+function whatItSent(bytes: string): string {
+  // A STUN message, as TURN sends over TCP, carries this magic cookie in bytes 4 to 7 (RFC 8489).
+  if (bytes.slice(4, 8) === '\x21\x12\xa4\x42') return 'a STUN message, as TURN over TCP sends';
+  return bytes.split('\r\n')[0] ?? '';
+}
 
 /** Waits for `emitter` to listen, naming the fix when this machine has no `127.0.0.2`. */
 async function listening(emitter: EventEmitter): Promise<void> {
@@ -79,15 +89,17 @@ async function listenOnOtherHost() {
   const connections: Connection[] = [];
   let tcpArrivedFrom: ((fromPort: number | undefined) => void) | undefined;
   const tcp = createServer((socket) => {
-    const index = connections.push({ fromPort: socket.remotePort, firstLine: undefined }) - 1;
-    tcpArrivedFrom?.(socket.remotePort);
-    socket.once('data', (data) => {
-      connections[index] = {
-        fromPort: socket.remotePort,
-        firstLine: data.toString().split('\r\n')[0],
-      };
-      socket.destroy();
+    const sent = new Promise<string>((resolve) => {
+      socket.once('data', (data) => {
+        resolve(whatItSent(Buffer.from(data).toString('latin1')));
+        socket.destroy();
+      });
+      socket.once('close', () => resolve('a connection that sent nothing'));
+      // A connection that stays open and silent still counts, without holding the test up.
+      setTimeout(() => resolve('a connection that sent nothing'), 2_000);
     });
+    connections.push({ fromPort: socket.remotePort, sent });
+    tcpArrivedFrom?.(socket.remotePort);
   });
   tcp.listen(0, otherHost);
   await listening(tcp);
@@ -107,9 +119,10 @@ async function listenOnOtherHost() {
       if (connections.some(({ fromPort }) => fromPort === sentinelPort)) resolve();
     });
     sentinel.destroy();
-    return connections
-      .filter(({ fromPort }) => fromPort !== sentinelPort)
-      .map(({ firstLine }) => `TCP: ${firstLine ?? 'a connection that sent nothing'}`);
+    const sent = await Promise.all(
+      connections.filter(({ fromPort }) => fromPort !== sentinelPort).map(({ sent }) => sent),
+    );
+    return sent.map((what) => `TCP: ${what}`);
   }
 
   async function settle(): Promise<readonly string[]> {
@@ -127,6 +140,7 @@ async function listenOnOtherHost() {
     http: `http://${otherHost}:${tcpPort}`,
     webSocket: `ws://${otherHost}:${tcpPort}`,
     stun: `stun:${otherHost}:${stun.port}`,
+    turnOverTcp: `turn:${otherHost}:${tcpPort}?transport=tcp`,
     webTransport: `https://${otherHost}:${webTransport.port}/`,
   };
   return { addresses, settle, close };
@@ -181,7 +195,13 @@ socket.addEventListener('close', () => postMessage('closed'));`;
     // Refused before it started, or closed before it was ready.
   }
 
-  const peer = new RTCPeerConnection({ iceServers: [{ urls: otherHost.stun }] });
+  // STUN over UDP, and TURN over TCP, which WebRTC still uses when it may not send UDP.
+  const peer = new RTCPeerConnection({
+    iceServers: [
+      { urls: otherHost.stun },
+      { urls: otherHost.turnOverTcp, username: 'probe', credential: 'probe' },
+    ],
+  });
   peer.createDataChannel('probe');
   const gathered = new Promise((resolve) => {
     peer.addEventListener('icegatheringstatechange', () => {
@@ -254,4 +274,11 @@ test("an actor's browser reaches no other host, by any way a page has", async ({
       other.close();
     }
   });
+});
+
+test('the resolver rules name an IPv6 server by its address, without brackets', () => {
+  // Chromium matches the rules against a host without its brackets, so `[::1]` would exclude nothing.
+  const rules = hostResolverRules('http://[::1]:3100/').split(', ');
+  expect(rules).toContain('EXCLUDE ::1');
+  expect(rules).not.toContain('EXCLUDE [::1]');
 });
