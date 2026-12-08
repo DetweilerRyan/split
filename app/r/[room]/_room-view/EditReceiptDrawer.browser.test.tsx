@@ -217,6 +217,17 @@ describe('EditReceiptDrawer: the receipt', () => {
       .toHaveValue('1250');
   });
 
+  it('shows a bank charge with the decimals of USD when the display currency is the receipt currency', async () => {
+    const { screen } = await renderDrawer({
+      currency: 'JPY',
+      displayCurrency: 'JPY',
+      bankUsd: 12.4,
+    });
+    await expect
+      .element(screen.getByRole('textbox', { name: 'Bank charge (display currency)' }))
+      .toHaveValue('12.40');
+  });
+
   it("shows the tips with the receipt currency's decimals", async () => {
     const { screen } = await renderDrawer({ currency: 'JPY', cardTipEur: 500 });
     await expect
@@ -231,6 +242,15 @@ describe('EditReceiptDrawer: converting shares', () => {
     await expect
       .element(screen.getByRole('combobox', { name: 'Convert shares to (optional)' }))
       .toHaveDisplayValue('None');
+    await expect.element(screen.getByRole('textbox', { name: /^Rate/ })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
+  });
+
+  it('asks for no rate when the display currency is the receipt currency', async () => {
+    const { screen } = await renderDrawer({ displayCurrency: 'EUR', rate: 1.08 });
+    await expect
+      .element(screen.getByRole('combobox', { name: 'Convert shares to (optional)' }))
+      .toHaveValue('EUR');
     await expect.element(screen.getByRole('textbox', { name: /^Rate/ })).not.toBeInTheDocument();
     await expect.element(screen.getByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
   });

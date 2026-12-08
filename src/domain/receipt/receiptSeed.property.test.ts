@@ -78,6 +78,27 @@ const currency = fc.constantFrom(
   { written: 'kwd', stored: 'KWD' },
 );
 
+/** `code` written in any mix of cases. */
+function anyCase(code: string): fc.Arbitrary<string> {
+  return fc
+    .array(fc.boolean(), { minLength: code.length, maxLength: code.length })
+    .map((upper) =>
+      [...code].map((c, i) => (upper[i] === true ? c.toUpperCase() : c.toLowerCase())).join(''),
+    );
+}
+
+/**
+ * A seed's receipt currency, and a display currency that's the same, each in any case: the receipt
+ * currency is left out when it's USD, which a seed naming none is in.
+ */
+const ownDisplayCurrency = fc.constantFrom('USD', 'EUR', 'JPY', 'KWD').chain((code) =>
+  fc.record({
+    code: fc.constant(code),
+    currency: code === 'USD' ? fc.option(anyCase(code), { nil: undefined }) : anyCase(code),
+    displayCurrency: anyCase(code),
+  }),
+);
+
 /** `value` written with at least `width` digits. */
 function digits(value: number, width = 2): string {
   return String(value).padStart(width, '0');
@@ -337,12 +358,16 @@ function seedWith(itemCount: { readonly minLength: number; readonly maxLength: n
     )
     .map((pairs) => {
       const entries = Object.entries(pairs);
+      // A display currency that's the receipt's own, USD when it names none, is stored as none.
+      const own = pairs.displayCurrency?.stored === (pairs.currency?.stored ?? 'USD');
       return {
         written: Object.fromEntries(
           entries.map(([key, pair]) => [key, pair.written]),
         ) as unknown as WrittenSeed,
         stored: Object.fromEntries(
-          entries.map(([key, pair]) => [key, pair.stored]),
+          entries
+            .filter(([key]) => !own || key !== 'displayCurrency')
+            .map(([key, pair]) => [key, pair.stored]),
         ) as unknown as WrittenSeed,
       };
     });
@@ -582,6 +607,26 @@ describe('receiptSeedSchema', () => {
         expect(receiptSeedSchema.encode(receiptSeedSchema.parse(written))).toStrictEqual(stored);
         expect(receiptSeedSchema.encode(receiptSeedSchema.parse(stored))).toStrictEqual(stored);
       }),
+    );
+  });
+
+  it('reads a display currency equal to the receipt currency, each in any case, as none', () => {
+    fc.assert(
+      fc.property(
+        seedWith({ minLength: 0, maxLength: 3 }),
+        ownDisplayCurrency,
+        ({ written, stored }, own) => {
+          const { currency: _written, ...writtenRest } = written;
+          const { currency: _stored, displayCurrency: _display, ...storedRest } = stored;
+          const given =
+            own.currency === undefined
+              ? { ...writtenRest, displayCurrency: own.displayCurrency }
+              : { ...writtenRest, currency: own.currency, displayCurrency: own.displayCurrency };
+          expect(receiptSeedSchema.encode(receiptSeedSchema.parse(given))).toStrictEqual(
+            own.currency === undefined ? storedRest : { ...storedRest, currency: own.code },
+          );
+        },
+      ),
     );
   });
 

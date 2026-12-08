@@ -106,6 +106,14 @@ export type CurrencyCode = z.infer<typeof currencyCodeSchema>;
 export const defaultCurrencyCode: CurrencyCode = currencyCodeSchema.decode('USD');
 
 /**
+ * Whether showing the receipt, kept in `base`, in `code` needs a rate: a currency, and another. A
+ * display currency equal to the receipt's is no conversion, as the owner decided on #262.
+ */
+export function convertsTo(base: CurrencyCode, code: CurrencyCode | null): code is CurrencyCode {
+  return code !== null && code !== base;
+}
+
+/**
  * The currencies a receipt can be in, for a person to choose from: SIX's current codes, leaving out
  * funds and units with no minor unit, such as gold, the SDR and the testing code.
  */

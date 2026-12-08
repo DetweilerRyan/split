@@ -4,6 +4,7 @@ import { bankChargeCurrency } from '@/domain/receipt/math';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import {
   type CurrencyCode,
+  convertsTo,
   currencyCodeSchema,
   currencyLabel,
   listCurrencies,
@@ -359,9 +360,9 @@ export function EditReceiptDrawer({
           >
             <option value="">None</option>
             {/* Drops the receipt currency before adding the stored display currency, so a display
-                currency equal to the receipt currency, which a seed or two peers' edits can store,
-                still shows, once, and "None" clears it. The owner chose this on #257; the rest of
-                that state is #262. */}
+                currency equal to the receipt currency, which two peers' edits can store, still
+                shows, once, and "None" clears it. The owner chose this on #257. Everything else
+                reads that state as no conversion, as the owner decided on #262. */}
             {withChosen(
               currencies.filter((code) => code !== snapshot.currency),
               snapshot.displayCurrency,
@@ -372,7 +373,8 @@ export function EditReceiptDrawer({
             ))}
           </select>
         </label>
-        {snapshot.displayCurrency !== null && (
+        {/* A display currency equal to the receipt currency converts nothing, so it needs no rate. */}
+        {convertsTo(snapshot.currency, snapshot.displayCurrency) && (
           <RateField
             snapshot={snapshot}
             refresh={refresh}
@@ -388,7 +390,7 @@ export function EditReceiptDrawer({
               ? snapshot.bankUsd.value
               : ''
           }
-          currency={bankChargeCurrency(snapshot.displayCurrency)}
+          currency={bankChargeCurrency(snapshot)}
           onChange={(amount) => onMeta('bankUsd', amount)}
         />
         <AmountField

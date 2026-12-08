@@ -234,15 +234,24 @@ describe('choosing the display currency and rate', () => {
   });
 
   it('converts nothing when the display currency is the receipt currency, in any case', () => {
-    const snap = makeSnapshot('EUR', [100], [['a']], {
-      displayCurrency: 'eur',
-      bankUsd: 110,
-      rate: 1.05,
-    });
+    const snap = makeSnapshot('EUR', [100], [['a']], { displayCurrency: 'eur', rate: 1.05 });
     const result = computeReceiptMath(snap);
     expect(result.displayCurrency).toBeNull();
     expect(result.effectiveRate).toBeNull();
     expect(result.perPerson[id('a')]?.converted).toBeNull();
+  });
+
+  it('shows a bank charge in USD at the bank rate when the display currency is the receipt currency', () => {
+    const snap = makeSnapshot('EUR', [100], [['a']], {
+      displayCurrency: 'EUR',
+      bankUsd: 110,
+      rate: 1.05,
+    });
+    const result = computeReceiptMath(snap);
+    expect(result.displayCurrency).toBe('USD');
+    expect(result.effectiveRate).toBe(1.1);
+    expect(result.isEstimatedRate).toBe(false);
+    expect(result.perPerson[id('a')]?.converted).toBe(110);
   });
 
   it('falls back to the stored rate when a bank charge is entered but nothing went on the card', () => {
@@ -594,11 +603,19 @@ describe('claimedPercent', () => {
 });
 
 describe('bankChargeCurrency', () => {
+  const eur = currencyCodeSchema.decode('EUR');
+
   it("is the room's display currency", () => {
-    expect(bankChargeCurrency(currencyCodeSchema.decode('JPY'))).toBe('JPY');
+    expect(
+      bankChargeCurrency({ currency: eur, displayCurrency: currencyCodeSchema.decode('JPY') }),
+    ).toBe('JPY');
   });
 
   it('is USD when the room names no display currency', () => {
-    expect(bankChargeCurrency(null)).toBe('USD');
+    expect(bankChargeCurrency({ currency: eur, displayCurrency: null })).toBe('USD');
+  });
+
+  it("is USD when the room's display currency is its receipt currency", () => {
+    expect(bankChargeCurrency({ currency: eur, displayCurrency: eur })).toBe('USD');
   });
 });

@@ -324,7 +324,13 @@ describe('seed hydration into a room that already has data', () => {
 
     hydrateFromSeed(
       doc,
-      decoded({ ...written, displayCurrency: 'usd', rate: 1.08, rateDate: '2026-11-01' }),
+      decoded({
+        ...written,
+        currency: 'EUR',
+        displayCurrency: 'usd',
+        rate: 1.08,
+        rateDate: '2026-11-01',
+      }),
     );
     const snapshot = new ReceiptStore(doc).getSnapshot();
     expect([snapshot.displayCurrency, snapshot.rate, rateDateText(snapshot.rateDate)]).toEqual([
@@ -471,6 +477,19 @@ describe("the room's details in seeds", () => {
 
     hydrateFromSeed(doc, decoded({ ...written, rate: 1.08, rateDate: '2026-11-01' }));
     const meta = doc.getMap('meta');
+    expect(['displayCurrency', 'rate', 'rateDate'].filter((key) => meta.has(key))).toEqual([]);
+  });
+
+  it("stores no display currency, rate or date when a link's display currency is its receipt currency", () => {
+    const reading = readSeed(
+      JSON.stringify({ ...written, currency: 'EUR', displayCurrency: 'eur', rate: 1.08 }),
+    );
+    assert(reading.kind === 'seed', 'the seed reads');
+    const doc = new Y.Doc();
+
+    hydrateFromSeed(doc, reading.seed);
+    const meta = doc.getMap('meta');
+    expect(meta.get('currency')).toBe('EUR');
     expect(['displayCurrency', 'rate', 'rateDate'].filter((key) => meta.has(key))).toEqual([]);
   });
 });

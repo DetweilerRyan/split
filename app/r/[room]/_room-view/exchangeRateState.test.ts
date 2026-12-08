@@ -9,7 +9,6 @@ import {
   type RefreshEnd,
   type RoomRate,
   converts,
-  convertsTo,
   rateState,
   refreshEnded,
   refreshStatus,
@@ -69,20 +68,6 @@ describe('converts', () => {
 
   it('needs no conversion to the receipt currency itself', () => {
     expect(converts(eur, eur)).toBe(false);
-  });
-});
-
-describe('convertsTo', () => {
-  it('converts to another currency', () => {
-    expect(convertsTo(eur, usd)).toBe(true);
-  });
-
-  it('converts to no currency when there is none', () => {
-    expect(convertsTo(eur, null)).toBe(false);
-  });
-
-  it('needs no conversion to the receipt currency itself', () => {
-    expect(convertsTo(eur, eur)).toBe(false);
   });
 });
 

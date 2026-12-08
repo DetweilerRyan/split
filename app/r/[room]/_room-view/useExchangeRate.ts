@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { CurrencyCode } from '@/domain/money/currency';
+import { type CurrencyCode, convertsTo } from '@/domain/money/currency';
 import type { Rate } from '@/domain/money/amount';
 import type { ReceiptStore } from '@/sync/receiptStore';
 import {
@@ -10,7 +10,6 @@ import {
   type RateState,
   type RefreshEnd,
   type RoomRate,
-  convertsTo,
   rateState,
   refreshEnded,
   refreshStatus,

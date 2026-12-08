@@ -317,9 +317,11 @@ describe('computeReceiptMath', () => {
       fc.property(receipt, (r) => {
         const result = computeReceiptMath(snapshotOf(r));
         const people = Object.values(result.perPerson);
-        const display =
-          typeof r.display === 'string' ? (r.bankUsd > 0 ? 'USD' : null) : r.display.code;
-        const displayExponent = typeof r.display === 'string' ? 2 : r.display.exponent;
+        // A display currency that isn't one, or is the receipt's own, is none.
+        const chosen =
+          typeof r.display === 'string' || r.display.code === r.currency.code ? null : r.display;
+        const display = chosen?.code ?? (r.bankUsd > 0 ? 'USD' : null);
+        const displayExponent = chosen?.exponent ?? 2;
         const cardTotalMinor = sum(r.items.map((item) => item.minor)) + r.cardTipMinor;
         const bankApplies = r.bankUsd > 0 && cardTotalMinor > 0;
         const converts =

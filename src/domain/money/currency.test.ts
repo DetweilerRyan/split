@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  convertsTo,
   currencyCodeSchema,
   currencyExponent,
   formatMoney,
@@ -99,6 +100,23 @@ describe('currencyCodeSchema', () => {
       (code) => !currencyCodeSchema.safeDecode(code).success,
     );
     expect(refused).toStrictEqual([]);
+  });
+});
+
+describe('convertsTo', () => {
+  const eur = currencyCodeSchema.decode('EUR');
+  const usd = currencyCodeSchema.decode('USD');
+
+  it('converts to another currency', () => {
+    expect(convertsTo(eur, usd)).toBe(true);
+  });
+
+  it('converts to no currency when there is none', () => {
+    expect(convertsTo(eur, null)).toBe(false);
+  });
+
+  it('needs no conversion to the receipt currency itself', () => {
+    expect(convertsTo(eur, eur)).toBe(false);
   });
 });
 
