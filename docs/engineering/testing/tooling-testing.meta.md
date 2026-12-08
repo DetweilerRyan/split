@@ -33,3 +33,10 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 - **Why it needed saying:** this document names only the two conventions documents, so it could read as the whole list.
 - **It points to the testing index, not to each kind,** because the index lets a kind's document point only to conventions and practices documents.
 - **Real testing's index row used to exclude tooling tests.** [Its sidecar](real-testing.meta.md#covering-the-toolings-real-tests) records that change.
+
+## Running the developer's tests
+
+- **An actor may run programs other than the tool,** such as the developer's test runner. It was "running the program" until [#206](https://github.com/DetweilerRyan/split/issues/206).
+- **Why:** #206 asked for a scenario that scores a file from a real coverage report. A report the screenplay makes up can't show what a real test run writes, such as the columns a coverage tool counts.
+- **What it costs:** that scenario runs the repository's own Vitest by path, about 0.4 s. A tool lifted out of this repository needs its test runner installed, which its unit tests already need.
+- **Option not taken:** a report recorded from one Vitest run and kept as a file. It's faster, but it can't notice when a new Vitest version writes a different report.

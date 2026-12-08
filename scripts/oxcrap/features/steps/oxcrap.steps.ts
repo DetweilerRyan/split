@@ -10,9 +10,11 @@ import {
   changesAfterTheTests,
   linksTheProject,
   runsTests,
+  runsVitest,
   runsTheCheck,
   writesCommentAbove,
   writesFile,
+  writesFileWithByteOrderMark,
   writesFunction,
   writesReportWithoutFunctions,
 } from '../screenplay/tasks.ts';
@@ -39,6 +41,13 @@ Given(
 );
 
 Given(
+  '{word} has a file {string} that starts with a byte-order mark:',
+  ({ actorCalled }, name: string, path: string, text: string) => {
+    actorCalled(name).attemptsTo(writesFileWithByteOrderMark(path, text));
+  },
+);
+
+Given(
   '{word} has written {string} above {string} in {string}',
   ({ actorCalled }, name: string, comment: string, fn: string, path: string) => {
     actorCalled(name).attemptsTo(writesCommentAbove(path, fn, comment));
@@ -55,6 +64,10 @@ Given(
     actorCalled(name).attemptsTo(runsTests(path, share));
   },
 );
+
+Given("{word}'s tests ran under Vitest with coverage", ({ actorCalled }, name: string) => {
+  actorCalled(name).attemptsTo(runsVitest());
+});
 
 Given(
   "{word}'s coverage report for {string} has statements but no functions",

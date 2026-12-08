@@ -29,11 +29,15 @@ export type Notes = {
 // The CLI under test, run as a program, as a developer runs it. oxCrap's folder imports nothing
 // from outside it, so the screenplay reaches the CLI by path rather than by importing it.
 const cli = fileURLToPath(new URL('../../oxcrap.ts', import.meta.url));
+// The repository's own Vitest, run by path too: the project folder has no node_modules of its own.
+const vitest = fileURLToPath(
+  new URL('../../../../node_modules/vitest/vitest.mjs', import.meta.url),
+);
 
 /**
  * A developer in a scenario. Their abilities: a project folder of their own, a plain folder with
- * no git and no package.json, created on first use and deleted after the scenario; and running
- * the check in it.
+ * no git and no package.json, created on first use and deleted after the scenario; running their
+ * tests in it with Vitest; and running the check in it.
  */
 export type Actor = {
   readonly name: string;
@@ -43,6 +47,8 @@ export type Actor = {
   readonly project: string;
   /** Another throwaway folder, outside the project, deleted with it. */
   readonly elsewhere: () => string;
+  /** Runs Vitest with `args` in the project folder. */
+  readonly runsVitest: (args: readonly string[]) => Run;
   /** Runs the check with `args`, from `cwd` (the project folder by default). */
   readonly runsTheCheck: (args: readonly string[], cwd?: string) => Run;
   readonly remember: <K extends keyof Notes>(key: K, value: Notes[K]) => void;
@@ -76,14 +82,22 @@ export function createActor(name: string): Actor {
     return other;
   }
 
-  function runsTheCheck(args: readonly string[], cwd = project()): Run {
-    const result = spawnSync(process.execPath, [cli, ...args], {
+  function runs(program: string, args: readonly string[], cwd: string): Run {
+    const result = spawnSync(process.execPath, [program, ...args], {
       cwd,
       encoding: 'utf8',
       env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
     });
     if (result.error !== undefined) throw result.error;
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+  }
+
+  function runsVitest(args: readonly string[]): Run {
+    return runs(vitest, args, project());
+  }
+
+  function runsTheCheck(args: readonly string[], cwd = project()): Run {
+    return runs(cli, args, cwd);
   }
 
   function remember<K extends keyof Notes>(key: K, value: Notes[K]): void {
@@ -113,6 +127,7 @@ export function createActor(name: string): Actor {
       return project();
     },
     elsewhere,
+    runsVitest,
     runsTheCheck,
     remember,
     recall,

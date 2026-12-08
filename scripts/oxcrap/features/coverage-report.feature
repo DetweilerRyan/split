@@ -57,3 +57,31 @@ Feature: Reading the coverage report
     When Dana runs "oxcrap -c project/.oxcraprc.json" in that other folder
     Then Dana's check passes
     And Dana sees "No CRAP findings."
+
+  Scenario: A file that starts with a byte-order mark gets an editor's columns and its own coverage
+    Given Dana has a file "src/grade.ts" that starts with a byte-order mark:
+      """
+      export const handlers = [(n: number) => (n > 0 ? 1 : 0)];
+      export function grade(n: number) {
+        if (n > 0) return 1;
+        return 0;
+      }
+      """
+    And Dana has a file "src/grade.test.ts":
+      """
+      import { grade } from './grade.ts';
+      
+      test('grades', () => {
+        expect(grade(1)).toBe(1);
+      });
+      """
+    And Dana's tests ran under Vitest with coverage
+    When Dana runs "oxcrap --verbose --coverage coverage/coverage-final.json src"
+    Then Dana sees exactly:
+      """
+      CRAP scores:
+      src/grade.ts:1:26: (anonymous): CRAP 6, complexity 2, coverage 0%
+      src/grade.ts:2:8: grade: CRAP 2.1, complexity 2, coverage 67%
+      
+      No CRAP findings.
+      """

@@ -137,6 +137,19 @@ describe('run', () => {
     ]);
   });
 
+  it('counts first-line columns without a byte-order mark, as editors do, in that file only', () => {
+    const marked = `\uFEFF${branchy('mark', 12)}export const one = (n: number) => n;\n`;
+    const { files, times } = project({ '/repo/src/marked.ts': marked });
+    expect(oxcrap(['--verbose', '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
+      status: 1,
+      stdout: [
+        'CRAP scores:\nsrc/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%, over the limits\nsrc/marked.ts:1:8: mark: CRAP 156, complexity 12, coverage 0%, over the limits\nsrc/marked.ts:15:20: one: CRAP 2, complexity 1, coverage 0%\n',
+        'CRAP findings:\nsrc/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.\nsrc/marked.ts:1:8: mark: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.',
+      ],
+      stderr: [],
+    });
+  });
+
   it('refuses -v, which Node tools read as --version, rather than guessing', () => {
     const { files, times } = project();
     expect(oxcrap(['-v', '--coverage', 'coverage.json', 'src'], files, times)).toEqual({
