@@ -26,10 +26,13 @@ const highGroups = fc.oneof(
   fc.constant([0, 0, 0, 0, 0, 0]),
 );
 
-/** One way to write a group: in any case, with up to four digits of leading zeros. */
+/** One way to write a group: in lower or upper case, padded with zeros to one to four digits. */
 const groupForm = fc.record({ upper: fc.boolean(), digits: fc.integer({ min: 1, max: 4 }) });
 
-/** `address` written with `forms`, and with the zero groups from `start` to `end` as `::`. */
+/**
+ * `address` written with `forms`, and with the zero groups from `start` up to but not including
+ * `end` as `::`.
+ */
 function written(
   address: readonly number[],
   forms: readonly { readonly upper: boolean; readonly digits: number }[],
@@ -44,7 +47,10 @@ function written(
   return `${text.slice(0, zeros[0]).join(':')}::${text.slice(zeros[1]).join(':')}`;
 }
 
-/** Each run of zero groups in `address`, as its start and end. */
+/**
+ * Every range of consecutive zero groups in `address`, not only the longest, as its start and its
+ * end, which is exclusive.
+ */
 function zeroRuns(address: readonly number[]) {
   const runs: [number, number][] = [];
   for (let start = 0; start < address.length; start++) {
@@ -103,7 +109,7 @@ describe('isRateLimited', () => {
 describe('normalizeIp', () => {
   // This includes IPv4-mapped addresses written in hex, which share one /64; #252 is to key them on
   // their IPv4 address.
-  it('keys an address of eight hex groups, in any case, padding or `::` form, on its first four', () => {
+  it('keys an address of eight hex groups, in lower or upper case, padded or with `::`, on its first four', () => {
     fc.assert(
       fc.property(
         groups,
@@ -121,7 +127,10 @@ describe('normalizeIp', () => {
     );
   });
 
-  it('leaves an IPv4 address alone, on its own or after any six IPv6 groups written any way', () => {
+  // Leaving a mixed-notation address outside `::ffff:0:0/96` and `::/96` unchanged, such as
+  // `2001:db8:1:2:3:4:1.2.3.4`, is today's answer, not the intended rule: each change in its last
+  // 32 bits gets its own key. #252 is to key it on its /64.
+  it('leaves an IPv4 address alone, on its own or after any six IPv6 groups, in lower or upper case, padded or with `::`', () => {
     fc.assert(
       fc.property(
         fc.ipV4(),
