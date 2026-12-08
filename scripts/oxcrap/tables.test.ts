@@ -516,6 +516,17 @@ describe('reading a table', () => {
     expect(last(code)).toBe(1);
   });
 
+  it('counts a table of only functions another module exports as a dispatch table', () => {
+    function imported(from: string): Exports | undefined {
+      return from === './handlers.ts'
+        ? { tables: new Map(), functions: new Set(['one', 'two']) }
+        : undefined;
+    }
+    const code =
+      "import { one, two } from './handlers.ts';\nconst T = { a: one, b: two };\nexport function run(k: string) { const handle = T[k]; return handle(); }";
+    expect(last(code, COUNT_ALL, imported)).toBe(1 + 2);
+  });
+
   it('counts a read through a cast on the table', () => {
     const code =
       'const O = { a: () => 1, b: () => 2, c: () => 3 };\nexport function run(k: string) { const h = (O as Record<string, () => number>)[k]; return h(); }';

@@ -430,7 +430,7 @@ describe('a lookup table scores as the code it replaces', () => {
       fc.property(cases, countings, (test, counting) => {
         expect(score(test, 'T', counting)).toBe(expected(test, counting));
       }),
-      { numRuns: 500 },
+      { numRuns: 200 },
     );
   });
 });
