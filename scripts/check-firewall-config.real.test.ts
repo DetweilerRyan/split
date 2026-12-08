@@ -111,7 +111,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
     it('passes when a list of paths to leave out is live in another order', () => {
       function leavingOut(base: object, values: readonly string[]) {
         const path = { type: 'path', op: 'ninc', value: values };
-        return { ...base, conditionGroup: [{ conditions: [path] }] };
+        return { ...base, conditionGroup: [{ conditions: [method, path] }] };
       }
       const response = { active: { ...live, rules: [leavingOut(liveRule, [...paths].reverse())] } };
       const result = check({ firewallEnabled: true, rules: [leavingOut(rule, paths)] }, response);
@@ -126,6 +126,7 @@ describe.skipIf(process.platform !== 'linux')('the firewall check', () => {
     it.each([
       ['a path dropped', ['/api/one']],
       ['a path added', [...paths, '/api/three']],
+      ['a path repeated', [...paths, '/api/one']],
       ['a path changed', ['/api/one', '/api/three']],
     ])('fails with %s, and prints the live configuration', (_change, values) => {
       const response = liveMatching(values);
