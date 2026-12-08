@@ -18,14 +18,15 @@ Reach a preview only through the bypass secret the sandbox proxy adds, as [Sandb
 
 1. **Wait for Vercel to deploy the pushed commit.** `gh pr checks <n>` shows a passing `Vercel` check for it.
 2. **Find the preview's address** in Vercel's comment on the pull request. Use the branch's alias, which follows the branch's latest deploy.
-3. **Ask the owner to set the bypass secret for that host.** Give them the exact host, the pull request's number and the sandbox's name, `$SANDBOX_NAME`.
-4. **Ask the owner for the placeholder the command prints.** The placeholder isn't secret.
+3. **Ask the owner to point the bypass entry at that host.** Give them the exact host and the sandbox's name, `$SANDBOX_NAME`.
+4. **Ask the owner for the entry's placeholder** if you don't have it. It doesn't change when the entry is re-pointed, and it isn't secret.
 5. **Send the placeholder as the `x-vercel-protection-bypass` header to the preview's host only.**
 6. **In a browser, add the header with a route that matches the host.** A page also calls third-party services, and they mustn't get the header.
 7. **Confirm access first.** The preview's home page answers 200. A 401, or a redirect to Vercel, means the header isn't reaching it.
 
 ## Running the checks
 
+- **Finish one preview's checks before asking for the entry to be re-pointed at another.** It reaches one preview at a time.
 - **Run each listed scenario against the preview** through its public pages and endpoints, as a person or an agent would use them.
 - **When a scenario checks sync, open the same page in two separate browser contexts.**
 - **A subagent may run them.** Give it the scenarios, the address and the placeholder.
@@ -43,10 +44,6 @@ Reach a preview only through the bypass secret the sandbox proxy adds, as [Sandb
 - **Under Verification, give each listed check its result,** and link to the comment.
 - **Put each "not checked" result under "For the owner to confirm".** The pull request stays a draft until the owner answers.
 - **Check again before marking ready when a later push changes what a scenario covers.** After any other push, say under Verification which commit the check covered.
-
-## When the pull request closes
-
-- **Ask the owner to remove the preview's secret** when the pull request merges or closes. Give them its placeholder and `$SANDBOX_NAME`, for the command in [Sandbox secrets](../../sandbox/secrets.md#vercels-preview-bypass).
 
 ## Changing this document
 
