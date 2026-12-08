@@ -75,8 +75,10 @@ function allocate<T>(
   });
   const remainder = total - exact.reduce((sum, { share }) => sum + share, 0);
   // The `remainder` parts with the largest fractions get one more unit each, then go back in order.
+  // Ties keep index order with no tie-break: `exact` is in index order, and since ES2019 `sort` is
+  // stable (https://tc39.es/ecma262/#sec-sortindexedproperties).
   return exact
-    .sort((a, b) => (b.fraction !== a.fraction ? b.fraction - a.fraction : a.index - b.index))
+    .sort((a, b) => b.fraction - a.fraction)
     .map(({ part, index, share }, rank) => ({
       part,
       index,
