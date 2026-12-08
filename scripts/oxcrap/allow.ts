@@ -88,7 +88,7 @@ function functionsAt<F extends Fn>(line: number | undefined, parsed: Parsed, amo
   const inside =
     statement !== undefined
       ? among.filter((fn) => {
-          // Stryker disable next-line EqualityOperator: `>` picks the same functions. A function starting at `statement.start` starts on `line`, so `starting` returned it above.
+          // Stryker disable next-line EqualityOperator: `>` picks the same functions. A function starting at `statement.start` starts on `line`, so `starting` returned it above. This also hides the killed `<` mutant.
           const startsInside = fn.offset.start >= statement.start;
           return startsInside && fn.offset.end <= statement.end;
         })
