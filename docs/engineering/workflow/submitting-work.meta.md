@@ -6,6 +6,7 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
 
 ## Draft until done
 
+- **A listed preview check is a condition for ready,** since [#246](https://github.com/DetweilerRyan/split/pull/246). The owner chose preview checks by hand on #243, as [verifying-work.meta.md](verifying-work.meta.md) records. A pull request that lists one isn't done until it has passed.
 - **The state carries the message because GitHub won't merge a draft.** A ready pull request with a message saying "please wait" still reads as mergeable from the pull request list. A draft can't be merged by accident.
 - **Wait for CI before ending the session.** The owner asked for this in a Claude Code session on 2026-12-01, after [#211](https://github.com/DetweilerRyan/split/pull/211). A session opened that pull request as a draft and stopped before CI ran. CI passed minutes later, but the draft sat until the owner asked why it wasn't ready. Waiting with `gh pr checks --watch` lets the session mark it ready, or fix a failure, itself.
   - **`--required`:** a pull request also reports Vercel's checks. A Vercel failure isn't a CI failure, and [CI's failure procedure](../ci.md#when-a-run-fails) doesn't cover it. `--required` waits only for the checks the `guard on main branch` ruleset requires.

@@ -22,7 +22,11 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    - **If it says no checks were reported, wait a few seconds and run it again.** The run hasn't started yet, so this isn't a failure.
    - **If a check fails,** follow [CI](../ci.md#when-a-run-fails), then wait again.
 
-4. **Mark it ready only when** every check in [`AGENTS.md`'s definition of done](../../../AGENTS.md#definition-of-done) passes on the pushed branch, its [CI](../ci.md) run has passed, any preview check its description lists has passed, as [Verifying work](verifying-work.md) says, and every question for the owner has been answered.
+4. **Mark it ready only when:**
+   - every check in [`AGENTS.md`'s definition of done](../../../AGENTS.md#definition-of-done) passes on the pushed branch;
+   - its [CI](../ci.md) run has passed;
+   - any preview check its description lists has passed, as [Verifying work](verifying-work.md) says;
+   - every question for the owner has been answered.
 
    ```bash
    gh pr ready <n>

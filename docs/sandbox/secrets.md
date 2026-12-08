@@ -57,9 +57,15 @@ Previews are behind Vercel Authentication. An agent [verifying work](../engineer
    ```
 
    - **Give an exact host,** the branch's preview alias, never a wildcard such as `*.vercel.app`. A wildcard would also send the secret to other Vercel sites.
-   - **On Windows, the command can run a PowerShell script,** such as `powershell -NoProfile -File <script path>`. Keep the script outside any repository.
+   - **Have the command read the secret from a credential store,** such as PowerShell's `Get-Secret -AsPlainText`. Or pass `--ref` with a 1Password `op://` reference instead of `--command`.
+   - **Never write the secret into a script or a file.**
 
-3. **Give the agent the placeholder it prints.** `sbx secret ls` shows it again. A running session doesn't see the variable, but sending the placeholder works without it.
+3. **Give the agent the placeholder it prints.** `sbx secret ls --host <preview host>` shows it again. A running session doesn't see the variable, but sending the placeholder works without it.
+4. **Remove the host's secret once its branch merges.** Each host gets its own secret and placeholder, so they build up otherwise:
+
+   ```bash
+   sbx secret rm --sandbox <sandbox-name> --placeholder <placeholder>
+   ```
 
 ## Secrets this repository uses
 
