@@ -4,10 +4,11 @@ import { type Counting } from './complexity.ts';
 import { moduleExports, parse } from './functions.ts';
 import type { Imported } from './tables.ts';
 
-// A switch moved into a table, or an `||` chain moved into a Set, must score as it did: that's the
-// move tables.ts exists to see through. Each run writes the table one way of many, and adds code
-// that must, or must not, change the answer. The answer comes from code with no table at all,
-// never from tables.ts:
+// A switch moved into a table must score as it did: that's the move tables.ts exists to see
+// through. A membership test, `.has`, `.includes` or `in`, must add exactly 1 to what the code
+// scores with no table, however many entries the table holds (#263). Each run writes the table one
+// way of many, and adds code that must, or must not, change the answer. The answer comes from code
+// with no table at all, never from tables.ts:
 // - **Where the table lives:** in the file, imported whole, or with its handlers imported.
 // - **How its handlers are written:** as arrows in the table, or every entry naming one function
 //   the file declares, exports or default-exports. A default-exported function expression,
@@ -24,7 +25,7 @@ import type { Imported } from './tables.ts';
 // - **A local of the same name:** a parameter, a `const`, or a hoisted `var` hides the table, so
 //   it reads as no table; one in a sibling block doesn't hide it.
 
-/** Dispatch tables stand for a switch; membership tests for an `||` chain. */
+/** Dispatch tables stand for a switch; a membership test for one decision. */
 type Kind = 'object' | 'map' | 'set' | 'array' | 'in';
 type Placement = 'same' | 'importedTable' | 'importedHandlers' | 'namedHandler';
 /** How a module declares the one function every entry names, in the `namedHandler` placement. */
@@ -401,10 +402,6 @@ function switchVersion(names: readonly string[]) {
   return `export function run(k: string) {\n  switch (k) {\n${cases}\n  }\n  return -1;\n}`;
 }
 
-function chainVersion(names: readonly string[]) {
-  return `export function run(k: string) { return ${names.map((name) => `k === '${name}'`).join(' || ')}; }`;
-}
-
 /** Whether every entry names an `h` the module never binds, so the table holds no function. */
 function unboundHandler(test: Case) {
   return (
@@ -414,17 +411,20 @@ function unboundHandler(test: Case) {
   );
 }
 
-/** What `run` must score: as the code with no table, or as a read of no table at all. */
+/**
+ * What `run` must score: as a read of no table at all; as the switch a dispatch stands for; or, for
+ * a membership test, 1 more than a read of no table.
+ */
 function expected(test: Case, counting: Counting) {
+  const noTable = score(test, 'Nope', counting);
   const hidden = test.shadow === 'param' || test.shadow === 'local' || test.shadow === 'hoistedVar';
-  if (changesTable(test) || hidden || staticRead(test) || unboundHandler(test)) {
-    return score(test, 'Nope', counting);
-  }
-  const plain = isDispatch(test.kind) ? switchVersion(test.names) : chainVersion(test.names);
+  if (changesTable(test) || hidden || staticRead(test) || unboundHandler(test)) return noTable;
+  if (!isDispatch(test.kind)) return noTable === undefined ? undefined : noTable + 1;
+  const plain = switchVersion(test.names);
   return parse('plain.ts', plain, counting).functions.find((fn) => fn.label === 'run')?.complexity;
 }
 
-describe('a lookup table scores as the code it replaces', () => {
+describe('a lookup table scores as the code it replaces, and a membership test as one decision', () => {
   it('wherever it lives, however it’s read, and whatever else the code does with it', () => {
     fc.assert(
       fc.property(cases, countings, (test, counting) => {

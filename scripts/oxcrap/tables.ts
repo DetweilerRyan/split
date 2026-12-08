@@ -1,8 +1,9 @@
 // Finds a module's static lookup tables, and counts the reads of them that stand for branches. A
 // table controls flow when a read decides which code runs: a dispatch table, whose entries hold a
 // function, read with a runtime key, counts like a switch; and a membership test, `.has`,
-// `.includes` or `in`, counts like an `||` chain. A table of plain values only decides which value
-// comes back, so reading it counts nothing. Why is in oxcrap.meta.md, "Lookup tables count".
+// `.includes` or `in`, counts as one two-way decision, in or out, whatever the table's size. A
+// table of plain values only decides which value comes back, so reading it counts nothing. Why is
+// in oxcrap.meta.md, "Lookup tables count" and "A membership test adds 1".
 import {
   type AstNode,
   children,
@@ -398,7 +399,7 @@ function mutatorCallee(callee: AstNode): Named | undefined {
 }
 
 /** Whether a method changes the Set, Map or array it's called on. */
-// @crap-allow CRAP 14, complexity 14. One list of the methods that change a collection: splitting it would scatter one idea, and a Set of them would count the same (#82).
+// @crap-allow CRAP 14, complexity 14. One list of the methods that change a collection: splitting it would scatter one idea, and _least power_ rules out moving them into a Set, which oxCrap would count as one branch (#82, #263).
 function isMutator(method: string) {
   switch (method) {
     case 'set':
@@ -430,11 +431,11 @@ function staticKey(node: unknown): boolean {
   return node.type === 'TemplateLiteral' && parseList(node.expressions).length === 0;
 }
 
-/** What a membership test over `entries` adds, as the `||` chain it stands for would. */
-function membership(entries: number, counting: Counting) {
-  if (counting.logicalOperators === 'each') return Math.max(entries - 1, 0);
-  return entries > 1 ? 1 : 0;
-}
+/**
+ * What a membership test adds: one decision, in or out, whatever the table's size and whatever
+ * `logicalOperators` says (#263).
+ */
+const MEMBERSHIP = 1;
 
 /** What a dispatch over `entries` adds, as the switch it stands for would. */
 function dispatch(entries: number, counting: Counting) {
@@ -457,9 +458,9 @@ function methodAdds(call: AstNode, readable: Readable, counting: Counting) {
   if (table === undefined || !isNode(callee.property)) return 0;
   switch (callee.property.name) {
     case 'has':
-      return table.kind === 'set' || table.kind === 'map' ? membership(table.entries, counting) : 0;
+      return table.kind === 'set' || table.kind === 'map' ? MEMBERSHIP : 0;
     case 'includes':
-      return table.kind === 'array' ? membership(table.entries, counting) : 0;
+      return table.kind === 'array' ? MEMBERSHIP : 0;
     case 'get':
       return getAdds(call, table, counting);
     default:
@@ -487,8 +488,8 @@ function callAdds(call: AstNode, readable: Readable, counting: Counting) {
 }
 
 /**
- * How many paths `node` adds by reading one of `tables`, as the switch or `||` chain it stands for
- * would. 0 for any other node.
+ * How many paths `node` adds by reading one of `tables`: a dispatch as the switch it stands for
+ * would, a membership test as one decision. 0 for any other node.
  */
 export function lookupAdds(node: AstNode, readable: Readable, counting: Counting) {
   switch (node.type) {
@@ -497,7 +498,7 @@ export function lookupAdds(node: AstNode, readable: Readable, counting: Counting
     case 'MemberExpression':
       return indexAdds(node, readable, counting);
     case 'BinaryExpression':
-      return inAdds(node, readable, counting);
+      return inAdds(node, readable);
     default:
       return 0;
   }
@@ -510,8 +511,8 @@ function indexAdds(member: AstNode, readable: Readable, counting: Counting) {
   return table.kind === 'object' || table.kind === 'array' ? dispatch(table.entries, counting) : 0;
 }
 
-/** `k in T`: membership of an object's keys, as the `||` chain it stands for. */
-function inAdds(binary: AstNode, readable: Readable, counting: Counting) {
+/** `k in T`: membership of an object's keys, one decision. */
+function inAdds(binary: AstNode, readable: Readable) {
   const table = binary.operator === 'in' ? tableNamed(binary.right, readable) : undefined;
-  return table?.kind === 'object' ? membership(table.entries, counting) : 0;
+  return table?.kind === 'object' ? MEMBERSHIP : 0;
 }
