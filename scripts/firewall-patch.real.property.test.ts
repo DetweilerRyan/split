@@ -82,10 +82,10 @@ describe.skipIf(process.platform !== 'linux')(
           const result = patch({ rules: file }, { active: { rules: live } });
           expect(result.status).toBe(0);
           // The earliest rate limit rule on each side, found by place, not by id.
-          const { id: _id, ...own } = file[file.findIndex(isLimit)]!;
+          const { id: _id, ...own } = file.find(isLimit)!;
           expect(JSON.parse(result.stdout)).toStrictEqual({
             action: 'rules.update',
-            id: live[live.findIndex(isLimit)]!.id,
+            id: live.find(isLimit)!.id,
             value: own,
           });
         }),
