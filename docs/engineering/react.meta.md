@@ -125,6 +125,14 @@ The owner asked for web research on seven questions the review left open, and ch
   - **The boundary with [Next.js](nextjs.md):** this document says how a component or hook is written; that one says where code runs, and how the framework's APIs are used. Browser APIs stays here, and points there for the URL.
 - **Not taken:** "front end" as the umbrella for the two documents, which the owner rejected since Next.js is full stack.
 
+## Containers in server and client components
+
+- **Containers stay in the shared Components section,** with their client-only lines marked, as the owner decided on #291 ([recorded](https://github.com/DetweilerRyan/split/pull/291#issuecomment-7556042221)).
+- **A client container may call hooks; a server one only places element slots.** A server component can't call hooks, so it wires only by placing what its caller rendered.
+- **Render-function slots are client only.** A function can't cross from a server component to a client one: "Props passed to Client Components need to be serializable" (`node_modules/next/dist/docs/01-app/01-getting-started/05-server-and-client-components.md`, Next 16.4.5). So binding a nested container in a render function is client only too.
+- **Providing a context is client only.** The same guide says: "React context is not supported in Server Components".
+- **Shared:** element slots, `className` placement, composition roots, and taking the store and services as props.
+
 ## Hooks per concern
 
 - **"Hooks per concern":** the owner's answer on [#93](https://github.com/DetweilerRyan/split/issues/93) for splitting `RoomView`: `useIdentity`, `useSeedImport`, `useSharing`, `useExchangeRate`, `useToast` and so on, each a function of its inputs, with `RoomView` composing them and rendering.
