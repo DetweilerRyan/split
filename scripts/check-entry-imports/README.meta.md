@@ -117,6 +117,16 @@ The decisions behind each fix:
   - **`src/env.ts`'s `throwawayDistDir` reads the variable,** since [types and schemas](../../docs/engineering/types-and-schemas.md#the-environment) has every variable parsed there. It takes only a folder at the root whose name starts with `.next-entry-imports-`, the prefix the check makes and git ignores.
     - **Why only that prefix:** Next empties the folder it builds into ([`distDir`'s docs](../../node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/distDir.md): it "will sometimes delete its contents"). Review round 1 of #318 deleted a file with `THROWAWAY_DIST_DIR=victim npx next build`, when any root folder's name was accepted, so `src`, `app` or `node_modules` could have been emptied.
     - **The owner's decision** on #318 ([comment](https://github.com/DetweilerRyan/split/pull/318#issuecomment-7568251890)): "accept only the ignored prefix."
+    - **Stryker can't mutate the pattern.** `stryker.config.json` sets `ignoreStatic`, and the regex is built when `src/env.ts` loads, so its mutants are "Ignored (static)". Review round 2 of #318 found that nothing tested the `^` anchor or the escaped dot. So the pattern's mutants were checked by hand on 2026-12-09, each against the properties and the examples:
+
+      | Mutant                            | Properties | Examples |
+      | :-------------------------------- | :--------- | :------- |
+      | `^` dropped                       | fail       | fail     |
+      | `+` made `*`                      | pass       | fail     |
+      | the prefix's dot unescaped        | fail       | fail     |
+      | any root folder's name, as before | fail       | fail     |
+      | a dot allowed after the prefix    | fail       | fail     |
+      | `/` allowed after the prefix      | fail       | fail     |
   - **A run stopped by SIGINT or SIGTERM removes its folder.** Node dies at once on either signal unless something listens, which skipped the removal (review round 1 of #318).
     - **The check listens for both,** and exits with 130 or 143 after removing the folder. Node can't run a listener while `spawnSync` blocks, so it reads the signal after one more turn of the event loop. Without that turn, the process ended with status 0.
     - **A Ctrl-C reaches Next too,** whose analysis then fails. So the check prints that failure before exiting with 130.

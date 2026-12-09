@@ -150,6 +150,11 @@ describe('throwawayDistDir', () => {
     '.next-entry-imports-a/b',
     '.next-entry-imports-a\\b',
     '.next-entry-imports-..',
+    // The prefix after another folder, or after another character than the dot (#318, round 2).
+    '../.next-entry-imports-a1b2c3',
+    'src/.next-entry-imports-a1b2c3',
+    '/tmp/.next-entry-imports-a1b2c3',
+    'xnext-entry-imports-a1b2c3',
   ])(
     "refuses %j, which isn't a folder's name at the project's root, naming the variable",
     (folder) => {
