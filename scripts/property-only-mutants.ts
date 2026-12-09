@@ -39,20 +39,24 @@ export type Report = {
 };
 
 /**
- * `path` as a glob that matches only itself. Stryker's `mutate` and Vitest's `include` read globs,
- * so a folder such as Next's `[room]` would be a character class (#310). Each glob character goes
- * in a class of its own, since Stryker turns a backslash, the usual escape, into a slash.
+ * `path`, a path from the root such as `app/r/[room]/x.ts`, as a glob that matches only itself.
+ * Stryker's `mutate` reads globs with minimatch, and Vitest's `include` with picomatch, so a folder
+ * such as Next's `[room]` would be a character class (#310). Each character either reads as special
+ * goes in a class of its own, since Stryker turns a backslash, the usual escape, into a slash. `!`
+ * and `@` stay as they are: they're special only before `(`, which is escaped, or `!` at a glob's
+ * start, where a path from the root never has it. `^` and `$` stay too, since escaping them broke
+ * minimatch. property-only-mutants.property.test.ts checks both readers on generated paths.
  */
 export function literalGlob(path: string): string {
-  return path.replaceAll(/[[\]*?(){}]/g, (character) => `[${character}]`);
+  return path.replaceAll(/[[\]*?(){}|+]/g, (character) => `[${character}]`);
 }
 
 /**
- * Whether no glob can match `path` literally: a comma inside braces, which Stryker expands as a
- * list of choices before it reads a class.
+ * Whether no glob can match `path` literally: a comma with a brace, which minimatch may expand as a
+ * list of choices before it reads a class, wherever the braces are.
  */
 export function unglobbable(path: string): boolean {
-  return /\{[^}]*,/.test(path);
+  return /[{}]/.test(path) && path.includes(',');
 }
 
 /**
@@ -223,9 +227,7 @@ export function listPropertyOnlyMutants(
   }
   const { module } = found;
   if (unglobbable(module)) {
-    output.error(
-      `${module} has a comma inside braces, which Stryker's globs can't match literally.`,
-    );
+    output.error(`${module} has a comma and a brace, which Stryker's globs can't match literally.`);
     return 2;
   }
   const tests = readModuleTests(root, module);
