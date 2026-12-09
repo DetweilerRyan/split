@@ -12,11 +12,11 @@ export const TOAST_MS = 5000;
 export function useToast(scheduler: Scheduler) {
   const [message, setMessage] = useState('');
   // What cancels the pending clear, and when it's due, on the scheduler's monotonic clock; whether
-  // it's paused; and, while paused, the time left.
+  // it's paused; and, while paused, the time left, or `undefined` when there's no clear to resume.
   const cancel = useRef<(() => void) | undefined>(undefined);
   const dueAt = useRef(0);
   const paused = useRef(false);
-  const left = useRef(0);
+  const left = useRef<number | undefined>(undefined);
 
   useEffect(
     () => () => {
@@ -42,7 +42,7 @@ export function useToast(scheduler: Scheduler) {
       left.current = TOAST_MS;
       return;
     }
-    left.current = 0;
+    left.current = undefined;
     clearIn(TOAST_MS);
   }
 
@@ -52,15 +52,16 @@ export function useToast(scheduler: Scheduler) {
     cancel.current();
     cancel.current = undefined;
     // A monotonic clock, such as performance.now(), reads fractions, and a timer takes only a
-    // whole number that isn't negative: round up, so the toast never clears early.
+    // whole number that isn't negative: round up, so the toast never clears early. A toast paused
+    // as it falls due, before its timer ran, has 0 left, and clears as soon as it's resumed (#309).
     left.current = Math.max(0, Math.ceil(dueAt.current - scheduler.now()));
   }
 
   function resume() {
     paused.current = false;
-    if (cancel.current !== undefined || left.current === 0) return;
+    if (cancel.current !== undefined || left.current === undefined) return;
     clearIn(left.current);
-    left.current = 0;
+    left.current = undefined;
   }
 
   return { message, showToast, pause, resume } as const;
