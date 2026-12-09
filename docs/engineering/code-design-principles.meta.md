@@ -303,6 +303,7 @@ Asked for on [#116](https://github.com/DetweilerRyan/split/issues/116): the chec
 | Core and shell  | `no-restricted-properties` in the same override, since #299: `Temporal.Now`, `Math.random` and `process.env`                                                                                            |   13 | 4 `Temporal.Now`, 1 `Math.random` and 8 `process.env`, in the same files. Each `process.env` read is also one of the 35 above                                           |
 | Core and shell  | The same two lists again in a last `src/domain/` override, its tests and helpers included, since #299                                                                                                   |    0 | The domain's own lists, from #116 and #292, gave way to the copy, which keeps the domain's messages                                                                     |
 | Core and shell  | `no-restricted-properties` everywhere: `vi.stubGlobal`, since #299, for #293                                                                                                                            |    0 |                                                                                                                                                                         |
+| Core and shell  | `no-restricted-properties` everywhere: `vi.useFakeTimers`, since #299's second pull request                                                                                                             |    0 | That pull request replaced the last uses, in the toast's, the room's and the exchange rates' tests, with a fake scheduler or a required `now`                           |
 
 - **`functional/no-module-let` is a rule in the functional plugin,** not a plugin of its own. It's _contained state_'s, as the plugin's other two rules are, so it shares their file, their test setup and their `jsPlugins` entry. None of oxlint's built-in rules fits: `no-var` bans every `var` and no `let`, and `prefer-const` reports only a `let` that's never reassigned.
   - **What counts as module-level:** a `let` in the module's own scope or a namespace's, exported or not, and a `var` that no function or static block holds, since a block doesn't scope a `var`. A `let` in a top-level block, such as a `for` loop's counter, lives only as long as the block. A `declare`d one, or one in a `declare namespace` or `declare global`, names a type and holds nothing.
@@ -461,6 +462,7 @@ The design proposal checked each quote on 2026-12-09.
   - **Its messages are the domain's own,** "src/domain/ has no effects" and "has no hidden inputs", restored in review round 1. The app's messages offered a prop, a context or `next/navigation`, none of which the domain has.
   - **Not taken: `oxlint.config.ts`,** where one constant could hold the list. The owner chose the JSON copies with a test, in decision 6.
 - **`vi.stubGlobal` is refused in every list,** the top level's included, so a test in `scripts/` or `e2e/` is refused too. #293 counted no uses anywhere.
+- **`vi.useFakeTimers` joined it in #299's second pull request,** once no test anywhere used it, with a message naming the fake scheduler.
 - **The `Date` entries through `globalThis`, `window` and `self` left the app's list,** since the objects themselves are refused. They stay in the top level's and the exemptions' lists.
 - **Each message names _core and shell_** and says what to do instead, as _deep modules_ asks of an error.
   - **Only `location` and `history` point to `next/navigation`.** The rest of the app's messages say to take the value "as an argument from the root that builds this code", which a prop also is.
@@ -487,6 +489,20 @@ At `main`'s 897b47b, oxlint found 48 problems in 13 files, all outside the roots
 | `src/env.ts`                                 | `process.env`                               | The third pull request  |
 
 - **Nothing else needed changing to pass lint.** No test used `vi.stubGlobal`, and no `src/domain/` file named a newly banned global.
+
+### The client's migration (#299's second pull request)
+
+The second pull request migrated the eleven client files above, and took them out of the temporary override. It follows the proposal's §1 to §3 and §5, with the owner's decisions.
+
+- **Deleted, as one-line adapters:** `clipboard.ts`, `confirmDialog.ts`, `useSiteOrigin.ts` and `deviceStorage()`.
+  - **The root passes `navigator.clipboard` and `location.origin`.** `useSharing` takes the origin as a string, since the root runs only in the browser, so there's no server render without one.
+  - **`discardWarning` carries its `confirm`.** No dialog sets one yet, so the root passes none.
+- **Factories, since each adds logic:** `createPageHide`, `createDeviceStorage`, `createSavedIdentity`, `createScheduler`, `rateSources`, and `liveblocksAuthEndpoint`'s platform argument.
+  - **`createSavedIdentity` keeps its same-tab listeners in its closure,** so two instances don't hear each other's saves.
+  - **The root passes `window` to `createScheduler` and `rateSources`,** which keeps `setTimeout` and `fetch` bound to it. A browser refuses either called as another object's method.
+- **`PageHideContext` is the one context,** with a `null` default. `usePageHide` throws without a provider, as decision 1 asks.
+- **`createItemId(now, random)` takes plain values,** an epoch-millisecond time and a number from 0 up to 1. `createRoomId` takes a function, since it checks what a UUID source makes. An item id's parts need no check, so the domain function stays a function of plain data.
+- **`getRoomProvider` takes a platform:** the cache, the Liveblocks server, the auth callback and the new item ids. The root reads `publicEnv.liveblocksBaseUrl` until the third pull request makes `src/env.ts` pure.
 
 ### What would reopen it
 
