@@ -1,6 +1,6 @@
 # `render/no-parse`
 
-An [oxlint](https://oxc.rs/docs/guide/usage/linter.html) JS plugin rule that reports a parse call made directly in a React component's or hook's body, which [components](../../docs/engineering/components.md#code-design-principles) bans. It checks syntax only, so it needs no type information.
+An [oxlint](https://oxc.rs/docs/guide/usage/linter.html) JS plugin rule that reports a parse call made directly in a React component's or hook's body, which [React](../../docs/engineering/react.md#code-design-principles) bans. It checks syntax only, so it needs no type information.
 
 The plugin is one file, [`render.ts`](render.ts), with no runtime dependencies. Its only import is a type from `oxlint/plugins-dev`.
 

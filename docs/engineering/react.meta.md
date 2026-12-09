@@ -1,6 +1,6 @@
-# Components and hooks: reasons
+# React: reasons
 
-The reasons for [Components and hooks](components.md)' rules.
+The reasons for [React](react.md)'s rules.
 
 ## Layout: where the rules came from
 
@@ -25,7 +25,7 @@ The reasons for [Components and hooks](components.md)' rules.
 
 ## Containers
 
-- **Moved here from component and hook testing,** with React's specifics from collaboration testing conventions, as the owner asked on #169 ([recorded](https://github.com/DetweilerRyan/split/pull/169#issuecomment-7224537910)): "i am interested in the collaboration-tsting-conventions doc staying general and avoiding coupling itself to react components or hooks while components.md can reference collaboration-testing-conventions.md and provide specifics". Component and hook testing keeps how a container is tested.
+- **Moved here from component and hook testing,** with React's specifics from collaboration testing conventions, as the owner asked on #169 ([recorded](https://github.com/DetweilerRyan/split/pull/169#issuecomment-7224537910)): "i am interested in the collaboration-tsting-conventions doc staying general and avoiding coupling itself to react components or hooks while react.md can reference collaboration-testing-conventions.md and provide specifics". Component and hook testing keeps how a container is tested.
 - **Hooks are called directly** for React's rules of hooks, quoted in [component and hook testing's sidecar](testing/component-and-hook-testing.meta.md).
 - **A container is `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** as the owner chose on #169. In review the owner first proposed the container as `<component>.root.tsx` ([comment](https://github.com/DetweilerRyan/split/pull/169#discussion_r4721563160)), and invited push-back; the session pointed out that "root" already means the composition root in these documents. The owner then asked for it the other way round, and chose it ([recorded](https://github.com/DetweilerRyan/split/pull/169#issuecomment-7224190409)).
   - **`.root` reads like the other file infixes** (`.test`, `.meta`, `.browser`): the composition root is about its container, wiring it and holding no logic.
@@ -116,8 +116,14 @@ The owner asked for web research on seven questions the review left open, and ch
 
 ## The document's name
 
-- **Retitled "Components and hooks" on [#286](https://github.com/DetweilerRyan/split/issues/286),** when the hook rule and the browser-API rules moved here, as the owner agreed there.
-- **The file stays `components.md`.** Renaming it would change every link to it, and the lint messages that name it. The owner may still ask for a new name.
+- **First `components.md`, "Components".** It was retitled "Components and hooks" on [#286](https://github.com/DetweilerRyan/split/issues/286), when the hook rule and the browser-API rules moved here, and kept its file name.
+- **Renamed `react.md`, "React", on #291,** as the owner decided ([recorded](https://github.com/DetweilerRyan/split/pull/291#issuecomment-7555665424)): "react.md and full-stack nextjs.md, do it in 291".
+  - **The owner's reason:** "the components.md doc name feels a bit too specific and so does nextjs.md" ([recorded](https://github.com/DetweilerRyan/split/pull/291#issuecomment-7555564044)).
+  - **It covers server components too.** The owner noted that "existing or future guidance in components.md may apply to server side components as well". So each section says where it applies.
+  - **Hooks and Browser APIs are client only,** since a server component can't call a hook or reach the browser. Next's guide says to use Client Components for "Lifecycle logic", "Browser-only APIs" and "Custom hooks" (`node_modules/next/dist/docs/01-app/01-getting-started/05-server-and-client-components.md`, Next 16.4.5).
+  - **A line marked _(client)_** in a shared section needs state, effects or a hook, such as `useState`, a dialog that closes, or a field that writes when left.
+  - **The boundary with [Next.js](nextjs.md):** this document says how a component or hook is written; that one says where code runs, and how the framework's APIs are used. Browser APIs stays here, and points there for the URL.
+- **Not taken:** "front end" as the umbrella for the two documents, which the owner rejected since Next.js is full stack.
 
 ## Hooks per concern
 
@@ -137,14 +143,14 @@ The owner asked for web research on seven questions the review left open, and ch
 - **Why an adapter:**
   - **A replaced global is replaced for every module that names it,** until the test restores it. An adapter makes the seam one module, which a test mocks, or whose result a composition root passes in.
   - **A default argument that reads a global** hides the global in a signature. It needed a `typeof window` check, since the default runs wherever the hook does.
-  - **Next names the same globals** as what a Client Component may use: "Browser-only APIs. E.g. `localStorage`, `window`, `navigator.geolocation`, etc." (`node_modules/next/dist/docs/01-app/01-getting-started/05-server-and-client-components.md`, Next 16.4.5).
+  - **Next names the same globals** as what a Client Component may use: "Browser-only APIs. E.g. `localStorage`, `window`, `navigator.geolocation`, etc." (`node_modules/next/dist/docs/01-app/01-getting-started/05-server-and-client-react.md`, Next 16.4.5).
 - **Timers and `fetch` need no adapter,** decided in the session on #286, and confirmed by the owner for `fetch` on #291 ([recorded](https://github.com/DetweilerRyan/split/pull/291#issuecomment-7542340743)). The issue left it open: a timer adapter, or the bare `setTimeout` if the lint rule didn't cover it. The rule doesn't.
   - Node and the browser both have them, and Vitest's fake timers replace timers in a test, as the toast's tests already did.
   - An adapter would only pass the call through, which [_deep modules_](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour) says to remove.
   - The issue's wording listed timers among the APIs an adapter reaches. They're named instead in their own rule, which says they need none.
 - **The clipboard has an adapter, and the composition root has no exemption,** decided in the session on #286. An override for the root would make it a second file naming a global, and would let it name any of them. The root imports the adapter and passes what it gives to the container, whose tests pass a fake, as before.
 - **The share link's origin is the page's own,** read through `useSyncExternalStore`. A preview uses a separate Liveblocks project, so its link must stay on the preview. Vercel's production URL would send it to production, where the room doesn't exist. The server snapshot is none, and the link is then blank, as it was outside a browser.
-- **The container reads the origin and passes it to `useSharing`,** so the hook still takes its browser state as an argument, as [Hooks](components.md#hooks) asks. Its test passes plain origins.
+- **The container reads the origin and passes it to `useSharing`,** so the hook still takes its browser state as an argument, as [Hooks](react.md#hooks) asks. Its test passes plain origins.
 
 ### The lint rule
 

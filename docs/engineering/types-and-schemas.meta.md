@@ -65,7 +65,7 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - **Why:** it had read as `''`, hiding what a peer stored until someone wrote over it. The owner's [decision](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294551530) is that a peer's value isn't hidden and then overwritten.
   - **Found by** an independent review of #183's first pull request.
   - **`parsedFieldGenericSchema` only reads.** Its transform runs one way, so a write goes through the bare codec.
-- **The never-parse-in-render rule lives in [components](components.md#code-design-principles),** which owns how a component handles values; this document points to it. [`render/no-parse`](../../scripts/lint/render.md) checks it.
+- **The never-parse-in-render rule lives in [React](react.md#code-design-principles),** which owns how a component handles values; this document points to it. [`render/no-parse`](../../scripts/lint/render.md) checks it.
 - **What would reopen it:** a free-text field whose raw text the UI can't show. Or an enum-like field whose stored value a person needs to see.
 
 ### The environment

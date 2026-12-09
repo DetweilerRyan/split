@@ -1,5 +1,5 @@
 // The address the app is served from. This is the only module that names `location`, as
-// docs/engineering/components.md asks of a browser API.
+// docs/engineering/react.md asks of a browser API.
 import { useSyncExternalStore } from 'react';
 
 /** The origin never changes while the page is open, so there's nothing to subscribe to. */

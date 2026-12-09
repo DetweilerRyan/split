@@ -1,5 +1,5 @@
 // The browser's `localStorage`, and its `storage` event. This is the only module that names them,
-// as docs/engineering/components.md asks of a browser API, so a test replaces this module.
+// as docs/engineering/react.md asks of a browser API, so a test replaces this module.
 
 /** This device's `localStorage`, which persists across reloads and is shared by the site's tabs. */
 export function deviceStorage(): Storage {

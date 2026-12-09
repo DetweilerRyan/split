@@ -77,7 +77,7 @@ function useFieldText(value: number | '', currency: CurrencyCode | null) {
 }
 
 /**
- * A text field for an amount or a rate, with the decimal keyboard on a phone, as components.md
+ * A text field for an amount or a rate, with the decimal keyboard on a phone, as react.md
  * says. It writes when the person has changed its text and leaves it, presses Enter, or leaves the
  * page, as switching apps on a phone or closing the tab does. It shows a new stored value when one
  * arrives, in the person's locale, as `12,50` in German.
