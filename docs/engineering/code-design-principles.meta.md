@@ -363,7 +363,9 @@ Each was read on 2026-12-09, and quoted only where the page was read.
   - **It's randomness,** which _core and shell_ asks the shell to pass in.
   - **`createRoomId` and `createSessionUserId` take the UUID as an argument.** Their callers in the shell pass `crypto.randomUUID()`. A UUID kept callers simpler than a `randomUUID` function.
   - **The first draft left `crypto` allowed everywhere,** since the issue didn't ask to move the random part out. The owner chose to refuse it.
-- **Shell code calls `crypto` directly,** as it calls timers and `fetch`, since Node and the browser both have it. [Browser APIs](react.md#browser-apis) says so.
+- **Shell code calls `crypto` directly,** as it calls timers and `fetch`, since Node and the browser both have it.
+- **_Core and shell_ owns that permission,** the owner decided on [#292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7558019108). It covers server and client code, so it moved out of React's Browser APIs, which now points here.
+- **_Least power_'s exceptions are open:** a framework guide in this folder may name another, the owner decided on the same comment. The principle names no framework, so [Next.js's Fast Refresh rule](nextjs.md#fast-refresh) names its own.
 - **The globals through `globalThis` and `self`:**
   - **In `app/` and `src/`, the seven #286 bans,** with #286's message and a sentence naming _core and shell_.
   - **In `src/domain/`, every global the domain refuses,** with the domain's message. Its override replaces the rule's options, and the domain refuses timers, `fetch` and `indexedDB` too.

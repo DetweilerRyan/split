@@ -35,7 +35,7 @@ Before using or changing a Next.js API, file convention or `next.config.ts` opti
 
 - **Keep a client-side connection that must outlive Fast Refresh on `globalThis`,** set on first use, such as a chat socket.
   - **Say so in a comment beside it,** citing Next's [Fast Refresh guide](../../node_modules/next/dist/docs/03-architecture/fast-refresh.md).
-  - **It's an exception to [_least power_](code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job)'s ban on writing to a global.** Keep everything else off `globalThis`.
+  - **It's the one exception Fast Refresh adds to [_least power_](code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job)'s ban on writing to a global.**
 
 ## `next.config.ts`
 

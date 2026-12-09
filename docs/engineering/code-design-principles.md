@@ -25,7 +25,8 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Reach anything ambient through an argument, or through the one module that names it, never through a global where it's used.** Ambient means what the runtime gives every module: a browser API, an environment variable, the clock and randomness.
   - **Test it by asking whether a test could replace it without replacing a global.** One module or argument is then the only place to replace it, and the only place a reader looks.
   - **Reading a global through `globalThis` or `self` is still reading the global.**
-  - **[Browser APIs](react.md#browser-apis) says which module reaches each browser API, and which globals code calls directly.** [The environment](types-and-schemas.md#the-environment) names the one module that reads environment variables.
+  - **The shell may call the platform's timers, `fetch` and `crypto` directly.** Every runtime the app uses has them, so they need no module of their own.
+  - **[Browser APIs](react.md#browser-apis) says which module reaches each browser API.** [The environment](types-and-schemas.md#the-environment) names the one module that reads environment variables.
 - **A business decision your change adds or edits in a component or hook goes in the domain,** and the UI calls it.
 
 ```ts
@@ -61,7 +62,7 @@ This borrows the W3C's rule of least power, which is about choosing among langua
 - **Don't turn a `switch` or a chain of conditions into a lookup table to shorten it or to pass a CRAP limit,** whether it's a `Map`, an object or a `Set` read at run time, and whether or not it's called a registry. It hides the branches from a reader without removing them. A table of plain values read for its value, such as region codes to currencies, is data, and a `switch` that only picks such a value may become one. A membership test, such as a `Set`'s `has`, is a branch: one, however many entries the table holds.
 - **Use a registry rarely,** a table of handlers looked up by a key at run time. It's among the most dynamic constructs here, so the problem has to need it: cases added at run time by code the module can't know about, which an interface passed in can't serve. Say in a comment beside it why nothing weaker works.
 - **Prefer declarative config and plain data to code that builds the same thing at run time,** but never in place of branches, except a `switch` that only picks a plain value, as the rule above says.
-- **Never write to a global or to a built-in's prototype,** such as a property of `globalThis` or a method on `Array.prototype`. A polyfill and an entry point a tool runs, such as a test setup file, are the exceptions.
+- **Never write to a global or to a built-in's prototype,** such as a property of `globalThis` or a method on `Array.prototype`. A polyfill and an entry point a tool runs, such as a test setup file, are the exceptions. A framework guide in this folder may name another.
   - **Test it by asking whether the write changes code that never imported the writer.** Every module shares a global, so a write there reaches all of them.
 - **In a module that other modules import, keep import-time side effects to the polyfill entry, [`instrumentation-client.ts`](../../instrumentation-client.ts), and its polyfills.** Importing any other such module only defines its exports: it writes nothing outside the module, and starts no listener, timer or request.
   - **An entry point a tool runs is exempt,** such as a config file, a test setup file or a script's command line. Running it is its job, and no module imports it.

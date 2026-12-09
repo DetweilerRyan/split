@@ -43,6 +43,7 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
 - **Next's guide:** "If you edit a file with exports that _aren't_ React components, Fast Refresh will re-run both that file, and the other files importing it" (`03-architecture/fast-refresh.md`).
 - **What it guards:** without the caches, editing a module the provider imports would open a second client and provider, while the old ones stay connected.
 - **Set on first use, not on import,** so the module keeps _least power_'s import-time rule. The provider cache was written on import until #292's pull request, which moved it into `getRoomProvider`.
+- **It names itself an exception to _least power_,** since the owner opened that principle's list on [#292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7558019108) to exceptions a framework guide names.
 - **Written as a rule, not a one-off,** because any client connection kept in module state meets the same re-run.
 
 ## `next.config.ts`
