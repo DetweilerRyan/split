@@ -4,3 +4,6 @@
 
 # Format the repository with oxfmt (#35)
 ae6eb79c16c05969380553d24fa3d16a90fbe27a
+
+# Sort Tailwind classes with oxfmt (#319)
+d100607b915485fcfe9b9662e961bda1233cdb84
