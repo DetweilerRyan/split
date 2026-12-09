@@ -27,6 +27,14 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **Direct imports only.** A file that imports something which in turn imports `app/api/` passes. Nothing outside `app/api/` may import it at all, so there's no chain to follow.
 - **Its tests** refuse a parent path, type-only, a re-export, a dynamic `import()`, a path back up through a folder, a look-alike folder (`app/apis/`), `src/` and `scripts/`. They allow `app/api/` importing itself across its folders.
 
+### Only tests and test helpers import a test helper
+
+- **The owner's decision on [#283](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7539738634),** with the convention's reasons in [testing conventions' sidecar](testing/testing-conventions.meta.md#projects-and-file-names).
+- **A second `restrictedDirectImportersDetection` entry.** rev-dep 3.3.0 takes an array of them. The importers allowed are `**/*.test.{ts,tsx}` and `**/*.testing.{ts,tsx}`, so every kind of test, such as `.browser.test.tsx`, counts.
+- **One brace glob per side, not one glob per extension.** `--lint-config-rules` fails each glob that matches nothing, so a separate `**/*.testing.tsx` would fail while no `.tsx` helper exists.
+- **With no helper left, lint fails.** The rule's own glob then matches nothing. That is on purpose: like the other rules, it can't quietly stop applying. The fix, removing the rule until the next helper, is under "When it fails" in the rule document. Not taken: a placeholder helper kept only to match the glob.
+- **Its tests** refuse a parent path, type-only, a re-export, a dynamic `import()`, the `@/` alias, a path back up through a folder, a `.tsx` file in `app/`, and the look-alike names `.tests.ts` and `test.ts`. They allow unit, property, real and browser tests, and a `.testing.tsx` helper, from other folders. The throwaway project holds a helper and a test, so the glob-matches-nothing test covers this rule too.
+
 ### Package bans per layer are oxlint's
 
 - **rev-dep can't say which npm packages a folder uses** (see the known gap below), so #94 asked for an oxlint `no-restricted-imports` override for `src/domain/`. `src/services/` got a second one, for the "nothing UI or sync" that described the owner's choice of "New src/services/" ([decisions](https://github.com/DetweilerRyan/split/issues/94#issuecomment-7122174375)).

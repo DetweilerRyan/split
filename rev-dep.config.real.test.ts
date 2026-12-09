@@ -24,6 +24,8 @@ const ruled: Readonly<Record<string, string>> = {
   'src/services/keep.ts': keep,
   'src/sync/keep.ts': keep,
   'app/api/keep.ts': keep,
+  'src/keep.testing.ts': keep,
+  'src/keep.test.ts': keep,
 };
 
 /**
@@ -235,6 +237,60 @@ describe('.rev-dep.config.jsonc', () => {
         'app/api/mcp/route.ts': "import { o } from './_mcp-route/rooms.ts';\nexport const r = o;\n",
         'app/api/other/route.ts':
           "import { o } from '../mcp/_mcp-route/rooms.ts';\nexport const s = o;\n",
+      });
+
+      expect(output).toContain('All checks passed!');
+      expect(status).toBe(0);
+    });
+  });
+
+  // A test helper, from the owner's decision on #283. Every importer that isn't a test or another
+  // helper is refused, in each way in, including a look-alike name; tests and helpers anywhere,
+  // and a `.tsx` helper, are allowed.
+  describe('*.testing.ts', () => {
+    const helper = 'src/domain/receipt/issues.testing';
+
+    it('fails each way a file that isn’t a test could import it', () => {
+      const importers = {
+        'src/domain/receipt/parent.ts': `import { o } from './issues.testing.ts';\nexport const a = o;\n`,
+        'src/domain/receipt/typeonly.ts': `import type { O } from './issues.testing.ts';\nexport type T = O;\n`,
+        'src/domain/receipt/reexport.ts': `export { o } from './issues.testing.ts';\n`,
+        'src/domain/receipt/dynamic.ts': `export function load() {\n  return import('./issues.testing.ts');\n}\n`,
+        'src/components/alias.ts': `import { o } from '@/domain/receipt/issues.testing';\nexport const c = o;\n`,
+        'src/domain/a/b/deep.ts': `import { o } from '../b/../../receipt/issues.testing.ts';\nexport const d = o;\n`,
+        'app/View.tsx': `import { o } from '../${helper}.ts';\nexport const v = o;\n`,
+        'src/domain/receipt/issues.tests.ts': `import { o } from './issues.testing.ts';\nexport const l = o;\n`,
+        'src/domain/receipt/test.ts': `import { o } from './issues.testing.ts';\nexport const m = o;\n`,
+      };
+      const { status, output } = check({ ...target(helper), ...importers });
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of Object.keys(importers)) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${helper}.ts`);
+      }
+      expect(output).toContain(
+        `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
+      );
+      expect(status).toBe(1);
+    });
+
+    /** A file two folders below the root that imports the helper as `name`. */
+    function via(name: string) {
+      return `import { o } from '../../${helper}.ts';\nexport const ${name} = o;\n`;
+    }
+
+    it('lets tests and other helpers import it, from any folder', () => {
+      const { status, output } = check({
+        ...target(helper),
+        'src/domain/receipt/issues.test.ts':
+          "import { o } from './issues.testing.ts';\nexport const u = o;\n",
+        'src/domain/receipt/issues.property.test.ts':
+          "import type { O } from './issues.testing.ts';\nexport type P = O;\n",
+        'src/sync/codec.real.test.ts': via('r'),
+        'app/r/View.browser.test.tsx': via('b'),
+        'src/hooks/render.testing.tsx': via('h'),
+        'src/hooks/render.test.ts':
+          "import { h } from './render.testing.tsx';\nexport const t = h;\n",
       });
 
       expect(output).toContain('All checks passed!');

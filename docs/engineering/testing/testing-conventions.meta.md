@@ -35,6 +35,20 @@ Why tests run through the React Compiler moved with the rule to [component and h
   - **The case:** `scripts/check-firewall-config.sh` is a jq script. Its property tests must run jq, so they couldn't run in a unit project. In a `.real.test.ts` file they got no soak and no `property/*` lint. A reviewer's broken copy that stopped checking a value's object type was caught only by a property test.
   - **What the name does:** the real projects include it, with the property-soak setup file. `**/*.property.test.ts` already matches it, so the `property/*` lint covers it unchanged. The unit projects exclude it.
   - **Not taken:** example tests only, which would have dropped the test that caught that copy; and leaving the properties in the `.real.test.ts` file, unsoaked and unlinted.
+- **`<module>.testing.ts` holds a helper that tests of one module share.** Decided by the owner in a Claude Code session on 2026-12-09, after research, on [#283](https://github.com/DetweilerRyan/split/pull/283) ([recorded](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7539738634)).
+  - **The case:** #283 removed the last production caller of a function that formats a seed's validation issues. Two test files of the same module still needed it.
+  - **Other ecosystems keep test-only code beside the code, marked by name:**
+    - Go compiles `_test.go` files only for `go test`, and its tools ignore a `testdata` folder ([Go test packages](#go-test-packages)).
+    - Rust builds a `#[cfg(test)]` module only for tests, and shares integration-test helpers through `tests/common/mod.rs` ([Rust test organization](#rust-test-organization)).
+    - Angular ships its test helpers as a separate entry point, `@angular/core/testing` ([Angular testing API](#angular-core-testing)).
+    - Testing Library suggests a `test-utils` file that wraps `render` for every test ([Testing Library setup](#rtl-setup)).
+  - **The suffix itself:** ProtonMail's WebClients (`packages/mail/store/mailSettings/mailSettings.testing.ts`), growilabs/growi and invoke-ai/InvokeAI each use `.testing.ts` for helpers beside a module. Checked with GitHub code search on 2026-12-09.
+  - **No tool gives the suffix meaning.** Vitest finds tests by name, so it doesn't run a `.testing.ts` file as one ([Vitest `include`](#vitest-include)). Coverage and CRAP still score it like any module. So the rev-dep rule in [dependency direction](../dependency-direction.md) enforces who imports it, and the shared-folders check treats it as a test.
+  - **Not taken:**
+    - a `testing/` folder, which moves the helper away from the module it serves;
+    - one shared `test-utils` file, which gathers helpers for unrelated modules;
+    - inlining the helper into each test, which copies it;
+    - keeping it exported from the production module, which keeps test-only code in the app.
 
 ## Writing component and hook tests
 
@@ -174,6 +188,11 @@ The rule that a changed expectation needs a reason in the pull request is owned 
 - <a id="react-rules-hooks"></a>React, [React calls Components and Hooks](https://react.dev/reference/rules/react-calls-components-and-hooks), checked 2026-11-26.
 - <a id="rtl-faq"></a>Testing Library, [React Testing Library FAQ](https://testing-library.com/docs/react-testing-library/faq), checked 2026-11-26.
 - <a id="martin-dip"></a>Robert C. Martin, [The Dependency Inversion Principle](https://cs.utexas.edu/~downing/papers/DIP-1996.pdf), _C++ Report_, 1996; checked 2026-11-26.
+- <a id="go-test-packages"></a>Go, [`go` command: Test packages](https://pkg.go.dev/cmd/go#hdr-Test_packages), checked 2026-12-09.
+- <a id="rust-test-organization"></a>_The Rust Programming Language_, [Test Organization](https://doc.rust-lang.org/book/ch11-03-test-organization.html), checked 2026-12-09.
+- <a id="angular-core-testing"></a>Angular, [`@angular/core/testing`](https://angular.dev/api/core/testing), checked 2026-12-09.
+- <a id="rtl-setup"></a>Testing Library, [React Testing Library setup: custom render](https://testing-library.com/docs/react-testing-library/setup), checked 2026-12-09.
+- <a id="vitest-include"></a>Vitest, [`include`](https://vitest.dev/config/include), checked 2026-12-09.
 - <a id="seemann-abstract-factories"></a>Mark Seemann, [Placement of Abstract Factories](https://blog.ploeh.dk/2014/12/24/placement-of-abstract-factories/), 2014-12-24.
 - <a id="dip-in-the-wild"></a>Brett L. Schuchert, [DIP in the Wild](https://martinfowler.com/articles/dipInTheWild.html), 2013-05.
 - <a id="seemann-succeeding-di"></a>Mark Seemann, [Succeeding with Dependency Injection](https://www.infoq.com/articles/Succeeding-Dependency-Injection), InfoQ, 2011-12-19.

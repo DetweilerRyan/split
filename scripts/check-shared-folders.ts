@@ -2,9 +2,9 @@
 // Fails when a module in src/components/ or src/hooks/ is used from fewer than two folders. Those
 // folders hold UI that more than one route uses, and code one route or module uses lives beside
 // it, as docs/engineering/code-layout.md says. rev-dep finds each module's importers, through `@/`
-// aliases and relative paths; imports from tests don't count. `npm run lint` runs it from the
-// repository root. Why it works this way is in docs/engineering/code-layout.meta.md, under "Shared
-// folders are checked"; read that only when changing or questioning the script.
+// aliases and relative paths; imports from tests and test helpers don't count. `npm run lint` runs
+// it from the repository root. Why it works this way is in docs/engineering/code-layout.meta.md,
+// under "Shared folders are checked"; read that only when changing or questioning the script.
 //
 // Usage: node scripts/check-shared-folders.ts
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
@@ -23,16 +23,17 @@ export type Use = { readonly file: string; readonly importers: readonly string[]
 const revDep = fileURLToPath(new URL('../node_modules/.bin/rev-dep', import.meta.url));
 
 /**
- * Whether a file is a test, as docs/engineering/testing/testing-conventions.md names them:
- * `<module>.<kind>.test.<ext>`.
+ * Whether a file is a test or a test helper, as docs/engineering/testing/testing-conventions.md
+ * names them: `<module>.<kind>.test.<ext>` and `<module>.testing.<ext>`.
  */
 export function isTest(path: string): boolean {
-  return basename(path).includes('.test.');
+  const name = basename(path);
+  return name.includes('.test.') || name.includes('.testing.');
 }
 
 /**
- * Whether the check covers a file, given by its path below a shared folder. A test and the
- * `.gitkeep` that keeps an empty folder aren't shared code, and a private `_` folder's parts have
+ * Whether the check covers a file, given by its path below a shared folder. A test, a test helper
+ * and the `.gitkeep` that keeps an empty folder aren't shared code, and a private `_` folder's parts have
  * one user by design, as code layout says.
  */
 export function isChecked(pathInFolder: string): boolean {
