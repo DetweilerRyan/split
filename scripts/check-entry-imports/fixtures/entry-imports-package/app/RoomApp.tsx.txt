@@ -1,5 +1,12 @@
-import 'zod-temporal';
 'use client';
 import dynamic from 'next/dynamic';
+import { zt } from 'zod-temporal';
 import { loadTemporalPolyfill } from '@/polyfills/temporal';
-export const Entry = dynamic(async () => { await loadTemporalPolyfill(); return import('./_feature/Feature'); }, { ssr: false });
+export const schema = zt.plainDate();
+export const Entry = dynamic(
+  async () => {
+    await loadTemporalPolyfill();
+    return import('./_feature/Feature');
+  },
+  { ssr: false },
+);

@@ -1,0 +1,4 @@
+'use client';
+export default function Page() {
+  return <button onClick={() => void import('@/polyfills/helper')}>Load</button>;
+}

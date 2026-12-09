@@ -55,6 +55,7 @@ Follow [GitHub workflows](github-workflows.md) for any workflow change. These ru
   ```
 
 - **The Liveblocks dev server's image moves as one.** The `liveblocks` service in `ci.yml` and the `liveblocks` script in `package.json` must name the image [`e2e/liveblocksDevServer.ts`](../../e2e/liveblocksDevServer.ts) names, by the same reference: tag and digest. Change all three in the same commit.
+- **Run the entry imports check after the production build,** in the `Definition of done` job. Its analysis reuses the build's Turbopack cache.
 - **Run every tooling test, and oxCrap's score of itself, in the `Tooling tests` job only.** Keep the other checks in the `Definition of done` job.
   - **The exception is a tooling test that needs the browser.** It runs under `npm run test:e2e`, in the `Definition of done` job.
 - **Split another check into its own job only when a measured run shows it holding the others up, or slowed by them.** Say which in the pull request.

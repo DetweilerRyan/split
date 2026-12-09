@@ -1,2 +1,3 @@
-import './src/polyfills/temporal';
+import { loadTemporalPolyfill } from './src/polyfills/temporal';
+void loadTemporalPolyfill();
 void import('./src/domain/thing');

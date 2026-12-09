@@ -1,6 +1,9 @@
-import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import './index.css';
-export const metadata: Metadata = {};
-export default function Layout({ children }) {
-  return children;
+export default function Layout({ children }: { readonly children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
 }

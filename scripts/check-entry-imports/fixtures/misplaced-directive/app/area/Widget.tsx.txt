@@ -1,0 +1,6 @@
+// A comment may come before the directive.
+"use client";
+import { thing } from '@/domain/thing';
+export function Widget() {
+  return <span>{thing()}</span>;
+}

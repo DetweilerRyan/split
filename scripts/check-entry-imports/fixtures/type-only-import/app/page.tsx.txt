@@ -1,6 +1,0 @@
-import type { thing } from '@/domain/thing';
-import { Entry } from './RoomApp';
-export type Thing = typeof thing;
-export default function Page() {
-  return <Entry />;
-}

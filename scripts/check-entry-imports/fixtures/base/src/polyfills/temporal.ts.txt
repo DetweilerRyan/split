@@ -1,3 +1,4 @@
 export async function loadTemporalPolyfill() {
+  if ('Temporal' in globalThis) return;
   await import('temporal-polyfill/global');
 }

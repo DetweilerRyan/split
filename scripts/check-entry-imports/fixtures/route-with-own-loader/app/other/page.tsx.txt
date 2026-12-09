@@ -1,3 +1,4 @@
+'use client';
 import dynamic from 'next/dynamic';
 const Feature = dynamic(() => import('../_feature/Feature'));
 export default function Page() {

@@ -34,19 +34,20 @@ A document's `<name>.meta.md` sidecar holds its reasons and sources. Read a side
 
 A change is not done until each of these exits with code 0, run from the repository root. [CI](docs/engineering/ci.md) runs the same checks on every pull request, but run them yourself before pushing: a change is done when they pass locally and in CI.
 
-| Check             | Command                  |
-| :---------------- | :----------------------- |
-| Lint              | `npm run lint`           |
-| Formatting        | `npm run format:check`   |
-| Types             | `npm run typecheck`      |
-| Tests             | `npm test`               |
-| Tooling tests     | `npm run test:tooling`   |
-| CRAP score        | `npm run oxcrap`         |
-| Production build  | `npm run build`          |
-| End-to-end tests  | `npm run test:e2e`       |
-| Service tests     | `npm run test:service`   |
-| Workflow security | `npm run lint:workflows` |
+| Check             | Command                       |
+| :---------------- | :---------------------------- |
+| Lint              | `npm run lint`                |
+| Formatting        | `npm run format:check`        |
+| Types             | `npm run typecheck`           |
+| Tests             | `npm test`                    |
+| Tooling tests     | `npm run test:tooling`        |
+| CRAP score        | `npm run oxcrap`              |
+| Production build  | `npm run build`               |
+| Entry imports     | `npm run check:entry-imports` |
+| End-to-end tests  | `npm run test:e2e`            |
+| Service tests     | `npm run test:service`        |
+| Workflow security | `npm run lint:workflows`      |
 
-`npm run format` fixes formatting in place. Lint rules are in [`.oxlintrc.json`](.oxlintrc.json) and formatter settings in [`.oxfmtrc.json`](.oxfmtrc.json); a warning fails the lint check. Gherkin `.feature` files are linted by [`.gplintrc`](.gplintrc)'s rules and formatted by [`scripts/format-features.ts`](scripts/format-features.ts), through the same commands, and the lint check fails on a step definition no feature uses ([`scripts/check-unused-steps.ts`](scripts/check-unused-steps.ts)). It also fails on a module in `src/components/` or `src/hooks/` that fewer than two folders import ([`scripts/check-shared-folders.ts`](scripts/check-shared-folders.ts)). It fails when app code can load before the `Temporal` polyfill, too ([the entry imports check](scripts/check-entry-imports/README.md)). Links in Markdown files are checked by [`.rumdl.toml`](.rumdl.toml)'s rules, through `npm run lint`. Disable a rule only on the line it flags, with a comment saying why the rule doesn't fit there.
+`npm run format` fixes formatting in place. Lint rules are in [`.oxlintrc.json`](.oxlintrc.json) and formatter settings in [`.oxfmtrc.json`](.oxfmtrc.json); a warning fails the lint check. Gherkin `.feature` files are linted by [`.gplintrc`](.gplintrc)'s rules and formatted by [`scripts/format-features.ts`](scripts/format-features.ts), through the same commands, and the lint check fails on a step definition no feature uses ([`scripts/check-unused-steps.ts`](scripts/check-unused-steps.ts)). It also fails on a module in `src/components/` or `src/hooks/` that fewer than two folders import ([`scripts/check-shared-folders.ts`](scripts/check-shared-folders.ts)). Links in Markdown files are checked by [`.rumdl.toml`](.rumdl.toml)'s rules, through `npm run lint`. Disable a rule only on the line it flags, with a comment saying why the rule doesn't fit there. The entry imports check fails when app code can load before the `Temporal` polyfill ([its README](scripts/check-entry-imports/README.md)).
 
 In a Docker Sandbox, wait until `~/.cache/splitsmart-kit.log` says `SplitSmart setup complete` before running them; the [kit README](.sbx-kits/splitsmart/README.md) says what to do if setup failed. Say in the pull request which checks you ran and which you did not.

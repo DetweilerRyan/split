@@ -1,0 +1,4 @@
+import { address } from '@/domain/settings';
+export default function Page() {
+  return <p>{address()}</p>;
+}

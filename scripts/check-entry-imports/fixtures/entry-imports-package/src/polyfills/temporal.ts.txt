@@ -1,1 +1,5 @@
-export * from 'temporal-polyfill';
+import { Temporal } from 'temporal-polyfill';
+export async function loadTemporalPolyfill() {
+  if ('Temporal' in globalThis) return;
+  Reflect.set(globalThis, 'Temporal', Temporal);
+}

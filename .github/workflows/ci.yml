@@ -59,6 +59,10 @@ jobs:
         run: npm run oxcrap:app
       - name: Production build
         run: npm run build
+      - name: Entry imports
+        # Runs `next analyze`, a compile of its own, which the build's Turbopack cache speeds up, so
+        # it must come after it. It leaves the build's output for the end-to-end tests.
+        run: npm run check:entry-imports
       - name: End-to-end tests
         env:
           # The service above, by its name on the job's network, so Playwright starts no server.
