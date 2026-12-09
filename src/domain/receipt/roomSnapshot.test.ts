@@ -242,6 +242,25 @@ describe('roomMetaSchema', () => {
       expect(readOnly('cardTipEur', stored).cardTipEur).toStrictEqual(tip);
     });
 
+    it.each([
+      ['USD', 0, { kind: 'valid', value: 0 }],
+      ['USD', -0, { kind: 'valid', value: 0 }],
+      ['USD', -0.01, { kind: 'invalid', raw: '-0.01' }],
+      ['USD', '-0.01', { kind: 'invalid', raw: '-0.01' }],
+      ['JPY', -1, { kind: 'invalid', raw: '-1' }],
+      ['CLF', -0.0001, { kind: 'invalid', raw: '-0.0001' }],
+      ['USD', 100_000_000_000, { kind: 'valid', value: 100_000_000_000 }],
+      ['USD', -100_000_000_000, { kind: 'invalid', raw: '-100000000000' }],
+      ['JPY', 10_000_000_000_000, { kind: 'valid', value: 10_000_000_000_000 }],
+    ])('reads a tip in %s stored as %j as %j, either tip', (currency, stored, tip) => {
+      const meta = roomMetaSchema.parse({ currency, cardTipEur: stored, cashTipEur: stored });
+      expect([meta.cardTipEur, meta.cashTipEur]).toStrictEqual([tip, tip]);
+    });
+
+    it('reads a negative bank charge as itself, since only tips are 0 or more', () => {
+      expect(readOnly('bankUsd', -5).bankUsd).toStrictEqual({ kind: 'valid', value: -5 });
+    });
+
     it.each(['cashTipEur', 'bankUsd'])('keeps the text of a %s that does not decode', (key) => {
       expect(readOnly(key, '12,50')).toMatchObject({ [key]: { kind: 'invalid', raw: '12,50' } });
     });

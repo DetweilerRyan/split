@@ -15,6 +15,7 @@ import {
   amountFromField,
   amountOrZero,
   rateFromField,
+  tipFromField,
   zeroAmount,
 } from '@/domain/money/amount';
 import { rateDateText } from '@/domain/money/rateDate';
@@ -50,6 +51,21 @@ function commitAmount(
   return commitTyped(amountFromField(text, currency), 'amount', (amount) =>
     write(amount ?? zeroAmount),
   );
+}
+
+/**
+ * Writes the tip in `currency` a person typed, through `write`: 0 for a blank field, the tip for a
+ * number. Writes nothing, and says why, when the text isn't a number, is negative, or is past the
+ * currency's limit.
+ */
+function commitTip(
+  text: string,
+  currency: CurrencyCode,
+  write: (tip: Amount) => void,
+): FieldCommit {
+  const typed = tipFromField(text, currency);
+  if (typed.kind === 'negative') return 'negativeTip';
+  return commitTyped(typed, 'tip', (tip) => write(tip ?? zeroAmount));
 }
 
 /**
@@ -433,7 +449,7 @@ export function EditReceiptDrawer({
           value={tipValue(snapshot.cardTipEur)}
           currency={snapshot.currency}
           onCommit={(text) =>
-            commitAmount(text, snapshot.currency, (amount) => onMeta('cardTipEur', amount))
+            commitTip(text, snapshot.currency, (tip) => onMeta('cardTipEur', tip))
           }
         />
         <AmountField
@@ -442,7 +458,7 @@ export function EditReceiptDrawer({
           value={tipValue(snapshot.cashTipEur)}
           currency={snapshot.currency}
           onCommit={(text) =>
-            commitAmount(text, snapshot.currency, (amount) => onMeta('cashTipEur', amount))
+            commitTip(text, snapshot.currency, (tip) => onMeta('cashTipEur', tip))
           }
         />
       </div>

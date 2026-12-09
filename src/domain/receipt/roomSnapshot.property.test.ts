@@ -1,5 +1,6 @@
 import fc from 'fast-check';
-import { defaultCurrencyCode } from '../money/currency';
+import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
+import { amountOrZero, maxAmount } from '../money/amount';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_ITEM_ID,
@@ -342,6 +343,54 @@ describe("a room's currencies", () => {
     fc.assert(
       fc.property(fc.oneof(storedCode, fc.jsonValue()), (currency) => {
         expect(KNOWN.has(roomMetaSchema.parse({ currency }).currency)).toBe(true);
+      }),
+    );
+  });
+});
+
+/** Any currency a room may hold, decoded. */
+const anyCurrency = fc
+  .constantFrom(...iso4217.known)
+  .map((code) => currencyCodeSchema.decode(code));
+
+/** Which of the room's tips a value is stored in. */
+const tipField = fc.constantFrom('cardTipEur', 'cashTipEur');
+
+/** A number as a peer may store it: itself, or its text. */
+function storedTip(number: number) {
+  return fc.constantFrom(number, String(number));
+}
+
+describe("a room's tips", () => {
+  it('reads any tip from 0 to its limit, stored as a number or text, as itself, never below 0', () => {
+    const tip = anyCurrency.chain((code) =>
+      fc
+        .oneof(
+          fc.constantFrom(0, -0, maxAmount(code)),
+          fc.double({ min: 0, max: maxAmount(code), noNaN: true }),
+        )
+        .chain((number) => storedTip(number).map((value) => ({ code, number, value }))),
+    );
+    fc.assert(
+      fc.property(tip, tipField, ({ code, number, value }, field) => {
+        const read = roomMetaSchema.parse({ currency: code, [field]: value })[field];
+        expect(read).toStrictEqual({ kind: 'valid', value: number === 0 ? 0 : number });
+        expect(amountOrZero(read)).toBeGreaterThanOrEqual(0);
+      }),
+    );
+  });
+
+  it('reads any negative tip, stored as a number or text, past the limit too, as unreadable, counted as 0', () => {
+    const negative = anyCurrency.chain((code) =>
+      fc
+        .double({ max: -Number.MIN_VALUE, noNaN: true, noDefaultInfinity: true })
+        .chain((number) => storedTip(number).map((value) => ({ code, value }))),
+    );
+    fc.assert(
+      fc.property(negative, tipField, ({ code, value }, field) => {
+        const read = roomMetaSchema.parse({ currency: code, [field]: value })[field];
+        expect(read).toStrictEqual({ kind: 'invalid', raw: String(value) });
+        expect(amountOrZero(read)).toBe(0);
       }),
     );
   });

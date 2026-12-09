@@ -14,6 +14,11 @@ function amountUpTo(limit: number) {
   return fc.double({ min: -limit, max: limit, noNaN: true });
 }
 
+/** Any tip, fractions of a minor unit included, from 0 to `limit`. */
+function tipUpTo(limit: number) {
+  return fc.double({ min: 0, max: limit, noNaN: true });
+}
+
 /** The limit of an amount in `currency`, USD when it names none. */
 function limitIn(currency: string | undefined): number {
   return maxAmount(currencyCodeSchema.decode(currency ?? 'USD'));
@@ -66,7 +71,7 @@ const purchasedAt = fc.option(fc.constantFrom('', '  ', '2026-11-24', ' 2026-11-
 // Every part the room is written from: items with and without ids, a roster with blank, repeated
 // and look-alike names, each optional detail set, blank or left out, and the currencies with and
 // without a display currency, a rate and its date.
-// Each amount is within its currency's limit. The bank charge is in USD or EUR, the display
+// Each amount is within its currency's limit, and each tip 0 or more. The bank charge is in USD or EUR, the display
 // currencies here, both with 2 decimals.
 const seed = fc
   .option(fc.constantFrom('EUR', 'JPY', 'KWD'), { nil: undefined })
@@ -81,8 +86,8 @@ const seed = fc
       roster: fc.array(fc.constantFrom('Ana', 'ana', ' Ana ', 'Bo', '', '!!', 'Cy'), {
         maxLength: 6,
       }),
-      cardTipEur: amountUpTo(limitIn(currency)),
-      cashTipEur: amountUpTo(limitIn(currency)),
+      cardTipEur: tipUpTo(limitIn(currency)),
+      cashTipEur: tipUpTo(limitIn(currency)),
       bankUsd: amountUpTo(limitIn('USD')),
       address: detail,
       phone: detail,

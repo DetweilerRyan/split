@@ -2,10 +2,14 @@ import { z } from 'zod';
 import { blankOrGenericSchema } from '@/utils/schemas/blankOrGeneric';
 import {
   MAX_RATE,
+  MIN_TIP,
   RATE_PAST_LIMIT,
+  TIP_NEGATIVE,
   amountPastLimit,
   amountSchema,
   rateSchema,
+  tipPastLimit,
+  tipRefusal,
   withinLimit,
 } from '../money/amount';
 import {
@@ -47,6 +51,12 @@ function optionalText<T extends z.ZodCodec<z.ZodString, z.ZodType>>(max: number,
  * currency.
  */
 const amount = z.number({ error: 'must be a finite number' });
+
+/**
+ * A tip, an amount of at least `MIN_TIP`, which the tool's JSON Schema gives as its `minimum`. Its
+ * upper limit depends on the currency, so `amountsPastLimit` checks it, as it checks an amount.
+ */
+const tip = amount.min(MIN_TIP, { error: TIP_NEGATIVE });
 
 /** An exchange rate, which an agent sends as a number above 0, decoded to a `Rate`. */
 const rate = z.codec(
@@ -236,11 +246,12 @@ function seedCurrency(written: unknown): CurrencyCode | undefined {
   return written === undefined ? defaultCurrencyCode : currencyCodeSchema.safeParse(written).data;
 }
 
-/** A seed's amount, where it is in the seed, and the currency it's in. */
+/** A seed's amount, where it is in the seed, the currency it's in, and whether it's a tip. */
 type SeedAmount = {
   readonly value: unknown;
   readonly path: readonly (string | number)[];
   readonly currency: CurrencyCode;
+  readonly kind: 'amount' | 'tip';
 };
 
 /**
@@ -263,22 +274,43 @@ function seedAmounts(seed: Readonly<Record<string, unknown>>): readonly SeedAmou
               currency,
               displayCurrency: seed.displayCurrency === undefined ? null : displayCurrency,
             }),
+            kind: 'amount',
           },
         ];
   const items: unknown = seed.items;
   return [
     ...bank,
-    ...(['total', 'cardTipEur', 'cashTipEur'] as const).map((field) => ({
+    { value: seed.total, path: ['total'], currency, kind: 'amount' },
+    ...(['cardTipEur', 'cashTipEur'] as const).map((field): SeedAmount => ({
       value: seed[field],
       path: [field],
       currency,
+      kind: 'tip',
     })),
-    ...(Array.isArray(items) ? items : []).map((item: unknown, index) => ({
+    ...(Array.isArray(items) ? items : []).map((item: unknown, index): SeedAmount => ({
       value: typeof item === 'object' && item !== null && 'eur' in item ? item.eur : undefined,
       path: ['items', index, 'eur'],
       currency,
+      kind: 'amount',
     })),
   ];
+}
+
+/**
+ * Why `value`, a seed's amount of `kind` in `currency`, is past its currency's limit, or `null`
+ * when it isn't. A negative tip is left to its field's own check, which names it.
+ */
+function pastLimit(value: number, currency: CurrencyCode, kind: SeedAmount['kind']) {
+  switch (kind) {
+    case 'amount':
+      return withinLimit(value, currency) ? null : amountPastLimit(currency);
+    case 'tip':
+      return tipRefusal(value, currency) === 'pastLimit' ? tipPastLimit(currency) : null;
+    default: {
+      const unhandled: never = kind;
+      return unhandled;
+    }
+  }
 }
 
 /**
@@ -288,12 +320,11 @@ function seedAmounts(seed: Readonly<Record<string, unknown>>): readonly SeedAmou
 function amountsPastLimit(
   seed: Readonly<Record<string, unknown>>,
 ): readonly { readonly path: readonly (string | number)[]; readonly message: string }[] {
-  return seedAmounts(seed)
-    .filter(
-      ({ value, currency }) =>
-        typeof value === 'number' && Number.isFinite(value) && !withinLimit(value, currency),
-    )
-    .map(({ path, currency }) => ({ path, message: amountPastLimit(currency) }));
+  return seedAmounts(seed).flatMap(({ value, path, currency, kind }) => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return [];
+    const message = pastLimit(value, currency, kind);
+    return message === null ? [] : [{ path, message }];
+  });
 }
 
 /** The seed's fields, each decoded through its codec, as an agent writes them. */
@@ -322,8 +353,12 @@ const writtenSeed = immutable(
     total: amount.describe(
       "The grand total printed on the receipt, before any tip, in the receipt currency: the amount the receipt's own lines add up to, any cash rounding included. Enter tax, service charges, discounts, deposits and rounding lines as items, so the items add up to it.",
     ),
-    cardTipEur: amount.describe('Tip paid by card, in the receipt currency. Use 0 when unknown.'),
-    cashTipEur: amount.describe('Tip paid in cash, in the receipt currency. Use 0 when unknown.'),
+    cardTipEur: tip.describe(
+      'Tip paid by card, in the receipt currency, never negative. Use 0 when unknown.',
+    ),
+    cashTipEur: tip.describe(
+      'Tip paid in cash, in the receipt currency, never negative. Use 0 when unknown.',
+    ),
     bankUsd: amount.describe(
       'Bank/card charge in the display currency (USD when displayCurrency is omitted or equals currency). Overrides rate when set. Use 0 when unknown.',
     ),
@@ -398,7 +433,8 @@ function withAmounts(seed: z.output<typeof writtenSeed>) {
  * document, through `seedUpdate`. A display currency equal to the receipt currency decodes as none,
  * as the owner decided on #262, and encoding refuses a seed holding one, which wouldn't decode back
  * to itself. It refuses a seed whose items don't add up to its total, or that has no items, as
- * #235 decided. It refuses an amount past its currency's limit, `maxAmount`, naming the field.
+ * #235 decided. It refuses an amount past its currency's limit, `maxAmount`, naming the field, and
+ * a negative tip, as #304 decided.
  */
 export const receiptSeedSchema = z.codec(
   writtenSeedWithinLimits,

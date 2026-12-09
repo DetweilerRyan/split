@@ -71,11 +71,23 @@ describe('DecimalInput', () => {
     await expect.element(screen.getByText(message)).toBeVisible();
   });
 
+  it('keeps a number the commit refuses as a negative tip, and says a tip cannot be negative', async () => {
+    const message = "Type a tip of 0 or more; a tip can't be negative.";
+    const { screen, field } = await renderInput(4, () => 'negativeTip');
+    await userEvent.fill(field, '-5');
+    await userEvent.tab();
+    await expect.element(field).toHaveValue('-5');
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(field).toHaveAccessibleDescription(message);
+    await expect.element(screen.getByText(message)).toBeVisible();
+  });
+
   it.each([
     [
       { pastLimit: 'amount', limit: 100_000_000_000 },
       'Type an amount between -100 billion and 100 billion.',
     ],
+    [{ pastLimit: 'tip', limit: 100_000_000_000 }, 'Type a tip between 0 and 100 billion.'],
     [{ pastLimit: 'rate', limit: 1_000_000_000 }, 'Type a rate of at most 1 billion.'],
   ] as const)(
     'keeps a number the commit refuses as past the limit, %j, and names the limit',
@@ -327,6 +339,17 @@ describe('refusalMessage', () => {
       'Type a rate of at most 1 billion.',
     );
   });
+
+  it.each([
+    [10_000_000_000_000, 'Type a tip between 0 and 10 trillion.'],
+    [100_000_000_000, 'Type a tip between 0 and 100 billion.'],
+  ])('names the tip limit, %d, from 0, in words, for a tip past it', (limit, message) => {
+    expect(refusalMessage({ pastLimit: 'tip', limit })).toBe(message);
+  });
+
+  it('says a tip below 0 cannot be negative', () => {
+    expect(refusalMessage('negativeTip')).toBe("Type a tip of 0 or more; a tip can't be negative.");
+  });
 });
 
 describe('commitTyped', () => {
@@ -348,7 +371,7 @@ describe('commitTyped', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
-  it.each(['amount', 'rate'] as const)(
+  it.each(['amount', 'tip', 'rate'] as const)(
     'writes nothing for a number past the limit, and refuses it as past the %s limit, naming it',
     (pastLimit) => {
       const write = vi.fn<(value: number | null) => void>();

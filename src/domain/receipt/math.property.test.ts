@@ -320,16 +320,6 @@ const shrunkTipsWithinLimit: readonly ShrunkReceipt[] = [
     rate: 0,
   },
   {
-    currency: { written: 'clf', code: 'CLF', exponent: 4 },
-    participantCount: 1,
-    runs: [[1, -MAX_MINOR, 'a']],
-    cardTipMinor: 0,
-    cashTipMinor: -1,
-    display: '',
-    bankUsd: 0,
-    rate: 5e-324,
-  },
-  {
     currency: { written: 'jpy', code: 'JPY', exponent: 0 },
     participantCount: 1,
     runs: [
@@ -769,13 +759,22 @@ const minorWithinLimit = fc.oneof(
   fc.integer({ min: -MAX_MINOR, max: MAX_MINOR }),
 );
 
+/**
+ * Any whole number of minor units a tip within its currency's limit holds, from 0 to `MAX_MINOR`,
+ * the limit itself and 0 often.
+ */
+const tipMinorWithinLimit = fc.oneof(
+  fc.constantFrom(MAX_MINOR, 0),
+  fc.integer({ min: 0, max: MAX_MINOR }),
+);
+
 /** KWD's limit, the least of the display currencies `displayCurrency` gives a bank charge in. */
 const bankLimit = maxAmount(currencyCodeSchema.decode('KWD'));
 
 /**
  * Any receipt the schema accepts: up to `MAX_ITEMS` items, any of them claimed, each amount within
- * its currency's limit, `MAX_MINOR` minor units, free items and discounts included, and any
- * conversion. Every amount is whole minor units, as the split counts it.
+ * its currency's limit, `MAX_MINOR` minor units, free items and discounts included, tips of 0 or
+ * more, and any conversion. Every amount is whole minor units, as the split counts it.
  */
 const receiptWithinLimit = anyDecimals.chain((currency) =>
   fc.record({
@@ -795,8 +794,8 @@ const receiptWithinLimit = anyDecimals.chain((currency) =>
         { minLength: MAX_ITEMS, maxLength: MAX_ITEMS },
       ),
     ),
-    cardTipMinor: minorWithinLimit,
-    cashTipMinor: minorWithinLimit,
+    cardTipMinor: tipMinorWithinLimit,
+    cashTipMinor: tipMinorWithinLimit,
     display: displayCurrency,
     bankUsd: fc.oneof(fc.constant(0), fc.double({ min: -bankLimit, max: bankLimit, noNaN: true })),
     rate: fc.oneof(
@@ -857,10 +856,10 @@ describe('computeReceiptMath within the amount limit', () => {
               Number.isSafeInteger,
             ),
           ).toBe(true);
-          expect(p.cardTipShareMinor).toBeGreaterThanOrEqual(Math.min(0, r.cardTipMinor));
-          expect(p.cardTipShareMinor).toBeLessThanOrEqual(Math.max(0, r.cardTipMinor));
-          expect(p.cashTipShareMinor).toBeGreaterThanOrEqual(Math.min(0, r.cashTipMinor));
-          expect(p.cashTipShareMinor).toBeLessThanOrEqual(Math.max(0, r.cashTipMinor));
+          expect(p.cardTipShareMinor).toBeGreaterThanOrEqual(0);
+          expect(p.cardTipShareMinor).toBeLessThanOrEqual(r.cardTipMinor);
+          expect(p.cashTipShareMinor).toBeGreaterThanOrEqual(0);
+          expect(p.cashTipShareMinor).toBeLessThanOrEqual(r.cashTipMinor);
         });
         expect(exactSum(people.map((p) => p.cardTipShareMinor))).toBe(BigInt(cardTip));
         expect(exactSum(people.map((p) => p.cashTipShareMinor))).toBe(BigInt(cashTip));

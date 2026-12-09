@@ -57,8 +57,37 @@ export function withinLimit(value: number, code: CurrencyCode): boolean {
  * the limit's digits, as an agent writes an amount.
  */
 export function amountPastLimit(code: CurrencyCode): string {
+  return pastLimitMessage(`-${maxAmount(code)}`, code);
+}
+
+/** Why a value past `maxAmount(code)` is refused, for a field whose values start at `least`. */
+function pastLimitMessage(least: string, code: CurrencyCode): string {
   const max = maxAmount(code);
-  return `must be from -${max} to ${max} ${code}, the largest amount SplitSmart splits in ${code}; check where the amount's decimal point is`;
+  return `must be from ${least} to ${max} ${code}, the largest amount SplitSmart splits in ${code}; check where the amount's decimal point is`;
+}
+
+/**
+ * The least tip a receipt may hold: 0. A tip is money paid on top of the bill, so it can't be
+ * negative, as the owner decided on #304. Money taken off the bill is a discount, an item.
+ */
+export const MIN_TIP = 0;
+
+/**
+ * Why a tip of `value` in `code` is refused, or `null` when it isn't: `negative` below `MIN_TIP`,
+ * and `pastLimit` past `maxAmount(code)`. A tip that's both is `negative`, since the limit's range
+ * wouldn't say what's wrong with it.
+ */
+export function tipRefusal(value: number, code: CurrencyCode): 'negative' | 'pastLimit' | null {
+  if (value < MIN_TIP) return 'negative';
+  return withinLimit(value, code) ? null : 'pastLimit';
+}
+
+/** Why a negative tip is refused, and what to do, after the field's name. */
+export const TIP_NEGATIVE = `must be at least ${MIN_TIP}, since a tip can't be negative; enter money taken off the bill, such as a discount, as an item with a negative eur`;
+
+/** Why a tip past `maxAmount(code)` is refused, and what to do, after the field's name. */
+export function tipPastLimit(code: CurrencyCode): string {
+  return pastLimitMessage(String(MIN_TIP), code);
 }
 
 /**
@@ -70,11 +99,36 @@ export function amountPastLimit(code: CurrencyCode): string {
  */
 export function amountSchema(code: CurrencyCode) {
   const pastLimit = amountPastLimit(code);
+  return checkedAmountSchema((amount) => (withinLimit(amount, code) ? null : pastLimit));
+}
+
+/**
+ * A tip in a receipt whose currency is `code`: an amount from `MIN_TIP` to `maxAmount(code)`,
+ * decoded and encoded as `amountSchema` does. It refuses any other with the one message
+ * `tipRefusal` picks.
+ */
+export function tipSchema(code: CurrencyCode) {
+  const pastLimit = tipPastLimit(code);
+  return checkedAmountSchema((tip) => {
+    const refusal = tipRefusal(tip, code);
+    if (refusal === null) return null;
+    return refusal === 'negative' ? TIP_NEGATIVE : pastLimit;
+  });
+}
+
+/**
+ * An amount of money, decoded from a number or from text and encoded as a number, refused with the
+ * message `refusal` gives it, when it gives one. It's never minus zero.
+ */
+function checkedAmountSchema(refusal: (value: number) => string | null) {
   return z.codec(
     writtenNumber,
     z
       .number()
-      .refine((amount) => withinLimit(amount, code), { error: pastLimit })
+      .superRefine((value, ctx) => {
+        const message = refusal(value);
+        if (message !== null) ctx.addIssue({ code: 'custom', message });
+      })
       .refine((amount) => !Object.is(amount, -0))
       .brand<'Amount'>(),
     { decode: toNumber, encode: (amount) => amount },
@@ -169,6 +223,32 @@ export function amountFromField(text: string, code: CurrencyCode): TypedField<Am
   return decoded.success
     ? { kind: 'valid', value: decoded.data }
     : { kind: 'pastLimit', raw: text, limit: maxAmount(code) };
+}
+
+/** What a person typed into a tip's field: as `TypedField` reads it, or `negative` below 0. */
+export type TypedTip = TypedField<Amount> | { readonly kind: 'negative'; readonly raw: string };
+
+/**
+ * The tip a person typed into a field of a receipt in `code`, as `amountFromField` reads an amount,
+ * or `negative` when it's a number `tipRefusal` finds negative. Neither `negative` nor `pastLimit`
+ * writes anything.
+ */
+export function tipFromField(text: string, code: CurrencyCode): TypedTip {
+  const typed = typedNumber(text);
+  if (typed.kind !== 'valid') return typed;
+  const refusal = tipRefusal(typed.value, code);
+  switch (refusal) {
+    case 'negative':
+      return { kind: 'negative', raw: text };
+    case 'pastLimit':
+      return { kind: 'pastLimit', raw: text, limit: maxAmount(code) };
+    case null:
+      return { kind: 'valid', value: amountSchema(code).decode(typed.value) };
+    default: {
+      const unhandled: never = refusal;
+      return unhandled;
+    }
+  }
 }
 
 /**

@@ -175,11 +175,15 @@ describe('EditReceiptDrawer: the receipt', () => {
     expect(onMeta).not.toHaveBeenCalled();
   });
 
-  it.each(['Card tip (EUR)', 'Cash tip (EUR)', 'Receipt total before tip (EUR)', 'Bank charge'])(
+  it.each([
+    ['Card tip (EUR)', 'Type a tip between 0 and 100 billion.'],
+    ['Cash tip (EUR)', 'Type a tip between 0 and 100 billion.'],
+    ['Receipt total before tip (EUR)', 'Type an amount between -100 billion and 100 billion.'],
+    ['Bank charge', 'Type an amount between -100 billion and 100 billion.'],
+  ])(
     'keeps an amount past the limit in the %s field, names the limit, and sets nothing',
-    async (label) => {
+    async (label, limit) => {
       // EUR's limit, and USD's, which the bank charge is in when the room names no display currency.
-      const limit = 'Type an amount between -100 billion and 100 billion.';
       const { screen, onMeta } = await renderDrawer();
       const field = screen.getByRole('textbox', { name: new RegExp(`^${RegExp.escape(label)}`) });
       await userEvent.fill(field, '100000000000,01');
@@ -194,19 +198,78 @@ describe('EditReceiptDrawer: the receipt', () => {
 
   it('sets an amount typed at the limit', async () => {
     const { screen, onMeta } = await renderDrawer();
-    await userEvent.fill(screen.getByRole('textbox', { name: 'Card tip (EUR)' }), '-100000000000');
+    await userEvent.fill(
+      screen.getByRole('textbox', { name: 'Receipt total before tip (EUR)' }),
+      '-100000000000',
+    );
     await userEvent.tab();
-    expect(onMeta).toHaveBeenCalledExactlyOnceWith('cardTipEur', -100_000_000_000);
+    expect(onMeta).toHaveBeenCalledExactlyOnceWith('total', -100_000_000_000);
+  });
+
+  it.each(['Card tip (EUR)', 'Cash tip (EUR)'])(
+    'sets the %s field to 0, typed or cleared',
+    async (name) => {
+      const { screen, onMeta } = await renderDrawer({ cardTipEur: 3, cashTipEur: 3 });
+      const field = screen.getByRole('textbox', { name });
+      await userEvent.fill(field, '0');
+      await userEvent.tab();
+      await userEvent.fill(field, '4');
+      await userEvent.tab();
+      await userEvent.clear(field);
+      await userEvent.tab();
+      const key = name.startsWith('Card') ? 'cardTipEur' : 'cashTipEur';
+      expect(onMeta.mock.calls).toStrictEqual([
+        [key, 0],
+        [key, 4],
+        [key, 0],
+      ]);
+    },
+  );
+
+  it.each([
+    ['Card tip (EUR)', '-0,01'],
+    ['Cash tip (EUR)', '-0.01'],
+    ['Card tip (EUR)', '-100000000000,01'],
+  ])(
+    'keeps a negative tip in the %s field, %j, says a tip cannot be negative, and sets nothing',
+    async (name, text) => {
+      const message = "Type a tip of 0 or more; a tip can't be negative.";
+      const { screen, onMeta } = await renderDrawer();
+      const field = screen.getByRole('textbox', { name });
+      await userEvent.fill(field, text);
+      await userEvent.tab();
+      await expect.element(field).toHaveValue(text);
+      await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+      await expect.element(field).toHaveAccessibleDescription(message);
+      await expect.element(screen.getByText(message)).toBeVisible();
+      expect(onMeta).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['JPY', '-1'],
+    ['KWD', '-0.001'],
+  ])('refuses a tip of minus one minor unit of %s, %j', async (currency, text) => {
+    const { screen, onMeta } = await renderDrawer({ currency });
+    const field = screen.getByRole('textbox', { name: `Cash tip (${currency})` });
+    await userEvent.fill(field, text);
+    await userEvent.tab();
+    await expect
+      .element(field)
+      .toHaveAccessibleDescription("Type a tip of 0 or more; a tip can't be negative.");
+    expect(onMeta).not.toHaveBeenCalled();
+  });
+
+  it('leaves a negative tip a peer stored out of its field, and shows it below, marked', async () => {
+    const { screen } = await renderDrawer({ cashTipEur: -5 });
+    const cash = screen.getByRole('textbox', { name: 'Cash tip (EUR)', exact: true });
+    await expect.element(cash).toHaveValue('');
+    await expect.element(cash).toHaveAccessibleDescription("-5 Can't read this amount");
   });
 
   it.each([
-    [
-      'JPY',
-      '10000000000000',
-      '10000000000001',
-      'Type an amount between -10 trillion and 10 trillion.',
-    ],
-    ['KWD', '10000000000', '10000000000.001', 'Type an amount between -10 billion and 10 billion.'],
+    ['JPY', '10000000000000', '10000000000001', 'Type a tip between 0 and 10 trillion.'],
+    ['KWD', '10000000000', '10000000000.001', 'Type a tip between 0 and 10 billion.'],
   ])(
     "sets a tip at the limit of the receipt's currency, %s, and refuses one past it, naming it",
     async (currency, atLimit, pastLimit, limit) => {
