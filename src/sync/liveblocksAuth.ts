@@ -6,6 +6,7 @@ import {
   createSessionUserId,
   parseSessionUserId,
 } from '../domain/user/sessionUserId';
+import { deviceStorage } from './deviceStorage';
 
 /** The app's route that issues Liveblocks tokens. */
 export const LIVEBLOCKS_AUTH_PATH = '/api/liveblocks-auth';
@@ -49,8 +50,8 @@ type Forbidden = { readonly error: 'forbidden'; readonly reason: string };
  * and the client tries again later.
  */
 export function liveblocksAuthEndpoint(
-  fetcher: typeof fetch = (input, init) => window.fetch(input, init),
-  storage: () => IdStorage = () => window.localStorage,
+  fetcher: typeof fetch = (input, init) => fetch(input, init),
+  storage: () => IdStorage = deviceStorage,
 ) {
   return async (room?: string): Promise<{ readonly token: string } | Forbidden> => {
     const response = await fetcher(LIVEBLOCKS_AUTH_PATH, {

@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { ToastContext } from './Toast';
 import { useIdentity } from './useIdentity';
 import { type CopyTarget, useSharing } from './useSharing';
+import { useSiteOrigin } from './useSiteOrigin';
 import { useToast } from './useToast';
 import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
@@ -126,7 +127,8 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
   const snapshot = useReceiptStore(store);
   const toast = useToast();
   const identity = useIdentity(provider, roomId, snapshot.participants, toast.showToast);
-  const sharing = useSharing(roomId, snapshot, services.clipboard, toast.showToast);
+  const origin = useSiteOrigin();
+  const sharing = useSharing(roomId, snapshot, services.clipboard, toast.showToast, origin);
   const dialogOpen = [identity.pickerOpen, detailsOpen, sharing.open].some(Boolean);
 
   return (

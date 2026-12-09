@@ -2,8 +2,12 @@ import { StrictMode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { askToConfirm } from './confirmDialog';
 import { ModalDialog } from './ModalDialog';
 import { ToastContext } from './Toast';
+
+// The confirm dialog's adapter, so a test answers for the person. Its own test covers the dialog.
+vi.mock('./confirmDialog', () => ({ askToConfirm: vi.fn() }));
 
 async function renderDialog(toast = '') {
   const onClose = vi.fn();
@@ -138,7 +142,7 @@ describe('ModalDialog', () => {
   });
 
   it('asks before Escape discards what it holds, and stays open when the person says no', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(askToConfirm).mockReturnValue(false);
     const onClose = vi.fn();
     const screen = await render(
       <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning="Discard your draft?">
@@ -151,11 +155,11 @@ describe('ModalDialog', () => {
     expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
     await expect.element(screen.getByRole('dialog', { name: 'Draft' })).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
-    confirm.mockRestore();
+    confirm.mockReset();
   });
 
   it('closes on Escape once the person agrees to discard what it holds', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(askToConfirm).mockReturnValue(true);
     const onClose = vi.fn();
     const screen = await render(
       <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning="Discard your draft?">
@@ -167,11 +171,11 @@ describe('ModalDialog', () => {
     await userEvent.keyboard('{Escape}');
     expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
     await expect.poll(() => onClose.mock.calls.length).toBe(1);
-    confirm.mockRestore();
+    confirm.mockReset();
   });
 
   it('asks before a tap outside discards what it holds, and stays open when the person says no', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(askToConfirm).mockReturnValue(false);
     const onClose = vi.fn();
     const screen = await render(
       <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning="Discard your draft?">
@@ -185,6 +189,6 @@ describe('ModalDialog', () => {
     expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
     await expect.element(dialog).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
-    confirm.mockRestore();
+    confirm.mockReset();
   });
 });

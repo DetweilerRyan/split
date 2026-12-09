@@ -4,6 +4,7 @@
 
 import { type ParticipantId, parseParticipantId } from '../domain/receipt/roomSnapshot';
 import type { RoomId } from '../domain/room/roomId';
+import { deviceStorage, subscribeToDeviceStorage } from './deviceStorage';
 
 /** The `localStorage` key for the identity last used in a room. */
 export type SavedIdentityKey = `splitsmart-user-${RoomId}`;
@@ -22,7 +23,7 @@ const listeners = new Set<() => void>();
  * storage until another identity is saved over it. The owner chose that on #124.
  */
 export function readSavedIdentity(roomId: RoomId): ParticipantId | null {
-  const saved = window.localStorage.getItem(savedIdentityKey(roomId));
+  const saved = deviceStorage().getItem(savedIdentityKey(roomId));
   if (saved === null) return null;
   const id = parseParticipantId(saved);
   if (id === null) {
@@ -35,8 +36,9 @@ export function readSavedIdentity(roomId: RoomId): ParticipantId | null {
 
 export function saveIdentity(roomId: RoomId, id: ParticipantId) {
   const key = savedIdentityKey(roomId);
-  if (window.localStorage.getItem(key) === id) return;
-  window.localStorage.setItem(key, id);
+  const storage = deviceStorage();
+  if (storage.getItem(key) === id) return;
+  storage.setItem(key, id);
   for (const listener of listeners) listener();
 }
 
@@ -47,9 +49,9 @@ export function subscribeToSavedIdentity(roomId: RoomId, onChange: () => void) {
     if (event.key === key || event.key === null) onChange();
   }
   listeners.add(onChange);
-  window.addEventListener('storage', onStorage);
+  const stop = subscribeToDeviceStorage(onStorage);
   return () => {
     listeners.delete(onChange);
-    window.removeEventListener('storage', onStorage);
+    stop();
   };
 }
