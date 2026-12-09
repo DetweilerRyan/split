@@ -764,6 +764,17 @@ describe('claimProgress', () => {
   });
 });
 
+/**
+ * `total` minor units of a currency with `exponent` decimals as item amounts: `MAX_MINOR` each and
+ * one of what's left.
+ */
+function inItemsAtLimit(total: number, exponent: number) {
+  const whole = Math.floor(total / MAX_MINOR);
+  return [...Array.from({ length: whole }, () => MAX_MINOR), total - whole * MAX_MINOR]
+    .filter((minor) => minor > 0)
+    .map((minor) => minor / 10 ** exponent);
+}
+
 describe('claimedPercent', () => {
   function percentOf(
     amounts: readonly number[],
@@ -793,6 +804,43 @@ describe('claimedPercent', () => {
       ),
     ).toBe(59);
   });
+
+  it.each([
+    ['CLF', 4, 49, 8_087_936_091_973],
+    ['EUR', 2, 21, 19_996_695_250_197],
+    ['EUR', 2, 37, 19_999_999_992_906],
+    ['EUR', 2, 37, 19_999_999_992_914],
+    ['EUR', 2, 45, 10_996_695_250_209],
+    ['EUR', 2, 53, 7_893_273_032_585],
+    ['EUR', 2, 85, 4_320_339_920_741],
+    ['EUR', 2, 93, 10_997_802_734_314],
+    ['JPY', 0, 19, 18_976_067_667_699],
+    ['JPY', 0, 31, 13_673_268_436_923],
+    ['JPY', 0, 35, 10_331_600_372_627],
+    ['JPY', 0, 45, 19_817_781_029_826],
+    ['JPY', 0, 93, 3_920_727_525_793],
+    ['KWD', 3, 23, 19_899_855_320_751],
+    ['KWD', 3, 45, 8_006_745_638_153],
+    ['KWD', 3, 45, 19_999_999_992_914],
+    ['KWD', 3, 95, 16_082_789_633_116],
+  ])(
+    'gives %s (%i decimals) at exactly %i percent claimed of 100 × %i minor units, as shrunk to',
+    (currency, exponent, percent, unit) => {
+      // Found by the property while 100 times the claimed charges was counted in floating point:
+      // `percent` times `unit` minor units claimed of 100 times `unit`, in items at the limit and
+      // one of what's left. Rounded in floating point, 100 times the claimed charges fell short, so
+      // the percent came out one less.
+      const claimed = inItemsAtLimit(percent * unit, exponent);
+      const unclaimed = inItemsAtLimit((100 - percent) * unit, exponent);
+      expect(
+        percentOf(
+          [...claimed, ...unclaimed],
+          [...claimed.map(() => ['a'] as const), ...unclaimed.map(() => [])],
+          currency,
+        ),
+      ).toBe(percent);
+    },
+  );
 
   it('stays at 99 while a few cents of the total are unclaimed', () => {
     expect(percentOf([9.96, 0.04], [['a'], []])).toBe(99);

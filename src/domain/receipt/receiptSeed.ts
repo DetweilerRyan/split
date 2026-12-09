@@ -5,8 +5,8 @@ import {
   RATE_PAST_LIMIT,
   amountPastLimit,
   amountSchema,
-  maxAmount,
   rateSchema,
+  withinLimit,
 } from '../money/amount';
 import {
   type CurrencyCode,
@@ -291,9 +291,7 @@ function amountsPastLimit(
   return seedAmounts(seed)
     .filter(
       ({ value, currency }) =>
-        typeof value === 'number' &&
-        Number.isFinite(value) &&
-        Math.abs(value) > maxAmount(currency),
+        typeof value === 'number' && Number.isFinite(value) && !withinLimit(value, currency),
     )
     .map(({ path, currency }) => ({ path, message: amountPastLimit(currency) }));
 }

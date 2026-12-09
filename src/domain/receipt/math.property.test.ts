@@ -470,7 +470,7 @@ const anyDecimals = fc.oneof(
  * Any whole number of minor units an amount within its currency's limit holds, `MAX_MINOR` either
  * way, the limit itself and 0 often.
  */
-const withinLimit = fc.oneof(
+const minorWithinLimit = fc.oneof(
   fc.constantFrom(MAX_MINOR, -MAX_MINOR, 0),
   fc.integer({ min: -MAX_MINOR, max: MAX_MINOR }),
 );
@@ -488,7 +488,7 @@ const receiptWithinLimit = anyDecimals.chain((currency) =>
     currency: fc.constant(currency),
     participantCount: fc.integer({ min: 0, max: ids.length }),
     items: fc.oneof(
-      fc.array(fc.record({ minor: withinLimit, claims, offset: fc.constant(0) }), {
+      fc.array(fc.record({ minor: minorWithinLimit, claims, offset: fc.constant(0) }), {
         maxLength: MAX_ITEMS,
       }),
       // As many items as a seed holds, each the limit or minus it, so a share can reach the most.
@@ -501,8 +501,8 @@ const receiptWithinLimit = anyDecimals.chain((currency) =>
         { minLength: MAX_ITEMS, maxLength: MAX_ITEMS },
       ),
     ),
-    cardTipMinor: withinLimit,
-    cashTipMinor: withinLimit,
+    cardTipMinor: minorWithinLimit,
+    cashTipMinor: minorWithinLimit,
     display: displayCurrency,
     bankUsd: fc.oneof(fc.constant(0), fc.double({ min: -bankLimit, max: bankLimit, noNaN: true })),
     rate: fc.oneof(
@@ -625,18 +625,80 @@ describe('claimedPercent', () => {
     return { ...r, items: [...r.items.slice(0, index), item, ...r.items.slice(index)] };
   }
 
-  /** A priced receipt with an item priced above zero, claimed or not, and an item no participant claims. */
+  /**
+   * A priced receipt with an item priced above zero, claimed or not, and an item no participant
+   * claims, plus up to 20 items of any amount within the limit, so 100 times the claimed charges can
+   * pass `Number.MAX_SAFE_INTEGER`.
+   */
   const chargedAndUnclaimed = fc
     .tuple(
       pricedReceipt,
-      fc.record({ minor: fc.integer({ min: 1, max: 1_000_000 }), claims, offset }),
-      fc.record({ minor: price, claims: noClaims, offset }),
+      fc.array(fc.record({ minor: minorWithinLimit, claims, offset: fc.constant(0) }), {
+        maxLength: 20,
+      }),
+      fc.record({ minor: fc.integer({ min: 1, max: MAX_MINOR }), claims, offset: fc.constant(0) }),
+      fc.record({
+        minor: fc.oneof(price, minorWithinLimit),
+        claims: noClaims,
+        offset: fc.constant(0),
+      }),
       fc.nat(),
       fc.nat(),
     )
-    .map(([r, charge, unclaimed, chargeAt, unclaimedAt]) =>
-      withItem(withItem(r, charge, chargeAt), unclaimed, unclaimedAt),
+    .map(([r, large, charge, unclaimed, chargeAt, unclaimedAt]) =>
+      withItem(
+        withItem({ ...r, items: [...r.items, ...large] }, charge, chargeAt),
+        unclaimed,
+        unclaimedAt,
+      ),
     );
+
+  /** `total` minor units as items of `MAX_MINOR` each and one of what's left, each with `itemClaims`. */
+  function itemsOf(total: number, itemClaims: Receipt['items'][number]['claims']) {
+    const whole = Math.floor(total / MAX_MINOR);
+    return [...Array.from({ length: whole }, () => MAX_MINOR), total - whole * MAX_MINOR]
+      .filter((amount) => amount > 0)
+      .map((amount) => ({ minor: amount, claims: itemClaims, offset: 0 }));
+  }
+
+  /** A hundredth of the charges of `MAX_ITEMS` items at the limit. */
+  const largestUnit = (MAX_ITEMS * MAX_MINOR) / 100;
+
+  /**
+   * A receipt whose claimed charges are exactly `percent` of its charges, up to `MAX_ITEMS` times
+   * `MAX_MINOR` in all, with an item unclaimed. Discounts, claimed or not, count toward neither.
+   */
+  const exactPercent = fc
+    .record({
+      r: receipt,
+      currency: anyDecimals,
+      percent: fc.integer({ min: 0, max: 99 }),
+      unit: fc.oneof(
+        fc.integer({ min: 1, max: 1000 }),
+        fc.integer({ min: 1, max: largestUnit }),
+        // Charges of a seed's worth of items or so near the limit, where 100 times the claimed
+        // charges is past the safe integers and so most likely to round in floating point.
+        { arbitrary: fc.integer({ min: largestUnit / 10, max: largestUnit }), weight: 4 },
+      ),
+      discounts: fc.array(
+        fc.record({
+          minor: fc.integer({ min: -MAX_MINOR, max: -1 }),
+          claims,
+          offset: fc.constant(0),
+        }),
+        { maxLength: 2 },
+      ),
+    })
+    .map(({ r, currency, percent, unit, discounts }): Receipt => ({
+      ...r,
+      currency,
+      participantCount: Math.max(1, r.participantCount),
+      items: [
+        ...itemsOf(percent * unit, { a: true }),
+        ...itemsOf((100 - percent) * unit, {}),
+        ...discounts,
+      ],
+    }));
 
   /** A receipt of at least one item, each free or a discount, so none is priced above zero. */
   const noCharges = fc
@@ -663,14 +725,48 @@ describe('claimedPercent', () => {
       ),
     );
 
-  /** What the generator knows of a receipt: its charges, the claimed part of them, and how many items are claimed. */
-  function claimsOf(r: Receipt) {
-    const claimed = r.items.filter((item) => claimantsOf(r, item).length > 0);
+  /** How many of a receipt's items a participant claims. */
+  function claimedCountOf(r: Receipt) {
+    return r.items.filter((item) => claimantsOf(r, item).length > 0).length;
+  }
+
+  /**
+   * The receipts the claimed-share property shrank to while `floorPercent` counted 100 times the
+   * claimed charges in floating point: each its currency, decimals, percent claimed, and a
+   * hundredth of its charges.
+   */
+  const shrunkExactPercents = [
+    ['CLF', 4, 49, 8_087_936_091_973],
+    ['EUR', 2, 21, 19_996_695_250_197],
+    ['EUR', 2, 37, 19_999_999_992_906],
+    ['EUR', 2, 37, 19_999_999_992_914],
+    ['EUR', 2, 45, 10_996_695_250_209],
+    ['EUR', 2, 53, 7_893_273_032_585],
+    ['EUR', 2, 85, 4_320_339_920_741],
+    ['EUR', 2, 93, 10_997_802_734_314],
+    ['JPY', 0, 19, 18_976_067_667_699],
+    ['JPY', 0, 31, 13_673_268_436_923],
+    ['JPY', 0, 35, 10_331_600_372_627],
+    ['JPY', 0, 45, 19_817_781_029_826],
+    ['JPY', 0, 93, 3_920_727_525_793],
+    ['KWD', 3, 23, 19_899_855_320_751],
+    ['KWD', 3, 45, 8_006_745_638_153],
+    ['KWD', 3, 45, 19_999_999_992_914],
+    ['KWD', 3, 95, 16_082_789_633_116],
+  ] as const;
+
+  /** The receipt `exactPercent` makes of a currency, its decimals, a percent and a unit. */
+  function exactPercentOf([code, exponent, percent, unit]: (typeof shrunkExactPercents)[number]) {
     return {
-      chargesMinor: chargesOf(r.items),
-      claimedChargesMinor: chargesOf(claimed),
-      claimedCount: claimed.length,
-    };
+      currency: { written: code, code, exponent },
+      participantCount: 1,
+      items: [...itemsOf(percent * unit, { a: true }), ...itemsOf((100 - percent) * unit, {})],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: '',
+      bankUsd: 0,
+      rate: 0,
+    } satisfies Receipt;
   }
 
   function percentOf(r: Receipt) {
@@ -700,20 +796,30 @@ describe('claimedPercent', () => {
 
   it('is the claimed share of the charges, leaving discounts out, rounded down and short of 100', () => {
     fc.assert(
-      fc.property(chargedAndUnclaimed, (r) => {
-        const { chargesMinor, claimedChargesMinor } = claimsOf(r);
-        const exact = Math.min(99, (claimedChargesMinor * 100) / chargesMinor);
+      fc.property(fc.oneof(chargedAndUnclaimed, { arbitrary: exactPercent, weight: 3 }), (r) => {
+        const charges = exactSum(r.items.map((item) => Math.max(0, item.minor)));
+        const claimed = exactSum(
+          r.items
+            .filter((item) => claimantsOf(r, item).length > 0)
+            .map((item) => Math.max(0, item.minor)),
+        );
         const percent = percentOf(r) ?? NaN;
-        expect(percent).toBeLessThanOrEqual(exact);
-        expect(percent).toBeGreaterThan(exact - 1);
+        // Counted in BigInt, as 100 times the claimed charges can pass the safe integers.
+        expect(BigInt(percent) * charges <= claimed * BigInt(100)).toBe(true);
+        if (percent < 99) {
+          expect(claimed * BigInt(100) < BigInt(percent + 1) * charges).toBe(true);
+        }
       }),
+      {
+        examples: shrunkExactPercents.map((shrunk): readonly [Receipt] => [exactPercentOf(shrunk)]),
+      },
     );
   });
 
   it('measures the share of items claimed, rounded down, when no item is priced above zero', () => {
     fc.assert(
       fc.property(noCharges, (r) => {
-        const { claimedCount } = claimsOf(r);
+        const claimedCount = claimedCountOf(r);
         const exact = (claimedCount * 100) / r.items.length;
         const percent = percentOf(r) ?? NaN;
         expect(percent).toBeLessThanOrEqual(exact);
