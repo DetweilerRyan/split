@@ -110,13 +110,18 @@ describe('parseMcpServerUrl', () => {
 });
 
 describe('mcpServerUrl', () => {
-  it("reads the production host Vercel sets, or gives the local server's address without it", () => {
+  it('reads the production host Vercel sets', () => {
     onTestFinished(() => {
       vi.unstubAllEnvs();
     });
     vi.stubEnv(PRODUCTION_HOST, 'split.detweiler.me');
     expect(mcpServerUrl()).toBe('https://split.detweiler.me/api/mcp');
+  });
 
+  it("gives the local server's address when Vercel sets no host", () => {
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
     vi.stubEnv(PRODUCTION_HOST, undefined);
     expect(mcpServerUrl()).toBe('http://localhost:3000/api/mcp');
   });

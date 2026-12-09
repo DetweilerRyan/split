@@ -11,13 +11,16 @@ export function encodeRoomId(roomId: RoomId): string {
   return btoa(roomId).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-/** The room id in a URL segment or hash value, encoded or not; `null` when it holds none. */
-export function decodeRoomId(value: string | null): RoomId | null {
-  if (value === null || value === '') return null;
-  const direct = parseRoomId(value);
+/**
+ * The room id in a room URL's segment, once percent-decoded: base64url-encoded for a UUID id, or
+ * as it is; `null` when it holds none.
+ */
+function decodeRoomId(segment: string): RoomId | null {
+  if (segment === '') return null;
+  const direct = parseRoomId(segment);
   if (direct !== null) return direct;
   try {
-    const encoded = value.replace(/-/g, '+').replace(/_/g, '/');
+    const encoded = segment.replace(/-/g, '+').replace(/_/g, '/');
     const padded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=');
     const decoded = parseRoomId(atob(padded));
     return decoded !== null && isUuidRoomId(decoded) ? decoded : null;
