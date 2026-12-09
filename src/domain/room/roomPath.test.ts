@@ -43,6 +43,11 @@ describe('room URL segments', () => {
     );
     expect(decodeRoomSegment('%E0%A4%A')).toBeNull();
   });
+
+  it("reads nothing from a segment that isn't a room id and isn't base64", () => {
+    expect(decodeRoomSegment('abcde')).toBeNull();
+    expect(decodeRoomSegment('not a room')).toBeNull();
+  });
 });
 
 describe('decodeRoomParam', () => {

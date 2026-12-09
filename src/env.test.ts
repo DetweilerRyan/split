@@ -1,7 +1,15 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { mcpServerUrl, parseMcpServerUrl, parsePublicEnv, parseServerEnv } from './env';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  checkDeployedEnv,
+  mcpServerUrl,
+  parseMcpServerUrl,
+  parsePublicEnv,
+  parseServerEnv,
+  serverEnv,
+} from './env';
 
 const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';
+const SECRET = 'LIVEBLOCKS_SECRET_KEY';
 
 describe('parsePublicEnv', () => {
   it("uses Liveblocks' own servers when no variable is set", () => {
@@ -34,8 +42,6 @@ describe('parsePublicEnv', () => {
 });
 
 describe('parseServerEnv', () => {
-  const SECRET = 'LIVEBLOCKS_SECRET_KEY';
-
   it.each([
     ['sk_prod_abc123', 'sk_prod_abc123'],
     ['sk_localdev', 'sk_localdev'],
@@ -124,5 +130,92 @@ describe('mcpServerUrl', () => {
     });
     vi.stubEnv(PRODUCTION_HOST, undefined);
     expect(mcpServerUrl()).toBe('http://localhost:3000/api/mcp');
+  });
+});
+
+describe('checkDeployedEnv', () => {
+  const HOST_MISSING = `- ${PRODUCTION_HOST} must be set: Vercel sets it on production and preview builds, when the project's settings expose its system environment variables.`;
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each(['production', 'preview'])(
+    "fails a Vercel %s build with no production host, so the home page can't show localhost",
+    (deployment) => {
+      vi.stubEnv('VERCEL_ENV', deployment);
+      vi.stubEnv(SECRET, 'sk_prod_abc123');
+      vi.stubEnv(PRODUCTION_HOST, '');
+      expect(() => {
+        checkDeployedEnv();
+      }).toThrow(
+        new Error(
+          `A Vercel ${deployment} build needs its environment. Some environment variables are malformed:\n${HOST_MISSING}`,
+        ),
+      );
+    },
+  );
+
+  it('names both a missing secret key and a missing production host in one error', () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv(SECRET, undefined);
+    vi.stubEnv(PRODUCTION_HOST, undefined);
+    expect(() => {
+      checkDeployedEnv();
+    }).toThrow(
+      new Error(
+        'A Vercel production build needs its environment. Some environment variables are malformed:\n' +
+          `- ${SECRET} must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page.\n` +
+          HOST_MISSING,
+      ),
+    );
+  });
+
+  it('keeps the error naming each variable as its cause', () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv(SECRET, 'sk_prod_abc123');
+    vi.stubEnv(PRODUCTION_HOST, undefined);
+    expect(() => {
+      checkDeployedEnv();
+    }).toThrow(
+      expect.objectContaining({
+        cause: new Error(`Some environment variables are malformed:\n${HOST_MISSING}`),
+      }),
+    );
+  });
+
+  it('passes a Vercel build with a secret key and a production host', () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv(SECRET, 'sk_prod_abc123');
+    vi.stubEnv(PRODUCTION_HOST, 'split.detweiler.me');
+    expect(() => {
+      checkDeployedEnv();
+    }).not.toThrow();
+  });
+
+  it.each([undefined, 'development'])(
+    "skips a build that isn't a Vercel deploy (VERCEL_ENV %s), with no secret or host, as in CI",
+    (deployment) => {
+      vi.stubEnv('VERCEL_ENV', deployment);
+      vi.stubEnv(SECRET, undefined);
+      vi.stubEnv(PRODUCTION_HOST, undefined);
+      expect(() => {
+        checkDeployedEnv();
+      }).not.toThrow();
+    },
+  );
+});
+
+describe('serverEnv', () => {
+  it("reads the server's variables from the environment when it's called", () => {
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    vi.stubEnv(SECRET, ' sk_localdev ');
+    vi.stubEnv(BASE_URL, 'http://localhost:1153');
+    expect(serverEnv()).toStrictEqual({
+      liveblocksSecretKey: 'sk_localdev',
+      liveblocksBaseUrl: 'http://localhost:1153',
+    });
   });
 });
