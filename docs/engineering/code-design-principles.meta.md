@@ -361,7 +361,9 @@ Each was read on 2026-12-09, and quoted only where the page was read.
 
 - **`crypto` is refused in `src/domain/`, as `Math.random` is,** bare or through `globalThis` or `self`. The owner decided it on [#292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7557611084).
   - **It's randomness,** which _core and shell_ asks the shell to pass in.
-  - **`createRoomId` and `createSessionUserId` take the UUID as an argument.** Their callers in the shell pass `crypto.randomUUID()`. A UUID kept callers simpler than a `randomUUID` function.
+  - **`createRoomId` and `createSessionUserId` take a function that makes a UUID,** and still check what it returns. Their callers in the shell pass `() => crypto.randomUUID()`.
+  - **The owner chose a function over the UUID itself,** in [feedback on #292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7558376800). Creating an id is impure, so the function receives the source of randomness, not its result.
+  - **The first wording took the UUID itself,** which kept callers shortest.
   - **The first draft left `crypto` allowed everywhere,** since the issue didn't ask to move the random part out. The owner chose to refuse it.
 - **Shell code calls `crypto` directly,** as it calls timers and `fetch`, since Node and the browser both have it.
 - **_Core and shell_ owns that permission,** the owner decided on [#292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7558019108). It covers server and client code, so it moved out of React's Browser APIs, which now points here.

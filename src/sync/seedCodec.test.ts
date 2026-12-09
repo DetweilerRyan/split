@@ -255,7 +255,7 @@ describe('RoomId at compile time', () => {
   // a plain string, or the URL's encoded segment, must not stand in for a room id.
   it('rejects a plain string where a room id is meant', () => {
     const roomId = roomIdSchema.parse('split-k3x9');
-    const encodedSegment: string = encodeRoomId(createRoomId(crypto.randomUUID()));
+    const encodedSegment: string = encodeRoomId(createRoomId(() => crypto.randomUUID()));
 
     expectTypeOf(roomPath).toBeCallableWith(roomId);
     // @ts-expect-error a plain string is not a RoomId
