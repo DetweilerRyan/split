@@ -50,29 +50,37 @@ A container is a component whose job is wiring: it renders components a caller p
 - **Render the real components in the composition root,** as element slots or, in client code, in render functions. Add there any props the container doesn't compute, so the container's slot types needn't list them.
 - _(client)_ **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} store={store} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
 - _(client)_ **A container may import a context that a slot's component reads,** to provide it. It may import it from the component's own module, since the context doesn't fill the slot.
-- _(client)_ **A browser API that a hook or component imports through its adapter,** such as a confirm dialog, isn't one of the container's services. One the container hands to its hooks or slots, such as a clipboard its composition root gets from the adapter, is a service.
-- **Keep a value that's the same in every deploy a constant in its module,** such as how long a toast shows. Test the timing it sets with fake timers. Pass it in only once a caller needs a different value, and then with the services.
+- _(client)_ **A browser API the container uses or hands to its hooks or slots is one of its services,** such as the clipboard. Its composition root binds it, or calls an adapter's factory with it, as [Browser APIs](#browser-apis) says. A capability the root provides through a context isn't a service prop.
+- **Keep a value that's the same in every deploy a constant in its module,** such as how long a toast shows. Test the timing it sets with a fake scheduler. Pass it in only once a caller needs a different value, and then with the services.
 
 ## Hooks
 
 Client code only.
 
-- **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, so its test can pass fakes. Examples are the room's provider or store, a fetcher, or what a browser API's adapter gives. For a browser API, it imports the adapter, or takes what it gives where a test needs a fake, as [Browser APIs](#browser-apis) says. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it), which asks it of code that decides: a hook takes them even when it only wraps the provider. Pure functions, such as `src/domain/`'s, it calls directly. A component composes the hooks and renders.
+- **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, so its test can pass fakes. Examples are the room's provider or store, a fetcher, a scheduler, or a browser API its composition root passes. A platform capability a root provides through a context is the exception, as [Browser APIs](#browser-apis) says. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s rule for code that decides: a hook takes them even when it only wraps the provider. Pure functions, such as `src/domain/`'s, it calls directly. A component composes the hooks and renders.
 
 ## Browser APIs
 
 Client code only.
 
-How a component or hook reaches the browser. `npm run lint` refuses `window`, `document`, `navigator`, `location`, `history`, `localStorage` and `sessionStorage` in `app/` and `src/`, except in tests and adapters. It refuses them read through `globalThis` or `self` too.
+How a component or hook reaches the browser. Only a composition root names a browser global, as [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says, and `npm run lint` checks it. [Next.js](nextjs.md#composition-roots) says which files are roots.
 
 - **Use `next/navigation` for the URL,** as [Next.js](nextjs.md#routing-and-the-url) says.
 - **Read browser state that changes outside React with `useSyncExternalStore`, never during render.** Give it a server snapshot, for the server's render and for hydration.
-- **Reach each other browser API through one adapter module,** such as storage, the clipboard, page lifecycle events or a confirm dialog.
-  - **Name the global only in its adapter.** Keep the adapter to reaching the API, so a test can replace it as [Replacing external dependencies](testing/testing-conventions.md#replacing-external-dependencies) says.
+- **Bind each other browser API in the composition root,** such as storage, the clipboard, page lifecycle events or a confirm dialog.
+- **Pass it down as a prop or a hook argument by default.**
+- **Provide it through a React context only when all three of these hold:**
+  - it's a platform capability, not room state;
+  - it would pass through two or more components that don't use it;
+  - a composition root provides it.
+- **Give that context no working default.** Its default is `null`, and its hook throws, saying no provider gave it.
+- **Pass the global itself, or the object it belongs to,** when the code only calls it. Don't wrap it in a one-line adapter.
+- **Write an adapter only when it adds logic,** such as combining two events into one.
+  - **Make it a factory** that takes the narrowest object the global belongs to, such as `createOnlineStatus({ navigator, window })`.
+  - **Let the root call it with the real object,** which keeps `this` bound. A test passes a plain object.
   - **Place it as [Code layout](code-layout.md#where-a-module-goes) places any module:** beside its one user, until a second folder uses it.
-  - **List its file in the adapters' override in [`.oxlintrc.json`](../../.oxlintrc.json),** which lets it name the global.
-- **Don't give a component or hook a browser global as a default argument.** Import the adapter instead. Where a test needs a fake passed in, take what the adapter gives as an argument.
-- **Test a timer with fake timers.**
+- **Don't give a component or hook a browser global as a default argument.** Take it as an argument with no default, and let the root pass it.
+- **Take a scheduler for timers,** so a test passes a fake it advances by hand.
 
 ## Code design principles
 
@@ -83,7 +91,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
 - **[Core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it):** a component is shell.
   - **Read a business result from the domain,** such as a share or a total, rather than computing it in the component.
   - _(client)_ **Keep a decision about the UI only,** such as whether a dialog is open, in the component or hook. If it's more than wiring, write it as a pure function beside them.
-  - **Take a store or service as a prop or hook argument,** typed by only what the component uses, rather than importing it. The exception is a browser API's adapter, which [Browser APIs](#browser-apis) says when to import.
+  - **Take a store or service as a prop or hook argument,** typed by only what the component uses, rather than importing it. The exception is a platform capability a root provides through a context, as [Browser APIs](#browser-apis) says.
 - **[Contained state](code-design-principles.md#2-contained-state-keep-state-minimal-immutable-and-contained):**
   - _(client)_ **Derive a value from props or the snapshot during render.** Don't copy it into `useState`, which then drifts from its source.
   - _(client)_ **Read the room's data through the store's snapshot,** never a copy held in the component.

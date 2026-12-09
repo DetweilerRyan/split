@@ -29,7 +29,7 @@ The last two rows are UI, which may import any layer. Folders not in the table h
   - **From `app/`, import `src/` through the `@/` alias,** such as `@/domain/<subject>/<module>`. Within a folder, import relatively.
 - **Keep a React component or hook out of any module a `unit` test loads,** directly or through another import. Give it a module of its own. The `unit` project builds code without the React Compiler, so such a file's coverage would split in two.
 - **Display code is UI,** so it goes beside the UI that uses it, by the rule above, not in `src/utils/` or `src/domain/`.
-- **The app's environment variables are read in `src/env.ts`,** as [types and schemas](types-and-schemas.md#the-environment) says. It sits at `src/`'s root, outside the layers.
+- **The app's environment variables are parsed in `src/env.ts`,** as [types and schemas](types-and-schemas.md#the-environment) says. It sits at `src/`'s root, outside the layers.
 - **A new folder under `src/` that a layer rule should cover** needs a rule, added as [Adding or changing a rule](dependency-direction.md#adding-or-changing-a-rule) says, and a row in the table above.
 
 ## Changing this document

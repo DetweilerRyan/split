@@ -187,8 +187,30 @@ At `main`'s 4e3585a, after #283, `git grep` found these in `app/` and `src/`, ou
 | `app/r/[room]/_room-view/ModalDialog.tsx`   | `window.confirm`                                               | `confirmDialog.ts`                                                         |
 | `app/r/[room]/_room-view/RoomView.root.tsx` | `navigator.clipboard`, at the composition root                 | `clipboard.ts`                                                             |
 
+## Composition roots (#299)
+
+- **Browser APIs, Hooks and Containers were rewritten for [#299](https://github.com/DetweilerRyan/split/issues/299),** which the [code design principles' sidecar](code-design-principles.meta.md#only-a-composition-root-names-a-global-299) records. Only a composition root names a global, so a component or hook no longer imports an adapter.
+  - **It reverses two of #286's decisions above:** that a hook or component imports its browser API's adapter, and that the composition root gets no exemption. A root is now the one place a global is named.
+  - **The lint rule above gave way to #299's,** which the principles' sidecar describes. The adapters' override is gone.
+- **Props or hook arguments by default,** the owner's first decision on #299 ([recorded](https://github.com/DetweilerRyan/split/issues/299#issuecomment-7559790431)).
+  - **React's docs advise passing props before reaching for context** ([Passing Data Deeply with Context](testing/testing-conventions.meta.md#react-context)).
+  - **The collaboration conventions already pass services this way,** and a test's fake is then plain in its arguments.
+  - **The design measured how far each service travels** from the room's root. All but the page lifecycle travel at most one component, and that one two or three.
+- **A context only when three things hold:**
+  - a platform capability, not room state, which stays with the store that [Containers](react.md#containers) passes as a prop;
+  - two or more components that don't use it in between;
+  - a root that provides it.
+- **No working default:** the context's default is `null`, and its hook throws. A no-op default would drop work silently, such as unsaved input when the page hides.
+- **One-line adapters are deleted,** the owner's second decision. A factory that only passes the global through is a pass-through, which _deep modules_ removes. So the root passes the global, or the object it belongs to.
+  - **An adapter with logic becomes a factory** taking the narrowest object the global belongs to. The root passes the real object, which keeps `this` bound, and a test passes a plain one.
+  - **The design's example** is the page lifecycle, which combines `document`'s visibility and `window`'s `pagehide`. The document's example is made up, as [single source of truth](../prose/single-source-of-truth.md#referencing-code) asks.
+- **A scheduler in place of fake timers:** the issue's rule included timers, so a hook that schedules work takes one. Fake timers replace the timer globals, which [testing conventions](testing/testing-conventions.md#replacing-external-dependencies) now refuses.
+  - **The scheduler returns a cancel function,** in the design, so no type needs `typeof setTimeout`, which the lint rule refuses even as a type.
+- **The Containers line about adapters** now calls a browser API the container uses or hands on a service, bound by its root. The context the root provides isn't a service prop.
+
 ## What would reopen this
 
 - **Tailwind gains outer-only display utilities,** or a caller keeps needing to change a component's outer type.
-- **A browser API that a test can't replace through its adapter,** or a global the rule doesn't list that app code starts to name.
+- **A browser API that a test can't fake through what its root passes.**
+- **A second capability that meets the context rule's three conditions,** which would test the rule.
 - **A lint rule guards the other rules** once [#175](https://github.com/DetweilerRyan/split/issues/175) lands; this document would then point to it.

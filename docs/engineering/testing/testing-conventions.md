@@ -104,15 +104,17 @@ Two kinds of test sit outside these projects:
 
 - **Name the dependency's type and its fake** as [Naming](../naming.md#a-dependencys-type) says.
 
-- **Mock a browser API's adapter, not the global.** [Browser APIs](../react.md#browser-apis) in React says what an adapter is.
-  - **Pass a fake in where the code takes what the adapter gives as an argument.**
-  - **Otherwise `vi.mock` the adapter's module.**
-  - **Replace the global only in the adapter's own test.**
+- **Pass a fake; never replace a global.** Code below a composition root receives each global it uses, as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. So the test passes a plain fake in its place.
+  - **Never call `vi.stubGlobal`,** which `npm run lint` refuses. Vitest doesn't restore a stubbed global unless told to.
+  - **Never assign to a global or its property, or spy on one,** such as `window.confirm`. Every module that names the global sees the change.
+  - **Don't use fake timers, which replace the timer globals.** Pass a fake scheduler or clock, and advance it by hand.
+  - **Where a test can't avoid replacing a global, restore it in the same test,** with `onTestFinished`. Only a polyfill's own test should need to, since a polyfill's job is the global.
+- **Test an adapter's factory by passing it a plain object** in place of the global's object. A fake `window`, for example, holds only the members the factory uses.
 
 - **You may use `vi.fn()` when the test checks how something was called:** for a fake's methods, or for a callback the test passes in.
-- **Use `vi.mock` only for a third-party module the code imports directly,** and can't reasonably take as a parameter. A browser API's adapter is the exception above.
+- **Use `vi.mock` only for a third-party module the code imports directly,** and can't reasonably take as a parameter.
 - **Never mock React or its hooks.**
-- **Never `vi.mock` the repository's own modules,** except a browser API's adapter. Test them for real. To fake a child component, store or service the code uses, follow [Collaboration testing conventions](collaboration-testing-conventions.md).
+- **Never `vi.mock` the repository's own modules.** Test them for real. To fake a child component, store or service the code uses, follow [Collaboration testing conventions](collaboration-testing-conventions.md).
 
 ## Fixing a bug
 

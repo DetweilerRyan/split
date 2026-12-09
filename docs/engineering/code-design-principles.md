@@ -22,10 +22,15 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Write essential logic as pure functions over plain data, in `src/domain/`,** named in the domain's own words, such as receipt, item, claim, participant and share.
 - **Keep effects in the shell, and decisions out of it where you can.** The shell reads and writes the outside world, and passes plain values to the code that decides. A decision that exists only because of the machinery, such as whether a dialog is open, stays out of `src/domain/`. If it's more than wiring, write it as a pure function beside the shell code that uses it.
 - **Pass effects into the code that decides as arguments,** typed by an interface holding only what the code uses (interface segregation), such as `Pick<Provider, 'setIdentity'>`. When the deciding code declares that interface in its own terms, importing no value or type that implements it, the dependency is inverted too (dependency inversion). Pure logic then needs no fakes, and the rest fakes only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow, with plain objects, as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says.
-- **Reach anything ambient through an argument, or through the one module that names it, never through a global where it's used.** Ambient means what the runtime gives every module: a browser API, an environment variable, the clock and randomness.
-  - **Test it by asking whether a test could replace it without replacing a global.** One module or argument is then the only place to replace it, and the only place a reader looks.
-  - **Reading a global through `globalThis` or `self` is still reading the global.**
-  - **[Browser APIs](react.md#browser-apis) says which module reaches each browser API.** [The environment](types-and-schemas.md#the-environment) names the one module that reads environment variables.
+- **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
+  - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
+  - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables and platform APIs.
+  - **An adapter over a global is a factory.** The root calls it with the global, so the adapter names none.
+  - **Write an adapter only when it adds logic.** Otherwise the root passes the global itself, or the object it belongs to, since a one-line adapter is a pass-through _deep modules_ removes.
+  - **Reading a global through `globalThis` or `self` still names it.**
+  - **A test and a polyfill may name a global too.** A test arranges its case, and a polyfill's job is the global, so `src/polyfills/` is exempt.
+  - **Test it by asking whether a test could pass a fake without replacing a global.**
+  - **[React](react.md#containers) and [Next.js](nextjs.md#composition-roots) say which files are roots.**
 - **A business decision your change adds or edits in a component or hook goes in the domain,** and the UI calls it.
 
 ```ts

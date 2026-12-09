@@ -40,7 +40,8 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Give each value with rules a domain codec,** in `src/domain/<subject>/` beside the rules about it. [Codecs](#codecs) says how to write one.
 - **Parse the value with its codec where it enters,** such as from storage, a peer, a link, a seed or a form's handler.
 - **Pass the codec's type on from there.** Code past that point takes that type, not `string` or `number`.
-- **Hold a date or a time as a `Temporal` value, never a `Date`.** Read the clock with `Temporal.Now`, or take "now" as a parameter, as `src/domain/` must. Measure elapsed time with `performance.now()`.
+- **Hold a date or a time as a `Temporal` value, never a `Date`.** Take "now", or a clock, as a parameter. Only a composition root reads `Temporal.Now`, as [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says.
+- **Measure elapsed time with `performance.now()`,** through a clock the root passes.
 - **In a component, follow [React](react.md#code-design-principles)'s rule on parsed values.**
 - **When a free-text field doesn't decode, read it as `{ kind: 'invalid', raw }`.** Keep the text as written, so the person can see and correct it.
 - **Read a blank free-text field as `{ kind: 'empty' }`.** `parsedFieldGenericSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field in all three ways.
@@ -53,11 +54,14 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 
 ### The environment
 
-- **Read every environment variable the app uses in [`src/env.ts`](../../src/env.ts) and nowhere else,** through its schema there, not a domain codec. App code reads the checked values it exports.
-- **Read each variable there as `process.env.NAME`,** written out. Next inlines a `NEXT_PUBLIC_` value only where it's read that way, never through destructuring or an alias.
+- **Parse every environment variable the app uses with a parser in [`src/env.ts`](../../src/env.ts),** through its schema there, not a domain codec.
+- **Keep `src/env.ts` to pure parsers,** which take the variables as an argument and read no global.
+- **Read `process.env` only in a [composition root](nextjs.md#composition-roots),** which passes it to a parser. Code below the root takes the checked values it returns.
+- **In a browser root, name each `NEXT_PUBLIC_` variable in full,** as `process.env.NEXT_PUBLIC_NAME`, in the object it passes to the parser. Next inlines a `NEXT_PUBLIC_` value only where it's read that way, never through destructuring, an alias or the whole `process.env`.
 - **Read an unset or blank variable as its default.**
 - **Refuse a variable that's set but malformed,** with an error naming it and the form it takes. When that fails a build is in [Deployment](deployment.md#the-environments-variables).
-- **Read a server variable through `serverEnv()`, which checks it when called.** Give it no `NEXT_PUBLIC_` prefix, so Next never inlines it. `next build` runs without secrets, and the browser loads `env.ts` too, so `serverEnv()` refuses a missing required variable only when the server calls it.
+- **Parse a server variable when the server first needs it, not when a module loads.** The root passes a function that calls the server parser with `process.env`. `next build` runs without secrets, so parsing on load would fail it.
+- **Give a server variable no `NEXT_PUBLIC_` prefix,** so Next never inlines it.
 
 ### Ids and the strings built from them
 
