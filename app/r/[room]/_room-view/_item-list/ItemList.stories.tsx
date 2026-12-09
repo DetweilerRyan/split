@@ -32,8 +32,8 @@ const dinner: readonly StoredItem[] = [
   { name: 'Espresso', eur: 2.8, claimedBy: [] },
 ];
 
-// The editing fields keep what's typed when the page hides, so the room's root provides the page's
-// hiding. A story is the root here, so it provides a fake.
+// The editing fields keep what's typed when the page hides, so they need the page's hiding,
+// which the room's root provides. The story provides a fake in its place.
 const { wrapper: PageHide } = fakePageHide();
 
 const meta = {

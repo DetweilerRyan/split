@@ -169,6 +169,10 @@ export default defineConfig({
         plugins: [
           storybookTest({ configDir: fileURLToPath(new URL('./.storybook', import.meta.url)) }),
         ],
+        // The addon gives this project a dependency cache of its own, which the browser project's
+        // `force` doesn't reach. A warm cache can lack a package a new story needs, and Vite then
+        // reloads mid-run and loads a second copy of React, as the browser project's comment says.
+        optimizeDeps: { force: true },
         test: {
           name: 'storybook',
           // The framework's Vitest aliases send `react` to Next's own copy of React by prefix, which

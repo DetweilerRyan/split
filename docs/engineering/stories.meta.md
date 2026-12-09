@@ -10,9 +10,9 @@ Why [Stories](stories.md) and the Storybook configuration in [`.storybook/`](../
 - **Viewing is from the sandbox only,** through `sbx port publish`. Not taken: Chromatic, a second Vercel project, and a path on the app's own deployment. The spike's proposal on #305 compares them.
 - **Not taken as a framework:** `@storybook/nextjs`, which is deprecated and webpack-based; React Cosmos, with one maintainer; Ladle, with no release in 12 months; and a gallery route, which would ship review tooling in the app.
 
-## A story is a composition root
+## A story stands in for the root, with fakes
 
-[Code design principles](code-design-principles.md) say only a composition root names a global, and everything below receives what it needs. A story is where a component starts, so it passes fakes as a root passes real services. The spike's `RoomView` story did this, over a `ReceiptStore` on an in-memory `Y.Doc`. So stories name no global, and need no lint exemption. The first stories, on #305, confirmed it.
+[Code design principles](code-design-principles.md) say only a composition root names a global, and everything below receives what it needs. A story isn't a root, and [Next.js](nextjs.md)'s list of roots has none. It builds what the component needs as the root would, but with fakes. A first version called a story a composition root; an independent review at 5df37ac on #307 found that contradicted both documents. The spike's `RoomView` story did this, over a `ReceiptStore` on an in-memory `Y.Doc`. So stories name no global, and need no lint exemption. The first stories, on #305, confirmed it.
 
 Stories build a room's snapshot with `src/sync/receiptStore.testing.ts`, which writes the room into an in-memory `Y.Doc` and reads it through a real `ReceiptStore`. A first version built the snapshot from the schemas itself; review round 1 on #307 found it read participants and ordered items differently from the store. Reading through the store can't drift from it.
 
@@ -42,6 +42,9 @@ The coordinator's brief for #305 asked for stories of the room view's presentati
   - **Under Vitest, the plugin runs twice:** once from the root config's plugins, and once from `viteFinal`, which the Vitest addon applies. Compiling twice gives the same output as once, checked on `AppBar.tsx`, so only time is lost.
   - **`react/compiler-runtime` needs an alias under Vitest.** The framework's Vitest aliases map `react` by prefix to Next's own copy of React. The compiler's import then resolved to a path inside `index.js`, and every story failed to load.
   - **It must run first,** as React's [installation guide](https://react.dev/learn/react-compiler/installation) says: the compiler needs the original source.
+- **The `storybook` project rebuilds its dependency cache on every run,** with `optimizeDeps.force`. The addon keeps a Vite cache of its own, under `node_modules/.cache/storybook/`, which the browser project's `force` doesn't reach. That `force` came from [#290](https://github.com/DetweilerRyan/split/pull/290), where the owner chose it over listing each new package (commit 785fb01).
+  - **The failure:** a warm cache can lack a package a new story imports. Vite then finds it mid-run, reloads, and loads a second copy of React. An independent review at 5df37ac on #307 found it.
+  - **Checked on 2026-12-09:** a cache warmed with one story file, then run with all 11, reloaded mid-run without `force`, and 21 of 50 stories failed with `Cannot read properties of null (reading 'useMemo')`. With `force`, the same stale cache passed all 50 with no reload, in 6.3 s.
 - **Telemetry is off twice:** `core.disableTelemetry` in `main.ts`, and `STORYBOOK_DISABLE_TELEMETRY=1` in the scripts, since the boot event fires before the config loads ([docs](https://storybook.js.org/docs/configure/telemetry)).
 - **The kit allows `storybook.js.org`,** as the [owner chose](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562776793). The dev server's update check fetches `versions.json` there, and its What's new notice fetches `whats-new/v1`. The spike, and the first version of this pull request, said wrongly that Storybook reached no host with telemetry off.
 - **Fonts come from `app/fonts.ts`,** which `app/layout.tsx` also reads, so the two can't drift. The owner's browser fetches them, not the sandbox.
