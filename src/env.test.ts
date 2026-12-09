@@ -134,7 +134,7 @@ describe('mcpServerUrl', () => {
 });
 
 describe('checkDeployedEnv', () => {
-  const HOST_MISSING = `- ${PRODUCTION_HOST} must be set: Vercel sets it on production and preview builds, when the project's settings expose its system environment variables.`;
+  const HOST_MISSING = `- ${PRODUCTION_HOST} must be set: Vercel sets it on production and preview builds.`;
 
   afterEach(() => {
     vi.unstubAllEnvs();

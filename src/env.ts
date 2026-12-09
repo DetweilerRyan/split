@@ -94,13 +94,12 @@ const productionHostSchema = settingText.pipe(
 /**
  * What a Vercel production or preview build needs: the server's environment, and production's
  * host, so the home page can't show the local server's address on a deploy. Vercel sets the host
- * itself, unless the project stops exposing its system variables.
+ * itself.
  */
 const deployedEnvSchema = z.object({
   ...serverVariables,
   VERCEL_PROJECT_PRODUCTION_URL: productionHostSchema.refine((host) => host !== '', {
-    error:
-      "must be set: Vercel sets it on production and preview builds, when the project's settings expose its system environment variables",
+    error: 'must be set: Vercel sets it on production and preview builds',
   }),
 });
 

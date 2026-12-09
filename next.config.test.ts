@@ -38,7 +38,7 @@ describe('next.config.ts', () => {
       vi.stubEnv(PRODUCTION_HOST, '');
       vi.resetModules();
       await expect(import('./next.config')).rejects.toThrow(
-        `A Vercel ${deployment} build needs its environment. Some environment variables are malformed:\n- ${PRODUCTION_HOST} must be set: Vercel sets it on production and preview builds, when the project's settings expose its system environment variables.`,
+        `A Vercel ${deployment} build needs its environment. Some environment variables are malformed:\n- ${PRODUCTION_HOST} must be set: Vercel sets it on production and preview builds.`,
       );
     },
   );
