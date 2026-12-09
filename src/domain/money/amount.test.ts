@@ -23,6 +23,7 @@ import {
   tipRefusal,
   tipSchema,
 } from './amount';
+import { testLocale } from '@/domain/locale/locale.testing';
 
 const eur = currencyCodeSchema.decode('EUR');
 const inEur = amountSchema(eur);
@@ -163,7 +164,7 @@ describe('fieldText', () => {
     ['Egyptian Arabic, in Latin digits', 'ar-EG', 12.5, 2, '12.50'],
     ['Hindi, in Latin digits', 'hi', 12.5, 2, '12.50'],
   ])('writes an amount in %s', (_case, locale, value, digits, text) => {
-    expect(fieldText(value, digits, locale)).toBe(text);
+    expect(fieldText(value, digits, testLocale(locale))).toBe(text);
   });
 
   it.each([
@@ -172,7 +173,7 @@ describe('fieldText', () => {
     ['Hebrew, which marks the text left to right', 'he', '-12.50'],
     ['Persian, which does both', 'fa', '-12.50'],
   ])('writes a negative amount with a hyphen in %s', (_case, locale, text) => {
-    expect(fieldText(-12.5, 2, locale)).toBe(text);
+    expect(fieldText(-12.5, 2, testLocale(locale))).toBe(text);
   });
 
   it.each([
@@ -182,15 +183,15 @@ describe('fieldText', () => {
     ['writes a rate as stored', 1.0834, 0, '1.0834'],
     ['writes a small number out in full', 0.0000001, 0, '0.0000001'],
   ])('%s', (_case, value, digits, text) => {
-    expect(fieldText(value, digits, 'en-US')).toBe(text);
+    expect(fieldText(value, digits, testLocale('en-US'))).toBe(text);
   });
 
   it('writes out the smallest number above 0 in full', () => {
-    expect(fieldText(Number.MIN_VALUE, 2, 'en-US')).toBe(`0.${'0'.repeat(323)}5`);
+    expect(fieldText(Number.MIN_VALUE, 2, testLocale('en-US'))).toBe(`0.${'0'.repeat(323)}5`);
   });
 
   it('writes out a large number in full', () => {
-    expect(fieldText(1.5e21, 2, 'en-US')).toBe('1500000000000000000000.00');
+    expect(fieldText(1.5e21, 2, testLocale('en-US'))).toBe('1500000000000000000000.00');
   });
 });
 
@@ -202,7 +203,7 @@ describe('formatRate', () => {
     ['en-US', 1234.5, '1,234.5000'],
     ['de-DE', 1234.5, '1.234,5000'],
   ])('writes a rate in %s to 4 decimals', (locale, rate, text) => {
-    expect(formatRate(rate, locale)).toBe(text);
+    expect(formatRate(rate, testLocale(locale))).toBe(text);
   });
 });
 

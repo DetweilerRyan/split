@@ -1,6 +1,7 @@
 import { z } from 'zod';
 // scripts/iso4217/ generates it from SIX's ISO 4217 lists, and its README says what it holds.
 import iso4217 from './iso4217.json' with { type: 'json' };
+import type { Locale } from '@/domain/locale/locale';
 
 /**
  * Every code that decodes: SIX's current and historic codes, and any an earlier run listed. A room
@@ -97,7 +98,7 @@ export function fromMinor(minor: number, code: CurrencyCode): number {
  * An amount as it's shown in `locale`, the viewer's, with exactly its currency's decimals, so what's
  * shown is what the split counts.
  */
-export function formatMoney(amount: number, code: CurrencyCode, locale: string): string {
+export function formatMoney(amount: number, code: CurrencyCode, locale: Locale): string {
   const decimals = currencyExponent(code);
   return new Intl.NumberFormat(locale, {
     style: 'currency',

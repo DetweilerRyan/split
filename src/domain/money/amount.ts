@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 import { type CurrencyCode, currencyExponent, defaultCurrencyCode } from './currency';
+import type { Locale } from '@/domain/locale/locale';
 
 /**
  * An amount or rate as it's stored or typed: a number, or text a field gives as the person types.
@@ -271,7 +272,7 @@ export function rateFromField(text: string): TypedField<Rate> {
  * viewer's, which the shell passes in. So `amountFromField` and `rateFromField` read it back as the
  * same number.
  */
-export function fieldText(value: number, minimumFractionDigits: number, locale: string): string {
+export function fieldText(value: number, minimumFractionDigits: number, locale: Locale): string {
   const [whole = '', decimals = ''] = positionalText(Math.abs(value)).split('.');
   const shown = decimals.padEnd(minimumFractionDigits, '0');
   const sign = value < 0 ? '-' : '';
@@ -297,13 +298,13 @@ function positionalText(number: number): string {
  * otherwise a point. A field reads only these two, so a locale with another, such as Arabic's `٫`,
  * gets a point.
  */
-function decimalSeparator(locale: string): ',' | '.' {
+function decimalSeparator(locale: Locale): ',' | '.' {
   const parts = new Intl.NumberFormat(locale).formatToParts(1.5);
   return parts.find((part) => part.type === 'decimal')?.value === ',' ? ',' : '.';
 }
 
 /** An exchange rate as it's shown in `locale`, the viewer's, to 4 decimals. */
-export function formatRate(rate: number, locale: string): string {
+export function formatRate(rate: number, locale: Locale): string {
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: 4,
     maximumFractionDigits: 4,

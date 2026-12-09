@@ -81,7 +81,7 @@ How a component or hook reaches the browser. Only a composition root names a bro
   - **Place it as [Code layout](code-layout.md#where-a-module-goes) places any module:** beside its one user, until a second folder uses it.
 - **Don't give a component or hook a browser global as a default argument.** Take it as an argument with no default, and let the root pass it.
 - **Take a scheduler for timers,** so a test passes a fake it advances by hand.
-- **Take the locale and time zone as props,** and format money and times in them. The root reads the browser's, and `npm run lint` refuses a format given none.
+- **Read the viewer's locale and time zone from the context the root provides,** such as with `useViewerLocale()`, and format money and times in them. `npm run lint` refuses a format given none.
 
 ## Code design principles
 

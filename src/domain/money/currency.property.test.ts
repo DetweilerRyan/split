@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { currencyCodeSchema, isValidCurrency, toMinor, fromMinor, formatMoney } from './currency';
 import iso4217 from './iso4217.json' with { type: 'json' };
+import { testLocale } from '@/domain/locale/locale.testing';
 
 /** A string written in any mix of cases. */
 function anyCase(text: string) {
@@ -160,7 +161,7 @@ describe('formatMoney', () => {
           const formatted = formatMoney(
             minor / 10 ** exponent,
             currencyCodeSchema.decode(code),
-            'en',
+            testLocale('en'),
           );
           const decimals = /\.(\d+)/.exec(formatted)?.[1] ?? '';
           expect([formatted.replaceAll(/\D/g, ''), decimals.length]).toStrictEqual([
@@ -175,7 +176,7 @@ describe('formatMoney', () => {
   it("formats an amount in any known currency, the runtime's or not, with its digits", () => {
     fc.assert(
       fc.property(knownCode, fc.integer({ min: 0, max: 999_999 }), (written, whole) => {
-        const formatted = formatMoney(whole, currencyCodeSchema.decode(written), 'en');
+        const formatted = formatMoney(whole, currencyCodeSchema.decode(written), testLocale('en'));
         expect(formatted.replaceAll(/\D/g, '').startsWith(String(whole))).toBe(true);
       }),
     );

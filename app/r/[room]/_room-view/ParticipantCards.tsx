@@ -5,11 +5,10 @@ import { formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import { computeReceiptMath } from '@/domain/receipt/math';
 import { UnreadableNote } from './UnreadableNote';
+import { useViewerLocale } from './viewerLocale';
 
 type ParticipantCardsProps = {
   readonly snapshot: RoomSnapshot;
-  /** The person's locale, which the totals and the rate are written in, as the root reads it. */
-  readonly locale: string;
 };
 
 /** Says which day a stored rate is from, with a note when that day couldn't be read. */
@@ -22,7 +21,8 @@ function RateOf({ rateDate }: Pick<RoomSnapshot, 'rateDate'>) {
   );
 }
 
-export function ParticipantCards({ snapshot, locale }: ParticipantCardsProps) {
+export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
+  const { locale } = useViewerLocale();
   const math = computeReceiptMath(snapshot);
   const headingId = useId();
   return (

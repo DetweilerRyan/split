@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { participantIdSchema, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { AppBar } from './AppBar';
+import { fakeViewerLocale } from '../viewerLocale.testing';
 
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
 
@@ -19,10 +20,11 @@ const enzo = {
   peers: [{ id: 'peer-1', name: 'Alex' }],
 } as const;
 
-async function renderBar(props: Partial<Parameters<typeof AppBar>[0]> = {}) {
+async function renderBar(props: Partial<Parameters<typeof AppBar>[0]> = {}, locale = 'en-US') {
   const handlers = { onDetails: vi.fn(), onIdentity: vi.fn(), onEdit: vi.fn(), onShare: vi.fn() };
   const screen = await render(
-    <AppBar {...enzo} you={null} editing={false} locale="en-US" {...handlers} {...props} />,
+    <AppBar {...enzo} you={null} editing={false} {...handlers} {...props} />,
+    { wrapper: fakeViewerLocale({ locale }).wrapper },
   );
   return { screen, banner: screen.getByRole('banner'), ...handlers };
 }
@@ -44,8 +46,8 @@ describe('AppBar', () => {
     expect(onDetails).toHaveBeenCalledOnce();
   });
 
-  it('writes when it was in the locale it is given', async () => {
-    const { banner } = await renderBar({ locale: 'de-DE' });
+  it("writes when it was in the viewer's locale", async () => {
+    const { banner } = await renderBar({}, 'de-DE');
     await expect
       .element(banner.getByText('Fr., 6. März 2026 · 19:30', { exact: true }))
       .toBeVisible();

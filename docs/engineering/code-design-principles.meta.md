@@ -527,17 +527,21 @@ The third pull request migrated the last two files, and deleted the temporary ov
 
 [#300](https://github.com/DetweilerRyan/split/issues/300) is the follow-up decision 8 named. An `Intl` format or a `toLocale*` call given no locale or time zone reads the runtime's, though it names no global.
 
-- **The room's root reads the locale once,** from `Intl.DateTimeFormat().resolvedOptions()`, and passes it down as a prop. That's the locale every format there read before, so the app shows the same.
-  - **The time zone stays the function #306 passed,** `Temporal.Now.timeZoneId`. `ReceiptEditor` calls it when it opens the drawer.
-  - **`RoomServices` holds the locale** beside the room's other services, since `useSharing` writes the summary in it.
+- **The room's root reads the locale and time zone once,** when the room opens. The locale comes from `Intl.DateTimeFormat().resolvedOptions()`, the one every format there read before, so the app shows the same.
+  - **It provides them through `ViewerLocaleContext`,** as it provides the page's hiding. Components that format read them with `useViewerLocale()`, which throws without a provider. The owner chose a context in review round 1 on #317 ([recorded](https://github.com/DetweilerRyan/split/pull/317#issuecomment-7567804521)); [React's sidecar](react.meta.md) has why.
+  - **The time zone is now read once per room,** from `Temporal.Now.timeZoneId()`. Before, `ReceiptEditor` called #306's function on each render, so a zone change mid-session showed at once. Now it shows when the room is next opened.
+  - **Both are brands,** `Locale` and `TimeZone`, which the root parses. [Types and schemas' sidecar](types-and-schemas.meta.md) has why.
 - **The server formats nothing,** so no server root reads a locale. The room view renders only in the browser, and the routes, the MCP tool and the home page write no money or dates.
 - **The domain takes the locale as a required parameter,** not a default. `formatMoney`, `formatRate`, `fieldText`, `decimalSeparator`, `buildExportText` and `formatPurchaseTime` read it from their caller.
-- **A purchase time keeps `timeZone: 'UTC'`.** It's a wall-clock time with no zone, formatted from a UTC instant, so any zone but UTC would shift it.
+- **A purchase time keeps `timeZone: 'UTC'`.** It's a plain date and time with no zone. Its format names `'UTC'` only so it never reads the runtime's default.
 - **The checked time of a rate now uses the time zone passed in.** It read the runtime default, unlike `ReceiptEditor`'s other times.
-- **`receiptStore.ts` sorts ids with a fixed `'en'`,** not the viewer's locale. Every peer must order ties alike, so the order can't depend on the machine.
+- **`receiptStore.ts` orders tied ids by their UTF-16 code units,** not by any locale's collation. Every peer must order ties alike, so the order can't depend on the machine's language or engine. The owner chose this in review round 1 on #317 ([recorded](https://github.com/DetweilerRyan/split/pull/317#issuecomment-7567804521)).
+  - **A first version used a fixed `'en'` collation.** It reads no machine, but its order still depends on the engine's collation data.
+  - **Tie order changes where code units and the viewer's collation disagree.** Before #300, ties sorted in the viewer's locale. Code units put `B` before `a`, and `é` after `z`. Ids can hold any letter, so viewers whose locale sorted differently, such as Danish or Lithuanian, may see tied items in a new order.
 - **Tests and stories pass a fixed locale and time zone,** usually `'en-US'` and `'UTC'`, and some tests a second locale, such as `'de-DE'`. `mealInfo.test.ts` no longer stubs `TZ`.
 - **`vi.stubEnv` is banned** in every list, as `vi.stubGlobal` is, and `vi/by-name` covers its aliases. Nothing used it once `mealInfo.test.ts` stopped.
 - **Two lint rules report a default,** `intl/no-default-locale` and `intl/no-default-time-zone`. [Their sidecar](../../scripts/lint/intl.meta.md) has the reasons and the gaps.
+  - **They also report `navigator.language` and `Temporal.Now`'s zone reads,** everywhere but the roots. The owner chose this in review round 1 on #317 ([recorded](https://github.com/DetweilerRyan/split/pull/317#issuecomment-7567432135)), so tests, helpers, `scripts/` and `e2e/` can't read the machine's either.
 
 ### What would reopen it
 

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect } from 'storybook/test';
 import { participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
 import { ParticipantCards } from './ParticipantCards';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 const ryan = participantNamed('Ryan', 0);
 const jameson = participantNamed('Jameson', 1);
@@ -21,10 +22,20 @@ function dinnerWith(meta: Readonly<Record<string, unknown>>) {
   });
 }
 
+// Amounts and times are written in the viewer's locale and time zone, which the room's root
+// provides. The story provides fixed ones, en-US and UTC, in their place.
+const { wrapper: ViewerLocale } = fakeViewerLocale();
+
 const meta = {
   component: ParticipantCards,
-  // A fixed locale, as the root would read it from the browser.
-  args: { snapshot: dinnerWith({}), locale: 'en-US' },
+  decorators: [
+    (Story) => (
+      <ViewerLocale>
+        <Story />
+      </ViewerLocale>
+    ),
+  ],
+  args: { snapshot: dinnerWith({}) },
 } satisfies Meta<typeof ParticipantCards>;
 
 export default meta;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { currencyCodeSchema, currencyExponent, formatMoney, fromMinor, toMinor } from './currency';
+import { testLocale } from '@/domain/locale/locale.testing';
 
 // Chromium's Intl gives RSD 0 decimals where Node's gives 2 (#258), so these run in Chromium too,
 // beside the unit tests in Node: every peer must count a currency's decimals alike.
@@ -21,6 +22,6 @@ describe('minor units in Chromium', () => {
     ['JPY', '¥1,235'],
     ['KWD', 'KWD 1,234.500'],
   ])("formats 1234.5 %s with exactly ISO 4217's decimals, as %j", (code, text) => {
-    expect(formatMoney(1234.5, currencyCodeSchema.decode(code), 'en')).toBe(text);
+    expect(formatMoney(1234.5, currencyCodeSchema.decode(code), testLocale('en'))).toBe(text);
   });
 });

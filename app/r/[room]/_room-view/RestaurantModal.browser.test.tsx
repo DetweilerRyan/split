@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-react';
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { RestaurantModal } from './RestaurantModal';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 const roomId = roomIdSchema.parse('split-enzo');
 
@@ -28,9 +29,9 @@ async function renderModal(details: Partial<typeof noDetails> = {}, locale = 'en
     <RestaurantModal
       {...{ title, address, phone, website, purchasedAt, mealType }}
       roomId={roomId}
-      locale={locale}
       onClose={onClose}
     />,
+    { wrapper: fakeViewerLocale({ locale }).wrapper },
   );
   return { screen, onClose, dialog: screen.getByRole('dialog', { name: 'Trattoria Da Enzo' }) };
 }
@@ -66,7 +67,7 @@ describe('RestaurantModal', () => {
     await expect.element(dialog.getByText('Fri, Mar 6, 2026', { exact: true })).toBeVisible();
   });
 
-  it('writes when it was in the locale it is given', async () => {
+  it("writes when it was in the viewer's locale", async () => {
     const { dialog } = await renderModal({ purchasedAt: '2026-03-06T19:30' }, 'de-DE');
     await expect
       .element(dialog.getByText('Fr., 6. März 2026 · 19:30', { exact: true }))

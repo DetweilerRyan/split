@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-react';
 import { type RoomMeta, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { EditReceiptDrawer } from './EditReceiptDrawer';
 import type { RefreshStatus } from './exchangeRateState';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** The receipt's details, as the room stores them. */
 const receipt = {
@@ -30,7 +31,7 @@ const inDollars = { displayCurrency: 'USD', rate: 1.08, rateDate: '2026-03-06' }
 
 /**
  * Renders the drawer for the receipt with `details`, written as the room stores them, for a person
- * in `place`'s locale and time zone, en-US and UTC unless it names others.
+ * in `place`'s locale and time zone, en-US and UTC unless it names others, which a root provides.
  */
 async function renderDrawer(
   details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
@@ -58,11 +59,9 @@ async function renderDrawer(
         peers: [],
       }}
       refresh={refresh}
-      locale={place.locale}
-      timeZone={place.timeZone}
       {...handlers}
     />,
-    { wrapper: fakePageHide().wrapper },
+    { wrapper: fakeViewerLocale({ ...place, within: fakePageHide().wrapper }).wrapper },
   );
   return { screen, ...handlers };
 }
@@ -637,7 +636,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
       .not.toHaveAttribute('aria-disabled');
   });
 
-  it('shows when the rate was checked in the locale and time zone it is given', async () => {
+  it("shows when the rate was checked in the viewer's locale and time zone", async () => {
     const { screen } = await renderDrawer(
       inDollars,
       { status: 'updated', checkedAt },

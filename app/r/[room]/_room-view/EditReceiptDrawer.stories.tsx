@@ -3,6 +3,7 @@ import { expect, fn } from 'storybook/test';
 import { roomSnapshotOf } from '@/sync/receiptStore.testing';
 import { fakePageHide } from './pageHide.testing';
 import { EditReceiptDrawer } from './EditReceiptDrawer';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** 2026-03-06 at 19:45 UTC, when a story's rate was last checked. */
 const checkedAt = 1_772_826_300_000;
@@ -27,21 +28,24 @@ function receiptWith(meta: Readonly<Record<string, unknown>>) {
 // which the room's root provides. The story provides a fake in its place.
 const { wrapper: PageHide } = fakePageHide();
 
+// Amounts and times are written in the viewer's locale and time zone, which the room's root
+// provides. The story provides fixed ones, en-US and UTC, in their place.
+const { wrapper: ViewerLocale } = fakeViewerLocale();
+
 const meta = {
   component: EditReceiptDrawer,
   decorators: [
     (Story) => (
       <PageHide>
-        <Story />
+        <ViewerLocale>
+          <Story />
+        </ViewerLocale>
       </PageHide>
     ),
   ],
   args: {
     snapshot: receiptWith({}),
     refresh: { status: 'idle', checkedAt: null },
-    // A fixed locale and time zone, as the root would read them from the browser.
-    locale: 'en-US',
-    timeZone: 'UTC',
     onMeta: fn(),
     onCurrency: fn(),
     onDisplayCurrency: fn(),

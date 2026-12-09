@@ -13,6 +13,8 @@ import type { ReceiptStore } from '@/sync/receiptStore';
 import { mergeClasses } from '@/utils/mergeClasses';
 import { AmountText, UnreadableAmount } from '../AmountText';
 import { DecimalInput, commitTyped } from '../DecimalInput';
+import { useViewerLocale } from '../viewerLocale';
+import type { Locale } from '@/domain/locale/locale';
 
 type ItemRowProps = {
   readonly item: ReceiptItem;
@@ -22,8 +24,6 @@ type ItemRowProps = {
   readonly activeId: ParticipantId | null;
   readonly editing: boolean;
   readonly currency: CurrencyCode;
-  /** The person's locale, which the row's amounts are written in. */
-  readonly locale: string;
   readonly onClaim: (itemId: ItemId, participantId: ParticipantId) => void;
   readonly onClaimAll: (
     itemId: ItemId,
@@ -34,11 +34,11 @@ type ItemRowProps = {
   readonly onDelete: (itemId: ItemId) => void;
 };
 
-type EditorProps = Pick<ItemRowProps, 'item' | 'currency' | 'locale' | 'onUpdate' | 'onDelete'>;
+type EditorProps = Pick<ItemRowProps, 'item' | 'currency' | 'onUpdate' | 'onDelete'>;
 
 type ClaimerProps = Pick<
   ItemRowProps,
-  'item' | 'shares' | 'participants' | 'activeId' | 'currency' | 'locale' | 'onClaim' | 'onClaimAll'
+  'item' | 'shares' | 'participants' | 'activeId' | 'currency' | 'onClaim' | 'onClaimAll'
 >;
 
 /** A receipt line: its fields while the receipt is being edited, and its claims otherwise. */
@@ -49,22 +49,13 @@ export function ItemRow({
   activeId,
   editing,
   currency,
-  locale,
   onClaim,
   onClaimAll,
   onUpdate,
   onDelete,
 }: ItemRowProps) {
   if (editing) {
-    return (
-      <ItemEditor
-        item={item}
-        currency={currency}
-        locale={locale}
-        onUpdate={onUpdate}
-        onDelete={onDelete}
-      />
-    );
+    return <ItemEditor item={item} currency={currency} onUpdate={onUpdate} onDelete={onDelete} />;
   }
   return (
     <ItemClaimer
@@ -73,14 +64,13 @@ export function ItemRow({
       participants={participants}
       activeId={activeId}
       currency={currency}
-      locale={locale}
       onClaim={onClaim}
       onClaimAll={onClaimAll}
     />
   );
 }
 
-function ItemEditor({ item, currency, locale, onUpdate, onDelete }: EditorProps) {
+function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
   const priceNoteId = useId();
   return (
     <div className="grid gap-2 p-4 sm:grid-cols-[1fr_1fr_7rem_auto]">
@@ -102,7 +92,6 @@ function ItemEditor({ item, currency, locale, onUpdate, onDelete }: EditorProps)
           aria-describedby={item.eur.kind === 'invalid' ? priceNoteId : undefined}
           value={item.eur.kind === 'valid' ? item.eur.value : ''}
           currency={currency}
-          locale={locale}
           onCommit={(text) => {
             const typed = amountFromField(text, currency);
             // A price that didn't decode shows blank; leaving it blank keeps the text stored.
@@ -131,10 +120,10 @@ function ItemClaimer({
   participants,
   activeId,
   currency,
-  locale,
   onClaim,
   onClaimAll,
 }: ClaimerProps) {
+  const { locale } = useViewerLocale();
   const claimants = new Set(shares.map(({ participant }) => participant.id));
   const allClaimed = participants.length > 0 && claimants.size === participants.length;
   const claimedByMe = activeId !== null && claimants.has(activeId);
@@ -211,7 +200,7 @@ function Sharing({
 }: {
   readonly shares: readonly ItemShare[];
   readonly currency: CurrencyCode;
-  readonly locale: string;
+  readonly locale: Locale;
 }) {
   const [first, second] = shares;
   function money(minor: number) {

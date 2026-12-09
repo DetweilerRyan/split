@@ -1,5 +1,6 @@
 import type { PurchasedAt } from './purchasedAt';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
+import type { Locale } from '@/domain/locale/locale';
 
 /**
  * The purchase time's day and time of day, in `locale`, the person's, with no time when the receipt
@@ -7,7 +8,7 @@ import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
  * any. Without one, the format would read the runtime's default zone, and native `Temporal` throws
  * when that's one it doesn't recognise, such as `TZ=EST5`, an empty `TZ` or `TZ=:/etc/localtime`.
  */
-export function formatPurchaseTime(purchasedAt: PurchasedAt, locale: string) {
+export function formatPurchaseTime(purchasedAt: PurchasedAt, locale: Locale) {
   const date = purchasedAt.kind === 'date' ? purchasedAt.date : purchasedAt.dateTime.toPlainDate();
   const day = date.toLocaleString(locale, {
     weekday: 'short',
@@ -29,7 +30,7 @@ export function formatPurchaseTime(purchasedAt: PurchasedAt, locale: string) {
  * A purchase time as one line of text, in `locale`: its day, and its time when the receipt shows
  * one, when it decoded; the text as written when it didn't; `null` when there's none.
  */
-export function purchaseTimeText(field: ParsedField<PurchasedAt>, locale: string): string | null {
+export function purchaseTimeText(field: ParsedField<PurchasedAt>, locale: Locale): string | null {
   switch (field.kind) {
     case 'valid': {
       const { day, time } = formatPurchaseTime(field.value, locale);

@@ -7,12 +7,12 @@ import { rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { AmountText } from './AmountText';
 import { UnreadableNote } from './UnreadableNote';
+import { useViewerLocale } from './viewerLocale';
+import type { Locale } from '@/domain/locale/locale';
 
 type ReceiptSummaryProps = {
   readonly snapshot: RoomSnapshot;
   readonly onCopySummary: () => void;
-  /** The person's locale, which the totals and the rate are written in, as the root reads it. */
-  readonly locale: string;
 };
 
 /**
@@ -26,7 +26,7 @@ function TotalRow({
 }: {
   readonly total: RoomSnapshot['total'];
   readonly currency: CurrencyCode;
-  readonly locale: string;
+  readonly locale: Locale;
 }) {
   if (total.kind === 'empty') return null;
   return (
@@ -43,7 +43,7 @@ type TotalNoticeProps = {
   readonly total: RoomSnapshot['total'];
   readonly items: RoomSnapshot['items'];
   readonly currency: CurrencyCode;
-  readonly locale: string;
+  readonly locale: Locale;
 };
 
 /**
@@ -76,7 +76,8 @@ function TotalNotice({ total, items, currency, locale }: TotalNoticeProps) {
 }
 
 /** The receipt's totals, and the exchange rate while it's shown in another currency. */
-export function ReceiptSummary({ snapshot, onCopySummary, locale }: ReceiptSummaryProps) {
+export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps) {
+  const { locale } = useViewerLocale();
   const math = computeReceiptMath(snapshot);
   const { displayCurrency } = math;
   const rateDate = rateDateText(snapshot.rateDate);

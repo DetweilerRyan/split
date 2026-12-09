@@ -6,6 +6,7 @@ import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency
 import { type ReceiptItem, itemIdSchema, participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { UnclaimedBanner } from './UnclaimedBanner';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** An item's price as the room reads it from the number stored. */
 function price(stored: number) {
@@ -36,12 +37,12 @@ async function renderBanner(props: Partial<Parameters<typeof UnclaimedBanner>[0]
       items={items}
       participants={[alex]}
       currency={euro}
-      locale="en-US"
       unassignedTip={0}
       filter="all"
       onFilter={onFilter}
       {...props}
     />,
+    { wrapper: fakeViewerLocale().wrapper },
   );
   return { screen, onFilter };
 }

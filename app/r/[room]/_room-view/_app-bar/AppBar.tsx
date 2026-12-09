@@ -3,6 +3,7 @@ import { purchaseTimeText } from '@/domain/receipt/mealInfo';
 import type { Participant, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
 import { getConnectionStatusDisplay } from './connectionStatus';
+import { useViewerLocale } from '../viewerLocale';
 
 type AppBarProps = {
   /** The receipt it names, when it was bought and which meal it was. */
@@ -19,8 +20,6 @@ type AppBarProps = {
   readonly onIdentity: () => void;
   readonly onEdit: () => void;
   readonly onShare: () => void;
-  /** The person's locale, which the purchase time is written in, as the root reads it. */
-  readonly locale: string;
   /** Where the caller places it, such as `sticky top-0`; merged with its own classes. */
   readonly className?: string | undefined;
 };
@@ -38,9 +37,9 @@ export function AppBar({
   onIdentity,
   onEdit,
   onShare,
-  locale,
   className,
 }: AppBarProps) {
+  const { locale } = useViewerLocale();
   const when = purchaseTimeText(purchasedAt, locale);
   const initial = title.trim().charAt(0).toUpperCase();
   const {

@@ -4,6 +4,7 @@ import { type Amount, amountSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, formatMoney, defaultCurrencyCode } from '@/domain/money/currency';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 import { AmountText } from './AmountText';
+import { testLocale } from '@/domain/locale/locale.testing';
 
 const euro = currencyCodeSchema.decode('EUR');
 
@@ -13,7 +14,7 @@ function stored(value: unknown) {
 }
 
 function inEuros(amount: Amount) {
-  return formatMoney(amount, euro, 'en-US');
+  return formatMoney(amount, euro, testLocale('en-US'));
 }
 
 /** Renders the amount read from `value`. */

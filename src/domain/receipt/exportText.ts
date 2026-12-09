@@ -4,6 +4,7 @@ import { formatMoney, fromMinor } from '../money/currency';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 import { type RateDate, rateDateText } from '../money/rateDate';
 import { computeReceiptMath, type ReceiptMath, splitItemMinor } from './math';
+import type { Locale } from '@/domain/locale/locale';
 
 /**
  * An amount as the summary writes it: formatted when it's above 0, its text marked when it didn't
@@ -21,7 +22,7 @@ function rateDayText(rateDate: ParsedField<RateDate>): string {
 }
 
 /** The receipt's summary, as text to paste into a chat, with its amounts and rate in `locale`. */
-export function buildExportText(snapshot: RoomSnapshot, locale: string): string {
+export function buildExportText(snapshot: RoomSnapshot, locale: Locale): string {
   const math = computeReceiptMath(snapshot);
   function fmt(amount: number) {
     return formatMoney(amount, math.currency, locale);
@@ -53,7 +54,7 @@ function personLines(
   snapshot: RoomSnapshot,
   math: ReceiptMath,
   participant: Participant,
-  locale: string,
+  locale: Locale,
 ): readonly string[] {
   const total = math.perPerson[participant.id];
   if (total === undefined) return [];

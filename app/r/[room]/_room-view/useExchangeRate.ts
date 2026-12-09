@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { type CurrencyCode, convertsTo } from '@/domain/money/currency';
 import type { Rate } from '@/domain/money/amount';
 import type { ReceiptStore } from '@/sync/receiptStore';
+import type { TimeZone } from '@/domain/locale/locale';
 import {
   type CheckRecord,
   type Clock,
@@ -29,7 +30,7 @@ export function useExchangeRate(
   now: Clock,
   showToast: (message: string) => void,
   /** The person's time zone, which dates a rate they type. */
-  timeZone: () => string,
+  timeZone: TimeZone,
 ) {
   const [ended, setEnded] = useState<RefreshEnd | null>(null);
   const [checked, setChecked] = useState<CheckRecord | null>(null);
@@ -95,7 +96,7 @@ export function useExchangeRate(
   // A rate typed by hand is dated today in the person's time zone, as the owner chose on #183; no
   // rate has no date.
   function setRate(rate: Rate | null) {
-    store.setExchangeRate(snapshot.displayCurrency, rate, typedRateDate(rate, now(), timeZone()));
+    store.setExchangeRate(snapshot.displayCurrency, rate, typedRateDate(rate, now(), timeZone));
   }
 
   return { refresh, changeDisplayCurrency, refreshRate, changeCurrency, setRate } as const;

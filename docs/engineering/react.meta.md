@@ -215,7 +215,10 @@ At `main`'s 4e3585a, after #283, `git grep` found these in `app/` and `src/`, ou
   - **The design's example** is the page lifecycle, which combines `document`'s visibility and `window`'s `pagehide`. The document's example is made up, as [single source of truth](../prose/single-source-of-truth.md#referencing-code) asks.
 - **A scheduler in place of fake timers:** the issue's rule included timers, so a hook that schedules work takes one. Fake timers replace the timer globals, which [testing conventions](testing/testing-conventions.md#replacing-external-dependencies) now refuses.
   - **The scheduler returns a cancel function,** in the design, so no type needs `typeof setTimeout`, which the lint rule refuses even as a type.
-- **The locale and time zone are props,** since [#300](https://github.com/DetweilerRyan/split/issues/300). They're values, not a platform capability, and the components they pass through use them too, so decision 1 rules out a context. The [code design principles' sidecar](code-design-principles.meta.md#the-default-locale-and-time-zone-300) has the reasons.
+- **The locale and time zone come through a context,** since [#300](https://github.com/DetweilerRyan/split/issues/300), the owner's decision in review round 1 on #317 ([recorded](https://github.com/DetweilerRyan/split/pull/317#issuecomment-7567804521)).
+  - **They meet the three conditions.** They're the browser's settings, a platform capability. They pass through components that don't format, such as `RoomItems` and `ItemRow`. The room's root provides them.
+  - **A first version passed them as props,** reasoning that every component they passed through used them. That was wrong.
+  - The [code design principles' sidecar](code-design-principles.meta.md#the-default-locale-and-time-zone-300) has the rest.
 - **The Containers line about adapters** now calls a browser API the container uses or hands on a service, bound by its root. The context the root provides isn't a service prop.
 
 ## What would reopen this

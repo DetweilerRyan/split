@@ -16,6 +16,7 @@ import {
   sendsRefresh,
   typedRateDate,
 } from './exchangeRateState';
+import { testTimeZone } from '@/domain/locale/locale.testing';
 
 const eur = currencyCodeSchema.decode('EUR');
 const usd = currencyCodeSchema.decode('USD');
@@ -249,16 +250,18 @@ describe('typedRateDate', () => {
   const rate = rateSchema.decode(1.1);
 
   it('gives no rate no day', () => {
-    expect(typedRateDate(null, beforeUtcMidnight, 'UTC')).toBeNull();
+    expect(typedRateDate(null, beforeUtcMidnight, testTimeZone('UTC'))).toBeNull();
   });
 
   it('dates a rate with the day in UTC', () => {
-    expect(typedRateDate(rate, beforeUtcMidnight, 'UTC')?.toString()).toBe('2026-11-30');
+    expect(typedRateDate(rate, beforeUtcMidnight, testTimeZone('UTC'))?.toString()).toBe(
+      '2026-11-30',
+    );
   });
 
   it('dates a rate with the day in the time zone given, which may differ from UTC', () => {
-    expect(typedRateDate(rate, beforeUtcMidnight, 'Pacific/Kiritimati')?.toString()).toBe(
-      '2026-12-01',
-    );
+    expect(
+      typedRateDate(rate, beforeUtcMidnight, testTimeZone('Pacific/Kiritimati'))?.toString(),
+    ).toBe('2026-12-01');
   });
 });
