@@ -1,6 +1,6 @@
 // The Google Fonts stylesheet the app's fonts come from, and the hosts it loads from.
 // app/layout.tsx links them on every page, and .storybook/main.ts in every story's preview, so the
-// two can't drift. tailwind.config.js names the families.
+// two can't drift. app/index.css's @theme names the families.
 export const fontStylesheet =
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap';
 

@@ -110,7 +110,7 @@ export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModal
                 />
                 {label}
               </dt>
-              <dd className="break-words text-sm text-slate-900">
+              <dd className="wrap-break-word text-sm text-slate-900">
                 {link !== null ? (
                   <a
                     className="text-indigo-600 underline"
