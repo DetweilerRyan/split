@@ -550,7 +550,9 @@ describe('computeReceiptMath within the amount limit', () => {
         expect(subtotals.every(Number.isSafeInteger)).toBe(true);
         const claimed = r.items.filter((item) => claimantsOf(r, item).length > 0);
         expect(exactSum(subtotals)).toBe(exactSum(claimed.map((item) => item.minor)));
-        // No amount reaches allocate's guard, which gives NaN for one that isn't finite.
+        // No amount reaches allocate's guard, which gives NaN for one that isn't finite. Converted
+        // shares are only checked to be finite: near the limit at an extreme rate, the converted
+        // total passes the safe integers and its last digits round, as computeReceiptMath says.
         Object.values(result.perPerson).forEach((p) => {
           expect(p.converted === null || Number.isFinite(p.converted)).toBe(true);
         });
