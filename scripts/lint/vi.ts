@@ -29,9 +29,9 @@ const VITEST = 'vitest';
 /** A type's nodes, where `vi` reaches no value, as in `typeof vi.fn`. */
 const TYPE_NODES: ReadonlySet<string> = new Set(['TSQualifiedName', 'TSTypeQuery']);
 
-/** A string's value, when `node` is a string literal. */
+/** A string's value, when `node` is a string literal: the only node whose `value` is a string. */
 function stringValue(node: Readonly<{ type: string; value?: unknown }>): string | undefined {
-  return node.type === 'Literal' && typeof node.value === 'string' ? node.value : undefined;
+  return typeof node.value === 'string' ? node.value : undefined;
 }
 
 /**
@@ -116,8 +116,8 @@ export const byName: Rule = {
         }
       },
       // `vi` as a global, as Vitest's `globals` option gives it, with no import to follow.
-      'Program:exit'() {
-        const through = context.sourceCode.scopeManager.globalScope?.through ?? [];
+      'Program:exit'(node) {
+        const { through } = context.sourceCode.getScope(node);
         checkReferences(through.filter((reference) => reference.identifier.name === 'vi'));
       },
     };

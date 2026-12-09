@@ -36,6 +36,7 @@ To fix one, import `{ vi }` from vitest and call its methods as `vi.name`.
 - **A type-only import or re-export of vitest,** such as `import type { vi as V }` or `import type * as T`, which reaches no value either.
 - **Anything else named `vi`,** which isn't Vitest's: a property or key, such as `page.vi` or `{ vi: 1 }`; a class member, method signature or abstract method; an enum member, such as Vietnamese's locale code; a label; and a parameter or local, which shadows an import of `vi` inside its scope.
 - **An import of `vi` or `vitest` from another module,** whose own `export { vi }` the rule reports.
+- **`import()` of anything but a plain string,** such as a template literal or a variable, whose module the rule can't know.
 
 ## Tests
 

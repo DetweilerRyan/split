@@ -45,6 +45,12 @@ tester.run('by-name', byName, {
     "export type * from 'vitest';",
     // vi as a global, as Vitest's `globals` option gives it, used by name.
     'vi.useFakeTimers();',
+    // Vitest's other exports, used as values, and exports from other modules.
+    "import { describe, it, vi } from 'vitest';\ndescribe('a', () => { it('b', () => vi.fn()); });",
+    "export * from './helpers';",
+    "const helpers = await import('./helpers');",
+    "export { helper } from './helpers';",
+    'const a = 1;\nexport { a };',
   ],
   invalid: [
     // Round 2's bypasses: vi held in an object or a class field, used as a computed key, or
@@ -64,6 +70,11 @@ tester.run('by-name', byName, {
     {
       code: "import { 'vi' as v } from 'vitest';\nv.useFakeTimers();",
       errors: [{ messageId: 'renamed', line: 1 }],
+    },
+    // A computed key that isn't a string.
+    {
+      code: "import { vi } from 'vitest';\nvi[0];",
+      errors: [{ messageId: 'aliased', line: 2 }],
     },
     // vi as a global, handed on as a value.
     {

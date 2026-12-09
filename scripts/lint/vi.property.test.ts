@@ -55,6 +55,9 @@ const otherImport = fc.constantFrom(
   line("export type { vi as X$i } from 'vitest';", 'none'),
   line("export type * from 'vitest';", 'none'),
   line("const m$i = await import('vitest');", 'renamed'),
+  line("const n$i = await import('./other');", 'none'),
+  line("export * from './other';", 'none'),
+  line("export { helper as h$i } from './other';", 'none'),
   line("import { vi as o$i } from './other';", 'none'),
   line("import { vitest as config$i } from './vitest-config';", 'none'),
 );
