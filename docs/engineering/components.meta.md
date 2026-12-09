@@ -127,7 +127,7 @@ The owner asked for web research on seven questions the review left open, and ch
 - **Only outside effects and browser state are arguments.** A pure domain function, such as `createRoomId` or `localeCurrency`, runs the same in a test, so a hook calls it directly. A browser global, such as `sessionStorage` or `location`, defaults to the real one, so callers needn't pass it. Found in review of #93's pull request. [#286](https://github.com/DetweilerRyan/split/issues/286) dropped that default, as [Browser APIs](#browser-apis) says.
 - **Not taken:** components that own their dialog's state, the other option #93 offered.
 
-- **Moved here from code layout on [#286](https://github.com/DetweilerRyan/split/issues/286),** as the owner asked: code layout keeps to where files go, not how code is written. The rule's words are unchanged, except the browser-global default sentence, which was dropped.
+- **Moved here from code layout on [#286](https://github.com/DetweilerRyan/split/issues/286),** as the owner asked: code layout keeps to where files go, not how code is written. The browser-global default sentence was dropped. Its examples changed too, as the owner decided on #291 ([recorded](https://github.com/DetweilerRyan/split/pull/291#issuecomment-7542340743)): it had named the clipboard, `sessionStorage` and `location` as arguments, which contradicted the browser-API rules. They became what an adapter gives, and `location` went.
 
 ## Browser APIs
 
@@ -138,7 +138,7 @@ The owner asked for web research on seven questions the review left open, and ch
   - **A replaced global is replaced for every module that names it,** until the test restores it. An adapter makes the seam one module, which a test mocks, or whose result a composition root passes in.
   - **A default argument that reads a global** hides the global in a signature. It needed a `typeof window` check, since the default runs wherever the hook does.
   - **Next names the same globals** as what a Client Component may use: "Browser-only APIs. E.g. `localStorage`, `window`, `navigator.geolocation`, etc." (`node_modules/next/dist/docs/01-app/01-getting-started/05-server-and-client-components.md`, Next 16.4.5).
-- **Timers and `fetch` need no adapter,** decided in the session on #286. The issue left it open: a timer adapter, or the bare `setTimeout` if the lint rule didn't cover it. The rule doesn't.
+- **Timers and `fetch` need no adapter,** decided in the session on #286, and confirmed by the owner for `fetch` on #291 ([recorded](https://github.com/DetweilerRyan/split/pull/291#issuecomment-7542340743)). The issue left it open: a timer adapter, or the bare `setTimeout` if the lint rule didn't cover it. The rule doesn't.
   - Node and the browser both have them, and Vitest's fake timers replace timers in a test, as the toast's tests already did.
   - An adapter would only pass the call through, which [_deep modules_](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour) says to remove.
   - The issue's wording listed timers among the APIs an adapter reaches. They're named instead in their own rule, which says they need none.
