@@ -165,7 +165,7 @@ describe('listPropertyOnlyMutants', () => {
     expect(result.vitestConfigs[1]).toContain('include: ["app/r/[[]room[]]/grade.test.ts"]');
   });
 
-  it('refuses a path with a comma inside braces, which no glob matches literally, with exit status 2', () => {
+  it('refuses a path with a comma and a brace, which no glob matches literally, with exit status 2', () => {
     const root = project(['src/{a,b}/grade.ts', 'src/{a,b}/grade.test.ts']);
     expect(list(['src/{a,b}/grade.ts'], root)).toEqual({
       status: 2,
@@ -174,7 +174,7 @@ describe('listPropertyOnlyMutants', () => {
       vitestConfigs: [],
       stdout: [],
       stderr: [
-        "src/{a,b}/grade.ts has a comma inside braces, which Stryker's globs can't match literally.",
+        "src/{a,b}/grade.ts has a comma and a brace, which Stryker's globs can't match literally.",
       ],
     });
   });
@@ -212,8 +212,10 @@ describe('listPropertyOnlyMutants', () => {
 });
 
 describe('literalGlob', () => {
-  // Node's glob reads patterns as minimatch does, which Stryker's `mutate` uses.
-  it('matches only the path it was made from, whatever glob characters the path holds', () => {
+  // Node's glob reads patterns as minimatch does, which Stryker's `mutate` uses, and finds files on
+  // disk, as Stryker does. property-only-mutants.property.test.ts checks generated paths, and
+  // Vitest's picomatch too.
+  it('finds only the file it was made from, among look-alikes, in the shapes Next.js names folders', () => {
     const paths = [
       'app/r/[room]/grade.ts',
       'app/[[...slug]]/grade.ts',
