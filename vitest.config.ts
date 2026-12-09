@@ -129,9 +129,9 @@ export default defineConfig({
         // Logs each request the test server fails, so a test file that fails to import says why (#227).
         plugins: [logFailedRequests()],
         // Bundle these before the first test. Found partway through a run instead, Vite
-        // reloads the page and loads a second copy of React. That happens to a package a
-        // warm cache lacks, since Vite doesn't rebuild it when imports change, so `force`
-        // rebuilds it on every run, as CI's empty cache does, for about 0.2 s.
+        // reloads the page and loads a second copy of React. A warm cache can lack a package a
+        // new import needs, since Vite rebuilds the cache only when the lockfile or config
+        // changes. `force` rebuilds it on every run, as CI's empty cache does, for about 0.2 s.
         optimizeDeps: {
           force: true,
           include: [
