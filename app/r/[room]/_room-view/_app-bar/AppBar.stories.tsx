@@ -54,8 +54,8 @@ export const Editing: Story = {
 };
 
 /**
- * A long title, meal and name. The title and meal truncate, but the name doesn't yet: at 390px its
- * button covers the title, date and meal, and at 320px the bar scrolls sideways. #308 fixes it.
+ * A long title, meal and name. Each truncates with an ellipsis: the name's button stops at a set
+ * width, and the receipt's initial and the start of its title, date and meal stay beside it.
  */
 export const LongText: Story = {
   args: {
@@ -63,6 +63,15 @@ export const LongText: Story = {
     mealType: 'Late dinner with the whole extended family after the wedding',
     you: participantNamed('Maximiliana Konstantinopoulou', 1),
   },
+};
+
+/**
+ * The same long text on a 320px phone. Share shows only its icon, the name truncates sooner, and
+ * nothing scrolls sideways.
+ */
+export const LongTextSmallPhone: Story = {
+  ...LongText,
+  globals: { viewport: { value: 'smallPhone', isRotated: false } },
 };
 
 /** Offline, from a receipt with no date or meal on it. */

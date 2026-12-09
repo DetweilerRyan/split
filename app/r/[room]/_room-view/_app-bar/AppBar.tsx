@@ -40,6 +40,7 @@ export function AppBar({
 }: AppBarProps) {
   const when = purchaseTimeText(purchasedAt);
   const initial = title.trim().charAt(0).toUpperCase();
+  const identityLabel = you?.name ?? 'Who are you?';
   const {
     label: statusLabel,
     indicatorColor,
@@ -55,7 +56,9 @@ export function AppBar({
     >
       <div className="page-column py-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+          {/* The receipt takes the room the actions leave, but never less than its initial and a
+              few letters of its title. A long name truncates before the title shrinks below that. */}
+          <div className="flex min-w-24 flex-1 items-center gap-2">
             {/* The button is named by what it shows, so people who speak or see its label can find
                 it (WCAG 2.5.3, Label in Name); the hidden suffix says what it opens. */}
             <button
@@ -89,20 +92,27 @@ export function AppBar({
               </span>
             </button>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button className="button-secondary" onClick={onIdentity}>
-              {you?.name ?? 'Who are you?'}
+          <div className="flex min-w-0 items-center gap-1.5">
+            {/* A long name truncates; its title shows it whole on hover, and the button's name is
+                the whole name. */}
+            <button
+              className="button-secondary min-w-0 max-w-28 sm:max-w-48"
+              title={identityLabel}
+              onClick={onIdentity}
+            >
+              <span className="truncate">{identityLabel}</span>
             </button>
             <button
               aria-label={editing ? 'Done editing receipt' : 'Edit receipt'}
-              className="button-secondary px-2 sm:px-3"
+              className="button-secondary shrink-0 px-2 sm:px-3"
               onClick={onEdit}
             >
               <Pencil size={14} />{' '}
               <span className="hidden sm:inline">{editing ? 'Done' : 'Edit'}</span>
             </button>
-            <button className="button-primary" onClick={onShare}>
-              <Share2 size={14} /> Share
+            {/* Below 360px, Share shows only its icon, which leaves the name room for "Who are you?". */}
+            <button className="button-primary min-h-8 shrink-0" onClick={onShare}>
+              <Share2 size={14} /> <span className="max-[359px]:sr-only">Share</span>
             </button>
           </div>
         </div>
