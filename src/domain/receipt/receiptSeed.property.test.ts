@@ -1,25 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import {
-  MAX_ITEMS,
-  MAX_ROSTER,
-  MAX_TEXT,
-  formatSeedIssues,
-  receiptSeedSchema,
-} from './receiptSeed';
+import { MAX_ITEMS, MAX_ROSTER, MAX_TEXT, receiptSeedSchema } from './receiptSeed';
+import { formatSeedIssues, seedProblems as problems } from './seedIssues.testing';
 
 /** A seed as it's given, before decoding: its stored form is one of these too. */
 type WrittenSeed = z.input<typeof receiptSeedSchema>;
 
 /** A value as an agent may write it, and as the seed stores it once decoded and encoded. */
 type Pair<T> = { readonly written: T; readonly stored: T };
-
-/** What the schema says is wrong with `value`, as `formatSeedIssues` writes it: none when it decodes. */
-function problems(value: unknown): readonly string[] {
-  const result = receiptSeedSchema.safeParse(value);
-  return result.success ? [] : formatSeedIssues(result.error.issues);
-}
 
 /** Text up to `max` UTF-16 units: printable ASCII, or any code point, astral ones included. */
 function text(max = MAX_TEXT) {

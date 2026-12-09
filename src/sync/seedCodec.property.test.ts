@@ -34,9 +34,16 @@ const detail = fc.option(fc.constantFrom('', '  ', 'Via Roma 1', '  +39 06 1234 
   nil: undefined,
 });
 
+// A rate the seed may give, or none.
+const rate = fc.option(fc.double({ min: 0.001, max: 1e6, noNaN: true }), { nil: undefined });
+// A rate's date, blank, or none.
+const rateDate = fc.option(fc.constantFrom('', ' ', '2026-11-30', ' 2026-11-30 '), {
+  nil: undefined,
+});
+
 // Every part the room is written from: items with and without ids, a roster with blank, repeated
 // and look-alike names, each optional detail set, blank or left out, and the currencies with and
-// without a display currency.
+// without a display currency, a rate and its date.
 const seed = fc
   .record({
     title: fc.string({ minLength: 1, maxLength: 30 }),
@@ -49,8 +56,11 @@ const seed = fc
     bankUsd: amount,
     address: detail,
     phone: detail,
+    mealType: detail,
     currency: fc.option(fc.constantFrom('EUR', 'JPY', 'KWD'), { nil: undefined }),
     displayCurrency: fc.option(fc.constantFrom('USD', 'EUR'), { nil: undefined }),
+    rate,
+    rateDate,
   })
   .map((written) =>
     receiptSeedSchema.parse({ ...written, total: totalOf(written.items, written.currency) }),
@@ -145,6 +155,36 @@ describe("a new room's document as one update", () => {
           bankUsd: stored.bankUsd,
           currency: stored.currency ?? 'USD',
         });
+      }),
+    );
+  });
+
+  it('holds each detail trimmed, and leaves out one that is blank or missing', () => {
+    fc.assert(
+      fc.property(seed, (receipt) => {
+        const meta = roomFrom(receipt).getMap('meta');
+
+        const stored = receiptSeedSchema.encode(receipt);
+        for (const key of ['address', 'phone', 'website', 'purchasedAt', 'mealType'] as const) {
+          const trimmed = stored[key]?.trim() ?? '';
+          expect(meta.get(key)).toBe(trimmed !== '' ? trimmed : undefined);
+        }
+      }),
+    );
+  });
+
+  it('holds a display currency, rate and date only when the seed has a display currency', () => {
+    fc.assert(
+      fc.property(seed, (receipt) => {
+        const meta = roomFrom(receipt).getMap('meta');
+
+        const stored = receiptSeedSchema.encode(receipt);
+        expect(['displayCurrency', 'rate', 'rateDate'].map((key) => meta.get(key))).toStrictEqual(
+          // A missing rate is stored as 0, and a missing date as no date.
+          stored.displayCurrency !== undefined
+            ? [stored.displayCurrency, stored.rate ?? 0, stored.rateDate ?? '']
+            : [undefined, undefined, undefined],
+        );
       }),
     );
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { amountSchema } from '../money/amount';
-import { formatSeedIssues, receiptSeedSchema } from './receiptSeed';
+import { receiptSeedSchema } from './receiptSeed';
+import { formatSeedIssues, seedProblems as problems } from './seedIssues.testing';
 
 const seed = {
   title: 'Taverna',
@@ -11,12 +12,6 @@ const seed = {
   roster: [],
   items: [{ id: 'item-0', name: 'Taco (1/2)', en: 'Taco', eur: 5 }],
 } as const;
-
-/** What the schema says is wrong with `value`, as `formatSeedIssues` writes it: none when it decodes. */
-function problems(value: unknown): readonly string[] {
-  const result = receiptSeedSchema.safeParse(value);
-  return result.success ? [] : formatSeedIssues(result.error.issues);
-}
 
 describe('receiptSeedSchema', () => {
   it('reports indexed paths and duplicate ids', () => {

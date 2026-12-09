@@ -74,6 +74,12 @@ export function StepsToStartARoom({ page }: Actor): Locator {
     .getByRole('listitem');
 }
 
+/** The page's address, without its origin: its path, query and hash. */
+export function PageAddress({ page }: Actor): string {
+  const { pathname, search, hash } = new URL(page.url());
+  return `${pathname}${search}${hash}`;
+}
+
 /** The page an old link opens, by its heading. */
 export function OldLinkNotice({ page }: Actor): Locator {
   return page
