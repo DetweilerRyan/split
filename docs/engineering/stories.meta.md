@@ -23,8 +23,9 @@ Storybook's own `write-stories` skill mocks modules with `sb.mock`. That conflic
 The coordinator's brief for #305 asked for stories of the room view's presentational components first; #305 itself doesn't set the scope. In review round 1 on #307, the [owner added](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562559516) `RestaurantModal`, `ShareModal`, `IdentityModal`, `Toast` and `UnreadableNote`. Containers such as `RoomView` wait for [#299](https://github.com/DetweilerRyan/split/issues/299)'s second pull request, which was migrating their wiring at the time.
 
 - **AppBar's "Long text" story shows today's bug,** a long name covering the title, which [#308](https://github.com/DetweilerRyan/split/issues/308) fixes in its own pull request, as the owner chose.
-- **Stories open at a phone's width,** 390px, with 320px and desktop in the toolbar, as the [owner chose](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562776793). The app is designed for phones first.
+- **Stories open at a phone's width,** 390px, with 320px and desktop in the toolbar, as the [owner chose](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562559516). The app is designed for phones first.
 - **The preview loads the `<dialog closedby>` polyfill** beside Temporal's, as `instrumentation-client.ts` does, so the modal stories close on a tap outside in Safari.
+- **The toast keeps 1rem from both edges,** as the [owner chose](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7563762957) in review round 2. It had only a right inset, so the offline-rate message touched a phone's left edge. A maximum width of the screen less 2rem keeps it right-aligned and one line wide on a desktop.
 - **The `RestaurantModal` story found an axe violation:** each detail's `<dt>` and `<dd>` sat inside a nested `<div>` beside the icon, which a `<dl>` doesn't allow. The fix moves the icon into the `<dt>`, and the dialog looks the same.
 
 ## Story tests run in `npm test`
