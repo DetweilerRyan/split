@@ -18,5 +18,11 @@ Only the owner approves a new dependency, because each one adds something to ins
   - **A pre-1.0 package** such as `oxfmt` may change its output in a minor release, so an exact pin makes each update a deliberate change with its own diff.
   - **Packages that must match each other** need exact pins too. `@vitest/browser-playwright` declares `vitest` as an exact peer, so the two have to be updated together.
 - **Why two weeks old:** a release that has been out a while has had time for a broken or compromised version to be found and pulled before it reaches this repository. The rule was followed for every package added in #35 and #38. For example, `playwright` 1.65.0 was chosen over newer releases on 2026-11-21.
-- **The one exception so far:** Storybook 11.0.3, added on 2026-12-09, two days after its release, with the four Storybook packages added beside it. The owner said on [#305](https://github.com/DetweilerRyan/split/issues/305#issuecomment-7561498517): "i approve adding storybook 11. go ahead and bypass the two weeks old rule for this one." It covers those five packages at 11.0.3 only. The rule still applies to their updates and to every other package. The 10.x line was old enough, but its Vitest addon needs Vitest 3 or 4, and the repository has Vitest 5.
+- **The one exception so far:** Storybook 11.0.3, added on 2026-12-09, two days after its release, with the four Storybook packages added beside it. The owner said on [#305](https://github.com/DetweilerRyan/split/issues/305#issuecomment-7561498517): "i approve adding storybook 11. go ahead and bypass the two weeks old rule for this one." It covers those five packages at 11.0.3, and the packages under two weeks old that they brought in, which the [owner named](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562776793) on #307:
+  - `@storybook/builder-vite`, `@storybook/react`, `@storybook/react-vite` and `vite-plugin-storybook-nextjs`, at 11.0.3, released on 2026-12-07;
+  - `valibot` 1.6.0 and `@valibot/to-json-schema` 1.8.1, released on 2026-12-04;
+  - `@rollup/pluginutils` 5.6.0, released on 2026-12-03.
+
+  The rule still applies to their updates and to every other package. The 10.x line was old enough, but its Vitest addon needs Vitest 3 or 4, and the repository has Vitest 5.
+
 - **Older entries** with `^` ranges were left as they are. Changing them is a separate decision.

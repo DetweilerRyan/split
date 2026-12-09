@@ -1,0 +1,68 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, fn } from 'storybook/test';
+import { roomSnapshotOf } from '@/sync/receiptStore.testing';
+import { roomIdSchema } from '@/domain/room/roomId';
+import { RestaurantModal } from './RestaurantModal';
+
+/** The restaurant's details in a room that stores `meta`, as the room stores them. */
+function detailsOf(meta: Readonly<Record<string, unknown>>) {
+  const { title, purchasedAt, mealType, address, phone, website } = roomSnapshotOf({
+    meta: { title: 'Trattoria Da Enzo', ...meta },
+  });
+  return { title, purchasedAt, mealType, address, phone, website };
+}
+
+const meta = {
+  component: RestaurantModal,
+  args: {
+    ...detailsOf({
+      purchasedAt: '2026-03-06T19:30',
+      mealType: 'Dinner',
+      address: 'Via dei Vascellari 29, 00153 Roma RM, Italy',
+      phone: '+39 06 581 2260',
+      website: 'trattoriadaenzo.it',
+    }),
+    roomId: roomIdSchema.parse('split-enzo'),
+    onClose: fn(),
+  },
+} satisfies Meta<typeof RestaurantModal>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Every detail the receipt can have, each linked where it can be. */
+export const AllDetails: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(canvas.getByRole('link', { name: '+39 06 581 2260' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Close restaurant details' }));
+    await expect(args.onClose).toHaveBeenCalledOnce();
+  },
+};
+
+/** A receipt with nothing about the restaurant on it. */
+export const NoDetails: Story = {
+  args: detailsOf({}),
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('No restaurant details were found on this receipt.'),
+    ).toBeVisible();
+  },
+};
+
+/** A phone, website and date a peer stored that don't decode: shown as written, with a note. */
+export const UnreadableDetails: Story = {
+  args: detailsOf({
+    purchasedAt: 'last Friday',
+    phone: 'ask for Enzo',
+    website: 'see the menu',
+  }),
+};
+
+/** A long name and address, which wrap. */
+export const LongText: Story = {
+  args: detailsOf({
+    title: 'Ristorante Pizzeria Al Vecchio Mulino di San Giovanni in Persiceto',
+    address:
+      'Piazza Guglielmo Marconi angolo Via della Libertà 128, Scala B, Interno 4, 40017 San Giovanni in Persiceto BO, Italy',
+  }),
+};

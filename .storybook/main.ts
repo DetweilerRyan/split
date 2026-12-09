@@ -10,18 +10,22 @@ const config: StorybookConfig = {
   stories: ['../{app,src}/**/*.stories.tsx'],
   addons: ['@storybook/addon-a11y', '@storybook/addon-vitest', '@storybook/addon-mcp'],
   framework: { name: '@storybook/nextjs-vite', options: {} },
-  // Telemetry would reach storybook.js.org, which the sandbox kit's network policy doesn't allow.
-  // The scripts also set STORYBOOK_DISABLE_TELEMETRY, since the boot event fires before this loads.
+  // Telemetry would send usage data to storybook.js.org. The scripts also set
+  // STORYBOOK_DISABLE_TELEMETRY, since the boot event fires before this loads.
   core: { disableTelemetry: true },
-  // The app's fonts, from the module app/layout.tsx links them from.
-  previewHead: (head) => `${head}
+  // The app's fonts, from the module app/layout.tsx links them from. Left out under Vitest, which
+  // puts this into each story test's page, since tests stay offline.
+  previewHead: (head) =>
+    process.env.VITEST === undefined
+      ? `${head}
 <link rel="preconnect" href="${fontHosts.stylesheet}" />
 <link rel="preconnect" href="${fontHosts.files}" crossorigin="anonymous" />
-<link href="${fontStylesheet}" rel="stylesheet" />`,
+<link href="${fontStylesheet}" rel="stylesheet" />`
+      : head,
   // The framework ignores next.config.ts's `reactCompiler: true`, so this compiles stories and the
   // components they render with the React Compiler, as vitest.config.ts does for tests. It comes
-  // first: after the framework's own transform turns JSX into calls, the compiler can't tell a
-  // component that calls no hook is one, and leaves it uncompiled.
+  // first, as React's installation guide says the compiler must: after the framework's own
+  // transform turns JSX into calls, the compiler leaves a component that calls no hook uncompiled.
   viteFinal: (viteConfig) => ({
     ...viteConfig,
     plugins: [

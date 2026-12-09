@@ -33,6 +33,9 @@ capabilities:
           - production.cloudfront.docker.com:443
           # SIX's ISO 4217 lists, which scripts/iso4217/iso4217.ts downloads when run by hand.
           - www.six-group.com:443
+          # Storybook's dev server (npm run storybook): its update check reads versions.json, and
+          # its What's new notice fetches whats-new/v1. Telemetry, which would also go here, is off.
+          - storybook.js.org:443
           # VS Code Marketplace, for the extensions in .devcontainer/devcontainer.json: the gallery
           # API on marketplace.visualstudio.com, and each extension's files from its publisher's
           # subdomain, such as oxc.gallery.vsassets.io and oxc.gallerycdn.vsassets.io.

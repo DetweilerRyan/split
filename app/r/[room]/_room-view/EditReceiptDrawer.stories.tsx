@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
-import { roomSnapshotOf } from '@/domain/receipt/roomSnapshot.testing';
+import { roomSnapshotOf } from '@/sync/receiptStore.testing';
 import { EditReceiptDrawer } from './EditReceiptDrawer';
 
 /** 2026-03-06 at 19:45 UTC, when a story's rate was last checked. */

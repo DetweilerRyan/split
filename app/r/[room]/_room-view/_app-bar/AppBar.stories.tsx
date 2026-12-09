@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
-import { participantNamed } from '@/domain/receipt/roomSnapshot.testing';
+import { participantNamed } from '@/sync/receiptStore.testing';
 import { AppBar } from './AppBar';
 
 /** The purchase time a room reads from `stored`, the text it stores. */
@@ -53,7 +53,10 @@ export const Editing: Story = {
   },
 };
 
-/** A long title, meal and name, which truncate rather than push the buttons off a phone. */
+/**
+ * A long title, meal and name. The title and meal truncate, but the name doesn't yet: at 390px its
+ * button covers the title, date and meal, and at 320px the bar scrolls sideways. #308 fixes it.
+ */
 export const LongText: Story = {
   args: {
     title: 'Ristorante Pizzeria Al Vecchio Mulino di San Giovanni in Persiceto',

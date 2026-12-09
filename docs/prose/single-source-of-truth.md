@@ -12,23 +12,23 @@ Every fact in this repository is written in one place, its **owner**, and everyt
 6. **A document holds instructions; its sidecar holds the reasons.** See [Reasons live in a `.meta.md` sidecar](#reasons-live-in-a-metamd-sidecar).
 7. **A rule doesn't catalogue the code that follows it.** See [Referencing code](#referencing-code).
 
-| Kind of fact                                                                                            | Owner                                                                            |
-| :------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------- |
-| What the app is, how a person gets it running with agents, how to deploy it, the MCP server, currencies | [`README.md`](../../README.md)                                                   |
-| Boundaries for every agent session, and the definition of done                                          | [`AGENTS.md`](../../AGENTS.md)                                                   |
-| How engineering work is done                                                                            | [`docs/engineering/`](../engineering/README.md)                                  |
-| How each kind of test is written, and how the tests are checked                                         | [`docs/engineering/testing/`](../engineering/testing/README.md)                  |
-| Receipt seed fields and their extraction rules                                                          | `src/domain/receipt/receiptSeed.ts`                                              |
-| How an agent extracts a receipt and makes a room link                                                   | [`skills/receipt-generation/SKILL.md`](../../skills/receipt-generation/SKILL.md) |
-| Where the project's Claude Code skills from `mattpocock/skills` came from, and how to update them       | [`.claude/skills/README.md`](../../.claude/skills/README.md)                     |
-| The Docker Sandbox kit                                                                                  | [`.sbx-kits/splitsmart/README.md`](../../.sbx-kits/splitsmart/README.md)         |
-| The dev container                                                                                       | [`.devcontainer/README.md`](../../.devcontainer/README.md)                       |
-| Sandbox credentials                                                                                     | [`docs/sandbox/secrets.md`](../sandbox/secrets.md)                               |
-| A function's CRAP score, and why it may stay over the limits                                            | Its `@crap-allow` comment, or a `.meta.md` sidecar                               |
-| Tool settings                                                                                           | The config file itself, with a comment saying why where the format allows one    |
-| Why a config or a script is as it is, when that's longer than a comment                                 | Its `.meta.md` sidecar, such as `.gplintrc.meta.md`                              |
-| Writing conventions like this one                                                                       | `docs/prose/`                                                                    |
-| Why a document's rules are as they are: reasons, sources, cases, options not taken                      | That document's `<name>.meta.md` sidecar                                         |
+| Kind of fact                                                                                                    | Owner                                                                            |
+| :-------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
+| What the app is, how a person gets it running with agents, how to deploy it, the MCP server, currencies         | [`README.md`](../../README.md)                                                   |
+| Boundaries for every agent session, and the definition of done                                                  | [`AGENTS.md`](../../AGENTS.md)                                                   |
+| How engineering work is done                                                                                    | [`docs/engineering/`](../engineering/README.md)                                  |
+| How each kind of test is written, and how the tests are checked                                                 | [`docs/engineering/testing/`](../engineering/testing/README.md)                  |
+| Receipt seed fields and their extraction rules                                                                  | `src/domain/receipt/receiptSeed.ts`                                              |
+| How an agent extracts a receipt and makes a room link                                                           | [`skills/receipt-generation/SKILL.md`](../../skills/receipt-generation/SKILL.md) |
+| Where the project's Claude Code skills from `mattpocock/skills` and Storybook came from, and how to update them | [`.claude/skills/README.md`](../../.claude/skills/README.md)                     |
+| The Docker Sandbox kit                                                                                          | [`.sbx-kits/splitsmart/README.md`](../../.sbx-kits/splitsmart/README.md)         |
+| The dev container                                                                                               | [`.devcontainer/README.md`](../../.devcontainer/README.md)                       |
+| Sandbox credentials                                                                                             | [`docs/sandbox/secrets.md`](../sandbox/secrets.md)                               |
+| A function's CRAP score, and why it may stay over the limits                                                    | Its `@crap-allow` comment, or a `.meta.md` sidecar                               |
+| Tool settings                                                                                                   | The config file itself, with a comment saying why where the format allows one    |
+| Why a config or a script is as it is, when that's longer than a comment                                         | Its `.meta.md` sidecar, such as `.gplintrc.meta.md`                              |
+| Writing conventions like this one                                                                               | `docs/prose/`                                                                    |
+| Why a document's rules are as they are: reasons, sources, cases, options not taken                              | That document's `<name>.meta.md` sidecar                                         |
 
 ## Referencing code
 

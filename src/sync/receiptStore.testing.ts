@@ -1,6 +1,13 @@
 import * as Y from 'yjs';
-import { type ItemId, itemIdSchema } from '../domain/receipt/roomSnapshot';
-import { ReceiptStore } from './receiptStore';
+import {
+  type ItemId,
+  type Participant,
+  type RoomSnapshot,
+  itemIdSchema,
+  participantFieldsSchema,
+  participantId,
+} from '../domain/receipt/roomSnapshot';
+import { ReceiptStore, claimKey } from './receiptStore';
 
 /**
  * Item ids made in turn, `new-item-1`, `new-item-2` and so on, in place of the shell's clock and
@@ -15,3 +22,76 @@ export function itemIdsInTurn(): () => ItemId {
 export function storeOver(doc: Y.Doc = new Y.Doc()): ReceiptStore {
   return new ReceiptStore(doc, itemIdsInTurn());
 }
+
+/**
+ * A participant called `name`, shown in colour `colorIdx`, as the room reads one it stores: with the
+ * id the room mints for the name. `name` needs a letter or digit, as every participant's does.
+ */
+export function participantNamed(name: string, colorIdx: number): Participant {
+  const id = participantId(name);
+  if (id === null) throw new Error(`"${name}" has no letter or digit, so it names nobody.`);
+  return { id, ...participantFieldsSchema.parse({ name, colorIdx }) };
+}
+
+/** An item as a peer stores it: its fields as text or numbers, and who has claimed it. */
+export type StoredItem = {
+  readonly name: string;
+  readonly en?: string;
+  /** Its price, as the room stores it: a number, or text such as a price that didn't decode. */
+  readonly eur: unknown;
+  readonly claimedBy: readonly Participant[];
+};
+
+/** What a room holds, for `roomSnapshotOf`. Each part may be left out. */
+export type StoredRoom = {
+  /** The room's details, as its `meta` map stores them; any left out read as their defaults. */
+  readonly meta?: Readonly<Record<string, unknown>>;
+  readonly participants?: readonly Participant[];
+  /** The items, in the receipt's order; the first is stored as `item-0`. */
+  readonly items?: readonly StoredItem[];
+  readonly connection?: RoomSnapshot['connection'];
+  readonly peers?: RoomSnapshot['peers'];
+};
+
+/**
+ * The snapshot a room holding `stored` shows. It writes `stored` into an in-memory Yjs document in
+ * the shape peers store, and reads it back through a real `ReceiptStore`. So each value decodes, and
+ * participants and items are filtered and ordered, as they are in the app.
+ */
+export function roomSnapshotOf(stored: StoredRoom): RoomSnapshot {
+  const room = { ...emptyRoom, ...stored };
+  const ydoc = new Y.Doc();
+  const store = storeOver(ydoc);
+  ydoc.transact(() => {
+    const meta = ydoc.getMap<unknown>('meta');
+    Object.entries(room.meta).forEach(([key, value]) => meta.set(key, value));
+    const participants = ydoc.getMap<unknown>('participants');
+    room.participants.forEach(({ id, name, colorIdx }) => {
+      participants.set(id, mapOf({ id, name, colorIdx }));
+    });
+    const items = ydoc.getMap<unknown>('items');
+    const claims = ydoc.getMap<unknown>('claims');
+    room.items.forEach(({ claimedBy, ...item }, order) => {
+      const id = itemIdSchema.parse(`item-${order}`);
+      items.set(id, mapOf({ id, order, ...item }));
+      claimedBy.forEach((participant) => claims.set(claimKey(id, participant.id), true));
+    });
+  });
+  store.setConnection(room.connection);
+  store.setPeers(room.peers);
+  return store.getSnapshot();
+}
+
+/** A Yjs map holding `entries`, as a peer stores a participant or an item. */
+function mapOf(entries: Readonly<Record<string, unknown>>): Y.Map<unknown> {
+  return new Y.Map(Object.entries(entries));
+}
+
+/** A connected room with nothing in it, which `roomSnapshotOf` fills from what it's given. */
+const emptyRoom: Required<StoredRoom> = {
+  meta: {},
+  participants: [],
+  items: [],
+  connection: { status: 'connected' },
+  peers: [],
+};
