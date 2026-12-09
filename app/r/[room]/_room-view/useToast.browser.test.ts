@@ -80,6 +80,22 @@ describe('useToast', () => {
     expect(hook.result.current.message).toBe('');
   });
 
+  it('clears the toast once resumed, when it was paused as it fell due (#309)', async () => {
+    const scheduler = fakeScheduler();
+    // The clock reaches the toast's due time a millisecond before its timer runs, as a browser's
+    // timer may run late.
+    let late = 0;
+    const lateTimer = { ...scheduler, now: () => scheduler.now() + late };
+    const hook = await renderHook(() => useToast(lateTimer));
+    await hook.act(() => hook.result.current.showToast('Room link copied.'));
+    await hook.act(() => scheduler.advance(TOAST_MS - 1));
+    late = 1;
+    await hook.act(() => hook.result.current.pause());
+    await hook.act(() => hook.result.current.resume());
+    await hook.act(() => scheduler.advance(0));
+    expect(hook.result.current.message).toBe('');
+  });
+
   it('holds a message shown while paused, then clears it after its full time once resumed', async () => {
     const { hook, scheduler } = await renderToast();
     await hook.act(() => hook.result.current.showToast('Room link copied.'));
