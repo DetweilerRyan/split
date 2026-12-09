@@ -1,47 +1,41 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  keepClientOnFirstUse,
+  liveblocksRoomProvisioner,
+  liveblocksRoomTokenIssuer,
+  ServerNotSetUpError,
+} from './liveblocks';
 import { createRoomId } from '@/domain/room/roomId';
 import { createSessionUserId } from '@/domain/user/sessionUserId';
+import { type EnvVariables, serverEnv } from '@/env';
 
 const SECRET_KEY = 'LIVEBLOCKS_SECRET_KEY';
 
-/** The module as a new function instance loads it, with no client kept yet. */
-async function freshModule() {
-  vi.resetModules();
-  return import('./liveblocks');
-}
+describe('keepClientOnFirstUse', () => {
+  it('makes one client, and gives the same one to later calls', () => {
+    const readEnv = vi.fn(() => serverEnv({ [SECRET_KEY]: 'sk_dev_123' }));
+    const client = keepClientOnFirstUse(readEnv);
 
-describe('sharedLiveblocksClient', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
+    expect(client()).toBe(client());
+    expect(readEnv).toHaveBeenCalledOnce();
   });
 
-  it('makes one client, and gives the same one to later calls', async () => {
-    vi.stubEnv(SECRET_KEY, 'sk_dev_123');
-    const { sharedLiveblocksClient } = await freshModule();
+  it('throws a ServerNotSetUpError on a missing key and keeps nothing, so a call once the key is set makes the client', () => {
+    let variables: EnvVariables = { [SECRET_KEY]: '' };
+    const client = keepClientOnFirstUse(() => serverEnv(variables));
 
-    expect(sharedLiveblocksClient()).toBe(sharedLiveblocksClient());
-  });
+    expect(() => client()).toThrow(ServerNotSetUpError);
+    expect(() => client()).toThrow(`- ${SECRET_KEY} must be a Liveblocks secret key`);
 
-  it('throws a ServerNotSetUpError on a missing key and keeps nothing, so a call once the key is set makes the client', async () => {
-    vi.stubEnv(SECRET_KEY, '');
-    const { sharedLiveblocksClient, ServerNotSetUpError } = await freshModule();
+    variables = { [SECRET_KEY]: 'sk_dev_123' };
+    const made = client();
 
-    expect(() => sharedLiveblocksClient()).toThrow(ServerNotSetUpError);
-    expect(() => sharedLiveblocksClient()).toThrow(
-      `- ${SECRET_KEY} must be a Liveblocks secret key`,
-    );
-
-    vi.stubEnv(SECRET_KEY, 'sk_dev_123');
-    const client = sharedLiveblocksClient();
-
-    expect(sharedLiveblocksClient()).toBe(client);
+    expect(client()).toBe(made);
   });
 });
 
 describe('the seams over a client that throws', () => {
   it('reject the call, rather than throwing when built, with what the client threw', async () => {
-    const { liveblocksRoomProvisioner, liveblocksRoomTokenIssuer, ServerNotSetUpError } =
-      await freshModule();
     const notSetUp = new ServerNotSetUpError(
       'LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key',
     );

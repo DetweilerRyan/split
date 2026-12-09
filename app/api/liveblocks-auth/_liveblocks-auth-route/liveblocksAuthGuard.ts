@@ -1,5 +1,5 @@
 import { ipAddress } from '@vercel/functions';
-import { isRateLimited, normalizeIp } from '../../_request-limits/rateLimit';
+import { isRateLimited, type MonotonicClock, normalizeIp } from '../../_request-limits/rateLimit';
 import { readCapped } from '../../_request-limits/readCapped';
 
 /** A token request names a room and a user, so a few hundred bytes are plenty. */
@@ -14,9 +14,13 @@ export type GuardedTokenRequest =
 
 /**
  * Caps the token route's body and rate limits it per IP, counted apart from the MCP route's
- * limit. The firewall rule in vercel/firewall.json limits both routes together, across instances.
+ * limit, on `clock`'s time. The firewall rule in vercel/firewall.json limits both routes together,
+ * across instances.
  */
-export async function guardLiveblocksAuth(request: Request): Promise<GuardedTokenRequest> {
+export async function guardLiveblocksAuth(
+  request: Request,
+  clock: MonotonicClock,
+): Promise<GuardedTokenRequest> {
   const body = await readCapped(request, MAX_TOKEN_REQUEST_BYTES);
   if (body === null) {
     return { status: 'refused', response: new Response('Request body too large', { status: 413 }) };
@@ -26,7 +30,7 @@ export async function guardLiveblocksAuth(request: Request): Promise<GuardedToke
   if (
     rawIp !== undefined &&
     rawIp !== '' &&
-    isRateLimited(`liveblocks-auth ${normalizeIp(rawIp)}`, LIMIT, WINDOW_MS)
+    isRateLimited(`liveblocks-auth ${normalizeIp(rawIp)}`, LIMIT, WINDOW_MS, clock.now())
   ) {
     return {
       status: 'refused',

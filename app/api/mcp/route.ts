@@ -4,11 +4,14 @@ import path from 'node:path';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { guardMcp } from './_mcp-route/mcpGuard';
 import { createReceiptRoom, receiptRoomOutputSchema } from './_mcp-route/createReceiptRoom';
-import { liveblocksRoomProvisioner, sharedLiveblocksClient } from '../_liveblocks/liveblocks';
+import { keepClientOnFirstUse, liveblocksRoomProvisioner } from '../_liveblocks/liveblocks';
+import { serverEnv } from '@/env';
 
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
-const provisioner = liveblocksRoomProvisioner(sharedLiveblocksClient);
+// The route is the composition root, so it reads the environment and the clock (#299). It reads
+// the environment on the first tool call, since `next build` runs without the secret.
+const provisioner = liveblocksRoomProvisioner(keepClientOnFirstUse(() => serverEnv(process.env)));
 
 const handler = createMcpHandler(
   (server) => {
@@ -51,7 +54,7 @@ const handler = createMcpHandler(
   { serverInfo: { name: 'splitsmart', version: '0.1.0' } },
 );
 
-const guarded = guardMcp(handler);
+const guarded = guardMcp(handler, performance);
 
 export const maxDuration = 30;
 export { guarded as GET, guarded as POST, guarded as DELETE };

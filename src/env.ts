@@ -1,10 +1,14 @@
-// The environment, checked: `publicEnv`, which the browser's sync provider reads, `serverEnv()`,
-// which only the server reads, and `mcpServerUrl()`, which the home page renders on the server.
-// next.config.ts imports this module, so a malformed public value fails `next build`, as the owner
-// chose for #183. Next inlines each `NEXT_PUBLIC_` value into the browser's bundle only where
-// it's read as `process.env.NAME`, so each is read that way below, and nowhere else. A server
-// variable has no `NEXT_PUBLIC_` prefix, so it never reaches the browser.
+// The environment's parsers: `parsePublicEnv`, for what the browser reads, `serverEnv`, for what
+// only the server reads, `mcpServerUrl`, which the home page renders on the server, and
+// `checkDeployedEnv`, which next.config.ts runs. Each takes the variables and reads no
+// global, since only a composition root names one (#299). A server root passes `process.env`. A
+// browser root names each `NEXT_PUBLIC_` variable in full, as `process.env.NAME`, the only form Next
+// inlines into the browser's bundle. A server variable has no `NEXT_PUBLIC_` prefix, so it never
+// reaches the browser.
 import { z } from 'zod';
+
+/** The environment's variables, by name, as `process.env` holds them. */
+export type EnvVariables = Readonly<Record<string, string | undefined>>;
 
 /** A setting's text, trimmed; blank, or not set, reads as `''`. */
 const settingText = z
@@ -123,7 +127,7 @@ function malformed(issues: readonly z.core.$ZodIssue[]): Error {
  * `variables` checked as the public environment, or an error naming each variable that's
  * malformed and the form it takes. Unset and blank variables take their defaults.
  */
-export function parsePublicEnv(variables: Readonly<Record<string, string | undefined>>): PublicEnv {
+export function parsePublicEnv(variables: EnvVariables): PublicEnv {
   const result = publicEnvSchema.safeParse(variables);
   if (result.success) return result.data;
   throw malformed(result.error.issues);
@@ -132,68 +136,42 @@ export function parsePublicEnv(variables: Readonly<Record<string, string | undef
 /**
  * `variables` checked as the server's environment, or an error naming each variable that's
  * missing or malformed and the form it takes. An unset or blank base URL means Liveblocks' own.
+ * A route calls it when it first needs the environment, not when its module loads, since the
+ * browser loads this module too, and `next build` runs without the secret.
  */
-export function parseServerEnv(variables: Readonly<Record<string, string | undefined>>): ServerEnv {
+export function serverEnv(variables: EnvVariables): ServerEnv {
   const result = serverEnvSchema.safeParse(variables);
   if (result.success) return result.data;
   throw malformed(result.error.issues);
 }
 
 /**
- * The server's environment, checked when it's called, not when this module loads: the browser
- * loads this module too, and `next build` runs without the secret.
- */
-export function serverEnv(): ServerEnv {
-  return parseServerEnv({
-    LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
-    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
-  });
-}
-
-/**
  * `variables` checked for the MCP server's address: `https://<host>/api/mcp` on production's host,
- * or the local server's when it's unset or blank. An error names a malformed host.
+ * or the local server's when it's unset or blank. An error names a malformed host. The home page
+ * renders it at build time, so it stays static. It's a parser of its own, not a field of
+ * `serverEnv`'s, since that needs the Liveblocks secret, and `next build` runs without it in CI and
+ * locally.
  */
-export function parseMcpServerUrl(variables: Readonly<Record<string, string | undefined>>): string {
+export function mcpServerUrl(variables: EnvVariables): string {
   const result = mcpServerUrlSchema.safeParse(variables);
   if (result.success) return result.data;
   throw malformed(result.error.issues);
 }
 
 /**
- * The MCP server's address, as the home page shows it. The page renders it at build time, so it
- * stays static. It has an accessor of its own, not a place in `serverEnv()`, since that needs the
- * Liveblocks secret, and `next build` runs without it in CI and locally.
+ * On a Vercel production or preview build, which `variables`' `VERCEL_ENV` names, checks the
+ * server's environment too, so a deploy that couldn't open rooms fails its build, as the owner
+ * chose on #243. It checks production's host as well, so the home page can't show the local
+ * server's address, as the owner chose on #283. CI and local builds have no `VERCEL_ENV`, no secret
+ * and no host, so they skip it. next.config.ts calls this; the browser never does.
  */
-export function mcpServerUrl(): string {
-  return parseMcpServerUrl({
-    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
-  });
-}
-
-/**
- * On a Vercel production or preview build, checks the server's environment too, so a deploy that
- * couldn't open rooms fails its build, as the owner chose on #243. It checks production's host as
- * well, so the home page can't show the local server's address, as the owner chose on #283. CI and
- * local builds have no `VERCEL_ENV`, no secret and no host, so they skip it. next.config.ts calls
- * this; the browser never does.
- */
-export function checkDeployedEnv(): void {
-  const deployment = process.env.VERCEL_ENV;
+export function checkDeployedEnv(variables: EnvVariables): void {
+  const deployment = variables.VERCEL_ENV;
   if (deployment !== 'production' && deployment !== 'preview') return;
-  const result = deployedEnvSchema.safeParse({
-    LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
-    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
-    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
-  });
+  const result = deployedEnvSchema.safeParse(variables);
   if (result.success) return;
   const reason = malformed(result.error.issues);
   throw new Error(`A Vercel ${deployment} build needs its environment. ${reason.message}`, {
     cause: reason,
   });
 }
-
-/** The public environment, checked when this module loads. */
-export const publicEnv: PublicEnv = parsePublicEnv({
-  NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
-});

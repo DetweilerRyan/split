@@ -6,6 +6,12 @@ const MAX_KEYS = 1000;
 // this instance serves counts toward its client's window, so the map outlives each request.
 const hits = new Map<string, readonly number[]>();
 
+/**
+ * A monotonic clock, such as `performance`, which a route passes in. Its `now()` is in
+ * milliseconds, and only measures how long passed.
+ */
+export type MonotonicClock = Pick<Performance, 'now'>;
+
 /** Drops the keys with no hits in the window, and the oldest if every key still has some. */
 function makeRoom(windowMs: number, now: number) {
   for (const [k, times] of hits) {
@@ -18,15 +24,11 @@ function makeRoom(windowMs: number, now: number) {
 
 /**
  * Whether `key` has had `limit` hits in the last `windowMs`, counting this one if not. `now` is
- * in milliseconds on a monotonic clock, `performance.now()` by default: the window measures only
- * elapsed time, which a monotonic clock gives even when the system clock is set back.
+ * in milliseconds on a monotonic clock, which the route passes in as `performance`: the window
+ * measures only elapsed time, which a monotonic clock gives even when the system clock is set
+ * back. Every caller reads the same clock, since the window compares times from other calls.
  */
-export function isRateLimited(
-  key: string,
-  limit = 30,
-  windowMs = 60_000,
-  now = performance.now(),
-): boolean {
+export function isRateLimited(key: string, limit: number, windowMs: number, now: number): boolean {
   if (hits.size >= MAX_KEYS) makeRoom(windowMs, now);
   const recent = (hits.get(key) ?? []).filter((time) => now - time < windowMs);
   const limited = recent.length >= limit;

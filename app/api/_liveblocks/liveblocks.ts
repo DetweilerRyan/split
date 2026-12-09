@@ -6,15 +6,17 @@
 // The routes depend on RoomProvisioner, RoomTokenIssuer and ServerNotSetUpError, which are named
 // for what each route needs, not for Liveblocks. Only the functions that build them name it. The
 // owner chose the names on #243.
-// The routes share one client per function instance, made on first use, as the owner chose on
-// #243. The client opens no connection; Node's fetch reuses connections whichever client calls it.
+// Each route keeps one client per function instance, made on first use, as the owner chose on
+// #243. Since #299, each route builds its own from the environment it reads, so the two routes no
+// longer share one; Vercel gives each route its own function anyway. The client opens no
+// connection; Node's fetch reuses connections whichever client calls it.
 // Each seam reads the client when it's called, so building one can't throw, and a server that
 // isn't set up rejects the call with a ServerNotSetUpError, as the owner chose on #243.
 import { Liveblocks, LiveblocksError } from '@liveblocks/node';
 import { z } from 'zod';
 import type { RoomId } from '@/domain/room/roomId';
 import type { SessionUserId } from '@/domain/user/sessionUserId';
-import { serverEnv, type ServerEnv } from '@/env';
+import type { ServerEnv } from '@/env';
 
 /**
  * What the MCP route needs to make a room: create it, write the receipt in, and delete it if the
@@ -143,17 +145,19 @@ export function liveblocksClient(env: ServerEnv): Liveblocks {
 }
 
 /**
- * A getter for one Liveblocks client, made from the server's environment on its first call. A
- * missing or malformed variable throws a `ServerNotSetUpError`, with the environment's message,
- * and keeps nothing, so the next call checks again. The client lives in the closure, as contained
- * state asks of state outside src/sync/.
+ * A getter for one Liveblocks client, made on its first call from the server's environment that
+ * `readEnv` parses. When `readEnv` throws, as on a missing or malformed variable, the getter throws
+ * a `ServerNotSetUpError` with its message, and keeps nothing, so the next call reads again. The
+ * client lives in the closure, as contained state asks of state outside src/sync/. A route keeps
+ * the getter while its instance is warm, and every request the instance serves shares the client
+ * on purpose: it holds the server's key, and nothing of a request's.
  */
-function keepClientOnFirstUse(): () => Liveblocks {
+export function keepClientOnFirstUse(readEnv: () => ServerEnv): () => Liveblocks {
   let kept: Liveblocks | undefined;
   return () => {
     if (kept === undefined) {
       try {
-        kept = liveblocksClient(serverEnv());
+        kept = liveblocksClient(readEnv());
       } catch (error) {
         throw new ServerNotSetUpError(error instanceof Error ? error.message : String(error), {
           cause: error,
@@ -163,12 +167,6 @@ function keepClientOnFirstUse(): () => Liveblocks {
     return kept;
   };
 }
-
-/**
- * This function instance's one Liveblocks client, kept while the instance is warm. Every request
- * the instance serves shares it on purpose: it holds the server's key, and nothing of a request's.
- */
-export const sharedLiveblocksClient = keepClientOnFirstUse();
 
 /** `call`, with Liveblocks' refusal of the secret key turned into a `ServerNotSetUpError`. */
 async function keyChecked<T>(call: Promise<T>): Promise<T> {

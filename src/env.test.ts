@@ -1,12 +1,5 @@
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import {
-  checkDeployedEnv,
-  mcpServerUrl,
-  parseMcpServerUrl,
-  parsePublicEnv,
-  parseServerEnv,
-  serverEnv,
-} from './env';
+import { describe, expect, it } from 'vitest';
+import { checkDeployedEnv, mcpServerUrl, parsePublicEnv, serverEnv } from './env';
 
 const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';
 const SECRET = 'LIVEBLOCKS_SECRET_KEY';
@@ -41,13 +34,13 @@ describe('parsePublicEnv', () => {
   );
 });
 
-describe('parseServerEnv', () => {
+describe('serverEnv', () => {
   it.each([
     ['sk_prod_abc123', 'sk_prod_abc123'],
     ['sk_localdev', 'sk_localdev'],
     ['  sk_dev_abc123\n', 'sk_dev_abc123'],
   ])("reads the secret key %j as %j, with Liveblocks' own servers by default", (key, read) => {
-    expect(parseServerEnv({ [SECRET]: key })).toStrictEqual({
+    expect(serverEnv({ [SECRET]: key })).toStrictEqual({
       liveblocksSecretKey: read,
       liveblocksBaseUrl: null,
     });
@@ -55,7 +48,7 @@ describe('parseServerEnv', () => {
 
   it('reads the base URL the browser reads', () => {
     expect(
-      parseServerEnv({ [SECRET]: 'sk_localdev', [BASE_URL]: 'http://localhost:1153' }),
+      serverEnv({ [SECRET]: 'sk_localdev', [BASE_URL]: 'http://localhost:1153' }),
     ).toStrictEqual({
       liveblocksSecretKey: 'sk_localdev',
       liveblocksBaseUrl: 'http://localhost:1153',
@@ -65,7 +58,7 @@ describe('parseServerEnv', () => {
   it.each([undefined, '', '  ', 'pk_prod_abc123', 'sk_', 'sk_prod abc'])(
     "refuses a secret key, %j, that's missing or isn't a Liveblocks secret key, naming the variable",
     (key) => {
-      expect(() => parseServerEnv({ [SECRET]: key })).toThrow(
+      expect(() => serverEnv({ [SECRET]: key })).toThrow(
         new Error(
           'Some environment variables are malformed:\n' +
             `- ${SECRET} must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page.`,
@@ -75,7 +68,7 @@ describe('parseServerEnv', () => {
   );
 
   it('names each malformed variable', () => {
-    expect(() => parseServerEnv({ [SECRET]: 'pk_prod_abc123', [BASE_URL]: 'ws://a' })).toThrow(
+    expect(() => serverEnv({ [SECRET]: 'pk_prod_abc123', [BASE_URL]: 'ws://a' })).toThrow(
       new Error(
         'Some environment variables are malformed:\n' +
           `- ${SECRET} must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page.\n` +
@@ -87,11 +80,11 @@ describe('parseServerEnv', () => {
 
 const PRODUCTION_HOST = 'VERCEL_PROJECT_PRODUCTION_URL';
 
-describe('parseMcpServerUrl', () => {
+describe('mcpServerUrl', () => {
   it.each([{}, { [PRODUCTION_HOST]: '' }, { [PRODUCTION_HOST]: '  ' }])(
     "gives the local server's address when Vercel sets no host: %j",
     (variables) => {
-      expect(parseMcpServerUrl(variables)).toBe('http://localhost:3000/api/mcp');
+      expect(mcpServerUrl(variables)).toBe('http://localhost:3000/api/mcp');
     },
   );
 
@@ -99,13 +92,13 @@ describe('parseMcpServerUrl', () => {
     ['split.detweiler.me', 'https://split.detweiler.me/api/mcp'],
     [' split-abc.vercel.app\n', 'https://split-abc.vercel.app/api/mcp'],
   ])("gives the address on production's host %j: %j", (host, address) => {
-    expect(parseMcpServerUrl({ [PRODUCTION_HOST]: host })).toBe(address);
+    expect(mcpServerUrl({ [PRODUCTION_HOST]: host })).toBe(address);
   });
 
   it.each(['https://split.detweiler.me', 'split.detweiler.me/api', 'split detweiler.me'])(
     'refuses a host, %j, that holds more than a host, naming the variable and its form',
     (host) => {
-      expect(() => parseMcpServerUrl({ [PRODUCTION_HOST]: host })).toThrow(
+      expect(() => mcpServerUrl({ [PRODUCTION_HOST]: host })).toThrow(
         new Error(
           'Some environment variables are malformed:\n' +
             `- ${PRODUCTION_HOST} must be a host with no protocol, such as split.detweiler.me, as Vercel sets it, or be left unset for a local build.`,
@@ -115,39 +108,18 @@ describe('parseMcpServerUrl', () => {
   );
 });
 
-describe('mcpServerUrl', () => {
-  it('reads the production host Vercel sets', () => {
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
-    });
-    vi.stubEnv(PRODUCTION_HOST, 'split.detweiler.me');
-    expect(mcpServerUrl()).toBe('https://split.detweiler.me/api/mcp');
-  });
-
-  it("gives the local server's address when Vercel sets no host", () => {
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
-    });
-    vi.stubEnv(PRODUCTION_HOST, undefined);
-    expect(mcpServerUrl()).toBe('http://localhost:3000/api/mcp');
-  });
-});
-
 describe('checkDeployedEnv', () => {
   const HOST_MISSING = `- ${PRODUCTION_HOST} must be set: Vercel sets it on production and preview builds.`;
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
 
   it.each(['production', 'preview'])(
     "fails a Vercel %s build with no production host, so the home page can't show localhost",
     (deployment) => {
-      vi.stubEnv('VERCEL_ENV', deployment);
-      vi.stubEnv(SECRET, 'sk_prod_abc123');
-      vi.stubEnv(PRODUCTION_HOST, '');
       expect(() => {
-        checkDeployedEnv();
+        checkDeployedEnv({
+          VERCEL_ENV: deployment,
+          [SECRET]: 'sk_prod_abc123',
+          [PRODUCTION_HOST]: '',
+        });
       }).toThrow(
         new Error(
           `A Vercel ${deployment} build needs its environment. Some environment variables are malformed:\n${HOST_MISSING}`,
@@ -157,11 +129,8 @@ describe('checkDeployedEnv', () => {
   );
 
   it('names both a missing secret key and a missing production host in one error', () => {
-    vi.stubEnv('VERCEL_ENV', 'production');
-    vi.stubEnv(SECRET, undefined);
-    vi.stubEnv(PRODUCTION_HOST, undefined);
     expect(() => {
-      checkDeployedEnv();
+      checkDeployedEnv({ VERCEL_ENV: 'production' });
     }).toThrow(
       new Error(
         'A Vercel production build needs its environment. Some environment variables are malformed:\n' +
@@ -172,11 +141,8 @@ describe('checkDeployedEnv', () => {
   });
 
   it('keeps the error naming each variable as its cause', () => {
-    vi.stubEnv('VERCEL_ENV', 'production');
-    vi.stubEnv(SECRET, 'sk_prod_abc123');
-    vi.stubEnv(PRODUCTION_HOST, undefined);
     expect(() => {
-      checkDeployedEnv();
+      checkDeployedEnv({ VERCEL_ENV: 'production', [SECRET]: 'sk_prod_abc123' });
     }).toThrow(
       expect.objectContaining({
         cause: new Error(`Some environment variables are malformed:\n${HOST_MISSING}`),
@@ -184,38 +150,33 @@ describe('checkDeployedEnv', () => {
     );
   });
 
-  it('passes a Vercel build with a secret key and a production host', () => {
-    vi.stubEnv('VERCEL_ENV', 'preview');
-    vi.stubEnv(SECRET, 'sk_prod_abc123');
-    vi.stubEnv(PRODUCTION_HOST, 'split.detweiler.me');
+  it('checks the base URL the browser reads too', () => {
     expect(() => {
-      checkDeployedEnv();
+      checkDeployedEnv({
+        VERCEL_ENV: 'production',
+        [SECRET]: 'sk_prod_abc123',
+        [BASE_URL]: 'ws://a',
+        [PRODUCTION_HOST]: 'split.detweiler.me',
+      });
+    }).toThrow(`- ${BASE_URL} must be an http:// or https:// URL`);
+  });
+
+  it('passes a Vercel build with a secret key and a production host', () => {
+    expect(() => {
+      checkDeployedEnv({
+        VERCEL_ENV: 'preview',
+        [SECRET]: 'sk_prod_abc123',
+        [PRODUCTION_HOST]: 'split.detweiler.me',
+      });
     }).not.toThrow();
   });
 
   it.each([undefined, 'development'])(
     "skips a build that isn't a Vercel deploy (VERCEL_ENV %s), with no secret or host, as in CI",
     (deployment) => {
-      vi.stubEnv('VERCEL_ENV', deployment);
-      vi.stubEnv(SECRET, undefined);
-      vi.stubEnv(PRODUCTION_HOST, undefined);
       expect(() => {
-        checkDeployedEnv();
+        checkDeployedEnv({ VERCEL_ENV: deployment });
       }).not.toThrow();
     },
   );
-});
-
-describe('serverEnv', () => {
-  it("reads the server's variables from the environment when it's called", () => {
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
-    });
-    vi.stubEnv(SECRET, ' sk_localdev ');
-    vi.stubEnv(BASE_URL, 'http://localhost:1153');
-    expect(serverEnv()).toStrictEqual({
-      liveblocksSecretKey: 'sk_localdev',
-      liveblocksBaseUrl: 'http://localhost:1153',
-    });
-  });
 });

@@ -17,7 +17,7 @@ import { useRoomProvider } from './useRoomProvider';
 import { createItemId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { decodeRoomParam } from '@/domain/room/roomPath';
-import { publicEnv } from '@/env';
+import { parsePublicEnv } from '@/env';
 import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/exchangeRates';
 import { createDeviceStorage } from '@/sync/deviceStorage';
 import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
@@ -77,6 +77,11 @@ function browserServices() {
   // the old ones stay connected. That's why they're the named exception to least power's ban on
   // writing to a global (docs/engineering/nextjs.md).
   const cache: typeof globalThis & RoomCache = globalThis;
+  // Next inlines a `NEXT_PUBLIC_` value into the browser's bundle only where it's read in full, as
+  // `process.env.NAME`, so each is named here rather than passing `process.env` (#299).
+  const env = parsePublicEnv({
+    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+  });
   const room: RoomServices = {
     // Missing outside a secure context, where the browser has no clipboard, whatever its type says.
     clipboard: navigator.clipboard,
@@ -86,7 +91,7 @@ function browserServices() {
   };
   const platform: RoomPlatform = {
     cache,
-    liveblocksBaseUrl: publicEnv.liveblocksBaseUrl,
+    liveblocksBaseUrl: env.liveblocksBaseUrl,
     auth: liveblocksAuthEndpoint({
       fetch: (url, init) => fetch(url, init),
       storage: device.storage,
