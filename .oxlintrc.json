@@ -8,7 +8,8 @@
     "./scripts/lint/functional.ts",
     "./scripts/lint/readonly.ts",
     "./scripts/lint/property.ts",
-    "./scripts/lint/render.ts"
+    "./scripts/lint/render.ts",
+    "./scripts/lint/vi.ts"
   ],
   // The owner's decision (#120): type-aware linting, with tsrs as its backend. oxlint uses tsrs
   // because it's the only backend installed; don't also install oxlint-tsgolint.
@@ -170,6 +171,11 @@
         "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
       }
     ],
+    // #299: `vi` only under its own name, so the bans on vi.stubGlobal and vi.useFakeTimers above
+    // see every call. no-restricted-properties follows only the name `vi`, so it misses a renamed
+    // import, vitest's `vitest` export, a namespace import and `const w = vi`. No override sets
+    // this rule, so it holds everywhere. scripts/lint/vi.md says what it reports.
+    "vi/by-name": "error",
     // Deep modules (#116): a barrel file only passes another module's exports through. A
     // threshold of 0 reports every `export *`, not only one that loads over 100 modules.
     "oxc/no-barrel-file": ["error", { "threshold": 0 }],
@@ -198,6 +204,9 @@
           },
           // Yjs's shared types, which change in place by design: Y.Doc, and Y.Map, declared YMap.
           { "from": "package", "package": "yjs", "name": ["Doc", "YMap"] },
+          // The room providers' cache, which getRoomProvider fills in place on first use. The
+          // composition root passes globalThis, so it survives Fast Refresh (#299).
+          { "from": "file", "name": ["RoomCache"], "path": "src/sync/yjsProvider.ts" },
           // The DOM's and the language's own types, which TypeScript's lib declares mutable.
           { "from": "lib", "name": ["Error", "Request", "StorageEvent"] },
           // oxlint's plugin types, which the local lint rules take as oxlint gives them: any node
@@ -413,7 +422,7 @@
     {
       // #299: the composition roots, which docs/engineering/nextjs.md names, may name a global. So
       // may tests and their helpers, setup files a tool runs, and polyfills, whose job is the global.
-      // Proxy, Date and vi.stubGlobal stay banned, as at the top level.
+      // Proxy, Date, vi.stubGlobal and vi.useFakeTimers stay banned, as at the top level.
       "files": [
         "app/**/route.ts",
         "app/**/page.tsx",

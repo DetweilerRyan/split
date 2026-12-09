@@ -67,6 +67,19 @@ describe('useToast', () => {
     expect(hook.result.current.message).toBe('');
   });
 
+  it('rounds the time left up to a whole millisecond, when the clock reads fractions', async () => {
+    const { hook, scheduler } = await renderToast();
+    await hook.act(() => hook.result.current.showToast('Room link copied.'));
+    await hook.act(() => scheduler.advance(1000.75));
+    await hook.act(() => hook.result.current.pause());
+    await hook.act(() => hook.result.current.resume());
+    // 3999.25 ms were left, which no timer takes: it waits 4000, never less.
+    await hook.act(() => scheduler.advance(3999.75));
+    expect(hook.result.current.message).toBe('Room link copied.');
+    await hook.act(() => scheduler.advance(0.25));
+    expect(hook.result.current.message).toBe('');
+  });
+
   it('holds a message shown while paused, then clears it after its full time once resumed', async () => {
     const { hook, scheduler } = await renderToast();
     await hook.act(() => hook.result.current.showToast('Room link copied.'));

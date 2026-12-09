@@ -108,7 +108,7 @@ A generic schema is a function that takes a schema and returns one built on it. 
 `npm run lint` checks readonly types in `app/`, `src/`, `scripts/` and `e2e/`, tests included, with two rules that [`.oxlintrc.json`](../../.oxlintrc.json) turns on:
 
 - **`readonly/types`,** a local rule in [`scripts/lint/readonly.ts`](../../scripts/lint/readonly.ts), checks every type a file writes out, level by level: aliases, interfaces, return types and the rest. It doesn't see what an imported type holds.
-- **`typescript/prefer-readonly-parameter-types`** checks each parameter's type all the way down, through imported types, with type information. It doesn't check a type that isn't a parameter's. Its `allow` list names the library types a parameter may take as their library declares them.
+- **`typescript/prefer-readonly-parameter-types`** checks each parameter's type all the way down, through imported types, with type information. It doesn't check a type that isn't a parameter's. Its `allow` list names the library types a parameter may take as their library declares them, and `RoomCache`, which the room's providers fill in place.
 
 To meet both:
 

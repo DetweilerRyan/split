@@ -73,7 +73,6 @@ const participantColors = [
  * The room's Liveblocks room, entered without connecting, and the Yjs provider over it. Every room
  * shares one Liveblocks client, which gets each room's token from the app's token route.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the platform's cache is set on first use, in place, so it can't be readonly.
 function enterLiveblocksRoom(roomId: RoomId, platform: RoomPlatform) {
   const baseUrl = platform.liveblocksBaseUrl;
   platform.cache.__splitLiveblocksClient ??= createClient({
@@ -149,7 +148,6 @@ function showPeers(awareness: PeerAwareness, store: Pick<ReceiptStore, 'setPeers
   updatePeers();
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the platform's cache is set on first use, in place, so it can't be readonly.
 async function createProvider(roomId: RoomId, platform: RoomPlatform): Promise<RoomProvider> {
   const liveblocks = enterLiveblocksRoom(roomId, platform);
   const doc = liveblocks.yjs.getYDoc();
@@ -182,7 +180,6 @@ async function createProvider(roomId: RoomId, platform: RoomPlatform): Promise<R
  * The provider of the room at `roomId`, made on first use through `platform`, and kept in its
  * cache. A setup that fails is dropped from the cache, so the next call tries again.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the platform's cache is set on first use, in place, so it can't be readonly.
 export function getRoomProvider(roomId: RoomId, platform: RoomPlatform): Promise<RoomProvider> {
   const providers = (platform.cache.__splitRoomProviders ??= new Map<
     RoomId,

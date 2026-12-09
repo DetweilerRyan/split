@@ -1,8 +1,10 @@
-import type { Scheduler } from './scheduler';
+import { type Scheduler, timerDelay } from './scheduler';
 
 /**
  * A scheduler whose time stands still until `advance` moves it on by hand, running each function
- * that falls due, in the order they fall due. `pending` counts those not yet run or cancelled.
+ * that falls due, in the order they fall due. `pending` counts those not yet run or cancelled. Its
+ * `after` refuses a delay the real scheduler's refuses, and `advance` may move it by a fraction, as
+ * a real monotonic clock does.
  */
 export function fakeScheduler() {
   let time = 0;
@@ -24,7 +26,7 @@ export function fakeScheduler() {
     now: () => time,
     after(ms, done) {
       const id = ++made;
-      waiting.set(id, { at: time + ms, done });
+      waiting.set(id, { at: time + timerDelay(ms), done });
       return () => {
         waiting.delete(id);
       };
