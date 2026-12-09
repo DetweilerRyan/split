@@ -6,6 +6,8 @@ import { mapsLink, phoneLink } from '@/domain/receipt/restaurantLinks';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import type { ReadonlyURL } from '@/utils/types/readonlyURL';
+import { useViewerLocale } from './viewerLocale';
+import type { Locale } from '@/domain/locale/locale';
 
 /** What the receipt says about the restaurant. */
 type RestaurantDetails = Pick<
@@ -15,8 +17,6 @@ type RestaurantDetails = Pick<
 
 type RestaurantModalProps = RestaurantDetails & {
   readonly roomId: RoomId;
-  /** The person's locale, which the purchase time is written in, as the root reads it. */
-  readonly locale: string;
   readonly onClose: () => void;
 };
 
@@ -30,7 +30,7 @@ type DetailRow = {
 };
 
 /** The restaurant details the receipt has, in the order the dialog lists them. */
-function detailRows(details: RestaurantDetails, locale: string) {
+function detailRows(details: RestaurantDetails, locale: Locale) {
   const rows: DetailRow[] = [];
   const when = purchaseTimeText(details.purchasedAt, locale);
   if (when !== null) {
@@ -78,7 +78,8 @@ function detailRows(details: RestaurantDetails, locale: string) {
   return rows;
 }
 
-export function RestaurantModal({ roomId, locale, onClose, ...details }: RestaurantModalProps) {
+export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModalProps) {
+  const { locale } = useViewerLocale();
   const rows = detailRows(details, locale);
 
   return (

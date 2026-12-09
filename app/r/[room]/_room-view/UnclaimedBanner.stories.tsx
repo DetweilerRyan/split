@@ -3,6 +3,7 @@ import { expect, fn } from 'storybook/test';
 import { computeReceiptMath } from '@/domain/receipt/math';
 import { type StoredItem, participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
 import { UnclaimedBanner } from './UnclaimedBanner';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 const ryan = participantNamed('Ryan', 0);
 const sam = participantNamed('Sam', 1);
@@ -25,8 +26,19 @@ function bannerFor(items: readonly StoredItem[], tip = 0) {
   };
 }
 
+// Amounts and times are written in the viewer's locale and time zone, which the room's root
+// provides. The story provides fixed ones, en-US and UTC, in their place.
+const { wrapper: ViewerLocale } = fakeViewerLocale();
+
 const meta = {
   component: UnclaimedBanner,
+  decorators: [
+    (Story) => (
+      <ViewerLocale>
+        <Story />
+      </ViewerLocale>
+    ),
+  ],
   args: {
     ...bannerFor([
       { name: 'Margherita', eur: 12, claimedBy: [ryan] },
@@ -35,8 +47,6 @@ const meta = {
     ]),
     filter: 'all',
     onFilter: fn(),
-    // A fixed locale, as the root would read it from the browser.
-    locale: 'en-US',
   },
 } satisfies Meta<typeof UnclaimedBanner>;
 

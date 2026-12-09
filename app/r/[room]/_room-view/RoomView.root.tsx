@@ -23,36 +23,35 @@ import { createDeviceStorage } from '@/sync/deviceStorage';
 import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import type { RoomCache, RoomPlatform } from '@/sync/yjsProvider';
+import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
+import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
 
-/** What the receipt editor reaches outside the room for: its rates, its clock and its time zone. */
+/** What the receipt editor reaches outside the room for: its rates and its clock. */
 type EditorServices = {
   readonly rateFetcher: RateFetcher;
   readonly now: Clock;
-  readonly timeZone: () => string;
 };
 
 /**
  * Renders the real components into `RoomView`'s slots. TypeScript checks here that each
  * component accepts what its slot passes; contract tests check it uses them. What a component
  * needs that the room doesn't compute is added here, so `RoomView` never sees it: the
- * restaurant dialog's `roomId`, the store the items and the editor read and change, the
- * editor's rate fetcher, clock and time zone, and the locale each component writes its numbers
- * and dates in.
+ * restaurant dialog's `roomId`, the store the items and the editor read and change, and the
+ * editor's rate fetcher and clock.
  */
 function roomSlots(
   roomId: RoomId,
   store: ItemsStore & Parameters<typeof ReceiptEditor>[0]['store'],
   editor: EditorServices,
-  locale: string,
 ): RoomSlots {
   return {
-    appBar: (props) => <AppBar {...props} locale={locale} />,
-    items: (props) => <RoomItems {...props} store={store} locale={locale} />,
-    editor: (props) => <ReceiptEditor {...props} store={store} {...editor} locale={locale} />,
-    summary: (props) => <ReceiptSummary {...props} locale={locale} />,
-    people: (props) => <ParticipantCards {...props} locale={locale} />,
+    appBar: (props) => <AppBar {...props} />,
+    items: (props) => <RoomItems {...props} store={store} />,
+    editor: (props) => <ReceiptEditor {...props} store={store} {...editor} />,
+    summary: (props) => <ReceiptSummary {...props} />,
+    people: (props) => <ParticipantCards {...props} />,
     identityModal: (props) => <IdentityModal {...props} />,
-    restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} locale={locale} />,
+    restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast />,
   };
@@ -70,9 +69,12 @@ function browserServices() {
   function now() {
     return Temporal.Now.instant().epochMilliseconds;
   }
-  // The runtime's default locale, which an Intl format given none would read. It's read once, here,
-  // and passed down, so nothing below this root reads it (#300).
-  const { locale } = new Intl.DateTimeFormat().resolvedOptions();
+  // The runtime's default locale, which an Intl format given none would read, and the device's time
+  // zone. They're read once, here, and provided below, so nothing below this root reads them (#300).
+  const viewer: ViewerLocale = {
+    locale: localeSchema.parse(new Intl.DateTimeFormat().resolvedOptions().locale),
+    timeZone: timeZoneSchema.parse(Temporal.Now.timeZoneId()),
+  };
   const device = createDeviceStorage(window);
   const sources = rateSources(window);
   // The room providers and the Liveblocks client live on globalThis, set on first use, so they
@@ -93,7 +95,6 @@ function browserServices() {
     origin: location.origin,
     scheduler: createScheduler(window),
     savedIdentity: createSavedIdentity(device),
-    locale,
   };
   const platform: RoomPlatform = {
     cache,
@@ -111,9 +112,8 @@ function browserServices() {
       refresh: (base, quote) => refreshExchangeRate(base, quote, now(), sources),
     },
     now,
-    timeZone: () => Temporal.Now.timeZoneId(),
   };
-  return { room, platform, editor, locale, pageHide: createPageHide({ document, window }) };
+  return { room, platform, editor, viewer, pageHide: createPageHide({ document, window }) };
 }
 
 /**
@@ -130,19 +130,21 @@ export default function RoomViewRoot({ param }: { readonly param: unknown }) {
 /**
  * The room at `roomId`, once its provider has loaded; it suspends until then. It's
  * `RoomView`'s composition root: it passes in the real provider, slots and services, and provides
- * the page's hiding to the fields below.
+ * the page's hiding, and the viewer's locale and time zone, to the components below.
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   const [services] = useState(browserServices);
   const provider = useRoomProvider(roomId, services.platform);
   return (
     <PageHideContext value={services.pageHide}>
-      <RoomView
-        roomId={roomId}
-        provider={provider}
-        slots={roomSlots(roomId, provider.store, services.editor, services.locale)}
-        services={services.room}
-      />
+      <ViewerLocaleContext value={services.viewer}>
+        <RoomView
+          roomId={roomId}
+          provider={provider}
+          slots={roomSlots(roomId, provider.store, services.editor)}
+          services={services.room}
+        />
+      </ViewerLocaleContext>
     </PageHideContext>
   );
 }

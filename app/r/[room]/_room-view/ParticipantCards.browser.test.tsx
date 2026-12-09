@@ -11,6 +11,7 @@ import {
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
 import { ParticipantCards } from './ParticipantCards';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 const ryan = participantIdSchema.parse('p-ryan');
 const jameson = participantIdSchema.parse('p-jameson');
@@ -72,7 +73,9 @@ function dinnerWith(
 const dinner = dinnerWith();
 
 async function renderCards(snapshot: RoomSnapshot, locale = 'en-US') {
-  const screen = await render(<ParticipantCards snapshot={snapshot} locale={locale} />);
+  const screen = await render(<ParticipantCards snapshot={snapshot} />, {
+    wrapper: fakeViewerLocale({ locale }).wrapper,
+  });
   const region = screen.getByRole('region', { name: 'Per-person totals' });
   function card(name: string) {
     return region.getByRole('article').filter({ has: page.getByRole('heading', { name }) });
@@ -116,7 +119,7 @@ describe('ParticipantCards', () => {
       .toBeVisible();
   });
 
-  it('writes the totals and the rate in the locale it is given', async () => {
+  it("writes the totals and the rate in the viewer's locale", async () => {
     const { region, card } = await renderCards(dinner, 'de-DE');
     await expectLines(card('Ryan'), [
       'Items 100,00\u00a0€ · tips 9,49\u00a0€',

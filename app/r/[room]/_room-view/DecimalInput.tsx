@@ -2,13 +2,15 @@ import { type ComponentProps, useEffect, useId, useState } from 'react';
 import { MIN_TIP, type TypedField, fieldText } from '@/domain/money/amount';
 import { type CurrencyCode, currencyExponent } from '@/domain/money/currency';
 import { usePageHide } from './pageHide';
+import { useViewerLocale } from './viewerLocale';
+import type { Locale } from '@/domain/locale/locale';
 import { mergeClasses } from '@/utils/mergeClasses';
 
 /**
  * The example number the field's error shows, 12.5 as `locale`, the person's, writes decimals, such
  * as `12.50` or `12,50`. Its digits stay 0 to 9, which are all the field reads, in any locale.
  */
-export function exampleDecimal(locale: string): string {
+export function exampleDecimal(locale: Locale): string {
   return fieldText(12.5, 2, locale);
 }
 
@@ -16,13 +18,13 @@ export function exampleDecimal(locale: string): string {
  * The field's text for a stored value: blank for none, an amount with at least its currency's
  * decimals, such as `12.50`, and a rate as stored.
  */
-function storedText(value: number | '', currency: CurrencyCode | null, locale: string): string {
+function storedText(value: number | '', currency: CurrencyCode | null, locale: Locale): string {
   if (value === '') return '';
   return fieldText(value, currency === null ? 0 : currencyExponent(currency), locale);
 }
 
 /** What a field says when what's typed isn't a number. */
-export function unreadableNumberMessage(locale: string): string {
+export function unreadableNumberMessage(locale: Locale): string {
   return `Type a number, such as ${exampleDecimal(locale)}.`;
 }
 
@@ -45,7 +47,7 @@ export type FieldRefusal =
 export type FieldCommit = 'accepted' | FieldRefusal;
 
 /** What a field says when it refuses what's typed, naming the rule or the limit that refuses it. */
-export function refusalMessage(refusal: FieldRefusal, locale: string): string {
+export function refusalMessage(refusal: FieldRefusal, locale: Locale): string {
   if (refusal === 'notANumber') return unreadableNumberMessage(locale);
   if (refusal === 'negativeTip')
     return `Type a tip of ${MIN_TIP} or more; a tip can't be negative.`;
@@ -114,8 +116,6 @@ type DecimalInputProps = Readonly<Omit<ComponentProps<'input'>, OwnInputProps>> 
    * euros. `null` for a rate, which it shows as stored.
    */
   readonly currency: CurrencyCode | null;
-  /** The person's locale, whose decimal separator the field shows, as its root reads it. */
-  readonly locale: string;
   /**
    * Takes what the person typed, when they leave the field, press Enter, or leave the page. Returns
    * why it's refused, when it is, so the field keeps the text and says so.
@@ -128,7 +128,7 @@ type DecimalInputProps = Readonly<Omit<ComponentProps<'input'>, OwnInputProps>> 
  * from this person or a peer, replaces what's typed, and its error. A new currency only reformats
  * the value, so it keeps what the person typed. The input stays mounted, so it keeps focus.
  */
-function useFieldText(value: number | '', currency: CurrencyCode | null, locale: string) {
+function useFieldText(value: number | '', currency: CurrencyCode | null, locale: Locale) {
   const stored = storedText(value, currency, locale);
   const [shown, setShown] = useState({ value, text: stored });
   const [text, setText] = useState(stored);
@@ -148,19 +148,19 @@ function useFieldText(value: number | '', currency: CurrencyCode | null, locale:
  * A text field for an amount or a rate, with the decimal keyboard on a phone, as react.md
  * says. It writes when the person has changed its text and leaves it, presses Enter, or leaves the
  * page, as switching apps on a phone or closing the tab does. It shows a new stored value when one
- * arrives, in the person's locale, as `12,50` in German.
+ * arrives, in the viewer's locale, which its root provides, as `12,50` in German.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an input's props include React's own types, such as its ref and event handlers, which React declares mutable.
 export function DecimalInput({
   value,
   currency,
-  locale,
   onCommit,
   'aria-describedby': describedBy,
   className,
   ...input
 }: DecimalInputProps) {
   const errorId = useId();
+  const { locale } = useViewerLocale();
   const { stored, text, setText, refusal, setRefusal } = useFieldText(value, currency, locale);
   const onPageHide = usePageHide();
   /**

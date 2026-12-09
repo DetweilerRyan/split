@@ -13,6 +13,7 @@ import {
   refreshExchangeRate,
 } from '@/services/exchangeRates';
 import { storeOver } from '@/sync/receiptStore.testing';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 // 14:00 UTC on 30 November 2026, when the editor opens: 15:00 in Rome, the person's time zone.
 const openedAt = Temporal.Instant.from('2026-11-30T14:00Z').epochMilliseconds;
@@ -57,15 +58,12 @@ async function renderEditor() {
   };
   const notify = vi.fn<(message: string) => void>();
   const screen = await render(
-    <ReceiptEditor
-      store={store}
-      rateFetcher={rateFetcher}
-      now={clock.now}
-      timeZone={() => 'Europe/Rome'}
-      locale="en-US"
-      notify={notify}
-    />,
-    { wrapper: fakePageHide().wrapper },
+    <ReceiptEditor store={store} rateFetcher={rateFetcher} now={clock.now} notify={notify} />,
+    // A person in Rome, whose day a typed rate is dated with, and the time one was checked shown in.
+    {
+      wrapper: fakeViewerLocale({ timeZone: 'Europe/Rome', within: fakePageHide().wrapper })
+        .wrapper,
+    },
   );
   return { screen, store, network, notify, clock };
 }

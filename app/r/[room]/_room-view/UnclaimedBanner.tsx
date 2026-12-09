@@ -2,14 +2,13 @@ import { useId } from 'react';
 import type { Participant, ReceiptItem } from '@/domain/receipt/roomSnapshot';
 import { formatMoney, type CurrencyCode } from '@/domain/money/currency';
 import { type ClaimProgress, claimProgress } from '@/domain/receipt/math';
+import { useViewerLocale } from './viewerLocale';
 
 type UnclaimedBannerProps = {
   readonly items: readonly ReceiptItem[];
   /** The room's participants, whose claims are the ones that count. */
   readonly participants: readonly Participant[];
   readonly currency: CurrencyCode;
-  /** The person's locale, which the unclaimed amounts are written in. */
-  readonly locale: string;
   /** The tips no one is charged, in major units of `currency`, which show as unclaimed. */
   readonly unassignedTip: number;
   readonly filter: 'all' | 'unclaimed' | 'mine';
@@ -20,11 +19,11 @@ export function UnclaimedBanner({
   items,
   participants,
   currency,
-  locale,
   unassignedTip,
   filter,
   onFilter,
 }: UnclaimedBannerProps) {
+  const { locale } = useViewerLocale();
   const progress = claimProgress(items, participants, currency);
   const statusId = useId();
   function formatAmount(amount: number) {

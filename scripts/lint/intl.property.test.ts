@@ -3,11 +3,13 @@ import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
 import { noDefaultLocale, noDefaultTimeZone } from './intl.ts';
 
-// Random files from a small grammar that knows what it writes: for each line, whether it leaves the
-// runtime's default locale or time zone in place. A line calls an Intl format, reached by name, by a
-// string or through a global object, or a toLocale* method or localeCompare. Its locale and its
-// options take each form the rules decide on, or one they can't see into. Look-alikes call another
-// object's format, or a method of another name. The code is only parsed.
+// Random files from a small grammar that knows what it writes: for each line, what each rule
+// reports there, if anything. A line calls an Intl format, reached by name, by a string or through a
+// global object, a toLocale* method or localeCompare, a Temporal.Now method, or reads the browser's
+// language; or it hands Intl on under another name. Its locale and its options take each form the
+// rules decide on, or one they can't see into. Look-alikes call another object's format, or a method
+// of another name. A line may sit in a block that declares a local of a global's name, which isn't
+// the global. The code is only parsed.
 
 // RuleTester reports through the test runner it's given. Run its cases in place, so a failing
 // case throws inside the property and fast-check can shrink it.
@@ -18,11 +20,16 @@ RuleTester.describe = inPlace;
 RuleTester.it = inPlace;
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'ts' } } });
 
-/** Whether a line reads the default locale, the default time zone, both or neither. */
-type Verdict = { readonly locale: boolean; readonly zone: boolean };
+/** The globals a line can reach a report through, as the rules follow them. */
+type Global = 'Intl' | 'globalThis' | 'window' | 'self' | 'Temporal' | 'navigator';
 
-/** A line of code and its verdict. */
-type Line = { readonly code: string; readonly verdict: Verdict };
+/** What each rule reports on a line: its message id, or `null` for nothing. */
+type Verdict = { readonly locale: string | null; readonly zone: string | null };
+
+/** A line of code, the global its reports turn on, if any, and its verdict. */
+type Line = { readonly code: string; readonly reaches: Global | null; readonly verdict: Verdict };
+
+const NONE: Verdict = { locale: null, zone: null };
 
 /** A locale argument: whether it leaves the default, and its text, or none at all. */
 type Locale = { readonly text: string | null; readonly isDefault: boolean };
@@ -37,6 +44,7 @@ const locale = fc.constantFrom<Locale>(
   { text: "'en-US'", isDefault: false },
   { text: "['de-DE', 'en']", isDefault: false },
   { text: 'locales[0]', isDefault: false },
+  { text: '-offset', isDefault: false },
 );
 
 /**
@@ -56,6 +64,8 @@ const options = fc.constantFrom<Options>(
   { text: "{ style: 'currency', currency: 'EUR' }", zone: 'otherFields' },
   { text: "{ hour: 'numeric' }", zone: 'dateFields' },
   { text: "{ 'dateStyle': 'long', minimumFractionDigits: 2 }", zone: 'dateFields' },
+  { text: "{ hour: 'numeric', timeZone: undefined }", zone: 'dateFields' },
+  { text: '{ timeZone: void 0 }', zone: 'otherFields' },
   { text: '{ timeZone: zone }', zone: 'named' },
   { text: "{ weekday: 'short', 'timeZone': 'UTC' }", zone: 'named' },
   { text: 'options', zone: 'hidden' },
@@ -66,8 +76,28 @@ const options = fc.constantFrom<Options>(
 /** How a call reads its options' time zone: always as a date, only with date fields, or never. */
 type ZoneUse = 'date' | 'withDateFields' | 'never';
 
-/** A call's text before its arguments, with its locale's index and how it reads a time zone. */
-type Callee = { readonly text: string; readonly localeAt: 0 | 1; readonly zone: ZoneUse };
+/**
+ * A call's text before its arguments, with its locale's index, how it reads a time zone, the message
+ * its missing zone gets, and the global it's reached through.
+ */
+type Callee = {
+  readonly text: string;
+  readonly localeAt: 0 | 1;
+  readonly zone: ZoneUse;
+  readonly zoneMessage: string;
+  readonly reaches: Global | null;
+};
+
+/** Each way to reach `Intl`, with the global it's reached through. */
+const intlReach = fc.constantFrom<readonly [(name: string) => string, Global]>(
+  [(name) => `new Intl.${name}`, 'Intl'],
+  [(name) => `Intl.${name}`, 'Intl'],
+  [(name) => `new Intl['${name}']`, 'Intl'],
+  [(name) => `new Intl[\`${name}\`]`, 'Intl'],
+  [(name) => `new globalThis.Intl.${name}`, 'globalThis'],
+  [(name) => `new window['Intl'].${name}`, 'window'],
+  [(name) => `self.Intl.${name}`, 'self'],
+);
 
 /** Each Intl service, reached in each way the rules follow. */
 const service = fc
@@ -83,19 +113,14 @@ const service = fc
       'Segmenter',
       'DurationFormat',
     ),
-    fc.constantFrom(
-      (name: string) => `new Intl.${name}`,
-      (name: string) => `Intl.${name}`,
-      (name: string) => `new Intl['${name}']`,
-      (name: string) => `new globalThis.Intl.${name}`,
-      (name: string) => `new window['Intl'].${name}`,
-      (name: string) => `self.Intl.${name}`,
-    ),
+    intlReach,
   )
-  .map(([name, reach]): Callee => ({
+  .map(([name, [reach, global]]): Callee => ({
     text: reach(name),
     localeAt: 0,
     zone: name === 'DateTimeFormat' ? 'date' : 'never',
+    zoneMessage: 'format',
+    reaches: global,
   }));
 
 /** Each method that takes a locale, called on a value, by name or by a string. */
@@ -115,6 +140,8 @@ const method = fc
     text: computed ? `value['${name}']` : `value.${name}`,
     localeAt,
     zone,
+    zoneMessage: 'method',
+    reaches: null,
   }));
 
 /** Whether options leave the default time zone, for a call that reads one as `use` says. */
@@ -142,8 +169,7 @@ function readsZone(use: ZoneUse, given: Options): boolean {
 const call = fc
   .tuple(fc.oneof(service, method), locale, options, fc.boolean())
   .map(([callee, given, opts, spread]): Line => {
-    if (spread)
-      return { code: `${callee.text}(...args);`, verdict: { locale: false, zone: false } };
+    if (spread) return { code: `${callee.text}(...args);`, reaches: callee.reaches, verdict: NONE };
     const first = callee.localeAt === 1 ? ['other'] : [];
     const localeText = given.text ?? (opts.text === null ? null : 'undefined');
     const args = [
@@ -154,39 +180,136 @@ const call = fc
     const optsGiven = localeText === null ? { text: null, zone: 'missing' as const } : opts;
     return {
       code: `${callee.text}(${args.join(', ')});`,
+      reaches: callee.reaches,
       verdict: {
-        locale: given.isDefault,
-        zone: callee.localeAt === 0 && readsZone(callee.zone, optsGiven),
+        locale: given.isDefault ? 'noDefaultLocale' : null,
+        zone:
+          callee.localeAt === 0 && readsZone(callee.zone, optsGiven) ? callee.zoneMessage : null,
       },
     };
   });
+
+/** A Temporal.Now call, reached by name or through a global object, given a zone or none. */
+const now = fc
+  .tuple(
+    fc.constantFrom(
+      'timeZoneId',
+      'zonedDateTimeISO',
+      'plainDateTimeISO',
+      'plainDateISO',
+      'plainTimeISO',
+      'instant',
+    ),
+    fc.constantFrom<readonly [string, Global]>(
+      ['Temporal.Now', 'Temporal'],
+      ["Temporal['Now']", 'Temporal'],
+      ['globalThis.Temporal.Now', 'globalThis'],
+    ),
+    fc.constantFrom<readonly [string, boolean]>(
+      ['', true],
+      ['undefined', true],
+      ['zone', false],
+      ["'UTC'", false],
+      ['...args', false],
+    ),
+  )
+  .map(([name, [reach, global], [arg, missing]]): Line => {
+    const reads = name === 'timeZoneId' || (name !== 'instant' && missing);
+    return {
+      code: `${reach}.${name}(${arg});`,
+      reaches: global,
+      verdict: { locale: null, zone: reads ? 'now' : null },
+    };
+  });
+
+/** A read of the browser's language, or of another of `navigator`'s properties. */
+const navigatorRead = fc
+  .tuple(
+    fc.constantFrom('language', 'languages', 'onLine', 'clipboard'),
+    fc.constantFrom<readonly [(name: string) => string, Global]>(
+      [(name) => `navigator.${name};`, 'navigator'],
+      [(name) => `navigator['${name}'];`, 'navigator'],
+      [(name) => `globalThis.navigator.${name};`, 'globalThis'],
+    ),
+  )
+  .map(([name, [read, global]]): Line => ({
+    code: read(name),
+    reaches: global,
+    verdict: {
+      locale: name === 'language' || name === 'languages' ? 'language' : null,
+      zone: null,
+    },
+  }));
+
+/** `Intl`, or one of its formats, handed on under another name, where the rules can't follow it. */
+const alias = fc.constantFrom<Line>(
+  ...(
+    [
+      ['{ const I = Intl; }', 'Intl'],
+      ['{ const { NumberFormat } = Intl; }', 'Intl'],
+      ['{ const Format = Intl.DateTimeFormat; }', 'Intl'],
+      ['(Intl as typeof Intl).NumberFormat();', 'Intl'],
+      ['Intl[name]();', 'Intl'],
+      ['{ const I = globalThis.Intl; }', 'globalThis'],
+      ['{ const Format = self.Intl.NumberFormat; }', 'self'],
+    ] as const
+  ).map(([code, reaches]) => ({ code, reaches, verdict: { locale: 'aliased', zone: null } })),
+);
 
 /** Lines that only look like a format given no locale, which neither rule reports. */
 const lookalike = fc.constantFrom<Line>(
   ...[
     'new other.NumberFormat();',
     'new formats.Intl.DateTimeFormat();',
+    'new globalThis.other.NumberFormat();',
     'new Intl.Unknown();',
-    'Intl[service]();',
     "Intl.supportedValuesOf('currency');",
+    'Intl.getCanonicalLocales();',
     "new Intl.Locale('en');",
+    'x instanceof Intl.DateTimeFormat;',
+    'use(options as Intl.DateTimeFormatOptions);',
     'value.toLocaleStringish();',
+    'value[toLocaleString]();',
     'value.toString();',
     'toLocaleString();',
     'new DateTimeFormat();',
+    'settings.language;',
+    'other.Now.timeZoneId();',
     "'new Intl.NumberFormat()';",
     '// value.toLocaleString();',
-  ].map((code) => ({ code, verdict: { locale: false, zone: false } })),
+  ].map((code) => ({ code, reaches: null, verdict: NONE })),
 );
 
-/** A file of calls and look-alikes, one per line, with what each rule must report. */
-const file = fc.array(fc.oneof(call, lookalike), { minLength: 1, maxLength: 6 }).map((lines) => ({
+/**
+ * A line, maybe in a block that declares a local named like a global. Inside it, that name is the
+ * local, so what the line reached through the global is no longer reported.
+ */
+const line = fc
+  .tuple(
+    fc.oneof(call, now, navigatorRead, alias, lookalike),
+    fc.option(
+      fc.constantFrom<Global>('Intl', 'globalThis', 'window', 'self', 'Temporal', 'navigator'),
+      { nil: null },
+    ),
+  )
+  .map(([each, shadow]): Line => {
+    // A comment can't sit in a block on one line, and isn't reported anyway.
+    if (shadow === null || each.code.startsWith('//')) return each;
+    return {
+      code: `{ const ${shadow} = fake; ${each.code} }`,
+      reaches: each.reaches,
+      verdict: shadow === each.reaches ? NONE : each.verdict,
+    };
+  });
+
+/** A file of lines, one per line, with what each rule must report. */
+const file = fc.array(line, { minLength: 1, maxLength: 6 }).map((lines) => ({
   code: lines.map((each) => each.code).join('\n'),
-  locale: lines.flatMap((each, index) =>
-    each.verdict.locale ? [{ messageId: 'noDefaultLocale', line: index + 1 }] : [],
+  locale: lines.flatMap(({ verdict }, index) =>
+    verdict.locale === null ? [] : [{ messageId: verdict.locale, line: index + 1 }],
   ),
-  zone: lines.flatMap((each, index) =>
-    each.verdict.zone ? [{ messageId: 'noDefaultTimeZone', line: index + 1 }] : [],
+  zone: lines.flatMap(({ verdict }, index) =>
+    verdict.zone === null ? [] : [{ messageId: verdict.zone, line: index + 1 }],
   ),
 }));
 

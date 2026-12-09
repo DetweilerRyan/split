@@ -10,6 +10,7 @@ import {
 } from './roomSnapshot';
 import { buildExportText } from './exportText';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
+import { testLocale } from '@/domain/locale/locale.testing';
 
 const names = ['Ana', 'Ben', 'Cy', 'Dee'] as const;
 
@@ -31,7 +32,7 @@ const currency = fc.constantFrom(
  * India groups them, and the symbol before or after, each in the digits 0 to 9 the summary's reader
  * here reads.
  */
-const locale = fc.constantFrom('en-US', 'de-DE', 'fr-FR', 'en-IN', 'ja-JP');
+const locale = fc.constantFrom('en-US', 'de-DE', 'fr-FR', 'en-IN', 'ja-JP').map(testLocale);
 
 /**
  * A receipt with no tips, so each person's total is only their items. Its items may be claimed by

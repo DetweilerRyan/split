@@ -3,14 +3,26 @@ import { expect, fn } from 'storybook/test';
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { AppBar } from './AppBar';
+import { fakeViewerLocale } from '../viewerLocale.testing';
 
 /** The purchase time a room reads from `stored`, the text it stores. */
 function purchasedAt(stored: string) {
   return roomMetaSchema.parse({ purchasedAt: stored }).purchasedAt;
 }
 
+// Amounts and times are written in the viewer's locale and time zone, which the room's root
+// provides. The story provides fixed ones, en-US and UTC, in their place.
+const { wrapper: ViewerLocale } = fakeViewerLocale();
+
 const meta = {
   component: AppBar,
+  decorators: [
+    (Story) => (
+      <ViewerLocale>
+        <Story />
+      </ViewerLocale>
+    ),
+  ],
   args: {
     title: 'Trattoria Da Enzo',
     purchasedAt: purchasedAt('2026-03-06T19:30'),
@@ -23,8 +35,6 @@ const meta = {
     onIdentity: fn(),
     onEdit: fn(),
     onShare: fn(),
-    // A fixed locale, as the root would read it from the browser.
-    locale: 'en-US',
   },
   // The bar spans the page, so it renders without Storybook's padding.
   parameters: { layout: 'fullscreen' },

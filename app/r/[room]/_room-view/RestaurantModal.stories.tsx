@@ -3,6 +3,7 @@ import { expect, fn } from 'storybook/test';
 import { roomSnapshotOf } from '@/sync/receiptStore.testing';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { RestaurantModal } from './RestaurantModal';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** The restaurant's details in a room that stores `meta`, as the room stores them. */
 function detailsOf(meta: Readonly<Record<string, unknown>>) {
@@ -12,8 +13,19 @@ function detailsOf(meta: Readonly<Record<string, unknown>>) {
   return { title, purchasedAt, mealType, address, phone, website };
 }
 
+// Amounts and times are written in the viewer's locale and time zone, which the room's root
+// provides. The story provides fixed ones, en-US and UTC, in their place.
+const { wrapper: ViewerLocale } = fakeViewerLocale();
+
 const meta = {
   component: RestaurantModal,
+  decorators: [
+    (Story) => (
+      <ViewerLocale>
+        <Story />
+      </ViewerLocale>
+    ),
+  ],
   args: {
     ...detailsOf({
       purchasedAt: '2026-03-06T19:30',
@@ -23,8 +35,6 @@ const meta = {
       website: 'trattoriadaenzo.it',
     }),
     roomId: roomIdSchema.parse('split-enzo'),
-    // A fixed locale, as the root would read it from the browser.
-    locale: 'en-US',
     onClose: fn(),
   },
 } satisfies Meta<typeof RestaurantModal>;

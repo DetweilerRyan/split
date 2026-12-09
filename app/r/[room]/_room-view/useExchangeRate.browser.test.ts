@@ -7,6 +7,7 @@ import { rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import { useReceiptStore } from '@/sync/useReceiptStore';
 import type { FetchRate, RateFetcher, RefreshStatus } from './exchangeRateState';
 import { useExchangeRate } from './useExchangeRate';
+import { testTimeZone } from '@/domain/locale/locale.testing';
 import { storeOver } from '@/sync/receiptStore.testing';
 
 // 12:00 UTC on 24 November 2026, when the hook first renders.
@@ -71,7 +72,14 @@ async function setup(rateFetcher: RateFetcher, timeZone = 'UTC') {
   const clock = fakeClock(openedAt);
   const hook = await renderHook(() => {
     const snapshot = useReceiptStore(store);
-    return useExchangeRate(store, snapshot, rateFetcher, clock.now, showToast, () => timeZone);
+    return useExchangeRate(
+      store,
+      snapshot,
+      rateFetcher,
+      clock.now,
+      showToast,
+      testTimeZone(timeZone),
+    );
   });
   function current() {
     return hook.result.current;

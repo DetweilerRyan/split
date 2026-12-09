@@ -8,6 +8,7 @@ import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency
 import { amountSchema } from '@/domain/money/amount';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { storeOver } from '@/sync/receiptStore.testing';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 // RoomItems renders its real banner and list over a real store, so these tests check what a
 // person sees and does with the room's items. The banner and the list have tests of their own.
@@ -29,9 +30,8 @@ async function renderItems({
       store={store}
       you={you}
       mode={editing ? { kind: 'editing', editor } : { kind: 'claiming' }}
-      locale={locale}
     />,
-    { wrapper: fakePageHide().wrapper },
+    { wrapper: fakeViewerLocale({ locale, within: fakePageHide().wrapper }).wrapper },
   );
   function item(name: string) {
     return screen.getByRole('article').filter({ hasText: name });
@@ -45,7 +45,7 @@ describe('RoomItems', () => {
     await expect.element(screen.getByText('€13.00 unclaimed')).toBeVisible();
   });
 
-  it('writes what is unclaimed, the total and each price in the locale it is given', async () => {
+  it("writes what is unclaimed, the total and each price in the viewer's locale", async () => {
     const { screen, item } = await renderItems({ locale: 'de-DE' });
     await expect.element(screen.getByText('13,00\u00a0€ unclaimed')).toBeVisible();
     const list = screen.getByRole('region', { name: 'Receipt items' });
@@ -53,7 +53,7 @@ describe('RoomItems', () => {
     await expect.element(item('Pizza').getByText('10,00\u00a0€', { exact: true })).toBeVisible();
   });
 
-  it('gives the fields the locale it is given while editing', async () => {
+  it("gives the fields the viewer's locale while editing", async () => {
     const { screen } = await renderItems({ editing: true, locale: 'de-DE' });
     await expect
       .element(screen.getByRole('textbox', { name: 'Price in EUR' }).first())
@@ -69,10 +69,8 @@ describe('RoomItems', () => {
     store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
     const alex = store.addParticipant('Alex');
     const screen = await render(
-      <RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} locale="en-US" />,
-      {
-        wrapper: fakePageHide().wrapper,
-      },
+      <RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} />,
+      { wrapper: fakeViewerLocale({ within: fakePageHide().wrapper }).wrapper },
     );
     await expect.element(screen.getByText('€10.00 + €3.00 tip unclaimed')).toBeVisible();
     // A discount is something claimed, so the tips go evenly to whoever claims it.
@@ -87,8 +85,8 @@ describe('RoomItems', () => {
     store.addItem('Gum', '', amountSchema(defaultCurrencyCode).decode(1.5));
     store.addItem('Mint', '', amountSchema(defaultCurrencyCode).decode(1.5));
     const screen = await render(
-      <RoomItems store={store} you={null} mode={{ kind: 'claiming' }} locale="en-US" />,
-      { wrapper: fakePageHide().wrapper },
+      <RoomItems store={store} you={null} mode={{ kind: 'claiming' }} />,
+      { wrapper: fakeViewerLocale({ within: fakePageHide().wrapper }).wrapper },
     );
     const list = screen.getByRole('region', { name: 'Receipt items' });
     await expect.element(list.getByText('¥4', { exact: true })).toBeVisible();

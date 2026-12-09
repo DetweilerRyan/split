@@ -17,6 +17,7 @@ import {
 } from './amount';
 import { type CurrencyCode, currencyCodeSchema } from './currency';
 import iso4217 from './iso4217.json' with { type: 'json' };
+import { testLocale } from '@/domain/locale/locale.testing';
 
 /** Any number above 0 up to `max`, from the smallest a double holds. */
 function upTo(max: number) {
@@ -181,22 +182,24 @@ describe('rateSchema', () => {
  * Locales whose numbers are written differently: a decimal point or comma, a minus sign of their
  * own, a mark that sets the text's direction, or digits other than 0 to 9.
  */
-const locale = fc.constantFrom(
-  'en-US',
-  'de-DE',
-  'de-CH',
-  'fr-FR',
-  'sv-SE',
-  'fi-FI',
-  'nb-NO',
-  'he-IL',
-  'fa-IR',
-  'ar-EG',
-  'hi-IN',
-  'bn-BD',
-  'ps-AF',
-  'ja-JP',
-);
+const locale = fc
+  .constantFrom(
+    'en-US',
+    'de-DE',
+    'de-CH',
+    'fr-FR',
+    'sv-SE',
+    'fi-FI',
+    'nb-NO',
+    'he-IL',
+    'fa-IR',
+    'ar-EG',
+    'hi-IN',
+    'bn-BD',
+    'ps-AF',
+    'ja-JP',
+  )
+  .map(testLocale);
 
 /** Any finite number. */
 const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
@@ -448,7 +451,7 @@ describe("fieldText's decimal separator", () => {
         localeSeparator,
         (value, digits, [inLocale, separator]) => {
           expect(
-            fieldText(value, digits, inLocale)
+            fieldText(value, digits, testLocale(inLocale))
               .replace(/^-?\d+/, '')
               .at(0),
           ).toBe(separator);

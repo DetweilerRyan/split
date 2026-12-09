@@ -39,12 +39,10 @@ type RoomItemsProps = {
   readonly you: Participant | null;
   /** Claiming the items, or editing them with the editor shown between the progress and the list. */
   readonly mode: ItemsMode;
-  /** The person's locale, which the items' amounts are written in, as the root reads it. */
-  readonly locale: string;
 };
 
 /** The room's items: how much is still unclaimed, the filter, and the items to claim or edit. */
-export function RoomItems({ store, you, mode, locale }: RoomItemsProps) {
+export function RoomItems({ store, you, mode }: RoomItemsProps) {
   const [filter, setFilter] = useState<ItemFilter>('all');
   const snapshot = useReceiptStore(store);
   const math = computeReceiptMath(snapshot);
@@ -54,7 +52,6 @@ export function RoomItems({ store, you, mode, locale }: RoomItemsProps) {
         items={snapshot.items}
         participants={snapshot.participants}
         currency={math.currency}
-        locale={locale}
         unassignedTip={math.unassignedTip}
         filter={filter}
         onFilter={setFilter}
@@ -67,7 +64,6 @@ export function RoomItems({ store, you, mode, locale }: RoomItemsProps) {
           activeId={you?.id ?? null}
           editing={mode.kind === 'editing'}
           currency={math.currency}
-          locale={locale}
           total={math.itemsSubtotal}
           filter={filter}
           onClaim={(itemId, participantId) => store.toggleClaim(itemId, participantId)}

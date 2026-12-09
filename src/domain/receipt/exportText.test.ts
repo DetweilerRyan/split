@@ -9,6 +9,7 @@ import {
   roomMetaSchema,
 } from './roomSnapshot';
 import { buildExportText } from './exportText';
+import { testLocale } from '@/domain/locale/locale.testing';
 
 /** The participant id of the participant named `name`. */
 function idOf(name: string) {
@@ -63,7 +64,7 @@ function receipt(
 
 // The summary formats money in the locale it's given, and so does the expected text; what these
 // tests check is the amounts, not how they're written. One test checks German's own text.
-const locale = 'en-US';
+const locale = testLocale('en-US');
 
 function usd(amount: number) {
   return formatMoney(amount, currencyCodeSchema.decode('USD'), locale);
@@ -161,7 +162,7 @@ describe('buildExportText', () => {
 
   it('writes the amounts and the rate in the locale it is given', () => {
     const snapshot = receipt('EUR', [10], [['Ana']], { bankUsd: 11, displayCurrency: 'USD' });
-    expect(buildExportText(snapshot, 'de-DE')).toBe(
+    expect(buildExportText(snapshot, testLocale('de-DE'))).toBe(
       [
         '🧾 Lunch',
         '💱 Currency: EUR',

@@ -799,10 +799,15 @@ describe('.oxlintrc.json’s composition-root checks', () => {
 });
 
 describe('intl/no-default-locale and intl/no-default-time-zone, from scripts/lint/intl.ts', () => {
-  /** A format given no locale on line 1, and a date format given no time zone on line 2. */
+  /**
+   * A format given no locale on line 1, a date format given no time zone on line 2, the browser's
+   * language on line 3, and the runtime's time zone on line 4.
+   */
   const readsDefaults = [
     'export const price = new Intl.NumberFormat().format(1);',
     "export const time = new Intl.DateTimeFormat('en-US', { timeStyle: 'short' }).format(0);",
+    'export const language = navigator.language;',
+    'export const zone = Temporal.Now.timeZoneId();',
     '',
   ].join('\n');
 
@@ -811,12 +816,14 @@ describe('intl/no-default-locale and intl/no-default-time-zone, from scripts/lin
     return lint(files).problems.filter((problem) => problem.includes('[intl('));
   }
 
-  /** The two problems `readsDefaults` gives in each of `paths`. */
-  function bothIn(paths: readonly string[]) {
+  /** The four problems `readsDefaults` gives in each of `paths`. */
+  function allIn(paths: readonly string[]) {
     return paths
       .flatMap((path) => [
         `${path}:1 [intl(no-default-locale)]`,
         `${path}:2 [intl(no-default-time-zone)]`,
+        `${path}:3 [intl(no-default-locale)]`,
+        `${path}:4 [intl(no-default-time-zone)]`,
       ])
       .toSorted();
   }
@@ -834,7 +841,7 @@ describe('intl/no-default-locale and intl/no-default-time-zone, from scripts/lin
       'e2e/steps.ts',
     ];
     expect(intlProblems(Object.fromEntries(paths.map((path) => [path, readsDefaults])))).toEqual(
-      bothIn(paths),
+      allIn(paths),
     );
   });
 
@@ -857,7 +864,7 @@ describe('intl/no-default-locale and intl/no-default-time-zone, from scripts/lin
       'src/page.tsx',
     ];
     expect(intlProblems(Object.fromEntries(paths.map((path) => [path, readsDefaults])))).toEqual(
-      bothIn(paths),
+      allIn(paths),
     );
   });
 

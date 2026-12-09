@@ -10,6 +10,7 @@ import {
   toMinor,
 } from './currency';
 import iso4217 from './iso4217.json' with { type: 'json' };
+import { testLocale } from '@/domain/locale/locale.testing';
 
 describe('isValidCurrency', () => {
   it.each([['EUR'], ['eur'], { code: 'EUR' }, 978, null, undefined])(
@@ -177,7 +178,9 @@ describe('minor units', () => {
 
 describe('formatMoney', () => {
   it('formats a code with no symbol as the code itself, with two decimals', () => {
-    expect(formatMoney(1234.5, currencyCodeSchema.decode('DEM'), 'en')).toBe('DEM\u00a01,234.50');
+    expect(formatMoney(1234.5, currencyCodeSchema.decode('DEM'), testLocale('en'))).toBe(
+      'DEM\u00a01,234.50',
+    );
   });
 
   it.each([
@@ -189,11 +192,13 @@ describe('formatMoney', () => {
     ['BHD', 'BHD\u00a01,234.500'],
     ['IQD', 'IQD\u00a01,234.500'],
   ])("formats 1234.5 %s with exactly ISO 4217's decimals, as %j", (code, text) => {
-    expect(formatMoney(1234.5, currencyCodeSchema.decode(code), 'en')).toBe(text);
+    expect(formatMoney(1234.5, currencyCodeSchema.decode(code), testLocale('en'))).toBe(text);
   });
 
   it("rounds an amount to the currency's decimals", () => {
-    expect(formatMoney(0.125, currencyCodeSchema.decode('USD'), 'en')).toBe('$0.13');
-    expect(formatMoney(0.0625, currencyCodeSchema.decode('KWD'), 'en')).toBe('KWD\u00a00.063');
+    expect(formatMoney(0.125, currencyCodeSchema.decode('USD'), testLocale('en'))).toBe('$0.13');
+    expect(formatMoney(0.0625, currencyCodeSchema.decode('KWD'), testLocale('en'))).toBe(
+      'KWD\u00a00.063',
+    );
   });
 });

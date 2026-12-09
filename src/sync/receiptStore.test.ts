@@ -508,6 +508,24 @@ describe('ids stored in the document', () => {
     ).toEqual(['item-b', 'item-c', 'item-a', 'item-d', 'item-0']);
   });
 
+  it("orders tied ids by code unit, as no language's collation does, so every peer agrees", () => {
+    // English collation would give a, B, é, z; Danish puts å after z. Code units put capitals first.
+    const doc = new Y.Doc();
+    const items = doc.getMap<unknown>('items');
+    for (const id of ['item-z', 'item-é', 'item-å', 'item-a', 'item-B']) {
+      const item = new Y.Map<unknown>();
+      item.set('id', id);
+      item.set('order', 0);
+      items.set(id, item);
+    }
+
+    expect(
+      storeOver(doc)
+        .getSnapshot()
+        .items.map(({ id }) => id),
+    ).toEqual(['item-B', 'item-a', 'item-z', 'item-å', 'item-é']);
+  });
+
   it('reads a claim from the claims map over one stored on the item', () => {
     const doc = new Y.Doc();
     storeParticipant(doc, 'p-sam', 'p-sam', 'Sam');

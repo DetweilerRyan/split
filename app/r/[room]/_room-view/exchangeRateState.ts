@@ -5,6 +5,7 @@ import type { Rate } from '@/domain/money/amount';
 import { type CurrencyCode, convertsTo } from '@/domain/money/currency';
 import { type RateDate, rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { TimeZone } from '@/domain/locale/locale';
 
 /**
  * A rate the provider gave, decoded, and the day it's from, or `null` for the day when it named
@@ -140,7 +141,7 @@ export function refreshTarget(room: RoomRate, out: readonly RateState[]): Curren
 }
 
 /** The day a rate typed at `at` is from, in `timeZone`; no rate has no day. */
-export function typedRateDate(rate: Rate | null, at: number, timeZone: string): RateDate | null {
+export function typedRateDate(rate: Rate | null, at: number, timeZone: TimeZone): RateDate | null {
   if (rate === null) return null;
   return Temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(timeZone).toPlainDate();
 }

@@ -7,6 +7,7 @@ import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency
 import { type ReceiptItem, itemIdSchema, participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { ItemRow } from './ItemRow';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+import { fakeViewerLocale } from '../viewerLocale.testing';
 
 /** An item's price as the room reads it from what's stored: a number, or text a peer wrote. */
 function price(stored: number | string) {
@@ -38,11 +39,10 @@ async function renderRow(props: Partial<Parameters<typeof ItemRow>[0]> = {}) {
       activeId={alex.id}
       editing={false}
       currency={euro}
-      locale="en-US"
       {...handlers}
       {...props}
     />,
-    { wrapper: fakePageHide().wrapper },
+    { wrapper: fakeViewerLocale({ within: fakePageHide().wrapper }).wrapper },
   );
   return { screen, ...handlers };
 }

@@ -13,6 +13,7 @@ import { TOAST_MS } from './useToast';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { storeOver } from '@/sync/receiptStore.testing';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 // Each fake shows what RoomView gives it, and offers a button for each callback it's handed, so
 // these tests check only how RoomView wires its slots and hooks together. Each slot's component
@@ -146,10 +147,11 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
     origin: 'https://split.example',
     scheduler,
     savedIdentity: createSavedIdentity(fakeDevice()),
-    locale: 'en-US',
   };
+  // A German viewer, so a test sees the copied summary isn't in the test browser's own locale.
   const screen = await render(
     <RoomView roomId={roomId} provider={provider} slots={fakeSlots} services={services} />,
+    { wrapper: fakeViewerLocale({ locale: 'de-DE' }).wrapper },
   );
   function button(name: string) {
     return userEvent.click(screen.getByRole('button', { name, exact: true }));
@@ -247,12 +249,15 @@ describe('RoomView', () => {
     await expect.element(dialog('Share')).not.toBeInTheDocument();
   });
 
-  it("copies the receipt's summary, not its link, from the summary", async () => {
+  it("copies the receipt's summary, in the viewer's locale, not its link, from the summary", async () => {
     const { button, clipboard } = await renderRoom();
     await button('Copy summary');
     expect(clipboard.writeText).toHaveBeenCalledOnce();
-    expect(clipboard.writeText.mock.calls[0]?.[0]).toContain('Trattoria Da Enzo');
-    expect(clipboard.writeText.mock.calls[0]?.[0]).not.toContain('/r/split-r1');
+    const copied = clipboard.writeText.mock.calls[0]?.[0];
+    expect(copied).toContain('Trattoria Da Enzo');
+    expect(copied).toContain('10,00\u00a0€');
+    expect(copied).not.toContain('€10.00');
+    expect(copied).not.toContain('/r/split-r1');
   });
 
   it('shows the editor, and gives the items editing, while editing from the app bar', async () => {

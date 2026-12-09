@@ -116,8 +116,6 @@ export type RoomServices = {
   readonly scheduler: Scheduler;
   /** The identity you last used in each room, kept on this device. */
   readonly savedIdentity: SavedIdentity;
-  /** The person's locale, such as `de-DE`, which the copied summary's amounts are written in. */
-  readonly locale: string;
 };
 
 type RoomViewProps = {
@@ -151,7 +149,6 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
     services.clipboard,
     toast.showToast,
     services.origin,
-    services.locale,
   );
   const dialogOpen = [identity.pickerOpen, detailsOpen, sharing.open].some(Boolean);
 

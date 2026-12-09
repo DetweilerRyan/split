@@ -4,6 +4,7 @@ import { computeReceiptMath } from '@/domain/receipt/math';
 import { type StoredItem, participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
 import { fakePageHide } from '../pageHide.testing';
 import { ItemList } from './ItemList';
+import { fakeViewerLocale } from '../viewerLocale.testing';
 
 const ryan = participantNamed('Ryan', 0);
 const sam = participantNamed('Sam', 1);
@@ -36,12 +37,18 @@ const dinner: readonly StoredItem[] = [
 // which the room's root provides. The story provides a fake in its place.
 const { wrapper: PageHide } = fakePageHide();
 
+// Amounts and times are written in the viewer's locale and time zone, which the room's root
+// provides. The story provides fixed ones, en-US and UTC, in their place.
+const { wrapper: ViewerLocale } = fakeViewerLocale();
+
 const meta = {
   component: ItemList,
   decorators: [
     (Story) => (
       <PageHide>
-        <Story />
+        <ViewerLocale>
+          <Story />
+        </ViewerLocale>
       </PageHide>
     ),
   ],
@@ -54,8 +61,6 @@ const meta = {
     onClaimAll: fn(),
     onUpdate: fn(),
     onDelete: fn(),
-    // A fixed locale, as the root would read it from the browser.
-    locale: 'en-US',
   },
 } satisfies Meta<typeof ItemList>;
 

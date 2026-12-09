@@ -11,6 +11,7 @@ import {
 } from '@/domain/receipt/roomSnapshot';
 import { EMPTY_SNAPSHOT } from '@/sync/receiptStore';
 import { ReceiptSummary } from './ReceiptSummary';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 // €15.50 of items and a €2 card tip: €17.50 on the card. Its details are written as the room
 // stores them, and `details` adds to them.
@@ -55,7 +56,8 @@ const receipt = receiptWith();
 async function renderSummary(snapshot: RoomSnapshot, locale = 'en-US') {
   const onCopySummary = vi.fn();
   const screen = await render(
-    <ReceiptSummary snapshot={snapshot} onCopySummary={onCopySummary} locale={locale} />,
+    <ReceiptSummary snapshot={snapshot} onCopySummary={onCopySummary} />,
+    { wrapper: fakeViewerLocale({ locale }).wrapper },
   );
   // Each line of the summary, its term and its value as a person reads them.
   async function expectRow(term: string, value: string) {
@@ -104,21 +106,14 @@ describe('ReceiptSummary: the printed total', () => {
 
   it('announces the notice in a region that is there before the items stop adding up', async () => {
     const screen = await render(
-      <ReceiptSummary
-        snapshot={receiptWith({ total: 15.5 })}
-        onCopySummary={vi.fn()}
-        locale="en-US"
-      />,
+      <ReceiptSummary snapshot={receiptWith({ total: 15.5 })} onCopySummary={vi.fn()} />,
+      { wrapper: fakeViewerLocale().wrapper },
     );
     const status = screen.getByRole('status');
     await expect.element(status).toHaveAttribute('aria-live', 'polite');
     await expect.element(status).toBeEmptyDOMElement();
     await screen.rerender(
-      <ReceiptSummary
-        snapshot={receiptWith({ total: 17 })}
-        onCopySummary={vi.fn()}
-        locale="en-US"
-      />,
+      <ReceiptSummary snapshot={receiptWith({ total: 17 })} onCopySummary={vi.fn()} />,
     );
     await expect
       .element(status)
@@ -195,7 +190,7 @@ describe('ReceiptSummary', () => {
     await expectRow('Exchange rate (2026-11-20)', '1,450.5000 KRW / EUR');
   });
 
-  it('writes the totals, the notice and the rate in the locale it is given', async () => {
+  it("writes the totals, the notice and the rate in the viewer's locale", async () => {
     const { screen, expectRow } = await renderSummary(
       receiptWith({ total: 17, displayCurrency: 'USD', rate: 1.08, rateDate: '2026-03-06' }),
       'de-DE',

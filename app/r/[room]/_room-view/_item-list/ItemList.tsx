@@ -9,6 +9,7 @@ import type {
 import { formatMoney, type CurrencyCode } from '@/domain/money/currency';
 import { shareItems } from '@/domain/receipt/math';
 import { ItemRow } from './ItemRow';
+import { useViewerLocale } from '../viewerLocale';
 
 type ItemListProps = {
   /** All of the receipt's items, in the receipt's order, which their shares turn on. */
@@ -17,8 +18,6 @@ type ItemListProps = {
   readonly activeId: ParticipantId | null;
   readonly editing: boolean;
   readonly currency: CurrencyCode;
-  /** The person's locale, which the list's amounts are written in. */
-  readonly locale: string;
   /** The items' total, in major units of the currency, as the receipt rounds it. */
   readonly total: number;
   readonly filter: 'all' | 'unclaimed' | 'mine';
@@ -34,6 +33,7 @@ type ItemListProps = {
 
 export function ItemList(props: ItemListProps) {
   const headingId = useId();
+  const { locale } = useViewerLocale();
   // Shared before filtering, as each item's leftover units turn on its place in the whole receipt.
   const visible = shareItems(props.items, props.participants, props.currency).filter(
     ({ shares }) => {
@@ -54,7 +54,7 @@ export function ItemList(props: ItemListProps) {
           <p className="text-xs text-slate-500">{props.items.length} line items · tap to claim</p>
         </div>
         <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-mono text-sm font-bold text-indigo-800">
-          {formatMoney(props.total, props.currency, props.locale)}
+          {formatMoney(props.total, props.currency, locale)}
         </span>
       </div>
       {visible.length > 0 ? (
@@ -67,7 +67,6 @@ export function ItemList(props: ItemListProps) {
             activeId={props.activeId}
             editing={props.editing}
             currency={props.currency}
-            locale={props.locale}
             onClaim={props.onClaim}
             onClaimAll={props.onClaimAll}
             onUpdate={props.onUpdate}
