@@ -1,10 +1,10 @@
 // The environment's parsers: `parsePublicEnv`, for what the browser reads, `serverEnv`, for what
 // only the server reads, `mcpServerUrl`, which the home page renders on the server, and
 // `checkDeployedEnv`, which next.config.ts runs. Each takes the variables and reads no
-// global, since only a composition root names one (#299). A server root passes `process.env`. A
-// browser root names each `NEXT_PUBLIC_` variable in full, as `process.env.NAME`, the only form Next
-// inlines into the browser's bundle. A server variable has no `NEXT_PUBLIC_` prefix, so it never
-// reaches the browser.
+// global, since only a composition root names one (#299). A root Next bundles, server or browser,
+// names each `NEXT_PUBLIC_` variable in full, as `process.env.NAME`, the only form Next inlines at
+// build time, so both read the same value. next.config.ts, which Next doesn't bundle, passes
+// `process.env`. A server variable has no `NEXT_PUBLIC_` prefix, so it never reaches the browser.
 import { z } from 'zod';
 
 /** The environment's variables, by name, as `process.env` holds them. */

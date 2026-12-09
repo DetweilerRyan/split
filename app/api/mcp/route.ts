@@ -10,8 +10,17 @@ import { serverEnv } from '@/env';
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
 // The route is the composition root, so it reads the environment and the clock (#299). It reads
-// the environment on the first tool call, since `next build` runs without the secret.
-const provisioner = liveblocksRoomProvisioner(keepClientOnFirstUse(() => serverEnv(process.env)));
+// the environment on the first tool call, since `next build` runs without the secret. It names each
+// variable in full, so Next inlines the base URL at build time, as it does in the browser, and both
+// reach the same Liveblocks server.
+const provisioner = liveblocksRoomProvisioner(
+  keepClientOnFirstUse(() =>
+    serverEnv({
+      LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
+      NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+    }),
+  ),
+);
 
 const handler = createMcpHandler(
   (server) => {

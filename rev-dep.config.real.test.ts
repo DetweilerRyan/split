@@ -376,9 +376,9 @@ describe('.rev-dep.config.jsonc', () => {
     {
       layer: 'sync',
       outside: 'components/view',
-      refused: ['src/services/api', 'src/hooks/useView', ...unruled],
-      // The environment, from #183's fifth pull request; another file at src/'s root stays refused.
-      allowed: ['src/sync/store', 'src/domain/money/currency', 'src/utils/qr', 'src/env'],
+      // The environment too, since #299's third pull request: the room's root parses it.
+      refused: ['src/services/api', 'src/hooks/useView', 'src/env', ...unruled],
+      allowed: ['src/sync/store', 'src/domain/money/currency', 'src/utils/qr'],
     },
   ])('src/$layer/', ({ layer, outside, refused, allowed }) => {
     it(`fails each way it could import src/${outside}.ts`, () => {

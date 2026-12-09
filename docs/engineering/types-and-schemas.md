@@ -57,10 +57,12 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Parse every environment variable the app uses with a parser in [`src/env.ts`](../../src/env.ts),** through its schema there, not a domain codec.
 - **Keep `src/env.ts` to pure parsers,** which take the variables as an argument and read no global.
 - **Read `process.env` only in a [composition root](nextjs.md#composition-roots),** which passes it to a parser. Code below the root takes the checked values it returns.
-- **In a browser root, name each `NEXT_PUBLIC_` variable in full,** as `process.env.NEXT_PUBLIC_NAME`, in the object it passes to the parser. Next inlines a `NEXT_PUBLIC_` value only where it's read that way, never through destructuring, an alias or the whole `process.env`.
+- **In any root Next bundles, server or browser, name each `NEXT_PUBLIC_` variable in full,** as `process.env.NEXT_PUBLIC_NAME`, in the object it passes to the parser. Next inlines a `NEXT_PUBLIC_` value only where it's read that way, never through destructuring, an alias or the whole `process.env`.
+  - **Pass a parser that reads a `NEXT_PUBLIC_` variable an object naming each variable it reads,** so the server and the browser read the same build-time value.
+  - **`next.config.ts` may pass the whole `process.env`,** since Next runs it without bundling it.
 - **Read an unset or blank variable as its default.**
 - **Refuse a variable that's set but malformed,** with an error naming it and the form it takes. When that fails a build is in [Deployment](deployment.md#the-environments-variables).
-- **Parse a server variable when the server first needs it, not when a module loads.** The root passes a function that calls the server parser with `process.env`. `next build` runs without secrets, so parsing on load would fail it.
+- **Parse a server variable when the server first needs it, not when a module loads.** The root passes a function that calls the server parser with the variables it names. `next build` runs without secrets, so parsing on load would fail it.
 - **Give a server variable no `NEXT_PUBLIC_` prefix,** so Next never inlines it.
 
 ### Ids and the strings built from them
