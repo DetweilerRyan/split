@@ -1,5 +1,9 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "singleQuote": true,
-  "ignorePatterns": ["package-lock.json"]
+  "ignorePatterns": ["package-lock.json"],
+  // Sorts Tailwind classes in Tailwind's own order, as decided on
+  // https://github.com/DetweilerRyan/split/issues/172. The stylesheet tells it the app's @theme and
+  // @utility classes. mergeClasses' arguments are sorted as well as className.
+  "sortTailwindcss": { "stylesheet": "./app/index.css", "functions": ["mergeClasses"] }
 }
