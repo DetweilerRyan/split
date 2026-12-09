@@ -53,11 +53,11 @@ export type ReceiptMath = {
 };
 
 /**
- * Splits `total` (integer minor units) across `weights` proportionally using the
- * largest-remainder method. It always sums to exactly `total`, and is deterministic: of parts
- * whose computed remainders are equal, the lowest index gets a leftover unit first. Remainders
- * equal only in exact arithmetic, such as those of 8⁄6 and 2⁄6, can compute unequal and go either
- * way (https://github.com/DetweilerRyan/split/issues/282).
+ * Splits `total` across `weights` proportionally using the largest-remainder method, in exact
+ * integer arithmetic. `total` and each weight are whole minor units. It always sums to exactly
+ * `total`, and is deterministic: of parts whose exact remainders are equal, the lowest index gets
+ * a leftover unit first. Each share is NaN when `total` or a weight isn't a finite integer, as an
+ * amount too large for a number makes it.
  */
 export function allocateMinor(total: number, weights: readonly number[]): readonly number[] {
   return allocate(total, weights, (weight) => weight).map(({ share }) => share);
@@ -69,22 +69,29 @@ function allocate<T>(
   parts: readonly T[],
   weightOf: (part: T) => number,
 ): readonly { readonly part: T; readonly share: number }[] {
-  const weightSum = parts.reduce((sum, part) => sum + weightOf(part), 0);
-  if (weightSum <= 0) return parts.map((part) => ({ part, share: 0 }));
-  const exact = parts.map((part, index) => {
-    const value = (total * weightOf(part)) / weightSum;
-    return { part, index, share: Math.floor(value), fraction: value - Math.floor(value) };
+  const weighted = parts.map((part) => ({ part, weight: weightOf(part) }));
+  if (![total, ...weighted.map(({ weight }) => weight)].every(Number.isInteger)) {
+    return parts.map((part) => ({ part, share: Number.NaN }));
+  }
+  // BigInt, since `total * weight` passes Number.MAX_SAFE_INTEGER for amounts a receipt can hold.
+  const weightSum = weighted.reduce((sum, { weight }) => sum + BigInt(weight), BigInt(0));
+  if (weightSum <= BigInt(0)) return parts.map((part) => ({ part, share: 0 }));
+  const exact = weighted.map(({ part, weight }, index) => {
+    const product = BigInt(total) * BigInt(weight);
+    // `%` keeps the sign of `product`, so a negative product's remainder is moved into [0, weightSum).
+    const remainder = ((product % weightSum) + weightSum) % weightSum;
+    return { part, index, share: (product - remainder) / weightSum, remainder };
   });
-  const remainder = total - exact.reduce((sum, { share }) => sum + share, 0);
-  // The `remainder` parts with the largest fractions get one more unit each, then go back in order.
-  // Parts with equal computed fractions keep index order with no tie-break: `exact` is in index
-  // order, and since ES2019 `sort` is stable (https://tc39.es/ecma262/#sec-sortindexedproperties).
+  const leftover = Number(BigInt(total) - exact.reduce((sum, { share }) => sum + share, BigInt(0)));
+  // The `leftover` parts with the largest remainders get one more unit each, then go back in order.
+  // Parts with equal remainders keep index order with no tie-break: `exact` is in index order, and
+  // since ES2019 `sort` is stable (https://tc39.es/ecma262/#sec-sortindexedproperties).
   return exact
-    .sort((a, b) => b.fraction - a.fraction)
+    .sort((a, b) => Number(b.remainder - a.remainder))
     .map(({ part, index, share }, rank) => ({
       part,
       index,
-      share: rank < remainder ? share + 1 : share,
+      share: Number(rank < leftover ? share + BigInt(1) : share),
     }))
     .sort((a, b) => a.index - b.index)
     .map(({ part, share }) => ({ part, share }));

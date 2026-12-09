@@ -380,6 +380,59 @@ describe('allocateMinor', () => {
   it('gives every share 0 when the weights add up to 0', () => {
     expect(allocateMinor(100, [0, 0])).toStrictEqual([0, 0]);
   });
+
+  it('rounds a negative weight’s share down, below zero, as a discount line can make one', () => {
+    // 1 split 3:−1 is 3⁄2 and −1⁄2: the floors 1 and −1 give out 0, the remainders are ½ each, and
+    // the leftover unit goes to the first.
+    expect(allocateMinor(1, [3, -1])).toStrictEqual([2, -1]);
+  });
+
+  it('gives a unit to the earliest weight when remainders tie exactly but compute unequal', () => {
+    // 2 split 4:1:1 is 8⁄6, 2⁄6 and 2⁄6: the floors give out 1, and the remainders are 2⁄6 each, so
+    // the last unit goes to the first. In floating point 8⁄6 − 1 is 0.33333333333333326, below 2⁄6.
+    expect(allocateMinor(2, [4, 1, 1])).toStrictEqual([2, 0, 0]);
+  });
+
+  it('gives a unit to the earlier of two exactly tied remainders, not the larger weight', () => {
+    // 2 split 1:3:10 is 2⁄14, 6⁄14 and 20⁄14: the floors give out 1, and 6⁄14 and 20⁄14 − 1 tie at
+    // 6⁄14, so the last unit goes to the second weight.
+    expect(allocateMinor(2, [1, 3, 10])).toStrictEqual([0, 1, 1]);
+  });
+
+  it('gives a unit to the earlier of two exactly tied remainders, not the smaller share', () => {
+    // 2 split 1:7:2 is 2⁄10, 14⁄10 and 4⁄10: the floors give out 1, and 14⁄10 − 1 and 4⁄10 tie at
+    // 4⁄10, so the last unit goes to the second weight.
+    expect(allocateMinor(2, [1, 7, 2])).toStrictEqual([0, 2, 0]);
+  });
+
+  it('gives the units left over after three exactly tied remainders to the first two', () => {
+    // Found by a local run on #284.
+    // 21 split 20:8:8 is 420⁄36, 168⁄36 and 168⁄36: the floors 11, 4 and 4 give out 19, and the
+    // remainders are 24⁄36 each, so the two leftover units go to the first two.
+    expect(allocateMinor(21, [20, 8, 8])).toStrictEqual([12, 5, 4]);
+  });
+
+  it('ranks remainders exactly when total times weight passes the largest safe integer', () => {
+    // Found by a local run on #284.
+    // The weights add up to 1188582676162001. Each total × weight divided by that sum, as floor
+    // and remainder:
+    //   3899581450205444 × 1125693144423857 → 3693249272985702 r 328644156167806
+    //   3899581450205444 × 14               → 45               r 1107919875586171
+    //   3899581450205444 × 62889531738125   → 206332177219679  r 460016888134821
+    //   3899581450205444 × 5                → 16               r 480584432435204
+    // The floors give out all but 2, which go to the two largest remainders: the second and fourth.
+    expect(
+      allocateMinor(3899581450205444, [1125693144423857, 14, 62889531738125, 5]),
+    ).toStrictEqual([3693249272985702, 46, 206332177219679, 17]);
+  });
+
+  it('gives every share NaN when the total is too large for a number', () => {
+    expect(allocateMinor(Number.POSITIVE_INFINITY, [1, 1])).toStrictEqual([Number.NaN, Number.NaN]);
+  });
+
+  it('gives every share NaN when one weight is too large for a number', () => {
+    expect(allocateMinor(1, [1, Number.POSITIVE_INFINITY])).toStrictEqual([Number.NaN, Number.NaN]);
+  });
 });
 
 describe('splitItemMinor', () => {
