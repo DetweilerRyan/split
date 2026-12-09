@@ -36,6 +36,7 @@ async function renderBanner(props: Partial<Parameters<typeof UnclaimedBanner>[0]
       items={items}
       participants={[alex]}
       currency={euro}
+      unassignedTip={0}
       filter="all"
       onFilter={onFilter}
       {...props}
@@ -176,6 +177,31 @@ describe('UnclaimedBanner', () => {
       currency: yen,
     });
     await expect.element(screen.getByText('¥4 unclaimed')).toBeVisible();
+  });
+
+  it('adds a tip no one is charged to the money unclaimed, describing the bar with both', async () => {
+    const { screen } = await renderBanner({ items: [item('item-0', 10, false)], unassignedTip: 6 });
+    await expect
+      .element(screen.getByRole('progressbar', { name: 'Claimed' }))
+      .toHaveAccessibleDescription('€10.00 + €6.00 tip unclaimed');
+  });
+
+  it('adds a tip no one is charged after the count of items unclaimed', async () => {
+    const items = [item('item-0', 0, false), item('item-1', -3, false)];
+    const { screen } = await renderBanner({ items, unassignedTip: 6 });
+    await expect.element(screen.getByText('2 items + €6.00 tip unclaimed')).toBeVisible();
+  });
+
+  it('shows a tip no one is charged, rather than all claimed, once every item is claimed', async () => {
+    const { screen } = await renderBanner({ items: [item('item-0', -3, true)], unassignedTip: 6 });
+    await expect.element(screen.getByText('€6.00 tip unclaimed')).toBeVisible();
+    await expect.element(screen.getByText('All claimed')).not.toBeInTheDocument();
+  });
+
+  it('shows a tip no one is charged, without a bar, when the receipt has no items', async () => {
+    const { screen } = await renderBanner({ items: [], unassignedTip: 6 });
+    await expect.element(screen.getByText('€6.00 tip unclaimed')).toBeVisible();
+    await expect.element(screen.getByRole('progressbar')).not.toBeInTheDocument();
   });
 
   it('chooses each filter from its button', async () => {

@@ -24,17 +24,15 @@ function textToNumber(text: string): number {
  * 100 billion EUR, 10 billion KWD, 1 billion CLF. Its minor units stay safe integers, with room for
  * a seed's sums. The arithmetic:
  *
- * - A seed holds at most 200 items, `MAX_ITEMS`, and two tips. Its totals, and each person's share
- *   of its items, add up at most those 202 amounts: 202 × 10^13 = 2.02 × 10^15 minor units.
+ * - A seed holds at most 200 items, `MAX_ITEMS`, and two tips. Its totals, and each person's shares
+ *   of them, add up at most those 202 amounts: 202 × 10^13 = 2.02 × 10^15 minor units.
  * - That's under `Number.MAX_SAFE_INTEGER`, about 9.007 × 10^15, with room to spare: 4.4 times.
  *
  * A room can grow past a seed's 200 items, as people and peers add them. Its sums stay finite, but
  * aren't exact past roughly 900 amounts at the limit, in any currency.
  *
- * A share of a tip stays within the tip only while no participant claims a discount; #295 tracks
- * splitting tips by gross charges, which keeps it within the tip whatever is claimed. A total
- * converted to the display currency isn't bounded by this. A test in `receiptSeed.test.ts` checks
- * the arithmetic against `MAX_ITEMS`.
+ * A total converted to the display currency isn't bounded by this. A test in `receiptSeed.test.ts`
+ * checks the arithmetic against `MAX_ITEMS`.
  */
 export const MAX_MINOR = 10_000_000_000_000;
 
