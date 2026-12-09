@@ -59,15 +59,36 @@ The reasons for [the entry imports check](README.md).
 - **The real test builds throwaway apps in the system's temporary folder,** with `node_modules` linked to the repository's.
   - **Turbopack refuses a link out of its root,** so the base fixture's `next.config.ts` names the link's target in `experimental.turbopackAdditionalRoots`. The graph then names packages under that root, such as `[@packages]/zod/…`. The real test runs the check with `--package-root @packages`, so `graph.ts` reads them as packages.
   - **Not inside the repository,** where Turbopack finds the repository's lockfile, makes the repository its root, and applies its PostCSS config to the fixture.
-  - **Concurrent,** so its 17 tests take about 9 s, not 35, measured on 2026-12-09 in a sandbox.
+  - **Concurrent,** so its 20 tests take about 9 s, measured on 2026-12-09 in a sandbox.
   - **Next's telemetry is off** in each run, so the test stays offline.
 - **An independent review of #297** ran the graph check against bypasses. It found the walk sound, and these, each confirmed by running it:
   - **Fixed in #297:**
     - a file named like a route file in a private `_` folder was listed, though Next doesn't route it;
     - a loader that imports nothing counted towards the loaders, so it could hide another `next/dynamic` entry from the count;
     - a route whose entries Next marks `unknown` in `coverage` was read as complete.
-  - **Open, and older than #297,** since the source check had them too. [#298](https://github.com/DetweilerRyan/split/issues/298) tracks them:
-    - a listed module's own code may use `Temporal`, since the check refuses what a listed module imports, not what it runs;
-    - a loader counts as guarded when a function of its own, not the polyfill's, is named `loadTemporalPolyfill`;
-    - a loader can start its `import()` before the await, through a function declared later in its body, since the source check compares positions.
+  - **Older than #297,** since the source check had them too, and closed by #298, below.
   - **Open false failures, which the app doesn't hit:** a package's stylesheet, an asset a stylesheet's `url()` loads, a server action a client component imports, and a `pages/` folder.
+
+## A listed module's own code, since #298
+
+[#298](https://github.com/DetweilerRyan/split/issues/298) closed the three gaps the review of #297 found open. The owner chose on 2026-12-09, in a Claude Code session, to file them as one follow-up rather than widen #297. Each has a fixture scenario in the real test, beside the five bypasses above:
+
+- **A listed module's own code read `Temporal`:** `listed-module-uses-temporal`, a `'use client'` page and RoomApp outside its loader.
+- **A loader awaited a function of its own named `loadTemporalPolyfill`:** `loader-awaits-local-function`.
+- **A loader made its `import()` in a function it declared after the await,** and called before it: `loader-imports-before-await`.
+
+The decisions behind each fix:
+
+- **`Temporal` is found in the source, not the graph.** The graph records each module's imports, and reading the global `Temporal` needs none, so no graph can show it.
+  - **Only the listed modules the walk reaches are read.** A server route file runs on the server, where `Temporal` is native, so its own code may use it.
+  - **Imports of temporal-polyfill and zod-temporal are left to the graph,** which refuses every package outside the list. It sees only imports that run, so a type-only import passes, as the fixture shows.
+  - **What counts as a use leans to failing:** any name `Temporal` outside a type, and a property named `Temporal` on any object, as in `globalThis.Temporal`, or destructured from one. A string counts only as a property's name, as in `globalThis['Temporal']`, so `'Temporal' in globalThis` and messages pass. `typeof Temporal` passes too, since it reads nothing that isn't there.
+  - **A name built at run time isn't seen,** such as `Reflect.get(globalThis, name)`. Reading every computed property as a use would refuse ordinary code. A review would catch such code in a module the list holds.
+- **The awaited call must resolve to the polyfill's import.** The source check matched the name, so a function of the module's own passed.
+  - **Any other binding of the name, in any scope, fails each loader.** Telling scopes apart would need a scope analysis the check doesn't have, and RoomApp has no reason to bind the name twice.
+  - **The call passes nothing,** since `loadTemporalPolyfill` takes the global object to test, and a stand-in would skip the install.
+  - **The import's path resolves through `@/`, as `tsconfig.json`'s `paths` maps it, or relative to RoomApp.** If the alias moves, the graph refuses the module the import then names, which the list doesn't hold.
+- **Each `import()` must be in a loader's own statements after its await.** The source check compared positions, so a function declared after the await, and hoisted, could import before it.
+  - **A function declared at the top of the loader's body after the await doesn't count as after it,** since hoisting lets it run first. One declared in a block, or a function expression, runs only once the block or statement does.
+  - **An `import()` outside every loader fails in the source too,** though the graph refuses it as an `import()` that isn't a `next/dynamic` entry. So the rule doesn't rest on how Next marks entries. `lazy-imports-past-loaders` now gets both errors for each.
+- **A RoomApp loader's own statements after its await may read `Temporal`,** since the polyfill is installed by then.

@@ -35,7 +35,12 @@ describe('walk', () => {
   ];
 
   it('stops at a RoomApp loader and a polyfill loader, whose modules run after the polyfill', () => {
-    expect(walked(...app)).toEqual({ modules: 4, loaderEntries: 1, refusals: [] });
+    expect(walked(...app)).toEqual({
+      modules: 4,
+      sources: ['app/RoomApp.tsx', 'src/polyfills/temporal.ts'],
+      loaderEntries: 1,
+      refusals: [],
+    });
   });
 
   it('allows Next.js, React, stylesheets and the listed modules before the polyfill', () => {
@@ -56,7 +61,7 @@ describe('walk', () => {
         moduleLine(inPackage('@swc/helpers/esm/x.js')),
         moduleLine(css),
       ),
-    ).toEqual({ modules: 6, loaderEntries: 0, refusals: [] });
+    ).toEqual({ modules: 6, sources: ['app/layout.tsx'], loaderEntries: 0, refusals: [] });
   });
 
   it("walks through Next.js's own modules to the client instrumentation", () => {
@@ -88,6 +93,7 @@ describe('walk', () => {
       ),
     ).toEqual({
       modules: 1,
+      sources: [],
       loaderEntries: 0,
       refusals: [{ kind: 'root', route: '/area', module: 'app/area/Widget.tsx' }],
     });
@@ -124,6 +130,7 @@ describe('walk', () => {
       ),
     ).toEqual({
       modules: 2,
+      sources: ['app/other/page.tsx'],
       loaderEntries: 0,
       refusals: [{ kind: 'lazy', from: 'app/other/page.tsx', module: 'app/_feature/Feature.tsx' }],
     });
@@ -140,7 +147,12 @@ describe('walk', () => {
         moduleLine(roomAppEntry, [roomApp]),
         ...app.slice(1),
       ),
-    ).toEqual({ modules: 6, loaderEntries: 1, refusals: [] });
+    ).toEqual({
+      modules: 6,
+      sources: ['app/page.tsx', 'app/RoomApp.tsx', 'src/polyfills/temporal.ts'],
+      loaderEntries: 1,
+      refusals: [],
+    });
   });
 
   it("refuses an import() in RoomApp that isn't a next/dynamic entry, such as React's lazy", () => {
@@ -153,6 +165,7 @@ describe('walk', () => {
       ),
     ).toEqual({
       modules: 2,
+      sources: ['app/RoomApp.tsx'],
       loaderEntries: 1,
       refusals: [{ kind: 'lazy', from: 'app/RoomApp.tsx', module: 'app/_feature/Feature.tsx' }],
     });

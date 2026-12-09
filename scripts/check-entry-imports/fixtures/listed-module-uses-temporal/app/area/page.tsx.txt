@@ -1,0 +1,8 @@
+'use client';
+import type { Temporal as Shape } from 'temporal-polyfill';
+// Temporal in a comment, a string and a type is no use of it.
+export default function Page() {
+  const label: Shape.Instant | null = null;
+  const note = 'Temporal';
+  return <p>{note}{String(label)}{Temporal.Now.instant().toString()}</p>;
+}

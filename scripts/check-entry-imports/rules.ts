@@ -4,13 +4,16 @@
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 
+/** The polyfill loader whose `loadTemporalPolyfill` each of RoomApp's loaders awaits. */
+export const TEMPORAL_POLYFILL = 'src/polyfills/temporal.ts';
+
 /**
  * App modules outside app/'s route files that the browser may load before the polyfill. Each is
  * held to the same rules. Add one only when it can't reach `Temporal`, and say why here.
  */
 export const ALLOWED: readonly string[] = [
   // The polyfill loaders: each imports its polyfill with `import()`, and nothing else.
-  'src/polyfills/temporal.ts',
+  TEMPORAL_POLYFILL,
   'src/polyfills/dialogClosedBy.ts',
 ];
 
@@ -28,7 +31,7 @@ const ROOT_FILES: readonly string[] = [
 
 /** The package each module in ALLOWED installs, which only that module may import with `import()`. */
 const POLYFILL_PACKAGES: Readonly<Record<string, string>> = {
-  'src/polyfills/temporal.ts': 'temporal-polyfill',
+  [TEMPORAL_POLYFILL]: 'temporal-polyfill',
   'src/polyfills/dialogClosedBy.ts': 'dialog-closedby-polyfill',
 };
 
