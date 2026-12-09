@@ -655,6 +655,33 @@ describe('EditReceiptDrawer: adding an item', () => {
     await expect.element(screen.getByText(limit)).toBeVisible();
   });
 
+  it.each([
+    [
+      'JPY',
+      '10000000000000',
+      '10000000000001',
+      'Type an amount between -10 trillion and 10 trillion.',
+    ],
+    ['KWD', '10000000000', '10000000000.001', 'Type an amount between -10 billion and 10 billion.'],
+  ])(
+    "adds an item priced at the limit of the receipt's currency, %s, and refuses one past it, naming it",
+    async (currency, atLimit, pastLimit, limit) => {
+      const { screen, onAddItem } = await renderDrawer({ currency });
+      const name = screen.getByRole('textbox', { name: 'New item name' });
+      const price = screen.getByRole('textbox', { name: 'New item price' });
+      await userEvent.fill(name, 'Banquet');
+      await userEvent.fill(price, atLimit);
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+      expect(onAddItem).toHaveBeenCalledExactlyOnceWith('Banquet', '', Number(atLimit));
+      await userEvent.fill(name, 'Banquet');
+      await userEvent.fill(price, pastLimit);
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+      expect(onAddItem).toHaveBeenCalledOnce();
+      await expect.element(price).toHaveValue(pastLimit);
+      await expect.element(price).toHaveAccessibleDescription(limit);
+    },
+  );
+
   it('stops saying the price is no number once you change it', async () => {
     const { screen } = await renderDrawer();
     const price = screen.getByRole('textbox', { name: 'New item price' });

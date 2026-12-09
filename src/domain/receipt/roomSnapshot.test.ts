@@ -385,11 +385,6 @@ describe('receiptItemFieldsSchema', () => {
     expect(inKwd.eur).toStrictEqual({ kind: 'invalid', raw: '20000000000' });
   });
 
-  it('gives each currency its own schema, made once', () => {
-    const jpy = currencyCodeSchema.decode('JPY');
-    expect(receiptItemFieldsSchema(jpy)).toBe(receiptItemFieldsSchema(jpy));
-  });
-
   it('reads an item with nothing stored as the default item, with no price', () => {
     expect(receiptItemFieldsSchema(defaultCurrencyCode).parse({})).toStrictEqual({
       name: 'Item',

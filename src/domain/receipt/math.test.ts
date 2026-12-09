@@ -779,6 +779,21 @@ describe('claimedPercent', () => {
     expect(percentOf([2, 1], [['a'], []])).toBe(66);
   });
 
+  it('rounds down exactly when the claimed charges times 100 pass the safe integers', () => {
+    // Found in review: 127 items within EUR's limit, €12,650,581,770,062 charged and
+    // €7,463,843,244,336.58 claimed, exactly 59%. Counted in floating point, 100 times the claimed
+    // cents rounds, and the percent came out 58.
+    const limit = 100_000_000_000;
+    const claimed = [...Array.from({ length: 74 }, () => limit), 63_843_244_336.58];
+    const unclaimed = [...Array.from({ length: 51 }, () => limit), 86_738_525_725.42];
+    expect(
+      percentOf(
+        [...claimed, ...unclaimed],
+        [...claimed.map(() => ['a'] as const), ...unclaimed.map(() => [])],
+      ),
+    ).toBe(59);
+  });
+
   it('stays at 99 while a few cents of the total are unclaimed', () => {
     expect(percentOf([9.96, 0.04], [['a'], []])).toBe(99);
   });

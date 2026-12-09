@@ -123,19 +123,3 @@ export function currencyLabel(code: CurrencyCode): string {
     return code;
   }
 }
-
-/**
- * `make` for each currency, made once: a later call with the same code gives what the first one
- * made. A schema that depends on a receipt's currency, such as its amounts', is made this way, so
- * reading a room doesn't build it again for each item.
- */
-export function perCurrency<T>(make: (code: CurrencyCode) => T): (code: CurrencyCode) => T {
-  const made = new Map<CurrencyCode, T>();
-  return (code) => {
-    const known = made.get(code);
-    if (known !== undefined) return known;
-    const value = make(code);
-    made.set(code, value);
-    return value;
-  };
-}
