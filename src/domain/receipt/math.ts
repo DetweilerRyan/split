@@ -271,6 +271,10 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
   if (conversion.kind === 'converting') {
     const { displayCurrency, effectiveRate } = conversion;
     const grandMinor = people.reduce((sum, person) => sum + person.totalMinor, 0);
+    // The converted total and its shares are finite, but they're exact only while the total is a
+    // safe integer in the display currency's minor units. Past `Number.MAX_SAFE_INTEGER`, which
+    // takes amounts near the limit at an extreme rate, their last digits round, by less than one
+    // part in 10^15. The owner accepted that on #294, rather than bounding the rate by the amounts.
     const convertedMinor = toMinor(
       fromMinor(grandMinor, currency) * effectiveRate,
       displayCurrency,
