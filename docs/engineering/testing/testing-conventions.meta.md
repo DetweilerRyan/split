@@ -50,7 +50,7 @@ Why tests run through the React Compiler moved with the rule to [component and h
     - one shared `test-utils` file, which gathers helpers for unrelated modules;
     - inlining the helper into each test, which copies it;
     - keeping it exported from the production module, which keeps test-only code in the app.
-- **Stories may import a test helper as well,** from [#305](https://github.com/DetweilerRyan/split/issues/305). [stories.meta.md](../stories.meta.md#a-story-is-a-composition-root) says why.
+- **Stories may import a test helper as well,** from [#305](https://github.com/DetweilerRyan/split/issues/305). [stories.meta.md](../stories.meta.md#a-story-stands-in-for-the-root-with-fakes) says why.
 
 ## Writing component and hook tests
 

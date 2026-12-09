@@ -39,7 +39,7 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
   - They allow unit, property, real and browser tests, and a `.testing.tsx` helper, from other folders.
   - The throwaway project holds a helper and a test, so the glob-matches-nothing test covers this rule too. It also holds a file in `e2e/`, so a rule widened to `e2e/` fails on the import it lets through.
   - Checked by hand in #283's review. Widening the importers with any of those folders or `app/`, or narrowing the files to `src/**`, `.ts`, or `.ts` and `.tsx`, each fails a test.
-- **Stories may import a helper too,** since [#305](https://github.com/DetweilerRyan/split/issues/305): a story is a composition root that passes fakes, and builds them as tests do. The pattern is `**/*.stories.tsx`, the only story file name [Stories](stories.md) allows, so a `.stories.ts` look-alike is refused. The tests refuse it, and a file named `stories.tsx`, and allow a story under `app/`.
+- **Stories may import a helper too,** since [#305](https://github.com/DetweilerRyan/split/issues/305): a story gives the component fakes for what its composition root would pass, and builds them as tests do. The pattern is `**/*.stories.tsx`, the only story file name [Stories](stories.md) allows, so a `.stories.ts` look-alike is refused. The tests refuse it, and a file named `stories.tsx`, and allow a story under `app/`.
 
 ### Package bans per layer are oxlint's
 

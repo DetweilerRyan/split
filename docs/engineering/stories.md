@@ -12,10 +12,11 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
 - **Write a story for each state a person can see:** each variant, and empty, long text, a value that didn't decode, and an error.
 - **Give each story realistic data,** in the app's words, as [Naming](naming.md) says.
 - **Name a story after the state it shows,** such as `RefreshFailed`. Never export one under a global's name, such as `Error`.
-- **Treat each story as a composition root that passes fakes.** It's where the component starts, so it gives the component everything it needs:
+- **Give the component everything its composition root would, as fakes.** A story isn't a root, so it builds what the component needs without naming a global:
   - **Pass a callback as `fn()`** from `storybook/test`.
   - **Build the room's data through its own schemas,** or a `<module>.testing.ts` helper, which stories may import as tests do.
   - **Pass a store or service as a plain fake,** as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says for a test.
+  - **Provide a context the root provides, such as the page's hiding, with its fake,** such as `fakePageHide`'s `wrapper`, in a decorator.
 - **Never mock the repository's own modules,** with `sb.mock`, `vi.mock` or anything else.
 - **Name no global in a story.** Pass a fake clock, scheduler or browser API instead. `npm run lint` checks it, as for any file under `app/` or `src/`.
 - **Make no request from a story,** as [Tests stay offline](testing/testing-conventions.md#tests-stay-offline) says for tests.
