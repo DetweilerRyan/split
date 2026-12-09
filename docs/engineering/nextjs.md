@@ -8,10 +8,10 @@ Before using or changing a Next.js API, file convention or `next.config.ts` opti
 
 ## Server and client code
 
-- **Pages and layouts are Server Components unless their file starts with `'use client'`.** They run on the server, and can't call a hook or reach the browser.
-- **Put `'use client'` at the top of a file that needs state, effects, event handlers or a browser API.**
-  - **Mark the interactive file, not its parents.** A marked file's imports, and the components it renders, join the browser's bundle with it.
-- **Keep app code out of what a route file imports,** as the [entry imports check](../../scripts/check-entry-imports/README.md) says. The browser loads that code through `app/RoomApp.tsx`'s loaders, after the `Temporal` polyfill.
+- **Pages and layouts are Server Components unless their file starts with `'use client'`.** They run on the server. They can't use state or browser APIs, so they can't call a hook.
+- **Put `'use client'` only on the file where code crosses from a Server Component into client code.** The files it imports need none.
+  - **A marked file's imports, and the components it renders directly, are client code too.** A Server Component passed to it as `children` or another prop stays a Server Component.
+- **Before adding an import to a route file, read the [entry imports check](../../scripts/check-entry-imports/README.md).**
 - **Route handlers run on the server only.** [Route handlers and `proxy.ts`](#route-handlers-and-proxyts) says where their code goes.
 
 ## Routing and the URL
@@ -23,13 +23,13 @@ Before using or changing a Next.js API, file convention or `next.config.ts` opti
 
 ## Route handlers and `proxy.ts`
 
-- **Put a route handler's server-only code where [Code layout](code-layout.md#where-a-module-goes) says:** beside its route, or in a private folder of `app/api/` when two routes share it.
+- **Before placing a route handler's server-only code, read [Code layout](code-layout.md#where-a-module-goes).**
 - **Read Next's [Proxy guide](../../node_modules/next/dist/docs/01-app/01-getting-started/16-proxy.md) before adding a `proxy.ts`.**
 
 ## The server's values
 
 - **Read values the server knows on the server or at build time,** such as the site's address in a route handler.
-- **Read an environment variable as [The environment](types-and-schemas.md#the-environment) says.** That includes the one exception: a value `next.config.ts`'s `env` option builds into a route file.
+- **Before reading an environment variable, or building one into a route file through `next.config.ts`'s `env`, read [The environment](types-and-schemas.md#the-environment).**
 
 ## `next.config.ts`
 
