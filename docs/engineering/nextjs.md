@@ -25,6 +25,7 @@ Only a composition root names a global, as [_core and shell_](code-design-princi
 - **List a new setup file in [`.oxlintrc.json`](../../.oxlintrc.json)'s exemptions,** which name each one by its path.
 - **Bind browser globals in a client root,** a `*.root.tsx`. A server page can't reach `window`, and can't pass a function to a client component.
 - **Bind them inside a function the root runs,** such as its `useState` initializer, never when its module loads.
+- **Read the environment in a root,** and pass it to `src/env.ts`'s parsers, as [The environment](types-and-schemas.md#the-environment) says.
 
 ## Routing and the URL
 
@@ -54,6 +55,7 @@ Only a composition root names a global, as [_core and shell_](code-design-princi
 
 - **Keep `agentRules: false`,** so `next dev` writes no block of its own into `AGENTS.md`. [Next.js's guides](#nextjss-guides) take its place.
 - **What a build checks when the config loads is in [Deployment](deployment.md).**
+- **Build the config in the exported `nextConfig(variables)`,** which checks the environment, and export `nextConfig(process.env)` as the default. A test then passes variables, rather than changing `process.env`.
 
 ## Changing this document
 

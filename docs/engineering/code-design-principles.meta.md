@@ -456,7 +456,7 @@ The design proposal checked each quote on 2026-12-09.
 - **`process.env` has an entry of its own,** though the `process` ban already reports it, so its error says where the environment is read. Each read then reports twice.
 - **The exemptions are one override, after the ban:** the roots, tests, test helpers, setup files and `src/polyfills/`. It keeps the top-level `Proxy`, `Date` and `vi.stubGlobal` bans, since an override's options replace the earlier ones.
   - **`next.config.ts` and `instrumentation-client.ts` sit outside `app/` and `src/`,** so the ban never covers them.
-  - **The adapters' override is gone.** The temporary override takes its files until they're migrated.
+  - **The adapters' override is gone.** A temporary override took the files not yet migrated, and #299's third pull request deleted it.
   - **Setup files are listed by path, not by a `*.setup.ts` glob,** from review round 1 of #299's first pull request. A file named like one elsewhere would otherwise be exempt with nothing to show it. Two of the four are covered anyway, by `src/polyfills/**` or by sitting outside `app/` and `src/`, and are listed so all four are named.
 - **`src/domain/`'s override comes last,** so its tests and helpers keep the ban. For each rule, the last override that matches a file wins, as the proposal checked on oxlint 1.93.
   - **Its names copy the app's,** and the test compares only names, objects and properties.
@@ -468,11 +468,11 @@ The design proposal checked each quote on 2026-12-09.
 - **The `Date` entries through `globalThis`, `window` and `self` left the app's list,** since the objects themselves are refused. They stay in the top level's and the exemptions' lists.
 - **Each message names _core and shell_** and says what to do instead, as _deep modules_ asks of an error.
   - **Only `location` and `history` point to `next/navigation`.** The rest of the app's messages say to take the value "as an argument from the root that builds this code", which a prop also is.
-- **[`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts) checks it** with the real oxlint. It runs each banned form, the allowed ones, each exempt glob and its look-alikes, and the temporary override. It checks `src/domain/`'s ban, and that the two copies match.
+- **[`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts) checks it** with the real oxlint. It runs each banned form, the allowed ones, and each exempt glob and its look-alikes. It checks the files the temporary override exempted are refused now. It checks `src/domain/`'s ban, and that the two copies match.
 
 ### Hits when #299's rules were turned on
 
-At `main`'s 897b47b, oxlint found 48 problems in 13 files, all outside the roots and tests. The proposal's `git grep` table listed the same modules, plus `savedIdentity.ts`, which names no global itself, and `liveblocks.ts`, whose `AbortSignal.timeout` stays allowed. Each file is in the temporary override until its pull request migrates it.
+At `main`'s 897b47b, oxlint found 48 problems in 13 files, all outside the roots and tests. The proposal's `git grep` table listed the same modules, plus `savedIdentity.ts`, which names no global itself, and `liveblocks.ts`, whose `AbortSignal.timeout` stays allowed. Each file was in a temporary override until its pull request migrated it.
 
 | File                                         | Names                                       | Migrated by             |
 | :------------------------------------------- | :------------------------------------------ | :---------------------- |
@@ -504,7 +504,20 @@ The second pull request migrated the eleven client files above, and took them ou
   - **The root passes `window` to `createScheduler` and `rateSources`,** which keeps `setTimeout` and `fetch` bound to it. A browser refuses either called as another object's method.
 - **`PageHideContext` is the one context,** with a `null` default. `usePageHide` throws without a provider, as decision 1 asks.
 - **`createItemId(now, random)` takes plain values,** an epoch-millisecond time and a number from 0 up to 1. `createRoomId` takes a function, since it checks what a UUID source makes. An item id's parts need no check, so the domain function stays a function of plain data.
-- **`getRoomProvider` takes a platform:** the cache, the Liveblocks server, the auth callback and the new item ids. The root reads `publicEnv.liveblocksBaseUrl` until the third pull request makes `src/env.ts` pure.
+- **`getRoomProvider` takes a platform:** the cache, the Liveblocks server, the auth callback and the new item ids. The root read `publicEnv.liveblocksBaseUrl` until the third pull request made `src/env.ts` pure.
+
+### The server's migration (#299's third pull request)
+
+The third pull request migrated the last two files, and deleted the temporary override with its test. It follows the proposal's §3 and §4, with the owner's decisions 3 and 8.
+
+- **`src/env.ts` is pure parsers,** which the roots call with `process.env`. [Types and schemas' sidecar](types-and-schemas.meta.md#the-environment) has the details.
+- **`rateLimit.ts` takes the time from its caller.** `isRateLimited` has no defaults, and each guard takes a clock, which its route passes as `performance`.
+  - **Its store stays shared on purpose,** with its comment, as _contained state_ asks. So every caller must read the same clock, since the window compares times from other calls.
+  - **It uses no timer,** so the scheduler's delay check doesn't apply.
+- **`keepClientOnFirstUse(readEnv)` is exported,** and each route builds its client with `() => serverEnv(process.env)`, as the proposal's §3 says.
+  - **The two routes no longer share one client.** Vercel gives each route its own function anyway, so only a local server held one client for both.
+  - **`liveblocks.ts` keeps calling `AbortSignal.timeout`,** as decision 8 allows.
+- **`vi.stubEnv` isn't banned.** No test of the server's or `src/env.ts`'s code uses it now. `mealInfo.test.ts` still sets `TZ` with it to vary the `Intl` default time zone, which [#300](https://github.com/DetweilerRyan/split/issues/300) will pass in from a root.
 
 ### What would reopen it
 

@@ -40,6 +40,7 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
 - **Browser globals are bound in a client root,** since a server page can't reach the browser. Next says "Props passed to Client Components need to be serializable" (`01-app/01-getting-started/05-server-and-client-components.md`, Next 16.4.5), so a server page can't pass a client component a function either.
 - **Inside a function the root runs, not on load:** the room's root is loaded with `ssr: false`. So it runs only in the browser, and needs no `typeof window` check. Binding a global when the module loads would be an import-time effect, which _least power_ refuses.
 - **The proposal found no page that needs to pass a function across the boundary.**
+- **A root reads the environment,** since `process` is a global. Since #299's third pull request, the routes, the home page, the room's root and `next.config.ts` pass it to `src/env.ts`'s parsers. [Types and schemas' sidecar](types-and-schemas.meta.md#the-environment) has the details.
 
 ## Route handlers and `proxy.ts`
 
@@ -59,3 +60,6 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
 ## `next.config.ts`
 
 - **`agentRules: false`** is the owner's choice on #242, above. What a build checks when the config loads is [Deployment](deployment.md)'s. The rule on building a value in through its `env` option went with #287.
+- **`nextConfig(variables)`,** from #299's third pull request, when `src/env.ts` became pure parsers. The config can no longer check the environment by importing `src/env.ts`, so it calls the parsers itself.
+  - **Why a function:** its tests had changed `process.env` with `vi.stubEnv`, then imported the config again. Passing variables tests the same checks with no global changed, as [testing conventions](testing/testing-conventions.md#replacing-external-dependencies) asks.
+  - **Next reads only the default export,** so the named one changes nothing it loads. `npm run build` checked that.

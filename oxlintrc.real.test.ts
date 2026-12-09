@@ -610,21 +610,17 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     });
   });
 
-  it('lets each file the temporary #299 override lists name a global, and no namesake', () => {
-    // #299: removed by the third PR, with the override.
-    // The second PR migrated the client's files, so the override no longer lists useToast.ts.
+  it('refuses a global in the files the temporary #299 override exempted, since its last PR removed it', () => {
     const files = {
       'app/api/_request-limits/rateLimit.ts': 'export const p = performance;\n',
-      'src/env.ts': 'export const e = process.env.HOME;\n',
-      'app/api/_other-limits/rateLimit.ts': 'export const p = performance;\n',
-      'app/r/[room]/_room-view/useToast.ts': 'export const t = setTimeout;\n',
+      'src/env.ts': 'export const p = performance;\n',
     };
 
     expect(lint(files)).toEqual({
       status: 1,
       problems: [
-        'app/api/_other-limits/rateLimit.ts:1 [eslint(no-restricted-globals)]',
-        'app/r/[room]/_room-view/useToast.ts:1 [eslint(no-restricted-globals)]',
+        'app/api/_request-limits/rateLimit.ts:1 [eslint(no-restricted-globals)]',
+        'src/env.ts:1 [eslint(no-restricted-globals)]',
       ],
     });
   });

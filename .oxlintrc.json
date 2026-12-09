@@ -252,9 +252,9 @@
     {
       // Core and shell (#299): only a composition root names a global. Everything below one receives
       // what it needs as an argument, a prop or a context the root provides
-      // (docs/engineering/code-design-principles.md). The next two overrides exempt the roots and the
-      // files not yet migrated; the last override applies this list to src/domain/ again. Proxy, Date
-      // and vi.stubGlobal repeat the top-level bans, since an override's options replace them.
+      // (docs/engineering/code-design-principles.md). The next override exempts the roots; the last
+      // override applies this list to src/domain/ again. Proxy, Date, vi.stubGlobal and
+      // vi.useFakeTimers repeat the top-level bans, since an override's options replace them.
       // console stays allowed, and so does AbortSignal.timeout, as the owner decided on #299.
       "files": ["app/**", "src/**"],
       "rules": {
@@ -441,56 +441,6 @@
         "src/polyfills/temporal.setup.ts",
         "scripts/property-soak/property-soak.setup.ts",
         "src/polyfills/**"
-      ],
-      "rules": {
-        "no-restricted-globals": [
-          "error",
-          {
-            "name": "Proxy",
-            "message": "Write the behaviour out as plain functions: a Proxy hides what a property access does (least power, docs/engineering/code-design-principles.md)."
-          },
-          {
-            "name": "Date",
-            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
-          }
-        ],
-        "no-restricted-properties": [
-          "error",
-          {
-            "object": "globalThis",
-            "property": "Date",
-            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
-          },
-          {
-            "object": "window",
-            "property": "Date",
-            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
-          },
-          {
-            "object": "self",
-            "property": "Date",
-            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
-          },
-          {
-            "object": "vi",
-            "property": "stubGlobal",
-            "message": "Pass the code a fake instead of replacing a global, which every module that names it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
-          },
-          {
-            "object": "vi",
-            "property": "useFakeTimers",
-            "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
-          }
-        ]
-      }
-    },
-    {
-      // #299: removed by the third PR. Each file here still names a global outside a root, and is
-      // exempt until its pull request migrates it. The second PR migrated the client's files.
-      "files": [
-        // #299: the third PR, which migrates the server and src/env.ts, removes these.
-        "app/api/_request-limits/rateLimit.ts",
-        "src/env.ts"
       ],
       "rules": {
         "no-restricted-globals": [
