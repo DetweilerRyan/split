@@ -28,6 +28,7 @@ export function pageRoute(route: string, references: readonly string[] = []): ob
   return {
     type: 'route',
     route,
+    coverage: { entries: 'exact', groups: 'exact' },
     entries: [
       {
         module_ident: BOOTSTRAP,

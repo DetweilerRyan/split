@@ -41,6 +41,8 @@ describe('isListed', () => {
     'src/components/RoomEntry.tsx',
     'src/polyfills/helper.ts',
     'src/env.ts',
+    'app/_lib/layout.ts',
+    'app/area/_private/page.tsx',
   ])('leaves out %s', (path) => {
     expect(isListed(path)).toBe(false);
   });

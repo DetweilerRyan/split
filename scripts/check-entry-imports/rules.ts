@@ -32,9 +32,12 @@ const POLYFILL_PACKAGES: Readonly<Record<string, string>> = {
   'src/polyfills/dialogClosedBy.ts': 'dialog-closedby-polyfill',
 };
 
-/** Next.js's route files, which render outside RoomApp's loaders. */
+/**
+ * Next.js's route files, which render outside RoomApp's loaders. A file in a private folder, one
+ * whose name starts with `_`, is no route file, since Next leaves the folder out of routing.
+ */
 const ROUTE_FILE =
-  /^app\/(?:.*\/)?(?:page|layout|template|loading|error|global-error|global-not-found|not-found|forbidden|unauthorized|default)\.[jt]sx?$/;
+  /^app\/(?!(?:[^/]+\/)*_)(?:.*\/)?(?:page|layout|template|loading|error|global-error|global-not-found|not-found|forbidden|unauthorized|default)\.[jt]sx?$/;
 
 /**
  * The packages the browser may load before the polyfill: Next.js and React, which Next.js

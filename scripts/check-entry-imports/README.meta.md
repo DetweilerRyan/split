@@ -56,3 +56,13 @@ The reasons for [the entry imports check](README.md).
   - **Not inside the repository,** where Turbopack finds the repository's lockfile, makes the repository its root, and applies its PostCSS config to the fixture.
   - **Concurrent,** so its 15 tests take about 10 s, not 30.
   - **Next's telemetry is off** in each run, so the test stays offline.
+- **An independent review of #297** ran the graph check against bypasses. It found the walk sound, and these, each confirmed by running it:
+  - **Fixed in #297:**
+    - a file named like a route file in a private `_` folder was listed, though Next doesn't route it;
+    - a loader that imports nothing counted towards the loaders, so it could hide another `next/dynamic` entry from the count;
+    - a route whose entries Next marks `unknown` in `coverage` was read as complete.
+  - **Open, and older than #297,** since the source check had them too:
+    - a listed module's own code may use `Temporal`, since the check refuses what a listed module imports, not what it runs;
+    - a loader counts as guarded when a function of its own, not the polyfill's, is named `loadTemporalPolyfill`;
+    - a loader can start its `import()` before the await, through a function declared later in its body, since the source check compares positions.
+  - **Open false failures, which the app doesn't hit:** a package's stylesheet, an asset a stylesheet's `url()` loads, a server action a client component imports, and a `pages/` folder.

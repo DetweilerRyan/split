@@ -114,13 +114,17 @@ function moduleOf(line: Line): readonly [string, GraphModule] {
 }
 
 /**
- * A route line's first modules in the browser. An entry Next marks `server` runs on the server, so
+ * A route line's first modules in the browser, which Next must have read in full: their coverage
+ * is `exact`, not `unknown`. An entry Next marks `server` runs on the server, so
  * its `client_references`, the client components the route renders, are roots instead. A route
  * that renders a page has a `client_bootstrap` entry, and its server entry must list them.
  */
 function rootsOf(line: Line): readonly Root[] {
   const route = text(line, 'route', 'a route line');
   const where = `the route line for '${route}'`;
+  const { coverage } = line;
+  if (!isLine(coverage) || coverage.entries !== 'exact')
+    throw formatError(`${where} has no \`coverage\` whose \`entries\` are 'exact'`);
   const entries = lines(line, 'entries', where);
   const isPage = entries.some(({ entry_kind: kind }) => kind === 'client_bootstrap');
   return entries.flatMap((entry) => {

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { formatError, readGraph, sourceOf } from './graph.ts';
 import { BOOTSTRAP, client, exportOf, inPackage, moduleLine, pageRoute } from './graph.testing.ts';
 
+/** A route line's coverage when Next read all its entries. */
+const EXACT = { entries: 'exact', groups: 'exact' };
+
 /** The message of the error `readGraph` throws for `detail`. */
 function refused(detail: string) {
   return formatError(detail).message;
@@ -82,6 +85,7 @@ describe('readGraph', () => {
     const graph = readGraph(
       exportOf({
         type: 'route',
+        coverage: EXACT,
         route: '/api/thing',
         entries: [
           { module_ident: BOOTSTRAP, role: 'route' },
@@ -140,19 +144,30 @@ describe('readGraph', () => {
       'a route line has no string `route`',
     ],
     [
+      'a route whose entries Next could not read in full',
+      { type: 'route', route: '/', coverage: { entries: 'unknown' }, entries: [] },
+      "the route line for '/' has no `coverage` whose `entries` are 'exact'",
+    ],
+    [
+      'a route line with no coverage',
+      { type: 'route', route: '/', entries: [] },
+      "the route line for '/' has no `coverage` whose `entries` are 'exact'",
+    ],
+    [
       'a route line with no entries',
-      { type: 'route', route: '/' },
+      { type: 'route', route: '/', coverage: EXACT },
       "the route line for '/' has no list of objects `entries`",
     ],
     [
       'an entry with no module',
-      { type: 'route', route: '/', entries: [{ entry_kind: 'client_bootstrap' }] },
+      { type: 'route', route: '/', coverage: EXACT, entries: [{ entry_kind: 'client_bootstrap' }] },
       "an entry of the route line for '/' has no string `module_ident`",
     ],
     [
       "a page's server entry with no client components",
       {
         type: 'route',
+        coverage: EXACT,
         route: '/',
         entries: [
           { module_ident: BOOTSTRAP, entry_kind: 'client_bootstrap' },
@@ -165,6 +180,7 @@ describe('readGraph', () => {
       'a client component with no module',
       {
         type: 'route',
+        coverage: EXACT,
         route: '/',
         entries: [{ module_ident: 'server', entry_kind: 'server', client_references: [{}] }],
       },
