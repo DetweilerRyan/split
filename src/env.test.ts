@@ -120,20 +120,40 @@ describe('throwawayDistDir', () => {
 
   it.each([
     ['.next-entry-imports-a1b2c3', '.next-entry-imports-a1b2c3'],
-    [' build_2\n', 'build_2'],
+    [' .next-entry-imports-X_9-z\n', '.next-entry-imports-X_9-z'],
   ])('gives the folder %j as %j', (folder, name) => {
     expect(throwawayDistDir({ [FOLDER]: folder })).toBe(name);
   });
 
-  it.each(['..', '.', '../outside', 'a/b', '/tmp/build', 'C:\\build', 'a b'])(
+  /** The error for a value that isn't a folder with the check's prefix. */
+  const REFUSED = new Error(
+    'Some environment variables are malformed:\n' +
+      `- ${FOLDER} must name a folder at the project's root that starts with .next-entry-imports-, such as .next-entry-imports-a1b2c3, since Next empties it, or be left unset to build into .next.`,
+  );
+
+  it.each(['src', 'victim', 'app', 'node_modules', '.next', 'build_2', '.next-entry-imports-'])(
+    'refuses %j, a folder without the prefix or a name after it, which Next would empty (#318)',
+    (folder) => {
+      expect(() => throwawayDistDir({ [FOLDER]: folder })).toThrow(REFUSED);
+    },
+  );
+
+  it.each([
+    '..',
+    '.',
+    '../outside',
+    'a/b',
+    'a\\b',
+    '/tmp/build',
+    'C:\\build',
+    'a b',
+    '.next-entry-imports-a/b',
+    '.next-entry-imports-a\\b',
+    '.next-entry-imports-..',
+  ])(
     "refuses %j, which isn't a folder's name at the project's root, naming the variable",
     (folder) => {
-      expect(() => throwawayDistDir({ [FOLDER]: folder })).toThrow(
-        new Error(
-          'Some environment variables are malformed:\n' +
-            `- ${FOLDER} must be a folder's name at the project's root, such as .next-entry-imports-a1b2c3, or be left unset to build into .next.`,
-        ),
-      );
+      expect(() => throwawayDistDir({ [FOLDER]: folder })).toThrow(REFUSED);
     },
   );
 });

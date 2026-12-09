@@ -87,6 +87,25 @@ function analyzeInto(cwd: string, distDir: string): { readonly graph: string } |
   return { graph: exported.stdout };
 }
 
+/** The exit status for each signal that stops the check: 128 and the signal's number. */
+const SIGNAL_STATUS = { SIGINT: 130, SIGTERM: 143 } as const;
+
+/**
+ * Listens for SIGINT and SIGTERM, since Node dies at once on them unless something listens, which
+ * would skip removing the check's folder. Returns the exit status of the first that arrives, or
+ * `null`. Node runs a listener only once the check's own code has, so read it after a turn of the
+ * event loop.
+ */
+function listenForStop(): () => number | null {
+  let stopped: number | null = null;
+  for (const [signal, status] of Object.entries(SIGNAL_STATUS)) {
+    process.once(signal, () => {
+      stopped ??= status;
+    });
+  }
+  return () => stopped;
+}
+
 /** `analyzeInto` a folder of its own at `cwd`'s root, which it removes once it has the graph. */
 function analyze(cwd: string): { readonly graph: string } | Outcome {
   const distDir = mkdtempSync(join(cwd, DIST_DIR_PREFIX));
@@ -104,6 +123,7 @@ if (import.meta.main) {
     allowPositionals: true,
   });
   const [saved] = positionals;
+  const stopped = listenForStop();
   const analyzed = saved === undefined ? analyze(cwd) : { graph: readFileSync(saved, 'utf8') };
   const { status, stdout, stderr } =
     'graph' in analyzed
@@ -118,5 +138,7 @@ if (import.meta.main) {
       : analyzed;
   for (const line of stdout) console.log(line);
   for (const line of stderr) console.error(line);
-  process.exitCode = status;
+  // A turn of the event loop, so a signal that arrived while Next ran reaches its listener.
+  await new Promise((resolve) => setImmediate(resolve));
+  process.exitCode = stopped() ?? status;
 }

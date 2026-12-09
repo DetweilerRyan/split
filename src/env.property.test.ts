@@ -22,35 +22,51 @@ describe('mcpServerUrl', () => {
 });
 
 describe('throwawayDistDir', () => {
-  /** A character a folder's name may hold. */
-  const nameCharacter = fc.constantFrom(...'aZ09_-.');
-  /** A folder's name: any of those characters, with at least one that isn't a dot. */
-  const folderName = fc
-    .tuple(
-      fc.string({ unit: fc.constant('.') }),
-      fc.constantFrom(...'aZ09_-'),
-      fc.string({ unit: nameCharacter }),
-    )
-    .map((parts) => parts.join(''));
+  /** The prefix of the entry imports check's own folders, the only ones it accepts (#318). */
+  const PREFIX = '.next-entry-imports-';
+  /** A character the name may hold after the prefix. */
+  const suffixCharacter = fc.constantFrom(...'aZ09_-');
+  /** What may follow the prefix: one of those characters or more. */
+  const suffix = fc.string({ unit: suffixCharacter, minLength: 1 });
+  /** Any character a path may hold: those, a dot, and either separator. */
+  const pathCharacter = fc.constantFrom(...'aZ09_-./\\');
+  const REFUSED = 'THROWAWAY_DIST_DIR must name a folder';
 
-  it("gives any folder's name, padded or not, as it's written", () => {
+  it('gives any folder with the prefix, padded or not, as it is written', () => {
     fc.assert(
-      fc.property(folderName, padding, padding, (folder, before, after) => {
+      fc.property(suffix, padding, padding, (rest, before, after) => {
+        const folder = `${PREFIX}${rest}`;
         expect(throwawayDistDir({ THROWAWAY_DIST_DIR: `${before}${folder}${after}` })).toBe(folder);
       }),
     );
   });
 
-  it('refuses a path with a separator anywhere in it, so the folder stays at the root', () => {
+  it('refuses a name without the whole prefix, such as src, so Next empties no other folder', () => {
     fc.assert(
       fc.property(
-        fc.string({ unit: nameCharacter }),
-        fc.constantFrom('/', '\\'),
-        fc.string({ unit: nameCharacter }),
+        // Some of the prefix, cut short, then a character it doesn't have there, then anything.
+        fc.nat({ max: PREFIX.length - 1 }),
+        fc.constantFrom('Z', '/', '\\'),
+        fc.string({ unit: pathCharacter }),
+        (kept, other, rest) => {
+          expect(() =>
+            throwawayDistDir({ THROWAWAY_DIST_DIR: `${PREFIX.slice(0, kept)}${other}${rest}` }),
+          ).toThrow(REFUSED);
+        },
+      ),
+    );
+  });
+
+  it('refuses a separator or a dot anywhere after the prefix, so the folder stays at the root', () => {
+    fc.assert(
+      fc.property(
+        fc.string({ unit: suffixCharacter }),
+        fc.constantFrom('/', '\\', '.'),
+        fc.string({ unit: pathCharacter }),
         (before, separator, after) => {
           expect(() =>
-            throwawayDistDir({ THROWAWAY_DIST_DIR: `${before}${separator}${after}` }),
-          ).toThrow('THROWAWAY_DIST_DIR must be a folder');
+            throwawayDistDir({ THROWAWAY_DIST_DIR: `${PREFIX}${before}${separator}${after}` }),
+          ).toThrow(REFUSED);
         },
       ),
     );

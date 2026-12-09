@@ -68,7 +68,8 @@ It analyzes into a folder of its own at the root, named `.next-entry-imports-` a
 
 - **It makes the folder for the run, and removes it after.** So it never reads or writes `.next`, and a running `next dev` or `next build` is unaffected.
 - **It names the folder to Next in `THROWAWAY_DIST_DIR`.** [`next.config.ts`](../../next.config.ts) builds into that folder, keeping no Turbopack cache.
-- **A run killed partway leaves its folder behind.** Delete it; git ignores it.
+- **A run stopped by Ctrl-C or SIGTERM removes its folder,** then exits with 130 or 143.
+- **A run killed with SIGKILL leaves its folder behind.** Delete it; git ignores it.
 
 To check an export saved earlier instead, pass its file:
 

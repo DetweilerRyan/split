@@ -119,17 +119,19 @@ const mcpServerUrlSchema = z
 
 /**
  * A folder for one run of Next to build into instead of `.next`, from `THROWAWAY_DIST_DIR`: a
- * folder's name at the project's root, such as `.next-entry-imports-a1b2c3`, or `null` when it's
- * unset or blank. The entry imports check sets it, so its analysis never shares `.next` (#315).
+ * folder at the project's root named `.next-entry-imports-` and more, such as
+ * `.next-entry-imports-a1b2c3`, or `null` when it's unset or blank. The entry imports check sets
+ * it, so its analysis never shares `.next` (#315). Next empties the folder it builds into, so only
+ * the check's own prefix, which git ignores, is accepted, as the owner chose on #318.
  */
 const throwawayDistDirSchema = z
   .object({
     THROWAWAY_DIST_DIR: settingText.pipe(
       z.union([
         z.literal(''),
-        z.string().regex(/^(?!\.\.?$)[\w.-]+$/, {
+        z.string().regex(/^\.next-entry-imports-[\w-]+$/, {
           error:
-            "must be a folder's name at the project's root, such as .next-entry-imports-a1b2c3, or be left unset to build into .next",
+            "must name a folder at the project's root that starts with .next-entry-imports-, such as .next-entry-imports-a1b2c3, since Next empties it, or be left unset to build into .next",
         }),
       ]),
     ),
@@ -179,7 +181,8 @@ export function mcpServerUrl(variables: EnvVariables): string {
 
 /**
  * `variables` checked for a throwaway build folder: the folder's name, or `null` to build into
- * `.next`. An error names a value that isn't a folder's name at the project's root.
+ * `.next`. An error names a value that isn't a folder at the project's root starting with
+ * `.next-entry-imports-`.
  * next.config.ts calls this; the browser never does.
  */
 export function throwawayDistDir(variables: EnvVariables): string | null {
