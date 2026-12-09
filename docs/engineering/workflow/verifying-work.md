@@ -1,16 +1,19 @@
 # Verifying work
 
-How to check a pull request on its Vercel preview, by hand, when only a deploy can show the change works. Most pull requests need only the [definition-of-done checks](../../../AGENTS.md#definition-of-done) and CI.
+How to offer and run a check of a pull request on its Vercel preview, by hand. A preview check is an option: every pull request needs only the [definition-of-done checks](../../../AGENTS.md#definition-of-done) and CI.
 
-## When a pull request needs one
+## When to offer one
 
-- **Check on the preview when the change depends on something only a deploy has:**
+- **Say in the description's Verification when the change depends on something only a deploy has:**
   - a third-party service's real settings or permissions;
   - a Vercel setting or environment variable.
 
   Local runs and CI have no secrets and no Vercel environment, as [Deployment](../deployment.md#environments) says.
 
-- **List the checks in the description's Verification before running them.** Give each scenario the result it expects, so the check isn't fitted to what it finds.
+- **Offer a preview check for such a change.**
+- **When no check runs, say so under Verification.** That isn't a "not checked" result, so it doesn't keep the pull request a draft.
+- **Run a check when the owner asks for one, or when you judge it worth reaching the preview.**
+- **List a check's scenarios in the description's Verification before running it.** Give each scenario the result it expects, so the check isn't fitted to what it finds.
 
 ## Reaching the preview
 
@@ -42,8 +45,8 @@ Reach a preview only through the bypass secret the sandbox proxy adds, as [Sandb
   - each scenario's result, with its evidence;
   - each check that couldn't run, as "not checked", with the reason.
 - **Under Verification, give each listed check its result,** and link to the comment.
-- **Put each "not checked" result under "For the owner to confirm".** The pull request stays a draft until the owner answers.
-- **Check again before marking ready when a later push changes what a scenario covers.** After any other push, say under Verification which commit the check covered.
+- **Put each listed check's "not checked" result under "For the owner to confirm".** The pull request stays a draft until the owner answers.
+- **Check again before marking ready when a later push changes what a listed scenario covers.** After any other push, say under Verification which commit the check covered.
 
 ## Changing this document
 

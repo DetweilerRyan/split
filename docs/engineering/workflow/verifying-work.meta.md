@@ -11,6 +11,16 @@ Why [Verifying work](verifying-work.md) is as it is. Read this only when changin
   - **A model-driven eval:** a model reads a receipt and calls the tool. That tests whether the instructions lead a model to the right call, not whether a deploy works. Its results vary, and it needs an API key in CI.
   - **Reopen when** preview checks become frequent enough that running them by hand costs more than a CI job would.
 
+## Why a check is optional
+
+- **Asked for by the owner in a Claude Code session,** on 2026-12-09, after [#283](https://github.com/DetweilerRyan/split/pull/283)'s review said it needed a preview check. In the owner's words: "veryifying-work should only have the check on vercel preview as an option not a requirement". [#288](https://github.com/DetweilerRyan/split/issues/288) records it.
+- **What it replaced:** a change that depended on something only a deploy has needed a check on the preview. A check that couldn't run became "not checked", and kept the pull request a draft until the owner answered.
+- **The description still says when a change depends on a deploy,** and offers a check. The owner can then ask for one, and the author may run one unasked.
+- **Only a listed check blocks ready.** Its scenarios are written before it runs, so a check that never ran has none. A change that wasn't checked says so, and that doesn't hold it back.
+- **Only a change that depends on a deploy says it wasn't checked on a preview.** Every other pull request's Verification would otherwise carry the same line. The issue's wording sits under that condition too.
+- **The earlier reasons below still apply** to a check that runs: how it reaches the preview, and how it's run and recorded.
+- **Reopen when** a change merged without a preview check breaks on a deploy in a way a check would have caught.
+
 ## Reaching the preview
 
 - **Through the proxy, never with a credential in the sandbox,** as [Sandbox secrets](../../sandbox/secrets.md#why-the-proxy) and `AGENTS.md`'s boundaries say.
