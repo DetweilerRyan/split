@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import { type ParticipantId, participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import type { RoomProvider } from '@/sync/yjsProvider';
+import { fakeDevice } from '@/sync/deviceStorage.testing';
+import { createSavedIdentity } from '@/sync/savedIdentity';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { useActiveIdentity } from './useActiveIdentity';
 
@@ -13,7 +15,9 @@ const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 }
 const roomId = roomIdSchema.parse('split-r1');
 const storageKey = 'splitsmart-user-split-r1';
 
-async function setup(participants: readonly Person[]) {
+/** The hook over `participants`, with the identities saved on `device`. */
+async function setup(participants: readonly Person[], device = fakeDevice()) {
+  const savedIdentity = createSavedIdentity(device);
   const identities: Identity[] = [];
   const provider = {
     setIdentity: (identity: Identity) => {
@@ -23,7 +27,7 @@ async function setup(participants: readonly Person[]) {
   const renders: (string | null)[] = [];
   const hook = await renderHook(
     (people: readonly Person[] = participants) => {
-      const value = useActiveIdentity(provider, roomId, people);
+      const value = useActiveIdentity(provider, roomId, people, savedIdentity);
       renders.push(value[0]);
       return value;
     },
@@ -37,18 +41,21 @@ async function setup(participants: readonly Person[]) {
   // Another tab's write: the browser updates localStorage and fires a storage event in every
   // other tab with the same origin, never in the tab that wrote.
   function saveInAnotherTab(id: string) {
-    return hook.act(() => {
-      window.localStorage.setItem(storageKey, id);
-      window.dispatchEvent(new StorageEvent('storage', { key: storageKey, newValue: id }));
-    });
+    return hook.act(() => device.anotherTabWrites(storageKey, id));
   }
   function current() {
     return hook.result.current[0];
   }
-  return { identities, renders, choose, saveInAnotherTab, current, rerender: hook.rerender };
+  return {
+    identities,
+    renders,
+    choose,
+    saveInAnotherTab,
+    current,
+    rerender: hook.rerender,
+    saved: () => device.items.get(storageKey),
+  };
 }
-
-beforeEach(() => window.localStorage.clear());
 
 describe('useActiveIdentity', () => {
   it('has no identity while the room has no participants', async () => {
@@ -61,25 +68,22 @@ describe('useActiveIdentity', () => {
     const hook = await setup([alex, sam]);
     expect(hook.current()).toBe('p-alex');
     expect(hook.identities.at(-1)).toEqual({ id: 'p-alex', name: 'Alex', colorIdx: 0 });
-    expect(window.localStorage.getItem(storageKey)).toBe('p-alex');
+    expect(hook.saved()).toBe('p-alex');
   });
 
   it('restores the participant saved for the room', async () => {
-    window.localStorage.setItem(storageKey, 'p-sam');
-    const hook = await setup([alex, sam]);
+    const hook = await setup([alex, sam], fakeDevice({ [storageKey]: 'p-sam' }));
     expect(hook.current()).toBe('p-sam');
   });
 
   it('ignores a saved id that is not a participant', async () => {
-    window.localStorage.setItem(storageKey, 'p-gone');
-    const hook = await setup([alex, sam]);
+    const hook = await setup([alex, sam], fakeDevice({ [storageKey]: 'p-gone' }));
     expect(hook.current()).toBe('p-alex');
   });
 
   it('ignores a saved id that is no participant id, such as p-, with a warning', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    window.localStorage.setItem(storageKey, 'p-');
-    const hook = await setup([alex, sam]);
+    const hook = await setup([alex, sam], fakeDevice({ [storageKey]: 'p-' }));
     expect(hook.current()).toBe('p-alex');
     expect(warn).toHaveBeenCalledWith(
       `SplitSmart left out the identity saved for room split-r1 as "p-": that isn't a participant id.`,
@@ -92,7 +96,7 @@ describe('useActiveIdentity', () => {
     await hook.choose('p-sam');
     expect(hook.current()).toBe('p-sam');
     expect(hook.identities.at(-1)).toEqual({ id: 'p-sam', name: 'Sam', colorIdx: 1 });
-    expect(window.localStorage.getItem(storageKey)).toBe('p-sam');
+    expect(hook.saved()).toBe('p-sam');
   });
 
   it('falls back to the saved participant when the choice is cleared', async () => {

@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseSessionUserId } from '../domain/user/sessionUserId';
 import {
+  type AuthPlatform,
   LIVEBLOCKS_AUTH_PATH,
   SESSION_USER_ID_KEY,
   liveblocksAuthEndpoint,
@@ -8,6 +9,13 @@ import {
 } from './liveblocksAuth';
 
 const keptId = 'urn:split:user:session:9a8b7c6d-5555-4666-9777-888899990000';
+const uuid = '3f2b1c4d-1111-4222-8333-444455556666';
+const madeId = `urn:split:user:session:${uuid}`;
+
+/** A UUID source that makes `uuid` each time. */
+function randomUUID() {
+  return uuid;
+}
 const roomId = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
 
 /** `localStorage` in memory, holding `kept`, or refusing every write when `full`. */
@@ -24,55 +32,60 @@ function fakeStorage(kept: Readonly<Record<string, string>> = {}, full = false) 
 }
 
 describe('sessionUserId', () => {
-  it('reads the id kept on this device', () => {
-    expect(sessionUserId(() => fakeStorage({ [SESSION_USER_ID_KEY]: keptId }))).toBe(keptId);
+  it('reads the id kept on this device, making none', () => {
+    const neverCalled = vi.fn(randomUUID);
+    expect(sessionUserId(() => fakeStorage({ [SESSION_USER_ID_KEY]: keptId }), neverCalled)).toBe(
+      keptId,
+    );
+    expect(neverCalled).not.toHaveBeenCalled();
   });
 
-  it('makes an id the first time, and keeps it for the next', () => {
+  it('makes an id from the UUID source the first time, and keeps it for the next', () => {
     const storage = fakeStorage();
 
-    const made = sessionUserId(() => storage);
+    const made = sessionUserId(() => storage, randomUUID);
 
+    expect(made).toBe(madeId);
     expect(parseSessionUserId(made)).toBe(made);
     expect(storage.items.get(SESSION_USER_ID_KEY)).toBe(made);
-    expect(sessionUserId(() => storage)).toBe(made);
-  });
-
-  it('makes a different id on each device', () => {
-    expect(sessionUserId(() => fakeStorage())).not.toBe(sessionUserId(() => fakeStorage()));
+    expect(
+      sessionUserId(
+        () => storage,
+        () => '9a8b7c6d-5555-4666-9777-888899990000',
+      ),
+    ).toBe(made);
   });
 
   it("replaces a kept value that isn't a session user id", () => {
     const storage = fakeStorage({ [SESSION_USER_ID_KEY]: 'anonymous' });
 
-    const made = sessionUserId(() => storage);
+    const made = sessionUserId(() => storage, randomUUID);
 
-    expect(parseSessionUserId(made)).toBe(made);
+    expect(made).toBe(madeId);
     expect(storage.items.get(SESSION_USER_ID_KEY)).toBe(made);
   });
 
   it("still makes an id when storage can't be reached, as when the browser blocks site data", () => {
     const made = sessionUserId(() => {
       throw new DOMException('Access is denied for this document.', 'SecurityError');
-    });
+    }, randomUUID);
 
-    expect(parseSessionUserId(made)).toBe(made);
+    expect(made).toBe(madeId);
   });
 
   it('still makes an id when storage refuses to keep it', () => {
-    const made = sessionUserId(() => fakeStorage({}, true));
+    const made = sessionUserId(() => fakeStorage({}, true), randomUUID);
 
-    expect(parseSessionUserId(made)).toBe(made);
+    expect(made).toBe(madeId);
   });
 });
 
 describe('liveblocksAuthEndpoint', () => {
   /** A token route that answers `response`, recording each request it's sent. */
   function tokenRoute(response: () => Response) {
-    const requests: { readonly url: string; readonly init: RequestInit | undefined }[] = [];
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a fake of fetch takes fetch's own parameter types, which the DOM declares mutable.
-    function fetcher(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-      requests.push({ url: input instanceof Request ? input.url : input.toString(), init });
+    const requests: { readonly url: string; readonly init: unknown }[] = [];
+    function fetcher(url: string, init: Parameters<AuthPlatform['fetch']>[1]) {
+      requests.push({ url, init });
       return Promise.resolve(response());
     }
     return { fetcher, requests };
@@ -82,7 +95,11 @@ describe('liveblocksAuthEndpoint', () => {
     const { fetcher, requests } = tokenRoute(() => Response.json({ token: 'the token' }));
     const storage = fakeStorage({ [SESSION_USER_ID_KEY]: keptId });
 
-    const result = await liveblocksAuthEndpoint(fetcher, () => storage)(roomId);
+    const result = await liveblocksAuthEndpoint({
+      fetch: fetcher,
+      storage: () => storage,
+      randomUUID,
+    })(roomId);
 
     expect(result).toStrictEqual({ token: 'the token' });
     expect(requests).toStrictEqual([
@@ -102,7 +119,11 @@ describe('liveblocksAuthEndpoint', () => {
     async (status) => {
       const { fetcher } = tokenRoute(() => new Response('Not a room', { status }));
 
-      const result = await liveblocksAuthEndpoint(fetcher, () => fakeStorage())(roomId);
+      const result = await liveblocksAuthEndpoint({
+        fetch: fetcher,
+        storage: () => fakeStorage(),
+        randomUUID,
+      })(roomId);
 
       expect(result).toStrictEqual({ error: 'forbidden', reason: 'Not a room' });
     },
@@ -113,9 +134,11 @@ describe('liveblocksAuthEndpoint', () => {
     async (status) => {
       const { fetcher } = tokenRoute(() => new Response('Try again', { status }));
 
-      await expect(liveblocksAuthEndpoint(fetcher, () => fakeStorage())(roomId)).rejects.toThrow(
-        `The token route answered ${String(status)}: Try again`,
-      );
+      await expect(
+        liveblocksAuthEndpoint({ fetch: fetcher, storage: () => fakeStorage(), randomUUID })(
+          roomId,
+        ),
+      ).rejects.toThrow(`The token route answered ${String(status)}: Try again`);
     },
   );
 });

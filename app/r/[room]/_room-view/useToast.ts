@@ -1,36 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Scheduler } from './scheduler';
 
 /** How long the room's toast stays up, in milliseconds, while nobody holds it by hovering. */
 export const TOAST_MS = 5000;
 
 /**
  * The room's toast message, `''` while there is none; the function that shows one; and the
- * functions that pause its clearing while it's hovered and resume it with the time left.
+ * functions that pause its clearing while it's hovered and resume it with the time left. The
+ * clearing is timed by `scheduler`.
  */
-export function useToast() {
+export function useToast(scheduler: Scheduler) {
   const [message, setMessage] = useState('');
-  // The pending clear and when it's due, on the page's monotonic clock; whether it's paused; and,
-  // while paused, the time left.
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // What cancels the pending clear, and when it's due, on the scheduler's monotonic clock; whether
+  // it's paused; and, while paused, the time left.
+  const cancel = useRef<(() => void) | undefined>(undefined);
   const dueAt = useRef(0);
   const paused = useRef(false);
   const left = useRef(0);
 
   useEffect(
     () => () => {
-      clearTimeout(timer.current);
-      timer.current = undefined;
+      cancel.current?.();
+      cancel.current = undefined;
     },
     [],
   );
 
   function clearIn(ms: number) {
-    clearTimeout(timer.current);
-    dueAt.current = performance.now() + ms;
-    timer.current = setTimeout(() => {
-      timer.current = undefined;
+    cancel.current?.();
+    dueAt.current = scheduler.now() + ms;
+    cancel.current = scheduler.after(ms, () => {
+      cancel.current = undefined;
       setMessage('');
-    }, ms);
+    });
   }
 
   function showToast(text: string) {
@@ -46,15 +48,15 @@ export function useToast() {
 
   function pause() {
     paused.current = true;
-    if (timer.current === undefined) return;
-    clearTimeout(timer.current);
-    timer.current = undefined;
-    left.current = Math.max(0, dueAt.current - performance.now());
+    if (cancel.current === undefined) return;
+    cancel.current();
+    cancel.current = undefined;
+    left.current = Math.max(0, dueAt.current - scheduler.now());
   }
 
   function resume() {
     paused.current = false;
-    if (timer.current !== undefined || left.current === 0) return;
+    if (cancel.current !== undefined || left.current === 0) return;
     clearIn(left.current);
     left.current = 0;
   }

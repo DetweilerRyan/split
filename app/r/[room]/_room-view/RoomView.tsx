@@ -2,10 +2,11 @@ import { type ReactNode, useState } from 'react';
 import { ToastContext } from './Toast';
 import { useIdentity } from './useIdentity';
 import { type CopyTarget, useSharing } from './useSharing';
-import { useSiteOrigin } from './useSiteOrigin';
+import type { Scheduler } from './scheduler';
 import { useToast } from './useToast';
 import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
+import type { SavedIdentity } from '@/sync/savedIdentity';
 import { useReceiptStore } from '@/sync/useReceiptStore';
 
 /**
@@ -102,10 +103,19 @@ export type RoomConnection = {
   ) => void;
 };
 
-/** What the room reaches outside itself for. Its composition root passes the real ones. */
+/**
+ * What the room reaches outside itself for. Its composition root passes the real ones. Pass the
+ * same ones on every render.
+ */
 export type RoomServices = {
   /** Where the room's link and summary are copied to. */
   readonly clipboard: CopyTarget;
+  /** The address the page is served from, such as `https://split.example`, which the link uses. */
+  readonly origin: string;
+  /** What times the toast. */
+  readonly scheduler: Scheduler;
+  /** The identity you last used in each room, kept on this device. */
+  readonly savedIdentity: SavedIdentity;
 };
 
 type RoomViewProps = {
@@ -125,10 +135,21 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const { store } = provider;
   const snapshot = useReceiptStore(store);
-  const toast = useToast();
-  const identity = useIdentity(provider, roomId, snapshot.participants, toast.showToast);
-  const origin = useSiteOrigin();
-  const sharing = useSharing(roomId, snapshot, services.clipboard, toast.showToast, origin);
+  const toast = useToast(services.scheduler);
+  const identity = useIdentity(
+    provider,
+    roomId,
+    snapshot.participants,
+    toast.showToast,
+    services.savedIdentity,
+  );
+  const sharing = useSharing(
+    roomId,
+    snapshot,
+    services.clipboard,
+    toast.showToast,
+    services.origin,
+  );
   const dialogOpen = [identity.pickerOpen, detailsOpen, sharing.open].some(Boolean);
 
   return (

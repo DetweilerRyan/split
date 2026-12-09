@@ -1,16 +1,18 @@
 import { use } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import * as Y from 'yjs';
 import { ToastContext } from './Toast';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { amountSchema } from '@/domain/money/amount';
-import { ReceiptStore } from '@/sync/receiptStore';
 import { type RoomSlots, RoomView } from './RoomView';
+import { fakeScheduler } from './scheduler.testing';
 import { TOAST_MS } from './useToast';
+import { fakeDevice } from '@/sync/deviceStorage.testing';
+import { createSavedIdentity } from '@/sync/savedIdentity';
+import { storeOver } from '@/sync/receiptStore.testing';
 
 // Each fake shows what RoomView gives it, and offers a button for each callback it's handed, so
 // these tests check only how RoomView wires its slots and hooks together. Each slot's component
@@ -129,14 +131,22 @@ const fakeSlots: RoomSlots = {
 };
 
 async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
-  const store = new ReceiptStore(new Y.Doc());
+  const store = storeOver();
   store.setMeta('title', 'Trattoria Da Enzo');
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
   store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
   names.forEach((name) => store.addParticipant(name));
   const provider = { store, setIdentity: vi.fn() };
   const clipboard = { writeText: vi.fn<(text: string) => Promise<void>>(() => Promise.resolve()) };
-  const services = { clipboard };
+  // The toast's scheduler stands still until a test advances it, so a toast stays up for as long
+  // as a test checks it.
+  const scheduler = fakeScheduler();
+  const services = {
+    clipboard,
+    origin: 'https://split.example',
+    scheduler,
+    savedIdentity: createSavedIdentity(fakeDevice()),
+  };
   const screen = await render(
     <RoomView roomId={roomId} provider={provider} slots={fakeSlots} services={services} />,
   );
@@ -146,28 +156,18 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
   function dialog(name: string) {
     return screen.getByRole('dialog', { name });
   }
-  return { screen, button, dialog, clipboard };
+  /**
+   * Advances the toast's scheduler, then waits a frame, so a clear it fires has rendered before
+   * the next check: otherwise a check that the message is still shown passes before React renders.
+   */
+  async function advanceTimers(ms: number) {
+    scheduler.advance(ms);
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+    });
+  }
+  return { screen, button, dialog, clipboard, advanceTimers };
 }
-
-// Advances the fake timers, then waits a frame, which isn't faked, so a clear they fire has
-// rendered before the next check: otherwise a check that the message is still shown passes before
-// React renders it.
-async function advanceTimers(ms: number) {
-  vi.advanceTimersByTime(ms);
-  await new Promise<void>((resolve) => {
-    requestAnimationFrame(() => resolve());
-  });
-}
-
-beforeEach(() => {
-  window.localStorage.clear();
-  // A toast clears after `TOAST_MS`; frozen timers keep it up for as long as a test checks it.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe('RoomView', () => {
   it("gives each slot the room's receipt", async () => {
@@ -237,7 +237,7 @@ describe('RoomView', () => {
 
   it("opens the share dialog from the app bar with the room's link, copies it, and closes", async () => {
     const { button, dialog, clipboard } = await renderRoom();
-    const link = `${window.location.origin}/r/split-r1`;
+    const link = 'https://split.example/r/split-r1';
     await button('Share');
     await expect.element(dialog('Share').getByText(`Link ${link}`)).toBeVisible();
     await button('Copy link');
@@ -267,10 +267,8 @@ describe('RoomView', () => {
     await expect.element(editor).not.toBeInTheDocument();
   });
 
-  // Only `setTimeout` and `clearTimeout` are fake here, so the hook's `performance.now()` is real: a pause
-  // leaves a few real milliseconds less than `TOAST_MS`, which advancing by `TOAST_MS` covers.
   it('holds the toast up while its toast pauses it, and lets it clear once resumed', async () => {
-    const { screen, button } = await renderRoom();
+    const { screen, button, advanceTimers } = await renderRoom();
     await button('Copy summary');
     await expect.element(screen.getByRole('status')).toHaveTextContent('Summary copied.');
     await button('Pause toast');

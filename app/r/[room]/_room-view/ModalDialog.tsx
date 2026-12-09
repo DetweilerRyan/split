@@ -1,6 +1,14 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { askToConfirm } from './confirmDialog';
 import { Toast } from './Toast';
+
+/**
+ * The question asked before the dialog closes, and what asks it: the browser's `confirm`, which
+ * the composition root passes, or a fake in a test. `confirm` says whether the person agreed.
+ */
+export type DiscardWarning = {
+  readonly question: string;
+  readonly confirm: (question: string) => boolean;
+};
 
 type ModalDialogProps = {
   /** The id of the heading that names the dialog. */
@@ -11,7 +19,7 @@ type ModalDialogProps = {
    * Asked before Escape or a tap outside closes the dialog, while it holds something the person
    * would lose. The dialog stays open if they say no.
    */
-  readonly discardWarning?: string | undefined;
+  readonly discardWarning?: DiscardWarning | undefined;
   readonly children: ReactNode;
 };
 
@@ -44,7 +52,11 @@ export function ModalDialog({ labelledBy, onClose, discardWarning, children }: M
       // page cancel it after the person has interacted with it. An Escape the key handler
       // stopped sends none.
       onCancel={(event) => {
-        if (discardWarning !== undefined && event.cancelable && !askToConfirm(discardWarning)) {
+        if (
+          discardWarning !== undefined &&
+          event.cancelable &&
+          !discardWarning.confirm(discardWarning.question)
+        ) {
           event.preventDefault();
         }
       }}
@@ -61,8 +73,11 @@ export function ModalDialog({ labelledBy, onClose, discardWarning, children }: M
 }
 
 /** On Escape, asks the discard warning if there is one, and closes the dialog only if they agree. */
-function askOnEscape(event: KeyboardEvent<HTMLDialogElement>, discardWarning: string | undefined) {
+function askOnEscape(
+  event: KeyboardEvent<HTMLDialogElement>,
+  discardWarning: DiscardWarning | undefined,
+) {
   if (discardWarning === undefined || event.key !== 'Escape') return;
   event.preventDefault();
-  if (askToConfirm(discardWarning)) event.currentTarget.close();
+  if (discardWarning.confirm(discardWarning.question)) event.currentTarget.close();
 }

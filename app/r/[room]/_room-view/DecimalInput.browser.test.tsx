@@ -10,6 +10,7 @@ import {
   refusalMessage,
   unreadableNumberMessage,
 } from './DecimalInput';
+import { fakePageHide } from './pageHide.testing';
 
 const message = 'Type a number, such as 12.50.';
 
@@ -21,24 +22,19 @@ async function renderInput(
   const onCommit = vi.fn<(text: string) => FieldCommit>(commits);
   const screen = await render(
     <DecimalInput currency={null} aria-label="Tip" value={value} onCommit={onCommit} />,
+    { wrapper: pageHide.wrapper },
   );
   const field = screen.getByRole('textbox', { name: 'Tip' });
   return { screen, field, onCommit };
 }
 
-// The page lifecycle's adapter, replaced so a test can hide the page. Its own test covers which
+// The page's hiding, faked so a test can hide the page. createPageHide's own test covers which
 // events hide it.
-const pageHide = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
-vi.mock('./pageHide', () => ({
-  onPageHide(listener: () => void) {
-    pageHide.listeners.add(listener);
-    return () => pageHide.listeners.delete(listener);
-  },
-}));
+const pageHide = fakePageHide();
 
 /** Hides the page, as switching apps on a phone or closing the tab does. */
 function hidePage() {
-  for (const listener of pageHide.listeners) listener();
+  pageHide.hidePage();
 }
 
 describe('DecimalInput', () => {
@@ -122,6 +118,7 @@ describe('DecimalInput', () => {
           onCommit={() => 'notANumber'}
         />
       </>,
+      { wrapper: pageHide.wrapper },
     );
     const field = screen.getByRole('textbox', { name: 'Tip' });
     await expect.element(field).toHaveAccessibleDescription("12,50 Can't read this amount");
@@ -240,6 +237,7 @@ describe('DecimalInput with a currency', () => {
     const onCommit = vi.fn<(text: string) => FieldCommit>(() => 'accepted');
     const screen = await render(
       <DecimalInput aria-label="Price" value={value} currency={currency} onCommit={onCommit} />,
+      { wrapper: pageHide.wrapper },
     );
     const field = screen.getByRole('textbox', { name: 'Price' });
     return { screen, field, onCommit };
@@ -280,6 +278,7 @@ describe('DecimalInput with a currency', () => {
     const onCommit = vi.fn<(text: string) => FieldCommit>(() => 'notANumber');
     const screen = await render(
       <DecimalInput aria-label="Price" value={1250} currency={eur} onCommit={onCommit} />,
+      { wrapper: pageHide.wrapper },
     );
     const field = screen.getByRole('textbox', { name: 'Price' });
     await userEvent.fill(field, 'twelve');
@@ -404,6 +403,7 @@ describe('unreadableNumberMessage', () => {
         value={4}
         onCommit={() => 'accepted'}
       />,
+      { wrapper: pageHide.wrapper },
     );
     const field = screen.getByRole('textbox', { name: 'Tip' });
     await expect.element(field).toHaveAttribute('name', 'tip');
@@ -419,6 +419,7 @@ describe('unreadableNumberMessage', () => {
         value={4}
         onCommit={() => 'accepted'}
       />,
+      { wrapper: pageHide.wrapper },
     );
     await expect.element(screen.getByRole('textbox', { name: 'Tip' })).toHaveClass('input', 'w-24');
   });

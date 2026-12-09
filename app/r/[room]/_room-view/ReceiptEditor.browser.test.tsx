@@ -1,7 +1,7 @@
+import { fakePageHide } from './pageHide.testing';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import * as Y from 'yjs';
 import { ReceiptEditor } from './ReceiptEditor';
 import type { RateFetcher } from './exchangeRateState';
 import { currencyCodeSchema } from '@/domain/money/currency';
@@ -12,7 +12,7 @@ import {
   getExchangeRate,
   refreshExchangeRate,
 } from '@/services/exchangeRates';
-import { ReceiptStore } from '@/sync/receiptStore';
+import { storeOver } from '@/sync/receiptStore.testing';
 
 // 14:00 UTC on 30 November 2026, when the editor opens. The browser tests run in en-US, in UTC.
 const openedAt = Temporal.Instant.from('2026-11-30T14:00Z').epochMilliseconds;
@@ -32,7 +32,7 @@ function fakeClock(start: number) {
 // fake network, an in-memory cache and a fake clock.
 async function renderEditor() {
   const clock = fakeClock(openedAt);
-  const store = new ReceiptStore(new Y.Doc());
+  const store = storeOver();
   store.setMeta('title', 'Trattoria Da Enzo');
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
   const rates = new Map<string, CachedRate>();
@@ -52,12 +52,19 @@ async function renderEditor() {
     fetch: network,
   };
   const rateFetcher: RateFetcher = {
-    get: (base, quote) => getExchangeRate(base, quote, { now: clock.now() }, sources),
-    refresh: (base, quote) => refreshExchangeRate(base, quote, { now: clock.now() }, sources),
+    get: (base, quote) => getExchangeRate(base, quote, clock.now(), sources),
+    refresh: (base, quote) => refreshExchangeRate(base, quote, clock.now(), sources),
   };
   const notify = vi.fn<(message: string) => void>();
   const screen = await render(
-    <ReceiptEditor store={store} rateFetcher={rateFetcher} now={clock.now} notify={notify} />,
+    <ReceiptEditor
+      store={store}
+      rateFetcher={rateFetcher}
+      now={clock.now}
+      timeZone={() => 'Europe/Rome'}
+      notify={notify}
+    />,
+    { wrapper: fakePageHide().wrapper },
   );
   return { screen, store, network, notify, clock };
 }

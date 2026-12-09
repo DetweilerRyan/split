@@ -4,8 +4,8 @@ import * as Y from 'yjs';
 import { maxAmount } from '../domain/money/amount';
 import { currencyCodeSchema, fromMinor, toMinor } from '../domain/money/currency';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
-import { ReceiptStore } from './receiptStore';
 import { seedUpdate } from './seedCodec';
+import { storeOver } from './receiptStore.testing';
 
 // Ids that never start `item-`, the form an empty id is stored as, so every id stays distinct.
 const itemId = fc.oneof(fc.constant(''), fc.stringMatching(/^[a-z0-9]{1,12}$/));
@@ -61,7 +61,7 @@ describe('reading back a room the server wrote from a seed', () => {
       fc.property(seed, (receiptSeed) => {
         const doc = new Y.Doc();
         Y.applyUpdate(doc, seedUpdate(receiptSeed));
-        const store = new ReceiptStore(doc);
+        const store = storeOver(doc);
 
         expect(store.getSnapshot().items.map(({ id, name }) => ({ id, name }))).toStrictEqual(
           receiptSeed.items.map((seedItem, index) => ({

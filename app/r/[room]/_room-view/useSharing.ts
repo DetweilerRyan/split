@@ -9,18 +9,19 @@ export type CopyTarget = Pick<Clipboard, 'writeText'> | undefined;
 
 /**
  * Sharing the room: the share dialog, the room's link on the site at `origin`, and copying the
- * link or the receipt's summary to `clipboard`. With no `origin`, as on the server, the link is
- * blank.
+ * link or the receipt's summary to `clipboard`. `origin` is the deployment serving the page, such
+ * as `https://split.example`. A preview's own address keeps a shared link on that preview, whose
+ * rooms are in a separate Liveblocks project.
  */
 export function useSharing(
   roomId: RoomId,
   snapshot: RoomSnapshot,
   clipboard: CopyTarget,
   showToast: (message: string) => void,
-  origin: string | null,
+  origin: string,
 ) {
   const [open, setOpen] = useState(false);
-  const url = origin !== null ? `${origin}${roomPath(roomId)}` : '';
+  const url = `${origin}${roomPath(roomId)}`;
 
   function openDialog() {
     setOpen(true);

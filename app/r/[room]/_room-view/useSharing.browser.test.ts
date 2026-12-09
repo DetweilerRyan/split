@@ -15,7 +15,7 @@ function fakeClipboard() {
 const site = 'https://split.example';
 
 // `null` stands for no clipboard, since `undefined` would take the default.
-async function setup(target: CopyTarget | null = fakeClipboard(), origin: string | null = site) {
+async function setup(target: CopyTarget | null = fakeClipboard(), origin = site) {
   const clipboard = target ?? undefined;
   const showToast = vi.fn();
   const hook = await renderHook(() => useSharing(roomId, snapshot, clipboard, showToast, origin));
@@ -31,9 +31,9 @@ describe('useSharing', () => {
     expect(hook.current().url).toBe('https://split.example/r/split-r1');
   });
 
-  it('has no link without an origin, as on the server', async () => {
-    const hook = await setup(fakeClipboard(), null);
-    expect(hook.current().url).toBe('');
+  it('links to the room on the deployment it is given, such as a preview', async () => {
+    const hook = await setup(fakeClipboard(), 'https://split-git-branch.vercel.app');
+    expect(hook.current().url).toBe('https://split-git-branch.vercel.app/r/split-r1');
   });
 
   it('opens and closes the share dialog', async () => {

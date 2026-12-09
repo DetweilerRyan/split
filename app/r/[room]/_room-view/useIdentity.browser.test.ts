@@ -1,22 +1,25 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
-import { ReceiptStore } from '@/sync/receiptStore';
+import { fakeDevice } from '@/sync/deviceStorage.testing';
+import { createSavedIdentity } from '@/sync/savedIdentity';
 import { useReceiptStore } from '@/sync/useReceiptStore';
 import { useIdentity } from './useIdentity';
+import { storeOver } from '@/sync/receiptStore.testing';
 
 const roomId = roomIdSchema.parse('split-r1');
 
 async function setup(names: readonly string[], doc = new Y.Doc()) {
-  const store = new ReceiptStore(doc);
+  const store = storeOver(doc);
   names.forEach((name) => store.addParticipant(name));
   const registrar = { store, setIdentity: vi.fn() };
   const showToast = vi.fn();
+  const savedIdentity = createSavedIdentity(fakeDevice());
   const hook = await renderHook(() => {
     const snapshot = useReceiptStore(store);
-    return useIdentity(registrar, roomId, snapshot.participants, showToast);
+    return useIdentity(registrar, roomId, snapshot.participants, showToast, savedIdentity);
   });
   function current() {
     return hook.result.current;
@@ -26,8 +29,6 @@ async function setup(names: readonly string[], doc = new Y.Doc()) {
   }
   return { act: hook.act, current, participantNames, showToast };
 }
-
-beforeEach(() => window.localStorage.clear());
 
 describe('useIdentity', () => {
   it("has no you while there's nobody on the bill to be", async () => {

@@ -10,7 +10,6 @@ import {
   type RoomMeta,
   type RoomSnapshot,
   findParticipant,
-  itemIdSchema,
   parseItemId,
   participantFieldsSchema,
   participantId,
@@ -163,7 +162,14 @@ export class ReceiptStore {
     | { readonly stored: Readonly<Record<string, unknown>>; readonly meta: RoomMeta }
     | undefined;
 
-  constructor(private readonly ydoc: Y.Doc) {
+  /**
+   * A store over the room's document `ydoc`. `newItemId` makes each new item's id, such as from
+   * `createItemId` and the shell's clock and randomness.
+   */
+  constructor(
+    private readonly ydoc: Y.Doc,
+    private readonly newItemId: () => ItemId,
+  ) {
     this.meta = ydoc.getMap<unknown>('meta');
     this.participants = ydoc.getMap<unknown>('participants');
     this.items = ydoc.getMap<unknown>('items');
@@ -268,9 +274,7 @@ export class ReceiptStore {
   }
 
   addItem(name: string, en: string, eur: Amount): void {
-    const id = itemIdSchema.parse(
-      `item-${Temporal.Now.instant().epochMilliseconds}-${Math.random().toString(36).slice(2, 7)}`,
-    );
+    const id = this.newItemId();
     const item = new Y.Map<unknown>();
     item.set('id', id);
     item.set('order', this.items.size);

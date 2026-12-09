@@ -43,8 +43,9 @@ const STORE = 'rates';
 export const RATE_TTL_MS = 12 * 60 * 60 * 1000;
 const API = 'https://api.frankfurter.dev/v1/latest';
 
-function openDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+/** Opens the rates' database in `indexedDB`, or gives `null` when there's none or it won't open. */
+function openDb(indexedDB: RatePlatform['indexedDB']): Promise<IDBDatabase | null> {
+  if (indexedDB === undefined) return Promise.resolve(null);
   return new Promise((resolve) => {
     try {
       const request = indexedDB.open(DB_NAME, 1);
@@ -57,8 +58,8 @@ function openDb(): Promise<IDBDatabase | null> {
   });
 }
 
-async function readCache(key: string): Promise<unknown> {
-  const db = await openDb();
+async function readCache(indexedDB: RatePlatform['indexedDB'], key: string): Promise<unknown> {
+  const db = await openDb(indexedDB);
   if (db === null) return null;
   return new Promise((resolve) => {
     try {
@@ -71,8 +72,12 @@ async function readCache(key: string): Promise<unknown> {
   });
 }
 
-async function writeCache(key: string, value: CachedRate): Promise<void> {
-  const db = await openDb();
+async function writeCache(
+  indexedDB: RatePlatform['indexedDB'],
+  key: string,
+  value: CachedRate,
+): Promise<void> {
+  const db = await openDb(indexedDB);
   if (db === null) return;
   await new Promise<void>((resolve) => {
     try {
@@ -102,24 +107,36 @@ export type RateSources = {
   readonly fetch: (url: string) => Promise<Pick<Response, 'ok' | 'status' | 'json'>>;
 };
 
-// fetch is wrapped, since a browser refuses it when it's called as another object's method.
-const browserSources: RateSources = {
-  cache: { read: readCache, write: writeCache },
-  fetch: (url) => fetch(url),
+/**
+ * What `rateSources` reads of the browser: its IndexedDB, `undefined` where there's none, and its
+ * `fetch`. The composition root passes `window`, which keeps `fetch` bound to it.
+ */
+export type RatePlatform = {
+  readonly indexedDB: Pick<IDBFactory, 'open'> | undefined;
+  readonly fetch: (url: string) => Promise<Pick<Response, 'ok' | 'status' | 'json'>>;
 };
 
-/** When a rate is asked for: `now` in epoch ms, which defaults to the current time. */
-type RateOptions = { readonly now?: number };
+/** The rates' sources in the browser: a cache in `platform`'s IndexedDB, and its network. */
+export function rateSources(platform: RatePlatform): RateSources {
+  return {
+    cache: {
+      read: (key) => readCache(platform.indexedDB, key),
+      write: (key, rate) => writeCache(platform.indexedDB, key, rate),
+    },
+    fetch: (url) => platform.fetch(url),
+  };
+}
 
 /**
  * Gets a base->quote rate. Fresh cached values are used first; on network failure a stale
- * cached value is returned. Resolves to null when no rate is available (e.g. offline).
+ * cached value is returned. Resolves to null when no rate is available (e.g. offline). `now` is
+ * the time in epoch ms, and `sources` are where rates are kept and fetched from.
  */
 export async function getExchangeRate(
   base: CurrencyCode,
   quote: CurrencyCode,
-  { now = Temporal.Now.instant().epochMilliseconds }: RateOptions = {},
-  sources: RateSources = browserSources,
+  now: number,
+  sources: RateSources,
 ): Promise<ExchangeRate | null> {
   if (base === quote) return sameCurrency(base, now);
   const cached = await readCached(sources.cache, base, quote);
@@ -139,8 +156,8 @@ export async function getExchangeRate(
 export async function refreshExchangeRate(
   base: CurrencyCode,
   quote: CurrencyCode,
-  { now = Temporal.Now.instant().epochMilliseconds }: RateOptions = {},
-  sources: RateSources = browserSources,
+  now: number,
+  sources: RateSources,
 ): Promise<ExchangeRate | null> {
   if (base === quote) return sameCurrency(base, now);
   try {

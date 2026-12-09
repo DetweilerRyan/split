@@ -6,6 +6,7 @@ import {
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import type { ReceiptStore } from '@/sync/receiptStore';
+import type { SavedIdentity } from '@/sync/savedIdentity';
 import type { RoomProvider } from '@/sync/yjsProvider';
 import { useActiveIdentity } from './useActiveIdentity';
 
@@ -17,16 +18,18 @@ export type ParticipantRegistrar = {
 
 /**
  * Who you are in the room, and the identity picker: whether it's open, and choosing, adding and
- * removing a participant. Pass the same `registrar` on every render, since `useActiveIdentity`
- * tells it the identity again whenever it changes.
+ * removing a participant. Who you were is read from and saved to `savedIdentity`. Pass the same
+ * `registrar` and `savedIdentity` on every render, since `useActiveIdentity` tells the registrar
+ * the identity again whenever either changes.
  */
 export function useIdentity(
   registrar: ParticipantRegistrar,
   roomId: RoomId,
   participants: readonly Participant[],
   showToast: (message: string) => void,
+  savedIdentity: SavedIdentity,
 ) {
-  const [activeId, setActiveId] = useActiveIdentity(registrar, roomId, participants);
+  const [activeId, setActiveId] = useActiveIdentity(registrar, roomId, participants, savedIdentity);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   function openPicker() {

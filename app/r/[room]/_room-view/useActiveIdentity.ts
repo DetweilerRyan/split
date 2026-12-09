@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { readSavedIdentity, saveIdentity, subscribeToSavedIdentity } from '@/sync/savedIdentity';
+import type { SavedIdentity } from '@/sync/savedIdentity';
 import type { RoomProvider } from '@/sync/yjsProvider';
 import type { ParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
@@ -10,23 +10,28 @@ type Participant = {
   readonly colorIdx: number;
 };
 
+/**
+ * Who you are in the room: the participant chosen, else the one `savedIdentity` holds for the
+ * room, else the first. It tells `provider` whenever that changes, and saves it.
+ */
 export function useActiveIdentity(
   provider: Pick<RoomProvider, 'setIdentity'>,
   roomId: RoomId,
   participants: readonly Participant[],
+  savedIdentity: SavedIdentity,
 ) {
   const [chosenId, setActiveId] = useState<ParticipantId | null>(null);
 
-  // The identity saved for this room lives in localStorage, which changes without React
+  // The identity saved for this room lives in the device's storage, which changes without React
   // knowing (another tab can save one), so it is read as an external store rather than during
   // render. There is no saved identity on the server.
   const subscribe = useCallback(
-    (onChange: () => void) => subscribeToSavedIdentity(roomId, onChange),
-    [roomId],
+    (onChange: () => void) => savedIdentity.subscribe(roomId, onChange),
+    [roomId, savedIdentity],
   );
   const savedId = useSyncExternalStore(
     subscribe,
-    () => readSavedIdentity(roomId),
+    () => savedIdentity.read(roomId),
     () => null,
   );
 
@@ -51,8 +56,8 @@ export function useActiveIdentity(
         ? { id: identity.id, name: identity.name, colorIdx: identity.colorIdx }
         : null,
     );
-    if (identity !== undefined) saveIdentity(roomId, identity.id);
-  }, [activeId, provider, roomId, participants]);
+    if (identity !== undefined) savedIdentity.save(roomId, identity.id);
+  }, [activeId, provider, roomId, participants, savedIdentity]);
 
   return [activeId, setActiveId] as const;
 }

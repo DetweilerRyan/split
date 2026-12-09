@@ -7,8 +7,8 @@ import { type ReceiptSeed, receiptSeedSchema } from '../domain/receipt/receiptSe
 import { createRoomId, roomIdSchema } from '../domain/room/roomId';
 import { encodeRoomId, roomPath } from '../domain/room/roomPath';
 import { savedIdentityKey, type SavedIdentityKey } from './savedIdentity';
-import { getRoomProvider, indexedDbName } from './yjsProvider';
-import { ReceiptStore } from './receiptStore';
+import { type RoomPlatform, getRoomProvider, indexedDbName } from './yjsProvider';
+import { itemIdsInTurn, storeOver } from './receiptStore.testing';
 
 /** A seed as an agent writes it. */
 type WrittenSeed = z.input<typeof receiptSeedSchema>;
@@ -70,7 +70,7 @@ describe('receipt currency in a new room', () => {
       rateDate: '2026-11-01',
     });
 
-    const snapshot = new ReceiptStore(doc).getSnapshot();
+    const snapshot = storeOver(doc).getSnapshot();
     expect([snapshot.displayCurrency, snapshot.rate, rateDateText(snapshot.rateDate)]).toEqual([
       'USD',
       1.08,
@@ -103,10 +103,11 @@ describe("a new room's items", () => {
     ];
 
     const doc = roomFrom({ ...written, total: 6, items });
-    expect(new ReceiptStore(doc).getSnapshot().items.map(({ id }) => id)).toEqual([
-      'soup',
-      'item-1',
-    ]);
+    expect(
+      storeOver(doc)
+        .getSnapshot()
+        .items.map(({ id }) => id),
+    ).toEqual(['soup', 'item-1']);
   });
 
   it('names an item with no printed name Receipt Item', () => {
@@ -218,7 +219,7 @@ describe("a new room's roster", () => {
     const roster = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8'];
 
     const doc = roomFrom({ ...written, roster });
-    const { participants } = new ReceiptStore(doc).getSnapshot();
+    const { participants } = storeOver(doc).getSnapshot();
     expect(Object.fromEntries(participants.map(({ name, colorIdx }) => [name, colorIdx]))).toEqual({
       A1: 0,
       A2: 1,
@@ -234,10 +235,11 @@ describe("a new room's roster", () => {
   it('adds nobody for a roster name with no letter or digit', () => {
     const doc = roomFrom({ ...written, roster: ['李', '!!!', 'Мария'] });
 
-    expect(new ReceiptStore(doc).getSnapshot().participants.map(({ id }) => id)).toEqual([
-      'p-李',
-      'p-мария',
-    ]);
+    expect(
+      storeOver(doc)
+        .getSnapshot()
+        .participants.map(({ id }) => id),
+    ).toEqual(['p-李', 'p-мария']);
   });
 
   it('adds a name that stands for one already added only once, as the first name wrote it', () => {
@@ -260,8 +262,15 @@ describe('RoomId at compile time', () => {
     expectTypeOf(roomPath).toBeCallableWith(roomId);
     // @ts-expect-error a plain string is not a RoomId
     expectTypeOf(roomPath).toBeCallableWith('split-k3x9');
+    const platform: RoomPlatform = {
+      cache: {},
+      liveblocksBaseUrl: null,
+      auth: () => Promise.reject(new Error('A type check calls no auth callback.')),
+      newItemId: itemIdsInTurn(),
+    };
+    expectTypeOf(getRoomProvider).toBeCallableWith(roomId, platform);
     // @ts-expect-error the encoded URL segment is not a RoomId
-    expectTypeOf(getRoomProvider).toBeCallableWith(encodedSegment);
+    expectTypeOf(getRoomProvider).toBeCallableWith(encodedSegment, platform);
     // @ts-expect-error a plain string is not a RoomId
     expectTypeOf(savedIdentityKey).toBeCallableWith('split-k3x9');
     // @ts-expect-error a plain string is not a RoomId
