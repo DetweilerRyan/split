@@ -1,5 +1,5 @@
-// The environment, checked: `publicEnv`, which the browser's sync provider reads, and
-// `serverEnv()`, which only the server reads. next.config.ts imports this module, so a malformed
+// The environment, checked: `publicEnv`, which the browser's sync provider reads, `serverEnv()`,
+// which only the server reads, and `mcpServerUrl()`, which next.config.ts builds into the home page. next.config.ts imports this module, so a malformed
 // public value fails `next build`, as the owner chose for #183. Next inlines each `NEXT_PUBLIC_`
 // value into the browser's bundle only where it's read as `process.env.NAME`, so each is read that
 // way below, and nowhere else. A server variable has no `NEXT_PUBLIC_` prefix, so it never reaches
@@ -71,6 +71,33 @@ const serverEnvSchema = z
  */
 export type ServerEnv = z.output<typeof serverEnvSchema>;
 
+/**
+ * The production site's host, from Vercel's system variable `VERCEL_PROJECT_PRODUCTION_URL`: a
+ * host with no protocol, such as `split.detweiler.me`. Vercel sets it on production and preview
+ * builds, to production's domain on both
+ * (https://vercel.com/docs/environment-variables/system-environment-variables). Unset or blank, as
+ * in local and CI builds, it reads as `''`.
+ */
+const productionHostSchema = settingText.pipe(
+  z.union([
+    z.literal(''),
+    z.hostname({
+      error:
+        'must be a host with no protocol, such as split.detweiler.me, as Vercel sets it, or be left unset for a local build',
+    }),
+  ]),
+);
+
+/** The local server's origin, which `next start` and `next dev` serve from by default. */
+const LOCAL_ORIGIN = 'http://localhost:3000';
+
+/** The MCP server's address, from the production host, keyed by the variable's name. */
+const mcpServerUrlSchema = z
+  .object({ VERCEL_PROJECT_PRODUCTION_URL: productionHostSchema })
+  .transform(({ VERCEL_PROJECT_PRODUCTION_URL: host }) =>
+    host === '' ? `${LOCAL_ORIGIN}/api/mcp` : `https://${host}/api/mcp`,
+  );
+
 /** The error for a failed parse: each variable that's missing or malformed, and its form. */
 function malformed(issues: readonly z.core.$ZodIssue[]): Error {
   const problems = issues.map((issue) => `- ${String(issue.path[0])} ${issue.message}.`);
@@ -105,6 +132,27 @@ export function serverEnv(): ServerEnv {
   return parseServerEnv({
     LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
     NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+  });
+}
+
+/**
+ * `variables` checked for the MCP server's address: `https://<host>/api/mcp` on production's host,
+ * or the local server's when it's unset or blank. An error names a malformed host.
+ */
+export function parseMcpServerUrl(variables: Readonly<Record<string, string | undefined>>): string {
+  const result = mcpServerUrlSchema.safeParse(variables);
+  if (result.success) return result.data;
+  throw malformed(result.error.issues);
+}
+
+/**
+ * The MCP server's address, as the home page shows it. next.config.ts builds it in, so the page
+ * stays static. It has an accessor of its own, not a place in `serverEnv()`, since that needs the
+ * Liveblocks secret, and `next build` runs without it in CI and locally.
+ */
+export function mcpServerUrl(): string {
+  return parseMcpServerUrl({
+    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
   });
 }
 

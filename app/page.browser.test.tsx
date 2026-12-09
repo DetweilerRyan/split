@@ -13,7 +13,7 @@ describe('HomePage', () => {
     await expect
       .element(screen.getByRole('listitem').first())
       .toHaveTextContent(
-        `Connect your AI assistant to the SplitSmart MCP server at ${window.location.origin}/api/mcp.`,
+        'Connect your AI assistant to the SplitSmart MCP server at http://localhost:3000/api/mcp.',
       );
     expect(
       screen
@@ -25,5 +25,18 @@ describe('HomePage', () => {
       'Send it a photo of the receipt.',
       'Share the room link it gives you with the table.',
     ]);
+  });
+
+  it('says older links no longer work, and to ask for a new room link', async () => {
+    const screen = await render(<HomePage />);
+
+    await expect
+      .element(
+        screen.getByText(
+          'Older SplitSmart links no longer work, so ask whoever sent one for a new room link.',
+          { exact: true },
+        ),
+      )
+      .toBeVisible();
   });
 });
