@@ -98,6 +98,18 @@ const placement = fc.constantFrom<Placement>(
   { before: "if (ready) return import('./a');", after: 'return null;', late: false },
 );
 
+/** A read of `Temporal`, or an `import()`, which RoomApp's own code may make only after an await. */
+const probe = fc.constantFrom(
+  { code: 'void Temporal.Now;', reads: true },
+  { code: "void import('./p');", reads: false },
+);
+
+/**
+ * Where the probe sits: before the loader's await, after it, in a function the loader declares
+ * after it, in the loader's options, or at RoomApp's top level.
+ */
+type ProbePlace = 'before' | 'after' | 'hoisted' | 'options' | 'top';
+
 /** Code with nothing to do with the polyfill, before or after the await. */
 const filler = fc.constantFrom('', 'const ready = true;', 'console.log(ready);');
 
@@ -129,6 +141,88 @@ describe('readLoaders', () => {
           });
         },
       ),
+    );
+  });
+
+  it("reports RoomApp's own reads of Temporal and import()s by where they sit", () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(realInstall, fakeInstall),
+        placement,
+        probe,
+        fc.constantFrom<ProbePlace>('before', 'after', 'hoisted', 'options', 'top'),
+        (install, { before, after, late }, { code, reads }, at) => {
+          /** The probe's code where it sits, and nothing elsewhere. */
+          function only(place: ProbePlace) {
+            return place === at ? code : '';
+          }
+          const source = [
+            "import dynamic from 'next/dynamic';",
+            'const ready = true;',
+            install.module,
+            `export const A = dynamic(async (${install.params}) => {`,
+            `  ${before}`,
+            `  ${only('before')}`,
+            `  ${install.awaited}`,
+            `  ${only('after')}`,
+            `  ${after}`,
+            `  function probe() { ${only('hoisted')} }`,
+            `}, { loading: () => { ${only('options')} return null; } });`,
+            `export function top() { ${only('top')} }`,
+          ].join('\n');
+          // The line each place is on, from 1.
+          const line = { before: 6, after: 8, hoisted: 10, options: 11, top: 12 }[at];
+          const runsLate = at === 'after' && install.real;
+          const importsEarly = !reads && at !== 'after' && at !== 'top';
+
+          expect(readLoaders('app/RoomApp.tsx', source)).toEqual({
+            count: 1,
+            unguarded: install.real && late && !importsEarly ? [] : [4],
+            temporal: reads && !runsLate ? [line] : [],
+            early: !reads && at === 'top' ? [line] : [],
+          });
+        },
+      ),
+      {
+        examples: [
+          // Found by a local run on #302.
+          [
+            {
+              module: "import { loadTemporalPolyfill } from '@/polyfills/temporal';",
+              awaited: 'await loadTemporalPolyfill();',
+              params: '',
+              real: true,
+            },
+            { before: '', after: "return import('./a');", late: true },
+            { code: 'void Temporal.Now;', reads: true },
+            'hoisted',
+          ],
+          // Found by a local run on #302.
+          [
+            {
+              module: "import { loadTemporalPolyfill } from '@/polyfills/temporal';",
+              awaited: 'await loadTemporalPolyfill();',
+              params: '',
+              real: true,
+            },
+            { before: '', after: "return import('./a');", late: true },
+            { code: 'void Temporal.Now;', reads: true },
+            'after',
+          ],
+          // Found by a local run on #302.
+          [
+            {
+              module: "import { loadTemporalPolyfill } from '@/polyfills/temporal';",
+              awaited: 'await loadTemporalPolyfill();',
+              params: '',
+              real: true,
+            },
+            { before: '', after: "return import('./a');", late: true },
+            { code: "void import('./p');", reads: false },
+            'top',
+          ],
+        ],
+      },
     );
   });
 });

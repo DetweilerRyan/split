@@ -14,6 +14,11 @@ const read = fc
     (n: number) => `const v${n} = window[\`Temporal\`];`,
     (n: number) => `const v${n} = { Temporal };`,
     (n: number) => `const { Temporal: v${n} } = globalThis;`,
+    (n: number) => `const { ['Temporal']: v${n} } = globalThis;`,
+    (n: number) => `const v${n} = globalThis[('Temporal')];`,
+    (n: number) => `const v${n} = globalThis['Temporal' as const];`,
+    (n: number) => `const v${n} = globalThis['Temporal' satisfies string];`,
+    (n: number) => `const v${n} = globalThis['Temporal'!];`,
     (n: number) => `const v${n} = (Temporal as unknown) satisfies unknown;`,
     (n: number) => `const v${n} = Temporal!;`,
     (n: number) => `const v${n} = <Temporal.Clock />;`,
@@ -63,6 +68,28 @@ describe('readTemporalUses', () => {
           );
         },
       ),
+      {
+        examples: [
+          // Found by a local run on #302.
+          [
+            [
+              [
+                { code: (n: number) => `const v${n} = globalThis[('Temporal')];`, reads: true },
+                (code: string) => code,
+              ],
+            ],
+          ],
+          // Found by a local run on #302.
+          [
+            [
+              [
+                { code: (n: number) => `const { ['Temporal']: v${n} } = globalThis;`, reads: true },
+                (code: string) => code,
+              ],
+            ],
+          ],
+        ],
+      },
     );
   });
 });

@@ -28,8 +28,26 @@ const SKIPPED: ReadonlySet<string> = new Set([
   'ImportDeclaration',
 ]);
 
-/** Whether `node` is the string `Temporal`, quoted or in a template with nothing in it. */
-function isTemporalString(node: AstNode): boolean {
+/** The wrappers that leave the value inside them as it is: parentheses, casts and `!`. */
+const WRAPPERS: ReadonlySet<string> = new Set([
+  'ParenthesizedExpression',
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'TSNonNullExpression',
+  'TSTypeAssertion',
+]);
+
+/** `node` without the wrappers around it, such as `'Temporal'` in `('Temporal' as const)`. */
+function unwrap(node: AstNode): AstNode {
+  return WRAPPERS.has(node.type) && isNode(node.expression) ? unwrap(node.expression) : node;
+}
+
+/**
+ * Whether `wrapped` is the string `Temporal`, quoted or in a template with nothing in it, under
+ * any wrappers.
+ */
+function isTemporalString(wrapped: AstNode): boolean {
+  const node = unwrap(wrapped);
   if (node.type === 'Literal') return node.value === TEMPORAL;
   if (node.type !== 'TemplateLiteral' || !Array.isArray(node.quasis)) return false;
   const quasis: readonly unknown[] = node.quasis;
@@ -63,21 +81,23 @@ function isInert(node: AstNode, field: string, child: AstNode): boolean {
 }
 
 /**
- * The keys `node` reads by name, when it's a destructuring pattern, such as `Temporal` in
- * `const { Temporal: T } = globalThis`.
+ * The keys `node` reads by, when it's a destructuring pattern, such as `Temporal` in
+ * `const { Temporal: T } = globalThis` or `'Temporal'` in `const { ['Temporal']: T } = globalThis`.
  */
 function destructuredKeys(node: AstNode): readonly AstNode[] {
   if (node.type !== 'ObjectPattern' || !Array.isArray(node.properties)) return [];
   const properties: readonly unknown[] = node.properties;
   return properties.flatMap((property) =>
-    isNode(property) && property.computed === false && isNode(property.key) ? [property.key] : [],
+    isNode(property) && isNode(property.key) ? [property.key] : [],
   );
 }
 
 /**
  * Where code under `node` reads `Temporal`: a name, a property such as `globalThis.Temporal`, a
  * property named by the string, such as `globalThis['Temporal']`, or one a pattern destructures.
- * A comment or another string is no use. A name built at run time, such as `Reflect.get(globalThis, name)`, isn't seen.
+ * A comment is no use, and nor is a string anywhere but a member's or pattern's key: the owner chose
+ * to leave such deliberate dodges unseen (README.meta.md). So
+ * `Reflect.get(globalThis, 'Temporal')` and `const k = 'Temporal'; globalThis[k]` aren't seen.
  */
 function usesUnder(node: AstNode): readonly number[] {
   if (isTemporalName(node)) return [node.start];
