@@ -24,6 +24,8 @@ const meta = {
     onEdit: fn(),
     onShare: fn(),
   },
+  // The bar spans the page, so it renders without Storybook's padding.
+  parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof AppBar>;
 
 export default meta;
@@ -56,6 +58,7 @@ export const Editing: Story = {
 /**
  * A long title, meal and name. Each truncates with an ellipsis: the name's button stops at a set
  * width, and the receipt's initial and the start of its title, date and meal stay beside it.
+ * Below `sm`, Edit and Share show only their icons.
  */
 export const LongText: Story = {
   args: {
@@ -65,12 +68,14 @@ export const LongText: Story = {
   },
 };
 
-/**
- * The same long text on a 320px phone. Share shows only its icon, the name truncates sooner, and
- * nothing scrolls sideways.
- */
+/** The same long text on a 320px phone. The name truncates sooner, and nothing scrolls sideways. */
 export const LongTextSmallPhone: Story = {
   ...LongText,
+  globals: { viewport: { value: 'smallPhone', isRotated: false } },
+};
+
+/** Before the person has said who they are, on a 320px phone: "Who are you?" stays whole. */
+export const NotChosenSmallPhone: Story = {
   globals: { viewport: { value: 'smallPhone', isRotated: false } },
 };
 
