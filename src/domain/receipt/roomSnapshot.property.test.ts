@@ -4,6 +4,7 @@ import { amountOrZero, maxAmount } from '../money/amount';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_ITEM_ID,
+  createItemId,
   parseItemId,
   parseParticipantId,
   participantFieldsSchema,
@@ -227,6 +228,36 @@ describe('parseItemId', () => {
         fc.oneof(fc.constant(''), fc.string({ minLength: MAX_ITEM_ID + 1, maxLength: 200 })),
         (id) => {
           expect(parseItemId(id)).toBeNull();
+        },
+      ),
+    );
+  });
+});
+
+describe('createItemId', () => {
+  /** A time in epoch milliseconds, as the shell's clock gives one, from 1970 to far past today. */
+  const time = fc.nat({ max: Number.MAX_SAFE_INTEGER });
+  /** A random number as `Math.random()` gives one: from 0 up to, but not including, 1. */
+  const random = fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true });
+
+  it('makes an item id from the time and up to five base-36 digits, which parses as it is', () => {
+    fc.assert(
+      fc.property(time, random, (now, r) => {
+        const id = createItemId(now, r);
+        expect(id).toMatch(new RegExp(`^item-${now}-[0-9a-z]{0,5}$`));
+        expect(parseItemId(id)).toBe(id);
+      }),
+    );
+  });
+
+  it('gives items made in different milliseconds different ids, whatever their random numbers', () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(time, { minLength: 2, maxLength: 2 }),
+        random,
+        random,
+        ([a, b], ra, rb) => {
+          expect(createItemId(a!, ra)).not.toBe(createItemId(b!, rb));
         },
       ),
     );

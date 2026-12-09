@@ -4,6 +4,7 @@ import { rateDateText } from '../money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
 import {
   bankChargeCurrency,
+  createItemId,
   findParticipant,
   parseItemId,
   parseParticipantId,
@@ -59,6 +60,18 @@ describe('parseItemId', () => {
     expect(parseItemId('')).toBeNull();
     expect(parseItemId('x'.repeat(65))).toBeNull();
     expect(parseItemId(7)).toBeNull();
+  });
+});
+
+describe('createItemId', () => {
+  it('makes an id from the time and the first five base-36 digits of the random number', () => {
+    expect(createItemId(1764000000000, 0.375)).toBe('item-1764000000000-di');
+    expect(createItemId(1764000000000, 1 / 2048)).toBe('item-1764000000000-00ms4');
+  });
+
+  it('makes an id with no suffix from a random number of 0, which still parses', () => {
+    expect(createItemId(1764000000000, 0)).toBe('item-1764000000000-');
+    expect(parseItemId(createItemId(1764000000000, 0))).toBe('item-1764000000000-');
   });
 });
 
