@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
 import { computeReceiptMath } from '@/domain/receipt/math';
 import { type StoredItem, participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
+import { fakePageHide } from '../pageHide.testing';
 import { ItemList } from './ItemList';
 
 const ryan = participantNamed('Ryan', 0);
@@ -31,8 +32,19 @@ const dinner: readonly StoredItem[] = [
   { name: 'Espresso', eur: 2.8, claimedBy: [] },
 ];
 
+// The editing fields keep what's typed when the page hides, so the room's root provides the page's
+// hiding. A story is the root here, so it provides a fake.
+const { wrapper: PageHide } = fakePageHide();
+
 const meta = {
   component: ItemList,
+  decorators: [
+    (Story) => (
+      <PageHide>
+        <Story />
+      </PageHide>
+    ),
+  ],
   args: {
     ...listFor(dinner),
     activeId: ryan.id,

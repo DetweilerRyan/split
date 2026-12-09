@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
 import { roomSnapshotOf } from '@/sync/receiptStore.testing';
+import { fakePageHide } from './pageHide.testing';
 import { EditReceiptDrawer } from './EditReceiptDrawer';
 
 /** 2026-03-06 at 19:45 UTC, when a story's rate was last checked. */
@@ -22,8 +23,19 @@ function receiptWith(meta: Readonly<Record<string, unknown>>) {
   });
 }
 
+// The editing fields keep what's typed when the page hides, so the room's root provides the page's
+// hiding. A story is the root here, so it provides a fake.
+const { wrapper: PageHide } = fakePageHide();
+
 const meta = {
   component: EditReceiptDrawer,
+  decorators: [
+    (Story) => (
+      <PageHide>
+        <Story />
+      </PageHide>
+    ),
+  ],
   args: {
     snapshot: receiptWith({}),
     refresh: { status: 'idle', checkedAt: null },
