@@ -5,7 +5,7 @@ How SplitSmart's environments differ, and what a build checks before it deploys.
 ## Environments
 
 - **Local runs and CI** build and test with no secrets and no `VERCEL_ENV`. They use Liveblocks' dev server.
-- **Previews and production** are Vercel deploys. Vercel sets `VERCEL_ENV` to `preview` or `production`, and gives the build that environment's variables.
+- **Previews and production** are Vercel deploys. Vercel sets `VERCEL_ENV` to `preview` or `production`, and gives the build that environment's variables. It sets `VERCEL_ENV` only while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
 - **Keep local and CI builds running without secrets.** Skip only the checks that need a secret there, and keep every other check.
 
 Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](../sandbox/secrets.md).
@@ -15,7 +15,7 @@ Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](..
 These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How the app reads and checks each variable is in [Types and schemas](types-and-schemas.md#the-environment).
 
 - **Fail `next build` on any public variable that's set but malformed.**
-- **Fail a Vercel production or preview build whose server variables are missing or malformed,** or that lacks `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets itself.
+- **Fail a Vercel production or preview build whose server variables are missing or malformed,** or that lacks `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets itself, only while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
 - **Check the server variables again when the server reads them,** since local and CI builds skip that check. A route then answers with an error, and logs which variable is wrong.
 
 ## Changing this document
