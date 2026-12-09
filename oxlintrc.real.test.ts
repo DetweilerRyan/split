@@ -387,8 +387,11 @@ function banOf(files: readonly string[]) {
   return matching.map(({ rules }) =>
     ['no-restricted-globals', 'no-restricted-properties'].map((rule) =>
       (rules[rule] ?? [])
-        .filter((entry) => typeof entry !== 'string')
-        .map((entry) => entry.name ?? `${entry.object}.${entry.property}`),
+        // The first element is the severity. A later string is a global's bare name.
+        .slice(1)
+        .map((entry) =>
+          typeof entry === 'string' ? entry : (entry.name ?? `${entry.object}.${entry.property}`),
+        ),
     ),
   );
 }
