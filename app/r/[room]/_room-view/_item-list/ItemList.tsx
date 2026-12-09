@@ -17,6 +17,8 @@ type ItemListProps = {
   readonly activeId: ParticipantId | null;
   readonly editing: boolean;
   readonly currency: CurrencyCode;
+  /** The person's locale, which the list's amounts are written in. */
+  readonly locale: string;
   /** The items' total, in major units of the currency, as the receipt rounds it. */
   readonly total: number;
   readonly filter: 'all' | 'unclaimed' | 'mine';
@@ -52,7 +54,7 @@ export function ItemList(props: ItemListProps) {
           <p className="text-xs text-slate-500">{props.items.length} line items · tap to claim</p>
         </div>
         <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-mono text-sm font-bold text-indigo-800">
-          {formatMoney(props.total, props.currency)}
+          {formatMoney(props.total, props.currency, props.locale)}
         </span>
       </div>
       {visible.length > 0 ? (
@@ -65,6 +67,7 @@ export function ItemList(props: ItemListProps) {
             activeId={props.activeId}
             editing={props.editing}
             currency={props.currency}
+            locale={props.locale}
             onClaim={props.onClaim}
             onClaimAll={props.onClaimAll}
             onUpdate={props.onUpdate}

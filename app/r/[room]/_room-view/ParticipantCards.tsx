@@ -8,6 +8,8 @@ import { UnreadableNote } from './UnreadableNote';
 
 type ParticipantCardsProps = {
   readonly snapshot: RoomSnapshot;
+  /** The person's locale, which the totals and the rate are written in, as the root reads it. */
+  readonly locale: string;
 };
 
 /** Says which day a stored rate is from, with a note when that day couldn't be read. */
@@ -20,7 +22,7 @@ function RateOf({ rateDate }: Pick<RoomSnapshot, 'rateDate'>) {
   );
 }
 
-export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
+export function ParticipantCards({ snapshot, locale }: ParticipantCardsProps) {
   const math = computeReceiptMath(snapshot);
   const headingId = useId();
   return (
@@ -34,7 +36,7 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
           const totals = math.perPerson[participant.id];
           if (totals === undefined) return null;
           function fmt(amount: number) {
-            return formatMoney(amount, math.currency);
+            return formatMoney(amount, math.currency, locale);
           }
           return (
             <article
@@ -53,7 +55,7 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
                   {totals.converted !== null && math.displayCurrency !== null ? (
                     <>
                       <p className="font-extrabold text-indigo-700">
-                        {formatMoney(totals.converted, math.displayCurrency)}
+                        {formatMoney(totals.converted, math.displayCurrency, locale)}
                         {math.isEstimatedRate ? ' est.' : ''}
                       </p>
                       <p className="text-xs text-slate-500">{fmt(totals.total)}</p>
@@ -69,7 +71,8 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
       </div>
       {math.displayCurrency !== null && math.effectiveRate !== null && (
         <p className="mt-3 text-xs text-slate-500">
-          Rate: 1 {math.currency} = {formatRate(math.effectiveRate)} {math.displayCurrency} ·{' '}
+          Rate: 1 {math.currency} = {formatRate(math.effectiveRate, locale)} {math.displayCurrency}{' '}
+          ·{' '}
           {math.isEstimatedRate ? <RateOf rateDate={snapshot.rateDate} /> : 'based on bank charge'}
         </p>
       )}

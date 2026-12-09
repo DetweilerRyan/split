@@ -71,8 +71,8 @@ function dinnerWith(
 
 const dinner = dinnerWith();
 
-async function renderCards(snapshot: RoomSnapshot) {
-  const screen = await render(<ParticipantCards snapshot={snapshot} />);
+async function renderCards(snapshot: RoomSnapshot, locale = 'en-US') {
+  const screen = await render(<ParticipantCards snapshot={snapshot} locale={locale} />);
   const region = screen.getByRole('region', { name: 'Per-person totals' });
   function card(name: string) {
     return region.getByRole('article').filter({ has: page.getByRole('heading', { name }) });
@@ -113,6 +113,18 @@ describe('ParticipantCards', () => {
     );
     await expect
       .element(region.getByText('Rate: 1 EUR = 1,450.5000 KRW · rate of 2026-03-06'))
+      .toBeVisible();
+  });
+
+  it('writes the totals and the rate in the locale it is given', async () => {
+    const { region, card } = await renderCards(dinner, 'de-DE');
+    await expectLines(card('Ryan'), [
+      'Items 100,00\u00a0€ · tips 9,49\u00a0€',
+      '120,44\u00a0$',
+      '109,49\u00a0€',
+    ]);
+    await expect
+      .element(region.getByText('Rate: 1 EUR = 1,1000 USD · based on bank charge'))
       .toBeVisible();
   });
 

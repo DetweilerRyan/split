@@ -146,6 +146,7 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
     origin: 'https://split.example',
     scheduler,
     savedIdentity: createSavedIdentity(fakeDevice()),
+    locale: 'en-US',
   };
   const screen = await render(
     <RoomView roomId={roomId} provider={provider} slots={fakeSlots} services={services} />,

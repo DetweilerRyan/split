@@ -19,6 +19,12 @@ import {
 import { storedParticipantId, storedParticipants } from './storedParticipants';
 import { storedTextSchema } from '@/utils/schemas/storedText';
 
+/**
+ * The locale whose collation orders ids that tie, such as two items with one `order`. It's fixed,
+ * not the person's, so every peer lists the room's items and people in the same order (#300).
+ */
+const ID_ORDER_LOCALE = 'en';
+
 /** The key of a participant's claim on an item in the room's `claims` map. */
 export type ClaimKey = `${ItemId}::${ParticipantId}`;
 
@@ -313,7 +319,9 @@ export class ReceiptStore {
       if (participant !== null) participants.push(participant);
     });
     participants.sort((a, b) =>
-      a.colorIdx !== b.colorIdx ? a.colorIdx - b.colorIdx : a.id.localeCompare(b.id),
+      a.colorIdx !== b.colorIdx
+        ? a.colorIdx - b.colorIdx
+        : a.id.localeCompare(b.id, ID_ORDER_LOCALE),
     );
 
     // Items' prices are read against the room's currency.
@@ -334,7 +342,7 @@ export class ReceiptStore {
     items.sort((a, b) => {
       // Each order is a finite number, as roomSnapshot.ts reads it; the ids decide a tie.
       const byOrder = a.order - b.order;
-      return byOrder !== 0 ? byOrder : a.id.localeCompare(b.id);
+      return byOrder !== 0 ? byOrder : a.id.localeCompare(b.id, ID_ORDER_LOCALE);
     });
 
     return {

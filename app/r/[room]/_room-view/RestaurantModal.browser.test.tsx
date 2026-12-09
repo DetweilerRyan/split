@@ -18,7 +18,7 @@ const noDetails = {
 };
 
 /** Renders the dialog for the restaurant with `details`, written as the room stores them. */
-async function renderModal(details: Partial<typeof noDetails> = {}) {
+async function renderModal(details: Partial<typeof noDetails> = {}, locale = 'en-US') {
   const onClose = vi.fn();
   const { title, address, phone, website, purchasedAt, mealType } = roomMetaSchema.parse({
     ...noDetails,
@@ -28,6 +28,7 @@ async function renderModal(details: Partial<typeof noDetails> = {}) {
     <RestaurantModal
       {...{ title, address, phone, website, purchasedAt, mealType }}
       roomId={roomId}
+      locale={locale}
       onClose={onClose}
     />,
   );
@@ -63,6 +64,13 @@ describe('RestaurantModal', () => {
   it('shows only the day when the receipt has no time', async () => {
     const { dialog } = await renderModal({ purchasedAt: '2026-03-06' });
     await expect.element(dialog.getByText('Fri, Mar 6, 2026', { exact: true })).toBeVisible();
+  });
+
+  it('writes when it was in the locale it is given', async () => {
+    const { dialog } = await renderModal({ purchasedAt: '2026-03-06T19:30' }, 'de-DE');
+    await expect
+      .element(dialog.getByText('Fr., 6. März 2026 · 19:30', { exact: true }))
+      .toBeVisible();
   });
 
   it('links a website that has a scheme as written', async () => {

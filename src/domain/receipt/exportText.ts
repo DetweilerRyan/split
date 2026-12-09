@@ -20,25 +20,28 @@ function rateDayText(rateDate: ParsedField<RateDate>): string {
   return rateDate.kind === 'invalid' ? `${text}, can't read this date` : text;
 }
 
-export function buildExportText(snapshot: RoomSnapshot): string {
+/** The receipt's summary, as text to paste into a chat, with its amounts and rate in `locale`. */
+export function buildExportText(snapshot: RoomSnapshot, locale: string): string {
   const math = computeReceiptMath(snapshot);
   function fmt(amount: number) {
-    return formatMoney(amount, math.currency);
+    return formatMoney(amount, math.currency, locale);
   }
   const lines = [`🧾 ${snapshot.title}`, `💱 Currency: ${math.currency}`];
   if (math.displayCurrency !== null && math.effectiveRate !== null) {
     lines.push(
-      `💱 Rate: 1 ${math.currency} = ${formatRate(math.effectiveRate)} ${math.displayCurrency}${math.isEstimatedRate ? ` (${rateDayText(snapshot.rateDate)})` : ''}`,
+      `💱 Rate: 1 ${math.currency} = ${formatRate(math.effectiveRate, locale)} ${math.displayCurrency}${math.isEstimatedRate ? ` (${rateDayText(snapshot.rateDate)})` : ''}`,
     );
     const { displayCurrency } = math;
-    const bank = amountText(snapshot.bankUsd, (amount) => formatMoney(amount, displayCurrency));
+    const bank = amountText(snapshot.bankUsd, (amount) =>
+      formatMoney(amount, displayCurrency, locale),
+    );
     if (bank !== null) lines.push(`💳 Bank charged: ${bank}`);
   }
   const cashTip = amountText(snapshot.cashTipEur, fmt);
   if (cashTip !== null) lines.push(`💶 Cash tip: ${cashTip}`);
 
   snapshot.participants.forEach((participant) => {
-    lines.push(...personLines(snapshot, math, participant));
+    lines.push(...personLines(snapshot, math, participant, locale));
   });
 
   lines.push(`Total: ${fmt(math.grandTotal)}`);
@@ -50,15 +53,16 @@ function personLines(
   snapshot: RoomSnapshot,
   math: ReceiptMath,
   participant: Participant,
+  locale: string,
 ): readonly string[] {
   const total = math.perPerson[participant.id];
   if (total === undefined) return [];
   function fmt(amount: number) {
-    return formatMoney(amount, math.currency);
+    return formatMoney(amount, math.currency, locale);
   }
   const lines = [
     total.converted !== null && math.displayCurrency !== null
-      ? `${participant.name}: ${formatMoney(total.converted, math.displayCurrency)} (${fmt(total.total)})`
+      ? `${participant.name}: ${formatMoney(total.converted, math.displayCurrency, locale)} (${fmt(total.total)})`
       : `${participant.name}: ${fmt(total.total)}`,
   ];
   snapshot.items.forEach((item, itemIndex) => {

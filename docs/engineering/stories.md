@@ -17,6 +17,7 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
   - **Build the room's data through its own schemas,** or a `<module>.testing.ts` helper, which stories may import as tests do.
   - **Pass a store or service as a plain fake,** as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says for a test.
   - **Provide a context the root provides, such as the page's hiding, with its fake,** such as `fakePageHide`'s `wrapper`, in a decorator.
+  - **Pass a fixed locale and time zone,** such as `'en-US'` and `'UTC'`, in the meta's `args`.
 - **Never mock the repository's own modules,** with `sb.mock`, `vi.mock` or anything else.
 - **Name no global in a story.** Pass a fake clock, scheduler or browser API instead. `npm run lint` checks it, as for any file under `app/` or `src/`.
 - **Make no request from a story,** as [Tests stay offline](testing/testing-conventions.md#tests-stay-offline) says for tests.

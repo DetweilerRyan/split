@@ -14,7 +14,7 @@ import {
 } from '@/services/exchangeRates';
 import { storeOver } from '@/sync/receiptStore.testing';
 
-// 14:00 UTC on 30 November 2026, when the editor opens. The browser tests run in en-US, in UTC.
+// 14:00 UTC on 30 November 2026, when the editor opens: 15:00 in Rome, the person's time zone.
 const openedAt = Temporal.Instant.from('2026-11-30T14:00Z').epochMilliseconds;
 
 /** A clock that tells the time the test sets. */
@@ -62,6 +62,7 @@ async function renderEditor() {
       rateFetcher={rateFetcher}
       now={clock.now}
       timeZone={() => 'Europe/Rome'}
+      locale="en-US"
       notify={notify}
     />,
     { wrapper: fakePageHide().wrapper },
@@ -190,7 +191,7 @@ describe('ReceiptEditor', () => {
     it('says the rate was updated, and when it was checked, and keeps focus on the button', async () => {
       const { screen, rateField, answer } = await refreshOut(1.09);
       answer();
-      await expect.element(rateField).toHaveAccessibleDescription('Rate updated Checked 2:05 PM');
+      await expect.element(rateField).toHaveAccessibleDescription('Rate updated Checked 3:05 PM');
       await expect.element(rateField).toHaveValue('1.09');
       await expect.element(rateField).toHaveAccessibleName('Rate (1 EUR = ? USD) · 2026-11-20');
       const button = screen.getByRole('button', { name: 'Refresh' });
@@ -203,7 +204,7 @@ describe('ReceiptEditor', () => {
       await userEvent.click(rateField);
       await userEvent.tab();
       answer();
-      await expect.element(rateField).toHaveAccessibleDescription('Rate updated Checked 2:05 PM');
+      await expect.element(rateField).toHaveAccessibleDescription('Rate updated Checked 3:05 PM');
       await expect.element(rateField).toHaveValue('1.09');
       expect(rateDateText(store.getSnapshot().rateDate)).toBe('2026-11-20');
     });
@@ -211,8 +212,8 @@ describe('ReceiptEditor', () => {
     it('says the rate is unchanged when the provider gives the same one', async () => {
       const { screen, rateField, answer } = await refreshOut(1.08);
       answer();
-      await expect.element(rateField).toHaveAccessibleDescription('Rate unchanged Checked 2:05 PM');
-      await expect.element(screen.getByText('Checked 2:05 PM')).toBeVisible();
+      await expect.element(rateField).toHaveAccessibleDescription('Rate unchanged Checked 3:05 PM');
+      await expect.element(screen.getByText('Checked 3:05 PM')).toBeVisible();
     });
     it('offers to refresh another display currency while the first refresh is out', async () => {
       const { screen, network } = await refreshOut(1.09);

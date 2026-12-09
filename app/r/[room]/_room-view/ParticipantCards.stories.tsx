@@ -23,7 +23,8 @@ function dinnerWith(meta: Readonly<Record<string, unknown>>) {
 
 const meta = {
   component: ParticipantCards,
-  args: { snapshot: dinnerWith({}) },
+  // A fixed locale, as the root would read it from the browser.
+  args: { snapshot: dinnerWith({}), locale: 'en-US' },
 } satisfies Meta<typeof ParticipantCards>;
 
 export default meta;

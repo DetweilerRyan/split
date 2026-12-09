@@ -27,6 +27,13 @@ const currency = fc.constantFrom(
 );
 
 /**
+ * Locales that write amounts differently, with a decimal point or comma, grouped in thousands or as
+ * India groups them, and the symbol before or after, each in the digits 0 to 9 the summary's reader
+ * here reads.
+ */
+const locale = fc.constantFrom('en-US', 'de-DE', 'fr-FR', 'en-IN', 'ja-JP');
+
+/**
  * A receipt with no tips, so each person's total is only their items. Its items may be claimed by
  * anyone, by no one, or by someone who isn't at the table, and it may be converted to a display
  * currency, which puts the receipt-currency total in brackets after the converted one.
@@ -138,8 +145,8 @@ function sum(values: readonly number[]) {
 describe('buildExportText', () => {
   it("adds up each person's item lines to their total, and everyone's to the claimed items", () => {
     fc.assert(
-      fc.property(receipt, (r) => {
-        const summary = readSummary(buildExportText(snapshotOf(r)));
+      fc.property(receipt, locale, (r, inLocale) => {
+        const summary = readSummary(buildExportText(snapshotOf(r), inLocale));
         const atTable = names.slice(0, r.participantCount);
         const claimedMinor = sum(
           r.items

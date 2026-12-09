@@ -267,11 +267,11 @@ export function rateFromField(text: string): TypedField<Rate> {
 
 /**
  * A stored amount or rate as a field shows it: in full, with at least `minimumFractionDigits`
- * decimals, never rounded, and with no grouping. It uses the decimal separator of the viewer's
- * locale, unless `locale` names another. So `amountFromField` and `rateFromField` read it back as the
+ * decimals, never rounded, and with no grouping. It uses the decimal separator of `locale`, the
+ * viewer's, which the shell passes in. So `amountFromField` and `rateFromField` read it back as the
  * same number.
  */
-export function fieldText(value: number, minimumFractionDigits: number, locale?: string): string {
+export function fieldText(value: number, minimumFractionDigits: number, locale: string): string {
   const [whole = '', decimals = ''] = positionalText(Math.abs(value)).split('.');
   const shown = decimals.padEnd(minimumFractionDigits, '0');
   const sign = value < 0 ? '-' : '';
@@ -297,13 +297,13 @@ function positionalText(number: number): string {
  * otherwise a point. A field reads only these two, so a locale with another, such as Arabic's `٫`,
  * gets a point.
  */
-function decimalSeparator(locale?: string): ',' | '.' {
+function decimalSeparator(locale: string): ',' | '.' {
   const parts = new Intl.NumberFormat(locale).formatToParts(1.5);
   return parts.find((part) => part.type === 'decimal')?.value === ',' ? ',' : '.';
 }
 
-/** An exchange rate as it's shown, in the viewer's locale unless `locale` names another, to 4 decimals. */
-export function formatRate(rate: number, locale?: string): string {
+/** An exchange rate as it's shown in `locale`, the viewer's, to 4 decimals. */
+export function formatRate(rate: number, locale: string): string {
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: 4,
     maximumFractionDigits: 4,

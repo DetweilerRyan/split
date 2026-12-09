@@ -23,6 +23,8 @@ const meta = {
       website: 'trattoriadaenzo.it',
     }),
     roomId: roomIdSchema.parse('split-enzo'),
+    // A fixed locale, as the root would read it from the browser.
+    locale: 'en-US',
     onClose: fn(),
   },
 } satisfies Meta<typeof RestaurantModal>;

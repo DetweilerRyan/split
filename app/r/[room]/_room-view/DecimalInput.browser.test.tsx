@@ -21,7 +21,13 @@ async function renderInput(
 ) {
   const onCommit = vi.fn<(text: string) => FieldCommit>(commits);
   const screen = await render(
-    <DecimalInput currency={null} aria-label="Tip" value={value} onCommit={onCommit} />,
+    <DecimalInput
+      locale="en-US"
+      currency={null}
+      aria-label="Tip"
+      value={value}
+      onCommit={onCommit}
+    />,
     { wrapper: pageHide.wrapper },
   );
   const field = screen.getByRole('textbox', { name: 'Tip' });
@@ -111,6 +117,7 @@ describe('DecimalInput', () => {
       <>
         <span id="note">12,50 Can&apos;t read this amount</span>
         <DecimalInput
+          locale="en-US"
           currency={null}
           aria-label="Tip"
           aria-describedby="note"
@@ -133,7 +140,13 @@ describe('DecimalInput', () => {
     const { screen, field } = await renderInput(4);
     await userEvent.fill(field, '5');
     await screen.rerender(
-      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => 'accepted'} />,
+      <DecimalInput
+        locale="en-US"
+        currency={null}
+        aria-label="Tip"
+        value={7.25}
+        onCommit={() => 'accepted'}
+      />,
     );
     await expect.element(field).toHaveValue('7.25');
   });
@@ -142,7 +155,13 @@ describe('DecimalInput', () => {
     const { screen, field } = await renderInput(4);
     await userEvent.fill(field, '5');
     await screen.rerender(
-      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => 'accepted'} />,
+      <DecimalInput
+        locale="en-US"
+        currency={null}
+        aria-label="Tip"
+        value={7.25}
+        onCommit={() => 'accepted'}
+      />,
     );
     await expect.element(field).toHaveValue('7.25');
     await expect.element(field).toHaveFocus();
@@ -189,7 +208,13 @@ describe('DecimalInput', () => {
     await userEvent.tab();
     await expect.element(field).toHaveAttribute('aria-invalid', 'true');
     await screen.rerender(
-      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => 'notANumber'} />,
+      <DecimalInput
+        locale="en-US"
+        currency={null}
+        aria-label="Tip"
+        value={7.25}
+        onCommit={() => 'notANumber'}
+      />,
     );
     await expect.element(field).toHaveValue('7.25');
     await expect.element(field).not.toHaveAttribute('aria-invalid');
@@ -236,7 +261,13 @@ describe('DecimalInput with a currency', () => {
   async function renderPrice(value: number | '', currency: CurrencyCode) {
     const onCommit = vi.fn<(text: string) => FieldCommit>(() => 'accepted');
     const screen = await render(
-      <DecimalInput aria-label="Price" value={value} currency={currency} onCommit={onCommit} />,
+      <DecimalInput
+        locale="en-US"
+        aria-label="Price"
+        value={value}
+        currency={currency}
+        onCommit={onCommit}
+      />,
       { wrapper: pageHide.wrapper },
     );
     const field = screen.getByRole('textbox', { name: 'Price' });
@@ -269,7 +300,13 @@ describe('DecimalInput with a currency', () => {
   it("shows a new stored value with its currency's decimals", async () => {
     const { screen, field } = await renderPrice(4, eur);
     await screen.rerender(
-      <DecimalInput aria-label="Price" value={7.5} currency={eur} onCommit={() => 'accepted'} />,
+      <DecimalInput
+        locale="en-US"
+        aria-label="Price"
+        value={7.5}
+        currency={eur}
+        onCommit={() => 'accepted'}
+      />,
     );
     await expect.element(field).toHaveValue('7.50');
   });
@@ -277,14 +314,26 @@ describe('DecimalInput with a currency', () => {
   it('keeps what you typed, and its error, when the currency changes', async () => {
     const onCommit = vi.fn<(text: string) => FieldCommit>(() => 'notANumber');
     const screen = await render(
-      <DecimalInput aria-label="Price" value={1250} currency={eur} onCommit={onCommit} />,
+      <DecimalInput
+        locale="en-US"
+        aria-label="Price"
+        value={1250}
+        currency={eur}
+        onCommit={onCommit}
+      />,
       { wrapper: pageHide.wrapper },
     );
     const field = screen.getByRole('textbox', { name: 'Price' });
     await userEvent.fill(field, 'twelve');
     await userEvent.tab();
     await screen.rerender(
-      <DecimalInput aria-label="Price" value={1250} currency={jpy} onCommit={onCommit} />,
+      <DecimalInput
+        locale="en-US"
+        aria-label="Price"
+        value={1250}
+        currency={jpy}
+        onCommit={onCommit}
+      />,
     );
     await expect.element(field).toHaveValue('twelve');
     await expect.element(field).toHaveAttribute('aria-invalid', 'true');
@@ -294,9 +343,47 @@ describe('DecimalInput with a currency', () => {
     const { screen, field } = await renderPrice(1250, eur);
     await expect.element(field).toHaveValue('1250.00');
     await screen.rerender(
-      <DecimalInput aria-label="Price" value={1250} currency={jpy} onCommit={() => 'accepted'} />,
+      <DecimalInput
+        locale="en-US"
+        aria-label="Price"
+        value={1250}
+        currency={jpy}
+        onCommit={() => 'accepted'}
+      />,
     );
     await expect.element(field).toHaveValue('1250');
+  });
+});
+
+describe('DecimalInput in a locale', () => {
+  it('shows the stored value with the decimal comma of the locale it is given', async () => {
+    const screen = await render(
+      <DecimalInput
+        locale="de-DE"
+        aria-label="Price"
+        value={12.5}
+        currency={currencyCodeSchema.decode('EUR')}
+        onCommit={() => 'accepted'}
+      />,
+      { wrapper: pageHide.wrapper },
+    );
+    await expect.element(screen.getByRole('textbox', { name: 'Price' })).toHaveValue('12,50');
+  });
+
+  it('says to type a number, with the example in the locale it is given', async () => {
+    const screen = await render(
+      <DecimalInput
+        locale="de-DE"
+        aria-label="Tip"
+        currency={null}
+        value=""
+        onCommit={() => 'notANumber'}
+      />,
+      { wrapper: pageHide.wrapper },
+    );
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Tip' }), 'four');
+    await userEvent.tab();
+    await expect.element(screen.getByText('Type a number, such as 12,50.')).toBeVisible();
   });
 });
 
@@ -312,11 +399,6 @@ describe('exampleDecimal', () => {
   it('writes the example in Latin digits in a locale whose own digits differ', () => {
     expect(exampleDecimal('ar-EG')).toBe('12.50');
   });
-
-  it("writes the example in the browser's locale when given none", () => {
-    expect(navigator.language).toBe('en-US');
-    expect(exampleDecimal()).toBe('12.50');
-  });
 });
 
 describe('refusalMessage', () => {
@@ -330,11 +412,11 @@ describe('refusalMessage', () => {
     [10_000_000_000, 'Type an amount between -10 billion and 10 billion.'],
     [1_000_000_000, 'Type an amount between -1 billion and 1 billion.'],
   ])('names the amount limit, %d, both ways, in words, for an amount past it', (limit, message) => {
-    expect(refusalMessage({ pastLimit: 'amount', limit })).toBe(message);
+    expect(refusalMessage({ pastLimit: 'amount', limit }, 'en-US')).toBe(message);
   });
 
   it('names the rate limit, in words, for a rate past it', () => {
-    expect(refusalMessage({ pastLimit: 'rate', limit: 1_000_000_000 })).toBe(
+    expect(refusalMessage({ pastLimit: 'rate', limit: 1_000_000_000 }, 'en-US')).toBe(
       'Type a rate of at most 1 billion.',
     );
   });
@@ -343,11 +425,13 @@ describe('refusalMessage', () => {
     [10_000_000_000_000, 'Type a tip between 0 and 10 trillion.'],
     [100_000_000_000, 'Type a tip between 0 and 100 billion.'],
   ])('names the tip limit, %d, from 0, in words, for a tip past it', (limit, message) => {
-    expect(refusalMessage({ pastLimit: 'tip', limit })).toBe(message);
+    expect(refusalMessage({ pastLimit: 'tip', limit }, 'en-US')).toBe(message);
   });
 
   it('says a tip below 0 cannot be negative', () => {
-    expect(refusalMessage('negativeTip')).toBe("Type a tip of 0 or more; a tip can't be negative.");
+    expect(refusalMessage('negativeTip', 'en-US')).toBe(
+      "Type a tip of 0 or more; a tip can't be negative.",
+    );
   });
 });
 
@@ -389,13 +473,10 @@ describe('unreadableNumberMessage', () => {
     expect(unreadableNumberMessage('de-DE')).toBe('Type a number, such as 12,50.');
   });
 
-  it("asks for a number, with the example in the browser's locale when given none", () => {
-    expect(unreadableNumberMessage()).toBe('Type a number, such as 12.50.');
-  });
-
   it("passes an input's own props through, such as its name and maximum length", async () => {
     const screen = await render(
       <DecimalInput
+        locale="en-US"
         currency={null}
         aria-label="Tip"
         name="tip"
@@ -413,6 +494,7 @@ describe('unreadableNumberMessage', () => {
   it('merges the class it is given after its own', async () => {
     const screen = await render(
       <DecimalInput
+        locale="en-US"
         currency={null}
         aria-label="Tip"
         className="w-24"

@@ -35,6 +35,8 @@ const meta = {
     ]),
     filter: 'all',
     onFilter: fn(),
+    // A fixed locale, as the root would read it from the browser.
+    locale: 'en-US',
   },
 } satisfies Meta<typeof UnclaimedBanner>;
 

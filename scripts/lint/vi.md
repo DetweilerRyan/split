@@ -1,6 +1,6 @@
 # `vi/by-name`
 
-An [oxlint](https://oxc.rs/docs/guide/usage/linter.html) JS plugin rule that keeps Vitest's `vi` under its own name. The repository's bans on `vi.stubGlobal` and `vi.useFakeTimers` ([testing conventions](../../docs/engineering/testing/testing-conventions.md)) follow only the name `vi`, so this rule reports each way of reaching `vi` by another name. It follows `vi` through oxlint's scope analysis, so it needs no type information.
+An [oxlint](https://oxc.rs/docs/guide/usage/linter.html) JS plugin rule that keeps Vitest's `vi` under its own name. The repository's bans on `vi.stubGlobal`, `vi.useFakeTimers` and `vi.stubEnv` ([testing conventions](../../docs/engineering/testing/testing-conventions.md)) follow only the name `vi`, so this rule reports each way of reaching `vi` by another name. It follows `vi` through oxlint's scope analysis, so it needs no type information.
 
 The plugin is one file, [`vi.ts`](vi.ts), with no runtime dependencies. Its only import is a type from `oxlint/plugins-dev`.
 

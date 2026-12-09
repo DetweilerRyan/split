@@ -11,7 +11,12 @@ import { storeOver } from '@/sync/receiptStore.testing';
 
 // RoomItems renders its real banner and list over a real store, so these tests check what a
 // person sees and does with the room's items. The banner and the list have tests of their own.
-async function renderItems({ editing = false, signedIn = true, editor = null as ReactNode } = {}) {
+async function renderItems({
+  editing = false,
+  signedIn = true,
+  editor = null as ReactNode,
+  locale = 'en-US',
+} = {}) {
   const store = storeOver();
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
   store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
@@ -24,6 +29,7 @@ async function renderItems({ editing = false, signedIn = true, editor = null as 
       store={store}
       you={you}
       mode={editing ? { kind: 'editing', editor } : { kind: 'claiming' }}
+      locale={locale}
     />,
     { wrapper: fakePageHide().wrapper },
   );
@@ -39,6 +45,21 @@ describe('RoomItems', () => {
     await expect.element(screen.getByText('€13.00 unclaimed')).toBeVisible();
   });
 
+  it('writes what is unclaimed, the total and each price in the locale it is given', async () => {
+    const { screen, item } = await renderItems({ locale: 'de-DE' });
+    await expect.element(screen.getByText('13,00\u00a0€ unclaimed')).toBeVisible();
+    const list = screen.getByRole('region', { name: 'Receipt items' });
+    await expect.element(list.getByText('13,00\u00a0€', { exact: true })).toBeVisible();
+    await expect.element(item('Pizza').getByText('10,00\u00a0€', { exact: true })).toBeVisible();
+  });
+
+  it('gives the fields the locale it is given while editing', async () => {
+    const { screen } = await renderItems({ editing: true, locale: 'de-DE' });
+    await expect
+      .element(screen.getByRole('textbox', { name: 'Price in EUR' }).first())
+      .toHaveValue('10,00');
+  });
+
   it('shows the tips as unclaimed until someone claims an item, then no longer shows them', async () => {
     const store = storeOver();
     store.setMeta('currency', currencyCodeSchema.decode('EUR'));
@@ -48,7 +69,7 @@ describe('RoomItems', () => {
     store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
     const alex = store.addParticipant('Alex');
     const screen = await render(
-      <RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} />,
+      <RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} locale="en-US" />,
       {
         wrapper: fakePageHide().wrapper,
       },
@@ -66,7 +87,7 @@ describe('RoomItems', () => {
     store.addItem('Gum', '', amountSchema(defaultCurrencyCode).decode(1.5));
     store.addItem('Mint', '', amountSchema(defaultCurrencyCode).decode(1.5));
     const screen = await render(
-      <RoomItems store={store} you={null} mode={{ kind: 'claiming' }} />,
+      <RoomItems store={store} you={null} mode={{ kind: 'claiming' }} locale="en-US" />,
       { wrapper: fakePageHide().wrapper },
     );
     const list = screen.getByRole('region', { name: 'Receipt items' });

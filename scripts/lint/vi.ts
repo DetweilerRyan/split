@@ -1,6 +1,7 @@
 // A local oxlint JS plugin that keeps Vitest's `vi` under its own name. Its one rule, `vi/by-name`,
-// reports each way of reaching `vi` by another name, which the bans on `vi.stubGlobal` and
-// `vi.useFakeTimers` wouldn't see. vi.md beside this file says what it reports and how to fix it.
+// reports each way of reaching `vi` by another name, which the bans on `vi.stubGlobal`,
+// `vi.useFakeTimers` and `vi.stubEnv` wouldn't see. vi.md beside this file says what it reports
+// and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
 import type { RuleTester } from 'oxlint/plugins-dev';
@@ -56,9 +57,9 @@ export const byName: Rule = {
     docs: { description: 'Require Vitest’s `vi` to be imported and used under its own name' },
     messages: {
       renamed:
-        "Import `vi` from 'vitest' as `vi`, and use only `vi.name`. Under another name, the bans on vi.stubGlobal and vi.useFakeTimers can't see the call (docs/engineering/testing/testing-conventions.md).",
+        "Import `vi` from 'vitest' as `vi`, and use only `vi.name`. Under another name, the bans on vi.stubGlobal, vi.useFakeTimers and vi.stubEnv can't see the call (docs/engineering/testing/testing-conventions.md).",
       aliased:
-        "Use `vi` only as `vi.name`, never as a value of its own. Under another name, the bans on vi.stubGlobal and vi.useFakeTimers can't see the call (docs/engineering/testing/testing-conventions.md).",
+        "Use `vi` only as `vi.name`, never as a value of its own. Under another name, the bans on vi.stubGlobal, vi.useFakeTimers and vi.stubEnv can't see the call (docs/engineering/testing/testing-conventions.md).",
     },
     schema: [],
   },
