@@ -52,6 +52,15 @@ export function parseItemId(value: unknown): ItemId | null {
   return result.success ? result.data : null;
 }
 
+/**
+ * A new item's id, `item-<now>-<suffix>`, from `now` in epoch milliseconds and a `random` number
+ * from 0 up to 1, such as `Math.random()` in the shell. The suffix is up to five base-36 digits of
+ * `random`, so two items added in the same millisecond almost never share an id.
+ */
+export function createItemId(now: number, random: number): ItemId {
+  return itemIdSchema.parse(`item-${now}-${random.toString(36).slice(2, 7)}`);
+}
+
 /** Where an item with no stored order sorts: after the items the app has numbered. */
 const UNORDERED = 999;
 
