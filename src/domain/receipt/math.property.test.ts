@@ -736,6 +736,7 @@ describe('claimedPercent', () => {
    * claimed charges in floating point: each its currency, decimals, percent claimed, and a
    * hundredth of its charges.
    */
+  // Found by a local run on #294.
   const shrunkExactPercents = [
     ['CLF', 4, 49, 8_087_936_091_973],
     ['EUR', 2, 21, 19_996_695_250_197],
@@ -755,6 +756,144 @@ describe('claimedPercent', () => {
     ['KWD', 3, 45, 19_999_999_992_914],
     ['KWD', 3, 95, 16_082_789_633_116],
   ] as const;
+
+  /**
+   * The receipts the claimed-share property shrank to while `claimedPercent` wasn't capped at 99:
+   * one unit claimed, and a free item or a discount unclaimed, so it came out 100.
+   */
+  // Found by a local run on #294.
+  const shrunkPastTheCap: readonly Receipt[] = [
+    {
+      currency: { written: 'bhd', code: 'BHD', exponent: 3 },
+      participantCount: 1,
+      items: [
+        { minor: 0, claims: {}, offset: 0 },
+        { minor: 1, claims: { a: true }, offset: 0 },
+      ],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: { written: 'jpy', code: 'JPY', exponent: 0 },
+      bankUsd: 0,
+      rate: 0.0001,
+    },
+    {
+      currency: { written: 'jpy', code: 'JPY', exponent: 0 },
+      participantCount: 1,
+      items: [
+        { minor: -0, claims: {}, offset: 0 },
+        { minor: 1, claims: { a: true }, offset: 0 },
+      ],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: { written: 'kwd', code: 'KWD', exponent: 3 },
+      bankUsd: 0.01,
+      rate: 0,
+    },
+    {
+      currency: { written: undefined, code: 'USD', exponent: 2 },
+      participantCount: 2,
+      items: [
+        { minor: 0, claims: {}, offset: 0 },
+        { minor: 1, claims: { b: true }, offset: 0 },
+      ],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: '',
+      bankUsd: 0.01,
+      rate: 0,
+    },
+    {
+      currency: { written: 'usd', code: 'USD', exponent: 2 },
+      participantCount: 2,
+      items: [
+        { minor: -0, claims: {}, offset: 0 },
+        { minor: 1, claims: { b: true }, offset: 0 },
+      ],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: { written: 'eur', code: 'EUR', exponent: 2 },
+      bankUsd: 0,
+      rate: 0.0001,
+    },
+    {
+      currency: { written: 'kwd', code: 'KWD', exponent: 3 },
+      participantCount: 1,
+      items: [
+        { minor: 0, claims: {}, offset: 0 },
+        { minor: 1, claims: { a: true }, offset: 0 },
+      ],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: { written: 'usd', code: 'USD', exponent: 2 },
+      bankUsd: 0.01,
+      rate: 0,
+    },
+    {
+      currency: { written: undefined, code: 'USD', exponent: 2 },
+      participantCount: 1,
+      items: [
+        { minor: 0, claims: {}, offset: 0 },
+        { minor: 1, claims: { a: true }, offset: 0 },
+      ],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: { written: 'eur', code: 'EUR', exponent: 2 },
+      bankUsd: 0.01,
+      rate: 0.0001,
+    },
+    {
+      currency: { written: 'kwd', code: 'KWD', exponent: 3 },
+      participantCount: 2,
+      items: [
+        { minor: -10_000_000_000_000, claims: {}, offset: 0 },
+        { minor: 1, claims: { b: true }, offset: 0 },
+      ],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: { written: 'kwd', code: 'KWD', exponent: 3 },
+      bankUsd: 0,
+      rate: 0.0001,
+    },
+    {
+      currency: { written: 'jpy', code: 'JPY', exponent: 0 },
+      participantCount: 1,
+      items: [
+        { minor: -10_000_000_000_000, claims: {}, offset: 0 },
+        { minor: 1, claims: { a: true }, offset: 0 },
+      ],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: { written: 'usd', code: 'USD', exponent: 2 },
+      bankUsd: 0,
+      rate: 0,
+    },
+    {
+      currency: { written: undefined, code: 'USD', exponent: 2 },
+      participantCount: 1,
+      items: [
+        { minor: -10_000_000_000_000, claims: {}, offset: 0 },
+        { minor: 1, claims: { a: true }, offset: 0 },
+      ],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: { written: 'eur', code: 'EUR', exponent: 2 },
+      bankUsd: 0,
+      rate: 0,
+    },
+    {
+      currency: { written: 'krw', code: 'KRW', exponent: 0 },
+      participantCount: 1,
+      items: [
+        { minor: 0, claims: {}, offset: 0 },
+        { minor: 1, claims: { a: true }, offset: 0 },
+      ],
+      cardTipMinor: 0,
+      cashTipMinor: 0,
+      display: { written: 'eur', code: 'EUR', exponent: 2 },
+      bankUsd: 0,
+      rate: 0.0001,
+    },
+  ];
 
   /** The receipt `exactPercent` makes of a currency, its decimals, a percent and a unit. */
   function exactPercentOf([code, exponent, percent, unit]: (typeof shrunkExactPercents)[number]) {
@@ -805,6 +944,7 @@ describe('claimedPercent', () => {
             .map((item) => Math.max(0, item.minor)),
         );
         const percent = percentOf(r) ?? NaN;
+        expect(percent).toBeLessThanOrEqual(99);
         // Counted in BigInt, as 100 times the claimed charges can pass the safe integers.
         expect(BigInt(percent) * charges <= claimed * BigInt(100)).toBe(true);
         if (percent < 99) {
@@ -812,7 +952,12 @@ describe('claimedPercent', () => {
         }
       }),
       {
-        examples: shrunkExactPercents.map((shrunk): readonly [Receipt] => [exactPercentOf(shrunk)]),
+        examples: [
+          // Found by a local run on #294.
+          ...shrunkExactPercents.map((shrunk): readonly [Receipt] => [exactPercentOf(shrunk)]),
+          // Found by a local run on #294.
+          ...shrunkPastTheCap.map((shrunk): readonly [Receipt] => [shrunk]),
+        ],
       },
     );
   });

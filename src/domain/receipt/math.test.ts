@@ -806,6 +806,7 @@ describe('claimedPercent', () => {
     ).toBe(59);
   });
 
+  // Found by a local run on #294.
   it.each([
     ['CLF', 4, 49, 8_087_936_091_973],
     ['EUR', 2, 21, 19_996_695_250_197],
@@ -840,6 +841,29 @@ describe('claimedPercent', () => {
           currency,
         ),
       ).toBe(percent);
+    },
+  );
+
+  // Found by a local run on #294.
+  it.each([
+    ['bhd', 3, 0, 'a'],
+    ['jpy', 0, -0, 'a'],
+    [undefined, 2, 0, 'b'],
+    ['usd', 2, -0, 'b'],
+    ['kwd', 3, 0, 'a'],
+    [undefined, 2, 0, 'a'],
+    ['kwd', 3, -10_000_000_000, 'b'],
+    ['jpy', 0, -10_000_000_000_000, 'a'],
+    [undefined, 2, -100_000_000_000, 'a'],
+    ['krw', 0, 0, 'a'],
+  ] as const)(
+    'stays at 99 with the currency written as %s (%i decimals), one unit claimed and %d unclaimed, as shrunk to',
+    (currency, exponent, unclaimed, claimant) => {
+      // Found by the property while the percent wasn't capped: the one priced item is claimed, so
+      // the claimed share is 100%, but an item, free or a discount, is still unclaimed.
+      // No currency written means USD, so the receipt is read as the property read it.
+      const snap = makeSnapshot(currency, [unclaimed, 1 / 10 ** exponent], [[], [claimant]]);
+      expect(claimedPercent(snap.items, snap.participants, snap.currency)).toBe(99);
     },
   );
 
