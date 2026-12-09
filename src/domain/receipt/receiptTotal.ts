@@ -18,7 +18,7 @@ export type TotalMismatch = {
 /**
  * How far `items` are from `total` in `currency`, or `null` when they're within one minor unit of
  * it, such as 0.01 EUR, 1 JPY or 0.001 KWD. Each amount is rounded to a minor unit before it's
- * added, as the split counts it. An amount too large to count in minor units never adds up.
+ * added, as the split counts it.
  */
 export function totalMismatch(
   items: readonly Amount[],
@@ -30,7 +30,6 @@ export function totalMismatch(
   const totalMinor = toMinor(total, currency) + 0;
   const differenceMinor = totalMinor - itemsMinor;
   const short = differenceMinor > 1;
-  // Written so a NaN difference, from two sums too large to be finite, is a mismatch.
   if (!short && differenceMinor >= -1) return null;
   return {
     itemsSum: fromMinor(itemsMinor, currency),

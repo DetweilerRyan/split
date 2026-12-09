@@ -175,6 +175,29 @@ describe('EditReceiptDrawer: the receipt', () => {
     expect(onMeta).not.toHaveBeenCalled();
   });
 
+  it.each(['Card tip (EUR)', 'Cash tip (EUR)', 'Receipt total before tip (EUR)', 'Bank charge'])(
+    'keeps an amount past the limit in the %s field, names the limit, and sets nothing',
+    async (label) => {
+      const limit = 'Type an amount between -1 billion and 1 billion.';
+      const { screen, onMeta } = await renderDrawer();
+      const field = screen.getByRole('textbox', { name: new RegExp(`^${RegExp.escape(label)}`) });
+      await userEvent.fill(field, '1000000000,01');
+      await userEvent.tab();
+      await expect.element(field).toHaveValue('1000000000,01');
+      await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+      await expect.element(field).toHaveAccessibleDescription(limit);
+      await expect.element(screen.getByText(limit)).toBeVisible();
+      expect(onMeta).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sets an amount typed at the limit', async () => {
+    const { screen, onMeta } = await renderDrawer();
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Card tip (EUR)' }), '-1000000000');
+    await userEvent.tab();
+    expect(onMeta).toHaveBeenCalledExactlyOnceWith('cardTipEur', -1_000_000_000);
+  });
+
   it("leaves a card tip that isn't an amount out of its field, and shows it below, marked", async () => {
     const { screen } = await renderDrawer({ cardTipEur: '12,50' });
     const card = screen.getByRole('textbox', { name: 'Card tip (EUR)', exact: true });
@@ -362,6 +385,24 @@ describe('EditReceiptDrawer: converting shares', () => {
     await expect.element(rate).toHaveAttribute('aria-invalid', 'true');
     await expect.element(rate).toHaveAccessibleDescription('Type a number, such as 12.50.');
     expect(onRate).not.toHaveBeenCalled();
+  });
+
+  it('keeps a rate past the limit in its field, names the limit, and sets nothing', async () => {
+    const { screen, onRate } = await renderDrawer(inDollars);
+    const rate = screen.getByRole('textbox', { name: /^Rate/ });
+    await userEvent.fill(rate, '1000000001');
+    await userEvent.tab();
+    await expect.element(rate).toHaveValue('1000000001');
+    await expect.element(rate).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(screen.getByText('Type a rate of at most 1 billion.')).toBeVisible();
+    expect(onRate).not.toHaveBeenCalled();
+  });
+
+  it('sets a rate typed at the limit', async () => {
+    const { screen, onRate } = await renderDrawer(inDollars);
+    await userEvent.fill(screen.getByRole('textbox', { name: /^Rate/ }), '1000000000');
+    await userEvent.tab();
+    expect(onRate).toHaveBeenCalledExactlyOnceWith(1_000_000_000);
   });
 
   it('sets no rate when you pass through the rate field without changing it', async () => {
@@ -560,6 +601,20 @@ describe('EditReceiptDrawer: adding an item', () => {
     await expect.element(price).toHaveValue('two');
     await expect.element(price).toHaveAttribute('aria-invalid', 'true');
     await expect.element(price).toHaveAccessibleDescription('Type a number, such as 12.50.');
+  });
+
+  it('adds nothing when the price is past the limit, names the limit, and keeps what you typed', async () => {
+    const limit = 'Type an amount between -1 billion and 1 billion.';
+    const { screen, onAddItem } = await renderDrawer();
+    const price = screen.getByRole('textbox', { name: 'New item price' });
+    await userEvent.fill(screen.getByRole('textbox', { name: 'New item name' }), 'Bread');
+    await userEvent.fill(price, '2000000000');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onAddItem).not.toHaveBeenCalled();
+    await expect.element(price).toHaveValue('2000000000');
+    await expect.element(price).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(price).toHaveAccessibleDescription(limit);
+    await expect.element(screen.getByText(limit)).toBeVisible();
   });
 
   it('stops saying the price is no number once you change it', async () => {

@@ -187,6 +187,9 @@ describe('roomMetaSchema', () => {
       [true, { kind: 'invalid', raw: 'true' }],
       [{ eur: 5 }, { kind: 'invalid', raw: '{"eur":5}' }],
       [Number.NaN, { kind: 'invalid', raw: 'NaN' }],
+      // Past the limit, one cent and far past it: a peer may have stored either.
+      [1_000_000_000.01, { kind: 'invalid', raw: '1000000000.01' }],
+      [-1e308, { kind: 'invalid', raw: '-1e+308' }],
     ])('reads a card tip stored as %j as %j', (stored, tip) => {
       expect(readOnly('cardTipEur', stored).cardTipEur).toStrictEqual(tip);
     });
@@ -292,6 +295,9 @@ describe('roomMetaSchema', () => {
       ['', null],
       [null, null],
       [true, null],
+      [1_000_000_000, 1_000_000_000],
+      [1_000_000_000.5, null],
+      [1e308, null],
     ])('reads a rate stored as %j as %j', (stored, rate) => {
       expect(readOnly('rate', stored).rate).toBe(rate);
     });
@@ -310,6 +316,7 @@ describe('receiptItemFieldsSchema', () => {
     ['', { kind: 'empty' }],
     ['12,50', { kind: 'invalid', raw: '12,50' }],
     [[12], { kind: 'invalid', raw: '[12]' }],
+    [1e10, { kind: 'invalid', raw: '10000000000' }],
   ])("reads an item's price stored as %j as %j", (eur, price) => {
     expect(receiptItemFieldsSchema.parse({ name: 'Pizza', en: '', eur, order: 0 })).toStrictEqual({
       name: 'Pizza',

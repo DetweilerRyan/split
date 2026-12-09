@@ -18,20 +18,44 @@ function textToNumber(text: string): number {
 }
 
 /**
- * An amount of money in a receipt's currency, such as an item's price, a tip or a bank charge: any
- * finite number, decoded from a number or from text, and encoded as a number. It may be negative,
- * as the receipt seed's amounts may, and it's never minus zero, so none shows as "-0.00".
+ * The largest amount, either way, a receipt may hold: one billion. Its minor units stay safe
+ * integers, with room for a receipt's sums. The arithmetic:
+ *
+ * - The largest exponent in `iso4217.json` is 4, as in CLF, so an amount is at most 10^13 minor units.
+ * - A seed holds at most 200 items, `MAX_ITEMS`, and two tips. A receipt's totals, and each
+ *   person's share of its items, add up at most those 202 amounts: 202 × 10^13 = 2.02 × 10^15.
+ * - That's under `Number.MAX_SAFE_INTEGER`, about 9.007 × 10^15, with room to spare: 4.4 times.
+ *
+ * A share of a tip stays within the tip while no one's items come to less than zero. A total
+ * converted to the display currency isn't bounded by this. A test in `receiptSeed.test.ts` checks
+ * the arithmetic against the list's exponents and `MAX_ITEMS`.
+ */
+export const MAX_AMOUNT = 1_000_000_000;
+
+/** Why an amount past `MAX_AMOUNT` is refused, and what to do, after the field's name. */
+export const AMOUNT_PAST_LIMIT = `must be from -${MAX_AMOUNT} to ${MAX_AMOUNT}, the largest amount SplitSmart splits; check where the amount's decimal point is`;
+
+/**
+ * An amount of money in a receipt's currency, such as an item's price, a tip or a bank charge: a
+ * number from `-MAX_AMOUNT` to `MAX_AMOUNT`, decoded from a number or from text, and encoded as a
+ * number. It may be negative, as the receipt seed's amounts may, and it's never minus zero, so none
+ * shows as "-0.00".
  */
 export const amountSchema = z.codec(
   writtenNumber,
   z
     .number()
+    .min(-MAX_AMOUNT, { error: AMOUNT_PAST_LIMIT })
+    .max(MAX_AMOUNT, { error: AMOUNT_PAST_LIMIT })
     .refine((amount) => !Object.is(amount, -0))
     .brand<'Amount'>(),
   { decode: toNumber, encode: (amount) => amount },
 );
 
-/** A finite amount of money that has been checked. Only decoding produces one. */
+/**
+ * An amount of money that has been checked: at most `MAX_AMOUNT` either way, so its minor units
+ * are safe integers. Only decoding produces one.
+ */
 export type Amount = z.infer<typeof amountSchema>;
 
 /** No money. */
@@ -46,16 +70,34 @@ export function amountOrZero(field: ParsedField<Amount>): Amount {
 }
 
 /**
- * An exchange rate: how much one unit of the receipt's currency is worth in the display currency.
- * Any finite number above 0, decoded from a number or from text, and encoded as a number.
+ * The largest exchange rate a room may hold: one billion. The largest between current currencies is
+ * in the millions, as 1 KWD in IRR. With amounts at most `MAX_AMOUNT`, a converted total stays finite
+ * at any rate under about 10^280, so the bound is for what a person can mean, not for the math.
  */
-export const rateSchema = z.codec(writtenNumber, z.number().positive().brand<'Rate'>(), {
-  decode: toNumber,
-  encode: (rate) => rate,
-});
+export const MAX_RATE = 1_000_000_000;
 
-/** An exchange rate above 0 that has been checked. Only decoding produces one. */
+/** Why a rate past `MAX_RATE` is refused, and what to do, after the field's name. */
+export const RATE_PAST_LIMIT = `must be at most ${MAX_RATE}, the largest rate SplitSmart converts at; check the rate is 1 receipt-currency unit in the display currency`;
+
+/**
+ * An exchange rate: how much one unit of the receipt's currency is worth in the display currency.
+ * A number above 0 and at most `MAX_RATE`, decoded from a number or from text, and encoded as a
+ * number.
+ */
+export const rateSchema = z.codec(
+  writtenNumber,
+  z.number().positive().max(MAX_RATE, { error: RATE_PAST_LIMIT }).brand<'Rate'>(),
+  { decode: toNumber, encode: (rate) => rate },
+);
+
+/** An exchange rate above 0 and at most `MAX_RATE` that has been checked. Only decoding produces one. */
 export type Rate = z.infer<typeof rateSchema>;
+
+/**
+ * What a person typed into a field for an amount or a rate: as `ParsedField` reads it, or
+ * `pastLimit` when it's a number past `MAX_AMOUNT` or `MAX_RATE`, so the field can name the limit.
+ */
+export type TypedField<V> = ParsedField<V> | { readonly kind: 'pastLimit'; readonly raw: string };
 
 /** A number as a person types it: digits, with a point or a comma before any decimals. */
 const TYPED_NUMBER = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
@@ -74,23 +116,29 @@ function typedNumber(text: string): ParsedField<number> {
 
 /**
  * The amount a person typed into a field: `empty` when it's blank, which a field usually writes as 0, the
- * amount when it's a number, and `invalid`, which writes nothing, when it isn't.
+ * amount when it's a number, `pastLimit` when it's a number past `MAX_AMOUNT` either way, and
+ * `invalid` when it isn't a number. Neither of the last two writes anything.
  */
-export function amountFromField(text: string): ParsedField<Amount> {
+export function amountFromField(text: string): TypedField<Amount> {
   const typed = typedNumber(text);
   if (typed.kind !== 'valid') return typed;
   const decoded = amountSchema.safeDecode(typed.value);
-  return decoded.success ? { kind: 'valid', value: decoded.data } : { kind: 'invalid', raw: text };
+  // A number as a person types one decodes unless it's past the limit.
+  return decoded.success
+    ? { kind: 'valid', value: decoded.data }
+    : { kind: 'pastLimit', raw: text };
 }
 
 /**
  * The rate a person typed into a field: `empty`, no rate, when it's blank or 0, the rate when it's
- * a number above 0, and `invalid`, which writes nothing, otherwise.
+ * a number above 0, `pastLimit` when it's past `MAX_RATE`, and `invalid`, which writes nothing,
+ * otherwise.
  */
-export function rateFromField(text: string): ParsedField<Rate> {
+export function rateFromField(text: string): TypedField<Rate> {
   const typed = typedNumber(text);
   if (typed.kind !== 'valid') return typed;
   if (typed.value === 0) return { kind: 'empty' };
+  if (typed.value > MAX_RATE) return { kind: 'pastLimit', raw: text };
   const decoded = rateSchema.safeDecode(typed.value);
   return decoded.success ? { kind: 'valid', value: decoded.data } : { kind: 'invalid', raw: text };
 }

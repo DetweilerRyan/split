@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+import { currencyCodeSchema, toMinor } from './currency';
 import {
+  AMOUNT_PAST_LIMIT,
+  MAX_AMOUNT,
+  MAX_RATE,
+  RATE_PAST_LIMIT,
   amountFromField,
   amountOrZero,
   amountSchema,
@@ -198,4 +204,91 @@ describe('formatRate', () => {
       formatRate(1.08, new Intl.NumberFormat().resolvedOptions().locale),
     );
   });
+});
+
+/** The messages of a refusal's `issues`, or none when there's no refusal. */
+function messages(issues: readonly z.core.$ZodIssue[] | undefined) {
+  return issues?.map((issue) => issue.message) ?? [];
+}
+
+describe('the amount limit', () => {
+  // One currency for each number of decimals iso4217.json gives, from 0 to 4.
+  it.each([
+    ['JPY', 0],
+    ['EUR', 2],
+    ['KWD', 3],
+    ['CLF', 4],
+  ])(
+    'decodes 1,000,000,000 either way, which is 10^(9 + %i) minor units of %s, a safe integer',
+    (code, decimals) => {
+      const currency = currencyCodeSchema.decode(code);
+      const most = amountSchema.decode(MAX_AMOUNT);
+      const least = amountSchema.decode(-MAX_AMOUNT);
+      expect([most, least]).toStrictEqual([1_000_000_000, -1_000_000_000]);
+      expect(toMinor(most, currency)).toBe(10 ** (9 + decimals));
+      expect(toMinor(least, currency)).toBe(-(10 ** (9 + decimals)));
+      expect(Number.isSafeInteger(toMinor(most, currency))).toBe(true);
+    },
+  );
+
+  it.each([
+    ['JPY', 1_000_000_001],
+    ['EUR', 1_000_000_000.01],
+    ['KWD', 1_000_000_000.001],
+    ['CLF', 1_000_000_000.0001],
+  ])('refuses an amount one minor unit of %s past it, either way, naming it', (_code, past) => {
+    const message =
+      "must be from -1000000000 to 1000000000, the largest amount SplitSmart splits; check where the amount's decimal point is";
+    expect(AMOUNT_PAST_LIMIT).toBe(message);
+    expect(messages(amountSchema.safeDecode(past).error?.issues)).toStrictEqual([message]);
+    expect(messages(amountSchema.safeDecode(-past).error?.issues)).toStrictEqual([message]);
+    expect(messages(amountSchema.safeDecode(String(past)).error?.issues)).toStrictEqual([message]);
+  });
+
+  it('keeps a stored amount past it as written, which totals count as 0', () => {
+    const field = parsedFieldGenericSchema(amountSchema);
+    expect(field.parse(1_000_000_000.01)).toStrictEqual({ kind: 'invalid', raw: '1000000000.01' });
+    expect(amountOrZero(field.parse(1_000_000_000.01))).toBe(0);
+    expect(field.parse(1e308)).toStrictEqual({ kind: 'invalid', raw: '1e+308' });
+  });
+
+  it.each([
+    ['1000000000', 1_000_000_000],
+    ['-1000000000', -1_000_000_000],
+    ['1000000000,00', 1_000_000_000],
+  ])('reads %j, typed at it, as the amount %j', (text, amount) => {
+    expect(amountFromField(text)).toStrictEqual({ kind: 'valid', value: amount });
+  });
+
+  it.each(['1000000000,01', '-1000000000.001', '1000000001', ` ${'9'.repeat(400)} `])(
+    'reads %j, a number typed past it, as past the limit, keeping the text',
+    (text) => {
+      expect(amountFromField(text)).toStrictEqual({ kind: 'pastLimit', raw: text });
+    },
+  );
+});
+
+describe('the rate limit', () => {
+  it('decodes a rate of 1,000,000,000, stored or typed', () => {
+    expect(rateSchema.decode(MAX_RATE)).toBe(1_000_000_000);
+    expect(rateFromField('1000000000')).toStrictEqual({ kind: 'valid', value: 1_000_000_000 });
+  });
+
+  it('refuses a rate past it, naming it', () => {
+    const message =
+      'must be at most 1000000000, the largest rate SplitSmart converts at; check the rate is 1 receipt-currency unit in the display currency';
+    expect(RATE_PAST_LIMIT).toBe(message);
+    expect(messages(rateSchema.safeDecode(1_000_000_000.5).error?.issues)).toStrictEqual([message]);
+  });
+
+  it('reads a stored rate past it as no rate, as the room does', () => {
+    expect(rateSchema.nullable().catch(null).parse(1_000_000_000.5)).toBeNull();
+  });
+
+  it.each(['1000000000,5', '1000000001', '1'.padEnd(401, '0')])(
+    'reads %j, a rate typed past it, as past the limit, keeping the text',
+    (text) => {
+      expect(rateFromField(text)).toStrictEqual({ kind: 'pastLimit', raw: text });
+    },
+  );
 });

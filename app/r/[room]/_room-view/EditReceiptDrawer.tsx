@@ -21,7 +21,13 @@ import { rateDateText } from '@/domain/money/rateDate';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 import type { ReceiptStore } from '@/sync/receiptStore';
 import { UnreadableAmount } from './AmountText';
-import { DecimalInput, unreadableNumberMessage } from './DecimalInput';
+import {
+  DecimalInput,
+  type FieldCommit,
+  type FieldRefusal,
+  commitTyped,
+  refusalMessage,
+} from './DecimalInput';
 import { UnreadableNote } from './UnreadableNote';
 import type { RefreshStatus } from './exchangeRateState';
 
@@ -33,35 +39,28 @@ function tipValue(tip: ParsedField<Amount>): number | '' {
 
 /**
  * Writes the amount a person typed, through `write`: 0 for a blank field, the amount for a number.
- * Returns false, writing nothing, when the text isn't a number.
+ * Writes nothing, and says why, when the text isn't a number or is past the limit.
  */
-function commitAmount(text: string, write: (amount: Amount) => void): boolean {
-  const typed = amountFromField(text);
-  if (typed.kind === 'invalid') return false;
-  write(typed.kind === 'valid' ? typed.value : zeroAmount);
-  return true;
+function commitAmount(text: string, write: (amount: Amount) => void): FieldCommit {
+  return commitTyped(amountFromField(text), 'amountPastLimit', (amount) =>
+    write(amount ?? zeroAmount),
+  );
 }
 
 /**
  * Writes the amount a person typed, through `write`: none for a blank field, the amount for a
- * number. Returns false, writing nothing, when the text isn't a number.
+ * number. Writes nothing, and says why, when the text isn't a number or is past the limit.
  */
-function commitOptionalAmount(text: string, write: (amount: Amount | null) => void): boolean {
-  const typed = amountFromField(text);
-  if (typed.kind === 'invalid') return false;
-  write(typed.kind === 'valid' ? typed.value : null);
-  return true;
+function commitOptionalAmount(text: string, write: (amount: Amount | null) => void): FieldCommit {
+  return commitTyped(amountFromField(text), 'amountPastLimit', write);
 }
 
 /**
  * Writes the rate a person typed, through `write`: no rate for a blank field or 0, the rate for a
- * number above 0. Returns false, writing nothing, when the text isn't a rate.
+ * number above 0. Writes nothing, and says why, when the text isn't a rate or is past the limit.
  */
-function commitRate(text: string, write: (rate: Rate | null) => void): boolean {
-  const typed = rateFromField(text);
-  if (typed.kind === 'invalid') return false;
-  write(typed.kind === 'valid' ? typed.value : null);
-  return true;
+function commitRate(text: string, write: (rate: Rate | null) => void): FieldCommit {
+  return commitTyped(rateFromField(text), 'ratePastLimit', write);
 }
 
 /** Calls `choose` with the currency a select's value names, decoded, unless it names none. */
@@ -99,7 +98,7 @@ type AmountFieldProps = {
   /** The amount's currency, whose decimals the field shows at least. */
   readonly currency: CurrencyCode;
   /** Writes what the person typed, as `commitAmount` or `commitOptionalAmount` does. */
-  readonly onCommit: (text: string) => boolean;
+  readonly onCommit: (text: string) => FieldCommit;
 };
 
 /**
@@ -248,21 +247,21 @@ type AddItemFormProps = {
 
 /**
  * The form that adds an item: its name, an English translation and its price. A blank price adds
- * the item at 0; a price that isn't a number adds nothing, and says so.
+ * the item at 0; a price that isn't a number, or is past the limit, adds nothing, and says why.
  */
 function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
   const [name, setName] = useState('');
   const [english, setEnglish] = useState('');
   const [price, setPrice] = useState('');
-  const [priceUnreadable, setPriceUnreadable] = useState(false);
+  const [priceRefusal, setPriceRefusal] = useState<FieldRefusal | null>(null);
   const priceErrorId = useId();
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (name.trim() === '') return;
     const added = commitAmount(price, (amount) => onAddItem(name.trim(), english.trim(), amount));
-    setPriceUnreadable(!added);
-    if (!added) return;
+    setPriceRefusal(added === 'written' ? null : added);
+    if (added !== 'written') return;
     setName('');
     setEnglish('');
     setPrice('');
@@ -293,16 +292,16 @@ function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
           autoComplete="off"
           placeholder={currency}
           value={price}
-          aria-invalid={priceUnreadable ? true : undefined}
-          aria-describedby={priceUnreadable ? priceErrorId : undefined}
+          aria-invalid={priceRefusal !== null ? true : undefined}
+          aria-describedby={priceRefusal !== null ? priceErrorId : undefined}
           onChange={(event) => {
             setPrice(event.target.value);
-            setPriceUnreadable(false);
+            setPriceRefusal(null);
           }}
         />
-        {priceUnreadable && (
+        {priceRefusal !== null && (
           <span id={priceErrorId} className="block text-xs font-semibold text-rose-700">
-            {unreadableNumberMessage()}
+            {refusalMessage(priceRefusal)}
           </span>
         )}
       </span>

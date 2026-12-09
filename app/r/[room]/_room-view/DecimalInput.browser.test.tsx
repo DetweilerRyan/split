@@ -2,13 +2,23 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { type CurrencyCode, currencyCodeSchema } from '@/domain/money/currency';
-import { DecimalInput, exampleDecimal, unreadableNumberMessage } from './DecimalInput';
+import {
+  DecimalInput,
+  commitTyped,
+  type FieldCommit,
+  exampleDecimal,
+  refusalMessage,
+  unreadableNumberMessage,
+} from './DecimalInput';
 
 const message = 'Type a number, such as 12.50.';
 
-/** Renders the field showing `value`, with a commit that accepts the text when `accepts` does. */
-async function renderInput(value: number | '', accepts: (text: string) => boolean = () => true) {
-  const onCommit = vi.fn<(text: string) => boolean>(accepts);
+/** Renders the field showing `value`, with a commit that writes the text or refuses it as `commits` says. */
+async function renderInput(
+  value: number | '',
+  commits: (text: string) => FieldCommit = () => 'written',
+) {
+  const onCommit = vi.fn<(text: string) => FieldCommit>(commits);
   const screen = await render(
     <DecimalInput currency={null} aria-label="Tip" value={value} onCommit={onCommit} />,
   );
@@ -52,7 +62,7 @@ describe('DecimalInput', () => {
   });
 
   it('keeps text the commit refuses, marks it invalid, and says to type a number', async () => {
-    const { screen, field } = await renderInput(4, () => false);
+    const { screen, field } = await renderInput(4, () => 'notANumber');
     await userEvent.fill(field, 'four');
     await userEvent.tab();
     await expect.element(field).toHaveValue('four');
@@ -60,6 +70,22 @@ describe('DecimalInput', () => {
     await expect.element(field).toHaveAccessibleDescription(message);
     await expect.element(screen.getByText(message)).toBeVisible();
   });
+
+  it.each([
+    ['amountPastLimit', 'Type an amount between -1 billion and 1 billion.'],
+    ['ratePastLimit', 'Type a rate of at most 1 billion.'],
+  ] as const)(
+    'keeps a number the commit refuses as %s, and names the limit',
+    async (refusal, limit) => {
+      const { screen, field } = await renderInput(4, () => refusal);
+      await userEvent.fill(field, '2000000000');
+      await userEvent.tab();
+      await expect.element(field).toHaveValue('2000000000');
+      await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+      await expect.element(field).toHaveAccessibleDescription(limit);
+      await expect.element(screen.getByText(limit)).toBeVisible();
+    },
+  );
 
   it('says nothing is wrong until a commit is refused', async () => {
     const { screen, field } = await renderInput(4);
@@ -78,7 +104,7 @@ describe('DecimalInput', () => {
           aria-label="Tip"
           aria-describedby="note"
           value=""
-          onCommit={() => false}
+          onCommit={() => 'notANumber'}
         />
       </>,
     );
@@ -95,7 +121,7 @@ describe('DecimalInput', () => {
     const { screen, field } = await renderInput(4);
     await userEvent.fill(field, '5');
     await screen.rerender(
-      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => true} />,
+      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => 'written'} />,
     );
     await expect.element(field).toHaveValue('7.25');
   });
@@ -104,7 +130,7 @@ describe('DecimalInput', () => {
     const { screen, field } = await renderInput(4);
     await userEvent.fill(field, '5');
     await screen.rerender(
-      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => true} />,
+      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => 'written'} />,
     );
     await expect.element(field).toHaveValue('7.25');
     await expect.element(field).toHaveFocus();
@@ -134,7 +160,9 @@ describe('DecimalInput', () => {
   });
 
   it('clears the error when you type the stored value back and leave', async () => {
-    const { screen, field } = await renderInput(4, (text) => text !== 'four');
+    const { screen, field } = await renderInput(4, (text) =>
+      text === 'four' ? 'notANumber' : 'written',
+    );
     await userEvent.fill(field, 'four');
     await userEvent.tab();
     await userEvent.fill(field, '4');
@@ -144,12 +172,12 @@ describe('DecimalInput', () => {
   });
 
   it('clears the error when the stored value changes', async () => {
-    const { screen, field } = await renderInput(4, () => false);
+    const { screen, field } = await renderInput(4, () => 'notANumber');
     await userEvent.fill(field, 'four');
     await userEvent.tab();
     await expect.element(field).toHaveAttribute('aria-invalid', 'true');
     await screen.rerender(
-      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => false} />,
+      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => 'notANumber'} />,
     );
     await expect.element(field).toHaveValue('7.25');
     await expect.element(field).not.toHaveAttribute('aria-invalid');
@@ -194,7 +222,7 @@ describe('DecimalInput with a currency', () => {
 
   /** Renders a price field in `currency`, showing `value`. */
   async function renderPrice(value: number | '', currency: CurrencyCode) {
-    const onCommit = vi.fn<(text: string) => boolean>(() => true);
+    const onCommit = vi.fn<(text: string) => FieldCommit>(() => 'written');
     const screen = await render(
       <DecimalInput aria-label="Price" value={value} currency={currency} onCommit={onCommit} />,
     );
@@ -228,13 +256,13 @@ describe('DecimalInput with a currency', () => {
   it("shows a new stored value with its currency's decimals", async () => {
     const { screen, field } = await renderPrice(4, eur);
     await screen.rerender(
-      <DecimalInput aria-label="Price" value={7.5} currency={eur} onCommit={() => true} />,
+      <DecimalInput aria-label="Price" value={7.5} currency={eur} onCommit={() => 'written'} />,
     );
     await expect.element(field).toHaveValue('7.50');
   });
 
   it('keeps what you typed, and its error, when the currency changes', async () => {
-    const onCommit = vi.fn<(text: string) => boolean>(() => false);
+    const onCommit = vi.fn<(text: string) => FieldCommit>(() => 'notANumber');
     const screen = await render(
       <DecimalInput aria-label="Price" value={1250} currency={eur} onCommit={onCommit} />,
     );
@@ -252,7 +280,7 @@ describe('DecimalInput with a currency', () => {
     const { screen, field } = await renderPrice(1250, eur);
     await expect.element(field).toHaveValue('1250.00');
     await screen.rerender(
-      <DecimalInput aria-label="Price" value={1250} currency={jpy} onCommit={() => true} />,
+      <DecimalInput aria-label="Price" value={1250} currency={jpy} onCommit={() => 'written'} />,
     );
     await expect.element(field).toHaveValue('1250');
   });
@@ -277,6 +305,55 @@ describe('exampleDecimal', () => {
   });
 });
 
+describe('refusalMessage', () => {
+  it('asks for a number, with the example in the locale given, when the text is none', () => {
+    expect(refusalMessage('notANumber', 'de-DE')).toBe('Type a number, such as 12,50.');
+  });
+
+  it('names the amount limit both ways, in words, for an amount past it', () => {
+    expect(refusalMessage('amountPastLimit')).toBe(
+      'Type an amount between -1 billion and 1 billion.',
+    );
+  });
+
+  it('names the rate limit, in words, for a rate past it', () => {
+    expect(refusalMessage('ratePastLimit')).toBe('Type a rate of at most 1 billion.');
+  });
+});
+
+describe('commitTyped', () => {
+  it('writes a valid value and says it is written', () => {
+    const write = vi.fn<(value: number | null) => void>();
+    expect(commitTyped({ kind: 'valid', value: 5 }, 'amountPastLimit', write)).toBe('written');
+    expect(write).toHaveBeenCalledExactlyOnceWith(5);
+  });
+
+  it('writes null for a blank field and says it is written', () => {
+    const write = vi.fn<(value: number | null) => void>();
+    expect(commitTyped({ kind: 'empty' }, 'amountPastLimit', write)).toBe('written');
+    expect(write).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it('writes nothing for text that is no number, and says so', () => {
+    const write = vi.fn<(value: number | null) => void>();
+    expect(commitTyped({ kind: 'invalid', raw: 'four' }, 'ratePastLimit', write)).toBe(
+      'notANumber',
+    );
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it.each(['amountPastLimit', 'ratePastLimit'] as const)(
+    'writes nothing for a number past the limit, and refuses it as %s',
+    (pastLimit) => {
+      const write = vi.fn<(value: number | null) => void>();
+      expect(commitTyped({ kind: 'pastLimit', raw: '2000000000' }, pastLimit, write)).toBe(
+        pastLimit,
+      );
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe('unreadableNumberMessage', () => {
   it('asks for a number, with the example in the locale given', () => {
     expect(unreadableNumberMessage('de-DE')).toBe('Type a number, such as 12,50.');
@@ -294,7 +371,7 @@ describe('unreadableNumberMessage', () => {
         name="tip"
         maxLength={8}
         value={4}
-        onCommit={() => true}
+        onCommit={() => 'written'}
       />,
     );
     const field = screen.getByRole('textbox', { name: 'Tip' });
@@ -309,7 +386,7 @@ describe('unreadableNumberMessage', () => {
         aria-label="Tip"
         className="w-24"
         value={4}
-        onCommit={() => true}
+        onCommit={() => 'written'}
       />,
     );
     await expect.element(screen.getByRole('textbox', { name: 'Tip' })).toHaveClass('input', 'w-24');
