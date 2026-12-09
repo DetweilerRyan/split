@@ -96,32 +96,36 @@ export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModal
       {rows.length > 0 ? (
         <dl className="mt-3 space-y-3">
           {rows.map(({ icon: Icon, label, value, link, unreadable }) => (
-            <div key={label} className="flex items-start gap-3">
-              <Icon size={16} className="mt-0.5 shrink-0 text-indigo-600" aria-hidden="true" />
-              <div className="min-w-0">
-                <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                  {label}
-                </dt>
-                <dd className="break-words text-sm text-slate-900">
-                  {link !== null ? (
-                    <a
-                      className="text-indigo-600 underline"
-                      href={link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {value}
-                    </a>
-                  ) : (
-                    value
-                  )}
-                </dd>
-                {unreadable !== null && (
-                  <dd>
-                    <UnreadableNote what={unreadable} />
-                  </dd>
+            // A <dl>'s row may hold only its <dt> and <dd>s, so the icon sits inside the <dt>,
+            // placed in the row's left padding.
+            <div key={label} className="relative min-w-0 pl-7">
+              <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                <Icon
+                  size={16}
+                  className="absolute left-0 top-0.5 text-indigo-600"
+                  aria-hidden="true"
+                />
+                {label}
+              </dt>
+              <dd className="break-words text-sm text-slate-900">
+                {link !== null ? (
+                  <a
+                    className="text-indigo-600 underline"
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {value}
+                  </a>
+                ) : (
+                  value
                 )}
-              </div>
+              </dd>
+              {unreadable !== null && (
+                <dd>
+                  <UnreadableNote what={unreadable} />
+                </dd>
+              )}
             </div>
           ))}
         </dl>
