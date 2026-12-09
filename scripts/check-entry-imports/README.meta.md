@@ -114,7 +114,14 @@ The decisions behind each fix:
 - **A cache corrupted on purpose crashes `next analyze`,** with a Turbopack panic and `GenericFailure`, the same kind of failure. The real test uses that, below.
 - **How it's fixed:** each run analyzes into a folder of its own, `.next-entry-imports-` and six characters, made with `mkdtemp` at the app's root and removed after the run.
   - **Next has no option to name the folder for `next analyze`.** Only `next analyze export` has `--dist-dir` ([CLI reference](../../node_modules/next/dist/docs/01-app/03-api-reference/06-cli/next.md), line 287). So the check names it in `THROWAWAY_DIST_DIR`, and `next.config.ts` sets `distDir` from it.
-  - **`src/env.ts`'s `throwawayDistDir` reads the variable,** since [types and schemas](../../docs/engineering/types-and-schemas.md#the-environment) has every variable parsed there. It takes only a folder's name at the root, so the folder can't land outside the app.
+  - **`src/env.ts`'s `throwawayDistDir` reads the variable,** since [types and schemas](../../docs/engineering/types-and-schemas.md#the-environment) has every variable parsed there. It takes only a folder at the root whose name starts with `.next-entry-imports-`, the prefix the check makes and git ignores.
+    - **Why only that prefix:** Next empties the folder it builds into ([`distDir`'s docs](../../node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/distDir.md): it "will sometimes delete its contents"). Review round 1 of #318 deleted a file with `THROWAWAY_DIST_DIR=victim npx next build`, when any root folder's name was accepted, so `src`, `app` or `node_modules` could have been emptied.
+    - **The owner's decision** on #318 ([comment](https://github.com/DetweilerRyan/split/pull/318#issuecomment-7568251890)): "accept only the ignored prefix."
+  - **A run stopped by SIGINT or SIGTERM removes its folder.** Node dies at once on either signal unless something listens, which skipped the removal (review round 1 of #318).
+    - **The check listens for both,** and exits with 130 or 143 after removing the folder. Node can't run a listener while `spawnSync` blocks, so it reads the signal after one more turn of the event loop. Without that turn, the process ended with status 0.
+    - **A Ctrl-C reaches Next too,** whose analysis then fails. So the check prints that failure before exiting with 130.
+    - **The real test sends each signal to the check alone,** once its folder exists, and expects the status and no folder. A Ctrl-C to the whole process group, tried by hand, exited with 130 and left no folder too.
+    - **SIGKILL can't be caught,** so a run killed that way still leaves its folder.
   - **The run keeps no Turbopack cache,** since no later run reads it. Next's docs advise that "to skip writing a cache that will not be read" (line 55). It saved about 0.3 s and 45 MB a run.
   - **A folder for each run, not one fixed folder,** so two runs at once don't delete each other's. Two checks run together in one checkout both passed.
 - **Options not taken:**

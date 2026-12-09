@@ -63,6 +63,11 @@ const PACKAGE_ROOT = ['--package-root', '@packages'] as const;
 /** Next.js's own command, from the packages each throwaway app links to. */
 const nextBin = join(packages, 'next/dist/bin/next');
 
+/** The build folders the script has made in the app at `cwd` and not yet removed. */
+function ownFolders(cwd: string): readonly string[] {
+  return readdirSync(cwd).filter((name) => name.startsWith('.next-entry-imports-'));
+}
+
 /** Each file and folder under `folder`, with its size and when it last changed. */
 function listing(folder: string): readonly string[] {
   return readdirSync(folder, { recursive: true, encoding: 'utf8' })
@@ -261,9 +266,7 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
         stderr: '',
       });
       expect(listing(join(cwd, '.next'))).toEqual(before);
-      expect(readdirSync(cwd).filter((name) => name.startsWith('.next-entry-imports-'))).toEqual(
-        [],
-      );
+      expect(ownFolders(cwd)).toEqual([]);
       // The cache the check left alone crashes Next's own analysis, which reads it. Only the first
       // read crashes, since Next then drops the cache, so this runs after the check.
       const crashed = await node(cwd, analyzeIntoNext);
@@ -273,6 +276,33 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
       rmSync(cwd, { recursive: true });
     }
   });
+
+  it.each([
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+  ] as const)(
+    'removes its folder when %s stops it, and exits with %i',
+    async (signal, expected) => {
+      const cwd = app();
+      try {
+        const child = spawn(process.execPath, [script, ...PACKAGE_ROOT], {
+          cwd,
+          env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
+        });
+        const exited = new Promise<number | null>((resolve) => child.on('close', resolve));
+        // The signal reaches the check alone once its folder exists, while Next analyzes.
+        await expect
+          .poll(() => ownFolders(cwd), { timeout: TIMEOUT, interval: 20 })
+          .toHaveLength(1);
+        child.kill(signal);
+
+        expect(await exited).toBe(expected);
+        expect(ownFolders(cwd)).toEqual([]);
+      } finally {
+        rmSync(cwd, { recursive: true });
+      }
+    },
+  );
 
   it("fails when the app's next.config.ts doesn't build into the folder the check names", async () => {
     const { status, stdout, stderr } = await check('config-ignores-throwaway-dist-dir');
