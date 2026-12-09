@@ -1,7 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { AMOUNT_PAST_LIMIT, MAX_AMOUNT, MAX_RATE, RATE_PAST_LIMIT } from '../money/amount';
+import { MAX_RATE, RATE_PAST_LIMIT, amountPastLimit, maxAmount } from '../money/amount';
+import { currencyCodeSchema } from '../money/currency';
 import { MAX_ITEMS, MAX_ROSTER, MAX_TEXT, receiptSeedSchema } from './receiptSeed';
 import { formatSeedIssues, seedProblems as problems } from './seedIssues.testing';
 
@@ -54,10 +55,17 @@ function padded(arbitrary: fc.Arbitrary<string>, max: number): fc.Arbitrary<Pair
 /** Blank text, which means not printed, and is stored as `''`. */
 const blank = padding.map((written) => ({ written, stored: '' }));
 
-/** An amount within the limit, stored without the sign of minus zero. */
-const amount = fc
-  .double({ min: -MAX_AMOUNT, max: MAX_AMOUNT, noNaN: true })
-  .map((value) => ({ written: value, stored: value === 0 ? 0 : value }));
+/** The limit of an amount in `code`, decoded. */
+function limitIn(code: string): number {
+  return maxAmount(currencyCodeSchema.decode(code));
+}
+
+/** An amount up to `limit` either way, stored without the sign of minus zero. */
+function amount(limit: number) {
+  return fc
+    .double({ min: -limit, max: limit, noNaN: true })
+    .map((value) => ({ written: value, stored: value === 0 ? 0 : value }));
+}
 
 /** Currency codes the schema accepts, in the cases a receipt or an agent might write them. */
 const currency = fc.constantFrom(
@@ -309,7 +317,10 @@ const rateDate = fc.oneof(
 // that differ as written differ as stored too. The capital keeps the id's length.
 const itemId = text(64).map((id) => (id.startsWith('item-') ? `I${id.slice(1)}` : id));
 
-const item = fc.record({ id: itemId, name: text(), en: text(), eur: amount });
+/** KWD's limit, the least of the currencies `currency` gives. */
+const LEAST_LIMIT = limitIn('KWD');
+
+const item = fc.record({ id: itemId, name: text(), en: text(), eur: amount(LEAST_LIMIT) });
 
 /** The decimals ISO 4217 gives each code `currency` generates, and USD, which no code means. */
 const EXPONENTS: Readonly<Record<string, number>> = { USD: 2, EUR: 2, JPY: 0, CHF: 2, KWD: 3 };
@@ -333,14 +344,16 @@ function minorAmount(
  * Items whose ids, as they're stored, are all different: an empty one is stored by its place. Each
  * counts as whole minor units of a currency with `exponent` decimals, discounts below 0 included,
  * and `minor` is their sum. Each is at most 1e12 minor units either way, or less, so that the most
- * items `count` allows add up to half the limit at most, leaving the total room to miss them.
+ * items `count` allows add up to half of `limit`, the currency's, at most, leaving the total room
+ * to miss them.
  */
 function items(
   count: { readonly minLength: number; readonly maxLength: number },
   exponent: number,
+  limit: number,
   fractions: fc.Arbitrary<number>,
 ) {
-  const most = Math.min(1e12, Math.floor((MAX_AMOUNT * 10 ** exponent) / (2 * count.maxLength)));
+  const most = Math.min(1e12, Math.floor((limit * 10 ** exponent) / (2 * count.maxLength)));
   return fc
     .uniqueArray(
       fc.record({
@@ -383,7 +396,8 @@ type SeedOptions = {
   readonly off?: fc.Arbitrary<number> | undefined;
   /**
    * Whether the items and total are whole units, which a seed in any currency counts alike, with
-   * the total equal to the items' sum. Otherwise they're written in the currency's minor units.
+   * the total equal to the items' sum, and every amount within KWD's limit, the least here.
+   * Otherwise they're written in the currency's minor units.
    */
   readonly whole?: boolean | undefined;
 };
@@ -402,26 +416,37 @@ function seedWith({ minLength, maxLength, off = withinOneMinorUnit, whole = fals
         website,
         purchasedAt,
         mealType: same(text(64)),
-        cardTipEur: amount,
-        cashTipEur: amount,
-        bankUsd: amount,
         currency,
         displayCurrency: currency,
         rate: same(fc.double({ min: Number.MIN_VALUE, max: MAX_RATE, noNaN: true })),
         rateDate,
         roster: same(fc.array(text(), { maxLength: MAX_ROSTER })),
       },
-      { requiredKeys: ['title', 'cardTipEur', 'cashTipEur', 'bankUsd', 'roster'] },
+      { requiredKeys: ['title', 'roster'] },
     )
     .chain((pairs) => {
       const code = pairs.currency?.stored ?? 'USD';
       const decimals = whole ? 0 : (EXPONENTS[code] ?? 2);
       const fractions = whole ? fc.constantFrom(0, -0) : subMinor;
+      // The bank charge is in the display currency when that's another, and otherwise in USD.
+      const display = pairs.displayCurrency?.stored;
+      const bankCode = display !== undefined && display !== code ? display : 'USD';
+      // Whole units stay within KWD's limit, the least here, as a test may change the currency.
+      const limit = whole ? LEAST_LIMIT : limitIn(code);
+      const bankLimit = whole ? LEAST_LIMIT : limitIn(bankCode);
       return fc
-        .tuple(items({ minLength, maxLength }, decimals, fractions), off)
-        .chain(([listed, by]) =>
+        .tuple(
+          items({ minLength, maxLength }, decimals, limit, fractions),
+          off,
+          fc.record({
+            cardTipEur: amount(limit),
+            cashTipEur: amount(limit),
+            bankUsd: amount(bankLimit),
+          }),
+        )
+        .chain(([listed, by, charges]) =>
           minorAmount(listed.minor + by, decimals, fractions).map((total) => ({
-            pairs: { ...pairs, items: listed.pair, total },
+            pairs: { ...pairs, ...charges, items: listed.pair, total },
             code,
             exponent: decimals,
             itemsMinor: listed.minor,
@@ -744,11 +769,15 @@ describe('receiptSeedSchema', () => {
         )
         .map(([value, sign]) => value * sign);
     }
-    const pastAmount = past(MAX_AMOUNT, [1, -1]);
     const withPastLimit = fc
       .tuple(seedWith({ minLength: 1, maxLength: MAX_ITEMS }), fc.nat())
-      .chain(([{ written }, at]) => {
+      .chain(([{ written, stored, code }, at]) => {
         const index = at % written.items.length;
+        const currency = currencyCodeSchema.decode(code);
+        const pastAmount = past(maxAmount(currency), [1, -1]);
+        const amountLimit = amountPastLimit(currency);
+        // The bank charge is in the display currency when the seed keeps one, and otherwise USD.
+        const bankCurrency = currencyCodeSchema.decode(stored.displayCurrency ?? 'USD');
         /** The seed with `value` in `field`, and the one problem it then has. */
         function withValue(field: string, message: string) {
           return (value: number) => ({
@@ -762,10 +791,13 @@ describe('receiptSeedSchema', () => {
               ...written,
               items: written.items.map((item, i) => (i === index ? { ...item, eur } : item)),
             },
-            expected: `items[${index}].eur ${AMOUNT_PAST_LIMIT}`,
+            expected: `items[${index}].eur ${amountLimit}`,
           })),
-          ...['total', 'cardTipEur', 'cashTipEur', 'bankUsd'].map((field) =>
-            pastAmount.map(withValue(field, AMOUNT_PAST_LIMIT)),
+          ...['total', 'cardTipEur', 'cashTipEur'].map((field) =>
+            pastAmount.map(withValue(field, amountLimit)),
+          ),
+          past(maxAmount(bankCurrency), [1, -1]).map(
+            withValue('bankUsd', amountPastLimit(bankCurrency)),
           ),
           past(MAX_RATE, [1]).map(withValue('rate', RATE_PAST_LIMIT)),
         );
@@ -827,8 +859,9 @@ describe('receiptSeedSchema', () => {
 
   it('refuses a seed whose items miss its total by two minor units or more, saying by how much', () => {
     const off = fc
-      // Up to half the limit, in a currency with no decimals, so the total stays within it.
-      .tuple(fc.integer({ min: 2, max: MAX_AMOUNT / 2 }), fc.boolean())
+      // Up to 1e12 minor units: with items up to half the limit, 10^13 minor units, the total
+      // stays within it.
+      .tuple(fc.integer({ min: 2, max: 1e12 }), fc.boolean())
       .map(([gap, over]) => (over ? gap : -gap));
     fc.assert(
       fc.property(

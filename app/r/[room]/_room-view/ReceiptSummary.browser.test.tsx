@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { defaultCurrencyCode } from '@/domain/money/currency';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
@@ -27,12 +28,22 @@ function receiptWith(
     items: [
       {
         id: itemIdSchema.parse('item-0'),
-        ...receiptItemFieldsSchema.parse({ name: 'Pizza', en: '', eur: 10, order: 0 }),
+        ...receiptItemFieldsSchema(defaultCurrencyCode).parse({
+          name: 'Pizza',
+          en: '',
+          eur: 10,
+          order: 0,
+        }),
         claims: {},
       },
       {
         id: itemIdSchema.parse('item-1'),
-        ...receiptItemFieldsSchema.parse({ name: 'Wine', en: '', eur: 5.5, order: 1 }),
+        ...receiptItemFieldsSchema(defaultCurrencyCode).parse({
+          name: 'Wine',
+          en: '',
+          eur: 5.5,
+          order: 1,
+        }),
         claims: {},
       },
     ],

@@ -178,12 +178,13 @@ describe('EditReceiptDrawer: the receipt', () => {
   it.each(['Card tip (EUR)', 'Cash tip (EUR)', 'Receipt total before tip (EUR)', 'Bank charge'])(
     'keeps an amount past the limit in the %s field, names the limit, and sets nothing',
     async (label) => {
-      const limit = 'Type an amount between -1 billion and 1 billion.';
+      // EUR's limit, and USD's, which the bank charge is in when the room names no display currency.
+      const limit = 'Type an amount between -100 billion and 100 billion.';
       const { screen, onMeta } = await renderDrawer();
       const field = screen.getByRole('textbox', { name: new RegExp(`^${RegExp.escape(label)}`) });
-      await userEvent.fill(field, '1000000000,01');
+      await userEvent.fill(field, '100000000000,01');
       await userEvent.tab();
-      await expect.element(field).toHaveValue('1000000000,01');
+      await expect.element(field).toHaveValue('100000000000,01');
       await expect.element(field).toHaveAttribute('aria-invalid', 'true');
       await expect.element(field).toHaveAccessibleDescription(limit);
       await expect.element(screen.getByText(limit)).toBeVisible();
@@ -193,9 +194,45 @@ describe('EditReceiptDrawer: the receipt', () => {
 
   it('sets an amount typed at the limit', async () => {
     const { screen, onMeta } = await renderDrawer();
-    await userEvent.fill(screen.getByRole('textbox', { name: 'Card tip (EUR)' }), '-1000000000');
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Card tip (EUR)' }), '-100000000000');
     await userEvent.tab();
-    expect(onMeta).toHaveBeenCalledExactlyOnceWith('cardTipEur', -1_000_000_000);
+    expect(onMeta).toHaveBeenCalledExactlyOnceWith('cardTipEur', -100_000_000_000);
+  });
+
+  it.each([
+    [
+      'JPY',
+      '10000000000000',
+      '10000000000001',
+      'Type an amount between -10 trillion and 10 trillion.',
+    ],
+    ['KWD', '10000000000', '10000000000.001', 'Type an amount between -10 billion and 10 billion.'],
+  ])(
+    "sets a tip at the limit of the receipt's currency, %s, and refuses one past it, naming it",
+    async (currency, atLimit, pastLimit, limit) => {
+      const { screen, onMeta } = await renderDrawer({ currency });
+      const field = screen.getByRole('textbox', { name: `Card tip (${currency})` });
+      await userEvent.fill(field, atLimit);
+      await userEvent.tab();
+      expect(onMeta).toHaveBeenCalledExactlyOnceWith('cardTipEur', Number(atLimit));
+      await userEvent.fill(field, pastLimit);
+      await userEvent.tab();
+      await expect.element(field).toHaveAccessibleDescription(limit);
+      expect(onMeta).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('sets a bank charge at the limit of the display currency it is in, and refuses one past it', async () => {
+    const limit = 'Type an amount between -10 trillion and 10 trillion.';
+    const { screen, onMeta } = await renderDrawer({ displayCurrency: 'JPY', rate: 160 });
+    const field = screen.getByRole('textbox', { name: /^Bank charge/ });
+    await userEvent.fill(field, '10000000000000');
+    await userEvent.tab();
+    expect(onMeta).toHaveBeenCalledExactlyOnceWith('bankUsd', 10_000_000_000_000);
+    await userEvent.fill(field, '10000000000001');
+    await userEvent.tab();
+    await expect.element(field).toHaveAccessibleDescription(limit);
+    expect(onMeta).toHaveBeenCalledOnce();
   });
 
   it("leaves a card tip that isn't an amount out of its field, and shows it below, marked", async () => {
@@ -605,14 +642,14 @@ describe('EditReceiptDrawer: adding an item', () => {
   });
 
   it('adds nothing when the price is past the limit, names the limit, and keeps what you typed', async () => {
-    const limit = 'Type an amount between -1 billion and 1 billion.';
+    const limit = 'Type an amount between -100 billion and 100 billion.';
     const { screen, onAddItem } = await renderDrawer();
     const price = screen.getByRole('textbox', { name: 'New item price' });
     await userEvent.fill(screen.getByRole('textbox', { name: 'New item name' }), 'Bread');
-    await userEvent.fill(price, '2000000000');
+    await userEvent.fill(price, '200000000000');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(onAddItem).not.toHaveBeenCalled();
-    await expect.element(price).toHaveValue('2000000000');
+    await expect.element(price).toHaveValue('200000000000');
     await expect.element(price).toHaveAttribute('aria-invalid', 'true');
     await expect.element(price).toHaveAccessibleDescription(limit);
     await expect.element(screen.getByText(limit)).toBeVisible();

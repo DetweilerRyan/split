@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_AMOUNT, amountSchema } from '../money/amount';
-import { currencyCodeSchema } from '../money/currency';
+import { amountSchema, maxAmount } from '../money/amount';
+import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
 import { totalMismatch } from './receiptTotal';
 
 const EUR = currencyCodeSchema.decode('EUR');
@@ -9,12 +9,12 @@ const KWD = currencyCodeSchema.decode('KWD');
 
 /** `numbers` decoded as amounts. */
 function amounts(...numbers: readonly number[]) {
-  return numbers.map((number) => amountSchema.decode(number));
+  return numbers.map((number) => amountSchema(defaultCurrencyCode).decode(number));
 }
 
 /** `number` decoded as an amount. */
 function amount(number: number) {
-  return amountSchema.decode(number);
+  return amountSchema(defaultCurrencyCode).decode(number);
 }
 
 describe('totalMismatch', () => {
@@ -95,21 +95,26 @@ describe('totalMismatch', () => {
     });
   });
 
-  it.each(['JPY', 'EUR', 'KWD', 'CLF'])(
-    'counts items at the limit exactly in %s, whose minor units stay safe integers',
-    (code) => {
-      // Two items of 1,000,000,000 and one of −1,000,000,000 add up to the total, 1,000,000,000,
-      // in whole minor units, up to 10^13 each in CLF's 4 decimals.
+  it.each([
+    ['JPY', 10_000_000_000_000],
+    ['EUR', 100_000_000_000],
+    ['KWD', 10_000_000_000],
+    ['CLF', 1_000_000_000],
+  ])(
+    'counts items at the limit exactly in %s, %d, whose minor units stay safe integers',
+    (code, limit) => {
+      // Two items at the limit and one at minus the limit add up to the total, the limit, in
+      // whole minor units: 10^13 each.
       const currency = currencyCodeSchema.decode(code);
-      expect(
-        totalMismatch(amounts(MAX_AMOUNT, MAX_AMOUNT, -MAX_AMOUNT), amount(MAX_AMOUNT), currency),
-      ).toBeNull();
-      expect(
-        totalMismatch(amounts(MAX_AMOUNT, MAX_AMOUNT), amount(MAX_AMOUNT), currency),
-      ).toStrictEqual({
-        itemsSum: 2_000_000_000,
-        total: 1_000_000_000,
-        difference: -1_000_000_000,
+      const schema = amountSchema(currency);
+      const most = schema.decode(maxAmount(currency));
+      const least = schema.decode(-maxAmount(currency));
+      expect(most).toBe(limit);
+      expect(totalMismatch([most, most, least], most, currency)).toBeNull();
+      expect(totalMismatch([most, most], most, currency)).toStrictEqual({
+        itemsSum: 2 * limit,
+        total: limit,
+        difference: -limit,
         short: false,
       });
     },

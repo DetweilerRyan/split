@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { MAX_AMOUNT } from '../domain/money/amount';
+import { maxAmount } from '../domain/money/amount';
 import { currencyCodeSchema, fromMinor, toMinor } from '../domain/money/currency';
 import { type ReceiptSeed, receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { participantId } from '../domain/receipt/roomSnapshot';
@@ -9,14 +9,26 @@ import { seedUpdate } from './seedCodec';
 
 // Ids that never start `item-`, the form an empty id is stored as, so every id stays distinct.
 const itemId = fc.oneof(fc.constant(''), fc.stringMatching(/^[a-z0-9]{1,12}$/));
-// Any price, fractions of a minor unit included, up to a 12th of the limit either way: the
-// 12 items a seed here holds at most then add up to a total within it.
-const item = fc.record({
-  id: itemId,
-  name: fc.string({ maxLength: 40 }),
-  en: fc.string({ maxLength: 40 }),
-  eur: fc.double({ min: -MAX_AMOUNT / 12, max: MAX_AMOUNT / 12, noNaN: true }),
-});
+/** Any amount, fractions of a minor unit included, up to `limit` either way. */
+function amountUpTo(limit: number) {
+  return fc.double({ min: -limit, max: limit, noNaN: true });
+}
+
+/** The limit of an amount in `currency`, USD when it names none. */
+function limitIn(currency: string | undefined): number {
+  return maxAmount(currencyCodeSchema.decode(currency ?? 'USD'));
+}
+
+// Any price up to a 12th of its currency's limit either way: the 12 items a seed here holds at
+// most then add up to a total within it.
+function item(limit: number) {
+  return fc.record({
+    id: itemId,
+    name: fc.string({ maxLength: 40 }),
+    en: fc.string({ maxLength: 40 }),
+    eur: amountUpTo(limit / 12),
+  });
+}
 
 /**
  * The total of a receipt in `currency`, USD when it names none, holding `items`: their sum, each
@@ -29,8 +41,6 @@ function totalOf(items: readonly { readonly eur: number }[], currency: string | 
     code,
   );
 }
-// Any amount within the limit.
-const amount = fc.double({ min: -MAX_AMOUNT, max: MAX_AMOUNT, noNaN: true });
 // A detail the room keeps, leaves out when blank, or trims.
 const detail = fc.option(fc.constantFrom('', '  ', 'Via Roma 1', '  +39 06 1234 '), {
   nil: undefined,
@@ -56,26 +66,35 @@ const purchasedAt = fc.option(fc.constantFrom('', '  ', '2026-11-24', ' 2026-11-
 // Every part the room is written from: items with and without ids, a roster with blank, repeated
 // and look-alike names, each optional detail set, blank or left out, and the currencies with and
 // without a display currency, a rate and its date.
+// Each amount is within its currency's limit. The bank charge is in USD or EUR, the display
+// currencies here, both with 2 decimals.
 const seed = fc
-  .record({
-    title: fc.string({ minLength: 1, maxLength: 30 }),
-    items: fc.uniqueArray(item, { selector: (i) => i.id, minLength: 1, maxLength: 12 }),
-    roster: fc.array(fc.constantFrom('Ana', 'ana', ' Ana ', 'Bo', '', '!!', 'Cy'), {
-      maxLength: 6,
+  .option(fc.constantFrom('EUR', 'JPY', 'KWD'), { nil: undefined })
+  .chain((currency) =>
+    fc.record({
+      title: fc.string({ minLength: 1, maxLength: 30 }),
+      items: fc.uniqueArray(item(limitIn(currency)), {
+        selector: (i) => i.id,
+        minLength: 1,
+        maxLength: 12,
+      }),
+      roster: fc.array(fc.constantFrom('Ana', 'ana', ' Ana ', 'Bo', '', '!!', 'Cy'), {
+        maxLength: 6,
+      }),
+      cardTipEur: amountUpTo(limitIn(currency)),
+      cashTipEur: amountUpTo(limitIn(currency)),
+      bankUsd: amountUpTo(limitIn('USD')),
+      address: detail,
+      phone: detail,
+      website,
+      purchasedAt,
+      mealType: detail,
+      currency: fc.constant(currency),
+      displayCurrency: fc.option(fc.constantFrom('USD', 'EUR'), { nil: undefined }),
+      rate,
+      rateDate,
     }),
-    cardTipEur: amount,
-    cashTipEur: amount,
-    bankUsd: amount,
-    address: detail,
-    phone: detail,
-    website,
-    purchasedAt,
-    mealType: detail,
-    currency: fc.option(fc.constantFrom('EUR', 'JPY', 'KWD'), { nil: undefined }),
-    displayCurrency: fc.option(fc.constantFrom('USD', 'EUR'), { nil: undefined }),
-    rate,
-    rateDate,
-  })
+  )
   .map((written) =>
     receiptSeedSchema.parse({ ...written, total: totalOf(written.items, written.currency) }),
   );

@@ -1,16 +1,18 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  AMOUNT_PAST_LIMIT,
-  MAX_AMOUNT,
   MAX_RATE,
   RATE_PAST_LIMIT,
   amountFromField,
+  amountPastLimit,
   amountSchema,
   fieldText,
+  maxAmount,
   rateFromField,
   rateSchema,
 } from './amount';
+import { type CurrencyCode, currencyCodeSchema } from './currency';
+import iso4217 from './iso4217.json' with { type: 'json' };
 
 /** Any number above 0 up to `max`, from the smallest a double holds. */
 function upTo(max: number) {
@@ -22,16 +24,37 @@ function past(max: number) {
   return fc.double({ min: max, minExcluded: true, noNaN: true, noDefaultInfinity: true });
 }
 
-/** Any amount above 0, up to the limit. */
-const positive = upTo(MAX_AMOUNT);
+/** Any currency a room may hold, each number of decimals among them. */
+const currency = fc.constantFrom(...iso4217.known).map((code) => currencyCodeSchema.decode(code));
 
-/** Any amount below 0, down to the limit. */
-const negative = positive.map((amount) => -amount);
+/** Any amount in `code` above 0, up to its limit. */
+function positive(code: CurrencyCode) {
+  return upTo(maxAmount(code));
+}
 
-/** Any finite number past the amount's limit, either way. */
-const pastAmountLimit = fc.oneof(
-  past(MAX_AMOUNT),
-  past(MAX_AMOUNT).map((amount) => -amount),
+/** Any amount in `code`, either way, up to its limit, and 0 and minus zero. */
+function withinLimit(code: CurrencyCode) {
+  return fc.oneof(
+    positive(code),
+    positive(code).map((amount) => -amount),
+    zero,
+  );
+}
+
+/** Any finite number past `code`'s limit, either way. */
+function pastAmountLimit(code: CurrencyCode) {
+  return fc.oneof(
+    past(maxAmount(code)),
+    past(maxAmount(code)).map((amount) => -amount),
+  );
+}
+
+/** Any currency, with any amount in it up to its limit. */
+const amountIn = currency.chain((code) => withinLimit(code).map((number) => ({ code, number })));
+
+/** Any currency, with any number past its limit. */
+const pastLimitIn = currency.chain((code) =>
+  pastAmountLimit(code).map((number) => ({ code, number })),
 );
 
 /** Any finite number below 0. */
@@ -62,13 +85,14 @@ const notANumber = fc.oneof(
 );
 
 describe('amountSchema', () => {
-  it('decodes any number up to the limit either way, stored or typed, as itself, and minus zero as 0', () => {
-    const amount = fc.oneof(positive, negative, zero);
+  it("decodes any number up to its currency's limit either way, stored or typed, as itself, and minus zero as 0", () => {
     fc.assert(
       fc.property(
-        amount.chain((number) => written(number).map((text) => ({ number, text }))),
-        ({ number, text }) => {
-          expect(Object.is(amountSchema.decode(text), number === 0 ? 0 : number)).toBe(true);
+        amountIn.chain(({ code, number }) =>
+          written(number).map((text) => ({ code, number, text })),
+        ),
+        ({ code, number, text }) => {
+          expect(Object.is(amountSchema(code).decode(text), number === 0 ? 0 : number)).toBe(true);
         },
       ),
     );
@@ -76,28 +100,34 @@ describe('amountSchema', () => {
 
   it('decodes what it encodes as the same amount', () => {
     fc.assert(
-      fc.property(fc.oneof(positive, negative, zero), (number) => {
-        const amount = amountSchema.decode(number);
-        expect(Object.is(amountSchema.decode(amountSchema.encode(amount)), amount)).toBe(true);
+      fc.property(amountIn, ({ code, number }) => {
+        const schema = amountSchema(code);
+        const amount = schema.decode(number);
+        expect(Object.is(schema.decode(schema.encode(amount)), amount)).toBe(true);
       }),
     );
   });
 
   it('refuses text or a number that holds no finite number', () => {
     fc.assert(
-      fc.property(notANumber, (value) => {
-        expect(amountSchema.safeDecode(value).success).toBe(false);
+      fc.property(currency, notANumber, (code, value) => {
+        expect(amountSchema(code).safeDecode(value).success).toBe(false);
       }),
     );
   });
 
-  it('refuses a number past the limit either way, stored or typed, naming the limit', () => {
+  it("refuses a number past its currency's limit either way, stored or typed, naming the limit", () => {
     fc.assert(
-      fc.property(pastAmountLimit.chain(written), (value) => {
-        expect(
-          amountSchema.safeDecode(value).error?.issues.map(({ message }) => message),
-        ).toStrictEqual([AMOUNT_PAST_LIMIT]);
-      }),
+      fc.property(
+        pastLimitIn.chain(({ code, number }) => written(number).map((value) => ({ code, value }))),
+        ({ code, value }) => {
+          expect(
+            amountSchema(code)
+              .safeDecode(value)
+              .error?.issues.map(({ message }) => message),
+          ).toStrictEqual([amountPastLimit(code)]);
+        },
+      ),
     );
   });
 });
@@ -171,12 +201,12 @@ describe('fieldText', () => {
   it('writes any amount so that a field reads it back as the same amount', () => {
     fc.assert(
       fc.property(
-        fc.oneof(positive, negative, zero),
+        amountIn,
         fc.integer({ min: 0, max: 4 }),
         locale,
-        (value, digits, inLocale) => {
-          const typed = amountFromField(fieldText(value, digits, inLocale));
-          expect(typed).toStrictEqual({ kind: 'valid', value: amountSchema.decode(value) });
+        ({ code, number }, digits, inLocale) => {
+          const typed = amountFromField(fieldText(number, digits, inLocale), code);
+          expect(typed).toStrictEqual({ kind: 'valid', value: amountSchema(code).decode(number) });
         },
       ),
     );
@@ -194,12 +224,16 @@ describe('fieldText', () => {
   it('writes any amount past the limit so that a field reads it as past the limit', () => {
     fc.assert(
       fc.property(
-        pastAmountLimit,
+        pastLimitIn,
         fc.integer({ min: 0, max: 4 }),
         locale,
-        (value, digits, inLocale) => {
-          const text = fieldText(value, digits, inLocale);
-          expect(amountFromField(text)).toStrictEqual({ kind: 'pastLimit', raw: text });
+        ({ code, number }, digits, inLocale) => {
+          const text = fieldText(number, digits, inLocale);
+          expect(amountFromField(text, code)).toStrictEqual({
+            kind: 'pastLimit',
+            raw: text,
+            limit: maxAmount(code),
+          });
         },
       ),
     );
@@ -209,7 +243,11 @@ describe('fieldText', () => {
     fc.assert(
       fc.property(past(MAX_RATE), locale, (rate, inLocale) => {
         const text = fieldText(rate, 0, inLocale);
-        expect(rateFromField(text)).toStrictEqual({ kind: 'pastLimit', raw: text });
+        expect(rateFromField(text)).toStrictEqual({
+          kind: 'pastLimit',
+          raw: text,
+          limit: MAX_RATE,
+        });
       }),
     );
   });

@@ -1,4 +1,5 @@
 import fc from 'fast-check';
+import { defaultCurrencyCode } from '../money/currency';
 import { describe, expect, it } from 'vitest';
 import {
   type RoomSnapshot,
@@ -78,7 +79,7 @@ function snapshotOf(r: Receipt): RoomSnapshot {
       .map((name, colorIdx) => ({ id: idOf(name), name, colorIdx })),
     items: r.items.map((item, order) => ({
       id: itemIdSchema.parse(`item-${order}`),
-      ...receiptItemFieldsSchema.parse({
+      ...receiptItemFieldsSchema(defaultCurrencyCode).parse({
         name: `Dish ${order}`,
         en: '',
         eur: item.minor / 10 ** r.currency.exponent,

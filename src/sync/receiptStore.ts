@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import { type Amount, amountSchema, type Rate, rateSchema } from '../domain/money/amount';
+import { type Amount, type Rate, encodeAmount, rateSchema } from '../domain/money/amount';
 import { type CurrencyCode, currencyCodeSchema } from '../domain/money/currency';
 import { type RateDate, rateDateSchema } from '../domain/money/rateDate';
 import {
@@ -56,14 +56,15 @@ function storedParticipant(map: unknown, key: string): Participant | null {
 }
 
 /**
- * The item stored in the room's `items` map under `key`, with a fallback for each field, and each
- * participant's claim on it: the one in the room's `claims` map, else the one an older version
- * stored on the item itself. `null` when the entry isn't a map, or when its id doesn't parse, as
+ * The item stored in the room's `items` map under `key`, with a fallback for each field, its price
+ * read against the room's `currency`, and each participant's claim on it: the one in the room's
+ * `claims` map, else the one an older version stored on the item itself. `null` when the entry isn't a map, or when its id doesn't parse, as
  * `storedItemId` says.
  */
 function storedItem(
   map: unknown,
   key: string,
+  currency: CurrencyCode,
   participants: readonly Participant[],
   claims: Y.Map<unknown>,
 ): ReceiptItem | null {
@@ -71,7 +72,7 @@ function storedItem(
   const stored = map.toJSON();
   const id = storedItemId(stored.id, key);
   if (id === null) return null;
-  const fields = receiptItemFieldsSchema.parse(stored);
+  const fields = receiptItemFieldsSchema(currency).parse(stored);
   const legacyClaims: unknown = map.get('claims');
   const claimState: Record<ParticipantId, boolean> = {};
   participants.forEach(({ id: participantId }) => {
@@ -115,10 +116,10 @@ const META_ENCODERS: {
   readonly [K in keyof MetaWrites]: (value: MetaWrites[K]) => string | number;
 } = {
   title: (title) => title,
-  total: (amount) => (amount === null ? '' : amountSchema.encode(amount)),
-  cardTipEur: (amount) => amountSchema.encode(amount),
-  cashTipEur: (amount) => amountSchema.encode(amount),
-  bankUsd: (amount) => amountSchema.encode(amount),
+  total: (amount) => (amount === null ? '' : encodeAmount(amount)),
+  cardTipEur: (amount) => encodeAmount(amount),
+  cashTipEur: (amount) => encodeAmount(amount),
+  bankUsd: (amount) => encodeAmount(amount),
   currency: (code) => currencyCodeSchema.encode(code),
 };
 
@@ -135,7 +136,7 @@ const ITEM_ENCODERS: {
 } = {
   name: (name) => name,
   en: (en) => en,
-  eur: (amount) => amountSchema.encode(amount),
+  eur: (amount) => encodeAmount(amount),
 };
 
 export const EMPTY_SNAPSHOT: RoomSnapshot = {
@@ -275,7 +276,7 @@ export class ReceiptStore {
     item.set('order', this.items.size);
     item.set('name', name);
     item.set('en', en);
-    item.set('eur', amountSchema.encode(eur));
+    item.set('eur', encodeAmount(eur));
     this.items.set(id, item);
   }
 
@@ -311,9 +312,11 @@ export class ReceiptStore {
       a.colorIdx !== b.colorIdx ? a.colorIdx - b.colorIdx : a.id.localeCompare(b.id),
     );
 
+    // Items' prices are read against the room's currency.
+    const meta = this.readMeta();
     const items: ReceiptItem[] = [];
     this.items.forEach((map, key) => {
-      const item = storedItem(map, key, participants, this.claims);
+      const item = storedItem(map, key, meta.currency, participants, this.claims);
       if (item !== null) items.push(item);
     });
     items.sort((a, b) => {
@@ -323,7 +326,7 @@ export class ReceiptStore {
     });
 
     return {
-      ...this.readMeta(),
+      ...meta,
       participants,
       items,
       connection: this.connection,

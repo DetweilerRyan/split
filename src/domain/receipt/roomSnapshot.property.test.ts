@@ -1,4 +1,5 @@
 import fc from 'fast-check';
+import { defaultCurrencyCode } from '../money/currency';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_ITEM_ID,
@@ -250,9 +251,11 @@ describe("an item's order", () => {
   it('reads a finite number, as itself or written as text, as itself', () => {
     fc.assert(
       fc.property(finite, fc.boolean(), (order, asText) => {
-        expect(receiptItemFieldsSchema.parse({ order: asText ? String(order) : order }).order).toBe(
-          order,
-        );
+        expect(
+          receiptItemFieldsSchema(defaultCurrencyCode).parse({
+            order: asText ? String(order) : order,
+          }).order,
+        ).toBe(order);
       }),
     );
   });
@@ -260,7 +263,9 @@ describe("an item's order", () => {
   it('reads anything stored as a finite number, so the items always sort', () => {
     fc.assert(
       fc.property(stored, (order) => {
-        expect(Number.isFinite(receiptItemFieldsSchema.parse({ order }).order)).toBe(true);
+        expect(
+          Number.isFinite(receiptItemFieldsSchema(defaultCurrencyCode).parse({ order }).order),
+        ).toBe(true);
       }),
     );
   });

@@ -1,4 +1,5 @@
 import fc from 'fast-check';
+import { currencyCodeSchema } from '../money/currency';
 import { describe, expect, it } from 'vitest';
 import {
   type RoomSnapshot,
@@ -16,7 +17,7 @@ import {
   shareItems,
 } from './math';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
-import { MAX_AMOUNT, MAX_RATE } from '../money/amount';
+import { MAX_MINOR, MAX_RATE, maxAmount } from '../money/amount';
 import { MAX_ITEMS } from './receiptSeed';
 
 /** A currency as a receipt might name it, with the code it stands for and its decimals. */
@@ -106,28 +107,30 @@ function snapshotOf(r: Receipt): RoomSnapshot {
   const participants = ids
     .slice(0, r.participantCount)
     .map((id, colorIdx) => ({ id: idOf(id), name: id.toUpperCase(), colorIdx }));
+  const meta = roomMetaSchema.parse({
+    title: 'Receipt',
+    address: '',
+    phone: '',
+    website: '',
+    purchasedAt: '',
+    mealType: '',
+    cardTipEur: major(r.cardTipMinor, r.currency.exponent),
+    cashTipEur: major(r.cashTipMinor, r.currency.exponent),
+    bankUsd: r.bankUsd,
+    currency: r.currency.written,
+    displayCurrency: typeof r.display === 'string' ? r.display : r.display.written,
+    rate: r.rate,
+    rateDate: '',
+  });
   return {
-    ...roomMetaSchema.parse({
-      title: 'Receipt',
-      address: '',
-      phone: '',
-      website: '',
-      purchasedAt: '',
-      mealType: '',
-      cardTipEur: major(r.cardTipMinor, r.currency.exponent),
-      cashTipEur: major(r.cashTipMinor, r.currency.exponent),
-      bankUsd: r.bankUsd,
-      currency: r.currency.written,
-      displayCurrency: typeof r.display === 'string' ? r.display : r.display.written,
-      rate: r.rate,
-      rateDate: '',
-    }),
+    ...meta,
     connection: { status: 'connected' },
     peers: [],
     participants,
     items: r.items.map((item, order) => ({
       id: itemIdSchema.parse(`item-${order}`),
-      ...receiptItemFieldsSchema.parse({
+      // Each price is read against the receipt's currency, as the room reads it.
+      ...receiptItemFieldsSchema(meta.currency).parse({
         name: `Item ${order}`,
         en: '',
         eur: major(item.minor + item.offset, r.currency.exponent),
@@ -463,43 +466,45 @@ const anyDecimals = fc.oneof(
   writtenAs('CLF', 4),
 );
 
-/** Any whole number of minor units an amount within the limit holds, the limit itself and 0 often. */
-function withinLimit(exponent: number) {
-  const most = MAX_AMOUNT * 10 ** exponent;
-  return fc.oneof(fc.constantFrom(most, -most, 0), fc.integer({ min: -most, max: most }));
-}
+/**
+ * Any whole number of minor units an amount within its currency's limit holds, `MAX_MINOR` either
+ * way, the limit itself and 0 often.
+ */
+const withinLimit = fc.oneof(
+  fc.constantFrom(MAX_MINOR, -MAX_MINOR, 0),
+  fc.integer({ min: -MAX_MINOR, max: MAX_MINOR }),
+);
+
+/** KWD's limit, the least of the display currencies `displayCurrency` gives a bank charge in. */
+const bankLimit = maxAmount(currencyCodeSchema.decode('KWD'));
 
 /**
  * Any receipt the schema accepts: up to `MAX_ITEMS` items, any of them claimed, each amount within
- * the limit, free items and discounts included, and any conversion. Every amount is whole minor
- * units, as the split counts it.
+ * its currency's limit, `MAX_MINOR` minor units, free items and discounts included, and any
+ * conversion. Every amount is whole minor units, as the split counts it.
  */
 const receiptWithinLimit = anyDecimals.chain((currency) =>
   fc.record({
     currency: fc.constant(currency),
     participantCount: fc.integer({ min: 0, max: ids.length }),
     items: fc.oneof(
-      fc.array(
-        fc.record({ minor: withinLimit(currency.exponent), claims, offset: fc.constant(0) }),
-        { maxLength: MAX_ITEMS },
-      ),
+      fc.array(fc.record({ minor: withinLimit, claims, offset: fc.constant(0) }), {
+        maxLength: MAX_ITEMS,
+      }),
       // As many items as a seed holds, each the limit or minus it, so a share can reach the most.
       fc.array(
         fc.record({
-          minor: fc.constantFrom(1, -1).map((sign) => sign * MAX_AMOUNT * 10 ** currency.exponent),
+          minor: fc.constantFrom(MAX_MINOR, -MAX_MINOR),
           claims,
           offset: fc.constant(0),
         }),
         { minLength: MAX_ITEMS, maxLength: MAX_ITEMS },
       ),
     ),
-    cardTipMinor: withinLimit(currency.exponent),
-    cashTipMinor: withinLimit(currency.exponent),
+    cardTipMinor: withinLimit,
+    cashTipMinor: withinLimit,
     display: displayCurrency,
-    bankUsd: fc.oneof(
-      fc.constant(0),
-      fc.double({ min: -MAX_AMOUNT, max: MAX_AMOUNT, noNaN: true }),
-    ),
+    bankUsd: fc.oneof(fc.constant(0), fc.double({ min: -bankLimit, max: bankLimit, noNaN: true })),
     rate: fc.oneof(
       fc.constant(0),
       fc.double({ min: Number.MIN_VALUE, max: MAX_RATE, noNaN: true }),
@@ -509,7 +514,9 @@ const receiptWithinLimit = anyDecimals.chain((currency) =>
 
 /**
  * A receipt the schema accepts in which no participant claims a discount, so no one's items come to
- * less than zero. An unclaimed discount, a stranger's claim aside, still lowers the total.
+ * less than zero. An unclaimed discount, a stranger's claim aside, still lowers the total. A claimed
+ * discount can make a tip share pass the safe integers, which #295 tracks: splitting tips by gross
+ * charges will let the tip property take any receipt.
  */
 const receiptWithinLimitNoClaimedDiscount = receiptWithinLimit.map((r): Receipt => ({
   ...r,

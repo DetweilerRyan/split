@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currencyCodeSchema, formatMoney } from '../money/currency';
+import { currencyCodeSchema, formatMoney, defaultCurrencyCode } from '../money/currency';
 import {
   type RoomMeta,
   type RoomSnapshot,
@@ -48,7 +48,12 @@ function receipt(
     participants: names.map((name, colorIdx) => ({ id: idOf(name), name, colorIdx })),
     items: amounts.map((eur, order) => ({
       id: itemIdSchema.parse(`item-${order}`),
-      ...receiptItemFieldsSchema.parse({ name: `Dish ${order + 1}`, en: '', eur, order }),
+      ...receiptItemFieldsSchema(defaultCurrencyCode).parse({
+        name: `Dish ${order + 1}`,
+        en: '',
+        eur,
+        order,
+      }),
       claims: Object.fromEntries(
         names.map((name) => [idOf(name), claimants[order]?.includes(name) === true]),
       ),

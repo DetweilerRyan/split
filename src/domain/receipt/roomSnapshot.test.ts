@@ -1,7 +1,9 @@
 import { assert, describe, expect, it } from 'vitest';
+import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
 import { rateDateText } from '../money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
 import {
+  bankChargeCurrency,
   findParticipant,
   parseItemId,
   parseParticipantId,
@@ -132,6 +134,52 @@ describe('roomMetaSchema', () => {
     return roomMetaSchema.parse({ [key]: value });
   }
 
+  it.each([
+    ['JPY', { kind: 'valid', value: 10_000_000_000_000 }],
+    ['EUR', { kind: 'invalid', raw: '10000000000000' }],
+  ])("reads the total and tips against the receipt's currency, %s, as %j", (currency, read) => {
+    const meta = roomMetaSchema.parse({
+      currency,
+      total: 10_000_000_000_000,
+      cardTipEur: 10_000_000_000_000,
+      cashTipEur: 10_000_000_000_000,
+    });
+    expect([meta.total, meta.cardTipEur, meta.cashTipEur]).toStrictEqual([read, read, read]);
+  });
+
+  it('reads an amount stored within one currency as unreadable once the currency changes to one whose limit it passes', () => {
+    // A peer stored the tip in a JPY room, then someone chose KWD, whose limit is 10^10.
+    const stored = { currency: 'JPY', cardTipEur: 20_000_000_000 };
+    expect(roomMetaSchema.parse(stored).cardTipEur).toStrictEqual({
+      kind: 'valid',
+      value: 20_000_000_000,
+    });
+    expect(roomMetaSchema.parse({ ...stored, currency: 'KWD' }).cardTipEur).toStrictEqual({
+      kind: 'invalid',
+      raw: '20000000000',
+    });
+  });
+
+  it.each([
+    [
+      { currency: 'EUR', displayCurrency: 'JPY' },
+      { kind: 'valid', value: 10_000_000_000_000 },
+    ],
+    [{ currency: 'JPY' }, { kind: 'invalid', raw: '10000000000000' }],
+    [
+      { currency: 'JPY', displayCurrency: 'JPY' },
+      { kind: 'invalid', raw: '10000000000000' },
+    ],
+  ])('reads the bank charge against its own currency, in %j as %j', (currencies, read) => {
+    expect(
+      roomMetaSchema.parse({ ...currencies, bankUsd: 10_000_000_000_000 }).bankUsd,
+    ).toStrictEqual(read);
+  });
+
+  it('gives frozen details', () => {
+    expect(Object.isFrozen(roomMetaSchema.parse({}))).toBe(true);
+  });
+
   it('reads an empty map as the default details', () => {
     expect(roomMetaSchema.parse({})).toStrictEqual({
       title: 'European Receipt',
@@ -187,8 +235,8 @@ describe('roomMetaSchema', () => {
       [true, { kind: 'invalid', raw: 'true' }],
       [{ eur: 5 }, { kind: 'invalid', raw: '{"eur":5}' }],
       [Number.NaN, { kind: 'invalid', raw: 'NaN' }],
-      // Past the limit, one cent and far past it: a peer may have stored either.
-      [1_000_000_000.01, { kind: 'invalid', raw: '1000000000.01' }],
+      // Past USD's limit, one cent and far past it: a peer may have stored either.
+      [100_000_000_000.01, { kind: 'invalid', raw: '100000000000.01' }],
       [-1e308, { kind: 'invalid', raw: '-1e+308' }],
     ])('reads a card tip stored as %j as %j', (stored, tip) => {
       expect(readOnly('cardTipEur', stored).cardTipEur).toStrictEqual(tip);
@@ -316,9 +364,12 @@ describe('receiptItemFieldsSchema', () => {
     ['', { kind: 'empty' }],
     ['12,50', { kind: 'invalid', raw: '12,50' }],
     [[12], { kind: 'invalid', raw: '[12]' }],
-    [1e10, { kind: 'invalid', raw: '10000000000' }],
+    [100_000_000_000, { kind: 'valid', value: 100_000_000_000 }],
+    [100_000_000_000.01, { kind: 'invalid', raw: '100000000000.01' }],
   ])("reads an item's price stored as %j as %j", (eur, price) => {
-    expect(receiptItemFieldsSchema.parse({ name: 'Pizza', en: '', eur, order: 0 })).toStrictEqual({
+    expect(
+      receiptItemFieldsSchema(defaultCurrencyCode).parse({ name: 'Pizza', en: '', eur, order: 0 }),
+    ).toStrictEqual({
       name: 'Pizza',
       en: '',
       eur: price,
@@ -326,8 +377,21 @@ describe('receiptItemFieldsSchema', () => {
     });
   });
 
+  it("reads an item's price against the room's currency, so a price past its limit is unreadable", () => {
+    const price = 20_000_000_000;
+    const inJpy = receiptItemFieldsSchema(currencyCodeSchema.decode('JPY')).parse({ eur: price });
+    const inKwd = receiptItemFieldsSchema(currencyCodeSchema.decode('KWD')).parse({ eur: price });
+    expect(inJpy.eur).toStrictEqual({ kind: 'valid', value: price });
+    expect(inKwd.eur).toStrictEqual({ kind: 'invalid', raw: '20000000000' });
+  });
+
+  it('gives each currency its own schema, made once', () => {
+    const jpy = currencyCodeSchema.decode('JPY');
+    expect(receiptItemFieldsSchema(jpy)).toBe(receiptItemFieldsSchema(jpy));
+  });
+
   it('reads an item with nothing stored as the default item, with no price', () => {
-    expect(receiptItemFieldsSchema.parse({})).toStrictEqual({
+    expect(receiptItemFieldsSchema(defaultCurrencyCode).parse({})).toStrictEqual({
       name: 'Item',
       en: '',
       eur: { kind: 'empty' },
@@ -348,7 +412,7 @@ describe('receiptItemFieldsSchema', () => {
     [null, 999],
     [undefined, 999],
   ])("reads an item's order stored as %j as %j", (order, read) => {
-    expect(receiptItemFieldsSchema.parse({ order }).order).toBe(read);
+    expect(receiptItemFieldsSchema(defaultCurrencyCode).parse({ order }).order).toBe(read);
   });
 });
 
@@ -372,5 +436,23 @@ describe('participantFieldsSchema', () => {
       name: 'Sam',
       colorIdx: read,
     });
+  });
+});
+
+describe('bankChargeCurrency', () => {
+  const eur = currencyCodeSchema.decode('EUR');
+
+  it("is the room's display currency", () => {
+    expect(
+      bankChargeCurrency({ currency: eur, displayCurrency: currencyCodeSchema.decode('JPY') }),
+    ).toBe('JPY');
+  });
+
+  it('is USD when the room names no display currency', () => {
+    expect(bankChargeCurrency({ currency: eur, displayCurrency: null })).toBe('USD');
+  });
+
+  it("is USD when the room's display currency is its receipt currency", () => {
+    expect(bankChargeCurrency({ currency: eur, displayCurrency: eur })).toBe('USD');
   });
 });
