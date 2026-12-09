@@ -25,7 +25,6 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Reach anything ambient through an argument, or through the one module that names it, never through a global where it's used.** Ambient means what the runtime gives every module: a browser API, an environment variable, the clock and randomness.
   - **Test it by asking whether a test could replace it without replacing a global.** One module or argument is then the only place to replace it, and the only place a reader looks.
   - **Reading a global through `globalThis` or `self` is still reading the global.**
-  - **The shell may call the platform's timers, `fetch` and `crypto` directly.** Every runtime the app uses has them, so they need no module of their own.
   - **[Browser APIs](react.md#browser-apis) says which module reaches each browser API.** [The environment](types-and-schemas.md#the-environment) names the one module that reads environment variables.
 - **A business decision your change adds or edits in a component or hook goes in the domain,** and the UI calls it.
 

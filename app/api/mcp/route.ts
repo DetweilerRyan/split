@@ -24,6 +24,7 @@ const handler = createMcpHandler(
       (seed, ctx) =>
         createReceiptRoom(
           provisioner,
+          () => crypto.randomUUID(),
           new URL(ctx.http?.req?.url ?? 'https://split.detweiler.me').origin,
           seed,
         ),

@@ -15,17 +15,18 @@ const TRY_AGAIN =
   "No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can't create rooms right now.";
 
 /**
- * Creates a Liveblocks room holding `seed`, and the tool's answer: the room's link, under
- * `origin`, as text and as `structuredContent`. The answer is a tool error with no link when the
+ * Creates a Liveblocks room holding `seed`, named by a UUID `randomUUID` makes, and the tool's
+ * answer: the room's link, under `origin`, as text and as `structuredContent`. The answer is a tool error with no link when the
  * server isn't set up to reach Liveblocks, or when Liveblocks can't be reached or refuses a call. A
  * room that was created is deleted first, so nothing half-made stays behind.
  */
 export async function createReceiptRoom(
   provisioner: RoomProvisioner,
+  randomUUID: () => string,
   origin: string,
   seed: ReceiptSeed,
 ): Promise<CallToolResult> {
-  const roomId = createRoomId(() => crypto.randomUUID());
+  const roomId = createRoomId(randomUUID);
   try {
     await provisioner.create(roomId);
   } catch (error) {
