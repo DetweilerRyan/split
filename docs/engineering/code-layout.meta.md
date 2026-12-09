@@ -35,7 +35,7 @@ Why [code layout](code-layout.md) puts code where it does, where its layers came
 
 ### Hooks per concern
 
-The hook rule moved to [components and hooks](components.md#hooks) on [#286](https://github.com/DetweilerRyan/split/issues/286), and its reasons to [that document's sidecar](components.meta.md#hooks-per-concern). Where the hooks live is [the next decision](#code-one-route-or-module-uses-lives-beside-it).
+The hook rule moved to [React](react.md#hooks) on [#286](https://github.com/DetweilerRyan/split/issues/286), and its reasons to [that document's sidecar](react.meta.md#hooks-per-concern). Where the hooks live is [the next decision](#code-one-route-or-module-uses-lives-beside-it).
 
 ### A component or hook apart from what unit tests load
 

@@ -107,7 +107,7 @@ export const noParse: Rule = {
     docs: { description: "Disallow parsing in a React component's or hook's body" },
     messages: {
       noParse:
-        "`{{name}}` parses while {{owner}} renders, so it runs again on every render. Parse the value where it enters, such as in the store or a form's handler, and pass the parsed value in (docs/engineering/components.md#code-design-principles). A handler or an effect may parse.",
+        "`{{name}}` parses while {{owner}} renders, so it runs again on every render. Parse the value where it enters, such as in the store or a form's handler, and pass the parsed value in (docs/engineering/react.md#code-design-principles). A handler or an effect may parse.",
     },
     schema: [],
   },

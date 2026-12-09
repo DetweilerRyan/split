@@ -8,7 +8,7 @@ How to write TypeScript types and zod schemas: where each is defined, how codecs
 - **Not covered,** with where each belongs:
   - what the app does when its setup is broken, in [Error handling](error-handling.md), and what a deploy checks, in [Deployment](deployment.md);
   - what to call a type, in [Naming](naming.md);
-  - a component's props and state, in [Components and hooks](components.md).
+  - a component's props and state, in [React](react.md).
 - **Before adding a rule here, check that it's about writing a type or a schema.** Otherwise put it in the document that owns its subject, or propose a new one.
 
 ## Where a type lives
@@ -41,11 +41,11 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Parse the value with its codec where it enters,** such as from storage, a peer, a link, a seed or a form's handler.
 - **Pass the codec's type on from there.** Code past that point takes that type, not `string` or `number`.
 - **Hold a date or a time as a `Temporal` value, never a `Date`.** Read the clock with `Temporal.Now`, or take "now" as a parameter, as `src/domain/` must. Measure elapsed time with `performance.now()`.
-- **In a component, follow [Components and hooks](components.md#code-design-principles)' rule on parsed values.**
+- **In a component, follow [React](react.md#code-design-principles)' rule on parsed values.**
 - **When a free-text field doesn't decode, read it as `{ kind: 'invalid', raw }`.** Keep the text as written, so the person can see and correct it.
 - **Read a blank free-text field as `{ kind: 'empty' }`.** `parsedFieldGenericSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field in all three ways.
 - **In totals, count an amount that doesn't decode as 0,** with `amountOrZero` in [`src/domain/money/amount.ts`](../../src/domain/money/amount.ts).
-- **Show a value that doesn't decode as [components](components.md#code-design-principles) says.**
+- **Show a value that doesn't decode as [React](react.md#code-design-principles) says.**
 - **Read a rate that's missing or doesn't decode as `null`,** with `.nullable().catch(null)` on its codec.
 - **When an enum-like field doesn't decode, read it as its fallback,** with `.catch(fallback)` on its codec. An enum-like field is chosen from a list, such as a currency, so it has no text worth keeping.
 - **Refuse a receipt seed holding a value that doesn't decode,** its currency included, with an error naming the field and the form it takes. The fallback rules above don't apply to a seed.

@@ -8,7 +8,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 // The package bans in .oxlintrc.json's overrides for src/domain/ and src/services/, from #94, which
 // docs/engineering/dependency-direction.md describes, and the code design principles' checks from
 // #116, which code-design-principles.meta.md lists, and the browser-global checks from #286, which
-// components.meta.md lists. An override's globs match paths relative to the config, so this copies
+// react.meta.md lists. An override's globs match paths relative to the config, so this copies
 // the real config into a throwaway project, links in the repository's own lint plugin, and runs the
 // real oxlint on files laid out like the repository.
 const config = fileURLToPath(new URL('./.oxlintrc.json', import.meta.url));

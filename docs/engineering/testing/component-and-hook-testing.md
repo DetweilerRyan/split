@@ -18,17 +18,17 @@ A test of a React component or hook, in Vitest's `browser` project, as [the proj
   expect(screen.container.querySelector('.text-slate-500')).not.toBeNull();
   ```
 
-- **A container component's slots are its collaborators,** as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) describes. [When a collaboration test earns its cost](collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says when a component is worth making one. [Containers](../components.md#containers) in components and hooks says how a container is written.
+- **A container component's slots are its collaborators,** as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) describes. [When a collaboration test earns its cost](collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says when a component is worth making one. [Containers](../react.md#containers) in React says how a container is written.
   - **A container's composition root,** its `.root.tsx`, gets no browser test of its own: only the end-to-end tests run it.
   - **Its collaboration test** passes render functions of fakes. It checks which props each slot is called with, and which handler its callback reaches.
   - **A React context a slot's real component reads** is part of what the component relies on. The type checker can't see it, so the component's contract tests cover it.
-- **A container's hooks are collaborators it can't take as parameters,** as [Containers](../components.md#containers) says. So a container calls its real hooks, and they run for real in its collaboration test. That test sees a hook's work only through:
+- **A container's hooks are collaborators it can't take as parameters,** as [Containers](../react.md#containers) says. So a container calls its real hooks, and they run for real in its collaboration test. That test sees a hook's work only through:
   - the props a slot is called with;
   - the calls a fake service, or the fakes under a real one, receive.
 
   So each custom hook the container calls from its folder gets a test of its own, with `renderHook`.
 
-- **A container's store and services run for real in its test where they can,** as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) says. [Containers](../components.md#containers) says how a container takes them.
+- **A container's store and services run for real in its test where they can,** as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) says. [Containers](../react.md#containers) says how a container takes them.
 
 ## Rules of its own
 

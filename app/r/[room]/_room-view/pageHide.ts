@@ -1,5 +1,5 @@
 // The page lifecycle's `visibilitychange` and `pagehide` events. This is the only module that
-// names `document` and `window` for them, as docs/engineering/components.md asks of a browser API,
+// names `document` and `window` for them, as docs/engineering/react.md asks of a browser API,
 // so a test replaces this module.
 
 /**

@@ -8,7 +8,7 @@ These rules are for testing code whose job is to call other code that has tests 
 - how the code takes what it uses, so a test can pass fakes;
 - what such a test checks, and what it leaves to the other code's tests.
 
-Every test also follows [Testing conventions](testing-conventions.md). For React components, [Components and hooks](../components.md#containers) says how a container applies these rules.
+Every test also follows [Testing conventions](testing-conventions.md). For React components, [React](../react.md#containers) says how a container applies these rules.
 
 ## Collaboration and contract tests
 

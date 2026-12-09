@@ -1,8 +1,17 @@
-# Components and hooks
+# React
 
-How a React component or hook is written. It says who places a component and how it looks, what a hook takes, and how either reaches the browser. It also says how a container takes the components it renders, and how the code design principles apply to a component. Tests of components and hooks follow [Component and hook testing](testing/component-and-hook-testing.md).
+How a React component or hook is written, wherever it runs. It says who places a component and how it looks, and how a container takes the components it renders. It says what a hook takes, and how client code reaches the browser. It also says how the code design principles apply to a component. Tests of components and hooks follow [Component and hook testing](testing/component-and-hook-testing.md). Where code runs, and how Next.js's own APIs are used, is in [Next.js](nextjs.md).
 
-## Layout
+Each section says where it applies:
+
+- **[Components](#components) and [Code design principles](#code-design-principles) apply to server and client components,** except a line marked _(client)_, which applies to client components only.
+- **[Hooks](#hooks) and [Browser APIs](#browser-apis) apply to client code only,** since a server component can't call a hook or reach the browser.
+
+## Components
+
+Server and client components, except a line marked _(client)_.
+
+### Layout
 
 Who decides where a component sits, and who decides how it looks. A component that's placed by its caller can be reused anywhere, and its caller can arrange the page without editing it.
 
@@ -22,20 +31,41 @@ Who decides where a component sits, and who decides how it looks. A component th
   ```
 
 - **Let an overlay place itself.** A dialog or a toast is fixed to the viewport, so it takes no `className` for placement.
-- **Render a dialog only while it's open,** and give it no `open` prop. Its state then resets when it closes.
-- **Give a dialog a `discardWarning` while it holds input that would take long to enter again,** such as a pasted receipt. Escape or a tap outside then asks before losing it.
+- _(client)_ **Render a dialog only while it's open,** and give it no `open` prop. Its state then resets when it closes.
+- _(client)_ **Give a dialog a `discardWarning` while it holds input that would take long to enter again,** such as a pasted receipt. Escape or a tap outside then asks before losing it.
 - **Line a full-width component's content up with the page through the `page-column` class.** It sets the page's content width, centring and side padding in one place. The component's border and background still span the page.
 - **A container places the slots it renders.** It places each with its own wrapper's spacing, or with a `className` it passes where a wrapper can't, such as making a slot sticky. [Containers](#containers) says how a container's slots work.
 
+### Containers
+
+A container is a component whose job is to call hooks and render components a caller passes in. It's code whose job is wiring, so [Collaboration testing conventions](testing/collaboration-testing-conventions.md) say when it earns a collaboration test and how to invert its dependencies. These rules are those conventions for React.
+
+- **Take what the caller passes in through a `slots` prop,** as MUI names such a prop.
+- **Make a slot an element,** typed `ReactNode`, when the container only places what the caller rendered, or decides only whether to show it. It's the least powerful seam, as the conventions' [least power rule](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) asks.
+- **Make a slot a render function** only when the container renders the component with props it computes. Type it as a function of only those props, such as `(props: { readonly title: string; readonly onShare: () => void }) => ReactNode`.
+- **A render function only returns elements of components defined outside it, and calls no hooks.** The container may call it conditionally, and the React Compiler may skip a call, so a hook inside it breaks React's rules of hooks. A component created inside it would remount on every render, losing its state.
+- _(client)_ **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
+- **Take the container's store and services as props,** typed by interfaces it declares, each of which must fit its hooks' own narrower ones. That holds whether it calls them or hands them to its hooks.
+- **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller.
+- **Render the real components in the composition root's render functions.** Add there any props the container doesn't compute, so the container's slot types needn't list them.
+- **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} store={store} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
+- **A container may import a context that a slot's component reads,** to provide it. It may import it from the component's own module, since the context doesn't fill the slot.
+- _(client)_ **A browser API that a hook or component imports through its adapter,** such as a confirm dialog, isn't one of the container's services. One the container hands to its hooks or slots, such as a clipboard its composition root gets from the adapter, is a service.
+- **Keep a value that's the same in every deploy a constant in its module,** such as how long a toast shows. Test the timing it sets with fake timers. Pass it in only once a caller needs a different value, and then with the services.
+
 ## Hooks
+
+Client code only.
 
 - **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, so its test can pass fakes. Examples are the room's provider or store, a fetcher, or what a browser API's adapter gives. For a browser API, it imports the adapter, or takes what it gives where a test needs a fake, as [Browser APIs](#browser-apis) says. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it), which asks it of code that decides: a hook takes them even when it only wraps the provider. Pure functions, such as `src/domain/`'s, it calls directly. A component composes the hooks and renders.
 
 ## Browser APIs
 
+Client code only.
+
 How a component or hook reaches the browser. `npm run lint` refuses `window`, `document`, `navigator`, `location`, `history`, `localStorage` and `sessionStorage` in `app/` and `src/`, except in tests and adapters.
 
-- **Use `next/navigation` for the URL,** as [Next.js](nextjs.md#the-url-and-the-servers-values) says.
+- **Use `next/navigation` for the URL,** as [Next.js](nextjs.md#routing-and-the-url) says.
 - **Read browser state that changes outside React with `useSyncExternalStore`, never during render.** Give it a server snapshot, for the server's render and for hydration.
 - **Reach each other browser API through one adapter module,** such as storage, the clipboard, page lifecycle events or a confirm dialog.
   - **Name the global only in its adapter.** Keep the adapter to reaching the API, so a test can replace it as [Replacing external dependencies](testing/testing-conventions.md#replacing-external-dependencies) says.
@@ -44,35 +74,20 @@ How a component or hook reaches the browser. `npm run lint` refuses `window`, `d
 - **Don't give a component or hook a browser global as a default argument.** Import the adapter instead. Where a test needs a fake passed in, take what the adapter gives as an argument.
 - **Call timers and `fetch` directly.** Node and the browser both have them, so they need no adapter. Test a timer with fake timers.
 
-## Containers
-
-A container is a component whose job is to call hooks and render components a caller passes in. It's code whose job is wiring, so [Collaboration testing conventions](testing/collaboration-testing-conventions.md) say when it earns a collaboration test and how to invert its dependencies. These rules are those conventions for React.
-
-- **Take what the caller passes in through a `slots` prop,** as MUI names such a prop.
-- **Make a slot an element,** typed `ReactNode`, when the container only places what the caller rendered, or decides only whether to show it. It's the least powerful seam, as the conventions' [least power rule](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) asks.
-- **Make a slot a render function** only when the container renders the component with props it computes. Type it as a function of only those props, such as `(props: { readonly title: string; readonly onShare: () => void }) => ReactNode`.
-- **A render function only returns elements of components defined outside it, and calls no hooks.** The container may call it conditionally, and the React Compiler may skip a call, so a hook inside it breaks React's rules of hooks. A component created inside it would remount on every render, losing its state.
-- **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
-- **Take the container's store and services as props,** typed by interfaces it declares, each of which must fit its hooks' own narrower ones. That holds whether it calls them or hands them to its hooks.
-- **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller.
-- **Render the real components in the composition root's render functions.** Add there any props the container doesn't compute, so the container's slot types needn't list them.
-- **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} store={store} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
-- **A container may import a context that a slot's component reads,** to provide it. It may import it from the component's own module, since the context doesn't fill the slot.
-- **A browser API that a hook or component imports through its adapter,** such as a confirm dialog, isn't one of the container's services. One the container hands to its hooks or slots, such as a clipboard its composition root gets from the adapter, is a service.
-- **Keep a value that's the same in every deploy a constant in its module,** such as how long a toast shows. Test the timing it sets with fake timers. Pass it in only once a caller needs a different value, and then with the services.
-
 ## Code design principles
+
+Server and client components, except a line marked _(client)_.
 
 How each of the [code design principles](code-design-principles.md) applies to a component. The principles say why; this says what they mean for a component.
 
 - **[Core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it):** a component is shell.
   - **Read a business result from the domain,** such as a share or a total, rather than computing it in the component.
-  - **Keep a decision about the UI only,** such as whether a dialog is open, in the component or hook. If it's more than wiring, write it as a pure function beside them.
+  - _(client)_ **Keep a decision about the UI only,** such as whether a dialog is open, in the component or hook. If it's more than wiring, write it as a pure function beside them.
   - **Take a store or service as a prop or hook argument,** typed by only what the component uses, rather than importing it. The exception is a browser API's adapter, which [Browser APIs](#browser-apis) says when to import.
 - **[Contained state](code-design-principles.md#2-contained-state-keep-state-minimal-immutable-and-contained):**
-  - **Derive a value from props or the snapshot during render.** Don't copy it into `useState`, which then drifts from its source.
-  - **Read the room's data through the store's snapshot,** never a copy held in the component.
-  - **Keep UI state in the lowest component that uses it,** and lift it only when a sibling needs it too.
+  - _(client)_ **Derive a value from props or the snapshot during render.** Don't copy it into `useState`, which then drifts from its source.
+  - _(client)_ **Read the room's data through the store's snapshot,** never a copy held in the component.
+  - _(client)_ **Keep UI state in the lowest component that uses it,** and lift it only when a sibling needs it too.
   - **Type props `readonly`,** and never change a prop or the snapshot in place.
 - **[Least power](code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job):**
   - **Prefer an element slot to a render function,** as [Containers](#containers) says.
@@ -96,9 +111,9 @@ How each of the [code design principles](code-design-principles.md) applies to a
 - **[Honest types](code-design-principles.md#6-honest-types-let-the-types-rule-out-states-that-cant-happen):**
   - **Write a component's states as a discriminated union prop,** not booleans and optional props that could contradict each other.
   - **Don't make a caller choose what a component does with a literal `true` or `false`.** Take a variant named by a union member, or write two components. A boolean passed through from data is fine.
-  - **Parse what the user types where it enters,** in the form's handler, and pass the parsed value to the store.
+  - _(client)_ **Parse what the user types where it enters,** in the form's handler, and pass the parsed value to the store.
   - **Take an amount or a rate in a text field with `inputMode="decimal"`,** not `<input type="number">`.
-  - **Use a [`DecimalInput`](../../app/r/[room]/_room-view/DecimalInput.tsx) for one written as soon as the person leaves it.** A field in a form that's submitted reads its text on submit.
+  - _(client)_ **Use a [`DecimalInput`](../../app/r/[room]/_room-view/DecimalInput.tsx) for one written as soon as the person leaves it.** A field in a form that's submitted reads its text on submit.
   - **Decode what's typed with `amountFromField` or `rateFromField`.**
   - **Never parse a value while a component or hook renders.** Take the value already decoded, from a prop or the snapshot. [`render/no-parse`](../../scripts/lint/render.md) reports a parse call there.
   - **Show a value that didn't decode as its text, followed by [`UnreadableNote`](../../app/r/[room]/_room-view/UnreadableNote.tsx),** naming what it should have been, such as a website.
@@ -109,4 +124,4 @@ How each of the [code design principles](code-design-principles.md) applies to a
 
 ## Changing this document
 
-The reasons for these rules, their sources, and the options not taken are in [components.meta.md](components.meta.md). Read it only when changing or questioning a rule here.
+The reasons for these rules, their sources, and the options not taken are in [react.meta.md](react.meta.md). Read it only when changing or questioning a rule here.

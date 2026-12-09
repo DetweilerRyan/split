@@ -5,16 +5,35 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
 ## The document
 
 - **Its own document,** as the owner asked on [#242](https://github.com/DetweilerRyan/split/pull/242#issuecomment-7400571745): "make a dedicated next js doc that includes the pointer and is a placeholder for future guidelines we may come up with." Earlier commits had put the pointer in code design principles, then as a row of the engineering index ([comment](https://github.com/DetweilerRyan/split/pull/242#issuecomment-7393511168)).
+- **Broadened to the full stack on #291,** as the owner decided ([recorded](https://github.com/DetweilerRyan/split/pull/291#issuecomment-7555665424)): "react.md and full-stack nextjs.md, do it in 291". The owner had found the name too specific ([recorded](https://github.com/DetweilerRyan/split/pull/291#issuecomment-7555564044)), and rejected "front end" as the umbrella, since Next.js is full stack.
+  - **Its sections** are the ones the owner's decision lists: the installed guides, server and client code, routing and the URL, route handlers and `proxy.ts`, the server's values, and `next.config.ts`.
+  - **Only rules already followed or decided are here.** A section with nothing decided points to Next's guide. What another document owns, such as the environment, a build's checks or the entry imports check, is linked, not restated.
+  - **How a component or hook is written** stays in [React](react.md), wherever it runs.
 
 ## Next.js's guides
 
 - **Why the guides:** Next 16 ships docs matching its version in `node_modules/next/dist/docs/`. Its APIs may differ from what an agent learned in training.
 - **Why not Next's own block:** by default, `next dev` appends a block to `AGENTS.md` when it detects an agent, and re-adds it if removed. `AGENTS.md` is a maintained map whose rules have reasons in sidecars. The owner chose `agentRules: false` in `next.config.ts` on [#242](https://github.com/DetweilerRyan/split/pull/242#issuecomment-7393396470).
 
-## The URL and the server's values
+## Routing, the URL and the server's values
 
-- **Asked for by the owner on [#286](https://github.com/DetweilerRyan/split/issues/286),** with the browser-API rules in [components and hooks](components.md#browser-apis), whose sidecar holds the rest of the reasons.
+- **Asked for by the owner on [#286](https://github.com/DetweilerRyan/split/issues/286),** with the browser-API rules in [React](react.md#browser-apis), whose sidecar holds the rest of the reasons.
 - **`next/navigation` owns the URL.** The guides installed with Next 16.4.5 say `usePathname` "is a **Client Component** hook that lets you read the current URL's **pathname**", and `useSearchParams` reads "the current URL's **query string**" (`node_modules/next/dist/docs/01-app/03-api-reference/04-functions/`). For navigation, `useRouter`'s guide recommends: "Use the [`<Link>` component] for navigation unless you have a specific requirement for using `useRouter`."
 - **History calls stay in step with those hooks.** The Native History API section says "`pushState` and `replaceState` calls integrate into the Next.js Router, allowing you to sync with `usePathname` and `useSearchParams`" (`01-app/01-getting-started/04-linking-and-navigating.md`, also [online](https://nextjs.org/docs/app/getting-started/linking-and-navigating#native-history-api)). So reading the URL through the hooks stays right if code ever needs `pushState`, which would go through an adapter, since lint refuses `history`.
 - **A value the server knows is read there:** Next's hydration-error page advises "If the browser can reuse a server-generated value, generate it once in a Server Component and pass it as a prop" ([Text content does not match server-rendered HTML](https://nextjs.org/docs/messages/react-hydration-error), checked 2026-12-09).
 - **"Such as the site's address in a route handler":** #286's wording said only "the site's address". The session added "in a route handler", where the MCP route reads it from the request. A page's share link instead uses the address it's served from, read in the browser, since a preview's rooms are in a separate Liveblocks project. Without the qualifier the two rules would conflict.
+
+## Server and client code
+
+- **Pages and layouts are Server Components by default:** "By default, layouts and pages are Server Components", and Client Components are for "State", "Lifecycle logic", "Browser-only APIs" and "Custom hooks" (`01-app/01-getting-started/05-server-and-client-components.md`).
+- **Mark the interactive file, not its parents:** "Once a file is marked with `"use client"`, **all of its imports and the components it directly renders are included in the client bundle**", and "add `'use client'` at the top of the files that define your interactive components instead of marking large parts of your UI as Client Components" (same guide).
+- **What a route file imports** is the [entry imports check](../../scripts/check-entry-imports/README.md)'s; this document links to it rather than restating it.
+
+## Route handlers and `proxy.ts`
+
+- **Where a route handler's code goes** is [code layout](code-layout.meta.md#server-only-code-beside-its-route)'s, from #239 and #240. Next's guide says route handlers "allow you to create custom request handlers for a given route using the Web Request and Response APIs" (`01-app/01-getting-started/15-route-handlers.md`).
+- **No `proxy.ts` rules yet,** since the app has none. Next's guide notes: "Starting with Next.js 16, Middleware is now called Proxy to better reflect its purpose" (`01-app/01-getting-started/16-proxy.md`).
+
+## `next.config.ts`
+
+- **`agentRules: false`** is the owner's choice on #242, above. What a build checks when the config loads is [Deployment](deployment.md)'s, and its `env` option is [Types and schemas](types-and-schemas.md#the-environment)'.

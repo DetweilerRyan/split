@@ -104,7 +104,7 @@ Two kinds of test sit outside these projects:
 
 - **Name the dependency's type and its fake** as [Naming](../naming.md#a-dependencys-type) says.
 
-- **Mock a browser API's adapter, not the global.** [Browser APIs](../components.md#browser-apis) in components and hooks says what an adapter is.
+- **Mock a browser API's adapter, not the global.** [Browser APIs](../react.md#browser-apis) in React says what an adapter is.
   - **Pass a fake in where the code takes what the adapter gives as an argument.**
   - **Otherwise `vi.mock` the adapter's module.**
   - **Replace the global only in the adapter's own test.**

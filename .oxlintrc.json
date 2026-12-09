@@ -217,14 +217,14 @@
   "overrides": [
     {
       // Honest types (#183): a component or hook takes values already parsed, and never parses
-      // while it renders (docs/engineering/components.md). scripts/lint/render.md says what the
+      // while it renders (docs/engineering/react.md). scripts/lint/render.md says what the
       // rule reports, and the owner's decision limits it to app/.
       "files": ["app/**"],
       "rules": { "render/no-parse": "error" }
     },
     {
       // #286: app code reaches a browser API through an adapter module, the only file that names its
-      // global, and the URL through next/navigation (docs/engineering/components.md). Proxy and
+      // global, and the URL through next/navigation (docs/engineering/react.md). Proxy and
       // Date repeat the top-level bans, since an override's options replace them. The next
       // override exempts tests and the adapters, and the src/domain/ override replaces this list.
       "files": ["app/**", "src/**"],
@@ -237,31 +237,31 @@
           },
           {
             "name": "window",
-            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/react.md)."
           },
           {
             "name": "document",
-            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/react.md)."
           },
           {
             "name": "navigator",
-            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/react.md)."
           },
           {
             "name": "location",
-            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/react.md)."
           },
           {
             "name": "history",
-            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/react.md)."
           },
           {
             "name": "localStorage",
-            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/react.md)."
           },
           {
             "name": "sessionStorage",
-            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/react.md)."
           },
           {
             "name": "Date",

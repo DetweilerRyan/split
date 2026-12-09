@@ -10,7 +10,7 @@ const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' 
 
 /** The rule's message for `name` called directly in `owner`'s body. */
 function message(name: string, owner: string) {
-  return `\`${name}\` parses while ${owner} renders, so it runs again on every render. Parse the value where it enters, such as in the store or a form's handler, and pass the parsed value in (docs/engineering/components.md#code-design-principles). A handler or an effect may parse.`;
+  return `\`${name}\` parses while ${owner} renders, so it runs again on every render. Parse the value where it enters, such as in the store or a form's handler, and pass the parsed value in (docs/engineering/react.md#code-design-principles). A handler or an effect may parse.`;
 }
 
 describe('the render plugin', () => {
