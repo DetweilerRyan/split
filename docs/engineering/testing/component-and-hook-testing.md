@@ -18,7 +18,7 @@ A test of a React component or hook, in Vitest's `browser` project, as [the proj
   expect(screen.container.querySelector('.text-slate-500')).not.toBeNull();
   ```
 
-- **A container component's slots are its collaborators,** as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) describes. [When a collaboration test earns its cost](collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says when a component is worth making one. [Containers](../components.md#containers) in components says how a container is written.
+- **A container component's slots are its collaborators,** as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) describes. [When a collaboration test earns its cost](collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says when a component is worth making one. [Containers](../components.md#containers) in components and hooks says how a container is written.
   - **A container's composition root,** its `.root.tsx`, gets no browser test of its own: only the end-to-end tests run it.
   - **Its collaboration test** passes render functions of fakes. It checks which props each slot is called with, and which handler its callback reaches.
   - **A React context a slot's real component reads** is part of what the component relies on. The type checker can't see it, so the component's contract tests cover it.

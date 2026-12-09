@@ -1,6 +1,6 @@
-# Components: reasons
+# Components and hooks: reasons
 
-The reasons for [Components](components.md)' rules.
+The reasons for [Components and hooks](components.md)' rules.
 
 ## Layout: where the rules came from
 
@@ -114,7 +114,65 @@ The owner asked for web research on seven questions the review left open, and ch
 - **Only input that would take long to enter again.** A name, as in the identity dialog, is quick to type again, so asking would only slow the person down.
 - **Not taken:** turning off a tap outside for every dialog with a field.
 
+## The document's name
+
+- **Retitled "Components and hooks" on [#286](https://github.com/DetweilerRyan/split/issues/286),** when the hook rule and the browser-API rules moved here, as the owner agreed there.
+- **The file stays `components.md`.** Renaming it would change every link to it, and the lint messages that name it. The owner may still ask for a new name.
+
+## Hooks per concern
+
+- **"Hooks per concern":** the owner's answer on [#93](https://github.com/DetweilerRyan/split/issues/93) for splitting `RoomView`: `useIdentity`, `useSeedImport`, `useSharing`, `useExchangeRate`, `useToast` and so on, each a function of its inputs, with `RoomView` composing them and rendering.
+- **Where they live** is [code layout's](code-layout.meta.md#code-one-route-or-module-uses-lives-beside-it): beside `RoomView`, not in `src/hooks/`, where they first went as the reversible default, since #93 didn't name a folder.
+- **Inputs are arguments** so that each hook is tested with fakes, as [testing conventions](testing/testing-conventions.md#replacing-external-dependencies) prefer, and so the owner's "each hook and component" are tested on their own.
+- **Only outside effects and browser state are arguments.** A pure domain function, such as `createRoomId` or `localeCurrency`, runs the same in a test, so a hook calls it directly. A browser global, such as `sessionStorage` or `location`, defaults to the real one, so callers needn't pass it. Found in review of #93's pull request. [#286](https://github.com/DetweilerRyan/split/issues/286) dropped that default, as [Browser APIs](#browser-apis) says.
+- **Not taken:** components that own their dialog's state, the other option #93 offered.
+
+- **Moved here from code layout on [#286](https://github.com/DetweilerRyan/split/issues/286),** as the owner asked: code layout keeps to where files go, not how code is written. The rule's words are unchanged, except the browser-global default sentence, which was dropped.
+
+## Browser APIs
+
+- **Asked for by the owner on [#286](https://github.com/DetweilerRyan/split/issues/286),** on 2026-12-09, after flagging `window` reads in #283 ([review comment](https://github.com/DetweilerRyan/split/pull/283#discussion_r4851517893)). The owner agreed to the issue's plan: which rule goes in which document, the lint rule, and the migrations.
+- **Why `useSyncExternalStore`:** React's docs say of a browser value such as `navigator.onLine`: "This value can change without React's knowledge, so you should read it with `useSyncExternalStore`." Its `getServerSnapshot` "will be used only during server rendering and during hydration of server-rendered content on the client" ([useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore), checked 2026-12-09).
+- **Why never during render:** Next's hydration-error page lists among the causes "Using checks like `typeof window !== 'undefined'` in your rendering logic" and "Using browser-only APIs like `window` or `localStorage` in your rendering logic" ([Text content does not match server-rendered HTML](https://nextjs.org/docs/messages/react-hydration-error), checked 2026-12-09). The page isn't among the guides installed with `next`, so it's quoted from the site.
+- **Why an adapter:**
+  - **A replaced global is replaced for every module that names it,** until the test restores it. An adapter makes the seam one module, which a test mocks, or whose result a composition root passes in.
+  - **A default argument that reads a global** hides the global in a signature. It needed a `typeof window` check, since the default runs wherever the hook does.
+  - **Next names the same globals** as what a Client Component may use: "Browser-only APIs. E.g. `localStorage`, `window`, `navigator.geolocation`, etc." (`node_modules/next/dist/docs/01-app/01-getting-started/05-server-and-client-components.md`, Next 16.4.5).
+- **Timers and `fetch` need no adapter,** decided in the session on #286. The issue left it open: a timer adapter, or the bare `setTimeout` if the lint rule didn't cover it. The rule doesn't.
+  - Node and the browser both have them, and Vitest's fake timers replace timers in a test, as the toast's tests already did.
+  - An adapter would only pass the call through, which [_deep modules_](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour) says to remove.
+  - The issue's wording listed timers among the APIs an adapter reaches. They're named instead in their own rule, which says they need none.
+- **The clipboard has an adapter, and the composition root has no exemption,** decided in the session on #286. An override for the root would make it a second file naming a global, and would let it name any of them. The root imports the adapter and passes what it gives to the container, whose tests pass a fake, as before.
+- **The share link's origin is the page's own,** read through `useSyncExternalStore`. A preview uses a separate Liveblocks project, so its link must stay on the preview. Vercel's production URL would send it to production, where the room doesn't exist. The server snapshot is none, and the link is then blank, as it was outside a browser.
+- **The container reads the origin and passes it to `useSharing`,** so the hook still takes its browser state as an argument, as [Hooks](components.md#hooks) asks. Its test passes plain origins.
+
+### The lint rule
+
+- **`no-restricted-globals` in an override for `app/**` and `src/**`,** as #286 asked, for `window`, `document`, `navigator`, `location`, `history`, `localStorage` and `sessionStorage`.
+  - **It reports a reference to the global variable,** so it catches `window.innerWidth`, `document.title`, a bare `location` or `history`, a call through `window`, and `typeof window`. A parameter or local of the same name isn't the global, so it passes.
+  - **It doesn't see `globalThis.window` or `self.location`.** No app code used either when the rule was added; `no-restricted-properties` could cover them if one appears.
+  - **Each message names this document,** as #286 asked.
+- **The adapters' override lists each file,** so a new adapter is a deliberate edit, and a file elsewhere with an adapter's name isn't exempt. `*` stands for `[room]` in a path, since a glob reads brackets as a character class.
+- **Tests are exempt** where the other test overrides exempt them: `*.test.ts` and `*.test.tsx`. A test can then arrange its case, and an adapter's test can reach the real API. `src/domain/`'s override comes later, so its tests keep the domain's bans.
+- **`history` joined `src/domain/`'s list,** which replaces this one there, so the domain refuses every global the rest of the app does.
+- **[`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts) checks it,** with the real oxlint on throwaway files: each global in `app/` and `src/`, each form a read takes, the exemptions, and folders outside the app.
+
+### Hits when the rule was turned on
+
+At `main`'s 4e3585a, after #283, `git grep` found these in `app/` and `src/`, outside tests:
+
+| Code                                        | Global                                                         | Became                                                                     |
+| :------------------------------------------ | :------------------------------------------------------------- | :------------------------------------------------------------------------- |
+| `app/r/[room]/_room-view/useSharing.ts`     | `window.location`, a default argument                          | `useSiteOrigin`, which the container calls and passes in                   |
+| `src/sync/savedIdentity.ts`                 | `window.localStorage`, and `window`'s `storage` event          | `src/sync/deviceStorage.ts`                                                |
+| `src/sync/liveblocksAuth.ts`                | `window.localStorage` and `window.fetch`, as default arguments | `deviceStorage` for the storage, and `fetch` itself. #286's list missed it |
+| `app/r/[room]/_room-view/useToast.ts`       | `window.setTimeout` and `window.clearTimeout`                  | `setTimeout` and `clearTimeout`                                            |
+| `app/r/[room]/_room-view/DecimalInput.tsx`  | `document`'s `visibilitychange` and `window`'s `pagehide`      | `pageHide.ts`                                                              |
+| `app/r/[room]/_room-view/ModalDialog.tsx`   | `window.confirm`                                               | `confirmDialog.ts`                                                         |
+| `app/r/[room]/_room-view/RoomView.root.tsx` | `navigator.clipboard`, at the composition root                 | `clipboard.ts`                                                             |
+
 ## What would reopen this
 
 - **Tailwind gains outer-only display utilities,** or a caller keeps needing to change a component's outer type.
+- **A browser API that a test can't replace through its adapter,** or a global the rule doesn't list that app code starts to name.
 - **A lint rule guards the other rules** once [#175](https://github.com/DetweilerRyan/split/issues/175) lands; this document would then point to it.

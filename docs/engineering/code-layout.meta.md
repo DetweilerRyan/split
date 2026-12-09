@@ -35,11 +35,7 @@ Why [code layout](code-layout.md) puts code where it does, where its layers came
 
 ### Hooks per concern
 
-- **"Hooks per concern":** the owner's answer on [#93](https://github.com/DetweilerRyan/split/issues/93) for splitting `RoomView`: `useIdentity`, `useSeedImport`, `useSharing`, `useExchangeRate`, `useToast` and so on, each a function of its inputs, with `RoomView` composing them and rendering.
-- **Where they live** is the next decision's: beside `RoomView`, not in `src/hooks/`, where they first went as the reversible default, since #93 didn't name a folder.
-- **Inputs are arguments** so that each hook is tested with fakes, as [testing conventions](testing/testing-conventions.md#replacing-external-dependencies) prefer, and so the owner's "each hook and component" are tested on their own.
-- **Only outside effects and browser state are arguments.** A pure domain function, such as `createRoomId` or `localeCurrency`, runs the same in a test, so a hook calls it directly. A browser global, such as `sessionStorage` or `location`, defaults to the real one, so callers needn't pass it. Found in review of #93's pull request.
-- **Not taken:** components that own their dialog's state, the other option #93 offered.
+The hook rule moved to [components and hooks](components.md#hooks) on [#286](https://github.com/DetweilerRyan/split/issues/286), and its reasons to [that document's sidecar](components.meta.md#hooks-per-concern). Where the hooks live is [the next decision](#code-one-route-or-module-uses-lives-beside-it).
 
 ### A component or hook apart from what unit tests load
 

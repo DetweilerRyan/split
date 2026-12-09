@@ -60,6 +60,11 @@ Moved with the rules to [component and hook testing's sidecar](component-and-hoo
 - **Fake only what can't run, at the edge.** Kent: "Mocking severs the real-world connection between what you're testing and what you're mocking", and the payoff is "usually practicality". In UI tests, "I never make actual network calls." On speed: "trading confidence for a minute or two faster test suite is a bad trade" ([The Merits of Mocking](#merits-of-mocking)).
 - **Never mock React's hooks.** Kent: "You throw away a LOT of confidence in doing so" ([How to test custom React hooks](#custom-hooks)).
 - **`vi.mock` for directly imported third-party modules.** A repository rule, kept because `yjsProvider.ts` imports Liveblocks, `y-webrtc` and `y-indexeddb` directly. Passing them in would change its public interface for tests alone. A strict no-mocks rule, as market-research has, was not taken because it would contradict that existing test.
+- **Mock a browser API's adapter, not the global,** as the owner agreed on [#286](https://github.com/DetweilerRyan/split/issues/286).
+  - **The adapter is the edge,** so mocking it is faking at the edge, as "Fake only what can't run" asks. It's the one module of the repository's own that `vi.mock` may replace, since it holds no logic of its own to test for real.
+  - **A replaced global leaks.** `vi.spyOn(window, 'confirm')` or redefining `document.visibilityState` changes the page for every module until the test restores it. A mocked module changes only what imports it, and Vitest resets it per file.
+  - **Only the adapter's own test replaces the global,** where a real call would block or depend on the page, as `window.confirm` does.
+  - **Changed tests:** `ModalDialog`'s tests mock `confirmDialog.ts` in place of spying on `window.confirm`, and `DecimalInput`'s mock `pageHide.ts` in place of redefining the page's visibility. `pageHide.ts`'s own test took the two events' cases.
 
 ## End-to-end tests
 
