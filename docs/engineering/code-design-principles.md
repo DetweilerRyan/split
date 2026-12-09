@@ -47,7 +47,7 @@ Out of the Tar Pit argues that state is the biggest remaining cause of complexit
 - **Keep the room's data, which is persisted and shared between peers, in the shell's storage and sync code,** under `src/sync/`. Hand the core plain, immutable snapshots of it. The receipt's data is essential; only how it's stored and synced belongs to the shell. A service's cache stays beside its service. UI state, such as whether a dialog is open, stays in the component or hook that uses it.
 - **Keep no mutable state at module level outside `src/sync/`, unless every caller is meant to share it.** That covers a module-level `let`, and a module-level `const` holding a `Map`, `Set`, array or object that a function changes. Every caller shares it, so a call's result depends on calls it can't see.
   - **Test it by asking whether one call could see what another call left behind.**
-  - **Say so in a comment beside state that every caller is meant to share,** such as a rate limit counting each request an instance serves.
+  - **Say so in a comment beside state that every caller is meant to share,** such as a connection pool every request reuses.
   - **On the server, keep a request's data in arguments, or in React's `cache` in a Server Component.** Every request and every user shares a server module's state.
 
 How each type is kept readonly, how to build a changed value, and the working value a function may change in place are in [Types and schemas](types-and-schemas.md#readonly-by-default).
@@ -61,9 +61,10 @@ This borrows the W3C's rule of least power, which is about choosing among langua
 - **Don't turn a `switch` or a chain of conditions into a lookup table to shorten it or to pass a CRAP limit,** whether it's a `Map`, an object or a `Set` read at run time, and whether or not it's called a registry. It hides the branches from a reader without removing them. A table of plain values read for its value, such as region codes to currencies, is data, and a `switch` that only picks such a value may become one. A membership test, such as a `Set`'s `has`, is a branch: one, however many entries the table holds.
 - **Use a registry rarely,** a table of handlers looked up by a key at run time. It's among the most dynamic constructs here, so the problem has to need it: cases added at run time by code the module can't know about, which an interface passed in can't serve. Say in a comment beside it why nothing weaker works.
 - **Prefer declarative config and plain data to code that builds the same thing at run time,** but never in place of branches, except a `switch` that only picks a plain value, as the rule above says.
-- **Never write to a global or to a built-in's prototype,** such as a property of `globalThis` or a method on `Array.prototype`. A polyfill is the one exception.
+- **Never write to a global or to a built-in's prototype,** such as a property of `globalThis` or a method on `Array.prototype`. A polyfill and an entry point a tool runs, such as a test setup file, are the exceptions.
   - **Test it by asking whether the write changes code that never imported the writer.** Every module shares a global, so a write there reaches all of them.
-- **Keep import-time side effects to the polyfill entry, [`instrumentation-client.ts`](../../instrumentation-client.ts), and the polyfills it loads.** Importing any other module only defines its exports: it writes nothing outside the module, and starts no listener, timer or request.
+- **In a module that other modules import, keep import-time side effects to the polyfill entry, [`instrumentation-client.ts`](../../instrumentation-client.ts), and its polyfills.** Importing any other such module only defines its exports: it writes nothing outside the module, and starts no listener, timer or request.
+  - **An entry point a tool runs is exempt,** such as a config file, a test setup file or a script's command line. Running it is its job, and no module imports it.
   - **Test it by asking whether deleting an import that nothing uses would change what the app does.** If it would, importing does more than define exports, and no import statement shows it.
 
 ```ts

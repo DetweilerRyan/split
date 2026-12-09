@@ -372,6 +372,10 @@ Each was read on 2026-12-09, and quoted only where the page was read.
 - **`no-global-assign` was already on,** as a warning, through oxlint's `correctness` category, which applies when a config names no categories. `--deny-warnings` made it fail lint. It's now an error, named in the config with its principle, so the check is a choice rather than a default.
 - **`no-implicit-globals` is left off.** Every file here is a module, where a top-level declaration isn't global.
 - **`no-extend-native` needs no exception for the polyfills.** `dialog-closedby-polyfill` and `temporal-polyfill` write to built-ins from `node_modules`, which oxlint doesn't lint.
+- **An entry point a tool runs is exempt from both _least power_ bullets,** from review of #292's pull request. The first wording banned them too.
+  - **They're run, not imported:** `next.config.ts` checks the deployed environment, and the script command lines do their work, when they load.
+  - **Test setup files write globals by design.** `src/polyfills/temporal.setup.ts` deletes the built-in `Temporal`. `scripts/property-soak/property-soak.setup.ts` configures fast-check globally, and marks `globalThis` with a symbol. `app/browser-tests.setup.ts` imports the stylesheet.
+  - **So "a polyfill is the one exception" didn't hold,** once the property-soak setup counted. The bullet now names both exceptions.
 - **The polyfill entry is `instrumentation-client.ts`,** which Next runs in the browser before the app.
   - **It installs `Temporal` and `dialog-closedby-polyfill`,** so the bullet names the file, not "the one polyfill entry that installs `Temporal`", as #292 worded it.
   - **`app/RoomApp.tsx`'s loaders also await `Temporal`'s polyfill,** inside a function, not on import.
@@ -390,7 +394,8 @@ Found at `main`'s 4584e4f, outside tests, by searching for module-level declarat
 
 - **The rest hold values nothing changes:** `src/domain/money/currency.ts`'s `ReadonlySet` and `ReadonlyMap`, an `Intl.DateTimeFormat`, objects of functions, schemas and constants.
 - **`yjsProvider.ts`'s globals date from the commit that made the app a React app, 0550444,** with no reason recorded.
-  - **On `globalThis`, they survive the module loading again,** as under hot reload, so it finds the same providers.
+  - **The module writes the providers' `Map` to `globalThis` when it's imported,** and the Liveblocks client only on first use, inside a function.
+  - **On `globalThis`, both survive the module loading again,** as under hot reload, so it finds the same providers and client.
   - **Moving them into the module would change that,** so it's left to the owner, on #292's pull request.
 
 ### What would reopen it
