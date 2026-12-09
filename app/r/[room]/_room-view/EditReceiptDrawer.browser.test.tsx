@@ -394,6 +394,7 @@ describe('EditReceiptDrawer: converting shares', () => {
     await userEvent.tab();
     await expect.element(rate).toHaveValue('1000000001');
     await expect.element(rate).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(rate).toHaveAccessibleDescription('Type a rate of at most 1 billion.');
     await expect.element(screen.getByText('Type a rate of at most 1 billion.')).toBeVisible();
     expect(onRate).not.toHaveBeenCalled();
   });

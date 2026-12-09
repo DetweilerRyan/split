@@ -93,7 +93,7 @@ function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
           onCommit={(text) => {
             const typed = amountFromField(text);
             // A price that didn't decode shows blank; leaving it blank keeps the text stored.
-            if (typed.kind === 'empty' && item.eur.kind === 'invalid') return 'written';
+            if (typed.kind === 'empty' && item.eur.kind === 'invalid') return 'accepted';
             return commitTyped(typed, 'amountPastLimit', (amount) =>
               onUpdate(item.id, 'eur', amount ?? zeroAmount),
             );

@@ -511,7 +511,7 @@ const receiptWithinLimit = anyDecimals.chain((currency) =>
  * A receipt the schema accepts in which no participant claims a discount, so no one's items come to
  * less than zero. An unclaimed discount, a stranger's claim aside, still lowers the total.
  */
-const receiptWithinLimitNoneBelowZero = receiptWithinLimit.map((r): Receipt => ({
+const receiptWithinLimitNoClaimedDiscount = receiptWithinLimit.map((r): Receipt => ({
   ...r,
   items: r.items.map((item) =>
     item.minor < 0 ? { ...item, claims: { stranger: item.claims.stranger ?? false } } : item,
@@ -550,9 +550,9 @@ describe('computeReceiptMath within the amount limit', () => {
     );
   });
 
-  it('splits tips into shares that are safe integers adding up exactly, when no one is charged below zero', () => {
+  it('splits tips into shares that are safe integers adding up exactly, when no participant claims a discount', () => {
     fc.assert(
-      fc.property(receiptWithinLimitNoneBelowZero, (r) => {
+      fc.property(receiptWithinLimitNoClaimedDiscount, (r) => {
         const people = Object.values(computeReceiptMath(snapshotOf(r)).perPerson);
         const claimedMinor = exactSum(
           r.items.filter((item) => claimantsOf(r, item).length > 0).map((item) => item.minor),

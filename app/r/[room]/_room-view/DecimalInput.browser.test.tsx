@@ -16,7 +16,7 @@ const message = 'Type a number, such as 12.50.';
 /** Renders the field showing `value`, with a commit that writes the text or refuses it as `commits` says. */
 async function renderInput(
   value: number | '',
-  commits: (text: string) => FieldCommit = () => 'written',
+  commits: (text: string) => FieldCommit = () => 'accepted',
 ) {
   const onCommit = vi.fn<(text: string) => FieldCommit>(commits);
   const screen = await render(
@@ -121,7 +121,7 @@ describe('DecimalInput', () => {
     const { screen, field } = await renderInput(4);
     await userEvent.fill(field, '5');
     await screen.rerender(
-      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => 'written'} />,
+      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => 'accepted'} />,
     );
     await expect.element(field).toHaveValue('7.25');
   });
@@ -130,7 +130,7 @@ describe('DecimalInput', () => {
     const { screen, field } = await renderInput(4);
     await userEvent.fill(field, '5');
     await screen.rerender(
-      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => 'written'} />,
+      <DecimalInput currency={null} aria-label="Tip" value={7.25} onCommit={() => 'accepted'} />,
     );
     await expect.element(field).toHaveValue('7.25');
     await expect.element(field).toHaveFocus();
@@ -161,7 +161,7 @@ describe('DecimalInput', () => {
 
   it('clears the error when you type the stored value back and leave', async () => {
     const { screen, field } = await renderInput(4, (text) =>
-      text === 'four' ? 'notANumber' : 'written',
+      text === 'four' ? 'notANumber' : 'accepted',
     );
     await userEvent.fill(field, 'four');
     await userEvent.tab();
@@ -222,7 +222,7 @@ describe('DecimalInput with a currency', () => {
 
   /** Renders a price field in `currency`, showing `value`. */
   async function renderPrice(value: number | '', currency: CurrencyCode) {
-    const onCommit = vi.fn<(text: string) => FieldCommit>(() => 'written');
+    const onCommit = vi.fn<(text: string) => FieldCommit>(() => 'accepted');
     const screen = await render(
       <DecimalInput aria-label="Price" value={value} currency={currency} onCommit={onCommit} />,
     );
@@ -256,7 +256,7 @@ describe('DecimalInput with a currency', () => {
   it("shows a new stored value with its currency's decimals", async () => {
     const { screen, field } = await renderPrice(4, eur);
     await screen.rerender(
-      <DecimalInput aria-label="Price" value={7.5} currency={eur} onCommit={() => 'written'} />,
+      <DecimalInput aria-label="Price" value={7.5} currency={eur} onCommit={() => 'accepted'} />,
     );
     await expect.element(field).toHaveValue('7.50');
   });
@@ -280,7 +280,7 @@ describe('DecimalInput with a currency', () => {
     const { screen, field } = await renderPrice(1250, eur);
     await expect.element(field).toHaveValue('1250.00');
     await screen.rerender(
-      <DecimalInput aria-label="Price" value={1250} currency={jpy} onCommit={() => 'written'} />,
+      <DecimalInput aria-label="Price" value={1250} currency={jpy} onCommit={() => 'accepted'} />,
     );
     await expect.element(field).toHaveValue('1250');
   });
@@ -322,15 +322,15 @@ describe('refusalMessage', () => {
 });
 
 describe('commitTyped', () => {
-  it('writes a valid value and says it is written', () => {
+  it('writes a valid value and says it is accepted', () => {
     const write = vi.fn<(value: number | null) => void>();
-    expect(commitTyped({ kind: 'valid', value: 5 }, 'amountPastLimit', write)).toBe('written');
+    expect(commitTyped({ kind: 'valid', value: 5 }, 'amountPastLimit', write)).toBe('accepted');
     expect(write).toHaveBeenCalledExactlyOnceWith(5);
   });
 
-  it('writes null for a blank field and says it is written', () => {
+  it('writes null for a blank field and says it is accepted', () => {
     const write = vi.fn<(value: number | null) => void>();
-    expect(commitTyped({ kind: 'empty' }, 'amountPastLimit', write)).toBe('written');
+    expect(commitTyped({ kind: 'empty' }, 'amountPastLimit', write)).toBe('accepted');
     expect(write).toHaveBeenCalledExactlyOnceWith(null);
   });
 
@@ -371,7 +371,7 @@ describe('unreadableNumberMessage', () => {
         name="tip"
         maxLength={8}
         value={4}
-        onCommit={() => 'written'}
+        onCommit={() => 'accepted'}
       />,
     );
     const field = screen.getByRole('textbox', { name: 'Tip' });
@@ -386,7 +386,7 @@ describe('unreadableNumberMessage', () => {
         aria-label="Tip"
         className="w-24"
         value={4}
-        onCommit={() => 'written'}
+        onCommit={() => 'accepted'}
       />,
     );
     await expect.element(screen.getByRole('textbox', { name: 'Tip' })).toHaveClass('input', 'w-24');

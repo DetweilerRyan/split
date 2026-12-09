@@ -260,8 +260,8 @@ function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
     event.preventDefault();
     if (name.trim() === '') return;
     const added = commitAmount(price, (amount) => onAddItem(name.trim(), english.trim(), amount));
-    setPriceRefusal(added === 'written' ? null : added);
-    if (added !== 'written') return;
+    setPriceRefusal(added === 'accepted' ? null : added);
+    if (added !== 'accepted') return;
     setName('');
     setEnglish('');
     setPrice('');
