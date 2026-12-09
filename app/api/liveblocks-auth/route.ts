@@ -10,8 +10,17 @@ import { serverEnv } from '@/env';
 export const maxDuration = 15;
 
 // The route is the composition root, so it reads the environment and the clock (#299). It reads
-// the environment on the first request, since `next build` runs without the secret.
-const tokenIssuer = liveblocksRoomTokenIssuer(keepClientOnFirstUse(() => serverEnv(process.env)));
+// the environment on the first request, since `next build` runs without the secret. It names each
+// variable in full, so Next inlines the base URL at build time, as it does in the browser, and both
+// reach the same Liveblocks server.
+const tokenIssuer = liveblocksRoomTokenIssuer(
+  keepClientOnFirstUse(() =>
+    serverEnv({
+      LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
+      NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+    }),
+  ),
+);
 
 export async function POST(request: Request): Promise<Response> {
   const guarded = await guardLiveblocksAuth(request, performance);

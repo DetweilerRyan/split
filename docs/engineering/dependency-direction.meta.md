@@ -16,8 +16,9 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **`domain-imports-domain-and-utils` and `utils-imports-utils` are the names #94 gave.** The services and sync rules follow the same pattern.
 - **`utils-imports-utils`** keeps domain logic from creeping back into `src/utils/` through a helper that imports it (#94).
 - **The UI folders have no rule:** they may import every layer.
-- **The sync layer may import `src/env.ts`,** and only that file at `src/`'s root. The owner put the app's environment there ([decision](https://github.com/DetweilerRyan/split/pull/221#issuecomment-7334178620)), and the sync providers read it. The rule's name says so, as the other names do.
-  - **Since #299, no sync module imports it.** The room's root parses the environment and passes the Liveblocks server in. The rule still allows the import.
+- **The sync layer may no longer import `src/env.ts`,** since #299's third pull request. The rule was `sync-imports-sync-domain-utils-and-env`, and is now `sync-imports-sync-domain-and-utils`.
+  - **Why it was allowed:** the owner put the app's environment in `src/env.ts` on [#221](https://github.com/DetweilerRyan/split/pull/221#issuecomment-7334178620), and the sync providers read it.
+  - **Why it went:** nothing in `src/sync/` has read the environment since #306. The room's root parses it, and passes the Liveblocks server in. The owner removed the unused allowance in [review round 1 of #312](https://github.com/DetweilerRyan/split/pull/312#issuecomment-7564605708).
 - **Each test throwaway project holds one file per ruled folder,** because `--lint-config-rules` fails a rule whose pattern matches nothing. A test per folder checks that a missing folder fails.
 - **It also holds a file in every other folder a rule's `allow` could be widened to,** such as `src/data/` and `app/`, and each boundary test asserts the config lint passed. A widened rule then fails on the import it lets through, not on a glob matching nothing. Checked in #94's review by widening the domain rule to `src/server/**/*`: only the boundary assertion for `src/server/guard.ts` failed. #240 deleted `src/server/`, so the tests no longer hold a file there.
 

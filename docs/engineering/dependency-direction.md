@@ -10,7 +10,7 @@ Some code in this repository may import only from certain places. [rev-dep](http
 | `domain-imports-domain-and-utils`            | `src/domain/**`     | `src/domain/**`, `src/utils/**`, and npm packages except those `.oxlintrc.json` keeps out                    |
 | `utils-imports-utils`                        | `src/utils/**`      | `src/utils/**` and npm packages                                                                              |
 | `services-imports-services-domain-and-utils` | `src/services/**`   | `src/services/**`, `src/domain/**`, `src/utils/**`, and npm packages except those `.oxlintrc.json` keeps out |
-| `sync-imports-sync-domain-utils-and-env`     | `src/sync/**`       | `src/sync/**`, `src/domain/**`, `src/utils/**`, `src/env.ts`, and npm packages                               |
+| `sync-imports-sync-domain-and-utils`         | `src/sync/**`       | `src/sync/**`, `src/domain/**`, `src/utils/**`, and npm packages                                             |
 
 **Only `app/api/` may import a file under `app/api/`,** so [server-only code](code-layout.md#where-a-module-goes) can't reach a browser bundle. rev-dep's `restrictedDirectImportersDetection` checks it, and reports a breach under `Restricted Direct Importers Issues`.
 

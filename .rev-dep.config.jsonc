@@ -29,9 +29,9 @@
           "allow": ["src/services/**/*", "src/domain/**/*", "src/utils/**/*"],
         },
         {
-          "name": "sync-imports-sync-domain-utils-and-env",
+          "name": "sync-imports-sync-domain-and-utils",
           "pattern": "src/sync/**/*",
-          "allow": ["src/sync/**/*", "src/domain/**/*", "src/utils/**/*", "src/env.ts"],
+          "allow": ["src/sync/**/*", "src/domain/**/*", "src/utils/**/*"],
         },
       ],
       // Server-only code under app/api/, such as app/api/_liveblocks/, which holds the Liveblocks

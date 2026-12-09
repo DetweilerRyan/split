@@ -409,6 +409,7 @@ Found at `main`'s 4584e4f, outside tests, by searching for module-level declarat
 | `src/sync/savedIdentity.ts`                  | `listeners`, a `Set` of this tab's subscribers                                                | Nothing: `src/sync/` may hold it                                                                                                     |
 | `src/sync/yjsProvider.ts`                    | `providers`, a `Map` of each room's provider, and one Liveblocks client, both on `globalThis` | A named exception, owned by [Next.js's Fast Refresh rule](nextjs.md#fast-refresh). The `Map` is now made on first use, not on import |
 
+- **`sharedLiveblocksClient` is gone since #299's third pull request.** `keepClientOnFirstUse(readEnv)` replaced it, and each route keeps one. The "shared on purpose" note moved to its doc comment.
 - **The rest hold values nothing changes:** `src/domain/money/currency.ts`'s `ReadonlySet` and `ReadonlyMap`, an `Intl.DateTimeFormat`, objects of functions, schemas and constants.
 - **`yjsProvider.ts`'s globals date from the commit that made the app a React app, 0550444,** with no reason recorded.
   - **The module wrote the providers' `Map` to `globalThis` when it was imported,** and the Liveblocks client only on first use, inside a function.
@@ -514,7 +515,8 @@ The third pull request migrated the last two files, and deleted the temporary ov
 - **`rateLimit.ts` takes the time from its caller.** `isRateLimited` has no defaults, and each guard takes a clock, which its route passes as `performance`.
   - **Its store stays shared on purpose,** with its comment, as _contained state_ asks. So every caller must read the same clock, since the window compares times from other calls.
   - **It uses no timer,** so the scheduler's delay check doesn't apply.
-- **`keepClientOnFirstUse(readEnv)` is exported,** and each route builds its client with `() => serverEnv(process.env)`, as the proposal's §3 says.
+- **`keepClientOnFirstUse(readEnv)` is exported,** and each route builds its client with a function that calls `serverEnv`, as the proposal's §3 says.
+  - **Each route names both variables in full,** not the whole `process.env` the proposal passed, so Next inlines the base URL there as in the browser. The owner decided it in review round 1, and [types and schemas' sidecar](types-and-schemas.meta.md#the-environment) has why.
   - **The two routes no longer share one client.** Vercel gives each route its own function anyway, so only a local server held one client for both.
   - **`liveblocks.ts` keeps calling `AbortSignal.timeout`,** as decision 8 allows.
 - **`vi.stubEnv` isn't banned.** No test of the server's or `src/env.ts`'s code uses it now. `mealInfo.test.ts` still sets `TZ` with it to vary the `Intl` default time zone, which [#300](https://github.com/DetweilerRyan/split/issues/300) will pass in from a root.
