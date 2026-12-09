@@ -1,10 +1,9 @@
 // The environment, checked: `publicEnv`, which the browser's sync provider reads, `serverEnv()`,
 // which only the server reads, and `mcpServerUrl()`, which next.config.ts builds into the home
 // page. next.config.ts imports this module, so a malformed public value fails `next build`, as the
-// owner chose for #183. Next inlines each `NEXT_PUBLIC_`
-// value into the browser's bundle only where it's read as `process.env.NAME`, so each is read that
-// way below, and nowhere else. A server variable has no `NEXT_PUBLIC_` prefix, so it never reaches
-// the browser.
+// owner chose for #183. Next inlines each `NEXT_PUBLIC_` value into the browser's bundle only where
+// it's read as `process.env.NAME`, so each is read that way below, and nowhere else. A server
+// variable has no `NEXT_PUBLIC_` prefix, so it never reaches the browser.
 import { z } from 'zod';
 
 /** A setting's text, trimmed; blank, or not set, reads as `''`. */
@@ -54,7 +53,7 @@ const liveblocksSecretKeySchema = settingText.pipe(
   }),
 );
 
-/** The server's environment, keyed by each variable's name, so an error names the variable. */
+/** Each server variable's schema, by its name, shared by the server's and a deploy's checks. */
 const serverVariables = {
   LIVEBLOCKS_SECRET_KEY: liveblocksSecretKeySchema,
   NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksBaseUrlSchema,

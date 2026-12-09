@@ -13,20 +13,17 @@ export function encodeRoomId(roomId: RoomId): string {
 
 /**
  * The room id in a room URL's segment, once percent-decoded: base64url-encoded for a UUID id, or
- * as it is; `null` when it holds none.
+ * as it is; `null` when it holds none. `atob` throws on a segment that isn't base64, which
+ * `decodeRoomSegment`, its only caller, reads as no room.
  */
 function decodeRoomId(segment: string): RoomId | null {
   if (segment === '') return null;
   const direct = parseRoomId(segment);
   if (direct !== null) return direct;
-  try {
-    const encoded = segment.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=');
-    const decoded = parseRoomId(atob(padded));
-    return decoded !== null && isUuidRoomId(decoded) ? decoded : null;
-  } catch {
-    return null;
-  }
+  const encoded = segment.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=');
+  const decoded = parseRoomId(atob(padded));
+  return decoded !== null && isUuidRoomId(decoded) ? decoded : null;
 }
 
 export function roomPath(roomId: RoomId): string {
