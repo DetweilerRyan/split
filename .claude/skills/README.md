@@ -17,7 +17,7 @@ To update them, copy the same folders from a newer upstream commit, leave out `a
 
 ## Skills from Storybook
 
-These folders are edited from the skill text that the `storybook` package prints with `npx storybook skills <id>`, at version 11.0.3, under the MIT license in [LICENSE.storybook](LICENSE.storybook):
+These folders are edited from the skill text that the `storybook` package prints with `npx storybook skills <id>`, at version 11.0.3. The package is MIT licensed; [LICENSE.storybook](LICENSE.storybook) is the license text from the [`storybookjs/storybook`](https://github.com/storybookjs/storybook/blob/v11.0.3/LICENSE) repository at `v11.0.3`, since the package ships none.
 
 | Skill           | Run it to                                                        |
 | :-------------- | :--------------------------------------------------------------- |
@@ -25,7 +25,7 @@ These folders are edited from the skill text that the `storybook` package prints
 | `test-stories`  | Run the stories as tests, with their accessibility checks        |
 | `ui-review`     | Show the owner components and their states in a Storybook review |
 
-The edits make them follow [Stories](../../docs/engineering/stories.md): no package installs or upgrades, no module mocks, no network mocks, and stories as composition roots. They also name this repository's commands and paths.
+The edits keep only what's specific to Storybook, and link to [Stories](../../docs/engineering/stories.md) for this repository's rules. They drop `write-stories`' module mocks with `sb.mock`, which conflict with those rules, and name this repository's commands and paths.
 
 To update them, compare each with `npx storybook skills <id>` from the newer `storybook` version. Carry over what changed, keep the edits, run `npm run format`, and change the version above.
 

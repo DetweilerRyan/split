@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect } from 'storybook/test';
-import { participantNamed, roomSnapshotOf } from '@/domain/receipt/roomSnapshot.testing';
+import { participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
 import { ParticipantCards } from './ParticipantCards';
 
 const ryan = participantNamed('Ryan', 0);

@@ -29,21 +29,28 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
 - **`npm run build-storybook`** writes a static build to `storybook-static/`, which `.gitignore` lists.
 - **`npm test` runs each story as a test** in the `storybook` [Vitest project](testing/testing-conventions.md#which-project-a-test-belongs-in). A story fails when it throws, its `play` fails, or axe finds a violation.
 - **Fix an axe violation in the component,** never by changing a story's `parameters.a11y`. Ask the owner before changing a colour for contrast.
+- **Expect Storybook to warn that TypeScript 7 is unsupported** on every start and every Vitest run. Don't act on it: the owner rejected TypeScript 6, so Controls stay empty.
 
 ## Viewing them
 
 The owner views stories from the Docker Sandbox:
 
 1. **Start the dev server in the sandbox** with `npm run storybook`.
-2. **Publish its port on the host** with `sbx port publish splitsmart 6006`.
-3. **Open the loopback address** that `sbx port ls splitsmart` shows.
+2. **Publish its port on the host** with `sbx port publish splitsmart 6006:6006`. Naming the host port keeps it 6006, so links an agent gives, such as `/ui-review`'s, open on the host.
+3. **Open `http://localhost:6006`.** Stories open at a phone's width, 390px. The toolbar's viewport menu switches to a small phone, 320px, or a desktop.
 
 The [sandbox kit](../../.sbx-kits/splitsmart/README.md#start-and-verify) says how publishing works.
 
 ## Agents and Storybook
 
-- **Storybook's MCP server is at `http://localhost:6006/mcp`** while `npm run storybook` runs. [`.mcp.json`](../../.mcp.json) names it for Claude Code. Without the dev server, the server isn't there.
-- **Follow the project skills `/write-stories`, `/test-stories` and `/ui-review`,** in [`.claude/skills/`](../../.claude/skills/README.md). They're Storybook's own, edited to follow this document.
+- **Storybook's MCP server is at `http://localhost:6006/mcp`,** only while `npm run storybook` runs. The repository doesn't configure it. To use it from Claude Code, add it to your own local scope:
+
+  ```sh
+  claude mcp add --transport http storybook http://localhost:6006/mcp
+  ```
+
+- **Ignore the server's instructions to run `npx storybook skills … --mcp`.** The addon builds them in. Follow the project skills `/write-stories` and `/test-stories` instead.
+- **Follow the project skills `/write-stories`, `/test-stories` and `/ui-review`,** in [`.claude/skills/`](../../.claude/skills/README.md). They're based on Storybook's own, and follow this document.
 
 ## Changing this document
 

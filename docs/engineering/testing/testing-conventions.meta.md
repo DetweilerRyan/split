@@ -36,7 +36,6 @@ Why tests run through the React Compiler moved with the rule to [component and h
   - **What the name does:** the real projects include it, with the property-soak setup file. `**/*.property.test.ts` already matches it, so the `property/*` lint covers it unchanged. The unit projects exclude it.
   - **Not taken:** example tests only, which would have dropped the test that caught that copy; and leaving the properties in the `.real.test.ts` file, unsoaked and unlinted.
 - **`<module>.testing.ts` holds a helper that tests of one module share.** Decided by the owner in a Claude Code session on 2026-12-09, after research, on [#283](https://github.com/DetweilerRyan/split/pull/283) ([recorded](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7539738634)).
-- **Stories may import a test helper as well,** from [#305](https://github.com/DetweilerRyan/split/issues/305). [stories.meta.md](../stories.meta.md#a-story-is-a-composition-root) says why.
   - **The case:** #283 removed the last production caller of a function that formats a seed's validation issues. Two test files of the same module still needed it.
   - **Other ecosystems keep test-only code beside the code, marked by name:**
     - Go compiles `_test.go` files only for `go test`, and its tools ignore a `testdata` folder ([Go test packages](#go-test-packages)).
@@ -45,12 +44,13 @@ Why tests run through the React Compiler moved with the rule to [component and h
     - Testing Library suggests a `test-utils` file that wraps `render` for every test ([Testing Library setup](#rtl-setup)).
   - **The suffix itself:** ProtonMail's WebClients (`packages/mail/store/mailSettings/mailSettings.testing.ts`), growilabs/growi and invoke-ai/InvokeAI each use `.testing.ts` for helpers beside a module. Checked with GitHub code search on 2026-12-09.
   - **No tool gives the suffix meaning.** Vitest finds tests by name, so it doesn't run a `.testing.ts` file as one ([Vitest `include`](#vitest-include)). Coverage and CRAP still score it like any module. So the rev-dep rule in [dependency direction](../dependency-direction.md) enforces who imports it, and the shared-folders check treats it as a test.
-  - **Only Vitest tests import a helper.** An end-to-end test drives the running app, not a module, so it has no use for a module's helper.
+  - **Only Vitest tests import a helper,** and, since #305, stories. An end-to-end test drives the running app, not a module, so it has no use for a module's helper.
   - **Not taken:**
     - a `testing/` folder, which moves the helper away from the module it serves;
     - one shared `test-utils` file, which gathers helpers for unrelated modules;
     - inlining the helper into each test, which copies it;
     - keeping it exported from the production module, which keeps test-only code in the app.
+- **Stories may import a test helper as well,** from [#305](https://github.com/DetweilerRyan/split/issues/305). [stories.meta.md](../stories.meta.md#a-story-is-a-composition-root) says why.
 
 ## Writing component and hook tests
 

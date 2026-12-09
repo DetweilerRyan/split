@@ -33,12 +33,12 @@ npx storybook tools docs list --withStoryIds true   # every story id
 
 ```sh
 npx storybook tools review create --input '{
-  "title": "Wider item rows",
-  "description": "**ItemList** rows wrap long names instead of truncating them.",
+  "title": "Wider tip card",
+  "description": "**TipCard** wraps a long label instead of truncating it.",
   "collections": [
-    { "title": "Item rows", "rationale": "The component that changed.", "storyIds": ["<id>", "<id>"] }
+    { "title": "Tip card", "rationale": "The component that changed.", "storyIds": ["<id>", "<id>"] }
   ],
-  "changedFiles": ["app/<route>/_<view>/ItemList.tsx"]
+  "changedFiles": ["app/<route>/_<view>/TipCard.tsx"]
 }'
 ```
 

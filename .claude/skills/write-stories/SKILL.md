@@ -7,32 +7,44 @@ description: Write Storybook stories for a component in this repository, one per
 `npx storybook skills write-stories`, under the MIT license in ../LICENSE.storybook.
 .claude/skills/README.md says how it differs and how to update it. -->
 
-Follow [Stories](../../../docs/engineering/stories.md) for every story. Where this skill and that document differ, the document wins.
+Follow [Stories](../../../docs/engineering/stories.md) for where a story lives and what it may do: [Where a story lives](../../../docs/engineering/stories.md#where-a-story-lives) and [Writing one](../../../docs/engineering/stories.md#writing-one). This skill adds only how Storybook 11 spells it.
 
 ## Before you write
 
-- **Storybook is installed already.** Never install, upgrade or add a Storybook package or addon, even when asked to set Storybook up. Adding or updating a dependency is the owner's decision, as [dependencies](../../../docs/engineering/dependencies.md) says.
+- **Storybook is installed already.** Never install, upgrade or add a Storybook package or addon, even when asked to set Storybook up, as [dependencies](../../../docs/engineering/dependencies.md) says.
 - **Read the component and its browser test first,** to find each state a person can see.
 
-## Writing the stories
+## The file's shape
 
-- **Give every component you create or change a story per state:** each variant, and empty, long text, a value that didn't decode, and an error.
-- **Use realistic data.** Build the room's data through its schemas, or a `<module>.testing.ts` helper such as `roomSnapshotOf`.
+```tsx
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, fn } from 'storybook/test';
+import { TipCard } from './TipCard';
+
+const meta = {
+  component: TipCard,
+  args: { percent: 10, onChange: fn() },
+} satisfies Meta<typeof TipCard>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** No tip chosen yet. */
+export const NoTip: Story = { args: { percent: 0 } };
+```
+
 - **Import `Meta` and `StoryObj` from `@storybook/nextjs-vite`,** and `fn` and `expect` from `storybook/test`.
-- **Write the meta as `const meta = { component, args } satisfies Meta<typeof Component>`,** and type each story `StoryObj<typeof meta>`.
-- **Leave `title` out,** so Storybook names the story from its path.
-- **Never export a story under a global's name,** such as `Error`. Export `ErrorState`, and set `name: 'Error'`.
-- **Pass every callback as `fn()`.**
-- **Pass a store, service, clock or browser API as a plain fake,** since a story is a composition root.
-- **Never mock one of the repository's modules,** with `sb.mock`, `vi.mock` or anything else.
-- **Never fake the network.** Leave out a story that would need it, and say which in your answer. Don't add MSW or any other package.
+- **Write the meta with `satisfies Meta<typeof Component>`,** and type each story `StoryObj<typeof meta>`, so each story's `args` are checked against the component's props.
+- **Put shared `args` on the meta,** and give each story only what differs.
+- **Export a story under a global's name, such as `Error`, as `ErrorState`** with `name: 'Error'`.
+- **Use `render` only when the component needs a wrapper,** such as a context provider or the text it sits beside.
+- **Never use `sb.mock`.** Pass a fake instead, as [Writing one](../../../docs/engineering/stories.md#writing-one) says.
 
 ## `play` functions
 
-- **Add a `play` only when it proves something the render doesn't:** an interaction, a callback being called, or a state shown in an ARIA attribute.
-- **Take `canvas` and `userEvent` from the play's arguments:** `play: async ({ canvas, userEvent, args }) => { ... }`. Don't wrap `canvas` in `within()`.
-- **Find elements by role and accessible name,** then by label or text, as [Testing conventions](../../../docs/engineering/testing/testing-conventions.md#what-a-test-checks) says.
-- **Assert the exact text a person reads,** or that `args.onX` was called with the exact values.
+- **Take `canvas`, `userEvent` and `args` from the play's arguments:** `play: async ({ canvas, userEvent, args }) => { ... }`. Don't wrap `canvas` in `within()`.
+- **`await` every `expect`,** since Storybook records each step in the Interactions panel.
+- **Assert a callback with `args.onX`,** such as `await expect(args.onChange).toHaveBeenCalledWith(15)`.
 - **Pass `userEvent.click` no options.** To check a disabled element, assert `toBeDisabled()` instead of clicking it.
 
 ## When you're done
