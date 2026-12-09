@@ -92,6 +92,13 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
   - **`property-soak.real`'s "is loaded by" checks** ran `src/domain/money/currency.property.test.ts`, which the filter doesn't name. [#207](https://github.com/DetweilerRyan/split/issues/207) moved them to fixtures, after this merged. `vitest.config.ts` stays in the filter, since the checks run it as their subject.
   - **Real tests may no longer read the repository's code as data,** under [real testing's test data rules](testing/real-testing.md#test-data) ([#208](https://github.com/DetweilerRyan/split/pull/208)). So the filter needs only the files real tests run as their subject.
 
+## The entry imports check
+
+- **Its own step after Production build,** since #287 moved it out of `npm run lint`. Why it runs there, and the local timings, are in [the check's sidecar](../../scripts/check-entry-imports/README.meta.md#the-module-graph-since-287).
+- **Measured in CI on #297** ([run 48350070743](https://github.com/DetweilerRyan/split/actions/runs/48350070743)), against `main`'s [run 48339418482](https://github.com/DetweilerRyan/split/actions/runs/48339418482):
+  - **The step took 10 s,** and `Definition of done` 2 min 34 s, against 2 min 22 s.
+  - **The real test made `Tooling tests`' step take 75 s,** against 50 s, since it analyzes 13 fixture apps.
+
 ## Container settings
 
 - **`--user 1001`** follows the container example in Playwright's CI docs. It runs as the runner's own user, so files the job writes in the workspace stay writable by the runner's post steps.
