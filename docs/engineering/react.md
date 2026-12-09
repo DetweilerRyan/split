@@ -38,7 +38,7 @@ Who decides where a component sits, and who decides how it looks. A component th
 
 ### Containers
 
-A container is a component whose job is wiring: it renders components a caller passes in. A client container may also call hooks; a server one only places element slots. It's code whose job is wiring, so [Collaboration testing conventions](testing/collaboration-testing-conventions.md) say when it earns a collaboration test and how to invert its dependencies. These rules are those conventions for React.
+A container is a component whose job is wiring: it renders components a caller passes in. A client container may also call hooks; a server one only places element slots. So [Collaboration testing conventions](testing/collaboration-testing-conventions.md) say when it earns a collaboration test and how to invert its dependencies. These rules are those conventions for React.
 
 - **Take what the caller passes in through a `slots` prop,** as MUI names such a prop.
 - **Make a slot an element,** typed `ReactNode`, when the container only places what the caller rendered, or decides only whether to show it. It's the least powerful seam, as the conventions' [least power rule](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) asks.
@@ -47,7 +47,7 @@ A container is a component whose job is wiring: it renders components a caller p
 - _(client)_ **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
 - **Take the container's store and services as props,** typed by interfaces it declares, each of which must fit its hooks' own narrower ones. That holds whether it calls them or hands them to its hooks.
 - **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller.
-- **Render the real components in the composition root's render functions.** Add there any props the container doesn't compute, so the container's slot types needn't list them.
+- **Render the real components in the composition root,** as element slots or, in client code, in render functions. Add there any props the container doesn't compute, so the container's slot types needn't list them.
 - _(client)_ **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} store={store} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
 - _(client)_ **A container may import a context that a slot's component reads,** to provide it. It may import it from the component's own module, since the context doesn't fill the slot.
 - _(client)_ **A browser API that a hook or component imports through its adapter,** such as a confirm dialog, isn't one of the container's services. One the container hands to its hooks or slots, such as a clipboard its composition root gets from the adapter, is a service.
