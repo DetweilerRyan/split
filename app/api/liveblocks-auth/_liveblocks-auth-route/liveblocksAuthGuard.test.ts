@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { guardLiveblocksAuth, MAX_TOKEN_REQUEST_BYTES } from './liveblocksAuthGuard';
 
-/** The guard's refusal, or an answer holding the body it accepted. */
-async function echo(request: Request): Promise<Response> {
-  const guarded = await guardLiveblocksAuth(request);
+/** A monotonic clock that reads `time`. */
+function clockAt(time: number) {
+  return { now: () => time };
+}
+
+/** The guard's refusal, or an answer holding the body it accepted, at `time` on the clock. */
+async function echo(request: Request, time = 0): Promise<Response> {
+  const guarded = await guardLiveblocksAuth(request, clockAt(time));
   return guarded.status === 'refused' ? guarded.response : new Response(guarded.body);
 }
 
@@ -38,5 +43,12 @@ describe('guardLiveblocksAuth', () => {
     expect(limited.status).toBe(429);
     expect(limited.headers.get('Retry-After')).toBe('60');
     expect((await echo(post('{}', '10.0.0.4'))).status).toBe(200);
+  });
+
+  it('lets an IP through again once a minute has passed on the clock it is given', async () => {
+    for (let i = 0; i < 30; i++) await echo(post('{}', '10.0.0.5'), 1000);
+
+    expect((await echo(post('{}', '10.0.0.5'), 60_999)).status).toBe(429);
+    expect((await echo(post('{}', '10.0.0.5'), 61_000)).status).toBe(200);
   });
 });

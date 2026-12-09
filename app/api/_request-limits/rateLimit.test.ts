@@ -9,6 +9,18 @@ describe('isRateLimited', () => {
     expect(isRateLimited('k', 2, 1000, 2000)).toBe(false);
   });
 
+  it('lets a hit leave the window once exactly `windowMs` has passed', () => {
+    expect(isRateLimited('edge', 1, 1000, 0)).toBe(false);
+    expect(isRateLimited('edge', 1, 1000, 999)).toBe(true);
+    expect(isRateLimited('edge', 1, 1000, 1000)).toBe(false);
+  });
+
+  it("doesn't count a refused call toward the window", () => {
+    expect(isRateLimited('refused', 1, 1000, 0)).toBe(false);
+    expect(isRateLimited('refused', 1, 1000, 500)).toBe(true);
+    expect(isRateLimited('refused', 1, 1000, 1000)).toBe(false);
+  });
+
   it('keeps at most 1000 keys, forgetting idle ones first and then the oldest', async () => {
     // A fresh module, so no other test's keys are in it.
     vi.resetModules();

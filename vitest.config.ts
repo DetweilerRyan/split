@@ -118,14 +118,11 @@ export default defineConfig({
       {
         extends: true,
         // There is no `process` in the browser. Next replaces each `process.env.NEXT_PUBLIC_*` the
-        // app reads with its value when it builds, so the store and providers can be imported here,
-        // as if built with none set: Liveblocks' own server.
-        // The secret key is the server's, and never built in; it's here so a test that reaches
-        // serverEnv() by mistake reads it as unset rather than failing on `process`.
+        // app reads with its value when it builds, so the room's composition root, which reads one,
+        // can be imported here, as if built with none set: Liveblocks' own server.
         // The home page renders on the server, where Vercel sets the production host; unset, it
         // shows a local build's MCP address.
         define: {
-          'process.env.LIVEBLOCKS_SECRET_KEY': 'undefined',
           'process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL': 'undefined',
           'process.env.VERCEL_PROJECT_PRODUCTION_URL': 'undefined',
         },

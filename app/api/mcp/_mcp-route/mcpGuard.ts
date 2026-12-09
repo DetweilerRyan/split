@@ -1,6 +1,6 @@
 import { ipAddress } from '@vercel/functions';
 import { z } from 'zod';
-import { isRateLimited, normalizeIp } from '../../_request-limits/rateLimit';
+import { isRateLimited, type MonotonicClock, normalizeIp } from '../../_request-limits/rateLimit';
 import { readCapped } from '../../_request-limits/readCapped';
 
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -36,9 +36,13 @@ function hasToolCall(body: string): boolean {
 
 /**
  * Caps POST bodies and rate limits only `tools/call`. The firewall rule in vercel/firewall.json
- * limits every POST, handshake and listing included; GET streams have no limit.
+ * limits every POST, handshake and listing included; GET streams have no limit. The window runs on
+ * `clock`'s time.
  */
-export function guardMcp(handler: (request: Request) => Promise<Response> | Response) {
+export function guardMcp(
+  handler: (request: Request) => Promise<Response> | Response,
+  clock: MonotonicClock,
+) {
   return async (request: Request): Promise<Response> => {
     if (request.method !== 'POST') return handler(request);
 
@@ -50,7 +54,7 @@ export function guardMcp(handler: (request: Request) => Promise<Response> | Resp
       rawIp !== undefined &&
       rawIp !== '' &&
       hasToolCall(body) &&
-      isRateLimited(normalizeIp(rawIp), LIMIT, WINDOW_MS)
+      isRateLimited(normalizeIp(rawIp), LIMIT, WINDOW_MS, clock.now())
     ) {
       return jsonRpcError(429, 'Rate limit exceeded', {
         'Retry-After': String(WINDOW_MS / 1000),

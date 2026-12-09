@@ -8,22 +8,36 @@ describe('guardMcp', () => {
   async function ok(req: Request) {
     return new Response(await req.text());
   }
-  function post(body: string) {
+  function post(body: string, ip = '9.9.9.9') {
     return new Request('https://x.test/api/mcp', {
       method: 'POST',
       body,
-      headers: { 'x-real-ip': '9.9.9.9' },
+      headers: { 'x-real-ip': ip },
     });
+  }
+  /** A monotonic clock that reads `time`. */
+  function clockAt(time: number) {
+    return { now: () => time };
   }
 
   it('rejects oversized bodies with a JSON-RPC 413', async () => {
-    const res = await guardMcp(ok)(post('x'.repeat(MAX_BODY_BYTES + 1)));
+    const res = await guardMcp(ok, clockAt(0))(post('x'.repeat(MAX_BODY_BYTES + 1)));
     expect(res.status).toBe(413);
     expect(jsonRpcError.parse(await res.json()).error.message).toMatch(/too large/);
   });
 
   it('forwards the body unchanged', async () => {
-    const res = await guardMcp(ok)(post('{"method":"tools/list"}'));
+    const res = await guardMcp(ok, clockAt(0))(post('{"method":"tools/list"}'));
     expect(await res.text()).toBe('{"method":"tools/list"}');
+  });
+
+  it("refuses an IP's 31st tool call in a minute on the clock it is given, then lets it through", async () => {
+    const call = '{"method":"tools/call"}';
+    for (let i = 0; i < 30; i++) await guardMcp(ok, clockAt(1000))(post(call, '9.9.9.8'));
+
+    const limited = await guardMcp(ok, clockAt(60_999))(post(call, '9.9.9.8'));
+    expect(limited.status).toBe(429);
+    expect(jsonRpcError.parse(await limited.json()).error.message).toBe('Rate limit exceeded');
+    expect((await guardMcp(ok, clockAt(61_000))(post(call, '9.9.9.8'))).status).toBe(200);
   });
 });
