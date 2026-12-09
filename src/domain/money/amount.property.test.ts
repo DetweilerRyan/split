@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_RATE,
   RATE_PAST_LIMIT,
+  TIP_NEGATIVE,
   amountFromField,
   amountPastLimit,
   amountSchema,
@@ -10,6 +11,9 @@ import {
   maxAmount,
   rateFromField,
   rateSchema,
+  tipFromField,
+  tipPastLimit,
+  tipSchema,
 } from './amount';
 import { type CurrencyCode, currencyCodeSchema } from './currency';
 import iso4217 from './iso4217.json' with { type: 'json' };
@@ -278,6 +282,162 @@ const localeSeparator = fc.constantFrom(
   ['ar-EG', '.'],
   ['fa-IR', '.'],
 );
+
+/** Any tip in `code`, from 0 to its limit, and minus zero. */
+function tipWithinLimit(code: CurrencyCode) {
+  return fc.oneof(positive(code), zero);
+}
+
+/** Any currency, with any tip in it from 0 to its limit. */
+const tipIn = currency.chain((code) => tipWithinLimit(code).map((number) => ({ code, number })));
+
+/** Any currency, with any finite number below 0, past its limit often. */
+const negativeIn = currency.chain((code) =>
+  fc
+    .oneof(
+      belowZero,
+      past(maxAmount(code)).map((amount) => -amount),
+    )
+    .map((number) => ({ code, number })),
+);
+
+/** Any currency, with any tip past its limit. */
+const pastTipLimitIn = currency.chain((code) =>
+  past(maxAmount(code)).map((number) => ({ code, number })),
+);
+
+/** Any currency, with any finite number: a tip, a negative one, one past the limit, or any. */
+const anyTipIn = fc.oneof(
+  tipIn,
+  negativeIn,
+  pastTipLimitIn,
+  currency.chain((code) => finite.map((number) => ({ code, number }))),
+);
+
+describe('tipSchema', () => {
+  it("decodes any tip from 0 to its currency's limit, stored or typed, as itself, and minus zero as 0", () => {
+    fc.assert(
+      fc.property(
+        tipIn.chain(({ code, number }) => written(number).map((text) => ({ code, number, text }))),
+        ({ code, number, text }) => {
+          expect(Object.is(tipSchema(code).decode(text), number === 0 ? 0 : number)).toBe(true);
+        },
+      ),
+    );
+  });
+
+  it('decodes only tips of 0 or more, never minus zero, from any number stored or typed', () => {
+    fc.assert(
+      fc.property(
+        anyTipIn.chain(({ code, number }) => written(number).map((value) => ({ code, value }))),
+        ({ code, value }) => {
+          const decoded = tipSchema(code).safeDecode(value);
+          if (decoded.success) {
+            expect(decoded.data).toBeGreaterThanOrEqual(0);
+            expect(Object.is(decoded.data, -0)).toBe(false);
+          }
+        },
+      ),
+    );
+  });
+
+  it('refuses any number below 0, stored or typed, past the limit too, saying a tip cannot be negative', () => {
+    fc.assert(
+      fc.property(
+        negativeIn.chain(({ code, number }) => written(number).map((value) => ({ code, value }))),
+        ({ code, value }) => {
+          expect(
+            tipSchema(code)
+              .safeDecode(value)
+              .error?.issues.map(({ message }) => message),
+          ).toStrictEqual([TIP_NEGATIVE]);
+        },
+      ),
+    );
+  });
+
+  it("refuses a tip past its currency's limit, stored or typed, naming the limit from 0", () => {
+    fc.assert(
+      fc.property(
+        pastTipLimitIn.chain(({ code, number }) =>
+          written(number).map((value) => ({ code, value })),
+        ),
+        ({ code, value }) => {
+          expect(
+            tipSchema(code)
+              .safeDecode(value)
+              .error?.issues.map(({ message }) => message),
+          ).toStrictEqual([tipPastLimit(code)]);
+        },
+      ),
+    );
+  });
+});
+
+describe('tipFromField', () => {
+  it('reads any tip from 0 to its limit, as a field writes it, as the same tip', () => {
+    fc.assert(
+      fc.property(
+        tipIn,
+        fc.integer({ min: 0, max: 4 }),
+        locale,
+        ({ code, number }, digits, inLocale) => {
+          const typed = tipFromField(fieldText(number, digits, inLocale), code);
+          expect(typed).toStrictEqual({ kind: 'valid', value: tipSchema(code).decode(number) });
+        },
+      ),
+    );
+  });
+
+  it('reads any number below 0, as a field writes it, as negative, past the limit too', () => {
+    fc.assert(
+      fc.property(
+        negativeIn,
+        fc.integer({ min: 0, max: 4 }),
+        locale,
+        ({ code, number }, digits, inLocale) => {
+          const text = fieldText(number, digits, inLocale);
+          expect(tipFromField(text, code)).toStrictEqual({ kind: 'negative', raw: text });
+        },
+      ),
+    );
+  });
+
+  it('reads any tip past the limit, as a field writes it, as past the limit', () => {
+    fc.assert(
+      fc.property(
+        pastTipLimitIn,
+        fc.integer({ min: 0, max: 4 }),
+        locale,
+        ({ code, number }, digits, inLocale) => {
+          const text = fieldText(number, digits, inLocale);
+          expect(tipFromField(text, code)).toStrictEqual({
+            kind: 'pastLimit',
+            raw: text,
+            limit: maxAmount(code),
+          });
+        },
+      ),
+    );
+  });
+
+  it('reads only tips of 0 or more as tips, never minus zero, from any number a field writes', () => {
+    fc.assert(
+      fc.property(
+        anyTipIn,
+        fc.integer({ min: 0, max: 4 }),
+        locale,
+        ({ code, number }, digits, inLocale) => {
+          const typed = tipFromField(fieldText(number, digits, inLocale), code);
+          if (typed.kind === 'valid') {
+            expect(typed.value).toBeGreaterThanOrEqual(0);
+            expect(Object.is(typed.value, -0)).toBe(false);
+          }
+        },
+      ),
+    );
+  });
+});
 
 describe("fieldText's decimal separator", () => {
   it("is the locale's, a comma or a point, wherever it writes decimals", () => {

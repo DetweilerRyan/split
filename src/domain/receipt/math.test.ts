@@ -280,6 +280,28 @@ describe('integer minor-unit splitting', () => {
     expect(result.grandTotal).toBe(7);
   });
 
+  it('counts tips a peer stored below 0 as 0, past the limit too', () => {
+    // A peer may store any number. A tip below 0 reads as text that doesn't decode, as #304 decided.
+    const snap = makeSnapshot('EUR', [10, 5], [['a'], ['b']], {
+      cardTipEur: -1e308,
+      cashTipEur: '-3',
+    });
+    const result = computeReceiptMath(snap);
+    expect(
+      Object.values(result.perPerson).map((p) => [
+        p.cardTipShareMinor,
+        p.cashTipShareMinor,
+        p.totalMinor,
+      ]),
+    ).toStrictEqual([
+      [0, 0, 1000],
+      [0, 0, 500],
+      [0, 0, 0],
+    ]);
+    expect(result.unassignedTip).toBe(0);
+    expect(result.grandTotal).toBe(15);
+  });
+
   it('gives callers readonly totals, which TypeScript refuses to change', () => {
     const result = computeReceiptMath(makeSnapshot('USD', [10], [['a']]));
     const a = result.perPerson[id('a')];
@@ -553,13 +575,6 @@ describe('splitting tips by gross charges', () => {
       [[MAX_MINOR, 0]],
     ],
     [
-      ['clf', 4],
-      1,
-      [[1, -MAX_MINOR, 'a']],
-      { cashTipEur: -0.0001, displayCurrency: '', rate: 5e-324 },
-      [[0, -1]],
-    ],
-    [
       ['jpy', 0],
       1,
       [
@@ -613,6 +628,32 @@ describe('splitting tips by gross charges', () => {
       expect(result.grandTotal).toBe(tip);
     },
   );
+
+  it('reads a stored tip of minus one minor unit as unreadable, and charges no one for it, as shrunk to', () => {
+    // Found by a local run on #303, while a tip could be negative: the one participant, claiming
+    // only a discount, was charged the whole tip, -1 minor unit. A negative tip now reads as
+    // unreadable, as #304 decided, and counts as 0.
+    const snap = shrunkSnapshot(['clf', 4], 1, [[1, -MAX_MINOR, 'a']], {
+      cashTipEur: -0.0001,
+      displayCurrency: '',
+      rate: 5e-324,
+    });
+    expect(snap.cashTipEur).toStrictEqual({ kind: 'invalid', raw: '-0.0001' });
+    const result = computeReceiptMath(snap);
+    expect(tipSharesOf(result)).toStrictEqual([[0, 0]]);
+    expect(result.unassignedTip).toBe(0);
+    expect(result.grandTotal).toBe(-MAX_MINOR / 10_000);
+  });
+
+  it('leaves a card tip unassigned whole when a peer stored a cash tip that would cancel it out', () => {
+    // #304's case: with no one claiming anything, a card tip of 5 and a cash tip of -5 netted to
+    // 0 unassigned, so the unclaimed chip showed nothing. The cash tip now reads as unreadable.
+    const snap = makeSnapshot('EUR', [20], [[]], { cardTipEur: 5, cashTipEur: -5 });
+    expect(snap.cashTipEur).toStrictEqual({ kind: 'invalid', raw: '-5' });
+    const result = computeReceiptMath(snap);
+    expect(result.unassignedTip).toBe(5);
+    expect(result.grandTotal).toBe(25);
+  });
 });
 
 describe('choosing the display currency and rate', () => {

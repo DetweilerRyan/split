@@ -15,6 +15,15 @@ const seed = {
   items: [{ id: 'item-0', name: 'Taco (1/2)', en: 'Taco', eur: 5 }],
 } as const;
 
+/** Why the seed refuses a negative tip, after the field's name. */
+const negativeTip =
+  "must be at least 0, since a tip can't be negative; enter money taken off the bill, such as a discount, as an item with a negative eur";
+
+/** Why the seed refuses a tip in `code` past its limit, `digits`, after the field's name. */
+function tipLimit(code: string, digits: string) {
+  return `must be from 0 to ${digits} ${code}, the largest amount SplitSmart splits in ${code}; check where the amount's decimal point is`;
+}
+
 describe('receiptSeedSchema', () => {
   it('reports indexed paths and duplicate ids', () => {
     const bad = { ...seed, items: [seed.items[0], { ...seed.items[0] }, { id: 'x', name: 1 }] };
@@ -86,7 +95,7 @@ describe('receiptSeedSchema', () => {
         currency,
         total: most,
         cardTipEur: most,
-        cashTipEur: -most,
+        cashTipEur: most,
         bankUsd: 100_000_000_000,
         items: [
           { ...seed.items[0], id: 'item-0', eur: most },
@@ -95,9 +104,14 @@ describe('receiptSeedSchema', () => {
         ],
       };
       expect(problems(atLimit)).toStrictEqual([]);
-      expect(problems({ ...atLimit, cardTipEur: past })).toStrictEqual([`cardTipEur ${limit}`]);
-      expect(problems({ ...atLimit, cashTipEur: -past })).toStrictEqual([`cashTipEur ${limit}`]);
+      expect(problems({ ...atLimit, cardTipEur: past })).toStrictEqual([
+        `cardTipEur ${tipLimit(currency, digits)}`,
+      ]);
+      expect(problems({ ...atLimit, cashTipEur: past })).toStrictEqual([
+        `cashTipEur ${tipLimit(currency, digits)}`,
+      ]);
       expect(problems({ ...atLimit, total: past })).toStrictEqual([`total ${limit}`]);
+      expect(problems({ ...atLimit, total: -past })).toStrictEqual([`total ${limit}`]);
       expect(
         problems({
           ...atLimit,
@@ -128,7 +142,57 @@ describe('receiptSeedSchema', () => {
   it('refuses an amount past its limit alongside another field it refuses', () => {
     expect(problems({ ...seed, title: 1, cardTipEur: 100_000_000_000.01 })).toStrictEqual([
       'title must be a string',
-      "cardTipEur must be from -100000000000 to 100000000000 USD, the largest amount SplitSmart splits in USD; check where the amount's decimal point is",
+      "cardTipEur must be from 0 to 100000000000 USD, the largest amount SplitSmart splits in USD; check where the amount's decimal point is",
+    ]);
+  });
+
+  it.each(['cardTipEur', 'cashTipEur'] as const)(
+    'takes a %s of 0, or minus zero, as 0',
+    (field) => {
+      expect(receiptSeedSchema.parse({ ...seed, [field]: 0 })[field]).toBe(0);
+      expect(Object.is(receiptSeedSchema.parse({ ...seed, [field]: -0 })[field], 0)).toBe(true);
+    },
+  );
+
+  it.each([
+    ['JPY', -1],
+    ['EUR', -0.01],
+    ['KWD', -0.001],
+    ['CLF', -0.0001],
+  ])(
+    'refuses a tip in %s of minus one minor unit, %d, in either field, saying a tip cannot be negative',
+    (currency, least) => {
+      expect(problems({ ...seed, currency, cardTipEur: least })).toStrictEqual([
+        `cardTipEur ${negativeTip}`,
+      ]);
+      expect(problems({ ...seed, currency, cashTipEur: least })).toStrictEqual([
+        `cashTipEur ${negativeTip}`,
+      ]);
+    },
+  );
+
+  it.each([
+    ['USD', -100_000_000_000.01],
+    ['JPY', -10_000_000_000_001],
+    ['CLF', -1e300],
+  ])(
+    'refuses a tip in %s both negative and past the limit, %d, only for being negative',
+    (currency, tip) => {
+      expect(problems({ ...seed, currency, cardTipEur: tip, cashTipEur: tip })).toStrictEqual([
+        `cardTipEur ${negativeTip}`,
+        `cashTipEur ${negativeTip}`,
+      ]);
+    },
+  );
+
+  it('refuses a negative tip alongside another field it refuses, and even when the currency is refused', () => {
+    expect(problems({ ...seed, title: 1, cashTipEur: -5 })).toStrictEqual([
+      'title must be a string',
+      `cashTipEur ${negativeTip}`,
+    ]);
+    expect(problems({ ...seed, currency: 'XYZ', cardTipEur: -5 })).toStrictEqual([
+      `cardTipEur ${negativeTip}`,
+      'currency must be an ISO 4217 currency code',
     ]);
   });
 
@@ -509,11 +573,13 @@ describe('receiptSeedSchema', () => {
             "type": "number",
           },
           "cardTipEur": {
-            "description": "Tip paid by card, in the receipt currency. Use 0 when unknown.",
+            "description": "Tip paid by card, in the receipt currency, never negative. Use 0 when unknown.",
+            "minimum": 0,
             "type": "number",
           },
           "cashTipEur": {
-            "description": "Tip paid in cash, in the receipt currency. Use 0 when unknown.",
+            "description": "Tip paid in cash, in the receipt currency, never negative. Use 0 when unknown.",
+            "minimum": 0,
             "type": "number",
           },
           "currency": {

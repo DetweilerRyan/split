@@ -1,7 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { MAX_RATE, RATE_PAST_LIMIT, amountPastLimit, maxAmount } from '../money/amount';
+import {
+  MAX_RATE,
+  RATE_PAST_LIMIT,
+  TIP_NEGATIVE,
+  amountPastLimit,
+  maxAmount,
+  tipPastLimit,
+} from '../money/amount';
 import { currencyCodeSchema } from '../money/currency';
 import { MAX_ITEMS, MAX_ROSTER, MAX_TEXT, receiptSeedSchema } from './receiptSeed';
 import { formatSeedIssues, seedProblems as problems } from './seedIssues.testing';
@@ -64,6 +71,13 @@ function limitIn(code: string): number {
 function amount(limit: number) {
   return fc
     .double({ min: -limit, max: limit, noNaN: true })
+    .map((value) => ({ written: value, stored: value === 0 ? 0 : value }));
+}
+
+/** A tip from 0 to `limit`, minus zero included, stored as 0. */
+function tip(limit: number) {
+  return fc
+    .oneof(fc.constant(-0), fc.double({ min: 0, max: limit, noNaN: true }))
     .map((value) => ({ written: value, stored: value === 0 ? 0 : value }));
 }
 
@@ -439,8 +453,8 @@ function seedWith({ minLength, maxLength, off = withinOneMinorUnit, whole = fals
           items({ minLength, maxLength }, decimals, limit, fractions),
           off,
           fc.record({
-            cardTipEur: amount(limit),
-            cashTipEur: amount(limit),
+            cardTipEur: tip(limit),
+            cashTipEur: tip(limit),
             bankUsd: amount(bankLimit),
           }),
         )
@@ -793,8 +807,9 @@ describe('receiptSeedSchema', () => {
             },
             expected: `items[${index}].eur ${amountLimit}`,
           })),
-          ...['total', 'cardTipEur', 'cashTipEur'].map((field) =>
-            pastAmount.map(withValue(field, amountLimit)),
+          pastAmount.map(withValue('total', amountLimit)),
+          ...['cardTipEur', 'cashTipEur'].map((field) =>
+            past(maxAmount(currency), [1]).map(withValue(field, tipPastLimit(currency))),
           ),
           past(maxAmount(bankCurrency), [1, -1]).map(
             withValue('bankUsd', amountPastLimit(bankCurrency)),
@@ -805,6 +820,41 @@ describe('receiptSeedSchema', () => {
     fc.assert(
       fc.property(withPastLimit, ({ seed: given, expected }) => {
         expect(problems(given)).toStrictEqual([expected]);
+      }),
+    );
+  });
+
+  it('refuses a negative tip in either field, past the limit too, saying a tip cannot be negative', () => {
+    const withNegativeTip = fc
+      .tuple(
+        seedWith({ minLength: 1, maxLength: MAX_ITEMS }),
+        fc.constantFrom('cardTipEur', 'cashTipEur'),
+        fc.double({ max: -Number.MIN_VALUE, noNaN: true, noDefaultInfinity: true }),
+      )
+      .map(([{ written }, field, value]) => ({ seed: { ...written, [field]: value }, field }));
+    fc.assert(
+      fc.property(withNegativeTip, ({ seed: given, field }) => {
+        expect(problems(given)).toStrictEqual([`${field} ${TIP_NEGATIVE}`]);
+      }),
+    );
+  });
+
+  it('decodes only tips of 0 or more, whatever finite number either field holds', () => {
+    // Within KWD's limit, the least here, often, so many seeds decode, and any finite number too.
+    const anyTip = fc.oneof(
+      fc.double({ min: -LEAST_LIMIT, max: LEAST_LIMIT, noNaN: true }),
+      fc.double({ noNaN: true, noDefaultInfinity: true }),
+    );
+    const withAnyTips = fc
+      .tuple(seedWith({ minLength: 1, maxLength: MAX_ITEMS }), anyTip, anyTip)
+      .map(([{ written }, cardTipEur, cashTipEur]) => ({ ...written, cardTipEur, cashTipEur }));
+    fc.assert(
+      fc.property(withAnyTips, (given) => {
+        const decoded = receiptSeedSchema.safeDecode(given);
+        if (decoded.success) {
+          expect(decoded.data.cardTipEur).toBeGreaterThanOrEqual(0);
+          expect(decoded.data.cashTipEur).toBeGreaterThanOrEqual(0);
+        }
       }),
     );
   });

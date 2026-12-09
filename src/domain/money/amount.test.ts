@@ -5,7 +5,9 @@ import { type CurrencyCode, currencyCodeSchema, toMinor } from './currency';
 import {
   MAX_MINOR,
   MAX_RATE,
+  MIN_TIP,
   RATE_PAST_LIMIT,
+  TIP_NEGATIVE,
   amountFromField,
   amountOrZero,
   amountPastLimit,
@@ -16,6 +18,10 @@ import {
   maxAmount,
   rateFromField,
   rateSchema,
+  tipFromField,
+  tipPastLimit,
+  tipRefusal,
+  tipSchema,
 } from './amount';
 
 const eur = currencyCodeSchema.decode('EUR');
@@ -219,20 +225,20 @@ function messages(issues: readonly z.core.$ZodIssue[] | undefined) {
   return issues?.map((issue) => issue.message) ?? [];
 }
 
+/** One currency for each number of decimals iso4217.json gives, with its limit and its digits. */
+const currencies = [
+  { code: 'JPY', decimals: 0, limit: 10_000_000_000_000, digits: '10000000000000' },
+  { code: 'EUR', decimals: 2, limit: 100_000_000_000, digits: '100000000000' },
+  { code: 'KWD', decimals: 3, limit: 10_000_000_000, digits: '10000000000' },
+  { code: 'CLF', decimals: 4, limit: 1_000_000_000, digits: '1000000000' },
+] as const;
+
+/** `code`, decoded. */
+function currency(code: string): CurrencyCode {
+  return currencyCodeSchema.decode(code);
+}
+
 describe('the amount limit', () => {
-  /** One currency for each number of decimals iso4217.json gives, with its limit and its digits. */
-  const currencies = [
-    { code: 'JPY', decimals: 0, limit: 10_000_000_000_000, digits: '10000000000000' },
-    { code: 'EUR', decimals: 2, limit: 100_000_000_000, digits: '100000000000' },
-    { code: 'KWD', decimals: 3, limit: 10_000_000_000, digits: '10000000000' },
-    { code: 'CLF', decimals: 4, limit: 1_000_000_000, digits: '1000000000' },
-  ] as const;
-
-  /** `code`, decoded. */
-  function currency(code: string): CurrencyCode {
-    return currencyCodeSchema.decode(code);
-  }
-
   it('is 10^13 minor units', () => {
     expect(MAX_MINOR).toBe(10_000_000_000_000);
   });
@@ -307,6 +313,124 @@ describe('the amount limit', () => {
       });
     },
   );
+});
+
+describe('tips', () => {
+  const negative =
+    "must be at least 0, since a tip can't be negative; enter money taken off the bill, such as a discount, as an item with a negative eur";
+
+  it('start at 0', () => {
+    expect(MIN_TIP).toBe(0);
+  });
+
+  it('refuse a negative tip with a message naming the rule', () => {
+    expect(TIP_NEGATIVE).toBe(negative);
+  });
+
+  it.each([0, -0, '0', '-0', ' 0.00 '])('decode a tip of %j as 0', (written) => {
+    expect(Object.is(tipSchema(eur).decode(written), 0)).toBe(true);
+  });
+
+  it.each(currencies)(
+    'decode a tip of $digits $code, at the limit, and refuse one a minor unit past it, naming the limit from 0',
+    ({ code, decimals, limit, digits }) => {
+      const message = `must be from 0 to ${digits} ${code}, the largest amount SplitSmart splits in ${code}; check where the amount's decimal point is`;
+      const schema = tipSchema(currency(code));
+      expect(schema.decode(limit)).toBe(limit);
+      expect(tipRefusal(limit, currency(code))).toBeNull();
+      expect(tipPastLimit(currency(code))).toBe(message);
+      const past = limit + 10 ** -decimals;
+      expect(tipRefusal(past, currency(code))).toBe('pastLimit');
+      expect(messages(schema.safeDecode(past).error?.issues)).toStrictEqual([message]);
+      expect(messages(schema.safeDecode(String(past)).error?.issues)).toStrictEqual([message]);
+    },
+  );
+
+  it.each(currencies)(
+    'refuse a tip of minus one minor unit of $code, stored or typed, as negative',
+    ({ code, decimals }) => {
+      const least = -(10 ** -decimals);
+      const schema = tipSchema(currency(code));
+      expect(tipRefusal(least, currency(code))).toBe('negative');
+      expect(messages(schema.safeDecode(least).error?.issues)).toStrictEqual([negative]);
+      expect(messages(schema.safeDecode(String(least)).error?.issues)).toStrictEqual([negative]);
+    },
+  );
+
+  it.each(currencies)(
+    'refuse a tip of $code both negative and past the limit with the negative message alone',
+    ({ code, limit, decimals }) => {
+      const past = -(limit + 10 ** -decimals);
+      expect(tipRefusal(past, currency(code))).toBe('negative');
+      expect(messages(tipSchema(currency(code)).safeDecode(past).error?.issues)).toStrictEqual([
+        negative,
+      ]);
+      expect(messages(tipSchema(currency(code)).safeDecode(-1e308).error?.issues)).toStrictEqual([
+        negative,
+      ]);
+    },
+  );
+
+  it('keep a stored negative tip as written, which totals count as 0', () => {
+    const field = parsedFieldGenericSchema(tipSchema(eur));
+    expect(field.parse(-0.01)).toStrictEqual({ kind: 'invalid', raw: '-0.01' });
+    expect(amountOrZero(field.parse(-0.01))).toBe(0);
+    expect(field.parse('-5')).toStrictEqual({ kind: 'invalid', raw: '-5' });
+  });
+
+  it('decode a tip as an amount, which encodes as the number it is', () => {
+    const tip = tipSchema(eur).decode('12.50');
+    expect(inEur.encode(tip)).toBe(12.5);
+  });
+
+  it.each([
+    ['JPY', '0', 0],
+    ['JPY', '10000000000000', 10_000_000_000_000],
+    ['EUR', '100000000000,00', 100_000_000_000],
+    ['EUR', '-0', 0],
+    ['KWD', '0.001', 0.001],
+    ['CLF', '1000000000', 1_000_000_000],
+  ])('read %j %j, a tip typed from 0 to the limit, as the tip %j', (code, text, tip) => {
+    const typed = tipFromField(text, currency(code));
+    expect(typed).toStrictEqual({ kind: 'valid', value: tip });
+    expect(typed.kind === 'valid' && Object.is(typed.value, -0)).toBe(false);
+  });
+
+  it.each([
+    ['JPY', '-1'],
+    ['EUR', '-0,01'],
+    ['KWD', ' -0.001 '],
+    ['CLF', '-0.0001'],
+    ['EUR', '-100000000000,01'],
+    ['EUR', `-${'9'.repeat(400)}`],
+  ])('read %j %j, a tip typed below 0, as negative, keeping the text', (code, text) => {
+    expect(tipFromField(text, currency(code))).toStrictEqual({ kind: 'negative', raw: text });
+  });
+
+  it.each([
+    ['JPY', '10000000000001', 10_000_000_000_000],
+    ['EUR', '100000000000,01', 100_000_000_000],
+    ['KWD', '10000000000.001', 10_000_000_000],
+    ['CLF', '1000000000.0001', 1_000_000_000],
+  ])(
+    'read %j %j, a tip typed past the limit, as past the limit %j, keeping the text',
+    (code, text, limit) => {
+      expect(tipFromField(text, currency(code))).toStrictEqual({
+        kind: 'pastLimit',
+        raw: text,
+        limit,
+      });
+    },
+  );
+
+  it.each([
+    ['', { kind: 'empty' }],
+    ['  ', { kind: 'empty' }],
+    ['abc', { kind: 'invalid', raw: 'abc' }],
+    ['-1e3', { kind: 'invalid', raw: '-1e3' }],
+  ])('read %j, typed into a tip, as an amount reads it, %j', (text, read) => {
+    expect(tipFromField(text, eur)).toStrictEqual(read);
+  });
 });
 
 describe('the rate limit', () => {

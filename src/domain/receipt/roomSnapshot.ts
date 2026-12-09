@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { amountSchema, rateSchema } from '../money/amount';
+import { amountSchema, rateSchema, tipSchema } from '../money/amount';
 import {
   type CurrencyCode,
   convertsTo,
@@ -131,6 +131,8 @@ const storedDisplayCurrencySchema = currencyCodeSchema.nullable().catch(null);
  */
 function roomMetaInSchema(code: CurrencyCode) {
   const amount = storedAmountSchema(code);
+  // A negative tip reads as `invalid`, as one past the limit does, so totals count it as 0.
+  const tip = parsedFieldGenericSchema(tipSchema(code));
   return z
     .object({
       title: storedTextSchema('European Receipt'),
@@ -141,8 +143,8 @@ function roomMetaInSchema(code: CurrencyCode) {
       mealType: storedTextSchema(''),
       // The printed total before tip. A room made before it was stored has none, read as `empty`.
       total: amount,
-      cardTipEur: amount,
-      cashTipEur: amount,
+      cardTipEur: tip,
+      cashTipEur: tip,
       currency: storedCurrencySchema,
       displayCurrency: storedDisplayCurrencySchema,
       rate: rateSchema.nullable().catch(null),
@@ -159,7 +161,8 @@ function roomMetaInSchema(code: CurrencyCode) {
  *   keeps text that doesn't decode, so the person can see and correct it.
  * - **An amount** is read against its currency, read first: the bank charge's is
  *   `bankChargeCurrency`, and the others' the receipt's. One past that currency's limit reads as
- *   `invalid`, as when the currency changes to one with more decimals.
+ *   `invalid`, as when the currency changes to one with more decimals. A negative tip reads as
+ *   `invalid` too.
  * - **A currency** falls back: to USD for the receipt's, to `null`, none, for the display one.
  * - **The rate** is `null` when there's none, or it doesn't decode.
  * - **Other text** falls back to its default.
