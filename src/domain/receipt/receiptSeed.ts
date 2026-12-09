@@ -5,6 +5,7 @@ import {
   RATE_PAST_LIMIT,
   amountPastLimit,
   amountSchema,
+  maxAmount,
   rateSchema,
 } from '../money/amount';
 import {
@@ -292,7 +293,7 @@ function amountsPastLimit(
       ({ value, currency }) =>
         typeof value === 'number' &&
         Number.isFinite(value) &&
-        !amountSchema(currency).safeDecode(value).success,
+        Math.abs(value) > maxAmount(currency),
     )
     .map(({ path, currency }) => ({ path, message: amountPastLimit(currency) }));
 }

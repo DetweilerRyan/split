@@ -170,9 +170,12 @@ export function claimProgress(
   };
 }
 
-/** `part` as a whole percent of `whole`, rounded down. Both are integers, and `whole` is positive. */
+/**
+ * `part` as a whole percent of `whole`, rounded down. Both are integers, and `whole` is positive.
+ * BigInt, since `part * 100` passes Number.MAX_SAFE_INTEGER for charges a seed can hold.
+ */
 function floorPercent(part: number, whole: number) {
-  return Math.floor((part * 100) / whole);
+  return Number((BigInt(part) * BigInt(100)) / BigInt(whole));
 }
 
 /**

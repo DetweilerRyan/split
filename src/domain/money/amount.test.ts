@@ -45,7 +45,9 @@ describe('amountSchema', () => {
   );
 
   it('encodes an amount as the number it is', () => {
-    expect(inEur.encode(inEur.decode('19.99'))).toBe(19.99);
+    // Built here, not at the top of the file, so a change to the schema's encoding shows.
+    const schema = amountSchema(eur);
+    expect(schema.encode(schema.decode('19.99'))).toBe(19.99);
     expect(encodeAmount(inEur.decode('19.99'))).toBe(19.99);
   });
 
@@ -261,11 +263,6 @@ describe('the amount limit', () => {
       expect(messages(schema.safeDecode(String(past)).error?.issues)).toStrictEqual([message]);
     },
   );
-
-  it('gives each currency its own schema, made once', () => {
-    expect(amountSchema(currency('EUR'))).toBe(amountSchema(currency('EUR')));
-    expect(amountSchema(currency('EUR'))).not.toBe(amountSchema(currency('JPY')));
-  });
 
   it('keeps a stored amount past it as written, which totals count as 0', () => {
     const field = parsedFieldGenericSchema(inEur);

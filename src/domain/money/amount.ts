@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
-import { type CurrencyCode, currencyExponent, defaultCurrencyCode, perCurrency } from './currency';
+import { type CurrencyCode, currencyExponent, defaultCurrencyCode } from './currency';
 
 /**
  * An amount or rate as it's stored or typed: a number, or text a field gives as the person types.
@@ -59,9 +59,10 @@ export function amountPastLimit(code: CurrencyCode): string {
  * An amount of money in a receipt whose currency is `code`, such as an item's price, a tip or a bank
  * charge: a number from `-maxAmount(code)` to `maxAmount(code)`, decoded from a number or from text,
  * and encoded as a number. It may be negative, as the receipt seed's amounts may, and it's never
- * minus zero, so none shows as "-0.00".
+ * minus zero, so none shows as "-0.00". Each call builds the schema afresh: a caller that reads many
+ * amounts in one currency, such as a room's items, builds it once and reuses it.
  */
-export const amountSchema = perCurrency((code) => {
+export function amountSchema(code: CurrencyCode) {
   const max = maxAmount(code);
   const pastLimit = amountPastLimit(code);
   return z.codec(
@@ -74,7 +75,7 @@ export const amountSchema = perCurrency((code) => {
       .brand<'Amount'>(),
     { decode: toNumber, encode: (amount) => amount },
   );
-});
+}
 
 /**
  * An amount of money that has been checked against its receipt's currency: at most `MAX_MINOR`

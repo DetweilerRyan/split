@@ -5,7 +5,6 @@ import {
   convertsTo,
   currencyCodeSchema,
   defaultCurrencyCode,
-  perCurrency,
 } from '../money/currency';
 import { rateDateSchema } from '../money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
@@ -61,18 +60,19 @@ const UNORDERED = 999;
  * peer stored, each with its fallback, so reading never fails. Its price reads as `invalid` when it's
  * past `code`'s limit, as when the room's currency changes to one with more decimals. Its `order`
  * reads through `numberOrZeroSchema`, so numeric text reads as its number, and anything else as 0. A
- * missing or null one reads as 999, which sorts it last.
+ * missing or null one reads as 999, which sorts it last. Each call builds the schema afresh, so
+ * reading a room's items builds it once and reuses it.
  */
-export const receiptItemFieldsSchema = perCurrency((code) =>
-  z
+export function receiptItemFieldsSchema(code: CurrencyCode) {
+  return z
     .object({
       name: storedTextSchema('Item'),
       en: storedTextSchema(''),
       eur: storedAmountSchema(code),
       order: numberOrZeroSchema.nullish().transform((order) => order ?? UNORDERED),
     })
-    .readonly(),
-);
+    .readonly();
+}
 
 /** An item on the receipt, with each participant's claim on it. */
 export type ReceiptItem = z.output<ReturnType<typeof receiptItemFieldsSchema>> & {
@@ -115,7 +115,9 @@ export function bankChargeCurrency({
  * An amount in `code`, read from what a peer stored as a `ParsedField`: `invalid`, keeping its text,
  * when it's past `code`'s limit.
  */
-const storedAmountSchema = perCurrency((code) => parsedFieldGenericSchema(amountSchema(code)));
+function storedAmountSchema(code: CurrencyCode) {
+  return parsedFieldGenericSchema(amountSchema(code));
+}
 
 /** The receipt's currency, read from what a peer stored: USD when there's none, or it doesn't decode. */
 const storedCurrencySchema = currencyCodeSchema.catch(defaultCurrencyCode);
@@ -127,8 +129,9 @@ const storedDisplayCurrencySchema = currencyCodeSchema.nullable().catch(null);
  * The room's details besides its bank charge, in a room whose currency is `code`, as
  * `roomMetaSchema` reads them.
  */
-const roomMetaInSchema = perCurrency((code) =>
-  z
+function roomMetaInSchema(code: CurrencyCode) {
+  const amount = storedAmountSchema(code);
+  return z
     .object({
       title: storedTextSchema('European Receipt'),
       address: storedTextSchema(''),
@@ -137,16 +140,16 @@ const roomMetaInSchema = perCurrency((code) =>
       purchasedAt: parsedFieldGenericSchema(purchasedAtSchema),
       mealType: storedTextSchema(''),
       // The printed total before tip. A room made before it was stored has none, read as `empty`.
-      total: storedAmountSchema(code),
-      cardTipEur: storedAmountSchema(code),
-      cashTipEur: storedAmountSchema(code),
+      total: amount,
+      cardTipEur: amount,
+      cashTipEur: amount,
       currency: storedCurrencySchema,
       displayCurrency: storedDisplayCurrencySchema,
       rate: rateSchema.nullable().catch(null),
       rateDate: parsedFieldGenericSchema(rateDateSchema),
     })
-    .readonly(),
-);
+    .readonly();
+}
 
 /**
  * The room's details, read from what a peer stored in its `meta` map. Reading never fails, and

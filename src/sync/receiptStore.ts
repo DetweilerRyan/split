@@ -56,15 +56,15 @@ function storedParticipant(map: unknown, key: string): Participant | null {
 }
 
 /**
- * The item stored in the room's `items` map under `key`, with a fallback for each field, its price
- * read against the room's `currency`, and each participant's claim on it: the one in the room's
- * `claims` map, else the one an older version stored on the item itself. `null` when the entry isn't a map, or when its id doesn't parse, as
- * `storedItemId` says.
+ * The item stored in the room's `items` map under `key`, with its fields as `readFields` reads
+ * them, each with a fallback and the price against the room's currency, and each participant's
+ * claim on it: the one in the room's `claims` map, else the one an older version stored on the item
+ * itself. `null` when the entry isn't a map, or when its id doesn't parse, as `storedItemId` says.
  */
 function storedItem(
   map: unknown,
   key: string,
-  currency: CurrencyCode,
+  readFields: (stored: unknown) => Omit<ReceiptItem, 'id' | 'claims'>,
   participants: readonly Participant[],
   claims: Y.Map<unknown>,
 ): ReceiptItem | null {
@@ -72,7 +72,7 @@ function storedItem(
   const stored = map.toJSON();
   const id = storedItemId(stored.id, key);
   if (id === null) return null;
-  const fields = receiptItemFieldsSchema(currency).parse(stored);
+  const fields = readFields(stored);
   const legacyClaims: unknown = map.get('claims');
   const claimState: Record<ParticipantId, boolean> = {};
   participants.forEach(({ id: participantId }) => {
@@ -314,9 +314,17 @@ export class ReceiptStore {
 
     // Items' prices are read against the room's currency.
     const meta = this.readMeta();
+    // One schema reads every item, so a room's 200 items don't each build their own.
+    const fieldsSchema = receiptItemFieldsSchema(meta.currency);
     const items: ReceiptItem[] = [];
     this.items.forEach((map, key) => {
-      const item = storedItem(map, key, meta.currency, participants, this.claims);
+      const item = storedItem(
+        map,
+        key,
+        (stored) => fieldsSchema.parse(stored),
+        participants,
+        this.claims,
+      );
       if (item !== null) items.push(item);
     });
     items.sort((a, b) => {
