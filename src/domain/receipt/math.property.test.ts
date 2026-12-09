@@ -206,7 +206,7 @@ function receiptOf({ runs, ...rest }: ShrunkReceipt): Receipt {
  * their discounts. In each, a participant claims a discount and no one claims a charge, so the
  * tips go evenly to the claimers. Net weights gave those claimers nothing, so the tips vanished.
  */
-// Found by a local run on #PRNUM.
+// Found by a local run on #303.
 const shrunkGrossCharges: readonly ShrunkReceipt[] = [
   {
     currency: { written: 'jpy', code: 'JPY', exponent: 0 },
@@ -276,7 +276,7 @@ const shrunkGrossCharges: readonly ShrunkReceipt[] = [
  * Receipts within the amount limit the tip properties shrank to, as `shrunkGrossCharges` were. In
  * each, the one participant claims only discounts of the limit, so the whole tip goes to them.
  */
-// Found by a local run on #PRNUM.
+// Found by a local run on #303.
 const shrunkTipsWithinLimit: readonly ShrunkReceipt[] = [
   {
     currency: { written: 'eur', code: 'EUR', exponent: 2 },
@@ -638,7 +638,7 @@ describe('computeReceiptMath', () => {
         });
       }),
       {
-        // Found by a local run on #PRNUM.
+        // Found by a local run on #303.
         examples: shrunkGrossCharges.map((shrunk): readonly [Receipt, TipFallback] => [
           receiptOf(shrunk),
           'evenAmongClaimers',
@@ -804,7 +804,7 @@ describe('computeReceiptMath within the amount limit', () => {
         );
       }),
       {
-        // Found by a local run on #PRNUM.
+        // Found by a local run on #303.
         examples: shrunkTipsWithinLimit.map((shrunk): readonly [Receipt, TipFallback] => [
           receiptOf(shrunk),
           'evenAmongClaimers',
