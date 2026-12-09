@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { askToConfirm } from './confirmDialog';
@@ -6,6 +6,9 @@ import { ModalDialog } from './ModalDialog';
 
 // The confirm dialog's adapter, so a test answers for the person. Its own test covers the dialog.
 vi.mock('./confirmDialog', () => ({ askToConfirm: vi.fn() }));
+
+// Reset after each test, so one that fails can't leave its answer for the next.
+afterEach(() => vi.mocked(askToConfirm).mockReset());
 
 // In a file of its own, so the browser page is fresh. Chrome lets a page cancel a dialog's `cancel`
 // once per user activation, and a click in an earlier test in the same file leaves activation that
@@ -26,6 +29,5 @@ describe('ModalDialog on a second Escape', () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     await expect.element(screen.getByRole('dialog', { name: 'Draft' })).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
-    confirm.mockReset();
   });
 });

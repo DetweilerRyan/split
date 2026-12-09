@@ -272,18 +272,18 @@
     },
     {
       // #286: a test may use the browser's globals, to arrange its case or check an adapter, and an
-      // adapter is the one file that names its global. Proxy and Date stay banned. `*` stands for
-      // the `[room]` folder, whose brackets a glob reads as a character class.
+      // adapter is the one file that names its global. Proxy and Date stay banned. A glob reads
+      // brackets as a character class, so `[room]`'s are escaped.
       "files": [
         "app/**/*.test.ts",
         "app/**/*.test.tsx",
         "src/**/*.test.ts",
         "src/**/*.test.tsx",
         "src/sync/deviceStorage.ts",
-        "app/r/*/_room-view/clipboard.ts",
-        "app/r/*/_room-view/confirmDialog.ts",
-        "app/r/*/_room-view/pageHide.ts",
-        "app/r/*/_room-view/useSiteOrigin.ts"
+        "app/r/\\[room\\]/_room-view/clipboard.ts",
+        "app/r/\\[room\\]/_room-view/confirmDialog.ts",
+        "app/r/\\[room\\]/_room-view/pageHide.ts",
+        "app/r/\\[room\\]/_room-view/useSiteOrigin.ts"
       ],
       "rules": {
         "no-restricted-globals": [
