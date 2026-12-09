@@ -47,6 +47,14 @@ export function maxAmount(code: CurrencyCode): number {
 }
 
 /**
+ * Whether `value` is within `code`'s limit: from `-maxAmount(code)` to `maxAmount(code)`, the
+ * limits included. `amountSchema` refuses an amount that isn't, and the receipt seed names it.
+ */
+export function withinLimit(value: number, code: CurrencyCode): boolean {
+  return Math.abs(value) <= maxAmount(code);
+}
+
+/**
  * Why an amount past `maxAmount(code)` is refused, and what to do, after the field's name. It gives
  * the limit's digits, as an agent writes an amount.
  */
@@ -63,14 +71,12 @@ export function amountPastLimit(code: CurrencyCode): string {
  * amounts in one currency, such as a room's items, builds it once and reuses it.
  */
 export function amountSchema(code: CurrencyCode) {
-  const max = maxAmount(code);
   const pastLimit = amountPastLimit(code);
   return z.codec(
     writtenNumber,
     z
       .number()
-      .min(-max, { error: pastLimit })
-      .max(max, { error: pastLimit })
+      .refine((amount) => withinLimit(amount, code), { error: pastLimit })
       .refine((amount) => !Object.is(amount, -0))
       .brand<'Amount'>(),
     { decode: toNumber, encode: (amount) => amount },
