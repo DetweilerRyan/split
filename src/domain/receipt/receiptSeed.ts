@@ -10,6 +10,7 @@ import {
   rateSchema,
   tipPastLimit,
   tipRefusal,
+  tipSchema,
   withinLimit,
 } from '../money/amount';
 import {
@@ -404,12 +405,14 @@ const writtenSeedWithinLimits = writtenSeed.check(
 );
 
 /**
- * `seed` with each amount decoded to an `Amount` in its currency, frozen as `writtenSeed` freezes
- * it. `amountsPastLimit` has already refused a seed with an amount past its currency's limit.
+ * `seed` with each amount decoded to an `Amount` in its currency, a tip through `tipSchema`,
+ * frozen as `writtenSeed` freezes it. `writtenSeedWithinLimits` has already refused a seed with an
+ * amount past its currency's limit, or a negative tip.
  */
 function withAmounts(seed: z.output<typeof writtenSeed>) {
   const currency = seed.currency ?? defaultCurrencyCode;
   const amount = amountSchema(currency);
+  const tipIn = tipSchema(currency);
   const bankCurrency = bankChargeCurrency({
     currency,
     displayCurrency: seed.displayCurrency ?? null,
@@ -417,8 +420,8 @@ function withAmounts(seed: z.output<typeof writtenSeed>) {
   return Object.freeze({
     ...seed,
     total: amount.decode(seed.total),
-    cardTipEur: amount.decode(seed.cardTipEur),
-    cashTipEur: amount.decode(seed.cashTipEur),
+    cardTipEur: tipIn.decode(seed.cardTipEur),
+    cashTipEur: tipIn.decode(seed.cashTipEur),
     bankUsd: amountSchema(bankCurrency).decode(seed.bankUsd),
     items: Object.freeze(
       seed.items.map((item) => Object.freeze({ ...item, eur: amount.decode(item.eur) })),

@@ -362,7 +362,7 @@ function storedTip(number: number) {
 }
 
 describe("a room's tips", () => {
-  it('reads any tip from 0 to its limit, stored as a number or text, as itself, never below 0', () => {
+  it('reads any tip from 0 to its limit, stored as a number or text, as itself', () => {
     const tip = anyCurrency.chain((code) =>
       fc
         .oneof(
@@ -375,7 +375,6 @@ describe("a room's tips", () => {
       fc.property(tip, tipField, ({ code, number, value }, field) => {
         const read = roomMetaSchema.parse({ currency: code, [field]: value })[field];
         expect(read).toStrictEqual({ kind: 'valid', value: number === 0 ? 0 : number });
-        expect(amountOrZero(read)).toBeGreaterThanOrEqual(0);
       }),
     );
   });
@@ -392,6 +391,12 @@ describe("a room's tips", () => {
         expect(read).toStrictEqual({ kind: 'invalid', raw: String(value) });
         expect(amountOrZero(read)).toBe(0);
       }),
+      {
+        examples: [
+          // Found by a local run on #303.
+          [{ code: currencyCodeSchema.decode('CLF'), value: -0.0001 }, 'cashTipEur'],
+        ],
+      },
     );
   });
 });
