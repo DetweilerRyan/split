@@ -468,7 +468,7 @@ describe('splitting tips by gross charges', () => {
     return { ...snap, participants: snap.participants.slice(0, participantCount) };
   }
 
-  // Found by a local run on #PRNUM.
+  // Found by a local run on #303.
   it.each([
     [
       ['jpy', 0],
