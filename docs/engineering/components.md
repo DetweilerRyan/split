@@ -1,6 +1,6 @@
-# Components
+# Components and hooks
 
-How a React component is written: who places it and how it looks, and how a container takes the components it renders. It also says how the code design principles apply to a component. Tests of components follow [Component and hook testing](testing/component-and-hook-testing.md).
+How a React component or hook is written: who places a component and how it looks, what a hook takes, and how either reaches the browser. It also says how a container takes the components it renders, and how the code design principles apply to a component. Tests of components and hooks follow [Component and hook testing](testing/component-and-hook-testing.md).
 
 ## Layout
 
@@ -27,6 +27,23 @@ Who decides where a component sits, and who decides how it looks. A component th
 - **Line a full-width component's content up with the page through the `page-column` class.** It sets the page's content width, centring and side padding in one place. The component's border and background still span the page.
 - **A container places the slots it renders.** It places each with its own wrapper's spacing, or with a `className` it passes where a wrapper can't, such as making a slot sticky. [Containers](#containers) says how a container's slots work.
 
+## Hooks
+
+- **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, such as the room's provider or store, a fetcher, the clipboard, `sessionStorage` or `location`, so its test can pass fakes. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it), which asks it of code that decides: a hook takes them even when it only wraps the provider. Pure functions, such as `src/domain/`'s, it calls directly. A component composes the hooks and renders.
+
+## Browser APIs
+
+How a component or hook reaches the browser. `npm run lint` refuses `window`, `document`, `navigator`, `location`, `history`, `localStorage` and `sessionStorage` in `app/` and `src/`, except in tests and adapters.
+
+- **Use `next/navigation` for the URL,** as [Next.js](nextjs.md#the-url-and-the-servers-values) says.
+- **Read browser state that changes outside React with `useSyncExternalStore`, never during render.** Give it a server snapshot, for the server's render and for hydration.
+- **Reach each other browser API through one adapter module,** such as storage, the clipboard, page lifecycle events or a confirm dialog.
+  - **Name the global only in its adapter.** Keep the adapter to reaching the API, so a test can replace it as [Replacing external dependencies](testing/testing-conventions.md#replacing-external-dependencies) says.
+  - **Place it as [Code layout](code-layout.md#where-a-module-goes) places any module:** beside its one user, until a second folder uses it.
+  - **List its file in the adapters' override in [`.oxlintrc.json`](../../.oxlintrc.json),** which lets it name the global.
+- **Don't give a component or hook a browser global as a default argument.** Import the adapter, or take what it gives as an argument.
+- **Call timers and `fetch` directly.** Node and the browser both have them, so they need no adapter. Test a timer with fake timers.
+
 ## Containers
 
 A container is a component whose job is to call hooks and render components a caller passes in. It's code whose job is wiring, so [Collaboration testing conventions](testing/collaboration-testing-conventions.md) say when it earns a collaboration test and how to invert its dependencies. These rules are those conventions for React.
@@ -41,7 +58,7 @@ A container is a component whose job is to call hooks and render components a ca
 - **Render the real components in the composition root's render functions.** Add there any props the container doesn't compute, so the container's slot types needn't list them.
 - **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} store={store} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
 - **A container may import a context that a slot's component reads,** to provide it. It may import it from the component's own module, since the context doesn't fill the slot.
-- **A browser global a hook defaults,** such as `location`, isn't one of the container's services.
+- **A browser API that a hook or component reaches through its own adapter,** such as a confirm dialog, isn't one of the container's services.
 - **Keep a value that's the same in every deploy a constant in its module,** such as how long a toast shows. Test the timing it sets with fake timers. Pass it in only once a caller needs a different value, and then with the services.
 
 ## Code design principles

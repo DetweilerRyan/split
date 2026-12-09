@@ -104,10 +104,15 @@ Two kinds of test sit outside these projects:
 
 - **Name the dependency's type and its fake** as [Naming](../naming.md#a-dependencys-type) says.
 
+- **Mock a browser API's adapter, not the global.** [Browser APIs](../components.md#browser-apis) in components and hooks says what an adapter is.
+  - **Pass a fake in where the code takes what the adapter gives as an argument.**
+  - **Otherwise `vi.mock` the adapter's module.**
+  - **Replace the global only in the adapter's own test.**
+
 - **You may use `vi.fn()` when the test checks how something was called:** for a fake's methods, or for a callback the test passes in.
-- **Use `vi.mock` only for a third-party module the code imports directly,** and can't reasonably take as a parameter.
+- **Use `vi.mock` only for a third-party module the code imports directly,** and can't reasonably take as a parameter. A browser API's adapter is the exception above.
 - **Never mock React or its hooks.**
-- **Never `vi.mock` the repository's own modules.** Test them for real. To fake a child component, store or service the code uses, follow [Collaboration testing conventions](collaboration-testing-conventions.md).
+- **Never `vi.mock` the repository's own modules,** except a browser API's adapter. Test them for real. To fake a child component, store or service the code uses, follow [Collaboration testing conventions](collaboration-testing-conventions.md).
 
 ## Fixing a bug
 
