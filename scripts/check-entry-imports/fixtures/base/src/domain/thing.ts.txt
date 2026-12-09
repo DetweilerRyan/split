@@ -1,1 +1,1 @@
-export const thing = Temporal.Now.instant();
+export const thing = () => Temporal.Now.instant().toString();

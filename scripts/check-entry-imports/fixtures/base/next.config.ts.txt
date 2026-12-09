@@ -1,0 +1,6 @@
+import { realpathSync } from 'node:fs';
+export default {
+  experimental: {
+    turbopackAdditionalRoots: { packages: { path: realpathSync('node_modules') } },
+  },
+};

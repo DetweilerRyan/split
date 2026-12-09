@@ -1,0 +1,11 @@
+import { thing } from '@/domain/thing';
+'use client';
+import { Widget } from './Widget';
+export default function Page() {
+  return (
+    <>
+      <p>{thing()}</p>
+      <Widget />
+    </>
+  );
+}

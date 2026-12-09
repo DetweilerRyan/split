@@ -1,64 +1,81 @@
 # Entry imports check
 
-[`check-entry-imports.ts`](check-entry-imports.ts) fails when a module the browser loads before the `Temporal` polyfill reaches app code. `npm run lint` runs it from the repository root, so a failure fails CI.
+[`check-entry-imports.ts`](check-entry-imports.ts) fails when a module the browser loads before the `Temporal` polyfill reaches app code. `npm run check:entry-imports` runs it from the repository root, and so does CI.
 
 A browser without `Temporal`, such as Safari, gets the polyfill only through [`app/RoomApp.tsx`](../../app/RoomApp.tsx)'s `next/dynamic` loaders. Each loader installs it before importing its chunk. A module that runs before those loaders, and reaches `Temporal`, breaks the app in that browser alone.
 
 ## What it checks
 
-It checks these modules:
+It runs `next analyze`, then reads the module graph `next analyze export` writes, as Next ships it to the browser. From each route's first modules, it follows every import the browser makes before the polyfill:
 
-- each Next.js route file in `app/`: `page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `global-not-found`, `forbidden`, `unauthorized` and `default`;
-- `app/RoomApp.tsx`;
-- `instrumentation-client.ts` or `.js`, at the root or in `src/`;
-- the modules its `ALLOWED` list names: the polyfill loaders in `src/polyfills/`.
+- Next's client bootstrap, which loads `instrumentation-client.ts`;
+- each client component a route renders: a module marked `'use client'`, and what it imports.
+
+A server component, and what only it imports, runs on the server, so the graph leaves it out. A route file without `'use client'` may import any app module.
 
 It requires:
 
-- **Each checked module imports statically only** Next.js, React, a stylesheet, or another checked module. A type-only import is allowed anywhere, since it runs nothing.
-- **Each checked module imports with `import()` only** `app/RoomApp` or a module in `ALLOWED`, outside RoomApp's loaders. So it can't load app code through a loader of its own.
-- **Each module in `ALLOWED` imports with `import()` only** its own polyfill package.
-- **Each `next/dynamic` loader in `app/RoomApp.tsx` is a function written in place.** It awaits `loadTemporalPolyfill()` in a statement of its own, before any `import()` it makes.
+- **Each module the browser loads before the polyfill is allowed:** Next.js, React, a stylesheet, or a module [`rules.ts`](rules.ts) lists. Any other app module or package fails. The list holds:
+  - each Next.js route file in `app/`: `page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `global-not-found`, `forbidden`, `unauthorized` and `default`;
+  - `app/RoomApp.tsx`;
+  - `instrumentation-client.ts` or `.js`, at the root or in `src/`;
+  - the modules its `ALLOWED` list names: the polyfill loaders in `src/polyfills/`.
+- **An `import()` follows the same rules as a static import,** except in two places, whose modules run after the polyfill:
+  - each `next/dynamic` loader in `app/RoomApp.tsx`;
+  - each module in `ALLOWED`, importing its own polyfill package. It may `import()` nothing else.
+- **Each `next/dynamic` loader in `app/RoomApp.tsx` is a function written in place.** It awaits `loadTemporalPolyfill()` in a statement of its own, before any `import()` it makes. The check reads this from the source, since the graph can't show the order.
+- **The graph's `next/dynamic` entries from `app/RoomApp.tsx` number as many as its loaders,** so the check has read the source of every loader the graph follows.
+- **The export is in the form the check reads,** at `schema_version` 1, with every field it uses.
 
-It passes with `None of the <n> modules loaded before the Temporal polyfill imports app code.`
+It passes with `The browser loads <n> modules before the Temporal polyfill, and the rules allow each.`, then the number of loaders.
 
 ## When it fails
 
-Each error names the module, and the import or the loader's line, and says what to do. To fix one:
+Each error names the module, and the import, the route or the loader's line, and says what to do. To fix one:
 
 - **Move the import** into the chunk a `RoomApp` loader imports. Most app code belongs there.
+- **Keep it on the server:** import it from a route file without `'use client'`, and pass what the client component needs as props.
 - **Import it lazily** through a `RoomApp` loader that awaits the polyfill, rather than a loader of the route file's own.
-- **Make it a type-only import,** if only its type is needed.
 - **Await the polyfill first,** in a loader that skips it: make `await loadTemporalPolyfill();` its own statement, before the loader's `import()`.
+- **Give each loader a chunk of its own,** and render `RoomApp` from a route, when the loaders don't match the graph's entries.
 
 Add a module to `ALLOWED`, in [`rules.ts`](rules.ts), only when it can't reach `Temporal`. Say why in a comment beside it.
+
+When it says the export isn't in the form it reads, Next has changed `next analyze export`. Read [Next's bundling guide](../../node_modules/next/dist/docs/01-app/02-guides/package-bundling.md), then update [`graph.ts`](graph.ts) to read the new form. Never let the check pass an export it can't read.
 
 ## Running it by hand
 
 ```sh
-node scripts/check-entry-imports/check-entry-imports.ts
+npm run check:entry-imports
+```
+
+It writes the analysis to `.next/diagnostics/analyze`, as a snapshot named `entry-imports`. To check an export saved earlier instead, pass its file:
+
+```sh
+node scripts/check-entry-imports/check-entry-imports.ts graph.jsonl
 ```
 
 ## How it's built
 
-[`check-entry-imports.ts`](check-entry-imports.ts) only connects [`run.ts`](run.ts) to the real file system and the process. The modules beside it do the work:
+[`check-entry-imports.ts`](check-entry-imports.ts) only connects [`run.ts`](run.ts) to Next's analyzer, the file system and the process. The modules beside it do the work:
 
 | Module                       | What it does                                                                   |
 | :--------------------------- | :----------------------------------------------------------------------------- |
-| [`rules.ts`](rules.ts)       | Lists the checked modules and `ALLOWED`, and decides what each may import      |
-| [`parse.ts`](parse.ts)       | Reads a module's imports, and RoomApp's loaders, from its source               |
-| [`resolve.ts`](resolve.ts)   | Finds the file an import names, as the bundler would                           |
-| [`modules.ts`](modules.ts)   | Gathers the checked modules in a project, with what `parse.ts` reads from each |
-| [`problems.ts`](problems.ts) | Words an error for each import or loader the rules refuse                      |
-| [`run.ts`](run.ts)           | Runs the check on a project, and says what to print and how to exit            |
+| [`graph.ts`](graph.ts)       | Reads the export's JSON Lines into a graph, and refuses a form it doesn't know |
+| [`rules.ts`](rules.ts)       | Lists the allowed modules, and decides what each `import()` does to the walk   |
+| [`walk.ts`](walk.ts)         | Walks the graph from each route's first modules, and finds each refused module |
+| [`parse.ts`](parse.ts)       | Reads RoomApp's loaders from its source, and whether each awaits the polyfill  |
+| [`problems.ts`](problems.ts) | Words an error for each refused module, loader or count                        |
+| [`run.ts`](run.ts)           | Runs the check on an export and RoomApp's source, and says what to print       |
 
 ## Tests
 
-- **Each module's unit test,** beside it, checks that module alone. `modules.test.ts` and `run.test.ts` read an in-memory project, with no files on disk.
-- **[`check-entry-imports.real.test.ts`](check-entry-imports.real.test.ts)** runs it on throwaway projects built from the fixtures in [`fixtures/`](fixtures/).
+- **Each module's unit test,** beside it, checks that module alone. `walk.test.ts` and `run.test.ts` read in-memory exports, which [`graph.testing.ts`](graph.testing.ts) builds.
+- **[`check-entry-imports.real.test.ts`](check-entry-imports.real.test.ts)** runs it on throwaway Next.js apps built from the fixtures in [`fixtures/`](fixtures/). It analyzes each app with the repository's own Next.js, so it takes about 10 seconds.
   - `base` is a small app laid out as the script expects.
   - Each other folder holds the files one scenario adds or replaces.
   - Each fixture file ends in `.txt`, which the test takes off as it copies.
+  - The test links each app's `node_modules` to the repository's. The base app's `next.config.ts` lets Turbopack follow the link.
 
 ## Changing this document
 

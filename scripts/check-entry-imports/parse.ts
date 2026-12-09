@@ -1,11 +1,8 @@
-// Reads what a module imports, and whether RoomApp's loaders install the polyfill first, from its
-// source.
+// Reads RoomApp's `next/dynamic` loaders from its source, and whether each installs the polyfill
+// first, which Next's module graph can't show.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 import { type ParseResult, Visitor, parseSync } from 'oxc-parser';
-
-/** A string written out in full: in quotes, or in backticks with nothing interpolated. */
-const LITERAL = /^(['"`])([^'"`$\\]*)\1$/;
 
 /** `source` parsed, or an error naming `file` when it doesn't parse. */
 function parse(file: string, source: string): ParseResult {
@@ -13,42 +10,6 @@ function parse(file: string, source: string): ParseResult {
   const [error] = result.errors;
   if (error !== undefined) throw new Error(`${file} doesn't parse: ${error.message}`);
   return result;
-}
-
-/**
- * The specifiers `source` imports or re-exports statically and keeps at run time: not an
- * `import()`, and not an import or re-export whose every name is a type, which TypeScript erases.
- */
-export function staticImports(file: string, source: string): readonly string[] {
-  const { module } = parse(file, source);
-  const imports = module.staticImports
-    .filter(({ entries }) => entries.length === 0 || entries.some(({ isType }) => !isType))
-    .map(({ moduleRequest }) => moduleRequest.value);
-  const reExports = module.staticExports.flatMap(({ entries }) =>
-    entries.flatMap(({ moduleRequest, isType }) =>
-      moduleRequest !== null && !isType ? [moduleRequest.value] : [],
-    ),
-  );
-  return [...new Set([...imports, ...reExports])];
-}
-
-/**
- * What each `import()` in `source` imports: its specifier when that's a string written out, and
- * otherwise the expression's own text, which names no file.
- */
-export function lazyImports(file: string, source: string): readonly string[] {
-  return parse(file, source).module.dynamicImports.map(({ moduleRequest }) =>
-    specifierText(source, moduleRequest),
-  );
-}
-
-/** An `import()`'s specifier when it's a string written out, and otherwise its expression's text. */
-function specifierText(
-  source: string,
-  { start, end }: { readonly start: number; readonly end: number },
-): string {
-  const text = source.slice(start, end);
-  return LITERAL.exec(text)?.[2] ?? text;
 }
 
 /** The line, from 1, that `offset` in `source` is on. */
@@ -110,22 +71,17 @@ function loaders(file: string, source: string): readonly Loader[] {
   return found;
 }
 
-/** The line of each `next/dynamic` loader in `source` that doesn't install the polyfill first. */
-export function unguardedLoaders(file: string, source: string): readonly number[] {
-  return loaders(file, source)
-    .filter(({ guarded }) => !guarded)
-    .map(({ start }) => lineAt(source, start));
-}
-
 /**
- * What each `import()` in `source` outside a `next/dynamic` call imports, as `lazyImports` gives
- * it. An `import()` inside a loader is the loader's own, which `unguardedLoaders` checks.
+ * The `next/dynamic` loaders in `source`: how many there are, and the line of each that doesn't
+ * install the polyfill first.
  */
-export function lazyImportsOutsideLoaders(file: string, source: string): readonly string[] {
-  const calls = loaders(file, source);
-  return parse(file, source)
-    .module.dynamicImports.filter(
-      ({ start }) => !calls.some((call) => start >= call.start && start < call.end),
-    )
-    .map(({ moduleRequest }) => specifierText(source, moduleRequest));
+export function readLoaders(
+  file: string,
+  source: string,
+): { readonly count: number; readonly unguarded: readonly number[] } {
+  const found = loaders(file, source);
+  return {
+    count: found.length,
+    unguarded: found.filter(({ guarded }) => !guarded).map(({ start }) => lineAt(source, start)),
+  };
 }

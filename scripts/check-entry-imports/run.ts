@@ -1,9 +1,12 @@
-// Runs the check on a project, and says what to print and how to exit.
+// Runs the check on Next's module graph and RoomApp's source, and says what to print and how to
+// exit.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
-import { type Project, checkedModules } from './modules.ts';
-import { problems } from './problems.ts';
-import type { Checked } from './rules.ts';
+import { readGraph } from './graph.ts';
+import { readLoaders } from './parse.ts';
+import { type Loaders, problems } from './problems.ts';
+import { LOADERS } from './rules.ts';
+import { walk } from './walk.ts';
 
 /** What a run prints, line by line, on each stream, and the exit code. */
 export type Outcome = {
@@ -12,11 +15,24 @@ export type Outcome = {
   readonly stderr: readonly string[];
 };
 
-/** Checks `project`: 0 and a summary when it passes; 1 and an error per problem when it doesn't. */
-export function run(project: Project): Outcome {
-  let modules: readonly Checked[];
+/** What the check reads. */
+export type Input = {
+  /** What `next analyze export` wrote: JSON Lines. */
+  readonly graph: string;
+  /** The text of app/RoomApp.tsx, or `null` when there's none. */
+  readonly loaders: string | null;
+};
+
+/**
+ * Checks `input`: 0 and a summary when it passes; 1 and an error per problem when it doesn't, or
+ * one error when the graph's form is unknown or RoomApp doesn't parse.
+ */
+export function run({ graph, loaders }: Input): Outcome {
+  let found: ReturnType<typeof walk>;
+  let roomApp: Loaders;
   try {
-    modules = checkedModules(project);
+    found = walk(readGraph(graph));
+    roomApp = loaders === null ? { count: 0, unguarded: [] } : readLoaders(LOADERS, loaders);
   } catch (error) {
     return {
       status: 1,
@@ -24,12 +40,13 @@ export function run(project: Project): Outcome {
       stderr: [error instanceof Error ? error.message : String(error)],
     };
   }
-  const errors = problems(modules);
+  const errors = problems(found, roomApp);
   if (errors.length > 0) return { status: 1, stdout: [], stderr: errors };
   return {
     status: 0,
     stdout: [
-      `None of the ${modules.length} modules loaded before the Temporal polyfill imports app code.`,
+      `The browser loads ${found.modules} modules before the Temporal polyfill, and the rules ` +
+        `allow each. ${LOADERS}'s ${roomApp.count} loaders await it.`,
     ],
     stderr: [],
   };

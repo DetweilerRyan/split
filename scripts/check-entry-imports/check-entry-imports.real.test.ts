@@ -1,18 +1,38 @@
-import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const script = fileURLToPath(new URL('./check-entry-imports.ts', import.meta.url));
 
 /**
- * The fixture projects. `base` is a small app laid out as the script expects, and each other folder
- * holds the files one scenario adds or replaces. Each file ends in `.txt`, which comes off when
- * it's copied; README.meta.md says why.
+ * The fixture apps. `base` is a small Next.js app laid out as the script expects, and each other
+ * folder holds the files one scenario adds or replaces. Each file ends in `.txt`, which comes off
+ * when it's copied; README.meta.md says why.
  */
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
+
+/**
+ * The repository's installed packages, which each throwaway app links to, so it builds with the
+ * same Next.js. The base fixture's next.config.ts lets Turbopack follow the link.
+ */
+const packages = fileURLToPath(new URL('../../node_modules', import.meta.url));
+
+/**
+ * Each test analyzes an app with Next.js: about 2 s alone, and up to 10 s beside the others,
+ * which run at once. The project's 15 s leaves too little room on a busy runner.
+ */
+const TIMEOUT = 60_000;
 
 /** Takes `.txt` off every file under `folder`. */
 function unwrap(folder: string) {
@@ -24,118 +44,256 @@ function unwrap(folder: string) {
   }
 }
 
-/** Runs the script on a throwaway project: the base fixture with `scenario`'s files over it. */
-function check(scenario?: string) {
+/** A throwaway app: the base fixture with `scenario`'s files over it. Returns its folder. */
+function app(scenario?: string): string {
   const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-entry-'));
-  onTestFinished(() => rmSync(cwd, { recursive: true }));
   cpSync(join(fixtures, 'base'), cwd, { recursive: true });
   if (scenario !== undefined) cpSync(join(fixtures, scenario), cwd, { recursive: true });
   unwrap(cwd);
-  const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+  // A junction on Windows, which needs no extra permission; Linux and macOS ignore the type.
+  symlinkSync(packages, join(cwd, 'node_modules'), 'junction');
+  return cwd;
 }
 
-/** The error for `file` importing `specifier`. */
-function refusal(file: string, specifier: string) {
-  return (
-    `${file} imports '${specifier}' statically, so it loads before the Temporal polyfill. ` +
-    'Load app code with import() in a loader in app/RoomApp.tsx, which installs the polyfill ' +
-    'first. Route files, RoomApp and instrumentation-client.ts import only Next.js, React, ' +
-    'stylesheets, each other and the modules scripts/check-entry-imports/rules.ts allows.\n'
+/** Runs `node` with `args` in `cwd`, with Next's telemetry off so the test stays offline. */
+function node(cwd: string, args: readonly string[]) {
+  return new Promise<Readonly<{ status: number | null; stdout: string; stderr: string }>>(
+    (resolve, reject) => {
+      const child = spawn(process.execPath, args, {
+        cwd,
+        env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
+      });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
+      child.on('error', reject);
+      child.on('close', (status) => resolve({ status, stdout, stderr }));
+    },
   );
 }
 
-/** The error for `file` importing `specifier` with `import()` outside RoomApp's loaders. */
-function lazyRefusal(file: string, specifier: string) {
+/** Runs the script on a throwaway app built from `scenario`, then removes the app. */
+async function check(scenario?: string) {
+  const cwd = app(scenario);
+  try {
+    return await node(cwd, [script]);
+  } finally {
+    rmSync(cwd, { recursive: true });
+  }
+}
+
+/** The line the script prints when the base app passes. */
+const PASSED =
+  "The browser loads 167 modules before the Temporal polyfill, and the rules allow each. app/RoomApp.tsx's 1 loaders await it.\n";
+
+/** What every refusal's error ends with. */
+const ALLOWED_INSTEAD =
+  'Before the polyfill, the browser may load only Next.js, React, stylesheets, and the modules scripts/check-entry-imports/rules.ts lists.\n';
+
+/** The error for `from` importing `module` statically. */
+function refusal(from: string, module: string) {
   return (
-    `${file} imports '${specifier}' with import(), which may load it before the Temporal polyfill. ` +
+    `${from} imports ${module} statically, so the browser loads it before the Temporal polyfill. ` +
+    'Load app code with import() in a loader in app/RoomApp.tsx, which installs the polyfill first. ' +
+    ALLOWED_INSTEAD
+  );
+}
+
+/** The error for `from` importing `module` with `import()`. */
+function lazyRefusal(from: string, module: string) {
+  return (
+    `${from} imports ${module} with import(), which may load it before the Temporal polyfill. ` +
     'Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. ' +
-    'Outside those loaders, a checked module may import() only app/RoomApp or a polyfill loader ' +
-    'rules.ts allows, and a polyfill loader only its own package.\n'
+    'A polyfill loader may import() only its own package. ' +
+    ALLOWED_INSTEAD
   );
 }
 
-describe('check-entry-imports', () => {
-  it('passes route files that reach app code only through a loader', () => {
-    expect(check()).toEqual({
+/** The error for route `route` rendering the client component `module`. */
+function rootRefusal(route: string, module: string) {
+  return (
+    `Route ${route} renders ${module} as a client component, so the browser loads it before the Temporal polyfill. ` +
+    'Render app code through a loader in app/RoomApp.tsx, which installs the polyfill first. ' +
+    ALLOWED_INSTEAD
+  );
+}
+
+/** The error for an unguarded loader on line `line` of RoomApp. */
+function unguarded(line: number) {
+  return `app/RoomApp.tsx:${line} has a next/dynamic loader that doesn't await loadTemporalPolyfill() before its import(), so its chunk may run without Temporal. Write the loader as an async function written in place, which awaits loadTemporalPolyfill() before it imports.\n`;
+}
+
+/** The error for an export the script can't read, with `detail`. */
+function formatRefusal(detail: string) {
+  return (
+    `next analyze export's output isn't in the form scripts/check-entry-imports/graph.ts reads: ${detail}. ` +
+    'Next may have changed the format, which this check reads at schema_version 1. ' +
+    'Read node_modules/next/dist/docs/01-app/02-guides/package-bundling.md, then update graph.ts to read the new form. ' +
+    'Keep the check failing until it does, since a misread graph could pass a module that breaks the app in Safari.\n'
+  );
+}
+
+describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
+  it('passes an app that reaches app code only through a loader', async () => {
+    expect(await check()).toEqual({ status: 0, stdout: PASSED, stderr: '' });
+  });
+
+  it('passes a server route that imports app code and a package, which stay on the server', async () => {
+    expect(await check('server-route-imports-app-code')).toEqual({
       status: 0,
-      stdout: 'None of the 5 modules loaded before the Temporal polyfill imports app code.\n',
+      stdout: PASSED,
       stderr: '',
     });
   });
 
-  it('fails route files that import app code, through the @/ alias or a relative path', () => {
-    expect(check('route-imports-app-code')).toEqual({
+  it("fails a 'use client' route file that imports app code", async () => {
+    expect(await check('client-route-imports-app-code')).toEqual({
       status: 1,
       stdout: '',
       stderr:
-        refusal('app/area/[id]/page.tsx', '@/domain/thing') +
-        refusal('app/area/loading.tsx', '../_feature/Feature'),
+        refusal('app/area/page.tsx', 'src/domain/thing.ts') +
+        refusal('app/area/page.tsx', 'app/_feature/Feature.tsx'),
     });
   });
 
-  it('fails RoomApp, the client instrumentation or an allowed module importing a package', () => {
-    expect(check('entry-imports-package')).toEqual({
+  it("fails a server route that renders a 'use client' component outside the list", async () => {
+    expect(await check('client-component-in-server-route')).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: rootRefusal('/area', 'app/area/Widget.tsx'),
+    });
+  });
+
+  it('fails RoomApp, the client instrumentation or a polyfill loader importing a package', async () => {
+    expect(await check('entry-imports-package')).toEqual({
       status: 1,
       stdout: '',
       stderr:
         refusal('app/RoomApp.tsx', 'zod-temporal') +
-        refusal('instrumentation-client.ts', 'temporal-polyfill/global') +
-        refusal('src/polyfills/temporal.ts', 'temporal-polyfill'),
+        refusal('src/polyfills/temporal.ts', 'temporal-polyfill') +
+        refusal('instrumentation-client.ts', 'temporal-polyfill'),
     });
   });
 
-  it('fails a route file that loads app code through a next/dynamic loader of its own', () => {
-    expect(check('route-with-own-loader')).toEqual({
+  it('follows the directive as Next.js does: a misplaced one makes no client component', async () => {
+    expect(await check('misplaced-directive')).toEqual({
       status: 1,
       stdout: '',
-      stderr:
-        "app/other/page.tsx imports '../_feature/Feature' with import(), which may load it before the Temporal polyfill. Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. Outside those loaders, a checked module may import() only app/RoomApp or a polyfill loader rules.ts allows, and a polyfill loader only its own package.\n",
+      stderr: rootRefusal('/area', 'app/area/Widget.tsx'),
     });
   });
 
-  it('passes a route file that imports RoomApp or a polyfill loader with import()', () => {
-    expect(check('route-imports-allowed-later')).toEqual({
-      status: 0,
-      stdout: 'None of the 5 modules loaded before the Temporal polyfill imports app code.\n',
-      stderr: '',
+  describe('keeps the bypasses README.meta.md records closed', () => {
+    it('fails a route file that loads app code through a next/dynamic loader of its own', async () => {
+      expect(await check('route-with-own-loader')).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: lazyRefusal('app/other/page.tsx', 'app/_feature/Feature.tsx'),
+      });
+    });
+
+    it("fails a loader in RoomApp that doesn't await the polyfill before its import()", async () => {
+      expect(await check('loader-without-await')).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: unguarded(11),
+      });
+    });
+
+    it("fails an import() outside RoomApp's loaders, in RoomApp or the client instrumentation", async () => {
+      expect(await check('lazy-imports-past-loaders')).toEqual({
+        status: 1,
+        stdout: '',
+        stderr:
+          lazyRefusal('app/RoomApp.tsx', 'app/_feature/Feature.tsx') +
+          lazyRefusal('app/RoomApp.tsx', 'src/domain/thing.ts') +
+          lazyRefusal('instrumentation-client.ts', 'src/domain/thing.ts'),
+      });
+    });
+
+    it('fails a loader in RoomApp made by next/dynamic imported under another name', async () => {
+      expect(await check('dynamic-imported-by-another-name')).toEqual({
+        status: 1,
+        stdout: '',
+        stderr:
+          lazyRefusal('app/RoomApp.tsx', 'app/_feature/Feature.tsx') +
+          unguarded(3) +
+          "app/RoomApp.tsx has 1 next/dynamic loaders, but Next's module graph has 0 next/dynamic entries imported from it. The check verifies each loader's source, so each must load a chunk of its own, and a route must render app/RoomApp.tsx. If Next marks next/dynamic entries another way, update scripts/check-entry-imports/graph.ts.\n",
+      });
+    });
+
+    it('fails a route file that imports a module in src/polyfills/ outside the list', async () => {
+      expect(await check('lazy-import-of-unlisted-polyfill')).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: lazyRefusal('app/elsewhere/page.tsx', 'src/polyfills/helper.ts'),
+      });
     });
   });
 
-  it("fails a loader in RoomApp that doesn't await the polyfill before its import()", () => {
-    expect(check('loader-without-await')).toEqual({
-      status: 1,
-      stdout: '',
-      stderr:
-        "app/RoomApp.tsx:5 has a next/dynamic loader that doesn't await loadTemporalPolyfill() before its import(), so its chunk may run without Temporal. Write the loader as an async function written in place, which awaits loadTemporalPolyfill() before it imports.\n",
+  describe('fails, saying what changed, on an export in a form it does not read', () => {
+    /** The base app, analyzed once, with the export its run saved, line by line. */
+    let cwd = '';
+    let lines: readonly string[] = [];
+
+    beforeAll(async () => {
+      cwd = app();
+      await node(cwd, [script]);
+      const bin = join(packages, 'next/dist/bin/next');
+      const { stdout } = await node(cwd, [bin, 'analyze', 'export', '--snapshot', 'entry-imports']);
+      lines = stdout.trimEnd().split('\n');
+      return () => rmSync(cwd, { recursive: true });
+    }, TIMEOUT);
+
+    /** How many exports the tests below have saved, which names the next one's file. */
+    let saved = 0;
+
+    /** Runs the script on `jsonl`, saved in a file of its own in the app's folder. */
+    function checkSaved(jsonl: string) {
+      saved += 1;
+      const path = join(cwd, `export-${saved}.jsonl`);
+      writeFileSync(path, jsonl);
+      return node(cwd, [script, path]);
+    }
+
+    it('reads the saved export as it was written', async () => {
+      expect(await checkSaved(lines.join('\n'))).toEqual({ status: 0, stdout: PASSED, stderr: '' });
     });
-  });
 
-  it('passes a type-only import of app code, which runs nothing', () => {
-    expect(check('type-only-import')).toEqual({
-      status: 0,
-      stdout: 'None of the 5 modules loaded before the Temporal polyfill imports app code.\n',
-      stderr: '',
+    it('fails another schema_version', async () => {
+      const [meta = '', ...rest] = lines;
+      const changed = meta.replace('"schema_version":1', '"schema_version":2');
+
+      expect(await checkSaved([changed, ...rest].join('\n'))).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: formatRefusal('its meta line says schema_version 2'),
+      });
     });
-  });
 
-  it("fails a route file that doesn't parse, naming it", () => {
-    const result = check('route-does-not-parse');
+    it('fails an export cut short, with fewer routes than its meta line counts', async () => {
+      const last = lines.findLastIndex((line) => line.startsWith('{"type":"route"'));
 
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe('');
-    // The rest of the line is oxc-parser's own message.
-    expect(result.stderr).toMatch(/^app\/page\.tsx doesn't parse: [^\n]+\n$/);
-  });
+      expect(await checkSaved(lines.filter((_, index) => index !== last).join('\n'))).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: formatRefusal('its meta line counts 3 routes, but it has 2 route lines'),
+      });
+    });
 
-  it('fails an import() that bypasses the loaders, wherever a checked module makes it', () => {
-    expect(check('lazy-imports-past-loaders')).toEqual({
-      status: 1,
-      stdout: '',
-      stderr:
-        lazyRefusal('app/RoomApp.tsx', './_feature/Feature') +
-        lazyRefusal('app/elsewhere/page.tsx', '@/polyfills/helper') +
-        lazyRefusal('instrumentation-client.ts', './src/domain/thing'),
+    it('fails a renamed field, naming the line that lacks it', async () => {
+      const renamed = lines.map((line) =>
+        line.replaceAll('"client_references":', '"clientReferences":'),
+      );
+
+      expect(await checkSaved(renamed.join('\n'))).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: formatRefusal(
+          "the server entry of the route line for '/' has no list of objects `client_references`",
+        ),
+      });
     });
   });
 });

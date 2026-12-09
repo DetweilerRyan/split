@@ -1,4 +1,4 @@
 import { thing } from '@/domain/thing';
 export default function Feature() {
-  return thing;
+  return <p>{thing()}</p>;
 }

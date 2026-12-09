@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { isAllowed, isAllowedLazily, isChecked } from './rules.ts';
+import { type Source, isAllowed, isListed, lazyRule } from './rules.ts';
 
-describe('isChecked', () => {
+/** The app module at `path`. */
+function app(path: string): Source {
+  return { kind: 'app', path };
+}
+
+/** The package `name`. */
+function pkg(name: string): Source {
+  return { kind: 'package', name };
+}
+
+describe('isListed', () => {
   it.each([
     'app/page.tsx',
     'app/r/[room]/page.tsx',
@@ -19,104 +29,67 @@ describe('isChecked', () => {
     'src/instrumentation-client.js',
     'src/polyfills/temporal.ts',
     'src/polyfills/dialogClosedBy.ts',
-  ])('checks %s, which loads before the polyfill', (path) => {
-    expect(isChecked(path)).toBe(true);
+  ])('lists %s, which may load before the polyfill', (path) => {
+    expect(isListed(path)).toBe(true);
   });
 
   it.each([
     'app/r/[room]/_room-view/RoomView.root.tsx',
     'app/ingest/_ingest-entry/IngestEntry.tsx',
-    'app/api/mcp/route.ts',
-    'app/robots.ts',
     'app/r/[room]/_room-view/page.tsx.snap',
     'app/mypage.tsx',
     'src/components/RoomEntry.tsx',
-  ])('leaves %s, which loads after it or only on the server, to its own rules', (path) => {
-    expect(isChecked(path)).toBe(false);
+    'src/polyfills/helper.ts',
+    'src/env.ts',
+  ])('leaves out %s', (path) => {
+    expect(isListed(path)).toBe(false);
   });
 });
 
 describe('isAllowed', () => {
-  it.each([
-    'next',
-    'next/navigation',
-    'react',
-    'react/jsx-runtime',
-    'react-dom',
-    'react-dom/client',
-  ])('allows %s', (specifier) => {
-    expect(isAllowed({ specifier, resolved: null })).toBe(true);
+  it.each(['next', 'react', 'react-dom', '@swc/helpers'])('allows the package %s', (name) => {
+    expect(isAllowed(pkg(name))).toBe(true);
   });
 
-  it.each([
-    'temporal-polyfill/global',
-    'zod-temporal',
-    'zod',
-    'nextra',
-    'react-markdown',
-    'lucide-react',
-  ])('refuses the package %s', (specifier) => {
-    expect(isAllowed({ specifier, resolved: null })).toBe(false);
-  });
-
-  it('allows a stylesheet, and a module the check covers', () => {
-    expect(isAllowed({ specifier: './index.css', resolved: 'app/index.css' })).toBe(true);
-    expect(isAllowed({ specifier: '../RoomApp', resolved: 'app/RoomApp.tsx' })).toBe(true);
-    expect(
-      isAllowed({ specifier: '@/polyfills/temporal', resolved: 'src/polyfills/temporal.ts' }),
-    ).toBe(true);
-  });
-
-  it("refuses app code, and a path that doesn't resolve", () => {
-    expect(
-      isAllowed({ specifier: '@/domain/room/roomPath', resolved: 'src/domain/room/roomPath.ts' }),
-    ).toBe(false);
-    expect(isAllowed({ specifier: './missing', resolved: null })).toBe(false);
-  });
-});
-
-describe('isAllowedLazily', () => {
-  it.each(['app/page.tsx', 'app/RoomApp.tsx', 'instrumentation-client.ts'])(
-    'lets %s import RoomApp, and a polyfill loader the check allows',
-    (file) => {
-      expect(isAllowedLazily(file, { specifier: '../RoomApp', resolved: 'app/RoomApp.tsx' })).toBe(
-        true,
-      );
-      expect(
-        isAllowedLazily(file, {
-          specifier: '@/polyfills/temporal',
-          resolved: 'src/polyfills/temporal.ts',
-        }),
-      ).toBe(true);
+  it.each(['temporal-polyfill', 'zod-temporal', 'zod', 'nextra', 'react-markdown', 'lucide-react'])(
+    'refuses the package %s',
+    (name) => {
+      expect(isAllowed(pkg(name))).toBe(false);
     },
   );
 
-  it.each([
-    ['app code', './_room-view/RoomView.root', 'app/r/[room]/_room-view/RoomView.root.tsx'],
-    ['another module the check covers', './layout', 'app/layout.tsx'],
-    [
-      'a module in src/polyfills/ the check leaves out',
-      '@/polyfills/helper',
-      'src/polyfills/helper.ts',
-    ],
-    ['a package', 'next/navigation', null],
-    ['a path worked out as it runs', '`./${name}`', null],
-  ])('refuses %s', (_kind, specifier, resolved) => {
-    expect(isAllowedLazily('app/page.tsx', { specifier, resolved })).toBe(false);
+  it('allows a stylesheet, and a listed module', () => {
+    expect(isAllowed(app('app/index.css'))).toBe(true);
+    expect(isAllowed(app('app/r/[room]/room.module.css'))).toBe(true);
+    expect(isAllowed(app('app/RoomApp.tsx'))).toBe(true);
+    expect(isAllowed(app('src/polyfills/temporal.ts'))).toBe(true);
   });
 
-  it('lets a polyfill loader import only its own package', () => {
-    const file = 'src/polyfills/temporal.ts';
+  it('refuses app code the list leaves out', () => {
+    expect(isAllowed(app('src/domain/room/roomPath.ts'))).toBe(false);
+    expect(isAllowed(app('app/area/Widget.tsx'))).toBe(false);
+  });
+});
 
-    expect(isAllowedLazily(file, { specifier: 'temporal-polyfill/global', resolved: null })).toBe(
-      true,
-    );
-    expect(isAllowedLazily(file, { specifier: 'temporal-polyfill', resolved: null })).toBe(false);
-    expect(isAllowedLazily(file, { specifier: 'dialog-closedby-polyfill', resolved: null })).toBe(
-      false,
-    );
+describe('lazyRule', () => {
+  it("stops at RoomApp's next/dynamic entries, the loaders' chunks", () => {
+    expect(lazyRule(app('app/RoomApp.tsx'), app('app/_feature/Feature.tsx'), true)).toBe('loader');
+  });
+
+  it('walks any other import() from RoomApp, the routes or a package', () => {
+    expect(lazyRule(app('app/RoomApp.tsx'), app('app/_feature/Feature.tsx'), false)).toBe('walked');
+    expect(lazyRule(app('app/page.tsx'), app('app/_feature/Feature.tsx'), true)).toBe('walked');
+    expect(lazyRule(pkg('next'), pkg('next'), false)).toBe('walked');
+  });
+
+  it('lets a polyfill loader import its own package, and refuses anything else', () => {
+    const loader = app('src/polyfills/temporal.ts');
+
+    expect(lazyRule(loader, pkg('temporal-polyfill'), false)).toBe('polyfill');
     expect(
-      isAllowedLazily(file, { specifier: '../../app/RoomApp', resolved: 'app/RoomApp.tsx' }),
-    ).toBe(false);
+      lazyRule(app('src/polyfills/dialogClosedBy.ts'), pkg('dialog-closedby-polyfill'), false),
+    ).toBe('polyfill');
+    expect(lazyRule(loader, pkg('dialog-closedby-polyfill'), false)).toBe('refused');
+    expect(lazyRule(loader, app('app/RoomApp.tsx'), false)).toBe('refused');
   });
 });

@@ -12,7 +12,7 @@
 
 ## Rules
 
-- **Load app code only through a `RoomApp` loader that awaits the polyfill.** [The entry imports check](../../scripts/check-entry-imports/README.md) fails a route file or loader that doesn't.
+- **Load app code only through a `RoomApp` loader that awaits the polyfill.** [The entry imports check](../../scripts/check-entry-imports/README.md) fails client code, or a loader, that doesn't.
 - **Import only `temporal-polyfill/global`,** never its ponyfill entry or `/implementation`. Two `Temporal` implementations in one page break `instanceof`.
 - **Store a `Temporal` value's encoded form at every edge,** as [types and schemas' codecs](../../docs/engineering/types-and-schemas.md#codecs) says.
 

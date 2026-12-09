@@ -1,0 +1,3 @@
+import { z } from 'zod';
+import { thing } from './thing';
+export const address = () => `${z.string().parse('host')} ${thing()}`;
