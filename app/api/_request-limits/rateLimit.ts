@@ -2,6 +2,8 @@
 // The firewall rule in vercel/firewall.json is the per-IP limit across instances, though Vercel
 // counts each region separately.
 const MAX_KEYS = 1000;
+// Shared on purpose (contained state, docs/engineering/code-design-principles.md): every request
+// this instance serves, from every client, counts against the same window.
 const hits = new Map<string, readonly number[]>();
 
 /** Drops the keys with no hits in the window, and the oldest if every key still has some. */

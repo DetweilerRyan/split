@@ -4,6 +4,8 @@ import { getRoomProvider, type RoomProvider } from '@/sync/yjsProvider';
 
 // `use()` needs the same promise instance on every render, so loads are cached per room
 // outside of React. A rejected load stays cached; recovering requires reloading the page.
+// Shared on purpose (contained state, docs/engineering/code-design-principles.md): every
+// component in the tab that opens a room gets its one load. It runs only in the browser.
 const loads = new Map<RoomId, Promise<RoomProvider>>();
 
 function loadRoom(roomId: RoomId): Promise<RoomProvider> {

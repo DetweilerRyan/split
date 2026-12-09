@@ -123,6 +123,12 @@
     // since an override's options replace these rather than adding to them.
     "no-eval": "error",
     "no-new-func": "error",
+    // Least power (#292): never write to a global or a built-in prototype, which every module
+    // shares. Neither rule takes a message, so this comment names the principle. no-global-assign
+    // reports reassigning a read-only global, such as `Object`; no-extend-native, adding to a
+    // built-in's prototype. The polyfill entry's polyfills are the one exception, from packages.
+    "no-global-assign": "error",
+    "no-extend-native": "error",
     "no-restricted-globals": [
       "error",
       {
@@ -267,6 +273,97 @@
             "name": "Date",
             "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
           }
+        ],
+        // Core and shell (#292): the same globals, read through globalThis or self, which
+        // no-restricted-globals doesn't see. globalThis.crypto stays allowed, as
+        // code-design-principles.meta.md says. Date repeats the top-level bans.
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "globalThis",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "window",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "self",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "globalThis",
+            "property": "window",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "document",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "navigator",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "location",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "history",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "localStorage",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "sessionStorage",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "self",
+            "property": "window",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "self",
+            "property": "document",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "self",
+            "property": "navigator",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "self",
+            "property": "location",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "self",
+            "property": "history",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "self",
+            "property": "localStorage",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          },
+          {
+            "object": "self",
+            "property": "sessionStorage",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+          }
         ]
       }
     },
@@ -294,6 +391,24 @@
           },
           {
             "name": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "globalThis",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "window",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "self",
+            "property": "Date",
             "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
           }
         ]
@@ -446,6 +561,116 @@
             "object": "self",
             "property": "Date",
             "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "globalThis",
+            "property": "navigator",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "window",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "document",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "location",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "history",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "localStorage",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "sessionStorage",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "indexedDB",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "fetch",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "setTimeout",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "setInterval",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "navigator",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "window",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "document",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "location",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "history",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "localStorage",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "sessionStorage",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "indexedDB",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "fetch",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "setTimeout",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "setInterval",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."
           }
         ],
         "react/jsx-filename-extension": ["error", { "extensions": [] }]

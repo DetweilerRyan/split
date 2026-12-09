@@ -22,6 +22,10 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Write essential logic as pure functions over plain data, in `src/domain/`,** named in the domain's own words, such as receipt, item, claim, participant and share.
 - **Keep effects in the shell, and decisions out of it where you can.** The shell reads and writes the outside world, and passes plain values to the code that decides. A decision that exists only because of the machinery, such as whether a dialog is open, stays out of `src/domain/`. If it's more than wiring, write it as a pure function beside the shell code that uses it.
 - **Pass effects into the code that decides as arguments,** typed by an interface holding only what the code uses (interface segregation), such as `Pick<Provider, 'setIdentity'>`. When the deciding code declares that interface in its own terms, importing no value or type that implements it, the dependency is inverted too (dependency inversion). Pure logic then needs no fakes, and the rest fakes only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow, with plain objects, as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says.
+- **Reach anything ambient through an argument, or through the one module that names it, never through a global where it's used.** Ambient means what the runtime gives every module: a browser API, an environment variable, the clock and randomness.
+  - **Test it by asking whether a test could replace it without replacing a global.** One module or argument is then the only place to replace it, and the only place a reader looks.
+  - **Reading a global through `globalThis` or `self` is still reading the global.**
+  - **[Browser APIs](react.md#browser-apis) says which module reaches each browser API, and which globals code calls directly.** [The environment](types-and-schemas.md#the-environment) names the one module that reads environment variables.
 - **A business decision your change adds or edits in a component or hook goes in the domain,** and the UI calls it.
 
 ```ts
@@ -41,6 +45,10 @@ Out of the Tar Pit argues that state is the biggest remaining cause of complexit
 - **Don't store a value you can compute from other state.** Derive it where it's read. Keep a cached copy only when a reader needs a stable value or deriving it is too slow. Rebuild it from its source whenever the source changes.
 - **Write functions over plain data, not classes.** Keep state in a function's parameters, or in a factory that closes over it and returns an object of functions. An `Error` subclass may be a class. Any other class needs the owner's approval. Use `this` only inside those classes. `npm run lint` enforces this through the local oxlint plugin [`scripts/lint/functional.ts`](../../scripts/lint/functional.ts).
 - **Keep the room's data, which is persisted and shared between peers, in the shell's storage and sync code,** under `src/sync/`. Hand the core plain, immutable snapshots of it. The receipt's data is essential; only how it's stored and synced belongs to the shell. A service's cache stays beside its service. UI state, such as whether a dialog is open, stays in the component or hook that uses it.
+- **Keep no mutable state at module level outside `src/sync/`, unless every caller is meant to share it.** That covers a module-level `let`, and a module-level `const` holding a `Map`, `Set`, array or object that a function changes. Every caller shares it, so a call's result depends on calls it can't see.
+  - **Test it by asking whether one call could see what another call left behind.**
+  - **Say so in a comment beside state that every caller is meant to share,** such as a rate limit counting each request an instance serves.
+  - **On the server, keep a request's data in arguments, or in React's `cache` in a Server Component.** Every request and every user shares a server module's state.
 
 How each type is kept readonly, how to build a changed value, and the working value a function may change in place are in [Types and schemas](types-and-schemas.md#readonly-by-default).
 
@@ -53,6 +61,10 @@ This borrows the W3C's rule of least power, which is about choosing among langua
 - **Don't turn a `switch` or a chain of conditions into a lookup table to shorten it or to pass a CRAP limit,** whether it's a `Map`, an object or a `Set` read at run time, and whether or not it's called a registry. It hides the branches from a reader without removing them. A table of plain values read for its value, such as region codes to currencies, is data, and a `switch` that only picks such a value may become one. A membership test, such as a `Set`'s `has`, is a branch: one, however many entries the table holds.
 - **Use a registry rarely,** a table of handlers looked up by a key at run time. It's among the most dynamic constructs here, so the problem has to need it: cases added at run time by code the module can't know about, which an interface passed in can't serve. Say in a comment beside it why nothing weaker works.
 - **Prefer declarative config and plain data to code that builds the same thing at run time,** but never in place of branches, except a `switch` that only picks a plain value, as the rule above says.
+- **Never write to a global or to a built-in's prototype,** such as a property of `globalThis` or a method on `Array.prototype`. A polyfill is the one exception.
+  - **Test it by asking whether the write changes code that never imported the writer.** Every module shares a global, so a write there reaches all of them.
+- **Keep import-time side effects to the polyfill entry, [`instrumentation-client.ts`](../../instrumentation-client.ts), and the polyfills it loads.** Importing any other module only defines its exports: it writes nothing outside the module, and starts no listener, timer or request.
+  - **Test it by asking whether deleting an import that nothing uses would change what the app does.** If it would, importing does more than define exports, and no import statement shows it.
 
 ```ts
 // Wrong: the table hides which handler runs, and the branches it stands for.

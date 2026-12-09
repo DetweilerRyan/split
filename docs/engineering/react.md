@@ -63,7 +63,7 @@ Client code only.
 
 Client code only.
 
-How a component or hook reaches the browser. `npm run lint` refuses `window`, `document`, `navigator`, `location`, `history`, `localStorage` and `sessionStorage` in `app/` and `src/`, except in tests and adapters.
+How a component or hook reaches the browser. `npm run lint` refuses `window`, `document`, `navigator`, `location`, `history`, `localStorage` and `sessionStorage` in `app/` and `src/`, except in tests and adapters. It refuses them read through `globalThis` or `self` too.
 
 - **Use `next/navigation` for the URL,** as [Next.js](nextjs.md#routing-and-the-url) says.
 - **Read browser state that changes outside React with `useSyncExternalStore`, never during render.** Give it a server snapshot, for the server's render and for hydration.
