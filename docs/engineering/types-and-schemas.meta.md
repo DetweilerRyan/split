@@ -99,7 +99,11 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - **It still parses where the value enters.** The value enters at the root, which parses it through `src/env.ts`'s schemas before anything below sees it.
   - **A browser root names each `NEXT_PUBLIC_` variable in full,** since Next inlines only that form, as above. Next wouldn't inline a value from the whole `process.env` passed on.
   - **A server variable is still parsed when first needed:** the route passes a function, so `next build` still runs without secrets.
-  - **Until #299's third pull request migrates it,** `src/env.ts` still reads `process.env` itself, in #299's temporary lint override.
+  - **#299's third pull request made it so.** Each parser takes the variables: `parsePublicEnv`, `serverEnv`, `mcpServerUrl` and `checkDeployedEnv`.
+    - **`parseServerEnv` and `parseMcpServerUrl` took the names `serverEnv` and `mcpServerUrl`,** whose old forms read `process.env` themselves. The module-level `publicEnv` is gone.
+    - **The roots:** each route passes `() => serverEnv(process.env)` to its Liveblocks client, and the home page names `VERCEL_PROJECT_PRODUCTION_URL` in full. The room's root names `NEXT_PUBLIC_LIVEBLOCKS_BASE_URL` in full.
+    - **`next.config.ts` calls `parsePublicEnv` and `checkDeployedEnv` itself,** through an exported `nextConfig(variables)`. Before, importing `src/env.ts` parsed the public environment as the module loaded. The tests now call `nextConfig` with variables, not `vi.stubEnv`.
+    - **The home page names its variable in full, though it renders on the server,** since its browser test has no `process`. The test's `define` replaces only the full form.
 - **Taking `Temporal.Now` and `performance.now()` from a root,** in [Values with rules](types-and-schemas.md#values-with-rules), is the same #299 rule. The bullet had said to read the clock with `Temporal.Now`.
 - **The document's scope,** set by the owner on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497948577): it "is about how to use typescript types and zod schemas". The deploy rule had gone here, and moved to `deployment.md`, with its principle in `error-handling.md`.
 
