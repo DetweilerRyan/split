@@ -1,5 +1,7 @@
 import { realpathSync } from 'node:fs';
+const distDir = process.env.THROWAWAY_DIST_DIR;
 export default {
+  ...(distDir ? { distDir } : {}),
   experimental: {
     turbopackAdditionalRoots: { packages: { path: realpathSync('node_modules') } },
   },

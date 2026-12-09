@@ -1,7 +1,7 @@
 // The environment's parsers: `parsePublicEnv`, for what the browser reads, `serverEnv`, for what
 // only the server reads, `mcpServerUrl`, which the home page renders on the server, and
-// `checkDeployedEnv`, which next.config.ts runs. Each takes the variables and reads no
-// global, since only a composition root names one (#299). A root Next bundles, server or browser,
+// `checkDeployedEnv` and `throwawayDistDir`, which next.config.ts runs. Each takes the variables
+// and reads no global, since only a composition root names one (#299). A root Next bundles, server or browser,
 // names each `NEXT_PUBLIC_` variable in full, as `process.env.NAME`, the only form Next inlines at
 // build time, so both read the same value. next.config.ts, which Next doesn't bundle, passes
 // `process.env`. A server variable has no `NEXT_PUBLIC_` prefix, so it never reaches the browser.
@@ -117,6 +117,25 @@ const mcpServerUrlSchema = z
     host === '' ? `${LOCAL_ORIGIN}/api/mcp` : `https://${host}/api/mcp`,
   );
 
+/**
+ * A folder for one run of Next to build into instead of `.next`, from `THROWAWAY_DIST_DIR`: a
+ * folder's name at the project's root, such as `.next-entry-imports-a1b2c3`, or `null` when it's
+ * unset or blank. The entry imports check sets it, so its analysis never shares `.next` (#315).
+ */
+const throwawayDistDirSchema = z
+  .object({
+    THROWAWAY_DIST_DIR: settingText.pipe(
+      z.union([
+        z.literal(''),
+        z.string().regex(/^(?!\.\.?$)[\w.-]+$/, {
+          error:
+            "must be a folder's name at the project's root, such as .next-entry-imports-a1b2c3, or be left unset to build into .next",
+        }),
+      ]),
+    ),
+  })
+  .transform(({ THROWAWAY_DIST_DIR: folder }) => (folder === '' ? null : folder));
+
 /** The error for a failed parse: each variable that's missing or malformed, and its form. */
 function malformed(issues: readonly z.core.$ZodIssue[]): Error {
   const problems = issues.map((issue) => `- ${String(issue.path[0])} ${issue.message}.`);
@@ -154,6 +173,17 @@ export function serverEnv(variables: EnvVariables): ServerEnv {
  */
 export function mcpServerUrl(variables: EnvVariables): string {
   const result = mcpServerUrlSchema.safeParse(variables);
+  if (result.success) return result.data;
+  throw malformed(result.error.issues);
+}
+
+/**
+ * `variables` checked for a throwaway build folder: the folder's name, or `null` to build into
+ * `.next`. An error names a value that isn't a folder's name at the project's root.
+ * next.config.ts calls this; the browser never does.
+ */
+export function throwawayDistDir(variables: EnvVariables): string | null {
+  const result = throwawayDistDirSchema.safeParse(variables);
   if (result.success) return result.data;
   throw malformed(result.error.issues);
 }
