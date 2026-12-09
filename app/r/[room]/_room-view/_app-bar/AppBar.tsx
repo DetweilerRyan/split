@@ -40,7 +40,6 @@ export function AppBar({
 }: AppBarProps) {
   const when = purchaseTimeText(purchasedAt);
   const initial = title.trim().charAt(0).toUpperCase();
-  const identityLabel = you?.name ?? 'Who are you?';
   const {
     label: statusLabel,
     indicatorColor,
@@ -57,8 +56,9 @@ export function AppBar({
       <div className="page-column py-3">
         <div className="flex items-center justify-between gap-2">
           {/* The receipt takes the room the actions leave, but never less than its initial and a
-              few letters of its title. A long name truncates before the title shrinks below that. */}
-          <div className="flex min-w-24 flex-1 items-center gap-2">
+              letter or two of its title. A long name truncates before the title shrinks below that,
+              and "Who are you?" stays whole on a 320px screen. */}
+          <div className="flex min-w-[5.5rem] flex-1 items-center gap-2">
             {/* The button is named by what it shows, so people who speak or see its label can find
                 it (WCAG 2.5.3, Label in Name); the hidden suffix says what it opens. */}
             <button
@@ -93,14 +93,9 @@ export function AppBar({
             </button>
           </div>
           <div className="flex min-w-0 items-center gap-1.5">
-            {/* A long name truncates; its title shows it whole on hover, and the button's name is
-                the whole name. */}
-            <button
-              className="button-secondary min-w-0 max-w-28 sm:max-w-48"
-              title={identityLabel}
-              onClick={onIdentity}
-            >
-              <span className="truncate">{identityLabel}</span>
+            {/* A long name truncates; the button's accessible name is still the whole name. */}
+            <button className="button-secondary min-w-0 max-w-28 sm:max-w-48" onClick={onIdentity}>
+              <span className="truncate">{you?.name ?? 'Who are you?'}</span>
             </button>
             <button
               aria-label={editing ? 'Done editing receipt' : 'Edit receipt'}
@@ -110,9 +105,13 @@ export function AppBar({
               <Pencil size={14} />{' '}
               <span className="hidden sm:inline">{editing ? 'Done' : 'Edit'}</span>
             </button>
-            {/* Below 360px, Share shows only its icon, which leaves the name room for "Who are you?". */}
-            <button className="button-primary min-h-8 shrink-0" onClick={onShare}>
-              <Share2 size={14} /> <span className="max-[359px]:sr-only">Share</span>
+            {/* Below `sm`, Share shows only its icon, as Edit does, which leaves the name more room. */}
+            <button
+              aria-label="Share"
+              className="button-primary min-h-8 shrink-0"
+              onClick={onShare}
+            >
+              <Share2 size={14} /> <span className="hidden sm:inline">Share</span>
             </button>
           </div>
         </div>

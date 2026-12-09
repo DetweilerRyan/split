@@ -115,6 +115,21 @@ describe('AppBar', () => {
     },
   );
 
+  it('shows "Who are you?" whole on a 320px screen', async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(320, 700);
+    try {
+      const { banner } = await renderBar();
+      const label = banner.getByText('Who are you?', { exact: true });
+      await expect.element(label).toBeVisible();
+      // Compared with its own width, not a fixed one, so it holds in whichever font loads.
+      const { scrollWidth, clientWidth } = label.element();
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
+  });
+
   it('offers to edit the receipt, or to finish while editing', async () => {
     const { banner, onEdit } = await renderBar();
     await userEvent.click(banner.getByRole('button', { name: 'Edit receipt' }));
