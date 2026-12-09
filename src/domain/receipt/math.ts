@@ -57,7 +57,8 @@ export type ReceiptMath = {
  * integer arithmetic. `total` and each weight are whole minor units. It always sums to exactly
  * `total`, and is deterministic: of parts whose exact remainders are equal, the lowest index gets
  * a leftover unit first. Each share is NaN when `total` or a weight isn't a finite integer, as an
- * amount too large for a number makes it.
+ * amount too large for a number makes it, until amounts are bounded
+ * (https://github.com/DetweilerRyan/split/issues/285).
  */
 export function allocateMinor(total: number, weights: readonly number[]): readonly number[] {
   return allocate(total, weights, (weight) => weight).map(({ share }) => share);
