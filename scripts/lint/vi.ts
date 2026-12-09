@@ -8,25 +8,26 @@ import type { RuleTester } from 'oxlint/plugins-dev';
 /** An oxlint rule. oxlint exports the type only as what its RuleTester runs. */
 type Rule = Parameters<RuleTester['run']>[1];
 
+/** What a rule's `create` is given. */
+type Context = Parameters<Extract<Rule, { readonly create: unknown }>['create']>[0];
+
 /** The visitors a rule's `create` returns. */
 type Visitors = ReturnType<Extract<Rule, { readonly create: unknown }>['create']>;
-
-/** An identifier node, as oxlint's visitors are given it. */
-type IdentifierNode = Parameters<NonNullable<Visitors['Identifier']>>[0];
 
 /** An import's node, as oxlint's visitors are given it. */
 type ImportNode = Parameters<NonNullable<Visitors['ImportDeclaration']>>[0];
 
+/** A variable, as oxlint's scope analysis gives it. */
+type Variable = ReturnType<Context['sourceCode']['getDeclaredVariables']>[number];
+
+/** A reference to a variable, as oxlint's scope analysis gives it. */
+type Reference = Variable['references'][number];
+
 /** The module that exports `vi`. */
 const VITEST = 'vitest';
 
-/** Where `vi` may stand without reaching a value: an import's specifier, or a type. */
-const TYPE_OR_IMPORT: ReadonlySet<string> = new Set([
-  'ImportSpecifier',
-  'TSTypeQuery',
-  'TSQualifiedName',
-  'TSPropertySignature',
-]);
+/** A type's nodes, where `vi` reaches no value, as in `typeof vi.fn`. */
+const TYPE_NODES: ReadonlySet<string> = new Set(['TSQualifiedName', 'TSTypeQuery']);
 
 /** A string's value, when `node` is a string literal. */
 function stringValue(node: Readonly<{ type: string; value?: unknown }>): string | undefined {
@@ -34,34 +35,19 @@ function stringValue(node: Readonly<{ type: string; value?: unknown }>): string 
 }
 
 /**
- * Whether the identifier `vi` stands where it reaches nothing new: as `vi.name` or `vi['name']`, as
- * another object's property, as a property's key, or in a type.
+ * Whether a reference to Vitest's `vi` reaches nothing new: `vi.name` or `vi['name']`, which the
+ * bans see, or a type. Anything else hands `vi` on as a value, under another name.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
-function isByName(node: IdentifierNode): boolean {
+function isByName(reference: Reference): boolean {
+  const node = reference.identifier;
   const { parent } = node;
+  // `vi` is a member expression's object, or the computed key of one, as in `obj[vi]`, which isn't
+  // a string, so it's refused.
   if (parent.type === 'MemberExpression') {
-    return parent.object === node
-      ? !parent.computed || stringValue(parent.property) !== undefined
-      : !parent.computed;
+    return !parent.computed || stringValue(parent.property) !== undefined;
   }
-  // A shorthand property and `export { vi }` hold vi twice, as a key or exported name and as the
-  // value: report only the value. A re-export from vitest is the export's own report.
-  if (parent.type === 'Property') {
-    return parent.shorthand ? parent.value !== node : parent.key === node && !parent.computed;
-  }
-  if (parent.type === 'ExportSpecifier') {
-    const exported = parent.parent;
-    return (
-      parent.local !== node ||
-      (exported.type === 'ExportNamedDeclaration' && exported.source !== null)
-    );
-  }
-  if (parent.type === 'MethodDefinition' || parent.type === 'PropertyDefinition') {
-    return parent.key === node && !parent.computed;
-  }
-  // The import's own visitor checks an import of `vi`, and a type reaches no value.
-  return TYPE_OR_IMPORT.has(parent.type);
+  return TYPE_NODES.has(parent.type);
 }
 
 export const byName: Rule = {
@@ -77,37 +63,62 @@ export const byName: Rule = {
     schema: [],
   },
   create(context) {
-    /** Reports each specifier of an import of vitest that doesn't import `vi`, or another name, as itself. */
+    /** Reports each reference to `variable`, Vitest's `vi`, that hands it on as a value. */
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's scope analysis gives mutable objects, which `allow` can't name.
+    function checkReferences(references: readonly Reference[]) {
+      for (const reference of references) {
+        if (!isByName(reference)) {
+          context.report({ node: reference.identifier, messageId: 'aliased' });
+        }
+      }
+    }
+
+    /**
+     * Reports each value import of vitest that doesn't import `vi` as itself, and each reference to
+     * the `vi` it imports that hands it on. A type-only import reaches no value.
+     */
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
     function checkImport(node: ImportNode) {
-      if (node.source.value !== VITEST) return;
+      if (node.source.value !== VITEST || node.importKind === 'type') return;
       for (const specifier of node.specifiers) {
         if (specifier.type !== 'ImportSpecifier') {
           context.report({ node: specifier, messageId: 'renamed' });
           continue;
         }
+        if (specifier.importKind === 'type') continue;
         const imported =
           specifier.imported.type === 'Identifier'
             ? specifier.imported.name
             : String(specifier.imported.value);
         if (imported === VITEST || (imported === 'vi' && specifier.local.name !== 'vi')) {
           context.report({ node: specifier, messageId: 'renamed' });
+        } else if (imported === 'vi') {
+          for (const variable of context.sourceCode.getDeclaredVariables(specifier)) {
+            checkReferences(variable.references);
+          }
         }
       }
     }
+
     return {
       ImportDeclaration: checkImport,
       ImportExpression(node) {
         if (stringValue(node.source) === VITEST) context.report({ node, messageId: 'renamed' });
       },
       ExportAllDeclaration(node) {
-        if (node.source.value === VITEST) context.report({ node, messageId: 'renamed' });
+        if (node.source.value === VITEST && node.exportKind !== 'type') {
+          context.report({ node, messageId: 'renamed' });
+        }
       },
       ExportNamedDeclaration(node) {
-        if (node.source?.value === VITEST) context.report({ node, messageId: 'renamed' });
+        if (node.source?.value === VITEST && node.exportKind !== 'type') {
+          context.report({ node, messageId: 'renamed' });
+        }
       },
-      Identifier(node) {
-        if (node.name === 'vi' && !isByName(node)) context.report({ node, messageId: 'aliased' });
+      // `vi` as a global, as Vitest's `globals` option gives it, with no import to follow.
+      'Program:exit'() {
+        const through = context.sourceCode.scopeManager.globalScope?.through ?? [];
+        checkReferences(through.filter((reference) => reference.identifier.name === 'vi'));
       },
     };
   },

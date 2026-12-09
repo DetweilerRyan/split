@@ -30,8 +30,46 @@ tester.run('by-name', byName, {
     'class Lesson { vi = 1; vi2() { return this.vi; } }',
     // Another module's import named vitest or vi.
     "import { vitest } from './vitest-config';\nimport { vi } from './other';",
+    // Anything else named vi, which isn't Vitest's: a method signature, an abstract method, an enum
+    // member (vi is Vietnamese's locale code), a parameter, or a local that shadows the import.
+    'type Locales = { vi(): string };',
+    'abstract class Messages { abstract vi(): string; }',
+    'enum Locale { vi = 1 }\nexport const v = Locale.vi;',
+    'function label(vi: number) { return vi + 1; }',
+    "import { vi } from 'vitest';\nfunction pick(vi: number) { const w = vi; return w; }",
+    // A type-only import, which reaches no value.
+    "import type { vi as V } from 'vitest';\nexport type Mock = V;",
+    "import type * as T from 'vitest';\nexport type Mock = T.Mock;",
+    "import { type vi as V, vi } from 'vitest';\nexport type Mock = V;\nvi.fn();",
+    "export type { vi as V } from 'vitest';",
+    "export type * from 'vitest';",
+    // vi as a global, as Vitest's `globals` option gives it, used by name.
+    'vi.useFakeTimers();',
   ],
   invalid: [
+    // Round 2's bypasses: vi held in an object or a class field, used as a computed key, or
+    // imported by a string name.
+    {
+      code: "import { vi } from 'vitest';\nconst t = { w: vi };\nt.w.useFakeTimers();",
+      errors: [{ messageId: 'aliased', line: 2 }],
+    },
+    {
+      code: "import { vi } from 'vitest';\nclass Tools { w = vi; }",
+      errors: [{ messageId: 'aliased', line: 2 }],
+    },
+    {
+      code: "import { vi } from 'vitest';\nconst obj = {};\nobj[vi];",
+      errors: [{ messageId: 'aliased', line: 3 }],
+    },
+    {
+      code: "import { 'vi' as v } from 'vitest';\nv.useFakeTimers();",
+      errors: [{ messageId: 'renamed', line: 1 }],
+    },
+    // vi as a global, handed on as a value.
+    {
+      code: 'const w = vi;\nw.useFakeTimers();',
+      errors: [{ messageId: 'aliased', line: 1 }],
+    },
     // A renamed import, vitest's `vitest` export, and a namespace or default import of vitest.
     {
       code: "import { vi as v } from 'vitest';\nv.useFakeTimers();",
