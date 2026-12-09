@@ -1,5 +1,5 @@
 import { StrictMode, useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { askToConfirm } from './confirmDialog';
@@ -8,6 +8,9 @@ import { ToastContext } from './Toast';
 
 // The confirm dialog's adapter, so a test answers for the person. Its own test covers the dialog.
 vi.mock('./confirmDialog', () => ({ askToConfirm: vi.fn() }));
+
+// Reset after each test, so one that fails can't leave its answer for the next.
+afterEach(() => vi.mocked(askToConfirm).mockReset());
 
 async function renderDialog(toast = '') {
   const onClose = vi.fn();
@@ -155,7 +158,6 @@ describe('ModalDialog', () => {
     expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
     await expect.element(screen.getByRole('dialog', { name: 'Draft' })).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
-    confirm.mockReset();
   });
 
   it('closes on Escape once the person agrees to discard what it holds', async () => {
@@ -171,7 +173,6 @@ describe('ModalDialog', () => {
     await userEvent.keyboard('{Escape}');
     expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
     await expect.poll(() => onClose.mock.calls.length).toBe(1);
-    confirm.mockReset();
   });
 
   it('asks before a tap outside discards what it holds, and stays open when the person says no', async () => {
@@ -189,6 +190,5 @@ describe('ModalDialog', () => {
     expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
     await expect.element(dialog).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
-    confirm.mockReset();
   });
 });

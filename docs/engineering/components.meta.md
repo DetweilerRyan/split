@@ -152,7 +152,7 @@ The owner asked for web research on seven questions the review left open, and ch
   - **It reports a reference to the global variable,** so it catches `window.innerWidth`, `document.title`, a bare `location` or `history`, a call through `window`, and `typeof window`. A parameter or local of the same name isn't the global, so it passes.
   - **It doesn't see `globalThis.window` or `self.location`.** No app code used either when the rule was added; `no-restricted-properties` could cover them if one appears.
   - **Each message names this document,** as #286 asked.
-- **The adapters' override lists each file,** so a new adapter is a deliberate edit, and a file elsewhere with an adapter's name isn't exempt. `*` stands for `[room]` in a path, since a glob reads brackets as a character class.
+- **The adapters' override lists each file,** so a new adapter is a deliberate edit, and a file elsewhere with an adapter's name isn't exempt. Each path escapes `[room]`'s brackets, which a glob would read as a character class; with `*` in their place, the same name in any other `app/r/` folder was exempt too, as review of #291 found.
 - **Tests are exempt** where the other test overrides exempt them: `*.test.ts` and `*.test.tsx`. A test can then arrange its case, and an adapter's test can reach the real API. `src/domain/`'s override comes later, so its tests keep the domain's bans.
 - **`history` joined `src/domain/`'s list,** which replaces this one there, so the domain refuses every global the rest of the app does.
 - **[`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts) checks it,** with the real oxlint on throwaway files: each global in `app/` and `src/`, each form a read takes, the exemptions, and folders outside the app.

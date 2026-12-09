@@ -1,6 +1,6 @@
 # Components and hooks
 
-How a React component or hook is written: who places a component and how it looks, what a hook takes, and how either reaches the browser. It also says how a container takes the components it renders, and how the code design principles apply to a component. Tests of components and hooks follow [Component and hook testing](testing/component-and-hook-testing.md).
+How a React component or hook is written. It says who places a component and how it looks, what a hook takes, and how either reaches the browser. It also says how a container takes the components it renders, and how the code design principles apply to a component. Tests of components and hooks follow [Component and hook testing](testing/component-and-hook-testing.md).
 
 ## Layout
 

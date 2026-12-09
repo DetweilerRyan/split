@@ -15,8 +15,8 @@ const config = fileURLToPath(new URL('./.oxlintrc.json', import.meta.url));
 const plugins = fileURLToPath(new URL('./scripts/lint', import.meta.url));
 const oxlint = fileURLToPath(new URL('./node_modules/oxlint/bin/oxlint', import.meta.url));
 
-/** The `[rule]` of each problem oxlint reports in `files`, as `path:line [rule]`. */
-function lint(files: Readonly<Record<string, string>>) {
+/** What oxlint reports in `files`, in its `unix` format, with its exit status. */
+function runOxlint(files: Readonly<Record<string, string>>) {
   const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-oxlint-'));
   onTestFinished(() => rmSync(cwd, { recursive: true }));
   copyFileSync(config, join(cwd, '.oxlintrc.json'));
@@ -36,9 +36,15 @@ function lint(files: Readonly<Record<string, string>>) {
     [oxlint, '-c', '.oxlintrc.json', '--format', 'unix', ...Object.keys(files)],
     { cwd, encoding: 'utf8' },
   );
+  return { status: result.status, output: result.stdout };
+}
+
+/** The `[rule]` of each problem oxlint reports in `files`, as `path:line [rule]`. */
+function lint(files: Readonly<Record<string, string>>) {
+  const result = runOxlint(files);
   return {
     status: result.status,
-    problems: result.stdout
+    problems: result.output
       .split('\n')
       .filter((line) => line.includes('['))
       .map((line) => line.replace(/^([^:]+:\d+):\d+: .* \[(?:Error|Warning)\/(.*)\]$/, '$1 [$2]'))
@@ -375,10 +381,35 @@ describe('.oxlintrc.json’s browser-global checks', () => {
   });
 
   it('refuses them in a file named like an adapter in another folder', () => {
-    expect(lint({ 'app/pageHide.ts': 'export const d = document;\n' })).toEqual({
+    const lookalikePaths = [
+      'app/pageHide.ts',
+      'app/r/other/_room-view/clipboard.ts',
+      'app/r/other/_room-view/confirmDialog.ts',
+      'app/r/other/_room-view/pageHide.ts',
+      'app/r/other/_room-view/useSiteOrigin.ts',
+      'app/r/r/_room-view/clipboard.ts',
+      'src/deviceStorage.ts',
+    ];
+
+    expect(
+      lint(
+        Object.fromEntries(lookalikePaths.map((path) => [path, 'export const d = document;\n'])),
+      ),
+    ).toEqual({
       status: 1,
-      problems: ['app/pageHide.ts:1 [eslint(no-restricted-globals)]'],
+      problems: lookalikePaths
+        .map((path) => `${path}:1 [eslint(no-restricted-globals)]`)
+        .toSorted(),
     });
+  });
+
+  it('keeps the domain’s own bans, and message, on a test in src/domain/', () => {
+    const { status, output } = runOxlint({ 'src/domain/x.test.ts': 'export const w = window;\n' });
+
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "src/domain/x.test.ts:1:18: Unexpected use of 'window'. src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md).",
+    );
   });
 
   it('leaves the folders outside the app free to use them', () => {
