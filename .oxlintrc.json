@@ -275,8 +275,8 @@
           }
         ],
         // Core and shell (#292): the same globals, read through globalThis or self, which
-        // no-restricted-globals doesn't see. globalThis.crypto stays allowed, as
-        // code-design-principles.meta.md says. Date repeats the top-level bans.
+        // no-restricted-globals doesn't see. crypto stays allowed here; src/domain/'s override
+        // refuses it, as code-design-principles.meta.md says. Date repeats the top-level bans.
         "no-restricted-properties": [
           "error",
           {
@@ -478,8 +478,9 @@
           }
         ],
         // Core and shell (#116): no effects or hidden inputs in the domain. The browser's globals
-        // and timers, and the clock and randomness, are the shell's, passed in as arguments. The
-        // clock is Temporal.Now, since #183 bans Date everywhere, as the top-level rules do.
+        // and timers, and the clock and randomness, are the shell's, passed in as arguments.
+        // Randomness includes crypto, since #292, however it's reached. The clock is Temporal.Now,
+        // since #183 bans Date everywhere, as the top-level rules do.
         "no-restricted-globals": [
           "error",
           {
@@ -531,6 +532,10 @@
             "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
+            "name": "crypto",
+            "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
             "name": "Date",
             "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
           }
@@ -545,6 +550,16 @@
           {
             "object": "Math",
             "property": "random",
+            "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "globalThis",
+            "property": "crypto",
+            "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "object": "self",
+            "property": "crypto",
             "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {

@@ -25,7 +25,7 @@ export async function createReceiptRoom(
   origin: string,
   seed: ReceiptSeed,
 ): Promise<CallToolResult> {
-  const roomId = createRoomId();
+  const roomId = createRoomId(crypto.randomUUID());
   try {
     await provisioner.create(roomId);
   } catch (error) {

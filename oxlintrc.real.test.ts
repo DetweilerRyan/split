@@ -332,10 +332,45 @@ describe('.oxlintrc.json’s code design principle checks', () => {
     );
   });
 
-  it('lets globalThis.crypto and self.crypto through, in src/domain/ and app/', () => {
-    const reads = ['globalThis.crypto.randomUUID()', 'self.crypto.randomUUID()'];
+  it('refuses crypto in src/domain/, as a global or through globalThis or self, tests too', () => {
+    const files = {
+      'src/domain/bare.ts': 'export const id = crypto.randomUUID();\n',
+      'src/domain/global.ts': 'export const id = globalThis.crypto.randomUUID();\n',
+      'src/domain/self.ts': 'export const id = self.crypto.randomUUID();\n',
+      'src/domain/id.test.ts': 'export const id = crypto.randomUUID();\n',
+    };
 
-    expect(lint({ ...readsOf('src/domain', reads), ...readsOf('app', reads) })).toEqual({
+    expect(lint(files)).toEqual({
+      status: 1,
+      problems: [
+        'src/domain/bare.ts:1 [eslint(no-restricted-globals)]',
+        'src/domain/global.ts:1 [eslint(no-restricted-properties)]',
+        'src/domain/id.test.ts:1 [eslint(no-restricted-globals)]',
+        'src/domain/self.ts:1 [eslint(no-restricted-properties)]',
+      ],
+    });
+  });
+
+  it('names core and shell when refusing crypto in src/domain/', () => {
+    const { status, output } = runOxlint(
+      { 'src/domain/x.ts': 'export const id = globalThis.crypto.randomUUID();\n' },
+      'json',
+    );
+
+    expect(status).toBe(1);
+    expect(output).toContain(
+      `"help": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."`,
+    );
+  });
+
+  it('lets the shell call crypto, as a global or through globalThis or self', () => {
+    const reads = [
+      'crypto.randomUUID()',
+      'globalThis.crypto.randomUUID()',
+      'self.crypto.randomUUID()',
+    ];
+
+    expect(lint({ ...readsOf('app', reads), ...readsOf('src/sync', reads) })).toEqual({
       status: 0,
       problems: [],
     });

@@ -29,7 +29,7 @@ export function sessionUserId(storage: () => IdStorage): SessionUserId {
   } catch {
     // Unreadable: make one, as above.
   }
-  const made = createSessionUserId();
+  const made = createSessionUserId(crypto.randomUUID());
   try {
     storage().setItem(SESSION_USER_ID_KEY, made);
   } catch {

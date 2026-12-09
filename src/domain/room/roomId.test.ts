@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUuidRoomId, parseRoomId, roomIdSchema } from './roomId';
+import { createRoomId, isUuidRoomId, parseRoomId, roomIdSchema } from './roomId';
 
 const uuidRoomId = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
 
@@ -49,5 +49,20 @@ describe('isUuidRoomId', () => {
 describe('roomIdSchema', () => {
   it('throws on an invalid room id, naming the two accepted forms', () => {
     expect(() => roomIdSchema.parse('room-1')).toThrow(/urn:split:room:<uuid>.*split-/);
+  });
+});
+
+describe('createRoomId', () => {
+  it('makes the room id for the UUID it is given, which parses', () => {
+    const made = createRoomId('3f2b1c4d-1111-4222-8333-444455556666');
+
+    expect(made).toBe('urn:split:room:3f2b1c4d-1111-4222-8333-444455556666');
+    expect(parseRoomId(made)).toBe(made);
+  });
+
+  it('refuses what is not a version 4 UUID', () => {
+    expect(() => createRoomId('split-k3x9')).toThrow(
+      'Room ids are urn:split:room:<uuid>, or split- and 1 to 4 base36 characters.',
+    );
   });
 });

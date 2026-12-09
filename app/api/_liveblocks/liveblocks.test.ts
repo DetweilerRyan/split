@@ -52,9 +52,16 @@ describe('the seams over a client that throws', () => {
     const provisioner = liveblocksRoomProvisioner(getClient);
     const tokenIssuer = liveblocksRoomTokenIssuer(getClient);
 
-    await expect(provisioner.create(createRoomId())).rejects.toBe(notSetUp);
-    await expect(provisioner.write(createRoomId(), new Uint8Array())).rejects.toBe(notSetUp);
-    await expect(provisioner.delete(createRoomId())).rejects.toBe(notSetUp);
-    await expect(tokenIssuer.issue(createRoomId(), createSessionUserId())).rejects.toBe(notSetUp);
+    await expect(provisioner.create(createRoomId(crypto.randomUUID()))).rejects.toBe(notSetUp);
+    await expect(
+      provisioner.write(createRoomId(crypto.randomUUID()), new Uint8Array()),
+    ).rejects.toBe(notSetUp);
+    await expect(provisioner.delete(createRoomId(crypto.randomUUID()))).rejects.toBe(notSetUp);
+    await expect(
+      tokenIssuer.issue(
+        createRoomId(crypto.randomUUID()),
+        createSessionUserId(crypto.randomUUID()),
+      ),
+    ).rejects.toBe(notSetUp);
   });
 });

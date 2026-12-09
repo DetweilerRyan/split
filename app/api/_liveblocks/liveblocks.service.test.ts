@@ -35,7 +35,7 @@ function titled(title: string): Uint8Array {
 
 describe("Liveblocks' rooms", () => {
   it('creates a room open only to a browser with a token for it', async () => {
-    const roomId = createRoomId();
+    const roomId = createRoomId(crypto.randomUUID());
 
     await liveblocksRoomProvisioner(() => liveblocksClient(env)).create(roomId);
     // The dev server keeps the setting but ignores it, so a refused connection is checked on a
@@ -45,7 +45,7 @@ describe("Liveblocks' rooms", () => {
 
   it('refuses to create a room that already exists', async () => {
     const provisioner = liveblocksRoomProvisioner(() => liveblocksClient(env));
-    const roomId = createRoomId();
+    const roomId = createRoomId(crypto.randomUUID());
     await provisioner.create(roomId);
 
     await expect(provisioner.create(roomId)).rejects.toThrow(
@@ -55,7 +55,7 @@ describe("Liveblocks' rooms", () => {
 
   it("writes an update into the room's document", async () => {
     const provisioner = liveblocksRoomProvisioner(() => liveblocksClient(env));
-    const roomId = createRoomId();
+    const roomId = createRoomId(crypto.randomUUID());
     await provisioner.create(roomId);
 
     await provisioner.write(roomId, titled('Taverna'));
@@ -65,7 +65,7 @@ describe("Liveblocks' rooms", () => {
   });
 
   it("refuses to write to a room that doesn't exist", async () => {
-    const roomId = createRoomId();
+    const roomId = createRoomId(crypto.randomUUID());
 
     await expect(
       liveblocksRoomProvisioner(() => liveblocksClient(env)).write(roomId, titled('Taverna')),
@@ -74,13 +74,15 @@ describe("Liveblocks' rooms", () => {
 
   it("deletes a room that doesn't exist without refusing", async () => {
     await expect(
-      liveblocksRoomProvisioner(() => liveblocksClient(env)).delete(createRoomId()),
+      liveblocksRoomProvisioner(() => liveblocksClient(env)).delete(
+        createRoomId(crypto.randomUUID()),
+      ),
     ).resolves.toBeUndefined();
   });
 
   it('deletes the room', async () => {
     const provisioner = liveblocksRoomProvisioner(() => liveblocksClient(env));
-    const roomId = createRoomId();
+    const roomId = createRoomId(crypto.randomUUID());
     await provisioner.create(roomId);
 
     await provisioner.delete(roomId);
@@ -95,7 +97,7 @@ describe("Liveblocks' rooms", () => {
       }),
     );
 
-    await expect(provisioner.create(createRoomId())).rejects.toStrictEqual(
+    await expect(provisioner.create(createRoomId(crypto.randomUUID()))).rejects.toStrictEqual(
       new ServerNotSetUpError(
         "Liveblocks refused LIVEBLOCKS_SECRET_KEY (403: Invalid secret key. You can only use 'sk_localdev' as a secret key).",
       ),
@@ -118,8 +120,8 @@ function payloadOf(token: string) {
 
 describe("Liveblocks' tokens", () => {
   it('issues an access token for the user, to read and write the room and no other', async () => {
-    const roomId = createRoomId();
-    const userId = createSessionUserId();
+    const roomId = createRoomId(crypto.randomUUID());
+    const userId = createSessionUserId(crypto.randomUUID());
 
     const token = await liveblocksRoomTokenIssuer(() => liveblocksClient(env)).issue(
       roomId,
@@ -132,8 +134,8 @@ describe("Liveblocks' tokens", () => {
 
   it('issues a new token each time', async () => {
     const tokenIssuer = liveblocksRoomTokenIssuer(() => liveblocksClient(env));
-    const roomId = createRoomId();
-    const userId = createSessionUserId();
+    const roomId = createRoomId(crypto.randomUUID());
+    const userId = createSessionUserId(crypto.randomUUID());
 
     expect(await tokenIssuer.issue(roomId, userId)).not.toBe(
       await tokenIssuer.issue(roomId, userId),
@@ -148,7 +150,12 @@ describe("Liveblocks' tokens", () => {
       }),
     );
 
-    await expect(tokenIssuer.issue(createRoomId(), createSessionUserId())).rejects.toStrictEqual(
+    await expect(
+      tokenIssuer.issue(
+        createRoomId(crypto.randomUUID()),
+        createSessionUserId(crypto.randomUUID()),
+      ),
+    ).rejects.toStrictEqual(
       new ServerNotSetUpError(
         `Liveblocks refused LIVEBLOCKS_SECRET_KEY (403: {"error":"Forbidden","message":"Invalid secret key. You can only use 'sk_localdev' as a secret key"}).`,
       ),
@@ -163,9 +170,12 @@ describe("Liveblocks' tokens", () => {
       }),
     );
 
-    await expect(tokenIssuer.issue(createRoomId(), createSessionUserId())).rejects.toThrow(
-      "Liveblocks didn't issue a token (503: ",
-    );
+    await expect(
+      tokenIssuer.issue(
+        createRoomId(crypto.randomUUID()),
+        createSessionUserId(crypto.randomUUID()),
+      ),
+    ).rejects.toThrow("Liveblocks didn't issue a token (503: ");
   });
 });
 
@@ -185,9 +195,9 @@ describe("Liveblocks' rooms and tokens, when Liveblocks doesn't answer", () => {
   });
 
   const calls: Readonly<Record<string, (provisioner: RoomProvisioner) => Promise<void>>> = {
-    create: (provisioner) => provisioner.create(createRoomId()),
-    write: (provisioner) => provisioner.write(createRoomId(), titled('Taverna')),
-    delete: (provisioner) => provisioner.delete(createRoomId()),
+    create: (provisioner) => provisioner.create(createRoomId(crypto.randomUUID())),
+    write: (provisioner) => provisioner.write(createRoomId(crypto.randomUUID()), titled('Taverna')),
+    delete: (provisioner) => provisioner.delete(createRoomId(crypto.randomUUID())),
   };
 
   it.each(Object.entries(calls))('gives up on %s after the timeout', async (_name, call) => {
@@ -202,8 +212,8 @@ describe("Liveblocks' rooms and tokens, when Liveblocks doesn't answer", () => {
   it('gives up on issuing a token after the timeout', async () => {
     await expect(
       liveblocksRoomTokenIssuer(() => liveblocksClient(silentEnv), 100).issue(
-        createRoomId(),
-        createSessionUserId(),
+        createRoomId(crypto.randomUUID()),
+        createSessionUserId(crypto.randomUUID()),
       ),
     ).rejects.toMatchObject({
       name: 'TimeoutError',

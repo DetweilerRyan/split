@@ -37,6 +37,14 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
 - **Where a route handler's code goes** is [code layout](code-layout.meta.md#server-only-code-beside-its-route)'s, from #239 and #240. Next's guide says route handlers "allow you to create custom request handlers for a given route using the Web Request and Response APIs" (`01-app/01-getting-started/15-route-handlers.md`).
 - **No `proxy.ts` rules yet,** since the app has none. Next's guide notes: "Starting with Next.js 16, Middleware is now called Proxy to better reflect its purpose" (`01-app/01-getting-started/16-proxy.md`).
 
+## Fast Refresh
+
+- **The owner's decision, on [#292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7557611084):** `src/sync/yjsProvider.ts`'s caches on `globalThis` are a named exception, kept out of the code design principles, which stay framework-agnostic. So the exception lives here, as Next's dev behaviour.
+- **Next's guide:** "If you edit a file with exports that _aren't_ React components, Fast Refresh will re-run both that file, and the other files importing it" (`03-architecture/fast-refresh.md`).
+- **What it guards:** without the caches, editing a module the provider imports would open a second client and provider, while the old ones stay connected.
+- **Set on first use, not on import,** so the module keeps _least power_'s import-time rule. The provider cache was written on import until #292's pull request, which moved it into `getRoomProvider`.
+- **Written as a rule, not a one-off,** because any client connection kept in module state meets the same re-run.
+
 ## `next.config.ts`
 
 - **`agentRules: false`** is the owner's choice on #242, above. What a build checks when the config loads is [Deployment](deployment.md)'s, and its `env` option is [Types and schemas](types-and-schemas.md#the-environment)'.
