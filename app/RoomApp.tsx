@@ -16,29 +16,6 @@ function loading() {
   );
 }
 
-// The home page and the old-link page render on the server; these add only what needs the browser.
-export const OldLinkRedirect = dynamic(
-  async () => {
-    await loadTemporalPolyfill();
-    return import('./_home-page/OldLinkRedirect');
-  },
-  { ssr: false },
-);
-// Shows the MCP server's path until the browser knows the site's origin.
-export const McpServerAddress = dynamic(
-  async () => {
-    await loadTemporalPolyfill();
-    return import('./_home-page/McpServerAddress');
-  },
-  { ssr: false, loading: () => <>/api/mcp</> },
-);
-export const ForgetOldLink = dynamic(
-  async () => {
-    await loadTemporalPolyfill();
-    return import('./ingest/_old-link-page/ForgetOldLink');
-  },
-  { ssr: false },
-);
 export const RoomViewRoot = dynamic(
   async () => {
     await loadTemporalPolyfill();

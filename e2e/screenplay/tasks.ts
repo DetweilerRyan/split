@@ -34,20 +34,6 @@ export async function OpenARoomLinkThatNamesNoRoom(actor: Actor): Promise<void> 
   await page.waitForURL((url) => url.pathname === '/');
 }
 
-/** A link that carried the receipt itself, from before the app's server made rooms. */
-export type OldLink =
-  | 'receipt link'
-  | 'receipt link to the home page'
-  | 'room link carrying its receipt';
-
-export function isOldLink(name: string): name is OldLink {
-  return (
-    name === 'receipt link' ||
-    name === 'receipt link to the home page' ||
-    name === 'room link carrying its receipt'
-  );
-}
-
 /** A receipt as an old link carried it, in its hash. */
 const oldReceipt = encodeURIComponent(
   JSON.stringify({
@@ -60,18 +46,28 @@ const oldReceipt = encodeURIComponent(
   }),
 );
 
-/** Where each old link pointed. */
-const oldLinks = {
+/**
+ * Where each old link pointed, by its name in a scenario: links that carried the receipt itself,
+ * from before the app's server made rooms.
+ */
+const oldLinks: Readonly<Record<string, string>> = {
   'receipt link': `/ingest#ingest=${oldReceipt}`,
   'receipt link to the home page': `/?ingest=${oldReceipt}`,
   'room link carrying its receipt': `/#room=split-k3x9&seed=${oldReceipt}`,
-} as const satisfies Readonly<Record<OldLink, string>>;
+};
 
-/** Opens an old link, which the app no longer opens a room from. */
-export function OpenOldLink(link: OldLink): Task {
+/** Opens the old link named `link`, which the app no longer opens a room from. */
+export function OpenOldLink(link: string): Task {
+  const address = oldLinks[link];
+  if (address === undefined) {
+    throw new Error(
+      `No old link is called "${link}". Use ${Object.keys(oldLinks).join(', ')}, or add it to ` +
+        'oldLinks in e2e/screenplay/tasks.ts.',
+    );
+  }
   return async (actor) => {
     const page = await actor.browseTheWeb();
-    await page.goto(oldLinks[link]);
+    await page.goto(address);
   };
 }
 

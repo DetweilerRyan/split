@@ -74,10 +74,9 @@ export function StepsToStartARoom({ page }: Actor): Locator {
     .getByRole('listitem');
 }
 
-/** The page's address, without its origin: its path, query and hash. */
-export function PageAddress({ page }: Actor): string {
-  const { pathname, search, hash } = new URL(page.url());
-  return `${pathname}${search}${hash}`;
+/** The home page's line about links from before rooms were made by an assistant. */
+export function OlderLinksNotice({ page }: Actor): Locator {
+  return page.getByRole('main').getByText(/^Older SplitSmart links no longer work/);
 }
 
 /** The page an old link opens, by its heading. */

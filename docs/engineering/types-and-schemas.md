@@ -58,6 +58,7 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Read an unset or blank variable as its default.**
 - **Refuse a variable that's set but malformed,** with an error naming it and the form it takes. When that fails a build is in [Deployment](deployment.md#the-environments-variables).
 - **Read a server variable through `serverEnv()`, which checks it when called.** Give it no `NEXT_PUBLIC_` prefix, so Next never inlines it. `next build` runs without secrets, and the browser loads `env.ts` too, so `serverEnv()` refuses a missing required variable only when the server calls it.
+- **Build a checked value into a route file through `next.config.ts`'s `env`,** when the file needs one. A route file can't import `src/env.ts`, by the [entry imports check](../../scripts/check-entry-imports/README.md). So `next.config.ts` passes the checked value, and the file reads it as `process.env.NAME`.
 
 ### Ids and the strings built from them
 

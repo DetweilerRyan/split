@@ -86,6 +86,11 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - **The secret key's form is `sk_` and at least one more character, with no space,** matching the public key's check. The dev server's `sk_localdev` fits it.
   - **It reads `NEXT_PUBLIC_LIVEBLOCKS_BASE_URL` too,** so the server reaches the same Liveblocks server the browser does.
   - **Since [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7496331908), a Vercel production or preview build checks it too.** The reasons are in [deployment.meta.md](deployment.meta.md).
+- **The MCP server's address,** from the owner's decision on [#283](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7540640628): the home page shows it, built from Vercel's `VERCEL_PROJECT_PRODUCTION_URL`, with no `window` read.
+  - **Vercel's variable:** a host with no protocol, set on production and preview builds to production's domain ([Vercel's system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables)). So a preview shows production's address. Unset, in local and CI builds, the address is `http://localhost:3000/api/mcp`.
+  - **Its own accessor, `mcpServerUrl()`,** not a place in `serverEnv()`, which needs the Liveblocks secret. `next build` runs without the secret in CI and locally.
+  - **Built in through `next.config.ts`'s `env`.** The entry imports check lets a route file import only Next, React, a stylesheet or a checked module, and it refuses zod on purpose. So `src/env.ts` checks the host, `next.config.ts` passes the address on, and the page reads `process.env.MCP_SERVER_URL`. A malformed host fails the build there. `/` stays static.
+  - **Not taken:** adding `src/env.ts` to the check's allow-list, which would also need zod allowed; and reading `VERCEL_PROJECT_PRODUCTION_URL` in the page, outside `src/env.ts`.
 - **The document's scope,** set by the owner on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497948577): it "is about how to use typescript types and zod schemas". The deploy rule had gone here, and moved to `deployment.md`, with its principle in `error-handling.md`.
 
 ## Ids and the strings built from them

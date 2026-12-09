@@ -7,7 +7,7 @@ import {
   ItemRow,
   OldLinkNotice,
   OpenRoomId,
-  PageAddress,
+  OlderLinksNotice,
   PaidAt,
   ReceiptDetails,
   ReceiptTitle,
@@ -20,7 +20,6 @@ import {
 import {
   Claim,
   CreateReceiptRoom,
-  isOldLink,
   isRoomWindow,
   JoinRoomOf,
   OpenARoomLinkThatNamesNoRoom,
@@ -141,12 +140,6 @@ When('{word} opens a room link that names no room', async ({ actorCalled }, pers
 });
 
 When(/^(\w+) opens an old (.+)$/, async ({ actorCalled }, person: string, link: string) => {
-  if (!isOldLink(link)) {
-    throw new Error(
-      `No old link is called "${link}". Use receipt link, receipt link to the home page ` +
-        'or room link carrying its receipt, or add the link to OldLink in e2e/screenplay/tasks.ts.',
-    );
-  }
   await actorCalled(person).attemptsTo(OpenOldLink(link));
 });
 
@@ -162,10 +155,11 @@ Then(
 );
 
 Then(
-  "{word}'s address bar no longer holds the receipt",
+  '{word} is told older links no longer work, and to ask for a new room link',
   async ({ actorCalled }, person: string) => {
-    const actor = actorCalled(person);
-    await expect.poll(() => actor.answer(PageAddress)).toBe('/ingest');
+    await expect(actorCalled(person).answer(OlderLinksNotice)).toHaveText(
+      'Older SplitSmart links no longer work, so ask whoever sent one for a new room link.',
+    );
   },
 );
 

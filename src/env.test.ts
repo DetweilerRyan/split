@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { parsePublicEnv, parseServerEnv } from './env';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { mcpServerUrl, parseMcpServerUrl, parsePublicEnv, parseServerEnv } from './env';
 
 const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';
 
@@ -76,5 +76,48 @@ describe('parseServerEnv', () => {
           `- ${BASE_URL} must be an http:// or https:// URL, such as http://localhost:1153, or be left unset for Liveblocks' own servers.`,
       ),
     );
+  });
+});
+
+const PRODUCTION_HOST = 'VERCEL_PROJECT_PRODUCTION_URL';
+
+describe('parseMcpServerUrl', () => {
+  it.each([{}, { [PRODUCTION_HOST]: '' }, { [PRODUCTION_HOST]: '  ' }])(
+    "gives the local server's address when Vercel sets no host: %j",
+    (variables) => {
+      expect(parseMcpServerUrl(variables)).toBe('http://localhost:3000/api/mcp');
+    },
+  );
+
+  it.each([
+    ['split.detweiler.me', 'https://split.detweiler.me/api/mcp'],
+    [' split-abc.vercel.app\n', 'https://split-abc.vercel.app/api/mcp'],
+  ])("gives the address on production's host %j: %j", (host, address) => {
+    expect(parseMcpServerUrl({ [PRODUCTION_HOST]: host })).toBe(address);
+  });
+
+  it.each(['https://split.detweiler.me', 'split.detweiler.me/api', 'split detweiler.me'])(
+    'refuses a host, %j, that holds more than a host, naming the variable and its form',
+    (host) => {
+      expect(() => parseMcpServerUrl({ [PRODUCTION_HOST]: host })).toThrow(
+        new Error(
+          'Some environment variables are malformed:\n' +
+            `- ${PRODUCTION_HOST} must be a host with no protocol, such as split.detweiler.me, as Vercel sets it, or be left unset for a local build.`,
+        ),
+      );
+    },
+  );
+});
+
+describe('mcpServerUrl', () => {
+  it("reads the production host Vercel sets, or gives the local server's address without it", () => {
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    vi.stubEnv(PRODUCTION_HOST, 'split.detweiler.me');
+    expect(mcpServerUrl()).toBe('https://split.detweiler.me/api/mcp');
+
+    vi.stubEnv(PRODUCTION_HOST, undefined);
+    expect(mcpServerUrl()).toBe('http://localhost:3000/api/mcp');
   });
 });
