@@ -19,7 +19,8 @@ function dinnerWith(meta: Readonly<Record<string, unknown>>) {
 
 const meta = {
   component: ReceiptSummary,
-  args: { snapshot: dinnerWith({}), onCopySummary: fn() },
+  // A fixed locale, as the root would read it from the browser.
+  args: { snapshot: dinnerWith({}), onCopySummary: fn(), locale: 'en-US' },
 } satisfies Meta<typeof ReceiptSummary>;
 
 export default meta;

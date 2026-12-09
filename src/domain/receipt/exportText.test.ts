@@ -61,25 +61,27 @@ function receipt(
   };
 }
 
-// The summary formats money in the runtime's default locale, so the expected text does too;
-// what these tests check is the amounts, not how they're written.
+// The summary formats money in the locale it's given, and so does the expected text; what these
+// tests check is the amounts, not how they're written. One test checks German's own text.
+const locale = 'en-US';
+
 function usd(amount: number) {
-  return formatMoney(amount, currencyCodeSchema.decode('USD'));
+  return formatMoney(amount, currencyCodeSchema.decode('USD'), locale);
 }
 function eur(amount: number) {
-  return formatMoney(amount, currencyCodeSchema.decode('EUR'));
+  return formatMoney(amount, currencyCodeSchema.decode('EUR'), locale);
 }
 function jpy(amount: number) {
-  return formatMoney(amount, currencyCodeSchema.decode('JPY'));
+  return formatMoney(amount, currencyCodeSchema.decode('JPY'), locale);
 }
 function kwd(amount: number) {
-  return formatMoney(amount, currencyCodeSchema.decode('KWD'));
+  return formatMoney(amount, currencyCodeSchema.decode('KWD'), locale);
 }
 
 describe('buildExportText', () => {
   it("shows the extra cent of an item that doesn't divide evenly on the share that pays it", () => {
     // $1.00 three ways is 33 cents each, and the cent left over goes to the first claimant.
-    expect(buildExportText(receipt('USD', [1], [['Ana', 'Ben', 'Cy']]))).toBe(
+    expect(buildExportText(receipt('USD', [1], [['Ana', 'Ben', 'Cy']]), locale)).toBe(
       [
         '🧾 Lunch',
         '💱 Currency: USD',
@@ -106,6 +108,7 @@ describe('buildExportText', () => {
             ['Ana', 'Ben', 'Cy'],
           ],
         ),
+        locale,
       ),
     ).toBe(
       [
@@ -133,7 +136,7 @@ describe('buildExportText', () => {
       bankUsd: 11,
       displayCurrency: 'USD',
     });
-    expect(buildExportText(snapshot)).toBe(
+    expect(buildExportText(snapshot, locale)).toBe(
       [
         '🧾 Lunch',
         '💱 Currency: EUR',
@@ -151,8 +154,25 @@ describe('buildExportText', () => {
 
   it("writes the rate in the copier's number format, with grouping", () => {
     const snapshot = receipt('EUR', [10], [['Ana']], { displayCurrency: 'KRW', rate: 1450.5 });
-    expect(buildExportText(snapshot).split('\n')).toContain(
+    expect(buildExportText(snapshot, locale).split('\n')).toContain(
       '💱 Rate: 1 EUR = 1,450.5000 KRW (est.)',
+    );
+  });
+
+  it('writes the amounts and the rate in the locale it is given', () => {
+    const snapshot = receipt('EUR', [10], [['Ana']], { bankUsd: 11, displayCurrency: 'USD' });
+    expect(buildExportText(snapshot, 'de-DE')).toBe(
+      [
+        '🧾 Lunch',
+        '💱 Currency: EUR',
+        '💱 Rate: 1 EUR = 1,1000 USD',
+        '💳 Bank charged: 11,00\u00a0$',
+        'Ana: 11,00\u00a0$ (10,00\u00a0€)',
+        '  • Dish 1: 10,00\u00a0€',
+        'Ben: 0,00\u00a0$ (0,00\u00a0€)',
+        'Cy: 0,00\u00a0$ (0,00\u00a0€)',
+        'Total: 10,00\u00a0€',
+      ].join('\n'),
     );
   });
 
@@ -163,7 +183,7 @@ describe('buildExportText', () => {
       displayCurrency: 'USD',
       rate: 1.2,
     });
-    expect(buildExportText(snapshot)).toBe(
+    expect(buildExportText(snapshot, locale)).toBe(
       [
         '🧾 Lunch',
         '💱 Currency: EUR',
@@ -179,7 +199,7 @@ describe('buildExportText', () => {
   });
 
   it("writes an item's price it can't read as written, and says so, counting it as 0", () => {
-    expect(buildExportText(receipt('EUR', ['5,50'], [['Ana']]))).toBe(
+    expect(buildExportText(receipt('EUR', ['5,50'], [['Ana']]), locale)).toBe(
       [
         '🧾 Lunch',
         '💱 Currency: EUR',
@@ -198,13 +218,13 @@ describe('buildExportText', () => {
       rate: 1.2,
       rateDate: '6th of March',
     });
-    expect(buildExportText(snapshot).split('\n')[2]).toBe(
+    expect(buildExportText(snapshot, locale).split('\n')[2]).toBe(
       "💱 Rate: 1 EUR = 1.2000 USD (6th of March, can't read this date)",
     );
   });
 
   it("writes a cash tip it can't read as written, and says so, leaving it out of the totals", () => {
-    expect(buildExportText(receipt('EUR', [10], [['Ana']], { cashTipEur: '2,00' }))).toBe(
+    expect(buildExportText(receipt('EUR', [10], [['Ana']], { cashTipEur: '2,00' }), locale)).toBe(
       [
         '🧾 Lunch',
         '💱 Currency: EUR',
@@ -220,7 +240,7 @@ describe('buildExportText', () => {
 
   it('counts only the claimants of an item when splitting it', () => {
     // KWD 1.001 two ways is 0.500 each and 0.001 over, which the first claimant, Ben, pays.
-    expect(buildExportText(receipt('KWD', [1.001], [['Ben', 'Cy']]))).toBe(
+    expect(buildExportText(receipt('KWD', [1.001], [['Ben', 'Cy']]), locale)).toBe(
       [
         '🧾 Lunch',
         '💱 Currency: KWD',

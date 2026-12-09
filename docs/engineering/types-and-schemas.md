@@ -42,6 +42,7 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Pass the codec's type on from there.** Code past that point takes that type, not `string` or `number`.
 - **Hold a date or a time as a `Temporal` value, never a `Date`.** Take "now", or a clock, as a parameter. Only a composition root reads `Temporal.Now`, as [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says.
 - **Measure elapsed time with `performance.now()`,** through a clock the root passes.
+- **Take the locale and time zone as parameters** of a function that formats a value. Give a plain date or time `timeZone: 'UTC'`, since it has no zone of its own.
 - **In a component, follow [React](react.md#code-design-principles)'s rule on parsed values.**
 - **When a free-text field doesn't decode, read it as `{ kind: 'invalid', raw }`.** Keep the text as written, so the person can see and correct it.
 - **Read a blank free-text field as `{ kind: 'empty' }`.** `parsedFieldGenericSchema` in [`src/utils/schemas/`](../../src/utils/schemas/README.md) reads a field in all three ways.

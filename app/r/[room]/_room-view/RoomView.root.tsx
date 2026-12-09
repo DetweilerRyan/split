@@ -35,22 +35,24 @@ type EditorServices = {
  * Renders the real components into `RoomView`'s slots. TypeScript checks here that each
  * component accepts what its slot passes; contract tests check it uses them. What a component
  * needs that the room doesn't compute is added here, so `RoomView` never sees it: the
- * restaurant dialog's `roomId`, the store the items and the editor read and change, and the
- * editor's rate fetcher, clock and time zone.
+ * restaurant dialog's `roomId`, the store the items and the editor read and change, the
+ * editor's rate fetcher, clock and time zone, and the locale each component writes its numbers
+ * and dates in.
  */
 function roomSlots(
   roomId: RoomId,
   store: ItemsStore & Parameters<typeof ReceiptEditor>[0]['store'],
   editor: EditorServices,
+  locale: string,
 ): RoomSlots {
   return {
-    appBar: (props) => <AppBar {...props} />,
-    items: (props) => <RoomItems {...props} store={store} />,
-    editor: (props) => <ReceiptEditor {...props} store={store} {...editor} />,
-    summary: (props) => <ReceiptSummary {...props} />,
-    people: (props) => <ParticipantCards {...props} />,
+    appBar: (props) => <AppBar {...props} locale={locale} />,
+    items: (props) => <RoomItems {...props} store={store} locale={locale} />,
+    editor: (props) => <ReceiptEditor {...props} store={store} {...editor} locale={locale} />,
+    summary: (props) => <ReceiptSummary {...props} locale={locale} />,
+    people: (props) => <ParticipantCards {...props} locale={locale} />,
     identityModal: (props) => <IdentityModal {...props} />,
-    restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
+    restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} locale={locale} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast />,
   };
@@ -68,6 +70,9 @@ function browserServices() {
   function now() {
     return Temporal.Now.instant().epochMilliseconds;
   }
+  // The runtime's default locale, which an Intl format given none would read. It's read once, here,
+  // and passed down, so nothing below this root reads it (#300).
+  const { locale } = new Intl.DateTimeFormat().resolvedOptions();
   const device = createDeviceStorage(window);
   const sources = rateSources(window);
   // The room providers and the Liveblocks client live on globalThis, set on first use, so they
@@ -88,6 +93,7 @@ function browserServices() {
     origin: location.origin,
     scheduler: createScheduler(window),
     savedIdentity: createSavedIdentity(device),
+    locale,
   };
   const platform: RoomPlatform = {
     cache,
@@ -107,7 +113,7 @@ function browserServices() {
     now,
     timeZone: () => Temporal.Now.timeZoneId(),
   };
-  return { room, platform, editor, pageHide: createPageHide({ document, window }) };
+  return { room, platform, editor, locale, pageHide: createPageHide({ document, window }) };
 }
 
 /**
@@ -134,7 +140,7 @@ function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
       <RoomView
         roomId={roomId}
         provider={provider}
-        slots={roomSlots(roomId, provider.store, services.editor)}
+        slots={roomSlots(roomId, provider.store, services.editor, services.locale)}
         services={services.room}
       />
     </PageHideContext>

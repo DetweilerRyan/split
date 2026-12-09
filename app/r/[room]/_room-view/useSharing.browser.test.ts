@@ -14,11 +14,16 @@ function fakeClipboard() {
 
 const site = 'https://split.example';
 
+/** The locale the summary is copied in: German, so a test sees it isn't the browser's own. */
+const locale = 'de-DE';
+
 // `null` stands for no clipboard, since `undefined` would take the default.
 async function setup(target: CopyTarget | null = fakeClipboard(), origin = site) {
   const clipboard = target ?? undefined;
   const showToast = vi.fn();
-  const hook = await renderHook(() => useSharing(roomId, snapshot, clipboard, showToast, origin));
+  const hook = await renderHook(() =>
+    useSharing(roomId, snapshot, clipboard, showToast, origin, locale),
+  );
   function current() {
     return hook.result.current;
   }
@@ -54,10 +59,12 @@ describe('useSharing', () => {
     await expect.poll(() => hook.showToast.mock.calls).toEqual([['Room link copied.']]);
   });
 
-  it("copies the receipt's summary, then says so", async () => {
+  it("copies the receipt's summary, in the locale it is given, then says so", async () => {
     const hook = await setup();
     await hook.act(() => hook.current().copySummary());
-    expect(hook.clipboard?.writeText).toHaveBeenCalledExactlyOnceWith(buildExportText(snapshot));
+    expect(hook.clipboard?.writeText).toHaveBeenCalledExactlyOnceWith(
+      buildExportText(snapshot, 'de-DE'),
+    );
     await expect.poll(() => hook.showToast.mock.calls).toEqual([['Summary copied.']]);
   });
 

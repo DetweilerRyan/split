@@ -16,6 +16,8 @@ Why [Stories](stories.md) and the Storybook configuration in [`.storybook/`](../
 
 Stories build a room's snapshot with `src/sync/receiptStore.testing.ts`, which writes the room into an in-memory `Y.Doc` and reads it through a real `ReceiptStore`. A first version built the snapshot from the schemas itself; review round 1 on #307 found it read participants and ordered items differently from the store. Reading through the store can't drift from it.
 
+A story passes a fixed locale and time zone since [#300](https://github.com/DetweilerRyan/split/issues/300), as a test does. The root reads the browser's, and a story isn't a root. The story tests' browser runs in `en-US` and UTC, so a story passing those renders as it did before. The [code design principles' sidecar](code-design-principles.meta.md#the-default-locale-and-time-zone-300) has the reasons.
+
 Storybook's own `write-stories` skill mocks modules with `sb.mock`. That conflicts with [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies)' ban on mocking the repository's own modules, so the rule here bans both.
 
 ## The first stories cover presentational components only

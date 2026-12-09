@@ -62,6 +62,7 @@ async function renderList(props: Partial<Parameters<typeof ItemList>[0]> = {}) {
       activeId={alex.id}
       editing={false}
       currency={euro}
+      locale="en-US"
       total={17}
       filter="all"
       {...handlers}

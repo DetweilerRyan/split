@@ -14,14 +14,26 @@ type ReceiptEditorProps = {
   readonly rateFetcher: RateFetcher;
   /** Tells the time: when a rate was checked, and the day a typed rate is from. */
   readonly now: Clock;
-  /** The person's time zone, such as `Europe/Rome`, which dates a rate they type. */
+  /**
+   * The person's time zone, such as `Europe/Rome`, which dates a rate they type, and which the time
+   * a rate was checked is shown in.
+   */
   readonly timeZone: () => string;
+  /** The person's locale, such as `de-DE`, which the editor's numbers and times are written in. */
+  readonly locale: string;
   /** Tells the person something, such as that a rate is unavailable offline. */
   readonly notify: (message: string) => void;
 };
 
 /** Editing the receipt: its details, currencies, exchange rate and new items. */
-export function ReceiptEditor({ store, rateFetcher, now, timeZone, notify }: ReceiptEditorProps) {
+export function ReceiptEditor({
+  store,
+  rateFetcher,
+  now,
+  timeZone,
+  locale,
+  notify,
+}: ReceiptEditorProps) {
   const snapshot = useReceiptStore(store);
   const exchange = useExchangeRate(store, snapshot, rateFetcher, now, notify, timeZone);
   return (
@@ -34,6 +46,8 @@ export function ReceiptEditor({ store, rateFetcher, now, timeZone, notify }: Rec
       refresh={exchange.refresh}
       onRate={exchange.setRate}
       onAddItem={(name, en, eur) => store.addItem(name, en, eur)}
+      locale={locale}
+      timeZone={timeZone()}
     />
   );
 }

@@ -22,6 +22,8 @@ type ItemRowProps = {
   readonly activeId: ParticipantId | null;
   readonly editing: boolean;
   readonly currency: CurrencyCode;
+  /** The person's locale, which the row's amounts are written in. */
+  readonly locale: string;
   readonly onClaim: (itemId: ItemId, participantId: ParticipantId) => void;
   readonly onClaimAll: (
     itemId: ItemId,
@@ -32,11 +34,11 @@ type ItemRowProps = {
   readonly onDelete: (itemId: ItemId) => void;
 };
 
-type EditorProps = Pick<ItemRowProps, 'item' | 'currency' | 'onUpdate' | 'onDelete'>;
+type EditorProps = Pick<ItemRowProps, 'item' | 'currency' | 'locale' | 'onUpdate' | 'onDelete'>;
 
 type ClaimerProps = Pick<
   ItemRowProps,
-  'item' | 'shares' | 'participants' | 'activeId' | 'currency' | 'onClaim' | 'onClaimAll'
+  'item' | 'shares' | 'participants' | 'activeId' | 'currency' | 'locale' | 'onClaim' | 'onClaimAll'
 >;
 
 /** A receipt line: its fields while the receipt is being edited, and its claims otherwise. */
@@ -47,13 +49,22 @@ export function ItemRow({
   activeId,
   editing,
   currency,
+  locale,
   onClaim,
   onClaimAll,
   onUpdate,
   onDelete,
 }: ItemRowProps) {
   if (editing) {
-    return <ItemEditor item={item} currency={currency} onUpdate={onUpdate} onDelete={onDelete} />;
+    return (
+      <ItemEditor
+        item={item}
+        currency={currency}
+        locale={locale}
+        onUpdate={onUpdate}
+        onDelete={onDelete}
+      />
+    );
   }
   return (
     <ItemClaimer
@@ -62,13 +73,14 @@ export function ItemRow({
       participants={participants}
       activeId={activeId}
       currency={currency}
+      locale={locale}
       onClaim={onClaim}
       onClaimAll={onClaimAll}
     />
   );
 }
 
-function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
+function ItemEditor({ item, currency, locale, onUpdate, onDelete }: EditorProps) {
   const priceNoteId = useId();
   return (
     <div className="grid gap-2 p-4 sm:grid-cols-[1fr_1fr_7rem_auto]">
@@ -90,6 +102,7 @@ function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
           aria-describedby={item.eur.kind === 'invalid' ? priceNoteId : undefined}
           value={item.eur.kind === 'valid' ? item.eur.value : ''}
           currency={currency}
+          locale={locale}
           onCommit={(text) => {
             const typed = amountFromField(text, currency);
             // A price that didn't decode shows blank; leaving it blank keeps the text stored.
@@ -118,6 +131,7 @@ function ItemClaimer({
   participants,
   activeId,
   currency,
+  locale,
   onClaim,
   onClaimAll,
 }: ClaimerProps) {
@@ -154,7 +168,10 @@ function ItemClaimer({
             item.eur.kind === 'invalid' ? 'min-w-0 max-w-[45%] break-all text-right' : 'shrink-0',
           )}
         >
-          <AmountText amount={item.eur} format={(amount) => formatMoney(amount, currency)} />
+          <AmountText
+            amount={item.eur}
+            format={(amount) => formatMoney(amount, currency, locale)}
+          />
         </span>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pl-8">
@@ -176,7 +193,7 @@ function ItemClaimer({
             {allClaimed ? '✓ All' : 'All'}
           </button>
         </div>
-        <Sharing shares={shares} currency={currency} />
+        <Sharing shares={shares} currency={currency} locale={locale} />
       </div>
     </article>
   );
@@ -190,13 +207,15 @@ function ItemClaimer({
 function Sharing({
   shares,
   currency,
+  locale,
 }: {
   readonly shares: readonly ItemShare[];
   readonly currency: CurrencyCode;
+  readonly locale: string;
 }) {
   const [first, second] = shares;
   function money(minor: number) {
-    return formatMoney(fromMinor(minor, currency), currency);
+    return formatMoney(fromMinor(minor, currency), currency, locale);
   }
   let label: ReactNode;
   if (first === undefined) label = 'Unclaimed';

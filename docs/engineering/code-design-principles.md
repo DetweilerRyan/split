@@ -24,7 +24,8 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Pass effects into the code that decides as arguments,** typed by an interface holding only what the code uses (interface segregation), such as `Pick<Provider, 'setIdentity'>`. When the deciding code declares that interface in its own terms, importing no value or type that implements it, the dependency is inverted too (dependency inversion). Pure logic then needs no fakes, and the rest fakes only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow, with plain objects, as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
   - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
-  - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables and platform APIs.
+  - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
+  - **Leaving out a locale or time zone reads the runtime's default,** as an `Intl` format or a `toLocale*` call given none does. Pass the root's.
   - **An adapter over a global is a factory.** The root calls it with the global, so the adapter names none.
   - **Write an adapter only when it adds logic.** Otherwise the root passes the global itself, or the object it belongs to, since a one-line adapter is a pass-through _deep modules_ removes.
   - **Reading a global through `globalThis` or `self` still names it.**

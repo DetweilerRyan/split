@@ -9,7 +9,8 @@
     "./scripts/lint/readonly.ts",
     "./scripts/lint/property.ts",
     "./scripts/lint/render.ts",
-    "./scripts/lint/vi.ts"
+    "./scripts/lint/vi.ts",
+    "./scripts/lint/intl.ts"
   ],
   // The owner's decision (#120): type-aware linting, with tsrs as its backend. oxlint uses tsrs
   // because it's the only backend installed; don't also install oxlint-tsgolint.
@@ -121,9 +122,9 @@
     "functional/no-module-let": "error",
     // Least power (#116): no `eval`, `new Function` or `Proxy`. #183: no `Date`, which Temporal
     // replaces, however it's reached. #293, #299: no `vi.stubGlobal` or `vi.useFakeTimers` in a
-    // test, which passes a fake instead. Each override that sets these rules repeats Proxy, Date,
-    // vi.stubGlobal and vi.useFakeTimers, since an override's options replace these rather than
-    // adding to them.
+    // test, which passes a fake instead; #300: nor `vi.stubEnv`, which passes the variables. Each
+    // override that sets these rules repeats Proxy, Date and the three vi bans, since an override's
+    // options replace these rather than adding to them.
     "no-eval": "error",
     "no-new-func": "error",
     // Least power (#292): never write to a global or a built-in prototype, which every module
@@ -169,13 +170,25 @@
         "object": "vi",
         "property": "useFakeTimers",
         "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+      },
+      {
+        "object": "vi",
+        "property": "stubEnv",
+        "message": "Pass the code the variables, or the value it needs, instead of changing process.env, which every module that reads it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
       }
     ],
-    // #299: `vi` only under its own name, so the bans on vi.stubGlobal and vi.useFakeTimers above
-    // see every call. no-restricted-properties follows only the name `vi`, so it misses a renamed
+    // #299: `vi` only under its own name, so the bans on vi.stubGlobal, vi.useFakeTimers and
+    // vi.stubEnv above see every call. no-restricted-properties follows only the name `vi`, so it misses a renamed
     // import, vitest's `vitest` export, a namespace import and `const w = vi`. No override sets
     // this rule, so it holds everywhere. scripts/lint/vi.md says what it reports.
     "vi/by-name": "error",
+    // Core and shell (#300): the runtime's default locale and time zone are read only in a
+    // composition root, which passes them down, as the override for roots below allows. An Intl
+    // format or a toLocale* call given no locale reads the default, and a date format given no
+    // time zone does too. Tests and stories pass fixed ones. scripts/lint/intl.md says what each
+    // reports.
+    "intl/no-default-locale": "error",
+    "intl/no-default-time-zone": "error",
     // Deep modules (#116): a barrel file only passes another module's exports through. A
     // threshold of 0 reports every `export *`, not only one that loads over 100 modules.
     "oxc/no-barrel-file": ["error", { "threshold": 0 }],
@@ -253,8 +266,8 @@
       // Core and shell (#299): only a composition root names a global. Everything below one receives
       // what it needs as an argument, a prop or a context the root provides
       // (docs/engineering/code-design-principles.md). The next override exempts the roots; the last
-      // override applies this list to src/domain/ again. Proxy, Date, vi.stubGlobal and
-      // vi.useFakeTimers repeat the top-level bans, since an override's options replace them.
+      // override applies this list to src/domain/ again. Proxy, Date and the vi bans repeat the
+      // top-level bans, since an override's options replace them.
       // console stays allowed, and so does AbortSignal.timeout, as the owner decided on #299.
       "files": ["app/**", "src/**"],
       "rules": {
@@ -415,6 +428,11 @@
             "object": "vi",
             "property": "useFakeTimers",
             "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+          },
+          {
+            "object": "vi",
+            "property": "stubEnv",
+            "message": "Pass the code the variables, or the value it needs, instead of changing process.env, which every module that reads it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
           }
         ]
       }
@@ -422,7 +440,7 @@
     {
       // #299: the composition roots, which docs/engineering/nextjs.md names, may name a global. So
       // may tests and their helpers, setup files a tool runs, and polyfills, whose job is the global.
-      // Proxy, Date, vi.stubGlobal and vi.useFakeTimers stay banned, as at the top level.
+      // Proxy, Date, vi.stubGlobal, vi.useFakeTimers and vi.stubEnv stay banned, as at the top level.
       "files": [
         "app/**/route.ts",
         "app/**/page.tsx",
@@ -480,9 +498,21 @@
             "object": "vi",
             "property": "useFakeTimers",
             "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+          },
+          {
+            "object": "vi",
+            "property": "stubEnv",
+            "message": "Pass the code the variables, or the value it needs, instead of changing process.env, which every module that reads it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
           }
         ]
       }
+    },
+    {
+      // #300: a composition root reads the runtime's default locale and time zone, and passes them
+      // down. Unlike the globals' exemptions above, tests, helpers and stories stay covered: they
+      // pass a fixed locale and time zone, so they don't depend on the machine's.
+      "files": ["app/**/route.ts", "app/**/page.tsx", "app/**/layout.tsx", "app/**/*.root.tsx"],
+      "rules": { "intl/no-default-locale": "off", "intl/no-default-time-zone": "off" }
     },
     {
       // #155: property tests are checked for the mistakes that make one pass without testing
@@ -732,6 +762,11 @@
             "object": "vi",
             "property": "useFakeTimers",
             "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+          },
+          {
+            "object": "vi",
+            "property": "stubEnv",
+            "message": "Pass the code the variables, or the value it needs, instead of changing process.env, which every module that reads it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
           }
         ]
       }

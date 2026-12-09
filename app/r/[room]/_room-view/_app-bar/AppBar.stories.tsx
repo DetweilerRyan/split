@@ -23,6 +23,8 @@ const meta = {
     onIdentity: fn(),
     onEdit: fn(),
     onShare: fn(),
+    // A fixed locale, as the root would read it from the browser.
+    locale: 'en-US',
   },
   // The bar spans the page, so it renders without Storybook's padding.
   parameters: { layout: 'fullscreen' },

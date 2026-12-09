@@ -39,6 +39,9 @@ const meta = {
   args: {
     snapshot: receiptWith({}),
     refresh: { status: 'idle', checkedAt: null },
+    // A fixed locale and time zone, as the root would read them from the browser.
+    locale: 'en-US',
+    timeZone: 'UTC',
     onMeta: fn(),
     onCurrency: fn(),
     onDisplayCurrency: fn(),

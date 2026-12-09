@@ -19,6 +19,8 @@ type AppBarProps = {
   readonly onIdentity: () => void;
   readonly onEdit: () => void;
   readonly onShare: () => void;
+  /** The person's locale, which the purchase time is written in, as the root reads it. */
+  readonly locale: string;
   /** Where the caller places it, such as `sticky top-0`; merged with its own classes. */
   readonly className?: string | undefined;
 };
@@ -36,9 +38,10 @@ export function AppBar({
   onIdentity,
   onEdit,
   onShare,
+  locale,
   className,
 }: AppBarProps) {
-  const when = purchaseTimeText(purchasedAt);
+  const when = purchaseTimeText(purchasedAt, locale);
   const initial = title.trim().charAt(0).toUpperCase();
   const {
     label: statusLabel,

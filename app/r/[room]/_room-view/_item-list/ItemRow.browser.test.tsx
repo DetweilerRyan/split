@@ -38,6 +38,7 @@ async function renderRow(props: Partial<Parameters<typeof ItemRow>[0]> = {}) {
       activeId={alex.id}
       editing={false}
       currency={euro}
+      locale="en-US"
       {...handlers}
       {...props}
     />,

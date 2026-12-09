@@ -8,6 +8,8 @@ type UnclaimedBannerProps = {
   /** The room's participants, whose claims are the ones that count. */
   readonly participants: readonly Participant[];
   readonly currency: CurrencyCode;
+  /** The person's locale, which the unclaimed amounts are written in. */
+  readonly locale: string;
   /** The tips no one is charged, in major units of `currency`, which show as unclaimed. */
   readonly unassignedTip: number;
   readonly filter: 'all' | 'unclaimed' | 'mine';
@@ -18,6 +20,7 @@ export function UnclaimedBanner({
   items,
   participants,
   currency,
+  locale,
   unassignedTip,
   filter,
   onFilter,
@@ -25,7 +28,7 @@ export function UnclaimedBanner({
   const progress = claimProgress(items, participants, currency);
   const statusId = useId();
   function formatAmount(amount: number) {
-    return formatMoney(amount, currency);
+    return formatMoney(amount, currency, locale);
   }
   const label = claimedLabel(progress, unassignedTip, formatAmount);
 

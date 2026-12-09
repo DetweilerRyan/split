@@ -5,10 +5,10 @@ import { usePageHide } from './pageHide';
 import { mergeClasses } from '@/utils/mergeClasses';
 
 /**
- * The example number the field's error shows, 12.5 as the person's locale writes decimals, such as
- * `12.50` or `12,50`. Its digits stay 0 to 9, which are all the field reads, in any locale.
+ * The example number the field's error shows, 12.5 as `locale`, the person's, writes decimals, such
+ * as `12.50` or `12,50`. Its digits stay 0 to 9, which are all the field reads, in any locale.
  */
-export function exampleDecimal(locale?: string): string {
+export function exampleDecimal(locale: string): string {
   return fieldText(12.5, 2, locale);
 }
 
@@ -16,13 +16,13 @@ export function exampleDecimal(locale?: string): string {
  * The field's text for a stored value: blank for none, an amount with at least its currency's
  * decimals, such as `12.50`, and a rate as stored.
  */
-function storedText(value: number | '', currency: CurrencyCode | null): string {
+function storedText(value: number | '', currency: CurrencyCode | null, locale: string): string {
   if (value === '') return '';
-  return fieldText(value, currency === null ? 0 : currencyExponent(currency));
+  return fieldText(value, currency === null ? 0 : currencyExponent(currency), locale);
 }
 
 /** What a field says when what's typed isn't a number. */
-export function unreadableNumberMessage(locale?: string): string {
+export function unreadableNumberMessage(locale: string): string {
   return `Type a number, such as ${exampleDecimal(locale)}.`;
 }
 
@@ -45,7 +45,7 @@ export type FieldRefusal =
 export type FieldCommit = 'accepted' | FieldRefusal;
 
 /** What a field says when it refuses what's typed, naming the rule or the limit that refuses it. */
-export function refusalMessage(refusal: FieldRefusal, locale?: string): string {
+export function refusalMessage(refusal: FieldRefusal, locale: string): string {
   if (refusal === 'notANumber') return unreadableNumberMessage(locale);
   if (refusal === 'negativeTip')
     return `Type a tip of ${MIN_TIP} or more; a tip can't be negative.`;
@@ -114,6 +114,8 @@ type DecimalInputProps = Readonly<Omit<ComponentProps<'input'>, OwnInputProps>> 
    * euros. `null` for a rate, which it shows as stored.
    */
   readonly currency: CurrencyCode | null;
+  /** The person's locale, whose decimal separator the field shows, as its root reads it. */
+  readonly locale: string;
   /**
    * Takes what the person typed, when they leave the field, press Enter, or leave the page. Returns
    * why it's refused, when it is, so the field keeps the text and says so.
@@ -126,8 +128,8 @@ type DecimalInputProps = Readonly<Omit<ComponentProps<'input'>, OwnInputProps>> 
  * from this person or a peer, replaces what's typed, and its error. A new currency only reformats
  * the value, so it keeps what the person typed. The input stays mounted, so it keeps focus.
  */
-function useFieldText(value: number | '', currency: CurrencyCode | null) {
-  const stored = storedText(value, currency);
+function useFieldText(value: number | '', currency: CurrencyCode | null, locale: string) {
+  const stored = storedText(value, currency, locale);
   const [shown, setShown] = useState({ value, text: stored });
   const [text, setText] = useState(stored);
   const [refusal, setRefusal] = useState<FieldRefusal | null>(null);
@@ -152,13 +154,14 @@ function useFieldText(value: number | '', currency: CurrencyCode | null) {
 export function DecimalInput({
   value,
   currency,
+  locale,
   onCommit,
   'aria-describedby': describedBy,
   className,
   ...input
 }: DecimalInputProps) {
   const errorId = useId();
-  const { stored, text, setText, refusal, setRefusal } = useFieldText(value, currency);
+  const { stored, text, setText, refusal, setRefusal } = useFieldText(value, currency, locale);
   const onPageHide = usePageHide();
   /**
    * Writes what's typed, unless it's unchanged: passing through writes nothing, so it can't replace
@@ -194,7 +197,7 @@ export function DecimalInput({
       />
       {refusal !== null && (
         <span id={errorId} className="block text-xs font-semibold text-rose-700">
-          {refusalMessage(refusal)}
+          {refusalMessage(refusal, locale)}
         </span>
       )}
     </>

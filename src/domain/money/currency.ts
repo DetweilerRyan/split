@@ -94,10 +94,10 @@ export function fromMinor(minor: number, code: CurrencyCode): number {
 }
 
 /**
- * An amount as it's shown, in the viewer's locale unless `locale` names another, with exactly its
- * currency's decimals, so what's shown is what the split counts.
+ * An amount as it's shown in `locale`, the viewer's, with exactly its currency's decimals, so what's
+ * shown is what the split counts.
  */
-export function formatMoney(amount: number, code: CurrencyCode, locale?: string): string {
+export function formatMoney(amount: number, code: CurrencyCode, locale: string): string {
   const decimals = currencyExponent(code);
   return new Intl.NumberFormat(locale, {
     style: 'currency',

@@ -192,14 +192,6 @@ describe('fieldText', () => {
   it('writes out a large number in full', () => {
     expect(fieldText(1.5e21, 2, 'en-US')).toBe('1500000000000000000000.00');
   });
-
-  it("writes in the viewer's locale when given none", () => {
-    expect(fieldText(12.5, 2)).toBe(
-      new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, useGrouping: false }).format(
-        12.5,
-      ),
-    );
-  });
 });
 
 describe('formatRate', () => {
@@ -211,12 +203,6 @@ describe('formatRate', () => {
     ['de-DE', 1234.5, '1.234,5000'],
   ])('writes a rate in %s to 4 decimals', (locale, rate, text) => {
     expect(formatRate(rate, locale)).toBe(text);
-  });
-
-  it("writes in the viewer's locale when given none", () => {
-    expect(formatRate(1.08)).toBe(
-      formatRate(1.08, new Intl.NumberFormat().resolvedOptions().locale),
-    );
   });
 });
 

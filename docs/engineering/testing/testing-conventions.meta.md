@@ -76,6 +76,9 @@ Moved with the rules to [component and hook testing's sidecar](component-and-hoo
   - **Count on [#293](https://github.com/DetweilerRyan/split/issues/293#issuecomment-7555489735):** no `vi.stubGlobal` or `vi.unstubAllGlobals` anywhere, so the ban guards future tests.
 - **Fake timers count as replacing a global.** `vi.useFakeTimers` swaps the timer globals for every module, so a test passes a fake scheduler instead, as #299's design planned.
   - **Lint refuses `vi.useFakeTimers` since #299's second pull request,** in every list that refuses `vi.stubGlobal`. That pull request left no test using it, anywhere in the repository, so the ban guards future tests, as #293's does.
+- **Lint refuses `vi.stubEnv` since [#300](https://github.com/DetweilerRyan/split/issues/300),** in every list that refuses `vi.stubGlobal`. It changes `process.env` for every module that reads it, as a stubbed global does.
+  - **`mealInfo.test.ts` was the last use,** setting `TZ` to vary the default time zone. Its tests now pass the locale, and the format names its zone.
+  - **A fixed locale and time zone** keep a test's result off the machine's settings. The browser project's Chromium runs in `en-US` and UTC, but Node's unit project takes the machine's.
 - **`vi` only by its name, since #299's second pull request,** as the owner decided in its first review ([decision](https://github.com/DetweilerRyan/split/pull/306#issuecomment-7562060298)). Both bans match `vi` by name, so `import { vi as v }`, vitest's `vitest` export, a namespace import and `const w = vi` slipped past them. [`vi.meta.md`](../../../scripts/lint/vi.meta.md) says why it's a local rule.
 - **Restoring an unavoidable replacement in the same test** is #293's ask for the case a seam can't serve. `onTestFinished` runs even when the test fails. A polyfill's own test is the case the session could name.
 

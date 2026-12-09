@@ -36,6 +36,7 @@ async function renderBanner(props: Partial<Parameters<typeof UnclaimedBanner>[0]
       items={items}
       participants={[alex]}
       currency={euro}
+      locale="en-US"
       unassignedTip={0}
       filter="all"
       onFilter={onFilter}

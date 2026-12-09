@@ -15,6 +15,8 @@ type RestaurantDetails = Pick<
 
 type RestaurantModalProps = RestaurantDetails & {
   readonly roomId: RoomId;
+  /** The person's locale, which the purchase time is written in, as the root reads it. */
+  readonly locale: string;
   readonly onClose: () => void;
 };
 
@@ -28,9 +30,9 @@ type DetailRow = {
 };
 
 /** The restaurant details the receipt has, in the order the dialog lists them. */
-function detailRows(details: RestaurantDetails) {
+function detailRows(details: RestaurantDetails, locale: string) {
   const rows: DetailRow[] = [];
-  const when = purchaseTimeText(details.purchasedAt);
+  const when = purchaseTimeText(details.purchasedAt, locale);
   if (when !== null) {
     const unreadable = details.purchasedAt.kind === 'invalid' ? 'date' : null;
     rows.push({ icon: CalendarDays, label: 'When', value: when, link: null, unreadable });
@@ -76,8 +78,8 @@ function detailRows(details: RestaurantDetails) {
   return rows;
 }
 
-export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModalProps) {
-  const rows = detailRows(details);
+export function RestaurantModal({ roomId, locale, onClose, ...details }: RestaurantModalProps) {
+  const rows = detailRows(details, locale);
 
   return (
     <ModalDialog labelledBy="restaurant-title" onClose={onClose}>

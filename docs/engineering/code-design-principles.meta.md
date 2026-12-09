@@ -305,6 +305,8 @@ Asked for on [#116](https://github.com/DetweilerRyan/split/issues/116): the chec
 | Core and shell  | `no-restricted-properties` everywhere: `vi.stubGlobal`, since #299, for #293                                                                                                                            |    0 |                                                                                                                                                                         |
 | Core and shell  | `no-restricted-properties` everywhere: `vi.useFakeTimers`, since #299's second pull request                                                                                                             |    0 | That pull request replaced the last uses, in the toast's, the room's and the exchange rates' tests, with a fake scheduler or a required `now`                           |
 | Core and shell  | `vi/by-name` everywhere: `vi` only under its own name, since #299's second pull request                                                                                                                 |    0 | No test reached `vi` by another name                                                                                                                                    |
+| Core and shell  | `no-restricted-properties` everywhere: `vi.stubEnv`, since #300                                                                                                                                         |    0 | #300 replaced the last uses, `mealInfo.test.ts`'s `TZ` stubs, with a time zone passed in                                                                                |
+| Core and shell  | `intl/no-default-locale` and `intl/no-default-time-zone` everywhere but the roots, since #300                                                                                                           |    0 | #300 passed the root's locale and time zone to every format that read the defaults                                                                                      |
 
 - **`functional/no-module-let` is a rule in the functional plugin,** not a plugin of its own. It's _contained state_'s, as the plugin's other two rules are, so it shares their file, their test setup and their `jsPlugins` entry. None of oxlint's built-in rules fits: `no-var` bans every `var` and no `let`, and `prefer-const` reports only a `let` that's never reassigned.
   - **What counts as module-level:** a `let` in the module's own scope or a namespace's, exported or not, and a `var` that no function or static block holds, since a block doesn't scope a `var`. A `let` in a top-level block, such as a `for` loop's counter, lives only as long as the block. A `declare`d one, or one in a `declare namespace` or `declare global`, names a type and holds nothing.
@@ -323,7 +325,7 @@ Asked for on [#116](https://github.com/DetweilerRyan/split/issues/116): the chec
 - **A parameter or local named like a global,** such as a `fetch` parameter. It isn't the global, so the rules rightly pass it, but a reader may take it for one.
 - **An obscure bare property of `window`,** such as `innerWidth`, `open` or `name`. The rule lists the globals the code uses or is likely to; review has to catch the rest.
 - **A non-root file named `*.root.tsx` under `app/`.** The exemption goes by name, so such a file may name any global. Review has to check a new `.root.tsx` is a container's root.
-- **The `Intl` default locale and time zone.** An `Intl` constructor or `toLocale*` call with no locale reads them, but no global is named. [#300](https://github.com/DetweilerRyan/split/issues/300) tracks passing them in from a root.
+- **The `Intl` default locale and time zone reached in a way the `intl` rules can't see,** such as a spread argument or options built elsewhere. [intl.meta.md](../../scripts/lint/intl.meta.md#gaps) lists them.
 - **A library reading a global inside itself,** such as Liveblocks or y-indexeddb. The rules cover the repository's own code only.
 - **A new property written to a global,** such as `globalThis.cache = new Map()`. `no-global-assign` reports only reassigning a read-only global itself, and `no-extend-native` only a built-in's prototype. Review has to catch it.
 - **An import-time side effect** outside the polyfill entry. No rule here tells a module's definitions from its effects. Review has to catch it.
@@ -434,7 +436,7 @@ Found at `main`'s 4584e4f, outside tests, by searching for module-level declarat
   5. **`src/polyfills/` is exempt.** A polyfill's job is the global, and the room's loader, which isn't a root, calls one.
   6. **`src/domain/`'s tests stay under the ban,** as #296 decided. So the list appears twice in `.oxlintrc.json`, with a test that fails when the copies differ.
   7. **#293's `vi.stubGlobal` ban ships in the first pull request,** which closes #293.
-  8. **`console` and `AbortSignal.timeout` stay allowed.** The `Intl` defaults are [#300](https://github.com/DetweilerRyan/split/issues/300).
+  8. **`console` and `AbortSignal.timeout` stay allowed.** The `Intl` defaults were [#300](https://github.com/DetweilerRyan/split/issues/300), [below](#the-default-locale-and-time-zone-300).
 - **"No exemptions" in the issue's rule meant timers too:** a hook that schedules work takes a scheduler. Tests, test helpers, setup files and polyfills are exempt from the lint rule. They aren't exempt from the principle's test, whether a test could pass a fake.
 
 ### Sources
@@ -519,7 +521,23 @@ The third pull request migrated the last two files, and deleted the temporary ov
   - **Each route names both variables in full,** not the whole `process.env` the proposal passed, so Next inlines the base URL there as in the browser. The owner decided it in review round 1, and [types and schemas' sidecar](types-and-schemas.meta.md#the-environment) has why.
   - **The two routes no longer share one client.** Vercel gives each route its own function anyway, so only a local server held one client for both.
   - **`liveblocks.ts` keeps calling `AbortSignal.timeout`,** as decision 8 allows.
-- **`vi.stubEnv` isn't banned.** No test of the server's or `src/env.ts`'s code uses it now. `mealInfo.test.ts` still sets `TZ` with it to vary the `Intl` default time zone, which [#300](https://github.com/DetweilerRyan/split/issues/300) will pass in from a root.
+- **`vi.stubEnv` wasn't banned yet.** No test of the server's or `src/env.ts`'s code used it. `mealInfo.test.ts` still set `TZ` with it until [#300](#the-default-locale-and-time-zone-300).
+
+### The default locale and time zone (#300)
+
+[#300](https://github.com/DetweilerRyan/split/issues/300) is the follow-up decision 8 named. An `Intl` format or a `toLocale*` call given no locale or time zone reads the runtime's, though it names no global.
+
+- **The room's root reads the locale once,** from `Intl.DateTimeFormat().resolvedOptions()`, and passes it down as a prop. That's the locale every format there read before, so the app shows the same.
+  - **The time zone stays the function #306 passed,** `Temporal.Now.timeZoneId`. `ReceiptEditor` calls it when it opens the drawer.
+  - **`RoomServices` holds the locale** beside the room's other services, since `useSharing` writes the summary in it.
+- **The server formats nothing,** so no server root reads a locale. The room view renders only in the browser, and the routes, the MCP tool and the home page write no money or dates.
+- **The domain takes the locale as a required parameter,** not a default. `formatMoney`, `formatRate`, `fieldText`, `decimalSeparator`, `buildExportText` and `formatPurchaseTime` read it from their caller.
+- **A purchase time keeps `timeZone: 'UTC'`.** It's a wall-clock time with no zone, formatted from a UTC instant, so any zone but UTC would shift it.
+- **The checked time of a rate now uses the time zone passed in.** It read the runtime default, unlike `ReceiptEditor`'s other times.
+- **`receiptStore.ts` sorts ids with a fixed `'en'`,** not the viewer's locale. Every peer must order ties alike, so the order can't depend on the machine.
+- **Tests and stories pass a fixed locale and time zone,** usually `'en-US'` and `'UTC'`, and some tests a second locale, such as `'de-DE'`. `mealInfo.test.ts` no longer stubs `TZ`.
+- **`vi.stubEnv` is banned** in every list, as `vi.stubGlobal` is, and `vi/by-name` covers its aliases. Nothing used it once `mealInfo.test.ts` stopped.
+- **Two lint rules report a default,** `intl/no-default-locale` and `intl/no-default-time-zone`. [Their sidecar](../../scripts/lint/intl.meta.md) has the reasons and the gaps.
 
 ### What would reopen it
 

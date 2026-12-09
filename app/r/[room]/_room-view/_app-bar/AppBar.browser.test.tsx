@@ -22,7 +22,7 @@ const enzo = {
 async function renderBar(props: Partial<Parameters<typeof AppBar>[0]> = {}) {
   const handlers = { onDetails: vi.fn(), onIdentity: vi.fn(), onEdit: vi.fn(), onShare: vi.fn() };
   const screen = await render(
-    <AppBar {...enzo} you={null} editing={false} {...handlers} {...props} />,
+    <AppBar {...enzo} you={null} editing={false} locale="en-US" {...handlers} {...props} />,
   );
   return { screen, banner: screen.getByRole('banner'), ...handlers };
 }
@@ -42,6 +42,13 @@ describe('AppBar', () => {
     await expect.element(details.getByText('Dinner')).toBeVisible();
     await userEvent.click(details);
     expect(onDetails).toHaveBeenCalledOnce();
+  });
+
+  it('writes when it was in the locale it is given', async () => {
+    const { banner } = await renderBar({ locale: 'de-DE' });
+    await expect
+      .element(banner.getByText('Fr., 6. März 2026 · 19:30', { exact: true }))
+      .toBeVisible();
   });
 
   it('shows only the day when the receipt has no time', async () => {

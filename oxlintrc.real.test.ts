@@ -41,7 +41,11 @@ function runOxlint(files: Readonly<Record<string, string>>, format: 'unix' | 'js
   writeFileSync(
     join(cwd, 'globals.d.ts'),
     'declare var process: { readonly env: Readonly<Record<string, string | undefined>> };\n' +
-      'declare var vi: { stubGlobal(name: string, value: unknown): void; useFakeTimers(): void };\n',
+      'declare var vi: {\n' +
+      '  stubGlobal(name: string, value: unknown): void;\n' +
+      '  useFakeTimers(): void;\n' +
+      '  stubEnv(name: string, value: string): void;\n' +
+      '};\n',
   );
   mkdirSync(join(cwd, 'scripts'));
   symlinkSync(plugins, join(cwd, 'scripts/lint'));
@@ -348,12 +352,13 @@ function refusalsIn(folders: readonly string[], names: readonly string[], rule: 
 /** Every global and hidden input a root may name, read in one file. */
 const everyGlobal = `export const reads = [${[...rootGlobals, ...hiddenInputs, 'process.env.HOME'].join(', ')}];\n`;
 
-/** Proxy, Date, vi.stubGlobal and vi.useFakeTimers, which no override lets a file use. */
+/** Proxy, Date, vi.stubGlobal, vi.useFakeTimers and vi.stubEnv, which no override lets a file use. */
 const alwaysBanned = [
   'export const p = new Proxy({}, {});',
   'export const now = Date.now();',
   "vi.stubGlobal('fetch', undefined);",
   'vi.useFakeTimers();',
+  "vi.stubEnv('TZ', 'UTC');",
   '',
 ].join('\n');
 
@@ -527,7 +532,7 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     });
   });
 
-  it('still refuses Proxy, Date, vi.stubGlobal and vi.useFakeTimers in a root, a test and a polyfill', () => {
+  it('still refuses Proxy, Date and the vi bans in a root, a test and a polyfill', () => {
     const files = {
       'app/r/[room]/_room-view/RoomView.root.tsx': alwaysBanned,
       'app/page.test.ts': alwaysBanned,
@@ -542,6 +547,7 @@ describe('.oxlintrc.json’s composition-root checks', () => {
           `${path}:2 [eslint(no-restricted-globals)]`,
           `${path}:3 [eslint(no-restricted-properties)]`,
           `${path}:4 [eslint(no-restricted-properties)]`,
+          `${path}:5 [eslint(no-restricted-properties)]`,
         ])
         .toSorted(),
     });
@@ -699,8 +705,49 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     });
   });
 
+  it('refuses vi.stubEnv in a test anywhere, even where a global may be named', () => {
+    // #300: a test passes the variables, or the locale and time zone, rather than changing them.
+    const files = {
+      'app/r/[room]/_room-view/Toast.browser.test.tsx': "vi.stubEnv('TZ', 'UTC');\n",
+      'app/r/[room]/_room-view/RoomView.root.tsx': "vi.stubEnv('TZ', 'UTC');\n",
+      'src/sync/store.test.ts': 'export const { stubEnv } = vi;\n',
+      'src/domain/meal.test.ts': "vi.stubEnv('TZ', 'UTC');\n",
+      'src/polyfills/temporal.test.ts': "vi.stubEnv('TZ', 'UTC');\n",
+      'scripts/tool.test.ts': "vi['stubEnv']('TZ', 'UTC');\n",
+      'e2e/steps.test.ts': "vi.stubEnv('TZ', 'UTC');\n",
+    };
+
+    expect(restrictions(files)).toEqual({
+      status: 1,
+      problems: Object.keys(files)
+        .map((path) => `${path}:1 [eslint(no-restricted-properties)]`)
+        .toSorted(),
+    });
+  });
+
+  it('refuses vi.stubEnv reached by another name, which only vi/by-name sees', () => {
+    const files = {
+      'app/r/[room]/_room-view/Toast.browser.test.tsx':
+        "import { vi as v } from 'vitest';\nv.stubEnv('TZ', 'UTC');\n",
+      'src/domain/meal.test.ts': "import { vitest } from 'vitest';\nvitest.stubEnv('TZ', 'UTC');\n",
+      'scripts/tool.test.ts': "import * as vt from 'vitest';\nvt.vi.stubEnv('TZ', 'UTC');\n",
+      'e2e/steps.test.ts': "import { vi } from 'vitest';\nconst w = vi;\nw.stubEnv('TZ', 'UTC');\n",
+    };
+
+    const { status, problems } = lint(files);
+
+    expect(status).toBe(1);
+    expect(problems.filter((problem) => problem.includes('(no-restricted-'))).toEqual([]);
+    expect(problems.filter((problem) => problem.includes('(by-name)'))).toEqual([
+      'app/r/[room]/_room-view/Toast.browser.test.tsx:1 [vi(by-name)]',
+      'e2e/steps.test.ts:2 [vi(by-name)]',
+      'scripts/tool.test.ts:1 [vi(by-name)]',
+      'src/domain/meal.test.ts:1 [vi(by-name)]',
+    ]);
+  });
+
   it('refuses each way of reaching vi by another name, in a test anywhere', () => {
-    // #299: the bans on vi.stubGlobal and vi.useFakeTimers follow only the name vi.
+    // #299: the bans on vi.stubGlobal, vi.useFakeTimers and vi.stubEnv follow only the name vi.
     const files = {
       'app/r/[room]/_room-view/Toast.browser.test.tsx':
         "import { vi as v } from 'vitest';\nv.useFakeTimers();\n",
@@ -720,13 +767,14 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     ]);
   });
 
-  it('names core and shell when refusing the environment, the clock, vi.stubGlobal or vi.useFakeTimers', () => {
+  it('names core and shell when refusing the environment, the clock or a vi ban', () => {
     const { status, output } = runOxlint(
       {
         'src/sync/env.ts': 'export const e = process.env.HOME;\n',
         'src/sync/now.ts': 'export const n = Temporal.Now.instant();\n',
         'src/sync/stub.test.ts': "vi.stubGlobal('fetch', undefined);\n",
         'src/sync/timers.test.ts': 'vi.useFakeTimers();\n',
+        'src/sync/env.test.ts': "vi.stubEnv('TZ', 'UTC');\n",
       },
       'json',
     );
@@ -743,6 +791,85 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     );
     expect(output).toContain(
       `"help": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."`,
+    );
+    expect(output).toContain(
+      `"help": "Pass the code the variables, or the value it needs, instead of changing process.env, which every module that reads it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."`,
+    );
+  });
+});
+
+describe('intl/no-default-locale and intl/no-default-time-zone, from scripts/lint/intl.ts', () => {
+  /** A format given no locale on line 1, and a date format given no time zone on line 2. */
+  const readsDefaults = [
+    'export const price = new Intl.NumberFormat().format(1);',
+    "export const time = new Intl.DateTimeFormat('en-US', { timeStyle: 'short' }).format(0);",
+    '',
+  ].join('\n');
+
+  /** The intl plugin's problems among `files`' problems. */
+  function intlProblems(files: Readonly<Record<string, string>>) {
+    return lint(files).problems.filter((problem) => problem.includes('[intl('));
+  }
+
+  /** The two problems `readsDefaults` gives in each of `paths`. */
+  function bothIn(paths: readonly string[]) {
+    return paths
+      .flatMap((path) => [
+        `${path}:1 [intl(no-default-locale)]`,
+        `${path}:2 [intl(no-default-time-zone)]`,
+      ])
+      .toSorted();
+  }
+
+  it('reports a default locale or time zone in app/, src/, scripts/ and e2e/, tests and stories included', () => {
+    const paths = [
+      'app/r/[room]/_room-view/Price.tsx',
+      'app/r/[room]/_room-view/Price.browser.test.tsx',
+      'app/r/[room]/_room-view/Price.stories.tsx',
+      'app/r/[room]/_room-view/price.testing.ts',
+      'src/domain/receipt/meal.ts',
+      'src/domain/receipt/meal.test.ts',
+      'src/sync/store.ts',
+      'scripts/tool.ts',
+      'e2e/steps.ts',
+    ];
+    expect(intlProblems(Object.fromEntries(paths.map((path) => [path, readsDefaults])))).toEqual(
+      bothIn(paths),
+    );
+  });
+
+  it('lets a composition root read the default locale and time zone, to pass them down', () => {
+    expect(
+      intlProblems({
+        'app/r/[room]/_room-view/RoomView.root.tsx': readsDefaults,
+        'app/r/[room]/page.tsx': readsDefaults,
+        'app/layout.tsx': readsDefaults,
+        'app/api/rooms/route.ts': readsDefaults,
+      }),
+    ).toEqual([]);
+  });
+
+  it("still reports a root's test, and a file named like a root outside app/", () => {
+    const paths = [
+      'app/r/[room]/_room-view/RoomView.root.test.tsx',
+      'app/r/[room]/page.test.tsx',
+      'src/sync/Store.root.tsx',
+      'src/page.tsx',
+    ];
+    expect(intlProblems(Object.fromEntries(paths.map((path) => [path, readsDefaults])))).toEqual(
+      bothIn(paths),
+    );
+  });
+
+  it('says to take the locale and the time zone from the root', () => {
+    const { status, output } = runOxlint({ 'src/sync/store.ts': readsDefaults }, 'json');
+
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "`Intl.NumberFormat` reads the runtime's default locale when it's given none. Take the locale as an argument from the root that builds this code, and pass it here (core and shell, docs/engineering/code-design-principles.md). A test or a story passes a fixed one.",
+    );
+    expect(output).toContain(
+      "`Intl.DateTimeFormat` reads the runtime's default time zone when its options name none. Take the time zone as an argument from the root that builds this code, and pass it as `timeZone` (core and shell, docs/engineering/code-design-principles.md). A plain date or time reads the same in any zone, so pass it 'UTC'.",
     );
   });
 });

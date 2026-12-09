@@ -52,9 +52,11 @@ function receiptWith(
 
 const receipt = receiptWith();
 
-async function renderSummary(snapshot: RoomSnapshot) {
+async function renderSummary(snapshot: RoomSnapshot, locale = 'en-US') {
   const onCopySummary = vi.fn();
-  const screen = await render(<ReceiptSummary snapshot={snapshot} onCopySummary={onCopySummary} />);
+  const screen = await render(
+    <ReceiptSummary snapshot={snapshot} onCopySummary={onCopySummary} locale={locale} />,
+  );
   // Each line of the summary, its term and its value as a person reads them.
   async function expectRow(term: string, value: string) {
     await expect
@@ -102,13 +104,21 @@ describe('ReceiptSummary: the printed total', () => {
 
   it('announces the notice in a region that is there before the items stop adding up', async () => {
     const screen = await render(
-      <ReceiptSummary snapshot={receiptWith({ total: 15.5 })} onCopySummary={vi.fn()} />,
+      <ReceiptSummary
+        snapshot={receiptWith({ total: 15.5 })}
+        onCopySummary={vi.fn()}
+        locale="en-US"
+      />,
     );
     const status = screen.getByRole('status');
     await expect.element(status).toHaveAttribute('aria-live', 'polite');
     await expect.element(status).toBeEmptyDOMElement();
     await screen.rerender(
-      <ReceiptSummary snapshot={receiptWith({ total: 17 })} onCopySummary={vi.fn()} />,
+      <ReceiptSummary
+        snapshot={receiptWith({ total: 17 })}
+        onCopySummary={vi.fn()}
+        locale="en-US"
+      />,
     );
     await expect
       .element(status)
@@ -183,6 +193,20 @@ describe('ReceiptSummary', () => {
       receiptWith({ displayCurrency: 'KRW', rate: 1450.5, rateDate: '2026-11-20' }),
     );
     await expectRow('Exchange rate (2026-11-20)', '1,450.5000 KRW / EUR');
+  });
+
+  it('writes the totals, the notice and the rate in the locale it is given', async () => {
+    const { screen, expectRow } = await renderSummary(
+      receiptWith({ total: 17, displayCurrency: 'USD', rate: 1.08, rateDate: '2026-03-06' }),
+      'de-DE',
+    );
+    await expectRow('Items subtotal', '15,50\u00a0€');
+    await expectRow('Receipt total', '17,00\u00a0€');
+    await expectRow('Exchange rate (2026-03-06)', '1,0800 USD / EUR');
+    await expect
+      .element(screen.getByRole('status'))
+      // toHaveTextContent reads each run of whitespace, the no-break space included, as one space.
+      .toHaveTextContent('Items add up to 15,50 €; receipt total is 17,00 €.');
   });
 
   it("gives a fetched rate's date as written, and says it can't be read, when it isn't a date", async () => {

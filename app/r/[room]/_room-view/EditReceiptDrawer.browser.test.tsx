@@ -28,10 +28,17 @@ const failed: RefreshStatus = { status: 'failed', checkedAt: null };
 /** Shown in dollars at 1.08, the rate looked up on 6 March. */
 const inDollars = { displayCurrency: 'USD', rate: 1.08, rateDate: '2026-03-06' } as const;
 
-/** Renders the drawer for the receipt with `details`, written as the room stores them. */
+/**
+ * Renders the drawer for the receipt with `details`, written as the room stores them, for a person
+ * in `place`'s locale and time zone, en-US and UTC unless it names others.
+ */
 async function renderDrawer(
   details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
   refresh: RefreshStatus = { status: 'idle', checkedAt: null },
+  place: { readonly locale: string; readonly timeZone: string } = {
+    locale: 'en-US',
+    timeZone: 'UTC',
+  },
 ) {
   const handlers = {
     onMeta: vi.fn(),
@@ -51,6 +58,8 @@ async function renderDrawer(
         peers: [],
       }}
       refresh={refresh}
+      locale={place.locale}
+      timeZone={place.timeZone}
       {...handlers}
     />,
     { wrapper: fakePageHide().wrapper },
@@ -574,7 +583,7 @@ describe('EditReceiptDrawer: converting shares', () => {
 });
 
 describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
-  // 14:05 UTC on 30 November 2026. The browser tests run in en-US, in UTC.
+  // 14:05 UTC on 30 November 2026, shown in en-US, in UTC, unless a test names another place.
   const checkedAt = Temporal.Instant.from('2026-11-30T14:05Z').epochMilliseconds;
   const rateName = 'Rate (1 EUR = ? USD) · 2026-03-06';
 
@@ -626,6 +635,15 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
     await expect
       .element(screen.getByRole('button', { name: 'Refresh' }))
       .not.toHaveAttribute('aria-disabled');
+  });
+
+  it('shows when the rate was checked in the locale and time zone it is given', async () => {
+    const { screen } = await renderDrawer(
+      inDollars,
+      { status: 'updated', checkedAt },
+      { locale: 'de-DE', timeZone: 'Europe/Rome' },
+    );
+    await expect.element(screen.getByText('Checked 15:05')).toBeVisible();
   });
 
   it('keeps the checked time while another refresh is out', async () => {

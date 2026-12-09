@@ -123,6 +123,7 @@ type AmountFieldProps = {
   readonly value: number | '';
   /** The amount's currency, whose decimals the field shows at least. */
   readonly currency: CurrencyCode;
+  readonly locale: string;
   /** Writes what the person typed, as `commitAmount` or `commitOptionalAmount` does. */
   readonly onCommit: (text: string) => FieldCommit;
 };
@@ -131,7 +132,7 @@ type AmountFieldProps = {
  * A field that edits one of the receipt's amounts, with the text it holds when that didn't decode.
  * Text that isn't a number writes nothing.
  */
-function AmountField({ label, amount, value, currency, onCommit }: AmountFieldProps) {
+function AmountField({ label, amount, value, currency, locale, onCommit }: AmountFieldProps) {
   const inputId = useId();
   const noteId = useId();
   return (
@@ -143,6 +144,7 @@ function AmountField({ label, amount, value, currency, onCommit }: AmountFieldPr
         id={inputId}
         value={value}
         currency={currency}
+        locale={locale}
         aria-describedby={amount.kind === 'invalid' ? noteId : undefined}
         onCommit={onCommit}
       />
@@ -187,12 +189,19 @@ function refreshMessageClass(status: RefreshStatus['status']) {
   return status === 'failed' ? 'font-semibold text-amber-800' : 'text-slate-600';
 }
 
-/** The time of day, in the person's locale, such as 14:05 or 2:05 PM. */
-const timeOfDay = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+/** The time of day at `epochMilliseconds`, in a locale and time zone, such as 14:05 or 2:05 PM. */
+function timeOfDay(epochMilliseconds: number, locale: string, timeZone: string) {
+  return new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone }).format(
+    epochMilliseconds,
+  );
+}
 
 type RateFieldProps = {
   readonly snapshot: RoomSnapshot;
   readonly refresh: RefreshStatus;
+  readonly locale: string;
+  /** The person's time zone, such as `Europe/Rome`, which the time a rate was checked is shown in. */
+  readonly timeZone: string;
   readonly onRefreshRate: () => void;
   readonly onRate: (rate: Rate | null) => void;
 };
@@ -201,7 +210,7 @@ type RateFieldProps = {
  * The rate to the display currency, which the person types or refreshes, with when it was last
  * checked and what the last refresh did.
  */
-function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps) {
+function RateField({ snapshot, refresh, locale, timeZone, onRefreshRate, onRate }: RateFieldProps) {
   const rateId = useId();
   const checkedId = useId();
   const refreshMessageId = useId();
@@ -227,7 +236,9 @@ function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps)
           {refresh.checkedAt !== null && (
             <>
               <span aria-hidden="true"> · </span>
-              <span id={checkedId}>{`Checked ${timeOfDay.format(refresh.checkedAt)}`}</span>
+              <span
+                id={checkedId}
+              >{`Checked ${timeOfDay(refresh.checkedAt, locale, timeZone)}`}</span>
             </>
           )}
         </p>
@@ -238,6 +249,7 @@ function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps)
               aria-describedby={described}
               value={snapshot.rate ?? ''}
               currency={null}
+              locale={locale}
               onCommit={(text) => commitRate(text, onRate)}
             />
           </span>
@@ -268,6 +280,7 @@ function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps)
 
 type AddItemFormProps = {
   readonly currency: CurrencyCode;
+  readonly locale: string;
   readonly onAddItem: (name: string, en: string, eur: Amount) => void;
 };
 
@@ -275,7 +288,7 @@ type AddItemFormProps = {
  * The form that adds an item: its name, an English translation and its price. A blank price adds
  * the item at 0; a price that isn't a number, or is past the limit, adds nothing, and says why.
  */
-function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
+function AddItemForm({ currency, locale, onAddItem }: AddItemFormProps) {
   const [name, setName] = useState('');
   const [english, setEnglish] = useState('');
   const [price, setPrice] = useState('');
@@ -329,7 +342,7 @@ function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
         />
         {priceRefusal !== null && (
           <span id={priceErrorId} className="block text-xs font-semibold text-rose-700">
-            {refusalMessage(priceRefusal)}
+            {refusalMessage(priceRefusal, locale)}
           </span>
         )}
       </span>
@@ -350,6 +363,10 @@ type EditReceiptDrawerProps = {
   readonly refresh: RefreshStatus;
   readonly onRate: (rate: Rate | null) => void;
   readonly onAddItem: (name: string, en: string, eur: Amount) => void;
+  /** The person's locale, which the fields' numbers and the checked time are written in. */
+  readonly locale: string;
+  /** The person's time zone, such as `Europe/Rome`, which the time a rate was checked is shown in. */
+  readonly timeZone: string;
 };
 
 export function EditReceiptDrawer({
@@ -361,6 +378,8 @@ export function EditReceiptDrawer({
   refresh,
   onRate,
   onAddItem,
+  locale,
+  timeZone,
 }: EditReceiptDrawerProps) {
   const currencies = listCurrencies();
 
@@ -417,6 +436,8 @@ export function EditReceiptDrawer({
           <RateField
             snapshot={snapshot}
             refresh={refresh}
+            locale={locale}
+            timeZone={timeZone}
             onRefreshRate={onRefreshRate}
             onRate={onRate}
           />
@@ -430,6 +451,7 @@ export function EditReceiptDrawer({
               : ''
           }
           currency={bankChargeCurrency(snapshot)}
+          locale={locale}
           onCommit={(text) =>
             commitAmount(text, bankChargeCurrency(snapshot), (amount) => onMeta('bankUsd', amount))
           }
@@ -439,6 +461,7 @@ export function EditReceiptDrawer({
           amount={snapshot.total}
           value={snapshot.total.kind === 'valid' ? snapshot.total.value : ''}
           currency={snapshot.currency}
+          locale={locale}
           onCommit={(text) =>
             commitOptionalAmount(text, snapshot.currency, (amount) => onMeta('total', amount))
           }
@@ -448,6 +471,7 @@ export function EditReceiptDrawer({
           amount={snapshot.cardTipEur}
           value={tipValue(snapshot.cardTipEur)}
           currency={snapshot.currency}
+          locale={locale}
           onCommit={(text) =>
             commitTip(text, snapshot.currency, (tip) => onMeta('cardTipEur', tip))
           }
@@ -457,12 +481,13 @@ export function EditReceiptDrawer({
           amount={snapshot.cashTipEur}
           value={tipValue(snapshot.cashTipEur)}
           currency={snapshot.currency}
+          locale={locale}
           onCommit={(text) =>
             commitTip(text, snapshot.currency, (tip) => onMeta('cashTipEur', tip))
           }
         />
       </div>
-      <AddItemForm currency={snapshot.currency} onAddItem={onAddItem} />
+      <AddItemForm currency={snapshot.currency} locale={locale} onAddItem={onAddItem} />
     </section>
   );
 }
