@@ -32,8 +32,11 @@ const inWords = new Intl.NumberFormat('en', { notation: 'compact', compactDispla
 /** Why a field refuses what's typed: it isn't a number, or it's an amount or a rate past its limit. */
 export type FieldRefusal = 'notANumber' | 'amountPastLimit' | 'ratePastLimit';
 
-/** What committing a field's text did: wrote it, or refused it, and why. */
-export type FieldCommit = 'written' | FieldRefusal;
+/**
+ * What committing a field's text did: accepted it, whether or not that wrote anything, or refused
+ * it, and why. A blank field over a stored value that didn't decode is accepted, writing nothing.
+ */
+export type FieldCommit = 'accepted' | FieldRefusal;
 
 /** What a field says when it refuses what's typed, naming the limit when that's why. */
 export function refusalMessage(refusal: FieldRefusal, locale?: string): string {
@@ -63,10 +66,10 @@ export function commitTyped<V>(
   switch (typed.kind) {
     case 'valid':
       write(typed.value);
-      return 'written';
+      return 'accepted';
     case 'empty':
       write(null);
-      return 'written';
+      return 'accepted';
     case 'invalid':
       return 'notANumber';
     case 'pastLimit':
@@ -153,7 +156,7 @@ export function DecimalInput({
     if (text === stored) setRefusal(null);
     else {
       const committed = onCommit(text);
-      setRefusal(committed === 'written' ? null : committed);
+      setRefusal(committed === 'accepted' ? null : committed);
     }
   }
   // Leaving the page doesn't always blur the field, as when a phone switches apps, so what's typed

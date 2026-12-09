@@ -19,16 +19,20 @@ function textToNumber(text: string): number {
 
 /**
  * The largest amount, either way, a receipt may hold: one billion. Its minor units stay safe
- * integers, with room for a receipt's sums. The arithmetic:
+ * integers, with room for a seed's sums. The arithmetic:
  *
  * - The largest exponent in `iso4217.json` is 4, as in CLF, so an amount is at most 10^13 minor units.
- * - A seed holds at most 200 items, `MAX_ITEMS`, and two tips. A receipt's totals, and each
- *   person's share of its items, add up at most those 202 amounts: 202 × 10^13 = 2.02 × 10^15.
+ * - A seed holds at most 200 items, `MAX_ITEMS`, and two tips. Its totals, and each person's share
+ *   of its items, add up at most those 202 amounts: 202 × 10^13 = 2.02 × 10^15.
  * - That's under `Number.MAX_SAFE_INTEGER`, about 9.007 × 10^15, with room to spare: 4.4 times.
  *
- * A share of a tip stays within the tip while no one's items come to less than zero. A total
- * converted to the display currency isn't bounded by this. A test in `receiptSeed.test.ts` checks
- * the arithmetic against the list's exponents and `MAX_ITEMS`.
+ * A room can grow past a seed's 200 items, as people and peers add them. Its sums stay finite, but
+ * aren't exact past roughly 900 amounts at the limit in CLF, which the currency picker doesn't
+ * offer, 9,000 in KWD and 90,000 in EUR.
+ *
+ * A share of a tip stays within the tip while no participant claims a discount. A total converted
+ * to the display currency isn't bounded by this. A test in `receiptSeed.test.ts` checks the
+ * arithmetic against the list's exponents and `MAX_ITEMS`.
  */
 export const MAX_AMOUNT = 1_000_000_000;
 
