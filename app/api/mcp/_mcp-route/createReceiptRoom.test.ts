@@ -79,6 +79,20 @@ describe('creating a receipt room', () => {
     }
   });
 
+  it('makes a new room id for each receipt, so a second room is created beside the first', async () => {
+    const { docs, provisioner } = fakeProvisioner();
+
+    const first = await createReceiptRoom(provisioner, origin, seed);
+    const second = await createReceiptRoom(provisioner, origin, seed);
+
+    expect(first.isError).toBeUndefined();
+    expect(second.isError).toBeUndefined();
+    expect(docs.size).toBe(2);
+    const [roomId] = [...docs.keys()];
+    assert(roomId !== undefined, 'a room was created');
+    await expect(provisioner.create(roomId)).rejects.toThrow(`Room ${roomId} already exists`);
+  });
+
   it('creates a room converting nothing for a receipt whose display currency is its own currency', async () => {
     const { docs, provisioner } = fakeProvisioner();
     const own = receiptSeedSchema.parse({

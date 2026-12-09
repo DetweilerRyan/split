@@ -38,6 +38,10 @@ describe('sessionUserId', () => {
     expect(sessionUserId(() => storage)).toBe(made);
   });
 
+  it('makes a different id on each device', () => {
+    expect(sessionUserId(() => fakeStorage())).not.toBe(sessionUserId(() => fakeStorage()));
+  });
+
   it("replaces a kept value that isn't a session user id", () => {
     const storage = fakeStorage({ [SESSION_USER_ID_KEY]: 'anonymous' });
 
