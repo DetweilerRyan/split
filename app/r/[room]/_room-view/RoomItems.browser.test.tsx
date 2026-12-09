@@ -38,7 +38,7 @@ describe('RoomItems', () => {
     await expect.element(screen.getByText('€13.00 unclaimed')).toBeVisible();
   });
 
-  it('shows the tips as unclaimed until someone claims an item, then splits them', async () => {
+  it('shows the tips as unclaimed until someone claims an item, then no longer shows them', async () => {
     const store = new ReceiptStore(new Y.Doc());
     store.setMeta('currency', currencyCodeSchema.decode('EUR'));
     store.setMeta('cardTipEur', amountSchema(defaultCurrencyCode).decode(2));
