@@ -142,11 +142,11 @@ function ItemClaimer({
             {claimedByMe && <Check size={14} />}
           </span>
           <span className="min-w-0">
-            <span className="block wrap-break-word text-sm font-extrabold text-slate-900">
+            <span className="block text-sm font-extrabold wrap-break-word text-slate-900">
               {item.name}
             </span>
             {item.en !== '' && (
-              <span className="block text-xs italic text-slate-500">{item.en}</span>
+              <span className="block text-xs text-slate-500 italic">{item.en}</span>
             )}
           </span>
         </button>
@@ -154,7 +154,7 @@ function ItemClaimer({
           className={mergeClasses(
             'font-mono text-sm font-bold',
             // Text that didn't decode can be any length, so it wraps rather than widening the row.
-            item.eur.kind === 'invalid' ? 'min-w-0 max-w-[45%] break-all text-right' : 'shrink-0',
+            item.eur.kind === 'invalid' ? 'max-w-[45%] min-w-0 text-right break-all' : 'shrink-0',
           )}
         >
           <AmountText

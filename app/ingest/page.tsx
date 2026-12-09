@@ -18,7 +18,7 @@ export default function OldLinkPage() {
         <p className="mt-2 text-slate-600">
           SplitSmart no longer opens links in this format. Ask whoever sent it for a new room link.
         </p>
-        <Link href="/" className="button-secondary mt-4 min-h-11 text-sm">
+        <Link href="/" className="mt-4 button-secondary min-h-11 text-sm">
           About SplitSmart
         </Link>
       </section>

@@ -45,7 +45,7 @@ export function ItemList(props: ItemListProps) {
   );
 
   return (
-    <section className="card overflow-hidden" aria-labelledby={headingId}>
+    <section className="overflow-hidden card" aria-labelledby={headingId}>
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
         <div>
           <h2 id={headingId} className="font-extrabold text-slate-900">

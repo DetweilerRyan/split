@@ -3,7 +3,7 @@ import { mergeClasses } from './mergeClasses';
 
 describe('mergeClasses', () => {
   it('lets a later utility win over an earlier one it conflicts with', () => {
-    expect(mergeClasses('p-2 mt-1', 'p-4')).toBe('mt-1 p-4');
+    expect(mergeClasses('mt-1 p-2', 'p-4')).toBe('mt-1 p-4');
   });
 
   it("keeps the app's own component classes beside the utilities", () => {

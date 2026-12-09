@@ -33,7 +33,7 @@ export function IdentityModal({
     <ModalDialog labelledBy="identity-title" onClose={onClose}>
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-indigo-600">
+          <p className="text-xs font-bold tracking-wider text-indigo-600 uppercase">
             Live P2P session
           </p>
           <h2 id="identity-title" className="mt-1 text-lg font-extrabold">

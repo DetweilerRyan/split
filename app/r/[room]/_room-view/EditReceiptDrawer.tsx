@@ -375,7 +375,7 @@ export function EditReceiptDrawer({
   const currencies = listCurrencies();
 
   return (
-    <section className="card space-y-4 border-amber-300 bg-amber-50/70 p-4">
+    <section className="space-y-4 card border-amber-300 bg-amber-50/70 p-4">
       <h2 className="font-extrabold text-amber-950">Edit receipt and bank reconciliation</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="field-label">
