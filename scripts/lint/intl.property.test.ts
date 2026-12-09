@@ -241,7 +241,10 @@ const navigatorRead = fc
     },
   }));
 
-/** `Intl`, or one of its formats, handed on under another name, where the rules can't follow it. */
+/**
+ * `Intl`, one of its formats, `navigator`, `Temporal` or `Temporal.Now` handed on under another
+ * name, where the rules can't follow it.
+ */
 const alias = fc.constantFrom<Line>(
   ...(
     [
@@ -254,6 +257,29 @@ const alias = fc.constantFrom<Line>(
       ['{ const Format = self.Intl.NumberFormat; }', 'self'],
     ] as const
   ).map(([code, reaches]) => ({ code, reaches, verdict: { locale: 'aliased', zone: null } })),
+  ...(
+    [
+      ['{ const { language } = navigator; }', 'navigator'],
+      ['{ const nav = globalThis.navigator; }', 'globalThis'],
+    ] as const
+  ).map(([code, reaches]) => ({
+    code,
+    reaches,
+    verdict: { locale: 'navigatorAliased', zone: null },
+  })),
+  ...(
+    [
+      ['{ const { Now } = Temporal; }', 'Temporal'],
+      ['{ const n = Temporal.Now; }', 'Temporal'],
+      ['Temporal.Now.timeZoneId.call(undefined);', 'Temporal'],
+      ['Temporal.Now[method]();', 'Temporal'],
+      ['{ const T = globalThis.Temporal; }', 'globalThis'],
+    ] as const
+  ).map(([code, reaches]) => ({
+    code,
+    reaches,
+    verdict: { locale: null, zone: 'temporalAliased' },
+  })),
 );
 
 /** Lines that only look like a format given no locale, which neither rule reports. */

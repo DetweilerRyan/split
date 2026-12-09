@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'jsonc-parser';
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -339,6 +339,18 @@ const hiddenInputs = ['Temporal.Now.instant()', 'Math.random()'];
 // Folders that aren't roots, below app/ and src/, src/domain/ among them.
 const belowRoots = ['app', 'app/r/[room]/_room-view', 'app/api/_rooms', 'src/sync', 'src/domain'];
 
+/**
+ * The one intl problem `readsIn(folders, rootGlobals)` also gets in each folder: `navigator` handed
+ * on, which intl/no-default-locale reports wherever it's on, below a root or not (#300).
+ */
+function navigatorHandedOn(folders: readonly string[]) {
+  const index = rootGlobals.indexOf('navigator');
+  // oxlint names a file in the root folder without a leading `./`, as `posix.join` does.
+  return folders.map(
+    (folder) => `${posix.join(folder, `reads${index}.ts`)}:1 [intl(no-default-locale)]`,
+  );
+}
+
 /** `readsOf` for each folder in `folders`. */
 function readsIn(folders: readonly string[], names: readonly string[]) {
   return Object.fromEntries(folders.flatMap((folder) => Object.entries(readsOf(folder, names))));
@@ -406,7 +418,10 @@ describe('.oxlintrc.json’s composition-root checks', () => {
   it('refuses each global below a root in app/ and src/, src/domain/ included', () => {
     expect(lint(readsIn(belowRoots, rootGlobals))).toEqual({
       status: 1,
-      problems: refusalsIn(belowRoots, rootGlobals, 'eslint(no-restricted-globals)'),
+      problems: [
+        ...refusalsIn(belowRoots, rootGlobals, 'eslint(no-restricted-globals)'),
+        ...navigatorHandedOn(belowRoots),
+      ].toSorted(),
     });
   });
 
@@ -526,9 +541,20 @@ describe('.oxlintrc.json’s composition-root checks', () => {
       'src/polyfills/temporal.setup.ts',
     ];
 
+    // The intl rules stay on in all but the roots, so `navigator` handed on is reported there.
+    const roots = new Set([
+      'app/api/rooms/route.ts',
+      'app/r/[room]/page.tsx',
+      'app/page.tsx',
+      'app/r/[room]/layout.tsx',
+      'app/r/[room]/_room-view/RoomView.root.tsx',
+    ]);
     expect(lint(Object.fromEntries(exempt.map((path) => [path, everyGlobal])))).toEqual({
-      status: 0,
-      problems: [],
+      status: 1,
+      problems: exempt
+        .filter((path) => !roots.has(path))
+        .map((path) => `${path}:1 [intl(no-default-locale)]`)
+        .toSorted(),
     });
   });
 
@@ -634,9 +660,10 @@ describe('.oxlintrc.json’s composition-root checks', () => {
   it('leaves the folders outside app/ and src/ free to name them', () => {
     const folders = ['scripts', 'e2e', '.'];
 
+    // Only the intl rules, which cover every folder, report `navigator` handed on.
     expect(lint(readsIn(folders, [...rootGlobals, ...hiddenInputs]))).toEqual({
-      status: 0,
-      problems: [],
+      status: 1,
+      problems: navigatorHandedOn(folders).toSorted(),
     });
   });
 

@@ -20,14 +20,20 @@ The plugin is one file, [`intl.ts`](intl.ts), with no runtime dependencies. Its 
 
   - **`navigator.language` and `navigator.languages`,** the browser's language;
   - **`Intl` used as anything but `Intl.Name`,** such as `const I = Intl`, `const { NumberFormat } = Intl`, `(Intl as typeof Intl).NumberFormat()` or `Intl[name]`;
-  - **an `Intl` format that isn't called where it's named,** such as `const Format = Intl.NumberFormat`. Reading a property of it, as `Intl.NumberFormat.supportedLocalesOf` does, and `instanceof` are allowed.
+  - **an `Intl` format that isn't called where it's named,** such as `const Format = Intl.NumberFormat`. Reading a property of it, as `Intl.NumberFormat.supportedLocalesOf` does, and `instanceof` are allowed;
+  - **`navigator` used as anything but `navigator.name`,** such as `const { language } = navigator` or `use(navigator)`.
 
 - **`intl/no-default-time-zone`** reports a date format whose options name no `timeZone`, or set it to `undefined`:
   - **`Intl.DateTimeFormat`, `toLocaleDateString` or `toLocaleTimeString`,** given no options, `undefined`, or an object literal with no `timeZone`;
   - **`toLocaleString`,** given an object literal that names a date or time field, such as `hour` or `dateStyle`, and no `timeZone`.
 
-  It also reports `Temporal.Now.timeZoneId()`, and `zonedDateTimeISO`, `plainDateTimeISO`, `plainDateISO` or `plainTimeISO` given no zone or `undefined`.
+  It also reports:
 
+  - **`Temporal.Now.timeZoneId()`,** and `zonedDateTimeISO`, `plainDateTimeISO`, `plainDateISO` or `plainTimeISO` given no zone or `undefined`;
+  - **`Temporal` used as anything but `Temporal.Name`,** such as `const { Now } = Temporal`;
+  - **`Temporal.Now` used as anything but a call of a method named on it,** such as `const n = Temporal.Now` or `Temporal.Now.timeZoneId.call(undefined)`.
+
+- **A type reaches no value,** so `typeof navigator` and `Temporal.Instant` as types are allowed.
 - **A local of a global's name isn't the global.** A parameter or a variable named `Intl`, `navigator`, `Temporal`, `globalThis`, `window` or `self` is left alone.
 
 ```ts
