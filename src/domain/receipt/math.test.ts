@@ -144,6 +144,8 @@ function makeSnapshot(
 ): RoomSnapshot {
   const labels = ['a', 'b', 'c'] as const;
   const meta = roomMetaSchema.parse({ title: 't', currency, ...details });
+  // Each price is read against the receipt's currency, as the room reads it, with one schema.
+  const itemFields = receiptItemFieldsSchema(meta.currency);
   return {
     ...meta,
     connection: { status: 'connected' },
@@ -151,8 +153,7 @@ function makeSnapshot(
     participants: labels.map((label, colorIdx) => ({ id: id(label), name: label, colorIdx })),
     items: amounts.map((eur, order) => ({
       id: itemIdSchema.parse(`i${order}`),
-      // Each price is read against the receipt's currency, as the room reads it.
-      ...receiptItemFieldsSchema(meta.currency).parse({ name: 'x', en: '', eur, order }),
+      ...itemFields.parse({ name: 'x', en: '', eur, order }),
       claims: Object.fromEntries(
         labels.map((label) => [id(label), claimants[order]?.includes(label) === true]),
       ),

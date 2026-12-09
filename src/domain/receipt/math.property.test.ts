@@ -122,6 +122,8 @@ function snapshotOf(r: Receipt): RoomSnapshot {
     rate: r.rate,
     rateDate: '',
   });
+  // Each price is read against the receipt's currency, as the room reads it, with one schema.
+  const itemFields = receiptItemFieldsSchema(meta.currency);
   return {
     ...meta,
     connection: { status: 'connected' },
@@ -129,8 +131,7 @@ function snapshotOf(r: Receipt): RoomSnapshot {
     participants,
     items: r.items.map((item, order) => ({
       id: itemIdSchema.parse(`item-${order}`),
-      // Each price is read against the receipt's currency, as the room reads it.
-      ...receiptItemFieldsSchema(meta.currency).parse({
+      ...itemFields.parse({
         name: `Item ${order}`,
         en: '',
         eur: major(item.minor + item.offset, r.currency.exponent),
