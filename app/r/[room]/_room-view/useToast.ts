@@ -11,23 +11,23 @@ export function useToast() {
   const [message, setMessage] = useState('');
   // The pending clear and when it's due, on the page's monotonic clock; whether it's paused; and,
   // while paused, the time left.
-  const timer = useRef<number | undefined>(undefined);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dueAt = useRef(0);
   const paused = useRef(false);
   const left = useRef(0);
 
   useEffect(
     () => () => {
-      window.clearTimeout(timer.current);
+      clearTimeout(timer.current);
       timer.current = undefined;
     },
     [],
   );
 
   function clearIn(ms: number) {
-    window.clearTimeout(timer.current);
+    clearTimeout(timer.current);
     dueAt.current = performance.now() + ms;
-    timer.current = window.setTimeout(() => {
+    timer.current = setTimeout(() => {
       timer.current = undefined;
       setMessage('');
     }, ms);
@@ -47,7 +47,7 @@ export function useToast() {
   function pause() {
     paused.current = true;
     if (timer.current === undefined) return;
-    window.clearTimeout(timer.current);
+    clearTimeout(timer.current);
     timer.current = undefined;
     left.current = Math.max(0, dueAt.current - performance.now());
   }

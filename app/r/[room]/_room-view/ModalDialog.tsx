@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { askToConfirm } from './confirmDialog';
 import { Toast } from './Toast';
 
 type ModalDialogProps = {
@@ -43,7 +44,7 @@ export function ModalDialog({ labelledBy, onClose, discardWarning, children }: M
       // page cancel it after the person has interacted with it. An Escape the key handler
       // stopped sends none.
       onCancel={(event) => {
-        if (discardWarning !== undefined && event.cancelable && !window.confirm(discardWarning)) {
+        if (discardWarning !== undefined && event.cancelable && !askToConfirm(discardWarning)) {
           event.preventDefault();
         }
       }}
@@ -63,5 +64,5 @@ export function ModalDialog({ labelledBy, onClose, discardWarning, children }: M
 function askOnEscape(event: KeyboardEvent<HTMLDialogElement>, discardWarning: string | undefined) {
   if (discardWarning === undefined || event.key !== 'Escape') return;
   event.preventDefault();
-  if (window.confirm(discardWarning)) event.currentTarget.close();
+  if (askToConfirm(discardWarning)) event.currentTarget.close();
 }

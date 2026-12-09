@@ -223,6 +223,83 @@
       "rules": { "render/no-parse": "error" }
     },
     {
+      // #286: app code reaches a browser API through an adapter module, the only file that names its
+      // global, and the URL through next/navigation (docs/engineering/components.md). Proxy and
+      // Date repeat the top-level bans, since an override's options replace them. The next
+      // override exempts tests and the adapters, and the src/domain/ override replaces this list.
+      "files": ["app/**", "src/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "Proxy",
+            "message": "Write the behaviour out as plain functions: a Proxy hides what a property access does (least power, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "window",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+          },
+          {
+            "name": "document",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+          },
+          {
+            "name": "navigator",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+          },
+          {
+            "name": "location",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+          },
+          {
+            "name": "history",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+          },
+          {
+            "name": "localStorage",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+          },
+          {
+            "name": "sessionStorage",
+            "message": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation (docs/engineering/components.md)."
+          },
+          {
+            "name": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          }
+        ]
+      }
+    },
+    {
+      // #286: a test may use the browser's globals, to arrange its case or check an adapter, and an
+      // adapter is the one file that names its global. Proxy and Date stay banned. `*` stands for
+      // the `[room]` folder, whose brackets a glob reads as a character class.
+      "files": [
+        "app/**/*.test.ts",
+        "app/**/*.test.tsx",
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx",
+        "src/sync/deviceStorage.ts",
+        "app/r/*/_room-view/clipboard.ts",
+        "app/r/*/_room-view/confirmDialog.ts",
+        "app/r/*/_room-view/pageHide.ts",
+        "app/r/*/_room-view/useSiteOrigin.ts"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "Proxy",
+            "message": "Write the behaviour out as plain functions: a Proxy hides what a property access does (least power, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          }
+        ]
+      }
+    },
+    {
       // #155: property tests are checked for the mistakes that make one pass without testing
       // anything, or fail where it can't be replayed. scripts/lint/property.md lists the rules.
       "files": ["**/*.property.test.ts"],
@@ -308,6 +385,10 @@
           },
           {
             "name": "location",
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "history",
             "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {

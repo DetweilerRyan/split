@@ -3,7 +3,7 @@ import { renderHook } from 'vitest-browser-react';
 import { buildExportText } from '@/domain/receipt/exportText';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { EMPTY_SNAPSHOT } from '@/sync/receiptStore';
-import { type CopyTarget, type SiteLocation, useSharing } from './useSharing';
+import { type CopyTarget, useSharing } from './useSharing';
 
 const roomId = roomIdSchema.parse('split-r1');
 const snapshot = { ...EMPTY_SNAPSHOT, title: 'Trattoria Da Enzo' };
@@ -12,13 +12,13 @@ function fakeClipboard() {
   return { writeText: vi.fn(() => Promise.resolve()) };
 }
 
-const site = { origin: 'https://split.example' };
+const site = 'https://split.example';
 
 // `null` stands for no clipboard, since `undefined` would take the default.
-async function setup(target: CopyTarget | null = fakeClipboard(), location: SiteLocation = site) {
+async function setup(target: CopyTarget | null = fakeClipboard(), origin: string | null = site) {
   const clipboard = target ?? undefined;
   const showToast = vi.fn();
-  const hook = await renderHook(() => useSharing(roomId, snapshot, clipboard, showToast, location));
+  const hook = await renderHook(() => useSharing(roomId, snapshot, clipboard, showToast, origin));
   function current() {
     return hook.result.current;
   }
@@ -31,7 +31,7 @@ describe('useSharing', () => {
     expect(hook.current().url).toBe('https://split.example/r/split-r1');
   });
 
-  it('has no link outside a browser', async () => {
+  it('has no link without an origin, as on the server', async () => {
     const hook = await setup(fakeClipboard(), null);
     expect(hook.current().url).toBe('');
   });

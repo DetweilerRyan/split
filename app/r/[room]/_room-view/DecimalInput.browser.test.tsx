@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { type CurrencyCode, currencyCodeSchema } from '@/domain/money/currency';
@@ -16,13 +16,19 @@ async function renderInput(value: number | '', accepts: (text: string) => boolea
   return { screen, field, onCommit };
 }
 
-/** Hides the page, as switching apps on a phone or closing the tab does, until the test ends. */
+// The page lifecycle's adapter, replaced so a test can hide the page. Its own test covers which
+// events hide it.
+const pageHide = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
+vi.mock('./pageHide', () => ({
+  onPageHide(listener: () => void) {
+    pageHide.listeners.add(listener);
+    return () => pageHide.listeners.delete(listener);
+  },
+}));
+
+/** Hides the page, as switching apps on a phone or closing the tab does. */
 function hidePage() {
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-  onTestFinished(() => {
-    Reflect.deleteProperty(document, 'visibilityState');
-  });
-  document.dispatchEvent(new Event('visibilitychange'));
+  for (const listener of pageHide.listeners) listener();
 }
 
 describe('DecimalInput', () => {
@@ -165,11 +171,10 @@ describe('DecimalInput', () => {
     expect(onCommit).toHaveBeenCalledExactlyOnceWith('5');
   });
 
-  it('commits what you typed when the page is left', async () => {
-    const { field, onCommit } = await renderInput(4);
-    await userEvent.fill(field, '5');
-    window.dispatchEvent(new Event('pagehide'));
-    expect(onCommit).toHaveBeenCalledExactlyOnceWith('5');
+  it('stops listening for the page being hidden once it is gone', async () => {
+    const { screen } = await renderInput(4);
+    await screen.unmount();
+    expect(pageHide.listeners.size).toBe(0);
   });
 
   it('commits nothing when the page is hidden with the text unchanged', async () => {

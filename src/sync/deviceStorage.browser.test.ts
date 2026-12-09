@@ -1,0 +1,34 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deviceStorage, subscribeToDeviceStorage } from './deviceStorage';
+
+afterEach(() => window.localStorage.clear());
+
+describe('deviceStorage', () => {
+  it("is the browser's localStorage", () => {
+    deviceStorage().setItem('splitsmart-test', 'kept');
+    expect(window.localStorage.getItem('splitsmart-test')).toBe('kept');
+  });
+});
+
+describe('subscribeToDeviceStorage', () => {
+  // The browser sends `storage` only to other tabs, so a test dispatches the one they would get.
+  function anotherTabWrites(key: string) {
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+  }
+
+  it('passes on each change another tab makes', () => {
+    const listener = vi.fn();
+    const stop = subscribeToDeviceStorage(listener);
+    anotherTabWrites('splitsmart-test');
+    stop();
+    expect(listener).toHaveBeenCalledOnce();
+    expect(listener.mock.calls[0]?.[0]).toMatchObject({ key: 'splitsmart-test' });
+  });
+
+  it('passes on nothing once stopped', () => {
+    const listener = vi.fn();
+    subscribeToDeviceStorage(listener)();
+    anotherTabWrites('splitsmart-test');
+    expect(listener).not.toHaveBeenCalled();
+  });
+});

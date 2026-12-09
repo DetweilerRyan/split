@@ -7,9 +7,10 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 
 // The package bans in .oxlintrc.json's overrides for src/domain/ and src/services/, from #94, which
 // docs/engineering/dependency-direction.md describes, and the code design principles' checks from
-// #116, which code-design-principles.meta.md lists. An override's globs match paths relative to
-// the config, so this copies the real config into a throwaway project, links in the repository's
-// own lint plugin, and runs the real oxlint on files laid out like the repository.
+// #116, which code-design-principles.meta.md lists, and the browser-global checks from #286, which
+// components.meta.md lists. An override's globs match paths relative to the config, so this copies
+// the real config into a throwaway project, links in the repository's own lint plugin, and runs the
+// real oxlint on files laid out like the repository.
 const config = fileURLToPath(new URL('./.oxlintrc.json', import.meta.url));
 const plugins = fileURLToPath(new URL('./scripts/lint', import.meta.url));
 const oxlint = fileURLToPath(new URL('./node_modules/oxlint/bin/oxlint', import.meta.url));
@@ -165,7 +166,7 @@ function readRefusals(folder: string, names: readonly string[], rule: string) {
 }
 
 // Effects the shell passes into src/domain/ as arguments, from #116.
-const browser = ['navigator', 'window', 'document', 'location'];
+const browser = ['navigator', 'window', 'document', 'location', 'history'];
 const storageGlobals = ['localStorage', 'sessionStorage', 'indexedDB'];
 const effects = ['fetch', 'setTimeout', 'setInterval'];
 const hiddenInputs = ['Temporal.Now.instant()', 'Math.random()'];
@@ -197,8 +198,8 @@ describe('.oxlintrc.json’s code design principle checks', () => {
     expect(lint(readsOf('src/domain', allowed))).toEqual({ status: 0, problems: [] });
   });
 
-  it('leaves the other folders free to use the browser, timers, the clock and randomness', () => {
-    const all = [...browser, ...storageGlobals, ...effects, ...hiddenInputs];
+  it('leaves the other folders free to use IndexedDB, timers, the clock and randomness', () => {
+    const all = ['indexedDB', ...effects, ...hiddenInputs];
 
     expect(lint({ ...readsOf('src/sync', all), ...readsOf('app', all) })).toEqual({
       status: 0,
@@ -295,6 +296,102 @@ describe('.oxlintrc.json’s code design principle checks', () => {
         'scripts/count.ts:1 [functional(no-module-let)]',
         'src/domain/count.ts:1 [functional(no-module-let)]',
       ],
+    });
+  });
+});
+
+// Globals app code reaches only through an adapter module, from #286.
+const adapted = [
+  'window',
+  'document',
+  'navigator',
+  'location',
+  'history',
+  'localStorage',
+  'sessionStorage',
+];
+
+describe('.oxlintrc.json’s browser-global checks', () => {
+  it('refuses the browser’s globals in app/ and src/', () => {
+    const files = {
+      ...readsOf('app', adapted),
+      ...readsOf('app/r/[room]/_room-view', adapted),
+      ...readsOf('src/sync', adapted),
+      ...readsOf('src/hooks', adapted),
+    };
+
+    expect(lint(files)).toEqual({
+      status: 1,
+      problems: [
+        ...readRefusals('app', adapted, 'eslint(no-restricted-globals)'),
+        ...readRefusals('app/r/[room]/_room-view', adapted, 'eslint(no-restricted-globals)'),
+        ...readRefusals('src/sync', adapted, 'eslint(no-restricted-globals)'),
+        ...readRefusals('src/hooks', adapted, 'eslint(no-restricted-globals)'),
+      ].toSorted(),
+    });
+  });
+
+  it('refuses a member of a global, a call through one, and a typeof check', () => {
+    const source = [
+      'export const width = window.innerWidth;',
+      'export const title = document.title;',
+      "export const added = window.addEventListener('pagehide', () => undefined);",
+      'export const server = typeof window === "undefined";',
+      'export const path = location.pathname;',
+      'export const back = history.length;',
+      '',
+    ].join('\n');
+
+    expect(lint({ 'app/forms.ts': source })).toEqual({
+      status: 1,
+      problems: [1, 2, 3, 4, 5, 6].map(
+        (line) => `app/forms.ts:${line} [eslint(no-restricted-globals)]`,
+      ),
+    });
+  });
+
+  it('lets a test, and each adapter, use them, but still refuses Proxy and Date there', () => {
+    const uses = adapted.map((name) => `export const ${name}Read = ${name};`).join('\n') + '\n';
+    const files = {
+      'app/r/[room]/_room-view/Field.browser.test.tsx': uses,
+      'app/page.test.ts': uses,
+      'src/sync/store.test.ts': uses,
+      'src/sync/deviceStorage.ts': uses,
+      'app/r/[room]/_room-view/clipboard.ts': uses,
+      'app/r/[room]/_room-view/confirmDialog.ts': uses,
+      'app/r/[room]/_room-view/pageHide.ts': uses,
+      'app/r/[room]/_room-view/useSiteOrigin.ts': uses,
+      'app/r/[room]/_room-view/proxy.test.ts': 'export const p = new Proxy({}, {});\n',
+      'src/sync/deviceStorage.test.ts': 'export const now = Date.now();\n',
+    };
+
+    expect(lint(files)).toEqual({
+      status: 1,
+      problems: [
+        'app/r/[room]/_room-view/proxy.test.ts:1 [eslint(no-restricted-globals)]',
+        'src/sync/deviceStorage.test.ts:1 [eslint(no-restricted-globals)]',
+      ],
+    });
+  });
+
+  it('refuses them in a file named like an adapter in another folder', () => {
+    expect(lint({ 'app/pageHide.ts': 'export const d = document;\n' })).toEqual({
+      status: 1,
+      problems: ['app/pageHide.ts:1 [eslint(no-restricted-globals)]'],
+    });
+  });
+
+  it('leaves the folders outside the app free to use them', () => {
+    expect(lint({ ...readsOf('scripts', adapted), ...readsOf('e2e', adapted) })).toEqual({
+      status: 0,
+      problems: [],
+    });
+  });
+
+  it('lets app code use a parameter named like a global', () => {
+    expect(lint(readsOf('app', ["['here'].map((location) => location)"]))).toEqual({
+      status: 0,
+      problems: [],
     });
   });
 });

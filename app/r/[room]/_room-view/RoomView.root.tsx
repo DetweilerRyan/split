@@ -2,6 +2,7 @@ import type { RateFetcher } from './exchangeRateState';
 import { redirect } from 'next/navigation';
 import { useState } from 'react';
 import { AppBar } from './_app-bar/AppBar';
+import { systemClipboard } from './clipboard';
 import { IdentityModal } from './IdentityModal';
 import { ParticipantCards } from './ParticipantCards';
 import { ReceiptEditor } from './ReceiptEditor';
@@ -54,7 +55,7 @@ function roomSlots(
 }
 
 function browserServices(): RoomServices {
-  return { clipboard: navigator.clipboard };
+  return { clipboard: systemClipboard() };
 }
 
 /**

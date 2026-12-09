@@ -1,6 +1,7 @@
 import { type ComponentProps, useEffect, useId, useState } from 'react';
 import { fieldText } from '@/domain/money/amount';
 import { type CurrencyCode, currencyExponent } from '@/domain/money/currency';
+import { onPageHide } from './pageHide';
 import { mergeClasses } from '@/utils/mergeClasses';
 
 /**
@@ -102,17 +103,7 @@ export function DecimalInput({
   }
   // Leaving the page doesn't always blur the field, as when a phone switches apps, so what's typed
   // is written when the page is hidden too. The write is local, so it lands before the page goes.
-  useEffect(() => {
-    function onHide() {
-      if (document.visibilityState === 'hidden') commit();
-    }
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', commit);
-    return () => {
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', commit);
-    };
-  });
+  useEffect(() => onPageHide(commit));
   const described = [describedBy, unreadable ? errorId : undefined].filter(Boolean).join(' ');
   return (
     <>
