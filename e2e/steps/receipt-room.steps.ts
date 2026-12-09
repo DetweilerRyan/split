@@ -7,6 +7,7 @@ import {
   ItemRow,
   OldLinkNotice,
   OpenRoomId,
+  PageAddress,
   PaidAt,
   ReceiptDetails,
   ReceiptTitle,
@@ -157,6 +158,14 @@ Then(
       'Send it a photo of the receipt.',
       'Share the room link it gives you with the table.',
     ]);
+  },
+);
+
+Then(
+  "{word}'s address bar no longer holds the receipt",
+  async ({ actorCalled }, person: string) => {
+    const actor = actorCalled(person);
+    await expect.poll(() => actor.answer(PageAddress)).toBe('/ingest');
   },
 );
 

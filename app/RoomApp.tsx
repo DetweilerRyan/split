@@ -10,24 +10,34 @@ import { loadTemporalPolyfill } from '@/polyfills/temporal';
 // Nothing this module imports statically may reach `Temporal`, as
 // scripts/check-entry-imports/README.md says.
 
-function homeLoading() {
-  return (
-    <main className="mx-auto max-w-xl p-8 text-center text-slate-600">Loading SplitSmart…</main>
-  );
-}
-
 function loading() {
   return (
     <main className="mx-auto max-w-xl p-8 text-center text-slate-600">Restoring this room…</main>
   );
 }
 
-export const HomeEntry = dynamic(
+// The home page and the old-link page render on the server; these add only what needs the browser.
+export const OldLinkRedirect = dynamic(
   async () => {
     await loadTemporalPolyfill();
-    return import('./_home/Home');
+    return import('./_home/OldLinkRedirect');
   },
-  { ssr: false, loading: homeLoading },
+  { ssr: false },
+);
+// Shows the MCP server's path until the browser knows the site's origin.
+export const McpServerAddress = dynamic(
+  async () => {
+    await loadTemporalPolyfill();
+    return import('./_home/McpServerAddress');
+  },
+  { ssr: false, loading: () => <>/api/mcp</> },
+);
+export const ForgetOldLink = dynamic(
+  async () => {
+    await loadTemporalPolyfill();
+    return import('./ingest/_old-link-page/ForgetOldLink');
+  },
+  { ssr: false },
 );
 export const RoomViewRoot = dynamic(
   async () => {

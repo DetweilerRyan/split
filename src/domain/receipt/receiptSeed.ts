@@ -18,7 +18,7 @@ export const MAX_ITEMS = 200;
 export const MAX_ROSTER = 50;
 export const MAX_TEXT = 200;
 
-// Every `error` below is a suffix; formatSeedIssues prepends the field path.
+// Every `error` below is a suffix: the MCP SDK prefixes the field path, as in `items.0.eur: <error>`.
 function text(max = MAX_TEXT) {
   return z
     .string({ error: 'must be a string' })
@@ -287,7 +287,7 @@ const writtenSeed = immutable(
 /**
  * Single source of truth for the receipt seed, and the input schema (with descriptions) of the MCP
  * `create_receipt_room` tool. It decodes each value with rules through the codec the room reads it
- * with, and refuses a seed holding one that doesn't decode. It encodes a seed for a link or storage.
+ * with, and refuses a seed holding one that doesn't decode. It encodes a seed for the room's document, through `seedUpdate`.
  * A display currency equal to the receipt currency decodes as none, as the owner decided on #262,
  * and encoding refuses a seed holding one, which wouldn't decode back to itself. It refuses a seed
  * whose items don't add up to its total, or that has no items, as #235 decided.
@@ -313,19 +313,3 @@ export const receiptSeedSchema = z.codec(
 );
 
 export type ReceiptSeed = z.infer<typeof receiptSeedSchema>;
-
-export function formatSeedIssues(issues: readonly z.core.$ZodIssue[]): readonly string[] {
-  const messages = issues.map((issue) => {
-    const path = issue.path.reduce<string>(
-      (acc, key) =>
-        typeof key === 'number'
-          ? `${acc}[${key}]`
-          : acc !== ''
-            ? `${acc}.${String(key)}`
-            : String(key),
-      '',
-    );
-    return `${path} ${issue.message}`;
-  });
-  return [...new Set(messages)];
-}

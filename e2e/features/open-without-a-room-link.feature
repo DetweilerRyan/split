@@ -13,6 +13,7 @@ Feature: Open SplitSmart without a room link
   Scenario Outline: An old <link> asks for a new room link
     When Alice opens an old <link>
     Then Alice is told the link no longer works, and to ask for a new room link
+    And Alice's address bar no longer holds the receipt
 
     Examples:
       | link                           |
