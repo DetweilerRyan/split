@@ -41,7 +41,7 @@ function runOxlint(files: Readonly<Record<string, string>>, format: 'unix' | 'js
   writeFileSync(
     join(cwd, 'globals.d.ts'),
     'declare var process: { readonly env: Readonly<Record<string, string | undefined>> };\n' +
-      'declare var vi: { stubGlobal(name: string, value: unknown): void };\n',
+      'declare var vi: { stubGlobal(name: string, value: unknown): void; useFakeTimers(): void };\n',
   );
   mkdirSync(join(cwd, 'scripts'));
   symlinkSync(plugins, join(cwd, 'scripts/lint'));
@@ -610,15 +610,20 @@ describe('.oxlintrc.json’s composition-root checks', () => {
 
   it('lets each file the temporary #299 override lists name a global, and no namesake', () => {
     // #299: removed by the third PR, with the override.
+    // The second PR migrated the client's files, so the override no longer lists useToast.ts.
     const files = {
-      'app/r/[room]/_room-view/useToast.ts': 'export const t = setTimeout;\n',
+      'app/api/_request-limits/rateLimit.ts': 'export const p = performance;\n',
       'src/env.ts': 'export const e = process.env.HOME;\n',
-      'app/r/other/_room-view/useToast.ts': 'export const t = setTimeout;\n',
+      'app/api/_other-limits/rateLimit.ts': 'export const p = performance;\n',
+      'app/r/[room]/_room-view/useToast.ts': 'export const t = setTimeout;\n',
     };
 
     expect(lint(files)).toEqual({
       status: 1,
-      problems: ['app/r/other/_room-view/useToast.ts:1 [eslint(no-restricted-globals)]'],
+      problems: [
+        'app/api/_other-limits/rateLimit.ts:1 [eslint(no-restricted-globals)]',
+        'app/r/[room]/_room-view/useToast.ts:1 [eslint(no-restricted-globals)]',
+      ],
     });
   });
 
@@ -677,12 +682,32 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     );
   });
 
-  it('names core and shell when refusing the environment, the clock or vi.stubGlobal', () => {
+  it('refuses vi.useFakeTimers in a test anywhere, even where a global may be named', () => {
+    const files = {
+      'app/r/[room]/_room-view/Toast.browser.test.tsx': 'vi.useFakeTimers();\n',
+      'app/r/[room]/_room-view/RoomView.root.tsx': 'vi.useFakeTimers();\n',
+      'src/sync/store.test.ts': 'export const { useFakeTimers } = vi;\n',
+      'src/domain/clock.test.ts': 'vi.useFakeTimers();\n',
+      'src/polyfills/temporal.test.ts': 'vi.useFakeTimers();\n',
+      'scripts/tool.test.ts': "vi['useFakeTimers']();\n",
+      'e2e/steps.test.ts': 'vi.useFakeTimers();\n',
+    };
+
+    expect(restrictions(files)).toEqual({
+      status: 1,
+      problems: Object.keys(files)
+        .map((path) => `${path}:1 [eslint(no-restricted-properties)]`)
+        .toSorted(),
+    });
+  });
+
+  it('names core and shell when refusing the environment, the clock, vi.stubGlobal or vi.useFakeTimers', () => {
     const { status, output } = runOxlint(
       {
         'src/sync/env.ts': 'export const e = process.env.HOME;\n',
         'src/sync/now.ts': 'export const n = Temporal.Now.instant();\n',
         'src/sync/stub.test.ts': "vi.stubGlobal('fetch', undefined);\n",
+        'src/sync/timers.test.ts': 'vi.useFakeTimers();\n',
       },
       'json',
     );
@@ -696,6 +721,9 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     );
     expect(output).toContain(
       `"help": "Pass the code a fake instead of replacing a global, which every module that names it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."`,
+    );
+    expect(output).toContain(
+      `"help": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."`,
     );
   });
 });

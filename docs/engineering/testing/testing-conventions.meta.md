@@ -67,13 +67,14 @@ Moved with the rules to [component and hook testing's sidecar](component-and-hoo
   - **Changed tests:** `ModalDialog`'s tests mock `confirmDialog.ts` in place of spying on `window.confirm`, and `DecimalInput`'s mock `pageHide.ts` in place of redefining the page's visibility. `pageHide.ts`'s own test took the two events' cases.
 - **Pass a fake; never replace a global,** since [#299](https://github.com/DetweilerRyan/split/issues/299). It replaced the adapter rule above, and the adapter exceptions to the `vi.mock` rules.
   - **Why:** only a composition root names a global, so code below one receives each global, and its test can pass a fake. The [code design principles' sidecar](../code-design-principles.meta.md#only-a-composition-root-names-a-global-299) has the decision.
-  - **Until #299's later pull requests migrate them,** some tests still mock an adapter or use fake timers. The rule describes where they're going.
+  - **#299's second pull request migrated the last of them.** No test mocks an adapter or uses fake timers since. The `vi.mock`s left are of third-party modules, in `yjsProvider.ts`'s test.
 - **The `vi.stubGlobal` ban is [#293](https://github.com/DetweilerRyan/split/issues/293)'s,** which the owner kept and delivered with #299's first pull request ([decision](https://github.com/DetweilerRyan/split/issues/299#issuecomment-7559790431)).
   - **A stub outlives its test.** #293 quotes Vitest: "By default, Vitest does not reset these globals" unless `unstubGlobals` is set or `vi.unstubAllGlobals()` is called ([Mocking globals](https://vitest.dev/guide/mocking/globals)).
   - **A direct assignment can't be undone that way at all,** as #293 found on [Vitest's API page](https://vitest.dev/api/vi.html). So the rule bans assigning to or spying on a global too, which lint can't see.
   - **`unstubGlobals: true` wasn't set.** With `vi.stubGlobal` refused, nothing would use it, and its config page warns it "may cause problems with async concurrent tests" ([unstubGlobals](https://vitest.dev/config/unstubglobals)).
   - **Count on [#293](https://github.com/DetweilerRyan/split/issues/293#issuecomment-7555489735):** no `vi.stubGlobal` or `vi.unstubAllGlobals` anywhere, so the ban guards future tests.
 - **Fake timers count as replacing a global.** `vi.useFakeTimers` swaps the timer globals for every module, so a test passes a fake scheduler instead, as #299's design planned.
+  - **Lint refuses `vi.useFakeTimers` since #299's second pull request,** in every list that refuses `vi.stubGlobal`. That pull request left no test using it, anywhere in the repository, so the ban guards future tests, as #293's does.
 - **Restoring an unavoidable replacement in the same test** is #293's ask for the case a seam can't serve. `onTestFinished` runs even when the test fails. A polyfill's own test is the case the session could name.
 
 ## End-to-end tests

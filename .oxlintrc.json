@@ -119,9 +119,10 @@
     // in an override below.
     "functional/no-module-let": "error",
     // Least power (#116): no `eval`, `new Function` or `Proxy`. #183: no `Date`, which Temporal
-    // replaces, however it's reached. #293, #299: no `vi.stubGlobal` in a test, which passes a fake
-    // instead. Each override that sets these rules repeats Proxy, Date and vi.stubGlobal, since an
-    // override's options replace these rather than adding to them.
+    // replaces, however it's reached. #293, #299: no `vi.stubGlobal` or `vi.useFakeTimers` in a
+    // test, which passes a fake instead. Each override that sets these rules repeats Proxy, Date,
+    // vi.stubGlobal and vi.useFakeTimers, since an override's options replace these rather than
+    // adding to them.
     "no-eval": "error",
     "no-new-func": "error",
     // Least power (#292): never write to a global or a built-in prototype, which every module
@@ -162,6 +163,11 @@
         "object": "vi",
         "property": "stubGlobal",
         "message": "Pass the code a fake instead of replacing a global, which every module that names it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+      },
+      {
+        "object": "vi",
+        "property": "useFakeTimers",
+        "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
       }
     ],
     // Deep modules (#116): a barrel file only passes another module's exports through. A
@@ -395,6 +401,11 @@
             "object": "vi",
             "property": "stubGlobal",
             "message": "Pass the code a fake instead of replacing a global, which every module that names it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+          },
+          {
+            "object": "vi",
+            "property": "useFakeTimers",
+            "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
           }
         ]
       }
@@ -455,27 +466,19 @@
             "object": "vi",
             "property": "stubGlobal",
             "message": "Pass the code a fake instead of replacing a global, which every module that names it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+          },
+          {
+            "object": "vi",
+            "property": "useFakeTimers",
+            "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
           }
         ]
       }
     },
     {
       // #299: removed by the third PR. Each file here still names a global outside a root, and is
-      // exempt until its pull request migrates it. A glob reads brackets as a character class, so
-      // `[room]`'s are escaped.
+      // exempt until its pull request migrates it. The second PR migrated the client's files.
       "files": [
-        // #299: the second PR, which migrates the client, removes these.
-        "app/r/\\[room\\]/_room-view/clipboard.ts",
-        "app/r/\\[room\\]/_room-view/confirmDialog.ts",
-        "app/r/\\[room\\]/_room-view/pageHide.ts",
-        "app/r/\\[room\\]/_room-view/useExchangeRate.ts",
-        "app/r/\\[room\\]/_room-view/useSiteOrigin.ts",
-        "app/r/\\[room\\]/_room-view/useToast.ts",
-        "src/services/exchangeRates.ts",
-        "src/sync/deviceStorage.ts",
-        "src/sync/liveblocksAuth.ts",
-        "src/sync/receiptStore.ts",
-        "src/sync/yjsProvider.ts",
         // #299: the third PR, which migrates the server and src/env.ts, removes these.
         "app/api/_request-limits/rateLimit.ts",
         "src/env.ts"
@@ -513,6 +516,11 @@
             "object": "vi",
             "property": "stubGlobal",
             "message": "Pass the code a fake instead of replacing a global, which every module that names it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+          },
+          {
+            "object": "vi",
+            "property": "useFakeTimers",
+            "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
           }
         ]
       }
@@ -760,6 +768,11 @@
             "object": "vi",
             "property": "stubGlobal",
             "message": "Pass the code a fake instead of replacing a global, which every module that names it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+          },
+          {
+            "object": "vi",
+            "property": "useFakeTimers",
+            "message": "Pass the code a fake scheduler or clock, and advance it by hand. Fake timers replace the timer globals, which every module that names them would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
           }
         ]
       }

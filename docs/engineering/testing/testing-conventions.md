@@ -107,7 +107,7 @@ Two kinds of test sit outside these projects:
 - **Pass a fake; never replace a global.** Code below a composition root receives each global it uses, as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. So the test passes a plain fake in its place.
   - **Never call `vi.stubGlobal`,** which `npm run lint` refuses. Vitest doesn't restore a stubbed global unless told to.
   - **Never assign to a global or its property, or spy on one,** such as `window.confirm`. Every module that names the global sees the change.
-  - **Don't use fake timers, which replace the timer globals.** Pass a fake scheduler or clock, and advance it by hand.
+  - **Don't use fake timers, which replace the timer globals.** Pass a fake scheduler or clock, and advance it by hand. `npm run lint` refuses `vi.useFakeTimers`.
   - **Where a test can't avoid replacing a global, restore it in the same test,** with `onTestFinished`. Only a polyfill's own test should need to, since a polyfill's job is the global.
 - **Test an adapter's factory by passing it a plain object** in place of the global's object. A fake `window`, for example, holds only the members the factory uses.
 
