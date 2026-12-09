@@ -23,7 +23,8 @@ type Loader = { readonly start: number; readonly end: number; readonly guarded: 
 /**
  * Each `next/dynamic` call in `source`. A loader is guarded only when it's a function written in
  * place, whose body awaits `loadTemporalPolyfill()` in a statement of its own before every
- * `import()` it makes. `next/dynamic` counts under any name, imported as the default or as
+ * `import()` it makes, and it makes one. A loader that imports nothing would count with no chunk in
+ * Next's graph, so it could hide another loader from the count. `next/dynamic` counts under any name, imported as the default or as
  * `{ default as … }`.
  */
 function loaders(file: string, source: string): readonly Loader[] {
@@ -60,8 +61,10 @@ function loaders(file: string, source: string): readonly Loader[] {
           statement.expression.argument.callee.type === 'Identifier' &&
           statement.expression.argument.callee.name === 'loadTemporalPolyfill',
       );
+      const imports = importStarts.filter((start) => start >= call.start && start < call.end);
       const guarded =
         install !== undefined &&
+        imports.length > 0 &&
         importStarts.every(
           (start) => start < call.start || start >= call.end || start >= install.end,
         );

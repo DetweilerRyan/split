@@ -16,16 +16,16 @@ A server component, and what only it imports, runs on the server, so the graph l
 It requires:
 
 - **Each module the browser loads before the polyfill is allowed:** Next.js, React, a stylesheet, or a module [`rules.ts`](rules.ts) lists. Any other app module or package fails. The list holds:
-  - each Next.js route file in `app/`: `page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `global-not-found`, `forbidden`, `unauthorized` and `default`;
+  - each Next.js route file in `app/`, outside a private folder whose name starts with `_`: `page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `global-not-found`, `forbidden`, `unauthorized` and `default`;
   - `app/RoomApp.tsx`;
   - `instrumentation-client.ts` or `.js`, at the root or in `src/`;
   - the modules its `ALLOWED` list names: the polyfill loaders in `src/polyfills/`.
 - **An `import()` follows the same rules as a static import,** except in two places, whose modules run after the polyfill:
   - each `next/dynamic` loader in `app/RoomApp.tsx`;
   - each module in `ALLOWED`, importing its own polyfill package. It may `import()` nothing else.
-- **Each `next/dynamic` loader in `app/RoomApp.tsx` is a function written in place.** It awaits `loadTemporalPolyfill()` in a statement of its own, before any `import()` it makes. The check reads this from the source, since the graph can't show the order.
+- **Each `next/dynamic` loader in `app/RoomApp.tsx` is a function written in place.** It awaits `loadTemporalPolyfill()` in a statement of its own, then imports its chunk with `import()`. The check reads this from the source, since the graph can't show the order.
 - **The graph's `next/dynamic` entries from `app/RoomApp.tsx` number as many as its loaders,** so the check has read the source of every loader the graph follows.
-- **The export is in the form the check reads,** at `schema_version` 1, with every field it uses.
+- **The export is in the form the check reads,** at `schema_version` 1, with every field it uses, and each route's entries read in full.
 
 It passes with `The browser loads <n> modules before the Temporal polyfill, and the rules allow each.`, then the number of loaders.
 

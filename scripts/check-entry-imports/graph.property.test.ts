@@ -21,7 +21,7 @@ const packageName = fc.oneof(
 const otherRoot = fc.stringMatching(/^@[a-z][a-z-]{0,8}$/);
 
 describe('sourceOf', () => {
-  it("reads the package of the last node_modules/ folder in a path, under any root", () => {
+  it('reads the package of the last node_modules/ folder in a path, under any root', () => {
     fc.assert(
       fc.property(
         fc.oneof(fc.constant('project'), otherRoot),

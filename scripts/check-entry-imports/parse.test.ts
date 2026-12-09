@@ -37,6 +37,7 @@ describe('readLoaders', () => {
       "async () => { if (x) await loadTemporalPolyfill(); return import('./b'); }",
     ],
     ['awaits something else', "async () => { await loadFonts(); return import('./b'); }"],
+    ['imports nothing', 'async () => { await loadTemporalPolyfill(); return () => null; }'],
     ['is a function defined elsewhere', 'load'],
   ])('reports a loader that %s, by its line', (_kind, loader) => {
     const source = `${guarded}\nexport const B = dynamic(${loader});\n`;
