@@ -34,11 +34,11 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **End-to-end tests are refused.** A Playwright spec or step file drives the running app, not a module, so it has no use for a module's helper.
 - **`**/*.testing.*` covers every extension,** so a `.testing.mts` or `.testing.js` helper can't slip past a rule written for `.ts` and `.tsx`. Not taken: one glob per extension, since `--lint-config-rules` fails each glob that matches nothing, and no `.tsx` helper exists yet.
 - **With no helper left, lint fails.** The rule's own glob then matches nothing. That is on purpose: like the other rules, it can't quietly stop applying. The fix, removing the rule until the next helper, is under "When it fails" in the rule document. Not taken: a placeholder helper kept only to match the glob.
-- **Its tests** refuse a parent path, type-only, a re-export, a dynamic `import()`, the `@/` alias, a path back up through a folder, a `.tsx` file in `app/`, and the look-alike names `.tests.ts` and `test.ts`.
+- **Its tests** refuse a parent path, type-only, a re-export, a dynamic `import()`, the `@/` alias and a path back up through a folder. They also refuse a `.tsx` file in `app/`, and the look-alike names `.tests.ts` and `test.ts`.
   - They also refuse a helper and a file importing it in each folder of the throwaway layout: `scripts/`, `app/api/`, `src/sync/`, `src/services/`, `src/utils/` and `src/hooks/`. In `e2e/`, they refuse a `.steps.ts` and a `.spec.ts` file. They refuse a `.testing.tsx` helper under `app/`, and `.testing.mts` and `.testing.js` helpers.
   - They allow unit, property, real and browser tests, and a `.testing.tsx` helper, from other folders.
   - The throwaway project holds a helper and a test, so the glob-matches-nothing test covers this rule too. It also holds a file in `e2e/`, so a rule widened to `e2e/` fails on the import it lets through.
-  - Checked in #283's review by hand: widening the importers with any of those folders or `app/`, or narrowing the files to `src/**`, `.ts`, or `.ts` and `.tsx`, each fails a test.
+  - Checked by hand in #283's review. Widening the importers with any of those folders or `app/`, or narrowing the files to `src/**`, `.ts`, or `.ts` and `.tsx`, each fails a test.
 
 ### Package bans per layer are oxlint's
 
