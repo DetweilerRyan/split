@@ -139,6 +139,7 @@ describe('readLoaders', () => {
     expect(readLoaders('app/RoomApp.tsx', source)).toEqual(shows(1, [3]));
   });
 
+  // Found by a local run on #302.
   it('reports each import() outside the loaders, by its line', () => {
     const source = [
       guarded,
@@ -154,6 +155,7 @@ describe('readLoaders', () => {
     });
   });
 
+  // Found by a local run on #302.
   it("reports each line that reads Temporal, except a loader's own statements after its await", () => {
     const source = [
       "import dynamic from 'next/dynamic';",
