@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { type Amount, amountSchema } from '@/domain/money/amount';
-import { currencyCodeSchema, formatMoney } from '@/domain/money/currency';
+import { currencyCodeSchema, formatMoney, defaultCurrencyCode } from '@/domain/money/currency';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 import { AmountText } from './AmountText';
 
@@ -9,7 +9,7 @@ const euro = currencyCodeSchema.decode('EUR');
 
 /** An amount as the room reads it from what's stored. */
 function stored(value: unknown) {
-  return parsedFieldGenericSchema(amountSchema).parse(value);
+  return parsedFieldGenericSchema(amountSchema(defaultCurrencyCode)).parse(value);
 }
 
 function inEuros(amount: Amount) {

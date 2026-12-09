@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import { blankOrGenericSchema } from '@/utils/schemas/blankOrGeneric';
 import {
-  AMOUNT_PAST_LIMIT,
-  MAX_AMOUNT,
   MAX_RATE,
   RATE_PAST_LIMIT,
+  amountPastLimit,
   amountSchema,
   rateSchema,
 } from '../money/amount';
@@ -19,7 +18,7 @@ import { rateDateSchema } from '../money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
 import { type TotalMismatch, totalMismatch } from './receiptTotal';
 import { phoneSchema, websiteSchema } from './restaurantLinks';
-import { MAX_ITEM_ID, itemIdSchema } from './roomSnapshot';
+import { MAX_ITEM_ID, bankChargeCurrency, itemIdSchema } from './roomSnapshot';
 
 export const MAX_ITEMS = 200;
 export const MAX_ROSTER = 50;
@@ -41,18 +40,12 @@ function optionalText<T extends z.ZodCodec<z.ZodString, z.ZodType>>(max: number,
 }
 
 /**
- * An amount of money, which an agent sends as a number, decoded to an `Amount`. The amount's
- * codec also reads text, which a seed doesn't take, so this codec's input is a number only. Its
- * input holds the amount's limits too, so the tool's JSON Schema gives them as its range.
+ * An amount of money, which an agent sends as a number. Its limit depends on the seed's currency,
+ * so `amountsPastLimit` checks it, and the seed decodes it to an `Amount`, once the currency is
+ * known. The tool's JSON Schema gives no range for it, since a range there can't depend on the
+ * currency.
  */
-const amount = z.codec(
-  z
-    .number({ error: 'must be a finite number' })
-    .min(-MAX_AMOUNT, { error: AMOUNT_PAST_LIMIT })
-    .max(MAX_AMOUNT, { error: AMOUNT_PAST_LIMIT }),
-  amountSchema.out,
-  { decode: (number) => amountSchema.decode(number), encode: (decoded) => decoded },
-);
+const amount = z.number({ error: 'must be a finite number' });
 
 /** An exchange rate, which an agent sends as a number above 0, decoded to a `Rate`. */
 const rate = z.codec(
@@ -154,7 +147,7 @@ const writtenItems = immutable(
 
 /** An item of a decoded seed, whose id is never empty. */
 const seedItem = immutable(
-  z.object({ id: itemIdSchema, name: z.string(), en: z.string(), eur: amountSchema.out }),
+  z.object({ id: itemIdSchema, name: z.string(), en: z.string(), eur: z.number() }),
 );
 
 /**
@@ -169,12 +162,7 @@ const seedItems = z.codec(writtenItems, immutable(z.array(seedItem)), {
         ? { ...item, id: item.id }
         : { ...item, id: itemIdSchema.parse(`item-${index}`) },
     ),
-  encode: (items) =>
-    items.map((item) => ({
-      ...item,
-      id: itemIdSchema.parse(item.id),
-      eur: amountSchema.decode(item.eur),
-    })),
+  encode: (items) => items.map((item) => ({ ...item, id: itemIdSchema.parse(item.id) })),
 });
 
 /** A seed's currencies: no currency is USD. */
@@ -231,7 +219,7 @@ function totalMismatchMessage(
  * `null` when they do.
  */
 function totalProblem(
-  seed: Pick<z.output<typeof writtenSeed>, 'currency' | 'items' | 'total'>,
+  seed: Pick<ReturnType<typeof withAmounts>, 'currency' | 'items' | 'total'>,
 ): string | null {
   const currency = seed.currency ?? defaultCurrencyCode;
   const mismatch = totalMismatch(
@@ -240,6 +228,73 @@ function totalProblem(
     currency,
   );
   return mismatch === null ? null : totalMismatchMessage(mismatch, currency);
+}
+
+/** A currency a seed names, decoded, USD when it names none, or `undefined` when it doesn't decode. */
+function seedCurrency(written: unknown): CurrencyCode | undefined {
+  return written === undefined ? defaultCurrencyCode : currencyCodeSchema.safeParse(written).data;
+}
+
+/** A seed's amount, where it is in the seed, and the currency it's in. */
+type SeedAmount = {
+  readonly value: unknown;
+  readonly path: readonly (string | number)[];
+  readonly currency: CurrencyCode;
+};
+
+/**
+ * The seed's amounts, each with its currency: the bank charge's is `bankChargeCurrency`, and the
+ * others' the receipt's. It reads the seed defensively, since it may hold values that didn't
+ * decode, and leaves out an amount whose currency doesn't decode.
+ */
+function seedAmounts(seed: Readonly<Record<string, unknown>>): readonly SeedAmount[] {
+  const currency = seedCurrency(seed.currency);
+  if (currency === undefined) return [];
+  const displayCurrency = seedCurrency(seed.displayCurrency);
+  const bank: readonly SeedAmount[] =
+    displayCurrency === undefined
+      ? []
+      : [
+          {
+            value: seed.bankUsd,
+            path: ['bankUsd'],
+            currency: bankChargeCurrency({
+              currency,
+              displayCurrency: seed.displayCurrency === undefined ? null : displayCurrency,
+            }),
+          },
+        ];
+  const items: unknown = seed.items;
+  return [
+    ...bank,
+    ...(['total', 'cardTipEur', 'cashTipEur'] as const).map((field) => ({
+      value: seed[field],
+      path: [field],
+      currency,
+    })),
+    ...(Array.isArray(items) ? items : []).map((item: unknown, index) => ({
+      value: typeof item === 'object' && item !== null && 'eur' in item ? item.eur : undefined,
+      path: ['items', index, 'eur'],
+      currency,
+    })),
+  ];
+}
+
+/**
+ * Each of the seed's amounts that's past its currency's limit, with why, naming the field, such as
+ * `items.3.eur`. An amount that isn't a finite number is left to its field's own check.
+ */
+function amountsPastLimit(
+  seed: Readonly<Record<string, unknown>>,
+): readonly { readonly path: readonly (string | number)[]; readonly message: string }[] {
+  return seedAmounts(seed)
+    .filter(
+      ({ value, currency }) =>
+        typeof value === 'number' &&
+        Number.isFinite(value) &&
+        !amountSchema(currency).safeDecode(value).success,
+    )
+    .map(({ path, currency }) => ({ path, message: amountPastLimit(currency) }));
 }
 
 /** The seed's fields, each decoded through its codec, as an agent writes them. */
@@ -300,22 +355,61 @@ const writtenSeed = immutable(
 );
 
 /**
+ * `writtenSeed`, refusing each amount past its currency's limit. `when` keeps the check running
+ * alongside other fields' errors, so an agent hears of every problem at once.
+ */
+const writtenSeedWithinLimits = writtenSeed.check(
+  z.superRefine(
+    (seed, ctx) => {
+      amountsPastLimit(seed).forEach(({ path, message }) =>
+        ctx.addIssue({ code: 'custom', path: [...path], message }),
+      );
+    },
+    { when: () => true },
+  ),
+);
+
+/**
+ * `seed` with each amount decoded to an `Amount` in its currency, frozen as `writtenSeed` freezes
+ * it. `amountsPastLimit` has already refused a seed with an amount past its currency's limit.
+ */
+function withAmounts(seed: z.output<typeof writtenSeed>) {
+  const currency = seed.currency ?? defaultCurrencyCode;
+  const amount = amountSchema(currency);
+  const bankCurrency = bankChargeCurrency({
+    currency,
+    displayCurrency: seed.displayCurrency ?? null,
+  });
+  return Object.freeze({
+    ...seed,
+    total: amount.decode(seed.total),
+    cardTipEur: amount.decode(seed.cardTipEur),
+    cashTipEur: amount.decode(seed.cashTipEur),
+    bankUsd: amountSchema(bankCurrency).decode(seed.bankUsd),
+    items: Object.freeze(
+      seed.items.map((item) => Object.freeze({ ...item, eur: amount.decode(item.eur) })),
+    ),
+  });
+}
+
+/**
  * Single source of truth for the receipt seed, and the input schema (with descriptions) of the MCP
  * `create_receipt_room` tool. It decodes each value with rules through the codec the room reads it
  * with, and refuses a seed holding one that doesn't decode. It encodes a seed for the room's
  * document, through `seedUpdate`. A display currency equal to the receipt currency decodes as none,
  * as the owner decided on #262, and encoding refuses a seed holding one, which wouldn't decode back
  * to itself. It refuses a seed whose items don't add up to its total, or that has no items, as
- * #235 decided.
+ * #235 decided. It refuses an amount past its currency's limit, `maxAmount`, naming the field.
  */
 export const receiptSeedSchema = z.codec(
-  writtenSeed,
-  // Only `writtenSeed` makes the value decoding checks here, and encoding hands it on to
-  // `writtenSeed`, which checks every field; so this checks only the rules between fields: the
-  // currencies, and the items against the total.
+  writtenSeedWithinLimits,
+  // Only `writtenSeedWithinLimits` makes the value decoding checks here, each amount against its
+  // currency's limit included, and encoding hands it on to `writtenSeedWithinLimits`, which checks
+  // every field; so this checks only the other rules between fields: the currencies, and the items
+  // against the total.
   immutable(
     z
-      .custom<z.output<typeof writtenSeed>>(
+      .custom<ReturnType<typeof withAmounts>>(
         (value) => typeof value === 'object' && value !== null,
         { error: 'must be an object' },
       )
@@ -325,7 +419,7 @@ export const receiptSeedSchema = z.codec(
         if (message !== null) ctx.addIssue({ code: 'custom', path: ['total'], message });
       }),
   ),
-  { decode: withoutOwnDisplayCurrency, encode: (seed) => seed },
+  { decode: (seed) => withoutOwnDisplayCurrency(withAmounts(seed)), encode: (seed) => seed },
 );
 
 export type ReceiptSeed = z.infer<typeof receiptSeedSchema>;

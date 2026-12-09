@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
+import { type CurrencyCode, currencyExponent, defaultCurrencyCode, perCurrency } from './currency';
 
 /**
  * An amount or rate as it's stored or typed: a number, or text a field gives as the person types.
@@ -18,52 +19,79 @@ function textToNumber(text: string): number {
 }
 
 /**
- * The largest amount, either way, a receipt may hold: one billion. Its minor units stay safe
- * integers, with room for a seed's sums. The arithmetic:
+ * The largest number of minor units, either way, a receipt's amount may hold: 10^13. So the largest
+ * amount is `maxAmount(code)`, which is larger in a currency with fewer decimals: 10 trillion JPY,
+ * 100 billion EUR, 10 billion KWD, 1 billion CLF. Its minor units stay safe integers, with room for
+ * a seed's sums. The arithmetic:
  *
- * - The largest exponent in `iso4217.json` is 4, as in CLF, so an amount is at most 10^13 minor units.
  * - A seed holds at most 200 items, `MAX_ITEMS`, and two tips. Its totals, and each person's share
- *   of its items, add up at most those 202 amounts: 202 × 10^13 = 2.02 × 10^15.
+ *   of its items, add up at most those 202 amounts: 202 × 10^13 = 2.02 × 10^15 minor units.
  * - That's under `Number.MAX_SAFE_INTEGER`, about 9.007 × 10^15, with room to spare: 4.4 times.
  *
  * A room can grow past a seed's 200 items, as people and peers add them. Its sums stay finite, but
- * aren't exact past roughly 900 amounts at the limit in CLF, which the currency picker doesn't
- * offer, 9,000 in KWD and 90,000 in EUR.
+ * aren't exact past roughly 900 amounts at the limit, in any currency.
  *
- * A share of a tip stays within the tip while no participant claims a discount. A total converted
- * to the display currency isn't bounded by this. A test in `receiptSeed.test.ts` checks the
- * arithmetic against the list's exponents and `MAX_ITEMS`.
+ * A share of a tip stays within the tip only while no participant claims a discount; #295 tracks
+ * splitting tips by gross charges, which keeps it within the tip whatever is claimed. A total
+ * converted to the display currency isn't bounded by this. A test in `receiptSeed.test.ts` checks
+ * the arithmetic against `MAX_ITEMS`.
  */
-export const MAX_AMOUNT = 1_000_000_000;
-
-/** Why an amount past `MAX_AMOUNT` is refused, and what to do, after the field's name. */
-export const AMOUNT_PAST_LIMIT = `must be from -${MAX_AMOUNT} to ${MAX_AMOUNT}, the largest amount SplitSmart splits; check where the amount's decimal point is`;
+export const MAX_MINOR = 10_000_000_000_000;
 
 /**
- * An amount of money in a receipt's currency, such as an item's price, a tip or a bank charge: a
- * number from `-MAX_AMOUNT` to `MAX_AMOUNT`, decoded from a number or from text, and encoded as a
- * number. It may be negative, as the receipt seed's amounts may, and it's never minus zero, so none
- * shows as "-0.00".
+ * The largest amount, either way, a receipt in `code` may hold: `MAX_MINOR` minor units, in the
+ * currency's major units, such as 100000000000 for EUR. It's exact, since it's a power of ten.
  */
-export const amountSchema = z.codec(
-  writtenNumber,
-  z
-    .number()
-    .min(-MAX_AMOUNT, { error: AMOUNT_PAST_LIMIT })
-    .max(MAX_AMOUNT, { error: AMOUNT_PAST_LIMIT })
-    .refine((amount) => !Object.is(amount, -0))
-    .brand<'Amount'>(),
-  { decode: toNumber, encode: (amount) => amount },
-);
+export function maxAmount(code: CurrencyCode): number {
+  return MAX_MINOR / 10 ** currencyExponent(code);
+}
 
 /**
- * An amount of money that has been checked: at most `MAX_AMOUNT` either way, so its minor units
- * are safe integers. Only decoding produces one.
+ * Why an amount past `maxAmount(code)` is refused, and what to do, after the field's name. It gives
+ * the limit's digits, as an agent writes an amount.
  */
-export type Amount = z.infer<typeof amountSchema>;
+export function amountPastLimit(code: CurrencyCode): string {
+  const max = maxAmount(code);
+  return `must be from -${max} to ${max} ${code}, the largest amount SplitSmart splits in ${code}; check where the amount's decimal point is`;
+}
+
+/**
+ * An amount of money in a receipt whose currency is `code`, such as an item's price, a tip or a bank
+ * charge: a number from `-maxAmount(code)` to `maxAmount(code)`, decoded from a number or from text,
+ * and encoded as a number. It may be negative, as the receipt seed's amounts may, and it's never
+ * minus zero, so none shows as "-0.00".
+ */
+export const amountSchema = perCurrency((code) => {
+  const max = maxAmount(code);
+  const pastLimit = amountPastLimit(code);
+  return z.codec(
+    writtenNumber,
+    z
+      .number()
+      .min(-max, { error: pastLimit })
+      .max(max, { error: pastLimit })
+      .refine((amount) => !Object.is(amount, -0))
+      .brand<'Amount'>(),
+    { decode: toNumber, encode: (amount) => amount },
+  );
+});
+
+/**
+ * An amount of money that has been checked against its receipt's currency: at most `MAX_MINOR`
+ * minor units either way, so they're safe integers. Only decoding produces one.
+ */
+export type Amount = z.output<ReturnType<typeof amountSchema>>;
+
+/**
+ * An amount as it's stored: its number. It was checked against the receipt's currency when it was
+ * decoded, so it's written as it is.
+ */
+export function encodeAmount(amount: Amount): number {
+  return amount;
+}
 
 /** No money. */
-export const zeroAmount: Amount = amountSchema.decode(0);
+export const zeroAmount: Amount = amountSchema(defaultCurrencyCode).decode(0);
 
 /**
  * What totals count a stored amount as: its value when it decoded, and 0 when there's none or it
@@ -75,8 +103,9 @@ export function amountOrZero(field: ParsedField<Amount>): Amount {
 
 /**
  * The largest exchange rate a room may hold: one billion. The largest between current currencies is
- * in the millions, as 1 KWD in IRR. With amounts at most `MAX_AMOUNT`, a converted total stays finite
- * at any rate under about 10^280, so the bound is for what a person can mean, not for the math.
+ * in the millions, as 1 KWD in IRR. With amounts at most `MAX_MINOR` minor units, a converted total
+ * stays finite at any rate under about 10^290, so the bound is for what a person can mean, not for
+ * the math.
  */
 export const MAX_RATE = 1_000_000_000;
 
@@ -99,9 +128,12 @@ export type Rate = z.infer<typeof rateSchema>;
 
 /**
  * What a person typed into a field for an amount or a rate: as `ParsedField` reads it, or
- * `pastLimit` when it's a number past `MAX_AMOUNT` or `MAX_RATE`, so the field can name the limit.
+ * `pastLimit` when it's a number past `limit`, the currency's `maxAmount` or `MAX_RATE`, so the
+ * field can name the limit.
  */
-export type TypedField<V> = ParsedField<V> | { readonly kind: 'pastLimit'; readonly raw: string };
+export type TypedField<V> =
+  | ParsedField<V>
+  | { readonly kind: 'pastLimit'; readonly raw: string; readonly limit: number };
 
 /** A number as a person types it: digits, with a point or a comma before any decimals. */
 const TYPED_NUMBER = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
@@ -119,18 +151,19 @@ function typedNumber(text: string): ParsedField<number> {
 }
 
 /**
- * The amount a person typed into a field: `empty` when it's blank, which a field usually writes as 0, the
- * amount when it's a number, `pastLimit` when it's a number past `MAX_AMOUNT` either way, and
- * `invalid` when it isn't a number. Neither of the last two writes anything.
+ * The amount a person typed into a field of a receipt in `code`: `empty` when it's blank, which a
+ * field usually writes as 0, the amount when it's a number, `pastLimit` when it's a number past
+ * `maxAmount(code)` either way, and `invalid` when it isn't a number. Neither of the last two writes
+ * anything.
  */
-export function amountFromField(text: string): TypedField<Amount> {
+export function amountFromField(text: string, code: CurrencyCode): TypedField<Amount> {
   const typed = typedNumber(text);
   if (typed.kind !== 'valid') return typed;
-  const decoded = amountSchema.safeDecode(typed.value);
+  const decoded = amountSchema(code).safeDecode(typed.value);
   // A number as a person types one decodes unless it's past the limit.
   return decoded.success
     ? { kind: 'valid', value: decoded.data }
-    : { kind: 'pastLimit', raw: text };
+    : { kind: 'pastLimit', raw: text, limit: maxAmount(code) };
 }
 
 /**
@@ -142,7 +175,7 @@ export function rateFromField(text: string): TypedField<Rate> {
   const typed = typedNumber(text);
   if (typed.kind !== 'valid') return typed;
   if (typed.value === 0) return { kind: 'empty' };
-  if (typed.value > MAX_RATE) return { kind: 'pastLimit', raw: text };
+  if (typed.value > MAX_RATE) return { kind: 'pastLimit', raw: text, limit: MAX_RATE };
   const decoded = rateSchema.safeDecode(typed.value);
   return decoded.success ? { kind: 'valid', value: decoded.data } : { kind: 'invalid', raw: text };
 }

@@ -72,10 +72,13 @@ describe('DecimalInput', () => {
   });
 
   it.each([
-    ['amountPastLimit', 'Type an amount between -1 billion and 1 billion.'],
-    ['ratePastLimit', 'Type a rate of at most 1 billion.'],
+    [
+      { pastLimit: 'amount', limit: 100_000_000_000 },
+      'Type an amount between -100 billion and 100 billion.',
+    ],
+    [{ pastLimit: 'rate', limit: 1_000_000_000 }, 'Type a rate of at most 1 billion.'],
   ] as const)(
-    'keeps a number the commit refuses as %s, and names the limit',
+    'keeps a number the commit refuses as past the limit, %j, and names the limit',
     async (refusal, limit) => {
       const { screen, field } = await renderInput(4, () => refusal);
       await userEvent.fill(field, '2000000000');
@@ -310,45 +313,50 @@ describe('refusalMessage', () => {
     expect(refusalMessage('notANumber', 'de-DE')).toBe('Type a number, such as 12,50.');
   });
 
-  it('names the amount limit both ways, in words, for an amount past it', () => {
-    expect(refusalMessage('amountPastLimit')).toBe(
-      'Type an amount between -1 billion and 1 billion.',
-    );
+  it.each([
+    [10_000_000_000_000, 'Type an amount between -10 trillion and 10 trillion.'],
+    [100_000_000_000, 'Type an amount between -100 billion and 100 billion.'],
+    [10_000_000_000, 'Type an amount between -10 billion and 10 billion.'],
+    [1_000_000_000, 'Type an amount between -1 billion and 1 billion.'],
+  ])('names the amount limit, %d, both ways, in words, for an amount past it', (limit, message) => {
+    expect(refusalMessage({ pastLimit: 'amount', limit })).toBe(message);
   });
 
   it('names the rate limit, in words, for a rate past it', () => {
-    expect(refusalMessage('ratePastLimit')).toBe('Type a rate of at most 1 billion.');
+    expect(refusalMessage({ pastLimit: 'rate', limit: 1_000_000_000 })).toBe(
+      'Type a rate of at most 1 billion.',
+    );
   });
 });
 
 describe('commitTyped', () => {
   it('writes a valid value and says it is accepted', () => {
     const write = vi.fn<(value: number | null) => void>();
-    expect(commitTyped({ kind: 'valid', value: 5 }, 'amountPastLimit', write)).toBe('accepted');
+    expect(commitTyped({ kind: 'valid', value: 5 }, 'amount', write)).toBe('accepted');
     expect(write).toHaveBeenCalledExactlyOnceWith(5);
   });
 
   it('writes null for a blank field and says it is accepted', () => {
     const write = vi.fn<(value: number | null) => void>();
-    expect(commitTyped({ kind: 'empty' }, 'amountPastLimit', write)).toBe('accepted');
+    expect(commitTyped({ kind: 'empty' }, 'amount', write)).toBe('accepted');
     expect(write).toHaveBeenCalledExactlyOnceWith(null);
   });
 
   it('writes nothing for text that is no number, and says so', () => {
     const write = vi.fn<(value: number | null) => void>();
-    expect(commitTyped({ kind: 'invalid', raw: 'four' }, 'ratePastLimit', write)).toBe(
-      'notANumber',
-    );
+    expect(commitTyped({ kind: 'invalid', raw: 'four' }, 'rate', write)).toBe('notANumber');
     expect(write).not.toHaveBeenCalled();
   });
 
-  it.each(['amountPastLimit', 'ratePastLimit'] as const)(
-    'writes nothing for a number past the limit, and refuses it as %s',
+  it.each(['amount', 'rate'] as const)(
+    'writes nothing for a number past the limit, and refuses it as past the %s limit, naming it',
     (pastLimit) => {
       const write = vi.fn<(value: number | null) => void>();
-      expect(commitTyped({ kind: 'pastLimit', raw: '2000000000' }, pastLimit, write)).toBe(
+      const typed = { kind: 'pastLimit', raw: '2000000000', limit: 1_000_000_000 } as const;
+      expect(commitTyped(typed, pastLimit, write)).toStrictEqual({
         pastLimit,
-      );
+        limit: 1_000_000_000,
+      });
       expect(write).not.toHaveBeenCalled();
     },
   );

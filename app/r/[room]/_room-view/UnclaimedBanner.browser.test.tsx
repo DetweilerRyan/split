@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { amountSchema } from '@/domain/money/amount';
-import { currencyCodeSchema } from '@/domain/money/currency';
+import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { type ReceiptItem, itemIdSchema, participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { UnclaimedBanner } from './UnclaimedBanner';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 
 /** An item's price as the room reads it from the number stored. */
 function price(stored: number) {
-  return parsedFieldGenericSchema(amountSchema).parse(stored);
+  return parsedFieldGenericSchema(amountSchema(defaultCurrencyCode)).parse(stored);
 }
 
 const euro = currencyCodeSchema.decode('EUR');

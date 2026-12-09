@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import { ToastContext } from './Toast';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
-import { currencyCodeSchema } from '@/domain/money/currency';
+import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { amountSchema } from '@/domain/money/amount';
 import { ReceiptStore } from '@/sync/receiptStore';
 import { type RoomSlots, RoomView } from './RoomView';
@@ -132,7 +132,7 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
   const store = new ReceiptStore(new Y.Doc());
   store.setMeta('title', 'Trattoria Da Enzo');
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
-  store.addItem('Pizza', '', amountSchema.decode(10));
+  store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
   names.forEach((name) => store.addParticipant(name));
   const provider = { store, setIdentity: vi.fn() };
   const clipboard = { writeText: vi.fn<(text: string) => Promise<void>>(() => Promise.resolve()) };

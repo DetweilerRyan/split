@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { defaultCurrencyCode } from '@/domain/money/currency';
 import { page, type Locator } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
@@ -44,12 +45,22 @@ function dinnerWith(
     items: [
       {
         id: itemIdSchema.parse('item-0'),
-        ...receiptItemFieldsSchema.parse({ name: 'Meal A', en: '', eur: 100, order: 0 }),
+        ...receiptItemFieldsSchema(defaultCurrencyCode).parse({
+          name: 'Meal A',
+          en: '',
+          eur: 100,
+          order: 0,
+        }),
         claims: { [ryan]: true },
       },
       {
         id: itemIdSchema.parse('item-1'),
-        ...receiptItemFieldsSchema.parse({ name: 'Meal B', en: '', eur: 37, order: 1 }),
+        ...receiptItemFieldsSchema(defaultCurrencyCode).parse({
+          name: 'Meal B',
+          en: '',
+          eur: 37,
+          order: 1,
+        }),
         claims: { [jameson]: true },
       },
     ],

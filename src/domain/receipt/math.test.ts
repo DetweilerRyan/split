@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from 'vitest';
-import { currencyCodeSchema } from '../money/currency';
+import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
+import { MAX_MINOR } from '../money/amount';
 import { MAX_ITEMS } from './receiptSeed';
 import {
   type RoomMeta,
@@ -11,7 +12,6 @@ import {
 } from './roomSnapshot';
 import {
   allocateMinor,
-  bankChargeCurrency,
   claimedPercent,
   claimProgress,
   computeReceiptMath,
@@ -57,12 +57,22 @@ describe('receipt currency math', () => {
       items: [
         {
           id: item0,
-          ...receiptItemFieldsSchema.parse({ name: 'Meal A', en: '', eur: 100, order: 0 }),
+          ...receiptItemFieldsSchema(defaultCurrencyCode).parse({
+            name: 'Meal A',
+            en: '',
+            eur: 100,
+            order: 0,
+          }),
           claims: { [ryan]: true },
         },
         {
           id: item1,
-          ...receiptItemFieldsSchema.parse({ name: 'Meal B', en: '', eur: 37, order: 1 }),
+          ...receiptItemFieldsSchema(defaultCurrencyCode).parse({
+            name: 'Meal B',
+            en: '',
+            eur: 37,
+            order: 1,
+          }),
           claims: { [jameson]: true },
         },
       ],
@@ -102,7 +112,12 @@ describe('receipt currency math', () => {
       items: [
         {
           id: item0,
-          ...receiptItemFieldsSchema.parse({ name: 'Meal', en: '', eur: 10, order: 0 }),
+          ...receiptItemFieldsSchema(defaultCurrencyCode).parse({
+            name: 'Meal',
+            en: '',
+            eur: 10,
+            order: 0,
+          }),
           claims: { [ryan]: true },
         },
       ],
@@ -128,14 +143,16 @@ function makeSnapshot(
   details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
 ): RoomSnapshot {
   const labels = ['a', 'b', 'c'] as const;
+  const meta = roomMetaSchema.parse({ title: 't', currency, ...details });
   return {
-    ...roomMetaSchema.parse({ title: 't', currency, ...details }),
+    ...meta,
     connection: { status: 'connected' },
     peers: [],
     participants: labels.map((label, colorIdx) => ({ id: id(label), name: label, colorIdx })),
     items: amounts.map((eur, order) => ({
       id: itemIdSchema.parse(`i${order}`),
-      ...receiptItemFieldsSchema.parse({ name: 'x', en: '', eur, order }),
+      // Each price is read against the receipt's currency, as the room reads it.
+      ...receiptItemFieldsSchema(meta.currency).parse({ name: 'x', en: '', eur, order }),
       claims: Object.fromEntries(
         labels.map((label) => [id(label), claimants[order]?.includes(label) === true]),
       ),
@@ -170,15 +187,16 @@ describe('integer minor-unit splitting', () => {
   it.each(decimals)(
     'splits items and tips at the limit in %s (%i decimals) exactly, in safe integers',
     (currency, exp) => {
-      // Each amount is 10^(9 + exp) minor units, 1 more than a multiple of 3. Each item's leftover
-      // unit goes to the next claimant in turn, so everyone's items come to one amount. Each tip
-      // then splits evenly but for one unit, which goes to the first.
-      const limit = 10 ** (9 + exp);
+      // Each amount is the limit, 10^13 minor units, 1 more than a multiple of 3. Each item's
+      // leftover unit goes to the next claimant in turn, so everyone's items come to one amount.
+      // Each tip then splits evenly but for one unit, which goes to the first.
+      const limit = MAX_MINOR;
       const third = (limit - 1) / 3;
+      const most = limit / 10 ** exp;
       const everyone = ['a', 'b', 'c'] as const;
-      const snap = makeSnapshot(currency, [1e9, 1e9, 1e9], [everyone, everyone, everyone], {
-        cardTipEur: 1e9,
-        cashTipEur: 1e9,
+      const snap = makeSnapshot(currency, [most, most, most], [everyone, everyone, everyone], {
+        cardTipEur: most,
+        cashTipEur: most,
       });
       const people = Object.values(computeReceiptMath(snap).perPerson).map((p) => [
         p.itemsSubtotalMinor,
@@ -198,14 +216,15 @@ describe('integer minor-unit splitting', () => {
   it.each(decimals)(
     'counts 200 items and both tips at the limit in %s (%i decimals) as a safe integer',
     (currency, exp) => {
-      // MAX_AMOUNT's arithmetic: 202 amounts of 10^(9 + exp) minor units each, 2.02 × 10^15 in
-      // CLF, still a safe integer.
-      const limit = 10 ** (9 + exp);
+      // MAX_MINOR's arithmetic: 202 amounts of 10^13 minor units each, 2.02 × 10^15, still a safe
+      // integer.
+      const limit = MAX_MINOR;
+      const most = limit / 10 ** exp;
       const snap = makeSnapshot(
         currency,
-        Array.from({ length: MAX_ITEMS }, () => 1e9),
+        Array.from({ length: MAX_ITEMS }, () => most),
         Array.from({ length: MAX_ITEMS }, () => ['a'] as const),
-        { cardTipEur: 1e9, cashTipEur: 1e9 },
+        { cardTipEur: most, cashTipEur: most },
       );
       const result = computeReceiptMath(snap);
       const a = result.perPerson[id('a')];
@@ -216,7 +235,7 @@ describe('integer minor-unit splitting', () => {
         a?.totalMinor,
       ]).toStrictEqual([200 * limit, limit, limit, 202 * limit]);
       expect(Number.isSafeInteger(a?.totalMinor)).toBe(true);
-      expect(result.grandTotal).toBe(202e9);
+      expect(result.grandTotal).toBe(202 * most);
     },
   );
 
@@ -809,23 +828,5 @@ describe('claimedPercent', () => {
 
   it('is null when there are no items', () => {
     expect(percentOf([], [])).toBeNull();
-  });
-});
-
-describe('bankChargeCurrency', () => {
-  const eur = currencyCodeSchema.decode('EUR');
-
-  it("is the room's display currency", () => {
-    expect(
-      bankChargeCurrency({ currency: eur, displayCurrency: currencyCodeSchema.decode('JPY') }),
-    ).toBe('JPY');
-  });
-
-  it('is USD when the room names no display currency', () => {
-    expect(bankChargeCurrency({ currency: eur, displayCurrency: null })).toBe('USD');
-  });
-
-  it("is USD when the room's display currency is its receipt currency", () => {
-    expect(bankChargeCurrency({ currency: eur, displayCurrency: eur })).toBe('USD');
   });
 });

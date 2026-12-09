@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { amountSchema, rateSchema } from '../money/amount';
-import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
+import {
+  type CurrencyCode,
+  convertsTo,
+  currencyCodeSchema,
+  defaultCurrencyCode,
+  perCurrency,
+} from '../money/currency';
 import { rateDateSchema } from '../money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
 import { phoneSchema, websiteSchema } from './restaurantLinks';
@@ -51,22 +57,25 @@ export function parseItemId(value: unknown): ItemId | null {
 const UNORDERED = 999;
 
 /**
- * An item's fields besides its id and claims, read from what a peer stored, each with its
- * fallback, so reading never fails. An item's `order` reads through `numberOrZeroSchema`, so numeric
- * text reads as its number, and anything else as 0. A missing or null one reads as 999, which sorts
- * it last.
+ * An item's fields besides its id and claims, in a room whose currency is `code`, read from what a
+ * peer stored, each with its fallback, so reading never fails. Its price reads as `invalid` when it's
+ * past `code`'s limit, as when the room's currency changes to one with more decimals. Its `order`
+ * reads through `numberOrZeroSchema`, so numeric text reads as its number, and anything else as 0. A
+ * missing or null one reads as 999, which sorts it last.
  */
-export const receiptItemFieldsSchema = z
-  .object({
-    name: storedTextSchema('Item'),
-    en: storedTextSchema(''),
-    eur: parsedFieldGenericSchema(amountSchema),
-    order: numberOrZeroSchema.nullish().transform((order) => order ?? UNORDERED),
-  })
-  .readonly();
+export const receiptItemFieldsSchema = perCurrency((code) =>
+  z
+    .object({
+      name: storedTextSchema('Item'),
+      en: storedTextSchema(''),
+      eur: storedAmountSchema(code),
+      order: numberOrZeroSchema.nullish().transform((order) => order ?? UNORDERED),
+    })
+    .readonly(),
+);
 
 /** An item on the receipt, with each participant's claim on it. */
-export type ReceiptItem = z.infer<typeof receiptItemFieldsSchema> & {
+export type ReceiptItem = z.output<ReturnType<typeof receiptItemFieldsSchema>> & {
   readonly id: ItemId;
   readonly claims: Readonly<Record<ParticipantId, boolean>>;
 };
@@ -85,38 +94,84 @@ export const participantFieldsSchema = z
 /** Someone splitting the bill. */
 export type Participant = z.infer<typeof participantFieldsSchema> & { readonly id: ParticipantId };
 
+/** The currency a bank charge is in, which totals show in when the room names no other. */
+const BANK_CURRENCY = currencyCodeSchema.decode('USD');
+
+/**
+ * The currency a room's bank charge is in: its display currency when that converts the receipt, or
+ * USD when it names none, or names the receipt's own currency.
+ */
+export function bankChargeCurrency({
+  currency,
+  displayCurrency,
+}: {
+  readonly currency: CurrencyCode;
+  readonly displayCurrency: CurrencyCode | null;
+}): CurrencyCode {
+  return convertsTo(currency, displayCurrency) ? displayCurrency : BANK_CURRENCY;
+}
+
+/**
+ * An amount in `code`, read from what a peer stored as a `ParsedField`: `invalid`, keeping its text,
+ * when it's past `code`'s limit.
+ */
+const storedAmountSchema = perCurrency((code) => parsedFieldGenericSchema(amountSchema(code)));
+
+/** The receipt's currency, read from what a peer stored: USD when there's none, or it doesn't decode. */
+const storedCurrencySchema = currencyCodeSchema.catch(defaultCurrencyCode);
+
+/** The display currency, read from what a peer stored: `null`, none, when it doesn't decode. */
+const storedDisplayCurrencySchema = currencyCodeSchema.nullable().catch(null);
+
+/**
+ * The room's details besides its bank charge, in a room whose currency is `code`, as
+ * `roomMetaSchema` reads them.
+ */
+const roomMetaInSchema = perCurrency((code) =>
+  z
+    .object({
+      title: storedTextSchema('European Receipt'),
+      address: storedTextSchema(''),
+      phone: parsedFieldGenericSchema(phoneSchema),
+      website: parsedFieldGenericSchema(websiteSchema),
+      purchasedAt: parsedFieldGenericSchema(purchasedAtSchema),
+      mealType: storedTextSchema(''),
+      // The printed total before tip. A room made before it was stored has none, read as `empty`.
+      total: storedAmountSchema(code),
+      cardTipEur: storedAmountSchema(code),
+      cashTipEur: storedAmountSchema(code),
+      currency: storedCurrencySchema,
+      displayCurrency: storedDisplayCurrencySchema,
+      rate: rateSchema.nullable().catch(null),
+      rateDate: parsedFieldGenericSchema(rateDateSchema),
+    })
+    .readonly(),
+);
+
 /**
  * The room's details, read from what a peer stored in its `meta` map. Reading never fails, and
  * keys the app doesn't know are left out:
  *
  * - **Free text with rules,** such as the website or an amount, reads as a `ParsedField`, which
  *   keeps text that doesn't decode, so the person can see and correct it.
+ * - **An amount** is read against its currency, read first: the bank charge's is
+ *   `bankChargeCurrency`, and the others' the receipt's. One past that currency's limit reads as
+ *   `invalid`, as when the currency changes to one with more decimals.
  * - **A currency** falls back: to USD for the receipt's, to `null`, none, for the display one.
  * - **The rate** is `null` when there's none, or it doesn't decode.
  * - **Other text** falls back to its default.
  */
 export const roomMetaSchema = z
-  .object({
-    title: storedTextSchema('European Receipt'),
-    address: storedTextSchema(''),
-    phone: parsedFieldGenericSchema(phoneSchema),
-    website: parsedFieldGenericSchema(websiteSchema),
-    purchasedAt: parsedFieldGenericSchema(purchasedAtSchema),
-    mealType: storedTextSchema(''),
-    // The printed total before tip. A room made before it was stored has none, read as `empty`.
-    total: parsedFieldGenericSchema(amountSchema),
-    cardTipEur: parsedFieldGenericSchema(amountSchema),
-    cashTipEur: parsedFieldGenericSchema(amountSchema),
-    bankUsd: parsedFieldGenericSchema(amountSchema),
-    currency: currencyCodeSchema.catch(defaultCurrencyCode),
-    displayCurrency: currencyCodeSchema.nullable().catch(null),
-    rate: rateSchema.nullable().catch(null),
-    rateDate: parsedFieldGenericSchema(rateDateSchema),
-  })
-  .readonly();
+  .looseObject({ currency: storedCurrencySchema, displayCurrency: storedDisplayCurrencySchema })
+  .transform((stored) =>
+    Object.freeze({
+      ...roomMetaInSchema(stored.currency).parse(stored),
+      bankUsd: storedAmountSchema(bankChargeCurrency(stored)).parse(stored.bankUsd),
+    }),
+  );
 
 /** The room's details, decoded. */
-export type RoomMeta = z.infer<typeof roomMetaSchema>;
+export type RoomMeta = z.output<typeof roomMetaSchema>;
 
 /**
  * Everything a room shows: its details, participants and items, read from the room's document,

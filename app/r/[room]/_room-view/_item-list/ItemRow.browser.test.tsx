@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { amountSchema } from '@/domain/money/amount';
-import { currencyCodeSchema } from '@/domain/money/currency';
+import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { type ReceiptItem, itemIdSchema, participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { ItemRow } from './ItemRow';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 
 /** An item's price as the room reads it from what's stored: a number, or text a peer wrote. */
 function price(stored: number | string) {
-  return parsedFieldGenericSchema(amountSchema).parse(stored);
+  return parsedFieldGenericSchema(amountSchema(defaultCurrencyCode)).parse(stored);
 }
 
 const euro = currencyCodeSchema.decode('EUR');
@@ -291,16 +291,29 @@ describe('ItemRow', () => {
     });
 
     it('keeps a price past the limit in its field, names the limit, and saves nothing', async () => {
-      const limit = 'Type an amount between -1 billion and 1 billion.';
+      const limit = 'Type an amount between -100 billion and 100 billion.';
       const { screen, onUpdate } = await renderRow({ editing: true, item: coffee });
       const field = screen.getByRole('textbox', { name: 'Price in EUR' });
-      await userEvent.fill(field, '-1000000000,01');
+      await userEvent.fill(field, '-100000000000,01');
       await userEvent.tab();
-      await expect.element(field).toHaveValue('-1000000000,01');
+      await expect.element(field).toHaveValue('-100000000000,01');
       await expect.element(field).toHaveAttribute('aria-invalid', 'true');
       await expect.element(field).toHaveAccessibleDescription(limit);
       await expect.element(screen.getByText(limit)).toBeVisible();
       expect(onUpdate).not.toHaveBeenCalled();
+    });
+
+    it("saves a price at the limit of the receipt's currency, and refuses one past it", async () => {
+      const limit = 'Type an amount between -10 trillion and 10 trillion.';
+      const { screen, onUpdate } = await renderRow({ editing: true, item: coffee, currency: yen });
+      const field = screen.getByRole('textbox', { name: 'Price in JPY' });
+      await userEvent.fill(field, '10000000000000');
+      await userEvent.tab();
+      expect(onUpdate).toHaveBeenCalledExactlyOnceWith(coffee.id, 'eur', 10_000_000_000_000);
+      await userEvent.fill(field, '10000000000001');
+      await userEvent.tab();
+      await expect.element(field).toHaveAccessibleDescription(limit);
+      expect(onUpdate).toHaveBeenCalledOnce();
     });
 
     it('offers the decimal keyboard for the price', async () => {

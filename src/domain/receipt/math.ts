@@ -1,27 +1,18 @@
-import type { Participant, ParticipantId, ReceiptItem, RoomSnapshot } from './roomSnapshot';
+import {
+  type Participant,
+  type ParticipantId,
+  type ReceiptItem,
+  type RoomSnapshot,
+  bankChargeCurrency,
+} from './roomSnapshot';
 import { amountOrZero } from '../money/amount';
 import {
   type CurrencyCode,
   convertsTo,
-  currencyCodeSchema,
   currencyExponent,
   fromMinor,
   toMinor,
 } from '../money/currency';
-
-/** The currency a bank charge is in, which totals show in when the room names no other. */
-const BANK_CURRENCY = currencyCodeSchema.decode('USD');
-
-/**
- * The currency a room's bank charge is in: its display currency when that converts the receipt, or
- * USD when it names none, or names the receipt's own currency.
- */
-export function bankChargeCurrency({
-  currency,
-  displayCurrency,
-}: Pick<RoomSnapshot, 'currency' | 'displayCurrency'>): CurrencyCode {
-  return convertsTo(currency, displayCurrency) ? displayCurrency : BANK_CURRENCY;
-}
 
 export type PersonTotal = {
   readonly participant: RoomSnapshot['participants'][number];

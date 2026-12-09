@@ -1,7 +1,7 @@
 import { afterEach, assert, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { amountSchema, rateSchema } from '../domain/money/amount';
-import { currencyCodeSchema } from '../domain/money/currency';
+import { currencyCodeSchema, defaultCurrencyCode } from '../domain/money/currency';
 import { rateDateSchema } from '../domain/money/rateDate';
 import { computeReceiptMath } from '../domain/receipt/math';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
@@ -14,7 +14,7 @@ const sam = participantIdSchema.parse('p-sam');
 
 /** `n` decoded as an amount, as the app writes one. */
 function amount(n: number) {
-  return amountSchema.decode(n);
+  return amountSchema(defaultCurrencyCode).decode(n);
 }
 
 describe('Yjs synchronization of a room the server wrote', () => {
@@ -130,7 +130,7 @@ describe("reading the room's details", () => {
 describe("writing the room's details", () => {
   it('stores an amount as its number', () => {
     const doc = new Y.Doc();
-    new ReceiptStore(doc).setMeta('cardTipEur', amountSchema.decode('2.5'));
+    new ReceiptStore(doc).setMeta('cardTipEur', amountSchema(defaultCurrencyCode).decode('2.5'));
     expect(doc.getMap('meta').get('cardTipEur')).toBe(2.5);
   });
 
@@ -176,6 +176,34 @@ describe("writing the room's details", () => {
   });
 });
 
+describe("changing the receipt's currency", () => {
+  it('reads an amount past the new currency’s limit as unreadable, keeping it stored, and counts it as 0', () => {
+    const doc = new Y.Doc();
+    const store = new ReceiptStore(doc);
+    const jpy = currencyCodeSchema.decode('JPY');
+    const price = amountSchema(jpy).decode(20_000_000_000);
+    store.setMeta('currency', jpy);
+    store.setMeta('cardTipEur', price);
+    store.addItem('Banquet', '', price);
+    expect(store.getSnapshot().cardTipEur).toStrictEqual({ kind: 'valid', value: 20_000_000_000 });
+
+    // KWD's limit is 10^10: the amounts stay stored, but no longer decode.
+    store.setMeta('currency', currencyCodeSchema.decode('KWD'));
+    const unreadable = { kind: 'invalid', raw: '20000000000' };
+    const snapshot = store.getSnapshot();
+    expect(snapshot.cardTipEur).toStrictEqual(unreadable);
+    expect(snapshot.items.map(({ eur }) => eur)).toStrictEqual([unreadable]);
+    expect(doc.getMap('meta').get('cardTipEur')).toBe(20_000_000_000);
+    expect(computeReceiptMath(snapshot).grandTotal).toBe(0);
+
+    // Changing back reads them again.
+    store.setMeta('currency', jpy);
+    expect(store.getSnapshot().items.map(({ eur }) => eur)).toStrictEqual([
+      { kind: 'valid', value: 20_000_000_000 },
+    ]);
+  });
+});
+
 describe('writing an item', () => {
   it("stores an item's price as its number", () => {
     const doc = new Y.Doc();
@@ -184,14 +212,14 @@ describe('writing an item', () => {
     const [soup] = store.getSnapshot().items;
     assert(soup !== undefined, 'the room has an item');
 
-    store.updateItem(soup.id, 'eur', amountSchema.decode('12.5'));
+    store.updateItem(soup.id, 'eur', amountSchema(defaultCurrencyCode).decode('12.5'));
 
     expect(doc.getMap<Y.Map<unknown>>('items').get(soup.id)?.get('eur')).toBe(12.5);
   });
 
   it("stores an added item's price as its number", () => {
     const doc = new Y.Doc();
-    new ReceiptStore(doc).addItem('Soup', 'Soup', amountSchema.decode('4.25'));
+    new ReceiptStore(doc).addItem('Soup', 'Soup', amountSchema(defaultCurrencyCode).decode('4.25'));
     const [added] = [...doc.getMap<Y.Map<unknown>>('items').entries()];
     assert(added !== undefined, 'the item was added');
     const [id, stored] = added;

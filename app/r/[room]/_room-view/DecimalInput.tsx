@@ -1,5 +1,5 @@
 import { type ComponentProps, useEffect, useId, useState } from 'react';
-import { MAX_AMOUNT, MAX_RATE, type TypedField, fieldText } from '@/domain/money/amount';
+import { type TypedField, fieldText } from '@/domain/money/amount';
 import { type CurrencyCode, currencyExponent } from '@/domain/money/currency';
 import { onPageHide } from './pageHide';
 import { mergeClasses } from '@/utils/mergeClasses';
@@ -29,8 +29,13 @@ export function unreadableNumberMessage(locale?: string): string {
 /** A limit in words, such as `1 billion`, which a person can't mistake for text to type. */
 const inWords = new Intl.NumberFormat('en', { notation: 'compact', compactDisplay: 'long' });
 
-/** Why a field refuses what's typed: it isn't a number, or it's an amount or a rate past its limit. */
-export type FieldRefusal = 'notANumber' | 'amountPastLimit' | 'ratePastLimit';
+/**
+ * Why a field refuses what's typed: it isn't a number, or it's an amount or a rate past its limit,
+ * which for an amount depends on its currency.
+ */
+export type FieldRefusal =
+  | 'notANumber'
+  | { readonly pastLimit: 'amount' | 'rate'; readonly limit: number };
 
 /**
  * What committing a field's text did: accepted it, whether or not that wrote anything, or refused
@@ -40,27 +45,21 @@ export type FieldCommit = 'accepted' | FieldRefusal;
 
 /** What a field says when it refuses what's typed, naming the limit when that's why. */
 export function refusalMessage(refusal: FieldRefusal, locale?: string): string {
-  switch (refusal) {
-    case 'notANumber':
-      return unreadableNumberMessage(locale);
-    case 'amountPastLimit':
-      return `Type an amount between -${inWords.format(MAX_AMOUNT)} and ${inWords.format(MAX_AMOUNT)}.`;
-    case 'ratePastLimit':
-      return `Type a rate of at most ${inWords.format(MAX_RATE)}.`;
-    default: {
-      const unhandled: never = refusal;
-      return unhandled;
-    }
-  }
+  if (refusal === 'notANumber') return unreadableNumberMessage(locale);
+  const limit = inWords.format(refusal.limit);
+  return refusal.pastLimit === 'amount'
+    ? `Type an amount between -${limit} and ${limit}.`
+    : `Type a rate of at most ${limit}.`;
 }
 
 /**
  * Commits what a person typed, as `typed` reads it: writes a value, or `null` for a blank field,
- * through `write`. Refuses text that isn't a number, or is past the limit, as `pastLimit` names it.
+ * through `write`. Refuses text that isn't a number, or is past the limit of the `pastLimit` it's
+ * for, an amount or a rate.
  */
 export function commitTyped<V>(
   typed: TypedField<V>,
-  pastLimit: Exclude<FieldRefusal, 'notANumber'>,
+  pastLimit: 'amount' | 'rate',
   write: (value: V | null) => void,
 ): FieldCommit {
   switch (typed.kind) {
@@ -73,7 +72,7 @@ export function commitTyped<V>(
     case 'invalid':
       return 'notANumber';
     case 'pastLimit':
-      return pastLimit;
+      return { pastLimit, limit: typed.limit };
     default: {
       const unhandled: never = typed;
       return unhandled;

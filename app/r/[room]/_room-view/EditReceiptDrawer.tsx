@@ -1,6 +1,6 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import { Plus } from 'lucide-react';
-import { bankChargeCurrency } from '@/domain/receipt/math';
+import { bankChargeCurrency } from '@/domain/receipt/roomSnapshot';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import {
   type CurrencyCode,
@@ -38,21 +38,31 @@ function tipValue(tip: ParsedField<Amount>): number | '' {
 }
 
 /**
- * Writes the amount a person typed, through `write`: 0 for a blank field, the amount for a number.
- * Writes nothing, and says why, when the text isn't a number or is past the limit.
+ * Writes the amount in `currency` a person typed, through `write`: 0 for a blank field, the amount
+ * for a number. Writes nothing, and says why, when the text isn't a number or is past the
+ * currency's limit.
  */
-function commitAmount(text: string, write: (amount: Amount) => void): FieldCommit {
-  return commitTyped(amountFromField(text), 'amountPastLimit', (amount) =>
+function commitAmount(
+  text: string,
+  currency: CurrencyCode,
+  write: (amount: Amount) => void,
+): FieldCommit {
+  return commitTyped(amountFromField(text, currency), 'amount', (amount) =>
     write(amount ?? zeroAmount),
   );
 }
 
 /**
- * Writes the amount a person typed, through `write`: none for a blank field, the amount for a
- * number. Writes nothing, and says why, when the text isn't a number or is past the limit.
+ * Writes the amount in `currency` a person typed, through `write`: none for a blank field, the
+ * amount for a number. Writes nothing, and says why, when the text isn't a number or is past the
+ * currency's limit.
  */
-function commitOptionalAmount(text: string, write: (amount: Amount | null) => void): FieldCommit {
-  return commitTyped(amountFromField(text), 'amountPastLimit', write);
+function commitOptionalAmount(
+  text: string,
+  currency: CurrencyCode,
+  write: (amount: Amount | null) => void,
+): FieldCommit {
+  return commitTyped(amountFromField(text, currency), 'amount', write);
 }
 
 /**
@@ -60,7 +70,7 @@ function commitOptionalAmount(text: string, write: (amount: Amount | null) => vo
  * number above 0. Writes nothing, and says why, when the text isn't a rate or is past the limit.
  */
 function commitRate(text: string, write: (rate: Rate | null) => void): FieldCommit {
-  return commitTyped(rateFromField(text), 'ratePastLimit', write);
+  return commitTyped(rateFromField(text), 'rate', write);
 }
 
 /** Calls `choose` with the currency a select's value names, decoded, unless it names none. */
@@ -259,7 +269,9 @@ function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (name.trim() === '') return;
-    const added = commitAmount(price, (amount) => onAddItem(name.trim(), english.trim(), amount));
+    const added = commitAmount(price, currency, (amount) =>
+      onAddItem(name.trim(), english.trim(), amount),
+    );
     setPriceRefusal(added === 'accepted' ? null : added);
     if (added !== 'accepted') return;
     setName('');
@@ -402,28 +414,36 @@ export function EditReceiptDrawer({
               : ''
           }
           currency={bankChargeCurrency(snapshot)}
-          onCommit={(text) => commitAmount(text, (amount) => onMeta('bankUsd', amount))}
+          onCommit={(text) =>
+            commitAmount(text, bankChargeCurrency(snapshot), (amount) => onMeta('bankUsd', amount))
+          }
         />
         <AmountField
           label={`Receipt total before tip (${snapshot.currency})`}
           amount={snapshot.total}
           value={snapshot.total.kind === 'valid' ? snapshot.total.value : ''}
           currency={snapshot.currency}
-          onCommit={(text) => commitOptionalAmount(text, (amount) => onMeta('total', amount))}
+          onCommit={(text) =>
+            commitOptionalAmount(text, snapshot.currency, (amount) => onMeta('total', amount))
+          }
         />
         <AmountField
           label={`Card tip (${snapshot.currency})`}
           amount={snapshot.cardTipEur}
           value={tipValue(snapshot.cardTipEur)}
           currency={snapshot.currency}
-          onCommit={(text) => commitAmount(text, (amount) => onMeta('cardTipEur', amount))}
+          onCommit={(text) =>
+            commitAmount(text, snapshot.currency, (amount) => onMeta('cardTipEur', amount))
+          }
         />
         <AmountField
           label={`Cash tip (${snapshot.currency})`}
           amount={snapshot.cashTipEur}
           value={tipValue(snapshot.cashTipEur)}
           currency={snapshot.currency}
-          onCommit={(text) => commitAmount(text, (amount) => onMeta('cashTipEur', amount))}
+          onCommit={(text) =>
+            commitAmount(text, snapshot.currency, (amount) => onMeta('cashTipEur', amount))
+          }
         />
       </div>
       <AddItemForm currency={snapshot.currency} onAddItem={onAddItem} />

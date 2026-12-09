@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
-import { currencyCodeSchema, toMinor } from './currency';
+import { type CurrencyCode, currencyCodeSchema, toMinor } from './currency';
 import {
-  AMOUNT_PAST_LIMIT,
-  MAX_AMOUNT,
+  MAX_MINOR,
   MAX_RATE,
   RATE_PAST_LIMIT,
   amountFromField,
   amountOrZero,
+  amountPastLimit,
   amountSchema,
+  encodeAmount,
   fieldText,
   formatRate,
+  maxAmount,
   rateFromField,
   rateSchema,
 } from './amount';
+
+const eur = currencyCodeSchema.decode('EUR');
+const inEur = amountSchema(eur);
 
 describe('amountSchema', () => {
   it.each([
@@ -25,26 +30,27 @@ describe('amountSchema', () => {
     [' 7 ', 7],
     ['-0.25', -0.25],
   ])('decodes %j as the amount %j', (written, amount) => {
-    expect(amountSchema.decode(written)).toBe(amount);
+    expect(inEur.decode(written)).toBe(amount);
   });
 
   it.each([-0, '-0'])('decodes minus zero, %j, as 0', (written) => {
-    expect(Object.is(amountSchema.decode(written), 0)).toBe(true);
+    expect(Object.is(inEur.decode(written), 0)).toBe(true);
   });
 
   it.each(['', '   ', 'abc', '1,5', '12 EUR', 'Infinity', Infinity, -Infinity, Number.NaN])(
     'refuses %j, which holds no finite number',
     (written) => {
-      expect(amountSchema.safeDecode(written).success).toBe(false);
+      expect(inEur.safeDecode(written).success).toBe(false);
     },
   );
 
   it('encodes an amount as the number it is', () => {
-    expect(amountSchema.encode(amountSchema.decode('19.99'))).toBe(19.99);
+    expect(inEur.encode(inEur.decode('19.99'))).toBe(19.99);
+    expect(encodeAmount(inEur.decode('19.99'))).toBe(19.99);
   });
 
   it('keeps an amount typed in a form that does not decode as it was typed', () => {
-    const field = parsedFieldGenericSchema(amountSchema);
+    const field = parsedFieldGenericSchema(inEur);
     expect(field.parse('12,50')).toStrictEqual({ kind: 'invalid', raw: '12,50' });
     expect(field.parse('12.50')).toStrictEqual({ kind: 'valid', value: 12.5 });
     expect(field.parse('')).toStrictEqual({ kind: 'empty' });
@@ -52,7 +58,7 @@ describe('amountSchema', () => {
 });
 
 describe('amountOrZero', () => {
-  const field = parsedFieldGenericSchema(amountSchema);
+  const field = parsedFieldGenericSchema(inEur);
 
   it('counts an amount that decoded as its value', () => {
     expect(amountOrZero(field.parse('12.5'))).toBe(12.5);
@@ -104,17 +110,17 @@ describe('amountFromField', () => {
     ['-3', -3],
     ['0', 0],
   ])('reads %j as the amount %j', (text, amount) => {
-    expect(amountFromField(text)).toStrictEqual({ kind: 'valid', value: amount });
+    expect(amountFromField(text, eur)).toStrictEqual({ kind: 'valid', value: amount });
   });
 
   it.each(['', '   '])('reads %j, a blank field, as no amount', (text) => {
-    expect(amountFromField(text)).toStrictEqual({ kind: 'empty' });
+    expect(amountFromField(text, eur)).toStrictEqual({ kind: 'empty' });
   });
 
   it.each(['abc', '1.234,56', '1,234.56', '1e3', '12 EUR', '1.2.3'])(
     'keeps %j, which is no number as a person types one, as it was typed',
     (text) => {
-      expect(amountFromField(text)).toStrictEqual({ kind: 'invalid', raw: text });
+      expect(amountFromField(text, eur)).toStrictEqual({ kind: 'invalid', raw: text });
     },
   );
 });
@@ -212,58 +218,96 @@ function messages(issues: readonly z.core.$ZodIssue[] | undefined) {
 }
 
 describe('the amount limit', () => {
-  // One currency for each number of decimals iso4217.json gives, from 0 to 4.
-  it.each([
-    ['JPY', 0],
-    ['EUR', 2],
-    ['KWD', 3],
-    ['CLF', 4],
-  ])(
-    'decodes 1,000,000,000 either way, which is 10^(9 + %i) minor units of %s, a safe integer',
-    (code, decimals) => {
-      const currency = currencyCodeSchema.decode(code);
-      const most = amountSchema.decode(MAX_AMOUNT);
-      const least = amountSchema.decode(-MAX_AMOUNT);
-      expect([most, least]).toStrictEqual([1_000_000_000, -1_000_000_000]);
-      expect(toMinor(most, currency)).toBe(10 ** (9 + decimals));
-      expect(toMinor(least, currency)).toBe(-(10 ** (9 + decimals)));
-      expect(Number.isSafeInteger(toMinor(most, currency))).toBe(true);
+  /** One currency for each number of decimals iso4217.json gives, with its limit and its digits. */
+  const currencies = [
+    { code: 'JPY', decimals: 0, limit: 10_000_000_000_000, digits: '10000000000000' },
+    { code: 'EUR', decimals: 2, limit: 100_000_000_000, digits: '100000000000' },
+    { code: 'KWD', decimals: 3, limit: 10_000_000_000, digits: '10000000000' },
+    { code: 'CLF', decimals: 4, limit: 1_000_000_000, digits: '1000000000' },
+  ] as const;
+
+  /** `code`, decoded. */
+  function currency(code: string): CurrencyCode {
+    return currencyCodeSchema.decode(code);
+  }
+
+  it('is 10^13 minor units', () => {
+    expect(MAX_MINOR).toBe(10_000_000_000_000);
+  });
+
+  it.each(currencies)(
+    'is $digits $code, which is 10^13 minor units, a safe integer, either way',
+    ({ code, limit }) => {
+      const schema = amountSchema(currency(code));
+      expect(maxAmount(currency(code))).toBe(limit);
+      const most = schema.decode(limit);
+      const least = schema.decode(-limit);
+      expect([most, least]).toStrictEqual([limit, -limit]);
+      expect(toMinor(most, currency(code))).toBe(MAX_MINOR);
+      expect(toMinor(least, currency(code))).toBe(-MAX_MINOR);
+      expect(Number.isSafeInteger(toMinor(most, currency(code)))).toBe(true);
     },
   );
 
-  it.each([
-    ['JPY', 1_000_000_001],
-    ['EUR', 1_000_000_000.01],
-    ['KWD', 1_000_000_000.001],
-    ['CLF', 1_000_000_000.0001],
-  ])('refuses an amount one minor unit of %s past it, either way, naming it', (_code, past) => {
-    const message =
-      "must be from -1000000000 to 1000000000, the largest amount SplitSmart splits; check where the amount's decimal point is";
-    expect(AMOUNT_PAST_LIMIT).toBe(message);
-    expect(messages(amountSchema.safeDecode(past).error?.issues)).toStrictEqual([message]);
-    expect(messages(amountSchema.safeDecode(-past).error?.issues)).toStrictEqual([message]);
-    expect(messages(amountSchema.safeDecode(String(past)).error?.issues)).toStrictEqual([message]);
+  it.each(currencies)(
+    'refuses an amount one minor unit of $code past it, either way, naming it in $code',
+    ({ code, decimals, limit, digits }) => {
+      const message = `must be from -${digits} to ${digits} ${code}, the largest amount SplitSmart splits in ${code}; check where the amount's decimal point is`;
+      const past = limit + 10 ** -decimals;
+      const schema = amountSchema(currency(code));
+      expect(amountPastLimit(currency(code))).toBe(message);
+      expect(messages(schema.safeDecode(past).error?.issues)).toStrictEqual([message]);
+      expect(messages(schema.safeDecode(-past).error?.issues)).toStrictEqual([message]);
+      expect(messages(schema.safeDecode(String(past)).error?.issues)).toStrictEqual([message]);
+    },
+  );
+
+  it('gives each currency its own schema, made once', () => {
+    expect(amountSchema(currency('EUR'))).toBe(amountSchema(currency('EUR')));
+    expect(amountSchema(currency('EUR'))).not.toBe(amountSchema(currency('JPY')));
   });
 
   it('keeps a stored amount past it as written, which totals count as 0', () => {
-    const field = parsedFieldGenericSchema(amountSchema);
-    expect(field.parse(1_000_000_000.01)).toStrictEqual({ kind: 'invalid', raw: '1000000000.01' });
-    expect(amountOrZero(field.parse(1_000_000_000.01))).toBe(0);
+    const field = parsedFieldGenericSchema(inEur);
+    expect(field.parse(100_000_000_000.01)).toStrictEqual({
+      kind: 'invalid',
+      raw: '100000000000.01',
+    });
+    expect(amountOrZero(field.parse(100_000_000_000.01))).toBe(0);
     expect(field.parse(1e308)).toStrictEqual({ kind: 'invalid', raw: '1e+308' });
   });
 
-  it.each([
-    ['1000000000', 1_000_000_000],
-    ['-1000000000', -1_000_000_000],
-    ['1000000000,00', 1_000_000_000],
-  ])('reads %j, typed at it, as the amount %j', (text, amount) => {
-    expect(amountFromField(text)).toStrictEqual({ kind: 'valid', value: amount });
+  it("keeps an amount within one currency's limit but past another's as written there", () => {
+    const jpy = parsedFieldGenericSchema(amountSchema(currency('JPY')));
+    const kwd = parsedFieldGenericSchema(amountSchema(currency('KWD')));
+    expect(jpy.parse(20_000_000_000)).toStrictEqual({ kind: 'valid', value: 20_000_000_000 });
+    expect(kwd.parse(20_000_000_000)).toStrictEqual({ kind: 'invalid', raw: '20000000000' });
   });
 
-  it.each(['1000000000,01', '-1000000000.001', '1000000001', ` ${'9'.repeat(400)} `])(
-    'reads %j, a number typed past it, as past the limit, keeping the text',
-    (text) => {
-      expect(amountFromField(text)).toStrictEqual({ kind: 'pastLimit', raw: text });
+  it.each([
+    ['JPY', '10000000000000', 10_000_000_000_000],
+    ['JPY', '-10000000000000', -10_000_000_000_000],
+    ['EUR', '100000000000,00', 100_000_000_000],
+    ['KWD', '-10000000000.000', -10_000_000_000],
+    ['CLF', '1000000000', 1_000_000_000],
+  ])('reads %j %j, typed at it, as the amount %j', (code, text, amount) => {
+    expect(amountFromField(text, currency(code))).toStrictEqual({ kind: 'valid', value: amount });
+  });
+
+  it.each([
+    ['JPY', '10000000000001', 10_000_000_000_000],
+    ['EUR', '100000000000,01', 100_000_000_000],
+    ['KWD', '-10000000000.001', 10_000_000_000],
+    ['CLF', '1000000000.0001', 1_000_000_000],
+    ['EUR', ` ${'9'.repeat(400)} `, 100_000_000_000],
+  ])(
+    'reads %j %j, a number typed past it, as past the limit %j, keeping the text',
+    (code, text, limit) => {
+      expect(amountFromField(text, currency(code))).toStrictEqual({
+        kind: 'pastLimit',
+        raw: text,
+        limit,
+      });
     },
   );
 });
@@ -288,7 +332,11 @@ describe('the rate limit', () => {
   it.each(['1000000000,5', '1000000001', '1'.padEnd(401, '0')])(
     'reads %j, a rate typed past it, as past the limit, keeping the text',
     (text) => {
-      expect(rateFromField(text)).toStrictEqual({ kind: 'pastLimit', raw: text });
+      expect(rateFromField(text)).toStrictEqual({
+        kind: 'pastLimit',
+        raw: text,
+        limit: 1_000_000_000,
+      });
     },
   );
 });
