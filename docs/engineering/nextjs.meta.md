@@ -18,16 +18,19 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
 ## Routing, the URL and the server's values
 
 - **Asked for by the owner on [#286](https://github.com/DetweilerRyan/split/issues/286),** with the browser-API rules in [React](react.md#browser-apis), whose sidecar holds the rest of the reasons.
-- **`next/navigation` owns the URL.** The guides installed with Next 16.4.5 say `usePathname` "is a **Client Component** hook that lets you read the current URL's **pathname**", and `useSearchParams` reads "the current URL's **query string**" (`node_modules/next/dist/docs/01-app/03-api-reference/04-functions/`). For navigation, `useRouter`'s guide recommends: "Use the [`<Link>` component] for navigation unless you have a specific requirement for using `useRouter`."
+- **`next/navigation` owns the URL.** The guides are in `node_modules/next/dist/docs/01-app/03-api-reference/04-functions/`, for Next 16.4.5. There, `usePathname` "is a **Client Component** hook that lets you read the current URL's **pathname**". `useSearchParams` reads "the current URL's **query string**". For navigation, `useRouter`'s guide recommends: "Use the [`<Link>` component] for navigation unless you have a specific requirement for using `useRouter`."
 - **History calls stay in step with those hooks.** The Native History API section says "`pushState` and `replaceState` calls integrate into the Next.js Router, allowing you to sync with `usePathname` and `useSearchParams`" (`01-app/01-getting-started/04-linking-and-navigating.md`, also [online](https://nextjs.org/docs/app/getting-started/linking-and-navigating#native-history-api)). So reading the URL through the hooks stays right if code ever needs `pushState`, which would go through an adapter, since lint refuses `history`.
-- **A value the server knows is read there:** Next's hydration-error page advises "If the browser can reuse a server-generated value, generate it once in a Server Component and pass it as a prop" ([Text content does not match server-rendered HTML](https://nextjs.org/docs/messages/react-hydration-error), checked 2026-12-09).
+- **A value the server knows is read there:** Next's hydration-error page gives the advice ([Text content does not match server-rendered HTML](https://nextjs.org/docs/messages/react-hydration-error), checked 2026-12-09). It says: "If the browser can reuse a server-generated value, generate it once in a Server Component and pass it as a prop".
 - **"Such as the site's address in a route handler":** #286's wording said only "the site's address". The session added "in a route handler", where the MCP route reads it from the request. A page's share link instead uses the address it's served from, read in the browser, since a preview's rooms are in a separate Liveblocks project. Without the qualifier the two rules would conflict.
 
 ## Server and client code
 
-- **Pages and layouts are Server Components by default:** "By default, layouts and pages are Server Components", and Client Components are for "State", "Lifecycle logic", "Browser-only APIs" and "Custom hooks" (`01-app/01-getting-started/05-server-and-client-components.md`).
-- **Mark the interactive file, not its parents:** "Once a file is marked with `"use client"`, **all of its imports and the components it directly renders are included in the client bundle**", and "add `'use client'` at the top of the files that define your interactive components instead of marking large parts of your UI as Client Components" (same guide).
-- **What a route file imports** is the [entry imports check](../../scripts/check-entry-imports/README.md)'s; this document links to it rather than restating it.
+- **Pages and layouts are Server Components by default.** The guide says "By default, layouts and pages are Server Components" (`01-app/01-getting-started/05-server-and-client-components.md`). The glossary adds: "They cannot use state or browser APIs" (`01-app/04-glossary.md`).
+- **`'use client'` goes only where code crosses into client code.** The guide says a marked file's imports and the components it directly renders join the client bundle. "This means you don’t need to add the directive to every component that is intended for the client."
+  - **Server Components passed as props stay on the server.** The rule "does not apply to Server Components passed as children or other props".
+  - **The repository already works this way.** Only three files carry the directive: two route files and the room's loader module.
+  - **Review of #291 found the first wording** asked for the directive on every interactive file, which the repository doesn't do.
+- **What a route file may import** is the [entry imports check](../../scripts/check-entry-imports/README.md)'s, so this document points to it before such an import.
 
 ## Route handlers and `proxy.ts`
 

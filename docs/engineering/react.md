@@ -5,7 +5,7 @@ How a React component or hook is written, wherever it runs. It says who places a
 Each section says where it applies:
 
 - **[Components](#components) and [Code design principles](#code-design-principles) apply to server and client components,** except a line marked _(client)_, which applies to client components only.
-- **[Hooks](#hooks) and [Browser APIs](#browser-apis) apply to client code only,** since a server component can't call a hook or reach the browser.
+- **[Hooks](#hooks) and [Browser APIs](#browser-apis) apply to client code only,** since a server component can't, as [Server and client code](nextjs.md#server-and-client-code) says.
 
 ## Components
 
@@ -114,7 +114,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - _(client)_ **Parse what the user types where it enters,** in the form's handler, and pass the parsed value to the store.
   - **Take an amount or a rate in a text field with `inputMode="decimal"`,** not `<input type="number">`.
   - _(client)_ **Use a [`DecimalInput`](../../app/r/[room]/_room-view/DecimalInput.tsx) for one written as soon as the person leaves it.** A field in a form that's submitted reads its text on submit.
-  - **Decode what's typed with `amountFromField` or `rateFromField`.**
+  - _(client)_ **Decode what's typed with `amountFromField` or `rateFromField`.**
   - **Never parse a value while a component or hook renders.** Take the value already decoded, from a prop or the snapshot. [`render/no-parse`](../../scripts/lint/render.md) reports a parse call there.
   - **Show a value that didn't decode as its text, followed by [`UnreadableNote`](../../app/r/[room]/_room-view/UnreadableNote.tsx),** naming what it should have been, such as a website.
     - **Where space is tight, as in the app bar, show the text alone.**

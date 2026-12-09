@@ -121,7 +121,7 @@ The owner asked for web research on seven questions the review left open, and ch
   - **The owner's reason:** "the components.md doc name feels a bit too specific and so does nextjs.md" ([recorded](https://github.com/DetweilerRyan/split/pull/291#issuecomment-7555564044)).
   - **It covers server components too.** The owner noted that "existing or future guidance in components.md may apply to server side components as well". So each section says where it applies.
   - **Hooks and Browser APIs are client only,** since a server component can't call a hook or reach the browser. Next's guide says to use Client Components for "Lifecycle logic", "Browser-only APIs" and "Custom hooks" (`node_modules/next/dist/docs/01-app/01-getting-started/05-server-and-client-components.md`, Next 16.4.5).
-  - **A line marked _(client)_** in a shared section needs state, effects or a hook, such as `useState`, a dialog that closes, or a field that writes when left.
+  - **A line marked _(client)_** in a shared section needs state, effects or a hook. Examples are `useState`, a dialog that closes, and a field that writes when left.
   - **The boundary with [Next.js](nextjs.md):** this document says how a component or hook is written; that one says where code runs, and how the framework's APIs are used. Browser APIs stays here, and points there for the URL.
 - **Not taken:** "front end" as the umbrella for the two documents, which the owner rejected since Next.js is full stack.
 
@@ -143,7 +143,7 @@ The owner asked for web research on seven questions the review left open, and ch
 - **Why an adapter:**
   - **A replaced global is replaced for every module that names it,** until the test restores it. An adapter makes the seam one module, which a test mocks, or whose result a composition root passes in.
   - **A default argument that reads a global** hides the global in a signature. It needed a `typeof window` check, since the default runs wherever the hook does.
-  - **Next names the same globals** as what a Client Component may use: "Browser-only APIs. E.g. `localStorage`, `window`, `navigator.geolocation`, etc." (`node_modules/next/dist/docs/01-app/01-getting-started/05-server-and-client-react.md`, Next 16.4.5).
+  - **Next names the same globals** as what a Client Component may use: "Browser-only APIs. E.g. `localStorage`, `window`, `navigator.geolocation`, etc." (`node_modules/next/dist/docs/01-app/01-getting-started/05-server-and-client-components.md`, Next 16.4.5).
 - **Timers and `fetch` need no adapter,** decided in the session on #286, and confirmed by the owner for `fetch` on #291 ([recorded](https://github.com/DetweilerRyan/split/pull/291#issuecomment-7542340743)). The issue left it open: a timer adapter, or the bare `setTimeout` if the lint rule didn't cover it. The rule doesn't.
   - Node and the browser both have them, and Vitest's fake timers replace timers in a test, as the toast's tests already did.
   - An adapter would only pass the call through, which [_deep modules_](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour) says to remove.
