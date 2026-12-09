@@ -192,7 +192,101 @@ describe('allocateMinor', () => {
       }),
     );
   });
+
+  it('agrees with largest remainders worked out exactly, ties going to the lowest index', () => {
+    fc.assert(
+      fc.property(allocation, ({ total, weights: w }) => {
+        expect(allocateMinor(total, w)).toStrictEqual(exactAllocation(total, w));
+      }),
+      {
+        examples: [
+          // Found by a local run on #284.
+          [{ total: 21, weights: [20, 8, 8] }],
+          // Found by a local run on #284.
+          [{ total: 3899581450205444, weights: [1125693144423857, 14, 62889531738125, 5] }],
+        ],
+      },
+    );
+  });
 });
+
+/** `a` divided by `b`, which is above 0, rounded down rather than towards 0. */
+function floorDiv(a: bigint, b: bigint) {
+  return a >= BigInt(0) ? a / b : -((-a + b - BigInt(1)) / b);
+}
+
+/**
+ * allocateMinor's split worked out in exact integers another way: each part takes the floor of its
+ * exact share, and a part takes a leftover unit when fewer parts than there are leftover units come
+ * before it. A part comes before it with a larger remainder, or an equal one and a lower index.
+ */
+function exactAllocation(total: number, weights: readonly number[]): readonly number[] {
+  const weightSum = weights.reduce((s, w) => s + BigInt(w), BigInt(0));
+  if (weightSum <= BigInt(0)) return weights.map(() => 0);
+  const parts = weights.map((w) => {
+    const product = BigInt(total) * BigInt(w);
+    const floor = floorDiv(product, weightSum);
+    return { floor, remainder: product - floor * weightSum };
+  });
+  const leftover = BigInt(total) - parts.reduce((s, { floor }) => s + floor, BigInt(0));
+  return parts.map(({ floor, remainder }, i) => {
+    const before = parts.filter(
+      (other, j) => other.remainder > remainder || (other.remainder === remainder && j < i),
+    ).length;
+    return Number(BigInt(before) < leftover ? floor + BigInt(1) : floor);
+  });
+}
+
+/** `value` inserted into `list` at `position`, wrapped to the list's length. */
+function insertAt(list: readonly number[], position: number, value: number) {
+  const at = position % (list.length + 1);
+  return [...list.slice(0, at), value, ...list.slice(at)];
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+/** Small totals and weights, either of which may be negative, as a discount line can make them. */
+const smallAllocation = fc.record({
+  total: fc.integer({ min: -20, max: 20 }),
+  weights: fc.array(fc.integer({ min: -12, max: 12 }), { maxLength: 6 }),
+});
+
+/**
+ * Weights holding two, `x` and `x + m`, whose exact remainders are equal, at any two places. The
+ * total is a multiple of `S / gcd(S, m)`, where `S` is the weights' sum, so `total · m` is a
+ * multiple of `S`. Scaling every weight by `scale` keeps the tie, and a large scale with a large
+ * total takes `total · weight` past `Number.MAX_SAFE_INTEGER`.
+ */
+const tiedAllocation = fc
+  .record({
+    x: fc.integer({ min: 0, max: 12 }),
+    m: fc.integer({ min: 1, max: 12 }),
+    others: fc.array(fc.integer({ min: 0, max: 12 }), { maxLength: 4 }),
+    multiple: fc.oneof(fc.integer({ min: 1, max: 20 }), fc.maxSafeNat()),
+    first: fc.nat(),
+    second: fc.nat(),
+    scale: fc.oneof(fc.constant(1), fc.integer({ min: 1, max: 1_000_000_000 })),
+  })
+  .map(({ x, m, others, multiple, first, second, scale }) => {
+    const weightSum = 2 * x + m + sum(others);
+    const step = weightSum / gcd(weightSum, m);
+    const total = ((multiple % Math.floor(Number.MAX_SAFE_INTEGER / step)) + 1) * step;
+    const weights = insertAt(insertAt(others, first, x), second, x + m);
+    return { total, weights: weights.map((w) => w * scale) };
+  });
+
+/** Totals and weights so large that `total · weight` passes `Number.MAX_SAFE_INTEGER`. */
+const largeAllocation = fc.record({
+  total: fc.maxSafeNat(),
+  weights: fc.array(
+    fc.bigInt({ min: BigInt(0), max: BigInt(Math.floor(Number.MAX_SAFE_INTEGER / 8)) }).map(Number),
+    { maxLength: 8 },
+  ),
+});
+
+const allocation = fc.oneof(smallAllocation, tiedAllocation, largeAllocation);
 
 describe('computeReceiptMath', () => {
   it('reads the receipt currency in any case, and falls back to USD', () => {
