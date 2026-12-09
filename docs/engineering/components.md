@@ -29,7 +29,7 @@ Who decides where a component sits, and who decides how it looks. A component th
 
 ## Hooks
 
-- **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, such as the room's provider or store, a fetcher, the clipboard, `sessionStorage` or `location`, so its test can pass fakes. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it), which asks it of code that decides: a hook takes them even when it only wraps the provider. Pure functions, such as `src/domain/`'s, it calls directly. A component composes the hooks and renders.
+- **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, so its test can pass fakes. Examples are the room's provider or store, a fetcher, or what a browser API's adapter gives. A hook may instead import the adapter, as [Browser APIs](#browser-apis) says. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it), which asks it of code that decides: a hook takes them even when it only wraps the provider. Pure functions, such as `src/domain/`'s, it calls directly. A component composes the hooks and renders.
 
 ## Browser APIs
 
@@ -41,7 +41,7 @@ How a component or hook reaches the browser. `npm run lint` refuses `window`, `d
   - **Name the global only in its adapter.** Keep the adapter to reaching the API, so a test can replace it as [Replacing external dependencies](testing/testing-conventions.md#replacing-external-dependencies) says.
   - **Place it as [Code layout](code-layout.md#where-a-module-goes) places any module:** beside its one user, until a second folder uses it.
   - **List its file in the adapters' override in [`.oxlintrc.json`](../../.oxlintrc.json),** which lets it name the global.
-- **Don't give a component or hook a browser global as a default argument.** Import the adapter, or take what it gives as an argument.
+- **Don't give a component or hook a browser global as a default argument.** Import the adapter instead. Where a test needs a fake passed in, take what the adapter gives as an argument.
 - **Call timers and `fetch` directly.** Node and the browser both have them, so they need no adapter. Test a timer with fake timers.
 
 ## Containers
@@ -58,7 +58,7 @@ A container is a component whose job is to call hooks and render components a ca
 - **Render the real components in the composition root's render functions.** Add there any props the container doesn't compute, so the container's slot types needn't list them.
 - **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} store={store} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
 - **A container may import a context that a slot's component reads,** to provide it. It may import it from the component's own module, since the context doesn't fill the slot.
-- **A browser API that a hook or component reaches through its own adapter,** such as a confirm dialog, isn't one of the container's services.
+- **A browser API that a hook or component imports through its adapter,** such as a confirm dialog, isn't one of the container's services. One the container hands to its hooks or slots, such as a clipboard its composition root gets from the adapter, is a service.
 - **Keep a value that's the same in every deploy a constant in its module,** such as how long a toast shows. Test the timing it sets with fake timers. Pass it in only once a caller needs a different value, and then with the services.
 
 ## Code design principles
