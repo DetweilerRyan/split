@@ -37,6 +37,7 @@ const APP = [
   'tsconfig.json',
   'vitest.config.ts',
   'vitest.config.browser.test.ts',
+  '.storybook',
   '.oxcraprc.json',
   'package.json',
 ] as const;

@@ -63,6 +63,9 @@ jobs:
         # Runs `next analyze`, a compile of its own that leaves the build's output for the end-to-end
         # tests. After the build, the Turbopack cache makes it about a second faster.
         run: npm run check:entry-imports
+      - name: Storybook build
+        # Builds every story with the app's Vite setup, so a story that no longer compiles fails here.
+        run: npm run build-storybook
       - name: End-to-end tests
         env:
           # The service above, by its name on the job's network, so Playwright starts no server.

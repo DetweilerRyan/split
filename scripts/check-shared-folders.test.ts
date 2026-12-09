@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isChecked, isTest, problems, usingFolders } from './check-shared-folders.ts';
+import { isChecked, isTestOrStory, problems, usingFolders } from './check-shared-folders.ts';
 
 const file = 'src/components/RoomEntry.tsx';
 
-describe('isTest', () => {
+describe('isTestOrStory', () => {
   it.each([
     'app/RoomApp.test.tsx',
     'app/RoomApp.browser.test.tsx',
@@ -12,8 +12,15 @@ describe('isTest', () => {
     'src/domain/receipt/seedIssues.testing.ts',
     'src/components/RoomEntry.testing.tsx',
   ])('counts %s as a test', (path) => {
-    expect(isTest(path)).toBe(true);
+    expect(isTestOrStory(path)).toBe(true);
   });
+
+  it.each(['src/components/RoomEntry.stories.tsx', 'app/RoomApp.stories.ts'])(
+    'counts %s as a story',
+    (path) => {
+      expect(isTestOrStory(path)).toBe(true);
+    },
+  );
 
   it.each([
     'app/RoomApp.tsx',
@@ -22,8 +29,10 @@ describe('isTest', () => {
     'app/latest.ts',
     'src/hooks/useTesting.ts',
     'src/domain/attesting.ts',
+    'app/stories/RoomApp.tsx',
+    'src/components/Stories.tsx',
   ])('counts %s as code', (path) => {
-    expect(isTest(path)).toBe(false);
+    expect(isTestOrStory(path)).toBe(false);
   });
 });
 
@@ -33,10 +42,11 @@ describe('isChecked', () => {
     expect(isChecked('room-entry/RoomEntry.tsx')).toBe(true);
   });
 
-  it('leaves out the .gitkeep that keeps an empty folder, tests and test helpers', () => {
+  it('leaves out the .gitkeep that keeps an empty folder, tests, test helpers and stories', () => {
     expect(isChecked('.gitkeep')).toBe(false);
     expect(isChecked('RoomEntry.browser.test.tsx')).toBe(false);
     expect(isChecked('RoomEntry.testing.tsx')).toBe(false);
+    expect(isChecked('RoomEntry.stories.tsx')).toBe(false);
   });
 
   it("leaves out a private _ folder's parts, which have one user by design", () => {
@@ -47,7 +57,7 @@ describe('isChecked', () => {
 });
 
 describe('usingFolders', () => {
-  it("gives each importer's folder once, leaving out tests", () => {
+  it("gives each importer's folder once, leaving out tests and stories", () => {
     expect(
       usingFolders([
         'app/ingest/_ingest-entry/IngestEntry.tsx',
@@ -55,6 +65,7 @@ describe('usingFolders', () => {
         'app/Other.tsx',
         'src/x/Y.browser.test.tsx',
         'src/z/Y.testing.ts',
+        'src/w/Y.stories.tsx',
       ]),
     ).toEqual(['app', 'app/ingest/_ingest-entry']);
   });
@@ -91,6 +102,12 @@ describe('problems', () => {
       "src/components/RoomEntry.tsx isn't imported outside tests. Move it beside the code that uses it, or delete it, as docs/engineering/code-layout.md#where-a-module-goes says. src/components/ and src/hooks/ hold only code used from two or more folders.",
       expect.stringContaining("src/hooks/useX.ts isn't imported outside tests."),
     ]);
+  });
+
+  it("fails one user and a story in another folder, since a story isn't a user", () => {
+    expect(
+      problems([{ file, importers: ['app/RoomApp.tsx', 'app/a/RoomEntry.stories.tsx'] }]),
+    ).toEqual([expect.stringContaining('is used only from app/.')]);
   });
 
   it('fails one user and a test in another folder', () => {

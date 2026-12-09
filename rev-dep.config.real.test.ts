@@ -26,6 +26,7 @@ const ruled: Readonly<Record<string, string>> = {
   'app/api/keep.ts': keep,
   'src/keep.testing.ts': keep,
   'src/keep.test.ts': keep,
+  'app/keep.stories.tsx': keep,
 };
 
 /**
@@ -245,9 +246,9 @@ describe('.rev-dep.config.jsonc', () => {
     });
   });
 
-  // A test helper, from the owner's decision on #283. Every importer that isn't a Vitest test or
-  // another helper is refused, in each way in and from each folder, including a look-alike name;
-  // tests and helpers anywhere, and a `.tsx` helper, are allowed.
+  // A test helper, from the owner's decisions on #283 and #305. Every importer that isn't a Vitest
+  // test, a story or another helper is refused, in each way in and from each folder, including a
+  // look-alike name; tests, stories and helpers anywhere, and a `.tsx` helper, are allowed.
   describe('*.testing.ts', () => {
     const helper = 'src/domain/receipt/issues.testing';
 
@@ -262,6 +263,8 @@ describe('.rev-dep.config.jsonc', () => {
         'app/View.tsx': `import { o } from '../${helper}.ts';\nexport const v = o;\n`,
         'src/domain/receipt/issues.tests.ts': `import { o } from './issues.testing.ts';\nexport const l = o;\n`,
         'src/domain/receipt/test.ts': `import { o } from './issues.testing.ts';\nexport const m = o;\n`,
+        'src/domain/receipt/issues.stories.ts': `import { o } from './issues.testing.ts';\nexport const s = o;\n`,
+        'src/domain/receipt/stories.tsx': `import { o } from './issues.testing.ts';\nexport const n = o;\n`,
       };
       const { status, output } = check({ ...target(helper), ...importers });
 
@@ -313,7 +316,7 @@ describe('.rev-dep.config.jsonc', () => {
       return `import { o } from '../../${helper}.ts';\nexport const ${name} = o;\n`;
     }
 
-    it('lets tests and other helpers import it, from any folder', () => {
+    it('lets tests, stories and other helpers import it, from any folder', () => {
       const { status, output } = check({
         ...target(helper),
         'src/domain/receipt/issues.test.ts':
@@ -322,6 +325,7 @@ describe('.rev-dep.config.jsonc', () => {
           "import type { O } from './issues.testing.ts';\nexport type P = O;\n",
         'src/sync/codec.real.test.ts': via('r'),
         'app/r/View.browser.test.tsx': via('b'),
+        'app/r/View.stories.tsx': via('s'),
         'src/hooks/render.testing.tsx': via('h'),
         'src/hooks/render.test.ts':
           "import { h } from './render.testing.tsx';\nexport const t = h;\n",

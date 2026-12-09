@@ -1,0 +1,50 @@
+# Stories
+
+A story renders one state of a component in [Storybook](https://storybook.js.org/), so the owner can review it outside the app. Stories are a review tool, not a kind of test: the [tests](testing/README.md) still pin each behaviour. [`.storybook/`](../../.storybook/main.ts) holds the configuration.
+
+## Where a story lives
+
+- **Put a component's stories in `<Component>.stories.tsx`, beside the component,** as tests sit beside theirs.
+- **Leave out `title`,** so Storybook names the story from its path.
+
+## Writing one
+
+- **Write a story for each state a person can see:** each variant, and empty, long text, a value that didn't decode, and an error.
+- **Give each story realistic data,** in the app's words, as [Naming](naming.md) says.
+- **Name a story after the state it shows,** such as `RefreshFailed`. Never export one under a global's name, such as `Error`.
+- **Treat each story as a composition root that passes fakes.** It's where the component starts, so it gives the component everything it needs:
+  - **Pass a callback as `fn()`** from `storybook/test`.
+  - **Build the room's data through its own schemas,** or a `<module>.testing.ts` helper, which stories may import as tests do.
+  - **Pass a store or service as a plain fake,** as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says for a test.
+- **Never mock the repository's own modules,** with `sb.mock`, `vi.mock` or anything else.
+- **Name no global in a story.** Pass a fake clock, scheduler or browser API instead. `npm run lint` checks it, as for any file under `app/` or `src/`.
+- **Make no request from a story,** as [Tests stay offline](testing/testing-conventions.md#tests-stay-offline) says for tests.
+  - **Leave out a story that needs the network.** Say which in the pull request.
+  - **Don't add a network mock such as MSW,** or any other package, without the owner's approval, as [dependencies](dependencies.md) says.
+- **Give a story a `play` function only when it proves something the render doesn't,** such as an interaction, or a callback being called. Find elements and assert as [Testing conventions](testing/testing-conventions.md#what-a-test-checks) says.
+
+## Running them
+
+- **`npm run storybook`** starts the dev server on port 6006, on every interface, with telemetry off. It reloads as code changes.
+- **`npm run build-storybook`** writes a static build to `storybook-static/`, which `.gitignore` lists.
+- **`npm test` runs each story as a test** in the `storybook` [Vitest project](testing/testing-conventions.md#which-project-a-test-belongs-in). A story fails when it throws, its `play` fails, or axe finds a violation.
+- **Fix an axe violation in the component,** never by changing a story's `parameters.a11y`. Ask the owner before changing a colour for contrast.
+
+## Viewing them
+
+The owner views stories from the Docker Sandbox:
+
+1. **Start the dev server in the sandbox** with `npm run storybook`.
+2. **Publish its port on the host** with `sbx port publish splitsmart 6006`.
+3. **Open the loopback address** that `sbx port ls splitsmart` shows.
+
+The [sandbox kit](../../.sbx-kits/splitsmart/README.md#start-and-verify) says how publishing works.
+
+## Agents and Storybook
+
+- **Storybook's MCP server is at `http://localhost:6006/mcp`** while `npm run storybook` runs. [`.mcp.json`](../../.mcp.json) names it for Claude Code. Without the dev server, the server isn't there.
+- **Follow the project skills `/write-stories`, `/test-stories` and `/ui-review`,** in [`.claude/skills/`](../../.claude/skills/README.md). They're Storybook's own, edited to follow this document.
+
+## Changing this document
+
+The reasons for these rules, the configuration's workarounds, and the options not taken are in [stories.meta.md](stories.meta.md). Read it only when changing or questioning a rule here.

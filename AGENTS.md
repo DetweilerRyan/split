@@ -44,6 +44,7 @@ A change is not done until each of these exits with code 0, run from the reposit
 | CRAP score        | `npm run oxcrap`              |
 | Production build  | `npm run build`               |
 | Entry imports     | `npm run check:entry-imports` |
+| Storybook build   | `npm run build-storybook`     |
 | End-to-end tests  | `npm run test:e2e`            |
 | Service tests     | `npm run test:service`        |
 | Workflow security | `npm run lint:workflows`      |

@@ -19,3 +19,8 @@ Formatting changed only emphasis markers (`*x*` to `_x_`). Excluding the folder 
 ## No `agents/openai.yaml`
 
 Only Codex reads these files. Each `SKILL.md` header carries the same settings for Claude Code.
+
+## Storybook's skills as edited copies
+
+- **Decision:** the owner approved Storybook's agent skills as reviewed copies on [#305](https://github.com/DetweilerRyan/split/issues/305#issuecomment-7561498517), with no automigration and no `AGENTS.md` block.
+- **Copied from the package, not the skills repository:** [stories.meta.md](../../docs/engineering/stories.meta.md#the-agent-skills) says why, and what the edits change.

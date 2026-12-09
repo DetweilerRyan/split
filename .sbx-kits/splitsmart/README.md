@@ -37,7 +37,7 @@ npm run build
 npm run dev -- --hostname 0.0.0.0
 ```
 
-To reach the development server from the host, run `sbx port publish splitsmart 3000` on the host and use the loopback address shown by `sbx port ls splitsmart`. Published ports can be accessed by other local processes. Stop forwarding with `sbx port unpublish`; see Docker's [port instructions](https://docs.docker.com/ai/sandboxes/workflows/development/#accessing-services-in-the-sandbox).
+To reach the development server from the host, run `sbx port publish splitsmart 3000` on the host and use the loopback address shown by `sbx port ls splitsmart`. Storybook's dev server, `npm run storybook`, listens on port 6006 on every interface; publish it with `sbx port publish splitsmart 6006`, as [Stories](../../docs/engineering/stories.md#viewing-them) says. Published ports can be accessed by other local processes. Stop forwarding with `sbx port unpublish`; see Docker's [port instructions](https://docs.docker.com/ai/sandboxes/workflows/development/#accessing-services-in-the-sandbox).
 
 ## Clone mode and VS Code
 
@@ -56,6 +56,8 @@ The kit requests runtime access to these hosts:
 - `registry-1.docker.io`, `auth.docker.io` and `production.cloudfront.docker.com`, for Docker Hub: actionlint's image and the dev container's Node.js image.
 - `www.six-group.com`, for SIX's ISO 4217 lists, which [the ISO 4217 generator](../../scripts/iso4217/README.md) downloads.
 - `marketplace.visualstudio.com`, with the `*.gallery.vsassets.io` and `*.gallerycdn.vsassets.io` publisher subdomains, for the dev container's VS Code extensions.
+
+Storybook needs no host of its own: its scripts and config turn its telemetry off. The owner's browser, not the sandbox, fetches the fonts a story loads.
 
 Chromium's system libraries come from the image's own apt sources. Agent kits and host policies may add or restrict access. Check redirect destinations and request narrowly scoped host approvals when needed; do not broaden the policy just to suppress an error. Application features may require additional network access, for example the optional exchange-rate service.
 

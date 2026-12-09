@@ -68,7 +68,7 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
 
 - **A second user is "Another folder":** two importers in one folder count as one user. The other option was any second module, which would let a route's own two components share code through `src/components/`.
 - **Imports into a private `_` folder from outside it stay left to review,** as on #112, so the check doesn't look at them.
-- **Tests aren't users,** so a test importing a module doesn't keep it in a shared folder. A test is a file whose name holds `.test.`, as [testing conventions](testing/testing-conventions.md#which-project-a-test-belongs-in) name them. A test helper, whose name holds `.testing.`, counts as a test too, since only tests may import it ([#283](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7539738634)). Nothing under `e2e/` imports from the two folders, so its files aren't counted as tests; one that did would count as a user.
+- **Tests aren't users,** so a test importing a module doesn't keep it in a shared folder. A test is a file whose name holds `.test.`, as [testing conventions](testing/testing-conventions.md#which-project-a-test-belongs-in) name them. A test helper, whose name holds `.testing.`, counts as a test too, since only tests may import it ([#283](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7539738634)). A story, whose name holds `.stories.`, doesn't count either: it shows a component for review, which doesn't make the component shared ([#305](https://github.com/DetweilerRyan/split/issues/305)). Nothing under `e2e/` imports from the two folders, so its files aren't counted as tests; one that did would count as a user.
 
 Choices #118 didn't settle:
 

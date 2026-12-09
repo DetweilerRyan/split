@@ -37,6 +37,7 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **Its tests** refuse a parent path, type-only, a re-export, a dynamic `import()`, the `@/` alias and a path back up through a folder. They also refuse a `.tsx` file in `app/`, and the look-alike names `.tests.ts` and `test.ts`.
   - They also refuse a helper and a file importing it in each folder of the throwaway layout: `scripts/`, `app/api/`, `src/sync/`, `src/services/`, `src/utils/` and `src/hooks/`. In `e2e/`, they refuse a `.steps.ts` and a `.spec.ts` file. They refuse a `.testing.tsx` helper under `app/`, and `.testing.mts` and `.testing.js` helpers.
   - They allow unit, property, real and browser tests, and a `.testing.tsx` helper, from other folders.
+- **Stories may import a helper too,** since [#305](https://github.com/DetweilerRyan/split/issues/305): a story is a composition root that passes fakes, and builds them as tests do. The pattern is `**/*.stories.tsx`, the only story file name [Stories](stories.md) allows, so a `.stories.ts` look-alike is refused. The tests refuse it, and a file named `stories.tsx`, and allow a story under `app/`.
   - The throwaway project holds a helper and a test, so the glob-matches-nothing test covers this rule too. It also holds a file in `e2e/`, so a rule widened to `e2e/` fails on the import it lets through.
   - Checked by hand in #283's review. Widening the importers with any of those folders or `app/`, or narrowing the files to `src/**`, `.ts`, or `.ts` and `.tsx`, each fails a test.
 
