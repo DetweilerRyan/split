@@ -108,6 +108,7 @@ Two kinds of test sit outside these projects:
   - **Never call `vi.stubGlobal`,** which `npm run lint` refuses. Vitest doesn't restore a stubbed global unless told to.
   - **Never assign to a global or its property, or spy on one,** such as `window.confirm`. Every module that names the global sees the change.
   - **Don't use fake timers, which replace the timer globals.** Pass a fake scheduler or clock, and advance it by hand. `npm run lint` refuses `vi.useFakeTimers`.
+  - **Call `vi`'s methods as `vi.name`, with `vi` imported by that name.** The lint bans can't see a call through another name, so [`vi/by-name`](../../../scripts/lint/vi.md) refuses one.
   - **Where a test can't avoid replacing a global, restore it in the same test,** with `onTestFinished`. Only a polyfill's own test should need to, since a polyfill's job is the global.
 - **Test an adapter's factory by passing it a plain object** in place of the global's object. A fake `window`, for example, holds only the members the factory uses.
 

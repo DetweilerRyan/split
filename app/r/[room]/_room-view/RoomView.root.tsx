@@ -57,8 +57,11 @@ function roomSlots(
 }
 
 /**
- * Binds the browser's globals to what the room uses, once per room, as `RoomRoot`'s state. It runs
- * only in the browser, since `RoomApp` loads this root with `ssr: false`, so it needs no guard.
+ * Binds the browser's globals to what the room uses, as `RoomRoot`'s state. React may call it more
+ * than once per room: it discards the state of a component that suspends before it mounts, as
+ * `useRoomProvider` does on first render, and Strict Mode calls it twice. So it only builds objects,
+ * and never starts anything. It runs only in the browser, since `RoomApp` loads this root with
+ * `ssr: false`, so it needs no guard.
  */
 function browserServices() {
   /** The real clock, which the editor, its exchange rates and new items' ids tell the time by. */

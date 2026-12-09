@@ -348,11 +348,12 @@ function refusalsIn(folders: readonly string[], names: readonly string[], rule: 
 /** Every global and hidden input a root may name, read in one file. */
 const everyGlobal = `export const reads = [${[...rootGlobals, ...hiddenInputs, 'process.env.HOME'].join(', ')}];\n`;
 
-/** Proxy, Date and vi.stubGlobal, which no override lets a file use. */
+/** Proxy, Date, vi.stubGlobal and vi.useFakeTimers, which no override lets a file use. */
 const alwaysBanned = [
   'export const p = new Proxy({}, {});',
   'export const now = Date.now();',
   "vi.stubGlobal('fetch', undefined);",
+  'vi.useFakeTimers();',
   '',
 ].join('\n');
 
@@ -526,7 +527,7 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     });
   });
 
-  it('still refuses Proxy, Date and vi.stubGlobal in a root, a test and a polyfill', () => {
+  it('still refuses Proxy, Date, vi.stubGlobal and vi.useFakeTimers in a root, a test and a polyfill', () => {
     const files = {
       'app/r/[room]/_room-view/RoomView.root.tsx': alwaysBanned,
       'app/page.test.ts': alwaysBanned,
@@ -540,6 +541,7 @@ describe('.oxlintrc.json’s composition-root checks', () => {
           `${path}:1 [eslint(no-restricted-globals)]`,
           `${path}:2 [eslint(no-restricted-globals)]`,
           `${path}:3 [eslint(no-restricted-properties)]`,
+          `${path}:4 [eslint(no-restricted-properties)]`,
         ])
         .toSorted(),
     });
@@ -699,6 +701,27 @@ describe('.oxlintrc.json’s composition-root checks', () => {
         .map((path) => `${path}:1 [eslint(no-restricted-properties)]`)
         .toSorted(),
     });
+  });
+
+  it('refuses each way of reaching vi by another name, in a test anywhere', () => {
+    // #299: the bans on vi.stubGlobal and vi.useFakeTimers follow only the name vi.
+    const files = {
+      'app/r/[room]/_room-view/Toast.browser.test.tsx':
+        "import { vi as v } from 'vitest';\nv.useFakeTimers();\n",
+      'src/sync/store.test.ts': "import { vitest } from 'vitest';\nvitest.useFakeTimers();\n",
+      'scripts/tool.test.ts': "import * as vt from 'vitest';\nvt.vi.useFakeTimers();\n",
+      'e2e/steps.test.ts': "import { vi } from 'vitest';\nconst w = vi;\nw.useFakeTimers();\n",
+    };
+
+    const { status, problems } = lint(files);
+
+    expect(status).toBe(1);
+    expect(problems.filter((problem) => problem.includes('(by-name)'))).toEqual([
+      'app/r/[room]/_room-view/Toast.browser.test.tsx:1 [vi(by-name)]',
+      'e2e/steps.test.ts:2 [vi(by-name)]',
+      'scripts/tool.test.ts:1 [vi(by-name)]',
+      'src/sync/store.test.ts:1 [vi(by-name)]',
+    ]);
   });
 
   it('names core and shell when refusing the environment, the clock, vi.stubGlobal or vi.useFakeTimers', () => {

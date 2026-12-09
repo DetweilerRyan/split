@@ -51,7 +51,9 @@ export function useToast(scheduler: Scheduler) {
     if (cancel.current === undefined) return;
     cancel.current();
     cancel.current = undefined;
-    left.current = Math.max(0, dueAt.current - scheduler.now());
+    // A monotonic clock, such as performance.now(), reads fractions, and a timer takes only a
+    // whole number that isn't negative: round up, so the toast never clears early.
+    left.current = Math.max(0, Math.ceil(dueAt.current - scheduler.now()));
   }
 
   function resume() {
