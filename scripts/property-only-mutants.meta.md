@@ -19,6 +19,11 @@ Why [`property-only-mutants.ts`](property-only-mutants.ts) works as it does. Rea
 - **In a folder at the root, `.property-only-mutants-*`,** which `.gitignore` lists. Stryker runs Vitest in a copy of the repository, so the configs must be among the files it copies. It leaves out `/reports`, `.stryker-tmp` and `node_modules`, as `@stryker-mutator/core` 10.1.1's `ProjectReader` shows, so the configs can't go there. The script deletes the folder when it finishes, failed or not.
   - **Ctrl-C deletes it too.** Without a handler, `SIGINT` would end the script before its `finally` ran, and leave the folder behind; the eighth review found this. The handler lets the interrupted Stryker run fail, so the folder goes, and the script exits 1, as for any failed run. It can't exit 130: Stryker catches `SIGINT` and exits 1 itself, and Node doesn't run a signal handler before a synchronous script ends. Checked on 2026-12-08 by sending `SIGINT` to the script's process group partway through a run.
 
+- **Every path it writes into a config is made literal,** for `mutate` and for Vitest's `include`, both of which read globs ([#310](https://github.com/DetweilerRyan/split/issues/310), which #299's second pull request found). A module under `app/r/[room]/` read `[room]` as a character class, matched no file, and mutated nothing.
+  - **Each glob character goes in a class of its own,** such as `[[]`. A backslash, the usual escape, doesn't survive: Stryker's `FileMatcher` turns every backslash into a slash before minimatch reads the pattern (`@stryker-mutator/core` 10.1.1). A mutation range doesn't help either, since Stryker still matches its path as a glob.
+  - **A comma inside braces can't be escaped,** since minimatch expands braces before it reads a class, so the script refuses such a path, with exit status 2. No path in the repository has one.
+  - **`npm run test:examples` needed no change:** it passes test files to `vitest run` as filters, which Vitest matches as text, not as globs. `npm run test:mutation` mutates only oxCrap, whose paths hold no glob characters.
+
 ## The tests each run includes
 
 - **The module's `<module>.test.ts(x)`, and its `<module>.property.test.ts` in the first run only.**

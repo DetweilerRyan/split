@@ -39,12 +39,29 @@ export type Report = {
 };
 
 /**
+ * `path` as a glob that matches only itself. Stryker's `mutate` and Vitest's `include` read globs,
+ * so a folder such as Next's `[room]` would be a character class (#310). Each glob character goes
+ * in a class of its own, since Stryker turns a backslash, the usual escape, into a slash.
+ */
+export function literalGlob(path: string): string {
+  return path.replaceAll(/[[\]*?(){}]/g, (character) => `[${character}]`);
+}
+
+/**
+ * Whether no glob can match `path` literally: a comma inside braces, which Stryker expands as a
+ * list of choices before it reads a class.
+ */
+export function unglobbable(path: string): boolean {
+  return /\{[^}]*,/.test(path);
+}
+
+/**
  * The Vitest config for one run, written into a folder one level below the root, which runs only
  * `files`. It takes the alias, plugins and setup files from the config the module's tests run in,
  * so it can't drift from it, and has no `projects`, since Stryker's Vitest runner can't choose one.
  */
 export function vitestConfig(module: string, files: readonly string[]): string {
-  const include = JSON.stringify(files);
+  const include = JSON.stringify(files.map(literalGlob));
   const header = `// Written by scripts/property-only-mutants.ts for one Stryker run, and deleted after it.\nimport { defineConfig } from 'vitest/config';\n`;
   if (isTooling(module)) {
     return `${header}import base from '../vitest.tooling.config.ts';\n\nexport default defineConfig({\n  ...base,\n  test: { ...base.test, include: ${include}, coverage: { enabled: false } },\n});\n`;
@@ -68,7 +85,7 @@ export function strykerConfig(
     typeof rest.thresholds === 'object' && rest.thresholds !== null ? rest.thresholds : {};
   return {
     ...rest,
-    mutate: [module],
+    mutate: [literalGlob(module)],
     vitest: { ...vitest, configFile: vitestConfigFile },
     thresholds: { ...thresholds, break: null },
     reporters: ['progress', 'json'],
@@ -205,6 +222,12 @@ export function listPropertyOnlyMutants(
     return 2;
   }
   const { module } = found;
+  if (unglobbable(module)) {
+    output.error(
+      `${module} has a comma inside braces, which Stryker's globs can't match literally.`,
+    );
+    return 2;
+  }
   const tests = readModuleTests(root, module);
   if (tests.properties.length === 0) {
     const stem = basename(module).replace(/\.tsx?$/, '');

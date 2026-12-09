@@ -1,5 +1,6 @@
 import {
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -10,7 +11,11 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { CONFIG_FOLDER_PREFIX, listPropertyOnlyMutants } from './property-only-mutants.ts';
+import {
+  CONFIG_FOLDER_PREFIX,
+  listPropertyOnlyMutants,
+  literalGlob,
+} from './property-only-mutants.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'property-only-mutants-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -143,6 +148,37 @@ describe('listPropertyOnlyMutants', () => {
     });
   });
 
+  it('mutates a module under a folder named like a glob, such as [room], and runs its tests (#310)', () => {
+    const root = project([
+      'app/r/[room]/grade.ts',
+      'app/r/[room]/grade.test.ts',
+      'app/r/[room]/grade.property.test.ts',
+    ]);
+    const result = list(['app/r/[room]/grade.ts'], root);
+    expect(result.status).toBe(0);
+    expect(result.configs.map((config) => (config as { readonly mutate: unknown }).mutate)).toEqual(
+      [['app/r/[[]room[]]/grade.ts'], ['app/r/[[]room[]]/grade.ts']],
+    );
+    expect(result.vitestConfigs[0]).toContain(
+      'include: ["app/r/[[]room[]]/grade.test.ts","app/r/[[]room[]]/grade.property.test.ts"]',
+    );
+    expect(result.vitestConfigs[1]).toContain('include: ["app/r/[[]room[]]/grade.test.ts"]');
+  });
+
+  it('refuses a path with a comma inside braces, which no glob matches literally, with exit status 2', () => {
+    const root = project(['src/{a,b}/grade.ts', 'src/{a,b}/grade.test.ts']);
+    expect(list(['src/{a,b}/grade.ts'], root)).toEqual({
+      status: 2,
+      configFiles: [],
+      configs: [],
+      vitestConfigs: [],
+      stdout: [],
+      stderr: [
+        "src/{a,b}/grade.ts has a comma inside braces, which Stryker's globs can't match literally.",
+      ],
+    });
+  });
+
   it('refuses a path that is no module, with exit status 2', () => {
     const root = project(['src/grade.ts']);
     expect(list(['src/grade.test.ts'], root)).toEqual({
@@ -172,5 +208,30 @@ describe('listPropertyOnlyMutants', () => {
       `${join(root, 'reports/mutation/property-only/with.json')} isn't a Stryker JSON report.`,
     );
     expect(leftovers(root)).toEqual([]);
+  });
+});
+
+describe('literalGlob', () => {
+  // Node's glob reads patterns as minimatch does, which Stryker's `mutate` uses.
+  it('matches only the path it was made from, whatever glob characters the path holds', () => {
+    const paths = [
+      'app/r/[room]/grade.ts',
+      'app/[[...slug]]/grade.ts',
+      'app/(group)/@(x)/+(y)/!(z)/grade.ts',
+      'app/{x}/{1..3}/grade.ts',
+      'app/star*/what?/grade.ts',
+    ];
+    const lookalikes = [
+      'app/r/r/grade.ts',
+      'app/s/grade.ts',
+      'app/group/x/y/w/grade.ts',
+      'app/x/1/grade.ts',
+      'app/starry/whatx/grade.ts',
+    ];
+    const root = project([...paths, ...lookalikes]);
+
+    for (const path of paths) {
+      expect(globSync(literalGlob(path), { cwd: root })).toEqual([path]);
+    }
   });
 });
