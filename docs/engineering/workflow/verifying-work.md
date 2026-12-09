@@ -10,10 +10,10 @@ How to offer and run a check of a pull request on its Vercel preview, by hand. A
 
   Local runs and CI have no secrets and no Vercel environment, as [Deployment](../deployment.md#environments) says.
 
-- **Offer a preview check for such a change.**
-- **When no check runs, say so under Verification.** That isn't a "not checked" result, so it doesn't keep the pull request a draft.
+- **Offer a preview check for such a change under Verification, without scenarios.** The offer needs no answer before the pull request is marked ready.
+- **When no check runs on such a change, say so under Verification.** That isn't a "not checked" result, so it doesn't keep the pull request a draft.
 - **Run a check when the owner asks for one, or when you judge it worth reaching the preview.**
-- **List a check's scenarios in the description's Verification before running it.** Give each scenario the result it expects, so the check isn't fitted to what it finds.
+- **Once a check will run, list its scenarios in the description's Verification before running it.** Give each scenario the result it expects, so the check isn't fitted to what it finds.
 
 ## Reaching the preview
 
