@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
+import { MAX_AMOUNT } from '../domain/money/amount';
 import { currencyCodeSchema, fromMinor, toMinor } from '../domain/money/currency';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { ReceiptStore } from './receiptStore';
@@ -8,13 +9,13 @@ import { seedUpdate } from './seedCodec';
 
 // Ids that never start `item-`, the form an empty id is stored as, so every id stays distinct.
 const itemId = fc.oneof(fc.constant(''), fc.stringMatching(/^[a-z0-9]{1,12}$/));
-// Any price, fractions of a minor unit included, up to 1e11 either way: a KWD seed's items then
-// add up to under 2^53 minor units, so the sum is exact and its total counts alike.
+// Any price, fractions of a minor unit included, up to a 20th of the limit either way: the
+// 20 items a seed here holds at most then add up to a total within it.
 const item = fc.record({
   id: itemId,
   name: fc.string({ maxLength: 40 }),
   en: fc.string({ maxLength: 40 }),
-  eur: fc.double({ min: -1e11, max: 1e11, noNaN: true }),
+  eur: fc.double({ min: -MAX_AMOUNT / 20, max: MAX_AMOUNT / 20, noNaN: true }),
 });
 
 /**

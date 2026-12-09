@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import { AMOUNT_PAST_LIMIT, MAX_AMOUNT, MAX_RATE, RATE_PAST_LIMIT } from '../money/amount';
 import { MAX_ITEMS, MAX_ROSTER, MAX_TEXT, receiptSeedSchema } from './receiptSeed';
 import { formatSeedIssues, seedProblems as problems } from './seedIssues.testing';
 
@@ -53,9 +54,9 @@ function padded(arbitrary: fc.Arbitrary<string>, max: number): fc.Arbitrary<Pair
 /** Blank text, which means not printed, and is stored as `''`. */
 const blank = padding.map((written) => ({ written, stored: '' }));
 
-/** A finite amount, stored without the sign of minus zero. */
+/** An amount within the limit, stored without the sign of minus zero. */
 const amount = fc
-  .double({ noNaN: true, noDefaultInfinity: true })
+  .double({ min: -MAX_AMOUNT, max: MAX_AMOUNT, noNaN: true })
   .map((value) => ({ written: value, stored: value === 0 ? 0 : value }));
 
 /** Currency codes the schema accepts, in the cases a receipt or an agent might write them. */
@@ -331,20 +332,22 @@ function minorAmount(
 /**
  * Items whose ids, as they're stored, are all different: an empty one is stored by its place. Each
  * counts as whole minor units of a currency with `exponent` decimals, discounts below 0 included,
- * and `minor` is their sum.
+ * and `minor` is their sum. Each is at most 1e12 minor units either way, or less, so that the most
+ * items `count` allows add up to half the limit at most, leaving the total room to miss them.
  */
 function items(
   count: { readonly minLength: number; readonly maxLength: number },
   exponent: number,
   fractions: fc.Arbitrary<number>,
 ) {
+  const most = Math.min(1e12, Math.floor((MAX_AMOUNT * 10 ** exponent) / (2 * count.maxLength)));
   return fc
     .uniqueArray(
       fc.record({
         id: itemId,
         name: text(),
         en: text(),
-        minor: fc.integer({ min: -1e12, max: 1e12 }),
+        minor: fc.integer({ min: -most, max: most }),
       }),
       { selector: (i) => i.id, ...count },
     )
@@ -404,7 +407,7 @@ function seedWith({ minLength, maxLength, off = withinOneMinorUnit, whole = fals
         bankUsd: amount,
         currency,
         displayCurrency: currency,
-        rate: same(fc.double({ min: Number.MIN_VALUE, max: 1e9, noNaN: true })),
+        rate: same(fc.double({ min: Number.MIN_VALUE, max: MAX_RATE, noNaN: true })),
         rateDate,
         roster: same(fc.array(text(), { maxLength: MAX_ROSTER })),
       },
@@ -731,6 +734,49 @@ describe('receiptSeedSchema', () => {
     );
   });
 
+  it('refuses an amount or a rate past its limit, in any field, naming the field and the limit', () => {
+    /** Any finite number past `max`, with each sign `signs` allows, as a seed's number field holds it. */
+    function past(max: number, signs: readonly number[]) {
+      return fc
+        .tuple(
+          fc.double({ min: max, minExcluded: true, noNaN: true, noDefaultInfinity: true }),
+          fc.constantFrom(...signs),
+        )
+        .map(([value, sign]) => value * sign);
+    }
+    const pastAmount = past(MAX_AMOUNT, [1, -1]);
+    const withPastLimit = fc
+      .tuple(seedWith({ minLength: 1, maxLength: MAX_ITEMS }), fc.nat())
+      .chain(([{ written }, at]) => {
+        const index = at % written.items.length;
+        /** The seed with `value` in `field`, and the one problem it then has. */
+        function withValue(field: string, message: string) {
+          return (value: number) => ({
+            seed: { ...written, [field]: value },
+            expected: `${field} ${message}`,
+          });
+        }
+        return fc.oneof(
+          pastAmount.map((eur) => ({
+            seed: {
+              ...written,
+              items: written.items.map((item, i) => (i === index ? { ...item, eur } : item)),
+            },
+            expected: `items[${index}].eur ${AMOUNT_PAST_LIMIT}`,
+          })),
+          ...['total', 'cardTipEur', 'cashTipEur', 'bankUsd'].map((field) =>
+            pastAmount.map(withValue(field, AMOUNT_PAST_LIMIT)),
+          ),
+          past(MAX_RATE, [1]).map(withValue('rate', RATE_PAST_LIMIT)),
+        );
+      });
+    fc.assert(
+      fc.property(withPastLimit, ({ seed: given, expected }) => {
+        expect(problems(given)).toStrictEqual([expected]);
+      }),
+    );
+  });
+
   it('rejects each text field one unit over its limit, naming the field', () => {
     const overLimit = fc
       .tuple(seedWith({ minLength: 1, maxLength: MAX_ITEMS }), fc.constantFrom(...textFields))
@@ -781,7 +827,8 @@ describe('receiptSeedSchema', () => {
 
   it('refuses a seed whose items miss its total by two minor units or more, saying by how much', () => {
     const off = fc
-      .tuple(fc.integer({ min: 2, max: 1e12 }), fc.boolean())
+      // Up to half the limit, in a currency with no decimals, so the total stays within it.
+      .tuple(fc.integer({ min: 2, max: MAX_AMOUNT / 2 }), fc.boolean())
       .map(([gap, over]) => (over ? gap : -gap));
     fc.assert(
       fc.property(

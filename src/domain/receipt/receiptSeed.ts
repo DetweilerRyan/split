@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { blankOrGenericSchema } from '@/utils/schemas/blankOrGeneric';
-import { amountSchema, rateSchema } from '../money/amount';
+import {
+  AMOUNT_PAST_LIMIT,
+  MAX_AMOUNT,
+  MAX_RATE,
+  RATE_PAST_LIMIT,
+  amountSchema,
+  rateSchema,
+} from '../money/amount';
 import {
   type CurrencyCode,
   convertsTo,
@@ -35,16 +42,24 @@ function optionalText<T extends z.ZodCodec<z.ZodString, z.ZodType>>(max: number,
 
 /**
  * An amount of money, which an agent sends as a number, decoded to an `Amount`. The amount's
- * codec also reads text, which a seed doesn't take, so this codec's input is a number only.
+ * codec also reads text, which a seed doesn't take, so this codec's input is a number only. Its
+ * input holds the amount's limits too, so the tool's JSON Schema gives them as its range.
  */
-const amount = z.codec(z.number({ error: 'must be a finite number' }), amountSchema.out, {
-  decode: (number) => amountSchema.decode(number),
-  encode: (decoded) => decoded,
-});
+const amount = z.codec(
+  z
+    .number({ error: 'must be a finite number' })
+    .min(-MAX_AMOUNT, { error: AMOUNT_PAST_LIMIT })
+    .max(MAX_AMOUNT, { error: AMOUNT_PAST_LIMIT }),
+  amountSchema.out,
+  { decode: (number) => amountSchema.decode(number), encode: (decoded) => decoded },
+);
 
 /** An exchange rate, which an agent sends as a number above 0, decoded to a `Rate`. */
 const rate = z.codec(
-  z.number({ error: 'must be a positive number' }).positive({ error: 'must be a positive number' }),
+  z
+    .number({ error: 'must be a positive number' })
+    .positive({ error: 'must be a positive number' })
+    .max(MAX_RATE, { error: RATE_PAST_LIMIT }),
   rateSchema.out,
   { decode: (number) => rateSchema.decode(number), encode: (decoded) => decoded },
 );

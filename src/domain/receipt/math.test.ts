@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from 'vitest';
 import { currencyCodeSchema } from '../money/currency';
+import { MAX_ITEMS } from './receiptSeed';
 import {
   type RoomMeta,
   type RoomSnapshot,
@@ -158,6 +159,67 @@ describe('integer minor-unit splitting', () => {
     expect(result.exponent).toBe(exp);
   });
 
+  // One currency for each number of decimals iso4217.json gives, from 0 to 4.
+  const decimals = [
+    ['JPY', 0],
+    ['EUR', 2],
+    ['KWD', 3],
+    ['CLF', 4],
+  ] as const;
+
+  it.each(decimals)(
+    'splits items and tips at the limit in %s (%i decimals) exactly, in safe integers',
+    (currency, exp) => {
+      // Each amount is 10^(9 + exp) minor units, 1 more than a multiple of 3. Each item's leftover
+      // unit goes to the next claimant in turn, so everyone's items come to one amount. Each tip
+      // then splits evenly but for one unit, which goes to the first.
+      const limit = 10 ** (9 + exp);
+      const third = (limit - 1) / 3;
+      const everyone = ['a', 'b', 'c'] as const;
+      const snap = makeSnapshot(currency, [1e9, 1e9, 1e9], [everyone, everyone, everyone], {
+        cardTipEur: 1e9,
+        cashTipEur: 1e9,
+      });
+      const people = Object.values(computeReceiptMath(snap).perPerson).map((p) => [
+        p.itemsSubtotalMinor,
+        p.cardTipShareMinor,
+        p.cashTipShareMinor,
+        p.totalMinor,
+      ]);
+      expect(people).toStrictEqual([
+        [limit, third + 1, third + 1, limit + 2 * third + 2],
+        [limit, third, third, limit + 2 * third],
+        [limit, third, third, limit + 2 * third],
+      ]);
+      expect(people.flat().every(Number.isSafeInteger)).toBe(true);
+    },
+  );
+
+  it.each(decimals)(
+    'counts 200 items and both tips at the limit in %s (%i decimals) as a safe integer',
+    (currency, exp) => {
+      // MAX_AMOUNT's arithmetic: 202 amounts of 10^(9 + exp) minor units each, 2.02 × 10^15 in
+      // CLF, still a safe integer.
+      const limit = 10 ** (9 + exp);
+      const snap = makeSnapshot(
+        currency,
+        Array.from({ length: MAX_ITEMS }, () => 1e9),
+        Array.from({ length: MAX_ITEMS }, () => ['a'] as const),
+        { cardTipEur: 1e9, cashTipEur: 1e9 },
+      );
+      const result = computeReceiptMath(snap);
+      const a = result.perPerson[id('a')];
+      expect([
+        a?.itemsSubtotalMinor,
+        a?.cardTipShareMinor,
+        a?.cashTipShareMinor,
+        a?.totalMinor,
+      ]).toStrictEqual([200 * limit, limit, limit, 202 * limit]);
+      expect(Number.isSafeInteger(a?.totalMinor)).toBe(true);
+      expect(result.grandTotal).toBe(202e9);
+    },
+  );
+
   it('distributes remainders deterministically', () => {
     const snap = makeSnapshot('USD', [1], [['a', 'b', 'c']]);
     const first = computeReceiptMath(snap);
@@ -177,6 +239,25 @@ describe('integer minor-unit splitting', () => {
     expect(people.reduce((s, p) => s + p.cardTipShareMinor, 0)).toBe(500);
     expect(people.reduce((s, p) => s + p.cashTipShareMinor, 0)).toBe(1);
     expect(people.reduce((s, p) => s + p.totalMinor, 0)).toBe(1001 + 2002 + 3003 + 501);
+  });
+
+  it('counts amounts a peer stored past the limit as 0, and a rate past it as none', () => {
+    // A peer may store any number. Past the limit, each reads as text that doesn't decode.
+    const snap = makeSnapshot('EUR', [1e308, 5], [['a'], ['b']], {
+      cardTipEur: 1e308,
+      cashTipEur: 2,
+      displayCurrency: 'USD',
+      rate: 1e308,
+    });
+    const result = computeReceiptMath(snap);
+    expect(
+      Object.values(result.perPerson).map((p) => [p.itemsSubtotalMinor, p.totalMinor, p.converted]),
+    ).toStrictEqual([
+      [0, 0, null],
+      [500, 700, null],
+      [0, 0, null],
+    ]);
+    expect(result.grandTotal).toBe(7);
   });
 
   it('gives callers readonly totals, which TypeScript refuses to change', () => {

@@ -81,6 +81,10 @@ export function currencyExponent(code: CurrencyCode): number {
   return exponent;
 }
 
+/**
+ * `amount` in whole minor units of `code`, rounded. For an `Amount`, it's a safe integer, as
+ * `MAX_AMOUNT` keeps it.
+ */
 export function toMinor(amount: number, code: CurrencyCode): number {
   return Math.round(amount * 10 ** currencyExponent(code));
 }

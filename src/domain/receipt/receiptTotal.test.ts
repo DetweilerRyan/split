@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountSchema } from '../money/amount';
+import { MAX_AMOUNT, amountSchema } from '../money/amount';
 import { currencyCodeSchema } from '../money/currency';
 import { totalMismatch } from './receiptTotal';
 
@@ -95,13 +95,23 @@ describe('totalMismatch', () => {
     });
   });
 
-  it('never matches items too large to count in minor units', () => {
-    const huge = Number.MAX_VALUE;
-    expect(totalMismatch(amounts(huge), amount(huge), EUR)).toStrictEqual({
-      itemsSum: Infinity,
-      total: Infinity,
-      difference: Number.NaN,
-      short: false,
-    });
-  });
+  it.each(['JPY', 'EUR', 'KWD', 'CLF'])(
+    'counts items at the limit exactly in %s, whose minor units stay safe integers',
+    (code) => {
+      // Two items of 1,000,000,000 and one of −1,000,000,000 add up to the total, 1,000,000,000,
+      // in whole minor units, up to 10^13 each in CLF's 4 decimals.
+      const currency = currencyCodeSchema.decode(code);
+      expect(
+        totalMismatch(amounts(MAX_AMOUNT, MAX_AMOUNT, -MAX_AMOUNT), amount(MAX_AMOUNT), currency),
+      ).toBeNull();
+      expect(
+        totalMismatch(amounts(MAX_AMOUNT, MAX_AMOUNT), amount(MAX_AMOUNT), currency),
+      ).toStrictEqual({
+        itemsSum: 2_000_000_000,
+        total: 1_000_000_000,
+        difference: -1_000_000_000,
+        short: false,
+      });
+    },
+  );
 });

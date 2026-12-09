@@ -16,6 +16,8 @@ import {
   shareItems,
 } from './math';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
+import { MAX_AMOUNT, MAX_RATE } from '../money/amount';
+import { MAX_ITEMS } from './receiptSeed';
 
 /** A currency as a receipt might name it, with the code it stands for and its decimals. */
 type WrittenCurrency = {
@@ -448,6 +450,126 @@ describe('computeReceiptMath', () => {
           const exact = major(p.totalMinor, r.currency.exponent) * rate * 10 ** displayExponent;
           expect(Math.abs(convertedMinor - exact)).toBeLessThanOrEqual(1.5 + 1e-6 * exact);
         });
+      }),
+    );
+  });
+});
+
+/** Currencies with 0, 2, 3 and 4 decimals, 4 being the most any currency has. */
+const anyDecimals = fc.oneof(
+  writtenAs('JPY', 0),
+  writtenAs('EUR', 2),
+  writtenAs('KWD', 3),
+  writtenAs('CLF', 4),
+);
+
+/** Any whole number of minor units an amount within the limit holds, the limit itself and 0 often. */
+function withinLimit(exponent: number) {
+  const most = MAX_AMOUNT * 10 ** exponent;
+  return fc.oneof(fc.constantFrom(most, -most, 0), fc.integer({ min: -most, max: most }));
+}
+
+/**
+ * Any receipt the schema accepts: up to `MAX_ITEMS` items, any of them claimed, each amount within
+ * the limit, free items and discounts included, and any conversion. Every amount is whole minor
+ * units, as the split counts it.
+ */
+const receiptWithinLimit = anyDecimals.chain((currency) =>
+  fc.record({
+    currency: fc.constant(currency),
+    participantCount: fc.integer({ min: 0, max: ids.length }),
+    items: fc.oneof(
+      fc.array(
+        fc.record({ minor: withinLimit(currency.exponent), claims, offset: fc.constant(0) }),
+        { maxLength: MAX_ITEMS },
+      ),
+      // As many items as a seed holds, each the limit or minus it, so a share can reach the most.
+      fc.array(
+        fc.record({
+          minor: fc.constantFrom(1, -1).map((sign) => sign * MAX_AMOUNT * 10 ** currency.exponent),
+          claims,
+          offset: fc.constant(0),
+        }),
+        { minLength: MAX_ITEMS, maxLength: MAX_ITEMS },
+      ),
+    ),
+    cardTipMinor: withinLimit(currency.exponent),
+    cashTipMinor: withinLimit(currency.exponent),
+    display: displayCurrency,
+    bankUsd: fc.oneof(
+      fc.constant(0),
+      fc.double({ min: -MAX_AMOUNT, max: MAX_AMOUNT, noNaN: true }),
+    ),
+    rate: fc.oneof(
+      fc.constant(0),
+      fc.double({ min: Number.MIN_VALUE, max: MAX_RATE, noNaN: true }),
+    ),
+  }),
+);
+
+/**
+ * A receipt the schema accepts in which no participant claims a discount, so no one's items come to
+ * less than zero. An unclaimed discount, a stranger's claim aside, still lowers the total.
+ */
+const receiptWithinLimitNoneBelowZero = receiptWithinLimit.map((r): Receipt => ({
+  ...r,
+  items: r.items.map((item) =>
+    item.minor < 0 ? { ...item, claims: { stranger: item.claims.stranger ?? false } } : item,
+  ),
+}));
+
+/** `values` added up exactly, past `Number.MAX_SAFE_INTEGER` if need be. */
+function exactSum(values: readonly number[]) {
+  return values.reduce((total, value) => total + BigInt(value), BigInt(0));
+}
+
+describe('computeReceiptMath within the amount limit', () => {
+  it("splits any receipt's items into shares that are safe integers adding up exactly", () => {
+    fc.assert(
+      fc.property(receiptWithinLimit, (r) => {
+        const snapshot = snapshotOf(r);
+        const result = computeReceiptMath(snapshot);
+        shareItems(snapshot.items, snapshot.participants, snapshot.currency).forEach(
+          ({ shares }, index) => {
+            const minors = shares.map(({ minor }) => minor);
+            expect(minors.every(Number.isSafeInteger)).toBe(true);
+            if (minors.length > 0) {
+              expect(exactSum(minors)).toBe(BigInt(r.items[index]?.minor ?? NaN));
+            }
+          },
+        );
+        const subtotals = Object.values(result.perPerson).map((p) => p.itemsSubtotalMinor);
+        expect(subtotals.every(Number.isSafeInteger)).toBe(true);
+        const claimed = r.items.filter((item) => claimantsOf(r, item).length > 0);
+        expect(exactSum(subtotals)).toBe(exactSum(claimed.map((item) => item.minor)));
+        // No amount reaches allocate's guard, which gives NaN for one that isn't finite.
+        Object.values(result.perPerson).forEach((p) => {
+          expect(p.converted === null || Number.isFinite(p.converted)).toBe(true);
+        });
+      }),
+    );
+  });
+
+  it('splits tips into shares that are safe integers adding up exactly, when no one is charged below zero', () => {
+    fc.assert(
+      fc.property(receiptWithinLimitNoneBelowZero, (r) => {
+        const people = Object.values(computeReceiptMath(snapshotOf(r)).perPerson);
+        const claimedMinor = exactSum(
+          r.items.filter((item) => claimantsOf(r, item).length > 0).map((item) => item.minor),
+        );
+        const anyoneOwes = claimedMinor > BigInt(0);
+        const cardTip = BigInt(anyoneOwes ? r.cardTipMinor : 0);
+        const cashTip = BigInt(anyoneOwes ? r.cashTipMinor : 0);
+        people.forEach((p) => {
+          expect(
+            [p.itemsSubtotalMinor, p.cardTipShareMinor, p.cashTipShareMinor, p.totalMinor].every(
+              Number.isSafeInteger,
+            ),
+          ).toBe(true);
+        });
+        expect(exactSum(people.map((p) => p.cardTipShareMinor))).toBe(cardTip);
+        expect(exactSum(people.map((p) => p.cashTipShareMinor))).toBe(cashTip);
+        expect(exactSum(people.map((p) => p.totalMinor))).toBe(claimedMinor + cardTip + cashTip);
       }),
     );
   });

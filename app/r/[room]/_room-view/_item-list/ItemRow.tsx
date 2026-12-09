@@ -12,7 +12,7 @@ import { amountFromField, zeroAmount } from '@/domain/money/amount';
 import type { ReceiptStore } from '@/sync/receiptStore';
 import { mergeClasses } from '@/utils/mergeClasses';
 import { AmountText, UnreadableAmount } from '../AmountText';
-import { DecimalInput } from '../DecimalInput';
+import { DecimalInput, commitTyped } from '../DecimalInput';
 
 type ItemRowProps = {
   readonly item: ReceiptItem;
@@ -92,11 +92,11 @@ function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
           currency={currency}
           onCommit={(text) => {
             const typed = amountFromField(text);
-            if (typed.kind === 'invalid') return false;
             // A price that didn't decode shows blank; leaving it blank keeps the text stored.
-            if (typed.kind === 'empty' && item.eur.kind === 'invalid') return true;
-            onUpdate(item.id, 'eur', typed.kind === 'valid' ? typed.value : zeroAmount);
-            return true;
+            if (typed.kind === 'empty' && item.eur.kind === 'invalid') return 'written';
+            return commitTyped(typed, 'amountPastLimit', (amount) =>
+              onUpdate(item.id, 'eur', amount ?? zeroAmount),
+            );
           }}
         />
         <UnreadableAmount amount={item.eur} id={priceNoteId} />

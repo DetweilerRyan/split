@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { amountSchema } from '../money/amount';
-import { receiptSeedSchema } from './receiptSeed';
+import { MAX_AMOUNT, amountSchema } from '../money/amount';
+import iso4217 from '../money/iso4217.json' with { type: 'json' };
+import { MAX_ITEMS, receiptSeedSchema } from './receiptSeed';
 import { formatSeedIssues, seedProblems as problems } from './seedIssues.testing';
 
 const seed = {
@@ -65,6 +66,60 @@ describe('receiptSeedSchema', () => {
     const many = Array.from({ length: 201 }, (_, i) => ({ ...seed.items[0], id: `item-${i}` }));
     expect(problems({ ...seed, items: many })).toEqual(['items must have at most 200 entries']);
     expect(problems({ ...seed, bankUsd: Infinity })).toEqual(['bankUsd must be a finite number']);
+  });
+
+  it.each([
+    ['JPY', 1_000_000_001],
+    ['EUR', 1_000_000_000.01],
+    ['KWD', 1_000_000_000.001],
+    ['CLF', 1_000_000_000.0001],
+  ])(
+    'takes amounts at the limit in %s, and refuses one a minor unit past it, naming the limit',
+    (currency, past) => {
+      const limit =
+        "must be from -1000000000 to 1000000000, the largest amount SplitSmart splits; check where the amount's decimal point is";
+      // Items of 1,000,000,000 and −1,000,000,000 add up to the total, 1,000,000,000.
+      const atLimit = {
+        ...seed,
+        currency,
+        total: 1_000_000_000,
+        cardTipEur: 1_000_000_000,
+        cashTipEur: -1_000_000_000,
+        bankUsd: 1_000_000_000,
+        items: [
+          { ...seed.items[0], id: 'item-0', eur: 1_000_000_000 },
+          { ...seed.items[0], id: 'item-1', eur: -1_000_000_000 },
+          { ...seed.items[0], id: 'item-2', eur: 1_000_000_000 },
+        ],
+      };
+      expect(problems(atLimit)).toStrictEqual([]);
+      expect(problems({ ...atLimit, cardTipEur: past })).toStrictEqual([`cardTipEur ${limit}`]);
+      expect(problems({ ...atLimit, cashTipEur: -past })).toStrictEqual([`cashTipEur ${limit}`]);
+      expect(problems({ ...atLimit, total: past })).toStrictEqual([`total ${limit}`]);
+      expect(
+        problems({
+          ...atLimit,
+          items: [{ ...seed.items[0], eur: past }, ...atLimit.items.slice(1)],
+        }),
+      ).toStrictEqual([`items[0].eur ${limit}`]);
+    },
+  );
+
+  it('takes a rate at its limit, and refuses one past it, naming the limit', () => {
+    const converted = { ...seed, currency: 'KWD', displayCurrency: 'IRR' };
+    expect(problems({ ...converted, rate: 1_000_000_000 })).toStrictEqual([]);
+    expect(problems({ ...converted, rate: 1_000_000_000.5 })).toStrictEqual([
+      'rate must be at most 1000000000, the largest rate SplitSmart converts at; check the rate is 1 receipt-currency unit in the display currency',
+    ]);
+  });
+
+  it("keeps a receipt's sums at the limit safe integers of minor units, in the most decimals any currency has", () => {
+    // MAX_AMOUNT's arithmetic: the most items a seed holds and its two tips, each at the limit, in
+    // minor units of the currency with the most decimals, add up to a safe integer.
+    const mostDecimals = Math.max(...Object.values(iso4217.minorUnits));
+    expect((MAX_ITEMS + 2) * MAX_AMOUNT * 10 ** mostDecimals).toBeLessThanOrEqual(
+      Number.MAX_SAFE_INTEGER,
+    );
   });
 
   it('refuses an amount written as text, which the room would read', () => {
@@ -382,14 +437,20 @@ describe('receiptSeedSchema', () => {
           },
           "bankUsd": {
             "description": "Bank/card charge in the display currency (USD when displayCurrency is omitted or equals currency). Overrides rate when set. Use 0 when unknown.",
+            "maximum": 1000000000,
+            "minimum": -1000000000,
             "type": "number",
           },
           "cardTipEur": {
             "description": "Tip paid by card, in the receipt currency. Use 0 when unknown.",
+            "maximum": 1000000000,
+            "minimum": -1000000000,
             "type": "number",
           },
           "cashTipEur": {
             "description": "Tip paid in cash, in the receipt currency. Use 0 when unknown.",
+            "maximum": 1000000000,
+            "minimum": -1000000000,
             "type": "number",
           },
           "currency": {
@@ -411,6 +472,8 @@ describe('receiptSeedSchema', () => {
                 },
                 "eur": {
                   "description": "Price of a SINGLE unit in the receipt currency (field name is historical). Use numbers, not formatted strings.",
+                  "maximum": 1000000000,
+                  "minimum": -1000000000,
                   "type": "number",
                 },
                 "id": {
@@ -454,6 +517,7 @@ describe('receiptSeedSchema', () => {
           "rate": {
             "description": "1 receipt-currency unit in the display currency. Never invent a rate; omit unless the user supplies one.",
             "exclusiveMinimum": 0,
+            "maximum": 1000000000,
             "type": "number",
           },
           "rateDate": {
@@ -477,6 +541,8 @@ describe('receiptSeedSchema', () => {
           },
           "total": {
             "description": "The grand total printed on the receipt, before any tip, in the receipt currency: the amount the receipt's own lines add up to, any cash rounding included. Enter tax, service charges, discounts, deposits and rounding lines as items, so the items add up to it.",
+            "maximum": 1000000000,
+            "minimum": -1000000000,
             "type": "number",
           },
           "website": {

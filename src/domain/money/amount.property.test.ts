@@ -1,12 +1,44 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { amountFromField, amountSchema, fieldText, rateFromField, rateSchema } from './amount';
+import {
+  AMOUNT_PAST_LIMIT,
+  MAX_AMOUNT,
+  MAX_RATE,
+  RATE_PAST_LIMIT,
+  amountFromField,
+  amountSchema,
+  fieldText,
+  rateFromField,
+  rateSchema,
+} from './amount';
 
-/** Any finite number above 0, from the smallest to the largest a double holds. */
-const positive = fc.double({ min: Number.MIN_VALUE, noNaN: true, noDefaultInfinity: true });
+/** Any number above 0 up to `max`, from the smallest a double holds. */
+function upTo(max: number) {
+  return fc.double({ min: Number.MIN_VALUE, max, noNaN: true });
+}
+
+/** Any finite number past `max`, up to the largest a double holds. */
+function past(max: number) {
+  return fc.double({ min: max, minExcluded: true, noNaN: true, noDefaultInfinity: true });
+}
+
+/** Any amount above 0, up to the limit. */
+const positive = upTo(MAX_AMOUNT);
+
+/** Any amount below 0, down to the limit. */
+const negative = positive.map((amount) => -amount);
+
+/** Any finite number past the amount's limit, either way. */
+const pastAmountLimit = fc.oneof(
+  past(MAX_AMOUNT),
+  past(MAX_AMOUNT).map((amount) => -amount),
+);
 
 /** Any finite number below 0. */
-const negative = fc.double({ max: -Number.MIN_VALUE, noNaN: true, noDefaultInfinity: true });
+const belowZero = fc.double({ max: -Number.MIN_VALUE, noNaN: true, noDefaultInfinity: true });
+
+/** Any rate above 0, up to the limit. */
+const positiveRate = upTo(MAX_RATE);
 
 /** Zero, and minus zero, which reads as 0. */
 const zero = fc.constantFrom(0, -0);
@@ -30,7 +62,7 @@ const notANumber = fc.oneof(
 );
 
 describe('amountSchema', () => {
-  it('decodes any finite number, stored or typed, as itself, and minus zero as 0', () => {
+  it('decodes any number up to the limit either way, stored or typed, as itself, and minus zero as 0', () => {
     const amount = fc.oneof(positive, negative, zero);
     fc.assert(
       fc.property(
@@ -58,13 +90,23 @@ describe('amountSchema', () => {
       }),
     );
   });
+
+  it('refuses a number past the limit either way, stored or typed, naming the limit', () => {
+    fc.assert(
+      fc.property(pastAmountLimit.chain(written), (value) => {
+        expect(
+          amountSchema.safeDecode(value).error?.issues.map(({ message }) => message),
+        ).toStrictEqual([AMOUNT_PAST_LIMIT]);
+      }),
+    );
+  });
 });
 
 describe('rateSchema', () => {
-  it('decodes any number above 0, stored or typed, as itself', () => {
+  it('decodes any number above 0 up to the limit, stored or typed, as itself', () => {
     fc.assert(
       fc.property(
-        positive.chain((number) => written(number).map((text) => ({ number, text }))),
+        positiveRate.chain((number) => written(number).map((text) => ({ number, text }))),
         ({ number, text }) => {
           expect(rateSchema.decode(text)).toBe(number);
         },
@@ -74,7 +116,7 @@ describe('rateSchema', () => {
 
   it('decodes what it encodes as the same rate', () => {
     fc.assert(
-      fc.property(positive, (number) => {
+      fc.property(positiveRate, (number) => {
         const rate = rateSchema.decode(number);
         expect(rateSchema.decode(rateSchema.encode(rate))).toBe(rate);
       }),
@@ -83,9 +125,19 @@ describe('rateSchema', () => {
 
   it('refuses 0, a number below it, and text that holds no number', () => {
     fc.assert(
-      fc.property(fc.oneof(zero, negative).chain(written), notANumber, (notPositive, noNumber) => {
+      fc.property(fc.oneof(zero, belowZero).chain(written), notANumber, (notPositive, noNumber) => {
         expect(rateSchema.safeDecode(notPositive).success).toBe(false);
         expect(rateSchema.safeDecode(noNumber).success).toBe(false);
+      }),
+    );
+  });
+
+  it('refuses a number past the limit, stored or typed, naming the limit', () => {
+    fc.assert(
+      fc.property(past(MAX_RATE).chain(written), (value) => {
+        expect(
+          rateSchema.safeDecode(value).error?.issues.map(({ message }) => message),
+        ).toStrictEqual([RATE_PAST_LIMIT]);
       }),
     );
   });
@@ -118,18 +170,46 @@ const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
 describe('fieldText', () => {
   it('writes any amount so that a field reads it back as the same amount', () => {
     fc.assert(
-      fc.property(finite, fc.integer({ min: 0, max: 4 }), locale, (value, digits, inLocale) => {
-        const typed = amountFromField(fieldText(value, digits, inLocale));
-        expect(typed).toStrictEqual({ kind: 'valid', value: amountSchema.decode(value) });
-      }),
+      fc.property(
+        fc.oneof(positive, negative, zero),
+        fc.integer({ min: 0, max: 4 }),
+        locale,
+        (value, digits, inLocale) => {
+          const typed = amountFromField(fieldText(value, digits, inLocale));
+          expect(typed).toStrictEqual({ kind: 'valid', value: amountSchema.decode(value) });
+        },
+      ),
     );
   });
 
   it('writes any rate so that a field reads it back as the same rate', () => {
     fc.assert(
-      fc.property(positive, locale, (rate, inLocale) => {
+      fc.property(positiveRate, locale, (rate, inLocale) => {
         const typed = rateFromField(fieldText(rate, 0, inLocale));
         expect(typed).toStrictEqual({ kind: 'valid', value: rateSchema.decode(rate) });
+      }),
+    );
+  });
+
+  it('writes any amount past the limit so that a field reads it as past the limit', () => {
+    fc.assert(
+      fc.property(
+        pastAmountLimit,
+        fc.integer({ min: 0, max: 4 }),
+        locale,
+        (value, digits, inLocale) => {
+          const text = fieldText(value, digits, inLocale);
+          expect(amountFromField(text)).toStrictEqual({ kind: 'pastLimit', raw: text });
+        },
+      ),
+    );
+  });
+
+  it('writes any rate past the limit so that a field reads it as past the limit', () => {
+    fc.assert(
+      fc.property(past(MAX_RATE), locale, (rate, inLocale) => {
+        const text = fieldText(rate, 0, inLocale);
+        expect(rateFromField(text)).toStrictEqual({ kind: 'pastLimit', raw: text });
       }),
     );
   });

@@ -290,6 +290,19 @@ describe('ItemRow', () => {
       expect(onUpdate).not.toHaveBeenCalled();
     });
 
+    it('keeps a price past the limit in its field, names the limit, and saves nothing', async () => {
+      const limit = 'Type an amount between -1 billion and 1 billion.';
+      const { screen, onUpdate } = await renderRow({ editing: true, item: coffee });
+      const field = screen.getByRole('textbox', { name: 'Price in EUR' });
+      await userEvent.fill(field, '-1000000000,01');
+      await userEvent.tab();
+      await expect.element(field).toHaveValue('-1000000000,01');
+      await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+      await expect.element(field).toHaveAccessibleDescription(limit);
+      await expect.element(screen.getByText(limit)).toBeVisible();
+      expect(onUpdate).not.toHaveBeenCalled();
+    });
+
     it('offers the decimal keyboard for the price', async () => {
       const { screen } = await renderRow({ editing: true, item: coffee, currency: yen });
       await expect

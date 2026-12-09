@@ -1,5 +1,5 @@
 import { type ComponentProps, useEffect, useId, useState } from 'react';
-import { fieldText } from '@/domain/money/amount';
+import { MAX_AMOUNT, MAX_RATE, type TypedField, fieldText } from '@/domain/money/amount';
 import { type CurrencyCode, currencyExponent } from '@/domain/money/currency';
 import { onPageHide } from './pageHide';
 import { mergeClasses } from '@/utils/mergeClasses';
@@ -26,6 +26,58 @@ export function unreadableNumberMessage(locale?: string): string {
   return `Type a number, such as ${exampleDecimal(locale)}.`;
 }
 
+/** A limit in words, such as `1 billion`, which a person can't mistake for text to type. */
+const inWords = new Intl.NumberFormat('en', { notation: 'compact', compactDisplay: 'long' });
+
+/** Why a field refuses what's typed: it isn't a number, or it's an amount or a rate past its limit. */
+export type FieldRefusal = 'notANumber' | 'amountPastLimit' | 'ratePastLimit';
+
+/** What committing a field's text did: wrote it, or refused it, and why. */
+export type FieldCommit = 'written' | FieldRefusal;
+
+/** What a field says when it refuses what's typed, naming the limit when that's why. */
+export function refusalMessage(refusal: FieldRefusal, locale?: string): string {
+  switch (refusal) {
+    case 'notANumber':
+      return unreadableNumberMessage(locale);
+    case 'amountPastLimit':
+      return `Type an amount between -${inWords.format(MAX_AMOUNT)} and ${inWords.format(MAX_AMOUNT)}.`;
+    case 'ratePastLimit':
+      return `Type a rate of at most ${inWords.format(MAX_RATE)}.`;
+    default: {
+      const unhandled: never = refusal;
+      return unhandled;
+    }
+  }
+}
+
+/**
+ * Commits what a person typed, as `typed` reads it: writes a value, or `null` for a blank field,
+ * through `write`. Refuses text that isn't a number, or is past the limit, as `pastLimit` names it.
+ */
+export function commitTyped<V>(
+  typed: TypedField<V>,
+  pastLimit: Exclude<FieldRefusal, 'notANumber'>,
+  write: (value: V | null) => void,
+): FieldCommit {
+  switch (typed.kind) {
+    case 'valid':
+      write(typed.value);
+      return 'written';
+    case 'empty':
+      write(null);
+      return 'written';
+    case 'invalid':
+      return 'notANumber';
+    case 'pastLimit':
+      return pastLimit;
+    default: {
+      const unhandled: never = typed;
+      return unhandled;
+    }
+  }
+}
+
 /** The input's props that the field sets itself: its kind and keyboard, its text, and its commit. */
 type OwnInputProps =
   | 'type'
@@ -50,13 +102,13 @@ type DecimalInputProps = Readonly<Omit<ComponentProps<'input'>, OwnInputProps>> 
   readonly currency: CurrencyCode | null;
   /**
    * Takes what the person typed, when they leave the field, press Enter, or leave the page. Returns
-   * false when it isn't a number, so the field keeps the text and says so.
+   * why it's refused, when it is, so the field keeps the text and says so.
    */
-  readonly onCommit: (text: string) => boolean;
+  readonly onCommit: (text: string) => FieldCommit;
 };
 
 /**
- * The text of a field that shows `value`, and whether it's marked unreadable. A new stored value,
+ * The text of a field that shows `value`, and why it's refused, when it is. A new stored value,
  * from this person or a peer, replaces what's typed, and its error. A new currency only reformats
  * the value, so it keeps what the person typed. The input stays mounted, so it keeps focus.
  */
@@ -64,16 +116,16 @@ function useFieldText(value: number | '', currency: CurrencyCode | null) {
   const stored = storedText(value, currency);
   const [shown, setShown] = useState({ value, text: stored });
   const [text, setText] = useState(stored);
-  const [unreadable, setUnreadable] = useState(false);
+  const [refusal, setRefusal] = useState<FieldRefusal | null>(null);
   if (!Object.is(shown.value, value)) {
     setShown({ value, text: stored });
     setText(stored);
-    setUnreadable(false);
+    setRefusal(null);
   } else if (shown.text !== stored) {
     setShown({ value, text: stored });
     if (text === shown.text) setText(stored);
   }
-  return { stored, text, setText, unreadable, setUnreadable };
+  return { stored, text, setText, refusal, setRefusal };
 }
 
 /**
@@ -92,19 +144,22 @@ export function DecimalInput({
   ...input
 }: DecimalInputProps) {
   const errorId = useId();
-  const { stored, text, setText, unreadable, setUnreadable } = useFieldText(value, currency);
+  const { stored, text, setText, refusal, setRefusal } = useFieldText(value, currency);
   /**
    * Writes what's typed, unless it's unchanged: passing through writes nothing, so it can't replace
    * a value a peer stored, or re-date a rate.
    */
   function commit() {
-    if (text === stored) setUnreadable(false);
-    else setUnreadable(!onCommit(text));
+    if (text === stored) setRefusal(null);
+    else {
+      const committed = onCommit(text);
+      setRefusal(committed === 'written' ? null : committed);
+    }
   }
   // Leaving the page doesn't always blur the field, as when a phone switches apps, so what's typed
   // is written when the page is hidden too. The write is local, so it lands before the page goes.
   useEffect(() => onPageHide(commit));
-  const described = [describedBy, unreadable ? errorId : undefined].filter(Boolean).join(' ');
+  const described = [describedBy, refusal !== null ? errorId : undefined].filter(Boolean).join(' ');
   return (
     <>
       <input
@@ -114,7 +169,7 @@ export function DecimalInput({
         inputMode="decimal"
         autoComplete="off"
         value={text}
-        aria-invalid={unreadable ? true : undefined}
+        aria-invalid={refusal !== null ? true : undefined}
         aria-describedby={described === '' ? undefined : described}
         onChange={(event) => setText(event.target.value)}
         onBlur={commit}
@@ -122,9 +177,9 @@ export function DecimalInput({
           if (event.key === 'Enter') commit();
         }}
       />
-      {unreadable && (
+      {refusal !== null && (
         <span id={errorId} className="block text-xs font-semibold text-rose-700">
-          {unreadableNumberMessage()}
+          {refusalMessage(refusal)}
         </span>
       )}
     </>
