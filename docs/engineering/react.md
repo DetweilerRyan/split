@@ -72,7 +72,7 @@ How a component or hook reaches the browser. `npm run lint` refuses `window`, `d
   - **Place it as [Code layout](code-layout.md#where-a-module-goes) places any module:** beside its one user, until a second folder uses it.
   - **List its file in the adapters' override in [`.oxlintrc.json`](../../.oxlintrc.json),** which lets it name the global.
 - **Don't give a component or hook a browser global as a default argument.** Import the adapter instead. Where a test needs a fake passed in, take what the adapter gives as an argument.
-- **[_Core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says which globals need no adapter.** Test a timer with fake timers.
+- **Test a timer with fake timers.**
 
 ## Code design principles
 

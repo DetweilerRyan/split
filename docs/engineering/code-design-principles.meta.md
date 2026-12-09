@@ -365,8 +365,10 @@ Each was read on 2026-12-09, and quoted only where the page was read.
   - **The owner chose a function over the UUID itself,** in [feedback on #292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7558376800). Creating an id is impure, so the function receives the source of randomness, not its result.
   - **The first wording took the UUID itself,** which kept callers shortest.
   - **The first draft left `crypto` allowed everywhere,** since the issue didn't ask to move the random part out. The owner chose to refuse it.
-- **Shell code calls `crypto` directly,** as it calls timers and `fetch`, since Node and the browser both have it.
-- **_Core and shell_ owns that permission,** the owner decided on [#292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7558019108). It covers server and client code, so it moved out of React's Browser APIs, which now points here.
+- **Shell code called `crypto` directly,** as it calls timers and `fetch`, since Node and the browser both have it.
+- **_Core and shell_ owned that permission for one revision,** as the owner decided on [#292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7558019108). It had moved there out of React's Browser APIs.
+- **The owner then removed it,** on [the same pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7559069865), in favour of [#299](https://github.com/DetweilerRyan/split/issues/299), a wider rule on where code may name a global. Until #299 lands, no document says which globals the shell calls directly.
+- **`createReceiptRoom` takes its UUID maker from the MCP route,** which passes `() => crypto.randomUUID()`, as the owner asked there. `liveblocksAuth.ts` still calls `crypto.randomUUID()` itself until #299.
 - **_Least power_'s exceptions are open:** a framework guide in this folder may name another, the owner decided on the same comment. The principle names no framework, so [Next.js's Fast Refresh rule](nextjs.md#fast-refresh) names its own.
 - **The globals through `globalThis` and `self`:**
   - **In `app/` and `src/`, the seven #286 bans,** with #286's message and a sentence naming _core and shell_.
