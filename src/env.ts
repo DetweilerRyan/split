@@ -1,7 +1,7 @@
 // The environment, checked: `publicEnv`, which the browser's sync provider reads, `serverEnv()`,
-// which only the server reads, and `mcpServerUrl()`, which next.config.ts builds into the home
-// page. next.config.ts imports this module, so a malformed public value fails `next build`, as the
-// owner chose for #183. Next inlines each `NEXT_PUBLIC_` value into the browser's bundle only where
+// which only the server reads, and `mcpServerUrl()`, which the home page renders on the server.
+// next.config.ts imports this module, so a malformed public value fails `next build`, as the owner
+// chose for #183. Next inlines each `NEXT_PUBLIC_` value into the browser's bundle only where
 // it's read as `process.env.NAME`, so each is read that way below, and nowhere else. A server
 // variable has no `NEXT_PUBLIC_` prefix, so it never reaches the browser.
 import { z } from 'zod';
@@ -161,7 +161,7 @@ export function parseMcpServerUrl(variables: Readonly<Record<string, string | un
 }
 
 /**
- * The MCP server's address, as the home page shows it. next.config.ts builds it in, so the page
+ * The MCP server's address, as the home page shows it. The page renders it at build time, so it
  * stays static. It has an accessor of its own, not a place in `serverEnv()`, since that needs the
  * Liveblocks secret, and `next build` runs without it in CI and locally.
  */

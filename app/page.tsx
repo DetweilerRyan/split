@@ -1,7 +1,9 @@
+import { mcpServerUrl } from '@/env';
+
 /**
  * The home page: what SplitSmart is, and how to start a room through an assistant. It's static,
- * and reads nothing from the address. `MCP_SERVER_URL` is the MCP server's address, which
- * next.config.ts builds in from src/env.ts's `mcpServerUrl()`.
+ * and reads nothing from the address. It renders on the server, at build time, so src/env.ts
+ * never reaches the browser.
  */
 export default function HomePage() {
   return (
@@ -18,7 +20,7 @@ export default function HomePage() {
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-slate-700">
           <li>
             Connect your AI assistant to the SplitSmart MCP server at{' '}
-            <code className="font-mono text-sm break-all">{process.env.MCP_SERVER_URL}</code>.
+            <code className="font-mono text-sm break-all">{mcpServerUrl()}</code>.
           </li>
           <li>Send it a photo of the receipt.</li>
           <li>Share the room link it gives you with the table.</li>

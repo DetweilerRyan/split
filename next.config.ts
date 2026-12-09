@@ -3,7 +3,7 @@ import type { NextConfig } from 'next';
 // malformed value, naming the variable and the form it takes, as the owner chose for #183. On Vercel's
 // production and preview builds, a missing or malformed server variable fails it too (#243), as
 // does a missing production host, which the home page's MCP address needs (#283).
-import { checkDeployedEnv, mcpServerUrl } from './src/env';
+import { checkDeployedEnv } from './src/env';
 
 checkDeployedEnv();
 
@@ -12,10 +12,6 @@ const nextConfig: NextConfig = {
   // points at Next's guides instead, as the owner chose on #242.
   agentRules: false,
   reactCompiler: true,
-  // The MCP server's address, which the static home page shows. A route file can't import
-  // src/env.ts (scripts/check-entry-imports/README.md), so Next builds the value in, where the page
-  // reads `process.env.MCP_SERVER_URL`. A malformed host fails the build here.
-  env: { MCP_SERVER_URL: mcpServerUrl() },
   outputFileTracingIncludes: {
     '/api/mcp': ['./skills/receipt-generation/SKILL.md'],
   },
