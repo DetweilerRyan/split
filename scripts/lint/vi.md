@@ -13,7 +13,7 @@ The plugin is one file, [`vi.ts`](vi.ts), with no runtime dependencies. Its only
 
 - **A value import of vitest that names `vi` otherwise:** a renamed `vi`, by its name or as a string such as `'vi'`; vitest's `vitest` export; a namespace or default import; `import('vitest')`; and a re-export from vitest.
 - **Vitest's `vi` as a value of its own,** anywhere but `vi.name` or `vi['name']`. That covers `const w = vi`, an assignment, `{ vi }`, `{ w: vi }`, a class field, an argument, `obj[vi]`, `export { vi }` and `vi[name]` with a computed name.
-  - **Vitest's `vi` is the binding a value import of vitest gives,** or the global `vi`, as Vitest's `globals` option gives it, where nothing in the file declares one.
+  - **Vitest's `vi` is the binding a value import of vitest gives,** or the global `vi`, as Vitest's `globals` option gives it, where nothing in the file declares one. That global counts whether the file leaves it unresolved, as the repository's config does, or the linter's config declares it, through oxlint's `globals` or a `vitest` env.
 
 ```ts
 // ❌ The bans can't see the call

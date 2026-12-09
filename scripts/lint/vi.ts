@@ -116,9 +116,16 @@ export const byName: Rule = {
         }
       },
       // `vi` as a global, as Vitest's `globals` option gives it, with no import to follow.
+      // A configured global, such as oxlint's `globals` or a `vitest` env gives, is a variable of
+      // the global scope with no definition in the file, whose references resolve to it; one
+      // nothing configures stays unresolved, in `through`.
       'Program:exit'(node) {
-        const { through } = context.sourceCode.getScope(node);
-        checkReferences(through.filter((reference) => reference.identifier.name === 'vi'));
+        const scope = context.sourceCode.getScope(node);
+        const configured = scope.set.get('vi');
+        checkReferences([
+          ...scope.through.filter((reference) => reference.identifier.name === 'vi'),
+          ...(configured?.defs.length === 0 ? configured.references : []),
+        ]);
       },
     };
   },
