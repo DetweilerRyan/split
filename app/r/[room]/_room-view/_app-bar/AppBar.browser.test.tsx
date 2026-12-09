@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { participantIdSchema, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { AppBar } from './AppBar';
@@ -76,6 +76,44 @@ describe('AppBar', () => {
       .element(picked.banner.getByRole('button', { name: 'Alex', exact: true }))
       .toBeVisible();
   });
+
+  it.each([320, 390])(
+    'fits a long name on a %ipx screen, beside the receipt and before Share',
+    async (width) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(width, 700);
+      try {
+        const name = 'Maximiliana Konstantinopoulou';
+        const { screen, banner } = await renderBar({
+          title: 'Ristorante Pizzeria Al Vecchio Mulino di San Giovanni in Persiceto',
+          mealType: 'Late dinner with the whole extended family after the wedding',
+          you: { ...alex, name },
+        });
+        // Its name is the whole name, though the button shows only the start of it.
+        const identity = banner.getByRole('button', { name, exact: true });
+        await expect.element(identity).toBeVisible();
+        const root = screen.container.ownerDocument.documentElement;
+        expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+        const share = banner.getByRole('button', { name: 'Share' }).element();
+        expect(share.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
+        expect(share.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+        // The receipt's initial, title, date and meal sit left of the name's button, uncovered.
+        const nameLeft = identity.element().getBoundingClientRect().left;
+        const receipt = [
+          banner.getByText('R', { exact: true }),
+          banner.getByText(/^Ristorante Pizzeria/),
+          banner.getByText(/^Fri, Mar 6, 2026/),
+          banner.getByText(/^Late dinner/),
+        ];
+        for (const part of receipt) {
+          await expect.element(part).toBeVisible();
+          expect(part.element().getBoundingClientRect().right).toBeLessThanOrEqual(nameLeft);
+        }
+      } finally {
+        await page.viewport(innerWidth, innerHeight);
+      }
+    },
+  );
 
   it('offers to edit the receipt, or to finish while editing', async () => {
     const { banner, onEdit } = await renderBar();
