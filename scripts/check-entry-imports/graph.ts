@@ -7,6 +7,9 @@ import type { Source } from './rules.ts';
 /** The version of `next analyze export`'s format this module reads. */
 export const SCHEMA_VERSION = 1;
 
+/** The kinds of edge a module line's `dependencies` may hold. */
+const EDGE_KINDS: ReadonlySet<string> = new Set(['sync', 'async', 'traced']);
+
 /** A module in the graph: what it is, and the modules it imports statically and with `import()`. */
 export type GraphModule = {
   readonly source: Source;
@@ -77,17 +80,36 @@ function packageAt(path: string): Source {
 const NODE_MODULES = /(?:^|\/)node_modules\/(?!.*\/node_modules\/)/;
 
 /**
- * What a module's path names. A path starts with its root: `[project]/` for the app, or another,
- * such as a linked package's. A path through `node_modules/`, or under another root, is a package's.
+ * The roots besides `[project]` whose modules are packages in any app: `[externals]` holds the
+ * packages the server loads from `node_modules/` at run time.
  */
-export function sourceOf(path: string): Source {
+const KNOWN_ROOTS: ReadonlySet<string> = new Set(['externals']);
+
+/**
+ * What a module's path names. A path starts with its root: `[project]/` for the app, `[externals]/`
+ * for a package the server loads, or one of `packageRoots`, which hold packages, such as a
+ * Turbopack additional root. A path through `node_modules/`, or under another known root, is a
+ * package's. Any other root throws, since the check can't tell what it holds.
+ */
+export function sourceOf(path: string, packageRoots: ReadonlySet<string>): Source {
   const match = /^\[([^\]/]+)\]\/(.+)$/.exec(path);
   if (match === null)
     throw formatError(`the module path '${path}' has no root, such as [project]/`);
   const [, root = '', rest = ''] = match;
+  if (root !== 'project' && !KNOWN_ROOTS.has(root) && !packageRoots.has(root))
+    throw rootError(root, path);
   const inPackages = NODE_MODULES.exec(rest);
   if (inPackages !== null) return packageAt(rest.slice(inPackages.index + inPackages[0].length));
   return root === 'project' ? { kind: 'app', path: rest } : packageAt(rest);
+}
+
+/** An error saying the export names a module under `root`, which the caller didn't list. */
+function rootError(root: string, path: string): Error {
+  return new Error(
+    `next analyze export names the module '${path}' under the root [${root}], which scripts/check-entry-imports/graph.ts doesn't read. ` +
+      `If it holds only packages, as a Turbopack additional root does, run the check with --package-root ${root}. ` +
+      `Otherwise update graph.ts to read it. Keep the check failing until then, since a misread root could pass a module that breaks the app in Safari.`,
+  );
 }
 
 /** Whether a module's identifier marks it a `next/dynamic` entry, in its closing parentheses. */
@@ -97,15 +119,19 @@ function isDynamicEntry(ident: string): boolean {
 }
 
 /** A module line's identifier and what it holds. */
-function moduleOf(line: Line): readonly [string, GraphModule] {
+function moduleOf(line: Line, packageRoots: ReadonlySet<string>): readonly [string, GraphModule] {
   const ident = text(line, 'ident', 'a module line');
   const where = `the module line for '${ident}'`;
   const dependencies = line.dependencies;
   if (!isLine(dependencies)) throw formatError(`${where} has no object \`dependencies\``);
+  const unknown = Object.keys(dependencies).find((kind) => !EDGE_KINDS.has(kind));
+  if (unknown !== undefined) {
+    throw formatError(`${where} has a \`dependencies\` key '${unknown}' it doesn't know`);
+  }
   return [
     ident,
     {
-      source: sourceOf(text(line, 'path', where)),
+      source: sourceOf(text(line, 'path', where), packageRoots),
       dynamicEntry: isDynamicEntry(ident),
       sync: texts(dependencies, 'sync', `${where}'s dependencies`),
       async: texts(dependencies, 'async', `${where}'s dependencies`),
@@ -159,9 +185,10 @@ function parseLines(jsonl: string): readonly Line[] {
 /**
  * The graph `next analyze export` wrote as `jsonl`. Throws an error saying what changed when the
  * output isn't in the form this module reads: another `schema_version`, a field missing, fewer
- * routes than its meta line counts, or an import of a module it doesn't list.
+ * routes than its meta line counts, or an import of a module it doesn't list. A module under a root
+ * other than `[project]`, `[externals]` and `packageRoots` throws too.
  */
-export function readGraph(jsonl: string): Graph {
+export function readGraph(jsonl: string, packageRoots: ReadonlySet<string> = new Set()): Graph {
   const [meta, ...rest] = parseLines(jsonl);
   if (meta?.type !== 'meta') throw formatError('its first line is no `meta` line');
   if (meta.schema_version !== SCHEMA_VERSION)
@@ -171,7 +198,9 @@ export function readGraph(jsonl: string): Graph {
     throw formatError(
       `its meta line counts ${JSON.stringify(meta.route_count)} routes, but it has ${routes.length} route lines`,
     );
-  const modules = new Map(rest.filter((line) => line.type === 'module').map(moduleOf));
+  const modules = new Map(
+    rest.filter((line) => line.type === 'module').map((line) => moduleOf(line, packageRoots)),
+  );
   const roots = routes.flatMap(rootsOf);
   const missing = [
     ...roots.map(({ ident }) => ident),

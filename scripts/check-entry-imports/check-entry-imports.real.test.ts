@@ -55,6 +55,9 @@ function app(scenario?: string): string {
   return cwd;
 }
 
+/** The root the base fixture's next.config.ts adds, which holds the linked packages. */
+const PACKAGE_ROOT = ['--package-root', '@packages'] as const;
+
 /** Runs `node` with `args` in `cwd`, with Next's telemetry off so the test stays offline. */
 function node(cwd: string, args: readonly string[]) {
   return new Promise<Readonly<{ status: number | null; stdout: string; stderr: string }>>(
@@ -77,7 +80,7 @@ function node(cwd: string, args: readonly string[]) {
 async function check(scenario?: string) {
   const cwd = app(scenario);
   try {
-    return await node(cwd, [script]);
+    return await node(cwd, [script, ...PACKAGE_ROOT]);
   } finally {
     rmSync(cwd, { recursive: true });
   }
@@ -176,6 +179,14 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
     });
   });
 
+  // A page that doesn't parse can't show this: Next.js analyzes it as a module with no imports.
+  it("fails when Next.js can't analyze the app, printing why", async () => {
+    const { status, stdout, stderr } = await check('config-does-not-parse');
+    expect({ status, stdout }).toEqual({ status: 1, stdout: '' });
+    expect(stderr).toMatch(/^next analyze --output --snapshot entry-imports failed/);
+    expect(stderr).toContain('Failed to load next.config.ts');
+  });
+
   it('follows the directive as Next.js does: a misplaced one makes no client component', async () => {
     expect(await check('misplaced-directive')).toEqual({
       status: 1,
@@ -239,7 +250,7 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
 
     beforeAll(async () => {
       cwd = app();
-      await node(cwd, [script]);
+      await node(cwd, [script, ...PACKAGE_ROOT]);
       const bin = join(packages, 'next/dist/bin/next');
       const { stdout } = await node(cwd, [bin, 'analyze', 'export', '--snapshot', 'entry-imports']);
       lines = stdout.trimEnd().split('\n');
@@ -249,12 +260,15 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
     /** How many exports the tests below have saved, which names the next one's file. */
     let saved = 0;
 
-    /** Runs the script on `jsonl`, saved in a file of its own in the app's folder. */
-    function checkSaved(jsonl: string) {
+    /**
+     * Runs the script on `jsonl`, saved in a file of its own in the app's folder, naming the
+     * fixture's package root unless `roots` says otherwise.
+     */
+    function checkSaved(jsonl: string, roots: readonly string[] = PACKAGE_ROOT) {
       saved += 1;
       const path = join(cwd, `export-${saved}.jsonl`);
       writeFileSync(path, jsonl);
-      return node(cwd, [script, path]);
+      return node(cwd, [script, ...roots, path]);
     }
 
     it('reads the saved export as it was written', async () => {
@@ -294,6 +308,15 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
           "the server entry of the route line for '/' has no list of objects `client_references`",
         ),
       });
+    });
+
+    it('fails a root it was not told holds packages, naming it', async () => {
+      const { status, stdout, stderr } = await checkSaved(lines.join('\n'), []);
+
+      expect({ status, stdout }).toEqual({ status: 1, stdout: '' });
+      expect(stderr).toMatch(
+        /under the root \[@packages\].*run the check with --package-root @packages/,
+      );
     });
   });
 });

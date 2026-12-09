@@ -36,7 +36,7 @@ describe('sourceOf', () => {
           const prefix = [...nested, before].filter((part) => part !== undefined).join('/');
           const full = `[${root}]/${prefix === '' ? '' : `${prefix}/`}node_modules/${pkg}/${rest}`;
 
-          expect(sourceOf(full)).toEqual({ kind: 'package', name: pkg });
+          expect(sourceOf(full, new Set([root]))).toEqual({ kind: 'package', name: pkg });
         },
       ),
     );
@@ -45,7 +45,7 @@ describe('sourceOf', () => {
   it('reads a path under the app root with no node_modules/ folder as app code', () => {
     fc.assert(
       fc.property(path, (appPath) => {
-        expect(sourceOf(`[project]/${appPath}`)).toEqual({ kind: 'app', path: appPath });
+        expect(sourceOf(`[project]/${appPath}`, new Set())).toEqual({ kind: 'app', path: appPath });
       }),
     );
   });
@@ -53,7 +53,10 @@ describe('sourceOf', () => {
   it("reads a path under another root with no node_modules/ folder as its first folder's package", () => {
     fc.assert(
       fc.property(otherRoot, packageName, path, (root, pkg, rest) => {
-        expect(sourceOf(`[${root}]/${pkg}/${rest}`)).toEqual({ kind: 'package', name: pkg });
+        expect(sourceOf(`[${root}]/${pkg}/${rest}`, new Set([root]))).toEqual({
+          kind: 'package',
+          name: pkg,
+        });
       }),
     );
   });

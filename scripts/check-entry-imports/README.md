@@ -55,6 +55,8 @@ It writes the analysis to `.next/diagnostics/analyze`, as a snapshot named `entr
 node scripts/check-entry-imports/check-entry-imports.ts graph.jsonl
 ```
 
+A module under a root other than `[project]` or `[externals]` fails the check. When the export has a root that holds only packages, such as a Turbopack additional root, name it with `--package-root`, without its brackets. The real test runs it with `--package-root @packages`.
+
 ## How it's built
 
 [`check-entry-imports.ts`](check-entry-imports.ts) only connects [`run.ts`](run.ts) to Next's analyzer, the file system and the process. The modules beside it do the work:

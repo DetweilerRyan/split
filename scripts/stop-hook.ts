@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The Claude Code Stop hook in .claude/settings.json. When a session stops with changes in the app
-// (APP below), it runs lint, the tests (which write the coverage report) and the CRAP check; with
+// (APP below), it runs lint, the tests (which write the coverage report), the CRAP check and the
+// entry imports check; with
 // changes in tooling (TOOLING below), lint, the tooling tests and oxCrap's own CRAP check. It gives
 // Claude what fails as advice: `hookSpecificOutput.additionalContext`, which lets the session carry
 // on and act on it. It never blocks, and always exits 0. CI runs the same checks and fails on them.
@@ -24,10 +25,15 @@ import {
 import { dirname, join, resolve } from 'node:path';
 
 // What counts as a change, and what each kind runs. A path in both runs both.
-/** The app's code and its test setup: lint, `npm test` and `npm run oxcrap:app`. */
+/**
+ * The app's code, its test setup, and the files the entry imports check reads: lint, `npm test`,
+ * `npm run oxcrap:app` and `npm run check:entry-imports`.
+ */
 const APP = [
   'src',
   'app',
+  'instrumentation-client.ts',
+  'next.config.ts',
   'vitest.config.ts',
   'vitest.config.browser.test.ts',
   '.oxcraprc.json',
@@ -182,6 +188,10 @@ function advice(input: HookInput) {
       if (crap.status !== 0) {
         sections.push(`\`npm run oxcrap:app\` reports:\n${tail(crap.output, 80)}`);
       }
+    }
+    const entryImports = run('npm', ['run', 'check:entry-imports', '--silent'], root);
+    if (entryImports.status !== 0) {
+      sections.push(`\`npm run check:entry-imports\` fails:\n${tail(entryImports.output, 40)}`);
     }
   }
   if (tooling) {
