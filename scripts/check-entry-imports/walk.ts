@@ -17,6 +17,11 @@ export type Refusal =
 export type Walk = {
   /** How many modules the browser loads before the polyfill, all of which the rules allow. */
   readonly modules: number;
+  /**
+   * The app modules the browser loads before the polyfill, other than stylesheets, by path: the
+   * listed modules whose own code the check reads.
+   */
+  readonly sources: readonly string[];
   /** How many of RoomApp's `next/dynamic` entries the graph holds. */
   readonly loaderEntries: number;
   readonly refusals: readonly Refusal[];
@@ -71,7 +76,16 @@ export function walk(graph: Graph): Walk {
         refusals.push({ kind, from: nameOf(from.source), module: nameOf(target.source) });
     }
   }
-  return { modules: seen.size, loaderEntries: loaderEntries.size, refusals: unique(refusals) };
+  const sources = [...seen].flatMap((ident) => {
+    const { source } = at(ident);
+    return source.kind === 'app' && !source.path.endsWith('.css') ? [source.path] : [];
+  });
+  return {
+    modules: seen.size,
+    sources: [...new Set(sources)],
+    loaderEntries: loaderEntries.size,
+    refusals: unique(refusals),
+  };
 }
 
 /** `refusals` with each one once, in the order first found. */

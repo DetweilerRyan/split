@@ -20,10 +20,18 @@ It requires:
   - `app/RoomApp.tsx`;
   - `instrumentation-client.ts` or `.js`, at the root or in `src/`;
   - the modules its `ALLOWED` list names: the polyfill loaders in `src/polyfills/`.
+- **A listed module's own code doesn't read `Temporal`,** except a RoomApp loader's own statements after its await. The check reads each listed module the browser loads before the polyfill from its source, since the graph shows imports, not a global.
+  - **It refuses** the name `Temporal`, as in `Temporal.Now`, and a property named `Temporal`, as in `globalThis.Temporal`, `globalThis['Temporal']` or `const { Temporal: T } = globalThis`.
+  - **It passes** a type, a comment, another string, a key in an object or class, `typeof Temporal`, and `'Temporal' in globalThis`.
+  - **An import of temporal-polyfill or zod-temporal** fails as any package does, under the first rule.
 - **An `import()` follows the same rules as a static import,** except in two places, whose modules run after the polyfill:
   - each `next/dynamic` loader in `app/RoomApp.tsx`;
   - each module in `ALLOWED`, importing its own polyfill package. It may `import()` nothing else.
-- **Each `next/dynamic` loader in `app/RoomApp.tsx` is a function written in place.** It awaits `loadTemporalPolyfill()` in a statement of its own, then imports its chunk with `import()`. The check reads this from the source, since the graph can't show the order.
+- **Each `next/dynamic` loader in `app/RoomApp.tsx` is a function written in place.** The check reads this from the source, since the graph can't show the order. The loader:
+  - awaits `loadTemporalPolyfill()` in a statement of its own, with no arguments;
+  - awaits the function it imports from `src/polyfills/temporal.ts`, a name the module binds nowhere else;
+  - makes each `import()` in a later statement of its own body, outside any function it declares there, which could run before the await.
+- **Every `import()` in `app/RoomApp.tsx` is in a loader.** One outside the loaders fails, even where the graph refuses it too.
 - **The graph's `next/dynamic` entries from `app/RoomApp.tsx` number as many as its loaders,** so the check has read the source of every loader the graph follows.
 - **The export is in the form the check reads,** at `schema_version` 1, with every field it uses, and each route's entries read in full.
 
@@ -37,6 +45,9 @@ Each error names the module, and the import, the route or the loader's line, and
 - **Keep it on the server:** import it from a route file without `'use client'`, and pass what the client component needs as props.
 - **Import it lazily** through a `RoomApp` loader that awaits the polyfill, rather than a loader of the route file's own.
 - **Await the polyfill first,** in a loader that skips it: make `await loadTemporalPolyfill();` its own statement, before the loader's `import()`.
+- **Await the polyfill's own function,** the one `src/polyfills/temporal.ts` exports, rather than one of the module's own.
+- **Make the `import()` in the loader's own statements,** after the await, rather than in a function the loader declares or in RoomApp outside a loader.
+- **Move a use of `Temporal`** out of a listed module, into the chunk a `RoomApp` loader imports, or into the loader after its await.
 - **Give each loader a chunk of its own,** and render `RoomApp` from a route, when the loaders don't match the graph's entries.
 
 Add a module to `ALLOWED`, in [`rules.ts`](rules.ts), only when it can't reach `Temporal`. Say why in a comment beside it.
@@ -61,14 +72,16 @@ A module under a root other than `[project]` or `[externals]` fails the check. W
 
 [`check-entry-imports.ts`](check-entry-imports.ts) only connects [`run.ts`](run.ts) to Next's analyzer, the file system and the process. The modules beside it do the work:
 
-| Module                       | What it does                                                                   |
-| :--------------------------- | :----------------------------------------------------------------------------- |
-| [`graph.ts`](graph.ts)       | Reads the export's JSON Lines into a graph, and refuses a form it doesn't know |
-| [`rules.ts`](rules.ts)       | Lists the allowed modules, and decides what each `import()` does to the walk   |
-| [`walk.ts`](walk.ts)         | Walks the graph from each route's first modules, and finds each refused module |
-| [`parse.ts`](parse.ts)       | Reads RoomApp's loaders from its source, and whether each awaits the polyfill  |
-| [`problems.ts`](problems.ts) | Words an error for each refused module, loader or count                        |
-| [`run.ts`](run.ts)           | Runs the check on an export and RoomApp's source, and says what to print       |
+| Module                       | What it does                                                                           |
+| :--------------------------- | :------------------------------------------------------------------------------------- |
+| [`graph.ts`](graph.ts)       | Reads the export's JSON Lines into a graph, and refuses a form it doesn't know         |
+| [`rules.ts`](rules.ts)       | Lists the allowed modules, and decides what each `import()` does to the walk           |
+| [`walk.ts`](walk.ts)         | Walks the graph from each route's first modules, and finds each refused module         |
+| [`ast.ts`](ast.ts)           | Parses a module's source, and walks its syntax tree                                    |
+| [`parse.ts`](parse.ts)       | Reads RoomApp's loaders from its source, and whether each awaits the polyfill          |
+| [`uses.ts`](uses.ts)         | Finds where a listed module's own code reads `Temporal`                                |
+| [`problems.ts`](problems.ts) | Words an error for each refused module, use of `Temporal`, `import()`, loader or count |
+| [`run.ts`](run.ts)           | Runs the check on an export and the listed modules' source, and says what to print     |
 
 ## Tests
 

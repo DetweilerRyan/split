@@ -1,0 +1,12 @@
+'use client';
+import dynamic from 'next/dynamic';
+import { loadTemporalPolyfill } from '@/polyfills/temporal';
+export const startedAt = globalThis.Temporal?.Now.instant();
+export const Entry = dynamic(
+  async () => {
+    await loadTemporalPolyfill();
+    console.log(Temporal.Now.instant());
+    return import('./_feature/Feature');
+  },
+  { ssr: false },
+);

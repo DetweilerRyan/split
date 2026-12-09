@@ -124,7 +124,28 @@ function rootRefusal(route: string, module: string) {
 
 /** The error for an unguarded loader on line `line` of RoomApp. */
 function unguarded(line: number) {
-  return `app/RoomApp.tsx:${line} has a next/dynamic loader that doesn't await loadTemporalPolyfill() before its import(), so its chunk may run without Temporal. Write the loader as an async function written in place, which awaits loadTemporalPolyfill() before it imports.\n`;
+  return (
+    `app/RoomApp.tsx:${line} has a next/dynamic loader that doesn't await loadTemporalPolyfill() before its import(), so its chunk may run without Temporal. ` +
+    'Write the loader as an async function written in place. ' +
+    'In a statement of its own, it awaits loadTemporalPolyfill(), imported from src/polyfills/temporal.ts, with no arguments. ' +
+    'Then it imports, in a later statement, outside any function it declares. Bind no other loadTemporalPolyfill in the module.\n'
+  );
+}
+
+/** The error for line `line` of the module `file` using `Temporal`. */
+function temporalUse(file: string, line: number) {
+  return (
+    `${file}:${line} uses Temporal, which the browser may run before the Temporal polyfill. ` +
+    "Use Temporal only in code a loader in app/RoomApp.tsx imports, or in the loader's own statements after it awaits loadTemporalPolyfill().\n"
+  );
+}
+
+/** The error for an import() on line `line` of RoomApp, outside its loaders. */
+function earlyImport(line: number) {
+  return (
+    `app/RoomApp.tsx:${line} has an import() outside its next/dynamic loaders, which may run before the Temporal polyfill. ` +
+    'Import app code only in a loader, in a statement after it awaits loadTemporalPolyfill().\n'
+  );
 }
 
 /** The error for an export the script can't read, with `detail`. */
@@ -175,7 +196,8 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
       stderr:
         refusal('app/RoomApp.tsx', 'zod-temporal') +
         refusal('src/polyfills/temporal.ts', 'temporal-polyfill') +
-        refusal('instrumentation-client.ts', 'temporal-polyfill'),
+        refusal('instrumentation-client.ts', 'temporal-polyfill') +
+        temporalUse('src/polyfills/temporal.ts', 4),
     });
   });
 
@@ -219,7 +241,9 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
         stderr:
           lazyRefusal('app/RoomApp.tsx', 'app/_feature/Feature.tsx') +
           lazyRefusal('app/RoomApp.tsx', 'src/domain/thing.ts') +
-          lazyRefusal('instrumentation-client.ts', 'src/domain/thing.ts'),
+          lazyRefusal('instrumentation-client.ts', 'src/domain/thing.ts') +
+          earlyImport(12) +
+          earlyImport(13),
       });
     });
 
@@ -239,6 +263,30 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
         status: 1,
         stdout: '',
         stderr: lazyRefusal('app/elsewhere/page.tsx', 'src/polyfills/helper.ts'),
+      });
+    });
+
+    it("fails a listed module's own use of Temporal, but not a type, a string or a comment", async () => {
+      expect(await check('listed-module-uses-temporal')).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: temporalUse('app/RoomApp.tsx', 4) + temporalUse('app/area/page.tsx', 7),
+      });
+    });
+
+    it('fails a loader that awaits a function of its own named loadTemporalPolyfill', async () => {
+      expect(await check('loader-awaits-local-function')).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: unguarded(3),
+      });
+    });
+
+    it('fails a loader whose import() is in a function it declares, which can run before the await', async () => {
+      expect(await check('loader-imports-before-await')).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: unguarded(4),
       });
     });
   });

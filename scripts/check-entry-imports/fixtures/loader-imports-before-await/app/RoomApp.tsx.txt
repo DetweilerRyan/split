@@ -1,0 +1,14 @@
+'use client';
+import dynamic from 'next/dynamic';
+import { loadTemporalPolyfill } from '@/polyfills/temporal';
+export const Entry = dynamic(
+  async () => {
+    const chunk = early();
+    await loadTemporalPolyfill();
+    return chunk;
+    function early() {
+      return import('./_feature/Feature');
+    }
+  },
+  { ssr: false },
+);

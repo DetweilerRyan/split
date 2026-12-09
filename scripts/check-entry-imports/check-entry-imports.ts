@@ -17,7 +17,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { LOADERS } from './rules.ts';
 import { type Outcome, run } from './run.ts';
 
 /** The snapshot `next analyze` saves, so the export reads this run's graph and no older one. */
@@ -68,12 +67,14 @@ if (import.meta.main) {
   });
   const [saved] = positionals;
   const analyzed = saved === undefined ? analyze(cwd) : { graph: readFileSync(saved, 'utf8') };
-  const loaders = join(cwd, LOADERS);
   const { status, stdout, stderr } =
     'graph' in analyzed
       ? run({
           graph: analyzed.graph,
-          loaders: existsSync(loaders) ? readFileSync(loaders, 'utf8') : null,
+          read: (path) => {
+            const file = join(cwd, path);
+            return existsSync(file) ? readFileSync(file, 'utf8') : null;
+          },
           packageRoots: values['package-root'],
         })
       : analyzed;

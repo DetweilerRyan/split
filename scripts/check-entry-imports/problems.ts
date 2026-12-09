@@ -1,11 +1,21 @@
 // Words an error for each module, loader or count the rules refuse.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
-import { LOADERS } from './rules.ts';
+import { LOADERS, TEMPORAL_POLYFILL } from './rules.ts';
 import type { Refusal, Walk } from './walk.ts';
 
-/** RoomApp's `next/dynamic` loaders, as its source shows them: how many, and each unguarded one's line. */
-export type Loaders = { readonly count: number; readonly unguarded: readonly number[] };
+/**
+ * RoomApp's `next/dynamic` loaders, as its source shows them: how many, each unguarded one's line,
+ * and the line of each `import()` outside them.
+ */
+export type Loaders = {
+  readonly count: number;
+  readonly unguarded: readonly number[];
+  readonly early: readonly number[];
+};
+
+/** A line of a listed module's own code that reads `Temporal` before the polyfill. */
+export type TemporalUse = { readonly path: string; readonly line: number };
 
 /** What a refused module may be instead, which every refusal's error ends with. */
 const ALLOWED_INSTEAD =
@@ -34,10 +44,15 @@ function refusalError(refusal: Refusal): string {
 }
 
 /**
- * An error for each module the walk refused, each RoomApp loader that doesn't install the polyfill
+ * An error for each module the walk refused, each use of `Temporal` in a listed module's own code,
+ * each `import()` in RoomApp outside its loaders, each loader that doesn't install the polyfill
  * first, and a count of loaders that doesn't match the graph's `next/dynamic` entries.
  */
-export function problems(found: Walk, loaders: Loaders): readonly string[] {
+export function problems(
+  found: Walk,
+  loaders: Loaders,
+  uses: readonly TemporalUse[],
+): readonly string[] {
   const count =
     found.loaderEntries === loaders.count
       ? []
@@ -50,11 +65,26 @@ export function problems(found: Walk, loaders: Loaders): readonly string[] {
         ];
   return [
     ...found.refusals.map(refusalError),
+    ...uses.map(
+      ({ path, line }) =>
+        `${path}:${line} uses Temporal, which the browser may run before the Temporal polyfill. ` +
+        `Use Temporal only in code a loader in ${LOADERS} imports, or in the loader's own ` +
+        'statements after it awaits loadTemporalPolyfill().',
+    ),
+    ...loaders.early.map(
+      (line) =>
+        `${LOADERS}:${line} has an import() outside its next/dynamic loaders, which may run ` +
+        'before the Temporal polyfill. Import app code only in a loader, in a statement after it ' +
+        'awaits loadTemporalPolyfill().',
+    ),
     ...loaders.unguarded.map(
       (line) =>
         `${LOADERS}:${line} has a next/dynamic loader that doesn't await loadTemporalPolyfill() ` +
         'before its import(), so its chunk may run without Temporal. Write the loader as an ' +
-        'async function written in place, which awaits loadTemporalPolyfill() before it imports.',
+        'async function written in place. In a statement of its own, it awaits ' +
+        `loadTemporalPolyfill(), imported from ${TEMPORAL_POLYFILL}, with no arguments. ` +
+        'Then it imports, in a later statement, outside any function it declares. Bind no ' +
+        'other loadTemporalPolyfill in the module.',
     ),
     ...count,
   ];
