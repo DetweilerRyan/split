@@ -31,6 +31,12 @@ Before using or changing a Next.js API, file convention or `next.config.ts` opti
 - **Read values the server knows on the server or at build time,** such as the site's address in a route handler.
 - **Before reading an environment variable, or building one into a route file through `next.config.ts`'s `env`, read [The environment](types-and-schemas.md#the-environment).**
 
+## Fast Refresh
+
+- **Keep a client-side connection that must outlive Fast Refresh on `globalThis`,** set on first use, such as a sync client. Fast Refresh re-runs an edited module and the modules importing it. In module state, each edit would open a second connection while the old one stays open.
+  - **Say so in a comment beside it,** citing Next's [Fast Refresh guide](../../node_modules/next/dist/docs/03-architecture/fast-refresh.md).
+  - **It's an exception to [_least power_](code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job)'s ban on writing to a global.** Keep everything else off `globalThis`.
+
 ## `next.config.ts`
 
 - **Keep `agentRules: false`,** so `next dev` writes no block of its own into `AGENTS.md`. [Next.js's guides](#nextjss-guides) take its place.

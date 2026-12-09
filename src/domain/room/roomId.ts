@@ -36,6 +36,10 @@ export function isUuidRoomId(roomId: RoomId): boolean {
   return uuidRoomIdPattern.test(roomId);
 }
 
-export function createRoomId(): RoomId {
-  return roomIdSchema.parse(`${ROOM_ID_PREFIX}${globalThis.crypto.randomUUID()}`);
+/**
+ * The room id for `uuid`, a random version 4 UUID the shell makes, such as with
+ * `crypto.randomUUID()`. Throws when `uuid` isn't one.
+ */
+export function createRoomId(uuid: string): RoomId {
+  return roomIdSchema.parse(`${ROOM_ID_PREFIX}${uuid}`);
 }

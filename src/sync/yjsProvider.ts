@@ -29,6 +29,12 @@ export function indexedDbName(roomId: RoomId): IndexedDbName {
   return `splitsmart-p2p-${roomId}` as const;
 }
 
+// The room providers and the Liveblocks client live on globalThis, set on first use, so they
+// survive Next's Fast Refresh in `next dev`. Fast Refresh re-runs an edited module and the modules
+// that import it (node_modules/next/dist/docs/03-architecture/fast-refresh.md). Kept in this
+// module, an edit to one it imports would open a second Liveblocks client and provider while the
+// old ones stay connected. That's why they're the named exception to least power's ban on writing
+// to a global (docs/engineering/nextjs.md).
 type ProviderRegistry = typeof globalThis & {
   // oxlint-disable-next-line readonly/types -- a global cache, set on first use, that getRoomProvider adds to and removes from in place.
   __splitRoomProviders?: Map<RoomId, Promise<RoomProvider>>;
@@ -46,9 +52,6 @@ const peerState = z
     user: z.object({ name: z.string().optional(), color: z.string().optional() }).optional(),
   })
   .catch({});
-const providers =
-  providerRegistry.__splitRoomProviders ??
-  (providerRegistry.__splitRoomProviders = new Map<RoomId, Promise<RoomProvider>>());
 const participantColors = [
   '#4f46e5',
   '#059669',
@@ -167,6 +170,10 @@ async function createProvider(roomId: RoomId): Promise<RoomProvider> {
 }
 
 export function getRoomProvider(roomId: RoomId): Promise<RoomProvider> {
+  const providers = (providerRegistry.__splitRoomProviders ??= new Map<
+    RoomId,
+    Promise<RoomProvider>
+  >());
   let provider = providers.get(roomId);
   if (provider === undefined) {
     provider = createProvider(roomId).catch((error: unknown) => {

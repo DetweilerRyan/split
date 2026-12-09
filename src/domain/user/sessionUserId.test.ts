@@ -26,10 +26,16 @@ describe('parseSessionUserId', () => {
 });
 
 describe('createSessionUserId', () => {
-  it('makes a session user id that parses, a new one each time', () => {
-    const first = createSessionUserId();
+  it('makes the session user id for the UUID it is given, which parses', () => {
+    const made = createSessionUserId('3f2b1c4d-1111-4222-8333-444455556666');
 
-    expect(parseSessionUserId(first)).toBe(first);
-    expect(createSessionUserId()).not.toBe(first);
+    expect(made).toBe('urn:split:user:session:3f2b1c4d-1111-4222-8333-444455556666');
+    expect(parseSessionUserId(made)).toBe(made);
+  });
+
+  it('refuses what is not a version 4 UUID', () => {
+    expect(() => createSessionUserId('3f2b1c4d-1111-1222-8333-444455556666')).toThrow(
+      'Session user ids are urn:split:user:session:<uuid>.',
+    );
   });
 });

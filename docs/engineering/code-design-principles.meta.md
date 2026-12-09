@@ -314,7 +314,7 @@ Asked for on [#116](https://github.com/DetweilerRyan/split/issues/116): the chec
 ### What the checks don't catch
 
 - **A global read through an alias of `globalThis`,** such as `const g = globalThis; g.localStorage`, or through a computed key that isn't a literal. Since #292, `no-restricted-properties` reports `globalThis.localStorage`, `self.localStorage` and `const { localStorage } = globalThis`, but it sees only the names `globalThis` and `self`.
-- **`crypto`** isn't on any list, bare or through `globalThis` or `self`, as [Globals](#globals-292) says.
+- **`crypto` outside `src/domain/`,** which shell code calls directly, as [Decisions](#decisions) says.
 - **A new property written to a global,** such as `globalThis.cache = new Map()`. `no-global-assign` reports only reassigning a read-only global itself, and `no-extend-native` only a built-in's prototype. Review has to catch it.
 - **An import-time side effect** outside the polyfill entry. No rule here tells a module's definitions from its effects. Review has to catch it.
 - **A named re-export,** such as `export { a } from './a'`, isn't a barrel to `oxc/no-barrel-file`, which counts only `export *`. A module of only named re-exports is a pass-through that review has to catch.
@@ -359,10 +359,11 @@ Each was read on 2026-12-09, and quoted only where the page was read.
 
 ### Decisions
 
-- **`globalThis.crypto` stays allowed,** bare or through `self` too, in `src/domain/` as elsewhere.
-  - **Node and the browser both have it,** as they have timers and `fetch`, which [Browser APIs](react.md#browser-apis) calls directly.
-  - **In `src/domain/`, it's randomness.** `createRoomId` and `createSessionUserId` call `globalThis.crypto.randomUUID()`. _Core and shell_ asks the shell to pass randomness in, and the domain refuses `Math.random`.
-  - **Refusing it there would move the random part out of both functions,** which #292 didn't ask for. It's left to the owner, on #292's pull request.
+- **`crypto` is refused in `src/domain/`, as `Math.random` is,** bare or through `globalThis` or `self`. The owner decided it on [#292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7557611084).
+  - **It's randomness,** which _core and shell_ asks the shell to pass in.
+  - **`createRoomId` and `createSessionUserId` take the UUID as an argument.** Their callers in the shell pass `crypto.randomUUID()`. A UUID kept callers simpler than a `randomUUID` function.
+  - **The first draft left `crypto` allowed everywhere,** since the issue didn't ask to move the random part out. The owner chose to refuse it.
+- **Shell code calls `crypto` directly,** as it calls timers and `fetch`, since Node and the browser both have it. [Browser APIs](react.md#browser-apis) says so.
 - **The globals through `globalThis` and `self`:**
   - **In `app/` and `src/`, the seven #286 bans,** with #286's message and a sentence naming _core and shell_.
   - **In `src/domain/`, every global the domain refuses,** with the domain's message. Its override replaces the rule's options, and the domain refuses timers, `fetch` and `indexedDB` too.
@@ -384,24 +385,24 @@ Each was read on 2026-12-09, and quoted only where the page was read.
 
 Found at `main`'s 4584e4f, outside tests, by searching for module-level declarations, and for each `Map`, `Set` and `let` in a closure. No module-level `let` was there, in `src/sync/` or elsewhere.
 
-| Code                                         | State                                                                                         | Done                                                                                             |
-| :------------------------------------------- | :-------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
-| `app/api/_request-limits/rateLimit.ts`       | `hits`, a `Map` of each client's recent requests                                              | A comment beside it says every request the instance serves shares it on purpose                  |
-| `app/api/_liveblocks/liveblocks.ts`          | `sharedLiveblocksClient`, a closure that keeps one Liveblocks client                          | Its comment now says every request shares it on purpose, and that it holds nothing of one        |
-| `app/r/[room]/_room-view/useRoomProvider.ts` | `loads`, a `Map` of each room's load, for `use()`. Its route loads it with `ssr: false`       | A comment says the tab shares it on purpose, and that it runs only in the browser                |
-| `src/sync/savedIdentity.ts`                  | `listeners`, a `Set` of this tab's subscribers                                                | Nothing: `src/sync/` may hold it                                                                 |
-| `src/sync/yjsProvider.ts`                    | `providers`, a `Map` of each room's provider, and one Liveblocks client, both on `globalThis` | Nothing yet. `src/sync/` may hold the state, but writing it to `globalThis` breaks _least power_ |
+| Code                                         | State                                                                                         | Done                                                                                                                                 |
+| :------------------------------------------- | :-------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
+| `app/api/_request-limits/rateLimit.ts`       | `hits`, a `Map` of each client's recent requests                                              | A comment beside it says every request the instance serves shares it on purpose                                                      |
+| `app/api/_liveblocks/liveblocks.ts`          | `sharedLiveblocksClient`, a closure that keeps one Liveblocks client                          | Its comment now says every request shares it on purpose, and that it holds nothing of one                                            |
+| `app/r/[room]/_room-view/useRoomProvider.ts` | `loads`, a `Map` of each room's load, for `use()`. Its route loads it with `ssr: false`       | A comment says the tab shares it on purpose, and that it runs only in the browser                                                    |
+| `src/sync/savedIdentity.ts`                  | `listeners`, a `Set` of this tab's subscribers                                                | Nothing: `src/sync/` may hold it                                                                                                     |
+| `src/sync/yjsProvider.ts`                    | `providers`, a `Map` of each room's provider, and one Liveblocks client, both on `globalThis` | A named exception, owned by [Next.js's Fast Refresh rule](nextjs.md#fast-refresh). The `Map` is now made on first use, not on import |
 
 - **The rest hold values nothing changes:** `src/domain/money/currency.ts`'s `ReadonlySet` and `ReadonlyMap`, an `Intl.DateTimeFormat`, objects of functions, schemas and constants.
 - **`yjsProvider.ts`'s globals date from the commit that made the app a React app, 0550444,** with no reason recorded.
-  - **The module writes the providers' `Map` to `globalThis` when it's imported,** and the Liveblocks client only on first use, inside a function.
-  - **On `globalThis`, both survive the module loading again,** as under hot reload, so it finds the same providers and client.
-  - **Moving them into the module would change that,** so it's left to the owner, on #292's pull request.
+  - **The module wrote the providers' `Map` to `globalThis` when it was imported,** and the Liveblocks client only on first use, inside a function.
+  - **On `globalThis`, both survive Next's Fast Refresh.** The owner kept them there, as a named exception outside this document, which stays framework-agnostic. [Next.js's sidecar](nextjs.meta.md#fast-refresh) has the decision.
+  - **The `Map` is now made on first use too,** in `getRoomProvider`, so importing the module writes nothing.
 
 ### What would reopen it
 
 - **oxlint gains a rule that reports a write to any property of a global,** or `no-restricted-syntax`, which could close the gaps above.
-- **The owner refuses `crypto` in `src/domain/`,** or moves `yjsProvider.ts`'s state off `globalThis`.
+- **A second module wants state on `globalThis`** for a reason other than Fast Refresh.
 
 ## No type assertions
 
