@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // The Claude Code Stop hook in .claude/settings.json. When a session stops with changes in the app
 // (APP below), it runs lint, the tests (which write the coverage report), the CRAP check and the
-// entry imports check; with
-// changes in tooling (TOOLING below), lint, the tooling tests and oxCrap's own CRAP check. It gives
-// Claude what fails as advice: `hookSpecificOutput.additionalContext`, which lets the session carry
-// on and act on it. It never blocks, and always exits 0. CI runs the same checks and fails on them.
-// Its README is stop-hook.md beside it; why it works this way is in stop-hook.meta.md, to read
-// only when changing or questioning it.
+// entry imports check; with changes in tooling (TOOLING below), lint, the tooling tests and
+// oxCrap's own CRAP check. It gives Claude what fails as advice:
+// `hookSpecificOutput.additionalContext`, which lets the session carry on and act on it. It never
+// blocks, and always exits 0. CI runs the same checks and fails on them. Its README is stop-hook.md
+// beside it; why it works this way is in stop-hook.meta.md, to read only when changing or
+// questioning it.
 //
 // Usage: node scripts/stop-hook.ts, with the hook's JSON input on stdin.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
@@ -34,6 +34,7 @@ const APP = [
   'app',
   'instrumentation-client.ts',
   'next.config.ts',
+  'tsconfig.json',
   'vitest.config.ts',
   'vitest.config.browser.test.ts',
   '.oxcraprc.json',

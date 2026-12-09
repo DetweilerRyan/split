@@ -253,7 +253,7 @@ describe('stop-hook', () => {
     );
   });
 
-  it.each(['instrumentation-client.ts', 'next.config.ts'])(
+  it.each(['instrumentation-client.ts', 'next.config.ts', 'tsconfig.json'])(
     'counts a change to %s, which the entry imports check reads, as an app change',
     (file) => {
       const cwd = repository();

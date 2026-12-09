@@ -81,15 +81,15 @@ const NODE_MODULES = /(?:^|\/)node_modules\/(?!.*\/node_modules\/)/;
 
 /**
  * The roots besides `[project]` whose modules are packages in any app: `[externals]` holds the
- * packages the server loads from `node_modules/` at run time.
+ * packages and Node built-ins the server requires at run time.
  */
 const KNOWN_ROOTS: ReadonlySet<string> = new Set(['externals']);
 
 /**
  * What a module's path names. A path starts with its root: `[project]/` for the app, `[externals]/`
- * for a package the server loads, or one of `packageRoots`, which hold packages, such as a
- * Turbopack additional root. A path through `node_modules/`, or under another known root, is a
- * package's. Any other root throws, since the check can't tell what it holds.
+ * for a package or Node built-in the server requires, or one of `packageRoots`, which hold
+ * packages, such as a Turbopack additional root. A path through `node_modules/`, or under another
+ * known root, is a package's. Any other root throws, since the check can't tell what it holds.
  */
 export function sourceOf(path: string, packageRoots: ReadonlySet<string>): Source {
   const match = /^\[([^\]/]+)\]\/(.+)$/.exec(path);
