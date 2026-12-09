@@ -51,7 +51,7 @@ export function AppBar({
   return (
     <header
       className={mergeClasses(
-        'border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur',
+        'border-b border-slate-200 bg-white/95 shadow-xs backdrop-blur-sm',
         className,
       )}
     >
@@ -60,7 +60,7 @@ export function AppBar({
           {/* The receipt takes the room the actions leave, but never less than its initial and a
               letter or two of its title. A long name truncates before the title shrinks below that,
               and "Who are you?" stays whole on a 320px screen. */}
-          <div className="flex min-w-[5.5rem] flex-1 items-center gap-2">
+          <div className="flex min-w-22 flex-1 items-center gap-2">
             {/* The button is named by what it shows, so people who speak or see its label can find
                 it (WCAG 2.5.3, Label in Name); the hidden suffix says what it opens. */}
             <button

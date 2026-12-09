@@ -1,6 +1,19 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+/* Tailwind v4's preflight leaves buttons with the browser's arrow cursor. This keeps v3's pointer,
+   with the rule from Tailwind's upgrade guide. v4's darker placeholder text stays, as the owner
+   chose on #172. */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 :root {
   font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
@@ -20,40 +33,39 @@ body {
   min-height: 100vh;
 }
 
-@layer components {
-  /* The page's content column: the room's main area, and the app bar's content, which lines up with it. */
-  .page-column {
-    @apply mx-auto max-w-6xl px-4;
-  }
+/* The page's content column: the room's main area, and the app bar's content, which lines up with it. */
+@utility page-column {
+  @apply mx-auto max-w-6xl px-4;
+}
 
-  .card {
-    @apply rounded-3xl border border-slate-200 bg-white shadow-sm;
-  }
+@utility card {
+  @apply rounded-3xl border border-slate-200 bg-white shadow-xs;
+}
 
-  .button-primary {
-    @apply inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700;
-  }
+@utility button-primary {
+  @apply inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700;
+}
 
-  .button-secondary {
-    @apply inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50;
-  }
+@utility button-secondary {
+  @apply inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50;
+}
 
-  .input {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100;
-  }
+@utility input {
+  @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100;
+}
 
-  .field-label {
-    @apply block space-y-1 text-xs font-semibold text-slate-600;
-  }
+@utility field-label {
+  @apply block space-y-1 text-xs font-semibold text-slate-600;
+}
 
-  /* A modal <dialog>, which the browser centres and scrolls when it's taller than the screen. Its
-     width keeps a 1rem gutter on a phone, so there is always an outside to tap. Overscroll stays
-     inside it, so scrolling to its end doesn't carry on to the page behind. */
-  .modal-card {
-    @apply w-[calc(100%-2rem)] max-w-lg overscroll-contain rounded-3xl border border-slate-200 bg-white p-5 text-inherit shadow-2xl;
-  }
+/* A modal <dialog>, which the browser scrolls when it's taller than the screen. Tailwind's preflight
+   zeroes a dialog's margin, so m-auto centres it again. Its width keeps a 1rem gutter on a phone,
+   so there is always an outside to tap. Overscroll stays inside it, so scrolling to its end doesn't
+   carry on to the page behind. */
+@utility modal-card {
+  @apply m-auto w-[calc(100%-2rem)] max-w-lg overscroll-contain rounded-3xl border border-slate-200 bg-white p-5 text-inherit shadow-2xl;
 
-  .modal-card::backdrop {
-    @apply bg-slate-900/60 backdrop-blur-sm;
+  &::backdrop {
+    @apply bg-slate-900/60 backdrop-blur-xs;
   }
 }

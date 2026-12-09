@@ -62,7 +62,7 @@ export function UnclaimedBanner({
         {(['all', 'unclaimed', 'mine'] as const).map((value) => (
           <button
             key={value}
-            className={`rounded-lg px-3 py-1 text-xs font-bold capitalize ${filter === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
+            className={`rounded-lg px-3 py-1 text-xs font-bold capitalize ${filter === value ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}
             onClick={() => onFilter(value)}
           >
             {value}

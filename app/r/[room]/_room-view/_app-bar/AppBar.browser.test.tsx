@@ -172,7 +172,13 @@ describe('AppBar', () => {
   it("lets its caller's classes win over its own", async () => {
     // The stylesheet puts `bg-slate-50` before the bar's own `bg-white/95`, so it wins only if
     // the bar drops its own background for the caller's.
+    // The expected colour comes from an element with only the caller's class, since the browser
+    // gives Tailwind's colours in its own notation, such as OKLCH.
+    const reference = await render(<p className="bg-slate-50">The caller's background</p>);
+    const { backgroundColor } = getComputedStyle(
+      reference.getByText("The caller's background").element(),
+    );
     const { banner } = await renderBar({ className: 'bg-slate-50' });
-    await expect.element(banner).toHaveStyle({ backgroundColor: 'rgb(248, 250, 252)' });
+    await expect.element(banner).toHaveStyle({ backgroundColor });
   });
 });

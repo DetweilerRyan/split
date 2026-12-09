@@ -142,7 +142,7 @@ function ItemClaimer({
             {claimedByMe && <Check size={14} />}
           </span>
           <span className="min-w-0">
-            <span className="block break-words text-sm font-extrabold text-slate-900">
+            <span className="block wrap-break-word text-sm font-extrabold text-slate-900">
               {item.name}
             </span>
             {item.en !== '' && (

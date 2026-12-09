@@ -9,7 +9,12 @@ Why the rules in [choosing and adding dependencies](dependencies.md) are as they
 
 ## Owner approval
 
-Only the owner approves a new dependency, because each one adds something to install, update, ship to the browser and trust. A passing check or a reviewing agent can't weigh that trade. The rule was set in [#32](https://github.com/DetweilerRyan/split/pull/32) and applied on [#35](https://github.com/DetweilerRyan/split/issues/35) (`oxlint`, `oxfmt`) and [#38](https://github.com/DetweilerRyan/split/issues/38) (`vitest-browser-react`, `@vitest/browser-playwright`, `playwright`). It also covered `@vitejs/plugin-react`, approved in the session on 2026-11-21. On [#305](https://github.com/DetweilerRyan/split/issues/305#issuecomment-7561498517), on 2026-12-09, the owner approved `storybook`, `@storybook/nextjs-vite` and `@storybook/addon-a11y`, then `@storybook/addon-mcp` and `@storybook/addon-vitest`, each as its own approval, all as dev dependencies.
+Only the owner approves a new dependency, because each one adds something to install, update, ship to the browser and trust. A passing check or a reviewing agent can't weigh that trade. The rule was set in [#32](https://github.com/DetweilerRyan/split/pull/32) and applied on [#35](https://github.com/DetweilerRyan/split/issues/35) (`oxlint`, `oxfmt`) and [#38](https://github.com/DetweilerRyan/split/issues/38) (`vitest-browser-react`, `@vitest/browser-playwright`, `playwright`). It also covered `@vitejs/plugin-react`, approved in the session on 2026-11-21. On [#305](https://github.com/DetweilerRyan/split/issues/305#issuecomment-7561498517), on 2026-12-09, the owner approved `storybook`, `@storybook/nextjs-vite` and `@storybook/addon-a11y`, then `@storybook/addon-mcp` and `@storybook/addon-vitest`, each as its own approval, all as dev dependencies. On [#172](https://github.com/DetweilerRyan/split/issues/172#issuecomment-7568221592), on 2026-12-09, the owner approved Tailwind v4, with these exact pins:
+
+- `tailwindcss` 4.3.5 and `@tailwindcss/postcss` 4.3.5, as dev dependencies, replacing `tailwindcss` 3.4.19 and `autoprefixer`, which was removed;
+- `tailwind-merge` 3.7.1, replacing 2.6.1.
+
+They were installed with `npm install --save-exact --before=2026-11-25`. That kept the indirect `enhanced-resolve` at 5.27.0 and `tapable` at 2.3.4, since 5.27.2 and 2.3.6 were under two weeks old.
 
 ## Exact versions, at least two weeks old
 
