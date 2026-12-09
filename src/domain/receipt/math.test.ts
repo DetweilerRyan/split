@@ -585,6 +585,34 @@ describe('splitting tips by gross charges', () => {
       expect(result.unassignedTip).toBe(0);
     },
   );
+
+  // Found by a local run on #303.
+  it.each([
+    [['jpy', 0], { cashTipEur: 1, displayCurrency: '', rate: 5e-324 }, 1],
+    [['cLf', 4], { cashTipEur: MAX_MINOR / 10_000, displayCurrency: 'usd' }, MAX_MINOR / 10_000],
+    [
+      ['clf', 4],
+      { cashTipEur: MAX_MINOR / 10_000, displayCurrency: 'usd', rate: 5e-324 },
+      MAX_MINOR / 10_000,
+    ],
+    [['KWd', 3], { cashTipEur: MAX_MINOR / 1000, displayCurrency: 'usd' }, MAX_MINOR / 1000],
+    [['JpY', 0], { cardTipEur: MAX_MINOR, displayCurrency: '' }, MAX_MINOR],
+    [
+      ['eUR', 2],
+      { cardTipEur: MAX_MINOR / 100, displayCurrency: 'usd', rate: 5e-324 },
+      MAX_MINOR / 100,
+    ],
+  ] as const)(
+    'counts the tip of a %j receipt with no one in it as unassigned, in the grand total, as shrunk to',
+    (currency, details, tip) => {
+      // Found by the grand total's balance while `unassignedTip` was left out of it, or out of the
+      // grand total: with no participants, no one is charged the tip, which the total still holds.
+      const result = computeReceiptMath(shrunkSnapshot(currency, 0, [], details));
+      expect(result.perPerson).toStrictEqual({});
+      expect(result.unassignedTip).toBe(tip);
+      expect(result.grandTotal).toBe(tip);
+    },
+  );
 });
 
 describe('choosing the display currency and rate', () => {

@@ -349,6 +349,74 @@ const shrunkTipsWithinLimit: readonly ShrunkReceipt[] = [
   },
 ];
 
+/**
+ * Receipts the grand total's balance shrank to while `unassignedTip` was left out of it, or out of
+ * the grand total: no participants, no items, and a tip, which no one is charged.
+ */
+// Found by a local run on #303.
+const shrunkBalance: readonly ShrunkReceipt[] = [
+  {
+    currency: { written: 'jpy', code: 'JPY', exponent: 0 },
+    participantCount: 0,
+    runs: [],
+    cardTipMinor: 0,
+    cashTipMinor: 1,
+    display: '',
+    bankUsd: 0,
+    rate: 5e-324,
+  },
+  {
+    currency: { written: 'cLf', code: 'CLF', exponent: 4 },
+    participantCount: 0,
+    runs: [],
+    cardTipMinor: 0,
+    cashTipMinor: MAX_MINOR,
+    display: { written: 'usd', code: 'USD', exponent: 2 },
+    bankUsd: 0,
+    rate: 0,
+  },
+  {
+    currency: { written: 'clf', code: 'CLF', exponent: 4 },
+    participantCount: 0,
+    runs: [],
+    cardTipMinor: 0,
+    cashTipMinor: MAX_MINOR,
+    display: { written: 'usd', code: 'USD', exponent: 2 },
+    bankUsd: 0,
+    rate: 5e-324,
+  },
+  {
+    currency: { written: 'KWd', code: 'KWD', exponent: 3 },
+    participantCount: 0,
+    runs: [],
+    cardTipMinor: 0,
+    cashTipMinor: MAX_MINOR,
+    display: { written: 'usd', code: 'USD', exponent: 2 },
+    bankUsd: 0,
+    rate: 0,
+  },
+  {
+    currency: { written: 'JpY', code: 'JPY', exponent: 0 },
+    participantCount: 0,
+    runs: [],
+    cardTipMinor: MAX_MINOR,
+    cashTipMinor: 0,
+    display: '',
+    bankUsd: 0,
+    rate: 0,
+  },
+  {
+    currency: { written: 'eUR', code: 'EUR', exponent: 2 },
+    participantCount: 0,
+    runs: [],
+    cardTipMinor: MAX_MINOR,
+    cashTipMinor: 0,
+    display: { written: 'usd', code: 'USD', exponent: 2 },
+    bankUsd: 0,
+    rate: 5e-324,
+  },
+];
+
 /** A receipt whose items may be free or discounts, so its total may be zero or below. */
 const pricedReceipt = fc
   .tuple(receipt, fc.array(price, { minLength: 6, maxLength: 6 }))
@@ -802,13 +870,23 @@ describe('computeReceiptMath within the amount limit', () => {
         expect(result.unassignedTip).toBe(
           unassigned ? major(r.cardTipMinor + r.cashTipMinor, r.currency.exponent) : 0,
         );
+        // The grand total balances: what each person pays, the tips no one is charged, and the
+        // items no one claims, discounts included, add up to it.
+        const scale = 10 ** r.currency.exponent;
+        const unclaimedMinor = exactSum(
+          r.items.filter((item) => claimantsOf(r, item).length === 0).map((item) => item.minor),
+        );
+        const balance =
+          exactSum(people.map((p) => p.totalMinor)) +
+          BigInt(Math.round(result.unassignedTip * scale)) +
+          unclaimedMinor;
+        expect(result.grandTotal).toBe(Number(balance) / scale);
       }),
       {
         // Found by a local run on #303.
-        examples: shrunkTipsWithinLimit.map((shrunk): readonly [Receipt, TipFallback] => [
-          receiptOf(shrunk),
-          'evenAmongClaimers',
-        ]),
+        examples: [...shrunkTipsWithinLimit, ...shrunkBalance].map(
+          (shrunk): readonly [Receipt, TipFallback] => [receiptOf(shrunk), 'evenAmongClaimers'],
+        ),
       },
     );
   });
