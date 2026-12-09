@@ -204,6 +204,16 @@ describe('allocateMinor', () => {
           [{ total: 21, weights: [20, 8, 8] }],
           // Found by a local run on #284.
           [{ total: 3899581450205444, weights: [1125693144423857, 14, 62889531738125, 5] }],
+          // Found by a local run on #284.
+          [{ total: 5308366602582296, weights: [890204855231438, 356163120226675] }],
+          // Found by a local run on #284.
+          [{ total: 9007199254740862, weights: [1, 6] }],
+          // Found by a local run on #284.
+          [{ total: 8654541200385956, weights: [7] }],
+          // Found by a local run on #284.
+          [{ total: 8650609560838499, weights: [431726766198746, 933984378475719] }],
+          // Found by a local run on #284.
+          [{ total: 3089007436722132, weights: [16, 6] }],
         ],
       },
     );

@@ -426,6 +426,53 @@ describe('allocateMinor', () => {
     ).toStrictEqual([3693249272985702, 46, 206332177219679, 17]);
   });
 
+  it('gives the leftover unit to the larger of two remainders past the largest safe integer', () => {
+    // Found by a local run on #284.
+    // The weights add up to 1246367975458113. Each total × weight divided by that sum:
+    //   5308366602582296 × 890204855231438 → 3791443470962308 r 519916265616844
+    //   5308366602582296 × 356163120226675 → 1516923131619987 r 726451709841269
+    // The floors give out all but 1, which goes to the larger remainder: the second.
+    expect(allocateMinor(5308366602582296, [890204855231438, 356163120226675])).toStrictEqual([
+      3791443470962308, 1516923131619988,
+    ]);
+  });
+
+  it('splits a total past the largest safe integer exactly when the weights divide it', () => {
+    // Found by a local run on #284.
+    // 9007199254740862 is 7 × 1286742750677266, so 1:6 splits it into 1286742750677266 and
+    // 6 × 1286742750677266 = 7720456504063596, with nothing left over.
+    expect(allocateMinor(9007199254740862, [1, 6])).toStrictEqual([
+      1286742750677266, 7720456504063596,
+    ]);
+  });
+
+  it('gives a single weight the whole total when total times weight passes the largest safe integer', () => {
+    // Found by a local run on #284.
+    // One part takes all of it: 8654541200385956 × 7 ⁄ 7 is 8654541200385956, remainder 0.
+    expect(allocateMinor(8654541200385956, [7])).toStrictEqual([8654541200385956]);
+  });
+
+  it('gives the leftover unit to the larger remainder, the first, past the largest safe integer', () => {
+    // Found by a local run on #284.
+    // The weights add up to 1365711144674465. Each total × weight divided by that sum:
+    //   8650609560838499 × 431726766198746 → 2734619034128899 r 945738438458219
+    //   8650609560838499 × 933984378475719 → 5915990526709599 r 419972706216246
+    // The floors give out all but 1, which goes to the larger remainder: the first.
+    expect(allocateMinor(8650609560838499, [431726766198746, 933984378475719])).toStrictEqual([
+      2734619034128900, 5915990526709599,
+    ]);
+  });
+
+  it('gives the leftover unit to the larger remainder when small weights split a large total', () => {
+    // Found by a local run on #284.
+    // 3089007436722132 split 16:6 is 49424118987554112⁄22 and 18534044620332792⁄22: floors
+    // 2246550863070641 r 10 and 842456573651490 r 12. The floors give out all but 1, which goes
+    // to the larger remainder, 12⁄22: the second.
+    expect(allocateMinor(3089007436722132, [16, 6])).toStrictEqual([
+      2246550863070641, 842456573651491,
+    ]);
+  });
+
   it('gives every share NaN when the total is too large for a number', () => {
     expect(allocateMinor(Number.POSITIVE_INFINITY, [1, 1])).toStrictEqual([Number.NaN, Number.NaN]);
   });
