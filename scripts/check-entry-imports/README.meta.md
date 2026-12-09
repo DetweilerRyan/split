@@ -124,6 +124,7 @@ The decisions behind each fix:
 - **Its cost, measured on 2026-12-09 in a sandbox with 16 cores:**
   - **The check takes 3.6 to 4.2 s,** against 0.8 to 0.9 s after `next build`, and 4.6 s from a clean `.next`, before.
   - **So running after the production build no longer warms it.** CI runs it there still, which costs nothing.
+  - **In CI, the step took 8 s,** against 9 s on `main` ([run 48405455040](https://github.com/DetweilerRyan/split/actions/runs/48405455040), against [run 48399706029](https://github.com/DetweilerRyan/split/actions/runs/48399706029)). `Tooling tests`' step took 82 s, against 75 s.
 - **The error for a failed analysis says no earlier build's cache caused it,** so an agent doesn't delete `.next` hoping to fix it. Turbopack can still crash on its own, so it says to run the check again then.
 - **The check fails when Next writes nothing to its folder,** as when `next.config.ts` ignores `THROWAWAY_DIST_DIR`. The analysis would then use `.next` again, and the export would find no snapshot. `config-ignores-throwaway-dist-dir` covers it.
 - **The real test corrupts the cache** in an app's `.next` after a first analysis, by overwriting each `.sst` file past its first 4 KiB.
