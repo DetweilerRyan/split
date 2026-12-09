@@ -120,11 +120,12 @@ export default defineConfig({
         // as if built with none set: Liveblocks' own server.
         // The secret key is the server's, and never built in; it's here so a test that reaches
         // serverEnv() by mistake reads it as unset rather than failing on `process`.
-        // next.config.ts builds in the MCP server's address; this is a local build's.
+        // The home page renders on the server, where Vercel sets the production host; unset, it
+        // shows a local build's MCP address.
         define: {
           'process.env.LIVEBLOCKS_SECRET_KEY': 'undefined',
           'process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL': 'undefined',
-          'process.env.MCP_SERVER_URL': JSON.stringify('http://localhost:3000/api/mcp'),
+          'process.env.VERCEL_PROJECT_PRODUCTION_URL': 'undefined',
         },
         // Logs each request the test server fails, so a test file that fails to import says why (#227).
         plugins: [logFailedRequests()],

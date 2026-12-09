@@ -11,7 +11,7 @@ Before using or changing a Next.js API, file convention or `next.config.ts` opti
 - **Pages and layouts are Server Components unless their file starts with `'use client'`.** They run on the server. They can't use state or browser APIs, so they can't call a hook.
 - **Put `'use client'` only on the file where code crosses from a Server Component into client code.** The files it imports need none.
   - **A marked file's imports, and the components it renders directly, are client code too.** A Server Component passed to it as `children` or another prop stays a Server Component.
-- **Before adding an import to a route file, read the [entry imports check](../../scripts/check-entry-imports/README.md).**
+- **Before adding an import to a `'use client'` file, a route file or `instrumentation-client.ts`, read the [entry imports check](../../scripts/check-entry-imports/README.md).**
 - **Route handlers run on the server only.** [Route handlers and `proxy.ts`](#route-handlers-and-proxyts) says where their code goes.
 
 ## Routing and the URL
@@ -29,7 +29,7 @@ Before using or changing a Next.js API, file convention or `next.config.ts` opti
 ## The server's values
 
 - **Read values the server knows on the server or at build time,** such as the site's address in a route handler.
-- **Before reading an environment variable, or building one into a route file through `next.config.ts`'s `env`, read [The environment](types-and-schemas.md#the-environment).**
+- **Before reading an environment variable, read [The environment](types-and-schemas.md#the-environment).**
 
 ## Fast Refresh
 

@@ -31,6 +31,7 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
   - **The repository already works this way.** Only three files carry the directive: two route files and the room's loader module.
   - **Review of #291 found the first wording** asked for the directive on every interactive file, which the repository doesn't do.
 - **What a route file may import** is the [entry imports check](../../scripts/check-entry-imports/README.md)'s, so this document points to it before such an import.
+  - **Widened to `'use client'` files and `instrumentation-client.ts`** when #287 made the check read Next's module graph. The browser loads those before the polyfill. A server route file's own imports stay on the server.
 
 ## Route handlers and `proxy.ts`
 
@@ -48,4 +49,4 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
 
 ## `next.config.ts`
 
-- **`agentRules: false`** is the owner's choice on #242, above. What a build checks when the config loads is [Deployment](deployment.md)'s, and its `env` option is [Types and schemas](types-and-schemas.md#the-environment)'.
+- **`agentRules: false`** is the owner's choice on #242, above. What a build checks when the config loads is [Deployment](deployment.md)'s. The rule on building a value in through its `env` option went with #287.
