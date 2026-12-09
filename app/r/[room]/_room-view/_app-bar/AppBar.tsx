@@ -76,7 +76,7 @@ export function AppBar({
               </span>
               <span className="min-w-0">
                 <span className="flex items-center gap-0.5">
-                  <span className="truncate font-extrabold leading-tight text-slate-900">
+                  <span className="truncate leading-tight font-extrabold text-slate-900">
                     {title}
                   </span>
                   <ChevronRight size={16} className="shrink-0 text-slate-400" aria-hidden="true" />
@@ -96,7 +96,7 @@ export function AppBar({
           </div>
           <div className="flex min-w-0 items-center gap-1.5">
             {/* A long name truncates; the button's accessible name is still the whole name. */}
-            <button className="button-secondary min-w-0 max-w-28 sm:max-w-48" onClick={onIdentity}>
+            <button className="button-secondary max-w-28 min-w-0 sm:max-w-48" onClick={onIdentity}>
               <span className="truncate">{you?.name ?? 'Who are you?'}</span>
             </button>
             <button

@@ -82,7 +82,7 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
   const { displayCurrency } = math;
   const rateDate = rateDateText(snapshot.rateDate);
   return (
-    <section className="card space-y-3 p-4">
+    <section className="space-y-3 card p-4">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-extrabold text-slate-900">{snapshot.title}</h2>

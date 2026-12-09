@@ -102,15 +102,15 @@ export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModal
             // A <dl>'s row may hold only its <dt> and <dd>s, so the icon sits inside the <dt>,
             // placed in the row's left padding.
             <div key={label} className="relative min-w-0 pl-7">
-              <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
+              <dt className="text-xs font-bold tracking-wide text-slate-500 uppercase">
                 <Icon
                   size={16}
-                  className="absolute left-0 top-0.5 text-indigo-600"
+                  className="absolute top-0.5 left-0 text-indigo-600"
                   aria-hidden="true"
                 />
                 {label}
               </dt>
-              <dd className="wrap-break-word text-sm text-slate-900">
+              <dd className="text-sm wrap-break-word text-slate-900">
                 {link !== null ? (
                   <a
                     className="text-indigo-600 underline"

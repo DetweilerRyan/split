@@ -61,7 +61,7 @@ export function Toast() {
     <div
       // Right-aligned and as wide as its message, but never closer than 1rem to either edge, so a
       // long message wraps inside a phone's screen.
-      className="fixed bottom-4 right-4 max-w-[calc(100vw-2rem)]"
+      className="fixed right-4 bottom-4 max-w-[calc(100vw-2rem)]"
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is a notice.
       role="status"
       aria-live="polite"

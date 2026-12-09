@@ -46,7 +46,7 @@ export function ShareModal({ url, onClose, onCopy }: ShareModalProps) {
         aria-label="Room link"
         onFocus={(event) => event.currentTarget.select()}
       />
-      <button className="button-primary mt-3 w-full justify-center" onClick={onCopy}>
+      <button className="mt-3 button-primary w-full justify-center" onClick={onCopy}>
         <Copy size={14} /> Copy link
       </button>
     </ModalDialog>
