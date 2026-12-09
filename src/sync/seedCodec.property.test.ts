@@ -41,6 +41,16 @@ const rateDate = fc.option(fc.constantFrom('', ' ', '2026-11-30', ' 2026-11-30 '
   nil: undefined,
 });
 
+// A website as printed, blank, or none.
+const website = fc.option(
+  fc.constantFrom('', '  ', 'daenzoal29.com', ' https://daenzoal29.com/menu '),
+  { nil: undefined },
+);
+// When the meal was paid, with or without a time, blank, or none.
+const purchasedAt = fc.option(fc.constantFrom('', '  ', '2026-11-24', ' 2026-11-24 19:30 '), {
+  nil: undefined,
+});
+
 // Every part the room is written from: items with and without ids, a roster with blank, repeated
 // and look-alike names, each optional detail set, blank or left out, and the currencies with and
 // without a display currency, a rate and its date.
@@ -56,6 +66,8 @@ const seed = fc
     bankUsd: amount,
     address: detail,
     phone: detail,
+    website,
+    purchasedAt,
     mealType: detail,
     currency: fc.option(fc.constantFrom('EUR', 'JPY', 'KWD'), { nil: undefined }),
     displayCurrency: fc.option(fc.constantFrom('USD', 'EUR'), { nil: undefined }),

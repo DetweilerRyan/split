@@ -35,10 +35,17 @@ export async function OpenARoomLinkThatNamesNoRoom(actor: Actor): Promise<void> 
 }
 
 /** A link that carried the receipt itself, from before the app's server made rooms. */
-export type OldLink = 'receipt link' | 'room link carrying its receipt';
+export type OldLink =
+  | 'receipt link'
+  | 'receipt link to the home page'
+  | 'room link carrying its receipt';
 
 export function isOldLink(name: string): name is OldLink {
-  return name === 'receipt link' || name === 'room link carrying its receipt';
+  return (
+    name === 'receipt link' ||
+    name === 'receipt link to the home page' ||
+    name === 'room link carrying its receipt'
+  );
 }
 
 /** A receipt as an old link carried it, in its hash. */
@@ -56,6 +63,7 @@ const oldReceipt = encodeURIComponent(
 /** Where each old link pointed. */
 const oldLinks = {
   'receipt link': `/ingest#ingest=${oldReceipt}`,
+  'receipt link to the home page': `/?ingest=${oldReceipt}`,
   'room link carrying its receipt': `/#room=split-k3x9&seed=${oldReceipt}`,
 } as const satisfies Readonly<Record<OldLink, string>>;
 

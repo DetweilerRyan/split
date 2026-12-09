@@ -9,16 +9,22 @@ describe('isTest', () => {
     'app/RoomApp.browser.test.tsx',
     'src/hooks/useX.property.test.ts',
     'src/components/RoomEntry.real.test.ts',
+    'src/domain/receipt/seedIssues.testing.ts',
+    'src/components/RoomEntry.testing.tsx',
   ])('counts %s as a test', (path) => {
     expect(isTest(path)).toBe(true);
   });
 
-  it.each(['app/RoomApp.tsx', 'app/test/RoomApp.tsx', 'app/latest.ts'])(
-    'counts %s as code',
-    (path) => {
-      expect(isTest(path)).toBe(false);
-    },
-  );
+  it.each([
+    'app/RoomApp.tsx',
+    'app/test/RoomApp.tsx',
+    'app/testing/RoomApp.tsx',
+    'app/latest.ts',
+    'src/hooks/useTesting.ts',
+    'src/domain/attesting.ts',
+  ])('counts %s as code', (path) => {
+    expect(isTest(path)).toBe(false);
+  });
 });
 
 describe('isChecked', () => {
@@ -27,9 +33,10 @@ describe('isChecked', () => {
     expect(isChecked('room-entry/RoomEntry.tsx')).toBe(true);
   });
 
-  it('leaves out the .gitkeep that keeps an empty folder, and tests', () => {
+  it('leaves out the .gitkeep that keeps an empty folder, tests and test helpers', () => {
     expect(isChecked('.gitkeep')).toBe(false);
     expect(isChecked('RoomEntry.browser.test.tsx')).toBe(false);
+    expect(isChecked('RoomEntry.testing.tsx')).toBe(false);
   });
 
   it("leaves out a private _ folder's parts, which have one user by design", () => {
@@ -47,6 +54,7 @@ describe('usingFolders', () => {
         'app/RoomApp.tsx',
         'app/Other.tsx',
         'src/x/Y.browser.test.tsx',
+        'src/z/Y.testing.ts',
       ]),
     ).toEqual(['app', 'app/ingest/_ingest-entry']);
   });

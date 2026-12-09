@@ -86,6 +86,22 @@ describe('check-shared-folders', () => {
     expect(result.status).toBe(1);
   });
 
+  it("fails a module only tests and a test helper use, since a helper isn't a user", () => {
+    const result = check({
+      'src/components/Shared.tsx': component,
+      'src/components/Shared.testing.tsx':
+        "import { Shared } from './Shared.tsx';\nexport const render = Shared;\n",
+      'src/components/Shared.browser.test.tsx':
+        "import { render } from './Shared.testing.tsx';\nexport const t = render;\n",
+      'app/r/Helper.testing.ts': viaAlias,
+    });
+    expect(result.stderr).toContain(
+      "src/components/Shared.tsx isn't imported outside tests. Move it beside the code that uses it, or delete it",
+    );
+    expect(result.stderr).not.toContain('Shared.testing.tsx');
+    expect(result.status).toBe(1);
+  });
+
   it("leaves a private _ folder's part, used by its one component, to review", () => {
     const result = check({
       'src/components/Shared.tsx':

@@ -20,7 +20,7 @@ function loading() {
 export const OldLinkRedirect = dynamic(
   async () => {
     await loadTemporalPolyfill();
-    return import('./_home/OldLinkRedirect');
+    return import('./_home-page/OldLinkRedirect');
   },
   { ssr: false },
 );
@@ -28,7 +28,7 @@ export const OldLinkRedirect = dynamic(
 export const McpServerAddress = dynamic(
   async () => {
     await loadTemporalPolyfill();
-    return import('./_home/McpServerAddress');
+    return import('./_home-page/McpServerAddress');
   },
   { ssr: false, loading: () => <>/api/mcp</> },
 );

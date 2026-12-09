@@ -143,8 +143,8 @@ When('{word} opens a room link that names no room', async ({ actorCalled }, pers
 When(/^(\w+) opens an old (.+)$/, async ({ actorCalled }, person: string, link: string) => {
   if (!isOldLink(link)) {
     throw new Error(
-      `No old link is called "${link}". Use receipt link or room link carrying its receipt, ` +
-        'or add the link to OldLink in e2e/screenplay/tasks.ts.',
+      `No old link is called "${link}". Use receipt link, receipt link to the home page ` +
+        'or room link carrying its receipt, or add the link to OldLink in e2e/screenplay/tasks.ts.',
     );
   }
   await actorCalled(person).attemptsTo(OpenOldLink(link));

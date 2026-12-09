@@ -37,10 +37,19 @@
       // Server-only code under app/api/, such as app/api/_liveblocks/, which holds the Liveblocks
       // secret key's calls: nothing outside app/api/ may import it, so it can't reach a browser
       // bundle. The owner's decision on #239 (docs/engineering/code-layout.md).
-      "restrictedDirectImportersDetection": {
-        "files": ["app/api/**/*"],
-        "allowImporters": ["app/api/**/*"],
-      },
+      "restrictedDirectImportersDetection": [
+        {
+          "files": ["app/api/**/*"],
+          "allowImporters": ["app/api/**/*"],
+        },
+        // A test helper, `<module>.testing.ts`: only tests and other helpers may import it, so it
+        // can't reach production code. The owner's decision on #283
+        // (docs/engineering/testing/testing-conventions.md).
+        {
+          "files": ["**/*.testing.{ts,tsx}"],
+          "allowImporters": ["**/*.test.{ts,tsx}", "**/*.testing.{ts,tsx}"],
+        },
+      ],
       "unresolvedImportsDetection": { "enabled": true, "reportNonLiteralImports": true },
     },
   ],

@@ -287,10 +287,11 @@ const writtenSeed = immutable(
 /**
  * Single source of truth for the receipt seed, and the input schema (with descriptions) of the MCP
  * `create_receipt_room` tool. It decodes each value with rules through the codec the room reads it
- * with, and refuses a seed holding one that doesn't decode. It encodes a seed for the room's document, through `seedUpdate`.
- * A display currency equal to the receipt currency decodes as none, as the owner decided on #262,
- * and encoding refuses a seed holding one, which wouldn't decode back to itself. It refuses a seed
- * whose items don't add up to its total, or that has no items, as #235 decided.
+ * with, and refuses a seed holding one that doesn't decode. It encodes a seed for the room's
+ * document, through `seedUpdate`. A display currency equal to the receipt currency decodes as none,
+ * as the owner decided on #262, and encoding refuses a seed holding one, which wouldn't decode back
+ * to itself. It refuses a seed whose items don't add up to its total, or that has no items, as
+ * #235 decided.
  */
 export const receiptSeedSchema = z.codec(
   writtenSeed,

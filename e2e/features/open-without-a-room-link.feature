@@ -18,4 +18,5 @@ Feature: Open SplitSmart without a room link
     Examples:
       | link                           |
       | receipt link                   |
+      | receipt link to the home page  |
       | room link carrying its receipt |
