@@ -38,6 +38,21 @@ describe('RoomItems', () => {
     await expect.element(screen.getByText('€13.00 unclaimed')).toBeVisible();
   });
 
+  it('shows the tips as unclaimed until someone claims an item, then splits them', async () => {
+    const store = new ReceiptStore(new Y.Doc());
+    store.setMeta('currency', currencyCodeSchema.decode('EUR'));
+    store.setMeta('cardTipEur', amountSchema(defaultCurrencyCode).decode(2));
+    store.setMeta('cashTipEur', amountSchema(defaultCurrencyCode).decode(1));
+    store.addItem('Coupon', '', amountSchema(defaultCurrencyCode).decode(-5));
+    store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
+    const alex = store.addParticipant('Alex');
+    const screen = await render(<RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} />);
+    await expect.element(screen.getByText('€10.00 + €3.00 tip unclaimed')).toBeVisible();
+    // A discount is something claimed, so the tips go evenly to whoever claims it.
+    await userEvent.click(screen.getByRole('button', { name: 'Coupon', exact: true }));
+    await expect.element(screen.getByText('€10.00 unclaimed')).toBeVisible();
+  });
+
   it('totals the list and the unclaimed amount as the receipt rounds each item', async () => {
     // Each item rounds to ¥2, so the receipt's items come to ¥4, not the ¥3 their prices add up to.
     const store = new ReceiptStore(new Y.Doc());

@@ -8,6 +8,8 @@ type UnclaimedBannerProps = {
   /** The room's participants, whose claims are the ones that count. */
   readonly participants: readonly Participant[];
   readonly currency: CurrencyCode;
+  /** The tips no one is charged, in major units of `currency`, which show as unclaimed. */
+  readonly unassignedTip: number;
   readonly filter: 'all' | 'unclaimed' | 'mine';
   readonly onFilter: (filter: 'all' | 'unclaimed' | 'mine') => void;
 };
@@ -16,6 +18,7 @@ export function UnclaimedBanner({
   items,
   participants,
   currency,
+  unassignedTip,
   filter,
   onFilter,
 }: UnclaimedBannerProps) {
@@ -24,32 +27,33 @@ export function UnclaimedBanner({
   function formatAmount(amount: number) {
     return formatMoney(amount, currency);
   }
+  const label = claimedLabel(progress, unassignedTip, formatAmount);
 
   return (
     <section className="flex flex-wrap items-center justify-between gap-3">
       {/* min-h-6 keeps the chip's height when there's no chip, so the first item moves nothing. */}
       <div className="flex min-h-6 min-w-56 flex-1 items-center gap-3">
-        {/* With no items there's nothing to claim, so the banner shows neither bar nor chip.
-            The fill slides to a new value where the browser transitions it (Chrome, Safari), and
-            jumps in Firefox, which sizes the fill in layout. Each prefixed pseudo-element is its
-            own rule, since a browser drops a rule holding a selector it doesn't know. */}
+        {/* With no items there's nothing to claim, so the banner shows no bar, and a chip only
+            for a tip no one is charged. The fill slides to a new value where the browser
+            transitions it (Chrome, Safari), and jumps in Firefox, which sizes the fill in layout.
+            Each prefixed pseudo-element is its own rule, since a browser drops a rule holding a
+            selector it doesn't know. */}
         {progress !== null && (
-          <>
-            <progress
-              aria-label="Claimed"
-              aria-describedby={statusId}
-              max={100}
-              value={progress.percent}
-              className="h-2 flex-1 appearance-none overflow-hidden rounded-full border-0 bg-slate-200 [&::-moz-progress-bar]:bg-emerald-500 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-emerald-500 [&::-webkit-progress-value]:transition-all"
-            />
-            <span
-              id={statusId}
-              className="rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900"
-            >
-              {/* The percent reaches 100 only once every item is claimed. */}
-              {claimedLabel(progress, formatAmount)}
-            </span>
-          </>
+          <progress
+            aria-label="Claimed"
+            aria-describedby={statusId}
+            max={100}
+            value={progress.percent}
+            className="h-2 flex-1 appearance-none overflow-hidden rounded-full border-0 bg-slate-200 [&::-moz-progress-bar]:bg-emerald-500 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-emerald-500 [&::-webkit-progress-value]:transition-all"
+          />
+        )}
+        {label !== null && (
+          <span
+            id={statusId}
+            className="rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-bold text-amber-900"
+          >
+            {label}
+          </span>
         )}
       </div>
       <div className="flex gap-1 rounded-xl bg-slate-200 p-1">
@@ -68,12 +72,31 @@ export function UnclaimedBanner({
 }
 
 /**
- * What the chip says: all claimed, the money still unclaimed, or, when only free items or discounts
- * are unclaimed, how many items are.
+ * What the chip says: what's still unclaimed, all claimed, or nothing, with no items and no tip
+ * unassigned. What's unclaimed is the items' money, or, when only free items or discounts are
+ * unclaimed, how many items are, and then any tip no one is charged.
  */
-function claimedLabel(progress: ClaimProgress, formatAmount: (amount: number) => string): string {
-  if (progress.percent === 100) return 'All claimed';
-  if (progress.unclaimed > 0) return `${formatAmount(progress.unclaimed)} unclaimed`;
+function claimedLabel(
+  progress: ClaimProgress | null,
+  unassignedTip: number,
+  formatAmount: (amount: number) => string,
+): string | null {
+  const unclaimed = [
+    progress === null ? null : unclaimedItemsText(progress, formatAmount),
+    unassignedTip === 0 ? null : `${formatAmount(unassignedTip)} tip`,
+  ].filter((part) => part !== null);
+  if (unclaimed.length > 0) return `${unclaimed.join(' + ')} unclaimed`;
+  return progress === null ? null : 'All claimed';
+}
+
+/** The items still unclaimed: their money, else how many there are, or null when none is. */
+function unclaimedItemsText(
+  progress: ClaimProgress,
+  formatAmount: (amount: number) => string,
+): string | null {
+  // The percent reaches 100 only once every item is claimed.
+  if (progress.percent === 100) return null;
+  if (progress.unclaimed > 0) return formatAmount(progress.unclaimed);
   const count = progress.unclaimedItems;
-  return `${count} ${count === 1 ? 'item' : 'items'} unclaimed`;
+  return `${count} ${count === 1 ? 'item' : 'items'}`;
 }

@@ -316,6 +316,277 @@ describe('integer minor-unit splitting', () => {
   });
 });
 
+describe('splitting tips by gross charges', () => {
+  /** Each person's card and cash tip shares, in minor units, in the order a, b, c. */
+  function tipSharesOf(result: ReturnType<typeof computeReceiptMath>) {
+    return Object.values(result.perPerson).map((p) => [p.cardTipShareMinor, p.cashTipShareMinor]);
+  }
+
+  // The three receipts #295 reported, each of which broke the tip split.
+  it('gives the whole tip to the only person with charges when another claims a discount nearly as large', () => {
+    const snap = makeSnapshot('EUR', [30, -29.99], [['a'], ['b']], { cardTipEur: 5 });
+    const result = computeReceiptMath(snap);
+    expect(tipSharesOf(result)).toStrictEqual([
+      [500, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(result.unassignedTip).toBe(0);
+  });
+
+  it('splits a tip by what each person claims before their coupon', () => {
+    const snap = makeSnapshot('EUR', [40, 10, -15], [['a'], ['b'], ['b']], { cardTipEur: 6 });
+    const result = computeReceiptMath(snap);
+    expect(tipSharesOf(result)).toStrictEqual([
+      [480, 0],
+      [120, 0],
+      [0, 0],
+    ]);
+    expect(Object.values(result.perPerson).map((p) => p.totalMinor)).toStrictEqual([4480, -380, 0]);
+  });
+
+  it('charges the tip to the person with charges when a discount cancels them out', () => {
+    const snap = makeSnapshot('EUR', [20, -20], [['a'], ['b']], { cardTipEur: 6 });
+    const result = computeReceiptMath(snap);
+    expect(tipSharesOf(result)).toStrictEqual([
+      [600, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(result.unassignedTip).toBe(0);
+    expect(result.grandTotal).toBe(6);
+  });
+
+  it('weighs a shared charge by each share, and leaves a free item out', () => {
+    // a's share of the 10.01 is 5.01 and b's 5.00; the free item weighs nothing.
+    const snap = makeSnapshot('EUR', [10.01, 0], [['a', 'b'], ['c']], {
+      cardTipEur: 10.01,
+      cashTipEur: 1,
+    });
+    expect(tipSharesOf(computeReceiptMath(snap))).toStrictEqual([
+      [501, 50],
+      [500, 50],
+      [0, 0],
+    ]);
+  });
+
+  it('splits the tips evenly among claimers when no one claims a charge, by default', () => {
+    // a claims a discount and b a free item; c claims nothing, and the 8.00 charge is unclaimed.
+    const snap = makeSnapshot('EUR', [-5, 0, 8], [['a'], ['b'], []], {
+      cardTipEur: 1,
+      cashTipEur: 0.01,
+    });
+    const result = computeReceiptMath(snap);
+    expect(tipSharesOf(result)).toStrictEqual([
+      [50, 1],
+      [50, 0],
+      [0, 0],
+    ]);
+    expect(result.unassignedTip).toBe(0);
+    expect(computeReceiptMath(snap, 'evenAmongClaimers')).toStrictEqual(result);
+  });
+
+  it('leaves the tips unassigned when no one claims anything, splitting evenly', () => {
+    const snap = makeSnapshot('EUR', [8], [[]], { cardTipEur: 6, cashTipEur: 1.5 });
+    const result = computeReceiptMath(snap, 'evenAmongClaimers');
+    expect(tipSharesOf(result)).toStrictEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(result.unassignedTip).toBe(7.5);
+    expect(result.grandTotal).toBe(15.5);
+  });
+
+  it('leaves the tips unassigned when no one claims a charge, under the unassigned fallback', () => {
+    const snap = makeSnapshot('EUR', [-5, 0, 8], [['a'], ['b'], []], {
+      cardTipEur: 1,
+      cashTipEur: 0.01,
+    });
+    const result = computeReceiptMath(snap, 'unassigned');
+    expect(tipSharesOf(result)).toStrictEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(Object.values(result.perPerson).map((p) => p.totalMinor)).toStrictEqual([-500, 0, 0]);
+    expect(result.unassignedTip).toBe(1.01);
+  });
+
+  it('leaves the tips unassigned when no one claims anything, under the unassigned fallback', () => {
+    const snap = makeSnapshot('EUR', [8], [[]], { cardTipEur: 6 });
+    const result = computeReceiptMath(snap, 'unassigned');
+    expect(tipSharesOf(result)).toStrictEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(result.unassignedTip).toBe(6);
+  });
+
+  it('splits by gross charges under the unassigned fallback when someone claims a charge', () => {
+    const snap = makeSnapshot('EUR', [20, -20], [['a'], ['b']], { cardTipEur: 6 });
+    const result = computeReceiptMath(snap, 'unassigned');
+    expect(tipSharesOf(result)).toStrictEqual([
+      [600, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(result.unassignedTip).toBe(0);
+  });
+
+  it('assigns no tip when there are none, whatever is claimed', () => {
+    const snap = makeSnapshot('EUR', [8], [[]]);
+    expect(computeReceiptMath(snap).unassignedTip).toBe(0);
+  });
+
+  /** A run of `count` items of `minor` minor units each, claimed by `claimant`, or by no one. */
+  type ItemRun = readonly [count: number, minor: number, claimant: 'a' | 'b' | null];
+
+  /**
+   * A receipt in `currency`, with `exponent` decimals, whose items are `runs`, among the first
+   * `participantCount` of makeSnapshot's participants, with `details`.
+   */
+  function shrunkSnapshot(
+    [currency, exponent]: readonly [string | undefined, number],
+    participantCount: number,
+    runs: readonly ItemRun[],
+    details: Partial<Readonly<Record<keyof RoomMeta, unknown>>>,
+  ): RoomSnapshot {
+    const items = runs.flatMap(([count, minor, claimant]) =>
+      Array.from({ length: count }, () => ({
+        amount: minor / 10 ** exponent,
+        claimants: claimant === null ? [] : [claimant],
+      })),
+    );
+    const snap = makeSnapshot(
+      currency,
+      items.map(({ amount }) => amount),
+      items.map(({ claimants }) => claimants),
+      details,
+    );
+    return { ...snap, participants: snap.participants.slice(0, participantCount) };
+  }
+
+  // Found by a local run on #PRNUM.
+  it.each([
+    [
+      ['jpy', 0],
+      1,
+      [
+        [2, 0, null],
+        [1, -1, 'a'],
+      ],
+      { cashTipEur: 1, displayCurrency: 'eur', bankUsd: 0.01 },
+      [[0, 1]],
+    ],
+    [
+      ['krw', 0],
+      2,
+      [[1, -1, 'b']],
+      { cashTipEur: 1, displayCurrency: 'jpy', bankUsd: 0.01, rate: 0.0001 },
+      [
+        [0, 0],
+        [0, 1],
+      ],
+    ],
+    [
+      [undefined, 2],
+      1,
+      [
+        [1, 0, null],
+        [1, -1, 'a'],
+      ],
+      { cardTipEur: 0.01, displayCurrency: 'eur', bankUsd: 0.01 },
+      [[1, 0]],
+    ],
+    [
+      ['krw', 0],
+      1,
+      [
+        [1, 0, null],
+        [1, -1, 'a'],
+      ],
+      { cashTipEur: 1, displayCurrency: 'eur', bankUsd: 0.01, rate: 0.0001 },
+      [[0, 1]],
+    ],
+    [
+      ['usd', 2],
+      1,
+      [
+        [1, 0, null],
+        [1, -1, 'a'],
+      ],
+      { cashTipEur: 0.01, displayCurrency: 'usd' },
+      [[0, 1]],
+    ],
+    [
+      ['eur', 2],
+      1,
+      [
+        [1, MAX_MINOR, null],
+        [1, -MAX_MINOR, 'a'],
+        [1, MAX_MINOR, null],
+        [1, -MAX_MINOR, 'a'],
+        [164, MAX_MINOR, null],
+        [1, -MAX_MINOR, 'a'],
+        [31, MAX_MINOR, null],
+      ],
+      { cardTipEur: MAX_MINOR / 100, displayCurrency: 'kwd' },
+      [[MAX_MINOR, 0]],
+    ],
+    [
+      ['kwd', 3],
+      1,
+      [
+        [199, MAX_MINOR, null],
+        [1, -MAX_MINOR, 'a'],
+      ],
+      { cardTipEur: MAX_MINOR / 1000, displayCurrency: '', rate: 5e-324 },
+      [[MAX_MINOR, 0]],
+    ],
+    [
+      ['eur', 2],
+      1,
+      [[1, -MAX_MINOR, 'a']],
+      { cardTipEur: MAX_MINOR / 100, displayCurrency: 'kwd' },
+      [[MAX_MINOR, 0]],
+    ],
+    [
+      ['clf', 4],
+      1,
+      [[1, -MAX_MINOR, 'a']],
+      { cashTipEur: -0.0001, displayCurrency: '', rate: 5e-324 },
+      [[0, -1]],
+    ],
+    [
+      ['jpy', 0],
+      1,
+      [
+        [75, MAX_MINOR, null],
+        [1, -MAX_MINOR, 'a'],
+        [2, MAX_MINOR, null],
+        [1, -MAX_MINOR, 'a'],
+        [2, MAX_MINOR, null],
+        [1, -MAX_MINOR, 'a'],
+        [118, MAX_MINOR, null],
+      ],
+      { cardTipEur: MAX_MINOR, displayCurrency: 'jpy', rate: 5e-324 },
+      [[MAX_MINOR, 0]],
+    ],
+  ] as const)(
+    'gives the tips of a %j receipt with %i participants, claimed as shrunk to, to whoever claims a discount',
+    (currency, participantCount, runs, details, expected) => {
+      // Found by the tip properties while tips were split by each person's items net of their
+      // discounts: those who claim only discounts weighed nothing, so the tips went to no one.
+      const snap = shrunkSnapshot(currency, participantCount, runs, details);
+      const result = computeReceiptMath(snap);
+      expect(tipSharesOf(result)).toStrictEqual(expected);
+      expect(result.unassignedTip).toBe(0);
+    },
+  );
+});
+
 describe('choosing the display currency and rate', () => {
   it('shows a bank charge in USD at the bank rate when no display currency is set', () => {
     const snap = makeSnapshot('EUR', [100], [['a']], { bankUsd: 110, rate: 1.05 });

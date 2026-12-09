@@ -3,6 +3,7 @@ import {
   type ParticipantId,
   type ReceiptItem,
   type RoomSnapshot,
+  type TipFallback,
   bankChargeCurrency,
 } from './roomSnapshot';
 import { amountOrZero } from '../money/amount';
@@ -39,6 +40,11 @@ export type ReceiptMath = {
   readonly grandTotal: number;
   readonly effectiveRate: number | null;
   readonly isEstimatedRate: boolean;
+  /**
+   * The tips no one is charged, in major units of the receipt currency: both tips when the tip
+   * split leaves them unassigned, else 0. The grand total still counts them.
+   */
+  readonly unassignedTip: number;
   /** Each participant's totals, by participant id. */
   readonly perPerson: Readonly<Record<ParticipantId, PersonTotal>>;
 };
@@ -218,22 +224,32 @@ export function shareItems(
   }));
 }
 
-export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
+/** The tip split's fallback the room uses, until a setting lets it choose. */
+const DEFAULT_TIP_FALLBACK: TipFallback = 'evenAmongClaimers';
+
+/**
+ * Works out a receipt's totals and each participant's share of them. Each participant pays their
+ * shares of the items they claim, and a share of each tip, weighted by their gross charges: their
+ * shares of the items priced above zero, before discounts. When no participant has charges,
+ * `tipFallback` decides who the tips go to, as TipFallback says; the room uses
+ * `evenAmongClaimers`.
+ */
+export function computeReceiptMath(
+  snapshot: RoomSnapshot,
+  tipFallback: TipFallback = DEFAULT_TIP_FALLBACK,
+): ReceiptMath {
   const { currency } = snapshot;
   const exp = currencyExponent(currency);
   // Filled in place below, as a local working value; ReceiptMath gives callers each total as readonly.
   const perPerson: Record<ParticipantId, { -readonly [K in keyof PersonTotal]: PersonTotal[K] }> =
     {};
 
-  const itemShares = shareItems(snapshot.items, snapshot.participants, currency).flatMap(
-    ({ shares }) => shares,
-  );
+  const shared = shareItems(snapshot.items, snapshot.participants, currency);
+  const itemShares = shared.flatMap(({ shares }) => shares);
   snapshot.participants.forEach((participant) => {
     perPerson[participant.id] = {
       participant,
-      itemsSubtotalMinor: itemShares
-        .filter((share) => share.participant.id === participant.id)
-        .reduce((sum, { minor }) => sum + minor, 0),
+      itemsSubtotalMinor: sharesOf(itemShares, participant),
       cardTipShareMinor: 0,
       cashTipShareMinor: 0,
       totalMinor: 0,
@@ -249,16 +265,17 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
   const people = Object.values(perPerson);
   const cardTipMinor = toMinor(amountOrZero(snapshot.cardTipEur), currency);
   const cashTipMinor = toMinor(amountOrZero(snapshot.cashTipEur), currency);
-  allocate(cardTipMinor, people, (person) => person.itemsSubtotalMinor).forEach(
-    ({ part: person, share }) => {
-      person.cardTipShareMinor = share;
-    },
-  );
-  allocate(cashTipMinor, people, (person) => person.itemsSubtotalMinor).forEach(
-    ({ part: person, share }) => {
-      person.cashTipShareMinor = share;
-    },
-  );
+  // With no weights, the tips are unassigned: every weight is 0, so allocate gives everyone 0.
+  const weights = tipWeights(shared, snapshot.participants, currency, tipFallback);
+  function weightOf(person: { readonly participant: Participant }) {
+    return weights?.get(person.participant.id) ?? 0;
+  }
+  allocate(cardTipMinor, people, weightOf).forEach(({ part: person, share }) => {
+    person.cardTipShareMinor = share;
+  });
+  allocate(cashTipMinor, people, weightOf).forEach(({ part: person, share }) => {
+    person.cashTipShareMinor = share;
+  });
   people.forEach((person) => {
     person.totalMinor =
       person.itemsSubtotalMinor + person.cardTipShareMinor + person.cashTipShareMinor;
@@ -302,6 +319,7 @@ export function computeReceiptMath(snapshot: RoomSnapshot): ReceiptMath {
     grandTotal: fromMinor(cardTotalMinor + cashTipMinor, currency),
     effectiveRate: conversion.kind === 'converting' ? conversion.effectiveRate : null,
     isEstimatedRate: conversion.kind === 'converting' ? conversion.isEstimatedRate : true,
+    unassignedTip: weights === null ? fromMinor(cardTipMinor + cashTipMinor, currency) : 0,
     perPerson,
   };
 }
@@ -312,14 +330,65 @@ function subtotalMinor(items: readonly ReceiptItem[], currency: CurrencyCode) {
 }
 
 /**
- * The amounts of the items priced above zero added up, as subtotalMinor adds them, leaving out
- * free items and discount lines.
+ * Whether an item is a charge: priced above zero in minor units of `currency`, so neither free nor a
+ * discount line.
  */
+function isCharge(item: ReceiptItem, currency: CurrencyCode) {
+  return toMinor(amountOrZero(item.eur), currency) > 0;
+}
+
+/** The amounts of the charges among `items` added up, as subtotalMinor adds them. */
 function chargesMinor(items: readonly ReceiptItem[], currency: CurrencyCode) {
-  return items.reduce(
-    (sum, item) => sum + Math.max(0, toMinor(amountOrZero(item.eur), currency)),
-    0,
+  return subtotalMinor(
+    items.filter((item) => isCharge(item, currency)),
+    currency,
   );
+}
+
+/** What `participant`'s shares among `shares` add up to, in minor units. */
+function sharesOf(shares: readonly ItemShare[], participant: Participant) {
+  return shares
+    .filter((share) => share.participant.id === participant.id)
+    .reduce((sum, { minor }) => sum + minor, 0);
+}
+
+/**
+ * Each participant's weight in a tip's split, by participant id, or null when the tip is left
+ * unassigned. The weight is the participant's gross charges: their shares of the charges, as
+ * isCharge decides, in `shared`. When no participant has charges, `fallback` decides, as
+ * TipFallback says.
+ */
+function tipWeights(
+  shared: readonly SharedItem[],
+  participants: readonly Participant[],
+  currency: CurrencyCode,
+  fallback: TipFallback,
+): ReadonlyMap<ParticipantId, number> | null {
+  const chargeShares = shared
+    .filter(({ item }) => isCharge(item, currency))
+    .flatMap(({ shares }) => shares);
+  const charges = new Map(
+    participants.map((participant) => [participant.id, sharesOf(chargeShares, participant)]),
+  );
+  // A share of a charge is never below zero, so any charges above zero make a positive sum.
+  if ([...charges.values()].some((minor) => minor > 0)) return charges;
+  switch (fallback) {
+    case 'evenAmongClaimers': {
+      const claimers = new Set(
+        shared.flatMap(({ shares }) => shares.map(({ participant }) => participant.id)),
+      );
+      if (claimers.size === 0) return null;
+      return new Map(
+        participants.map((participant) => [participant.id, claimers.has(participant.id) ? 1 : 0]),
+      );
+    }
+    case 'unassigned':
+      return null;
+    default: {
+      const unhandled: never = fallback;
+      return unhandled;
+    }
+  }
 }
 
 /** Whether a receipt's totals are shown in another currency, and at what rate. */

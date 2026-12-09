@@ -3,6 +3,7 @@ import { currencyCodeSchema } from '../money/currency';
 import { describe, expect, it } from 'vitest';
 import {
   type RoomSnapshot,
+  type TipFallback,
   itemIdSchema,
   participantIdSchema,
   receiptItemFieldsSchema,
@@ -167,6 +168,187 @@ const price = fc.oneof(
   minor.map((amount) => -amount),
 );
 
+/** Either of the tip split's fallbacks. */
+const tipFallback = fc.constantFrom<TipFallback>('evenAmongClaimers', 'unassigned');
+
+/**
+ * Whether a receipt's tips are left unassigned under `fallback`: no participant claims an item priced
+ * above zero, and either the fallback leaves the tips unassigned or no participant claims anything.
+ */
+function tipUnassigned(r: Receipt, fallback: TipFallback) {
+  const claimed = r.items.filter((item) => claimantsOf(r, item).length > 0);
+  if (claimed.some((item) => item.minor > 0)) return false;
+  return fallback === 'unassigned' || claimed.length === 0;
+}
+
+/** A run of `count` items of `minor` minor units each, claimed by `claimant`, or by no one. */
+type ItemRun = readonly [count: number, minor: number, claimant: 'a' | 'b' | null];
+
+/** A receipt the properties shrank to, its items written as runs. */
+type ShrunkReceipt = Omit<Receipt, 'items'> & { readonly runs: readonly ItemRun[] };
+
+/** The receipt a shrunk one stands for, each run spelled out as its items. */
+function receiptOf({ runs, ...rest }: ShrunkReceipt): Receipt {
+  return {
+    ...rest,
+    items: runs.flatMap(([count, amount, claimant]) =>
+      Array.from({ length: count }, () => ({
+        minor: amount,
+        claims: claimant === null ? {} : claimant === 'a' ? { a: true } : { b: true },
+        offset: 0,
+      })),
+    ),
+  };
+}
+
+/**
+ * Receipts the tip properties shrank to while tips were again split by each person's items net of
+ * their discounts. In each, a participant claims a discount and no one claims a charge, so the
+ * tips go evenly to the claimers. Net weights gave those claimers nothing, so the tips vanished.
+ */
+// Found by a local run on #PRNUM.
+const shrunkGrossCharges: readonly ShrunkReceipt[] = [
+  {
+    currency: { written: 'jpy', code: 'JPY', exponent: 0 },
+    participantCount: 1,
+    runs: [
+      [2, 0, null],
+      [1, -1, 'a'],
+    ],
+    cardTipMinor: 0,
+    cashTipMinor: 1,
+    display: { written: 'eur', code: 'EUR', exponent: 2 },
+    bankUsd: 0.01,
+    rate: 0,
+  },
+  {
+    currency: { written: 'krw', code: 'KRW', exponent: 0 },
+    participantCount: 2,
+    runs: [[1, -1, 'b']],
+    cardTipMinor: 0,
+    cashTipMinor: 1,
+    display: { written: 'jpy', code: 'JPY', exponent: 0 },
+    bankUsd: 0.01,
+    rate: 0.0001,
+  },
+  {
+    currency: { written: undefined, code: 'USD', exponent: 2 },
+    participantCount: 1,
+    runs: [
+      [1, 0, null],
+      [1, -1, 'a'],
+    ],
+    cardTipMinor: 1,
+    cashTipMinor: 0,
+    display: { written: 'eur', code: 'EUR', exponent: 2 },
+    bankUsd: 0.01,
+    rate: 0,
+  },
+  {
+    currency: { written: 'krw', code: 'KRW', exponent: 0 },
+    participantCount: 1,
+    runs: [
+      [1, 0, null],
+      [1, -1, 'a'],
+    ],
+    cardTipMinor: 0,
+    cashTipMinor: 1,
+    display: { written: 'eur', code: 'EUR', exponent: 2 },
+    bankUsd: 0.01,
+    rate: 0.0001,
+  },
+  {
+    currency: { written: 'usd', code: 'USD', exponent: 2 },
+    participantCount: 1,
+    runs: [
+      [1, 0, null],
+      [1, -1, 'a'],
+    ],
+    cardTipMinor: 0,
+    cashTipMinor: 1,
+    display: { written: 'usd', code: 'USD', exponent: 2 },
+    bankUsd: 0,
+    rate: 0,
+  },
+];
+
+/**
+ * Receipts within the amount limit the tip properties shrank to, as `shrunkGrossCharges` were. In
+ * each, the one participant claims only discounts of the limit, so the whole tip goes to them.
+ */
+// Found by a local run on #PRNUM.
+const shrunkTipsWithinLimit: readonly ShrunkReceipt[] = [
+  {
+    currency: { written: 'eur', code: 'EUR', exponent: 2 },
+    participantCount: 1,
+    runs: [
+      [1, MAX_MINOR, null],
+      [1, -MAX_MINOR, 'a'],
+      [1, MAX_MINOR, null],
+      [1, -MAX_MINOR, 'a'],
+      [164, MAX_MINOR, null],
+      [1, -MAX_MINOR, 'a'],
+      [31, MAX_MINOR, null],
+    ],
+    cardTipMinor: MAX_MINOR,
+    cashTipMinor: 0,
+    display: { written: 'kwd', code: 'KWD', exponent: 3 },
+    bankUsd: 0,
+    rate: 0,
+  },
+  {
+    currency: { written: 'kwd', code: 'KWD', exponent: 3 },
+    participantCount: 1,
+    runs: [
+      [199, MAX_MINOR, null],
+      [1, -MAX_MINOR, 'a'],
+    ],
+    cardTipMinor: MAX_MINOR,
+    cashTipMinor: 0,
+    display: '',
+    bankUsd: 0,
+    rate: 5e-324,
+  },
+  {
+    currency: { written: 'eur', code: 'EUR', exponent: 2 },
+    participantCount: 1,
+    runs: [[1, -MAX_MINOR, 'a']],
+    cardTipMinor: MAX_MINOR,
+    cashTipMinor: 0,
+    display: { written: 'kwd', code: 'KWD', exponent: 3 },
+    bankUsd: 0,
+    rate: 0,
+  },
+  {
+    currency: { written: 'clf', code: 'CLF', exponent: 4 },
+    participantCount: 1,
+    runs: [[1, -MAX_MINOR, 'a']],
+    cardTipMinor: 0,
+    cashTipMinor: -1,
+    display: '',
+    bankUsd: 0,
+    rate: 5e-324,
+  },
+  {
+    currency: { written: 'jpy', code: 'JPY', exponent: 0 },
+    participantCount: 1,
+    runs: [
+      [75, MAX_MINOR, null],
+      [1, -MAX_MINOR, 'a'],
+      [2, MAX_MINOR, null],
+      [1, -MAX_MINOR, 'a'],
+      [2, MAX_MINOR, null],
+      [1, -MAX_MINOR, 'a'],
+      [118, MAX_MINOR, null],
+    ],
+    cardTipMinor: MAX_MINOR,
+    cashTipMinor: 0,
+    display: { written: 'jpy', code: 'JPY', exponent: 0 },
+    bankUsd: 0,
+    rate: 5e-324,
+  },
+];
+
 /** A receipt whose items may be free or discounts, so its total may be zero or below. */
 const pricedReceipt = fc
   .tuple(receipt, fc.array(price, { minLength: 6, maxLength: 6 }))
@@ -174,6 +356,21 @@ const pricedReceipt = fc
     ...r,
     items: r.items.map((item, index) => ({ ...item, minor: prices[index] ?? 0 })),
   }));
+
+/**
+ * The portion of a tip a person's share is within one unit of: none while it's unassigned, else
+ * their part of the gross charges, else, with none, an even part among claimers.
+ */
+function tipPortion(
+  unassigned: boolean,
+  gross: number,
+  totalGross: number,
+  even: { readonly claims: boolean; readonly claimers: number },
+) {
+  if (unassigned) return 0;
+  if (totalGross > 0) return gross / totalGross;
+  return even.claims ? 1 / even.claimers : 0;
+}
 
 describe('allocateMinor', () => {
   const weights = fc.array(fc.oneof(fc.constant(0), fc.integer({ min: 1, max: 1_000_000 })), {
@@ -374,10 +571,11 @@ describe('computeReceiptMath', () => {
         const claimedMinor = sum(
           r.items.filter((item) => claimantsOf(r, item).length > 0).map((item) => item.minor),
         );
-        const anyoneOwes = claimedMinor > 0;
+        // No item is a discount, so the tips are split whenever any participant claims an item.
+        const anyoneClaims = r.items.some((item) => claimantsOf(r, item).length > 0);
         expect(sum(people.map((p) => p.itemsSubtotalMinor))).toBe(claimedMinor);
-        expect(sum(people.map((p) => p.cardTipShareMinor))).toBe(anyoneOwes ? r.cardTipMinor : 0);
-        expect(sum(people.map((p) => p.cashTipShareMinor))).toBe(anyoneOwes ? r.cashTipMinor : 0);
+        expect(sum(people.map((p) => p.cardTipShareMinor))).toBe(anyoneClaims ? r.cardTipMinor : 0);
+        expect(sum(people.map((p) => p.cashTipShareMinor))).toBe(anyoneClaims ? r.cashTipMinor : 0);
         people.forEach((p) => {
           expect(p.totalMinor).toBe(
             p.itemsSubtotalMinor + p.cardTipShareMinor + p.cashTipShareMinor,
@@ -407,18 +605,45 @@ describe('computeReceiptMath', () => {
     );
   });
 
-  it('splits each tip in proportion to what each person claimed', () => {
+  it("splits each tip by each person's gross charges, else as the fallback says", () => {
     fc.assert(
-      fc.property(receipt, (r) => {
-        const people = Object.values(computeReceiptMath(snapshotOf(r)).perPerson);
-        const claimedMinor = sum(people.map((p) => p.itemsSubtotalMinor));
-        if (claimedMinor === 0) return;
+      fc.property(pricedReceipt, tipFallback, (r, fallback) => {
+        const snapshot = snapshotOf(r);
+        const result = computeReceiptMath(snapshot, fallback);
+        const people = Object.values(result.perPerson);
+        // Each person's gross charges: their shares of the items priced above zero.
+        const charges = shareItems(snapshot.items, snapshot.participants, snapshot.currency)
+          .filter((_, index) => (r.items[index]?.minor ?? 0) > 0)
+          .flatMap(({ shares }) => shares);
+        function grossOf(id: string) {
+          return sum(
+            charges.filter((share) => share.participant.id === id).map(({ minor }) => minor),
+          );
+        }
+        const claimers = new Set<string>(
+          r.items.flatMap((item) => claimantsOf(r, item)).map((label) => idOf(label)),
+        );
+        const totalGross = sum(people.map((p) => grossOf(p.participant.id)));
+        const unassigned = tipUnassigned(r, fallback);
+        expect(result.unassignedTip).toBe(
+          unassigned ? major(r.cardTipMinor + r.cashTipMinor, r.currency.exponent) : 0,
+        );
         people.forEach((p) => {
-          const portion = p.itemsSubtotalMinor / claimedMinor;
+          const portion = tipPortion(unassigned, grossOf(p.participant.id), totalGross, {
+            claims: claimers.has(p.participant.id),
+            claimers: claimers.size,
+          });
           expect(Math.abs(p.cardTipShareMinor - r.cardTipMinor * portion)).toBeLessThan(1);
           expect(Math.abs(p.cashTipShareMinor - r.cashTipMinor * portion)).toBeLessThan(1);
         });
       }),
+      {
+        // Found by a local run on #PRNUM.
+        examples: shrunkGrossCharges.map((shrunk): readonly [Receipt, TipFallback] => [
+          receiptOf(shrunk),
+          'evenAmongClaimers',
+        ]),
+      },
     );
   });
 
@@ -513,19 +738,6 @@ const receiptWithinLimit = anyDecimals.chain((currency) =>
   }),
 );
 
-/**
- * A receipt the schema accepts in which no participant claims a discount, so no one's items come to
- * less than zero. An unclaimed discount, a stranger's claim aside, still lowers the total. A claimed
- * discount can make a tip share pass the safe integers, which #295 tracks: splitting tips by gross
- * charges will let the tip property take any receipt.
- */
-const receiptWithinLimitNoClaimedDiscount = receiptWithinLimit.map((r): Receipt => ({
-  ...r,
-  items: r.items.map((item) =>
-    item.minor < 0 ? { ...item, claims: { stranger: item.claims.stranger ?? false } } : item,
-  ),
-}));
-
 /** `values` added up exactly, past `Number.MAX_SAFE_INTEGER` if need be. */
 function exactSum(values: readonly number[]) {
   return values.reduce((total, value) => total + BigInt(value), BigInt(0));
@@ -560,27 +772,44 @@ describe('computeReceiptMath within the amount limit', () => {
     );
   });
 
-  it('splits tips into shares that are safe integers adding up exactly, when no participant claims a discount', () => {
+  it('splits tips into safe integers between 0 and the tip, adding up to it, or to 0 when unassigned', () => {
     fc.assert(
-      fc.property(receiptWithinLimitNoClaimedDiscount, (r) => {
-        const people = Object.values(computeReceiptMath(snapshotOf(r)).perPerson);
+      fc.property(receiptWithinLimit, tipFallback, (r, fallback) => {
+        const result = computeReceiptMath(snapshotOf(r), fallback);
+        const people = Object.values(result.perPerson);
         const claimedMinor = exactSum(
           r.items.filter((item) => claimantsOf(r, item).length > 0).map((item) => item.minor),
         );
-        const anyoneOwes = claimedMinor > BigInt(0);
-        const cardTip = BigInt(anyoneOwes ? r.cardTipMinor : 0);
-        const cashTip = BigInt(anyoneOwes ? r.cashTipMinor : 0);
+        const unassigned = tipUnassigned(r, fallback);
+        const cardTip = unassigned ? 0 : r.cardTipMinor;
+        const cashTip = unassigned ? 0 : r.cashTipMinor;
         people.forEach((p) => {
           expect(
             [p.itemsSubtotalMinor, p.cardTipShareMinor, p.cashTipShareMinor, p.totalMinor].every(
               Number.isSafeInteger,
             ),
           ).toBe(true);
+          expect(p.cardTipShareMinor).toBeGreaterThanOrEqual(Math.min(0, r.cardTipMinor));
+          expect(p.cardTipShareMinor).toBeLessThanOrEqual(Math.max(0, r.cardTipMinor));
+          expect(p.cashTipShareMinor).toBeGreaterThanOrEqual(Math.min(0, r.cashTipMinor));
+          expect(p.cashTipShareMinor).toBeLessThanOrEqual(Math.max(0, r.cashTipMinor));
         });
-        expect(exactSum(people.map((p) => p.cardTipShareMinor))).toBe(cardTip);
-        expect(exactSum(people.map((p) => p.cashTipShareMinor))).toBe(cashTip);
-        expect(exactSum(people.map((p) => p.totalMinor))).toBe(claimedMinor + cardTip + cashTip);
+        expect(exactSum(people.map((p) => p.cardTipShareMinor))).toBe(BigInt(cardTip));
+        expect(exactSum(people.map((p) => p.cashTipShareMinor))).toBe(BigInt(cashTip));
+        expect(exactSum(people.map((p) => p.totalMinor))).toBe(
+          claimedMinor + BigInt(cardTip) + BigInt(cashTip),
+        );
+        expect(result.unassignedTip).toBe(
+          unassigned ? major(r.cardTipMinor + r.cashTipMinor, r.currency.exponent) : 0,
+        );
       }),
+      {
+        // Found by a local run on #PRNUM.
+        examples: shrunkTipsWithinLimit.map((shrunk): readonly [Receipt, TipFallback] => [
+          receiptOf(shrunk),
+          'evenAmongClaimers',
+        ]),
+      },
     );
   });
 });

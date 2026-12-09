@@ -177,6 +177,18 @@ export const roomMetaSchema = z
 export type RoomMeta = z.output<typeof roomMetaSchema>;
 
 /**
+ * Who the tips go to when no participant claims an item priced above zero, so no one has charges
+ * to split them by. The room has no setting for it yet, and splits evenly among claimers.
+ *
+ * - **`evenAmongClaimers`:** evenly among the participants who claim any item, free items and
+ *   discounts included. With no such participant, the tips are left unassigned.
+ * - **`unassigned`:** the tips are left unassigned, and the room shows them as unclaimed.
+ *
+ * The owner chose both, and the default, on #295, and may let a room choose between them later.
+ */
+export type TipFallback = 'evenAmongClaimers' | 'unassigned';
+
+/**
  * Everything a room shows: its details, participants and items, read from the room's document,
  * and the connection and peers, which the app tracks itself rather than storing.
  */

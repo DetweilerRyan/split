@@ -52,6 +52,7 @@ export function RoomItems({ store, you, mode }: RoomItemsProps) {
         items={snapshot.items}
         participants={snapshot.participants}
         currency={math.currency}
+        unassignedTip={math.unassignedTip}
         filter={filter}
         onFilter={setFilter}
       />
