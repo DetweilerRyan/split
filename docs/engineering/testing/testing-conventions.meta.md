@@ -44,6 +44,7 @@ Why tests run through the React Compiler moved with the rule to [component and h
     - Testing Library suggests a `test-utils` file that wraps `render` for every test ([Testing Library setup](#rtl-setup)).
   - **The suffix itself:** ProtonMail's WebClients (`packages/mail/store/mailSettings/mailSettings.testing.ts`), growilabs/growi and invoke-ai/InvokeAI each use `.testing.ts` for helpers beside a module. Checked with GitHub code search on 2026-12-09.
   - **No tool gives the suffix meaning.** Vitest finds tests by name, so it doesn't run a `.testing.ts` file as one ([Vitest `include`](#vitest-include)). Coverage and CRAP still score it like any module. So the rev-dep rule in [dependency direction](../dependency-direction.md) enforces who imports it, and the shared-folders check treats it as a test.
+  - **Only Vitest tests import a helper.** An end-to-end test drives the running app, not a module, so it has no use for a module's helper.
   - **Not taken:**
     - a `testing/` folder, which moves the helper away from the module it serves;
     - one shared `test-utils` file, which gathers helpers for unrelated modules;

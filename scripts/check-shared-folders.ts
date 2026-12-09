@@ -32,9 +32,9 @@ export function isTest(path: string): boolean {
 }
 
 /**
- * Whether the check covers a file, given by its path below a shared folder. A test, a test helper
- * and the `.gitkeep` that keeps an empty folder aren't shared code, and a private `_` folder's parts have
- * one user by design, as code layout says.
+ * Whether the check covers a file, given by its path below a shared folder. A test, a test
+ * helper and the `.gitkeep` that keeps an empty folder aren't shared code, and a private `_`
+ * folder's parts have one user by design, as code layout says.
  */
 export function isChecked(pathInFolder: string): boolean {
   const segments = pathInFolder.split('/');

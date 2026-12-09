@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
@@ -43,6 +43,7 @@ const layout: Readonly<Record<string, string>> = {
   'src/data/keep.ts': keep,
   'src/polyfills/keep.ts': keep,
   'app/keep.ts': keep,
+  'e2e/keep.ts': keep,
 };
 
 /** A throwaway project holding the real config, the app's `@/` alias, `base` and `files`. */
@@ -244,13 +245,13 @@ describe('.rev-dep.config.jsonc', () => {
     });
   });
 
-  // A test helper, from the owner's decision on #283. Every importer that isn't a test or another
-  // helper is refused, in each way in, including a look-alike name; tests and helpers anywhere,
-  // and a `.tsx` helper, are allowed.
+  // A test helper, from the owner's decision on #283. Every importer that isn't a Vitest test or
+  // another helper is refused, in each way in and from each folder, including a look-alike name;
+  // tests and helpers anywhere, and a `.tsx` helper, are allowed.
   describe('*.testing.ts', () => {
     const helper = 'src/domain/receipt/issues.testing';
 
-    it('fails each way a file that isn’t a test could import it', () => {
+    it('fails each way a file that isn’t a Vitest test could import it', () => {
       const importers = {
         'src/domain/receipt/parent.ts': `import { o } from './issues.testing.ts';\nexport const a = o;\n`,
         'src/domain/receipt/typeonly.ts': `import type { O } from './issues.testing.ts';\nexport type T = O;\n`,
@@ -271,6 +272,39 @@ describe('.rev-dep.config.jsonc', () => {
       expect(output).toContain(
         `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
       );
+      expect(status).toBe(1);
+    });
+
+    // A helper and a file that isn't a Vitest test importing it, in each folder of `layout`, in
+    // e2e/, under app/ as `.tsx`, and with other extensions. A rule that lets a folder import, or
+    // stops covering a helper there or of that extension, fails on that pair.
+    it('fails a file that isn’t a Vitest test, in any folder, importing a helper of any extension', () => {
+      const pairs: readonly (readonly [importer: string, helper: string])[] = [
+        ['scripts/use.ts', 'scripts/help.testing.ts'],
+        ['app/api/use.ts', 'app/api/help.testing.ts'],
+        ['src/sync/use.ts', 'src/sync/help.testing.ts'],
+        ['src/services/use.ts', 'src/services/help.testing.ts'],
+        ['src/utils/use.ts', 'src/utils/help.testing.ts'],
+        ['src/hooks/use.ts', 'src/hooks/help.testing.ts'],
+        ['e2e/x.steps.ts', 'e2e/help.testing.ts'],
+        ['e2e/x.spec.ts', 'e2e/help.testing.ts'],
+        ['app/r/View.tsx', 'app/r/View.testing.tsx'],
+        ['src/domain/mts/use.ts', 'src/domain/mts/help.testing.mts'],
+        ['src/domain/js/use.ts', 'src/domain/js/help.testing.js'],
+      ];
+      const files = Object.fromEntries(
+        pairs.flatMap(([importer, file], index) => [
+          [file, 'export const o = 1;\n'],
+          [importer, `import { o } from './${basename(file)}';\nexport const u${index} = o;\n`],
+        ]),
+      );
+      const { status, output } = check(files);
+
+      expect(output).toContain('Config lint: no issues');
+      for (const [importer, file] of pairs) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${file}`);
+      }
+      expect(output).toContain(`Restricted Direct Importers Issues (${pairs.length})`);
       expect(status).toBe(1);
     });
 
