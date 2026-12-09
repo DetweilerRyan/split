@@ -57,6 +57,26 @@ describe('throwawayDistDir', () => {
     );
   });
 
+  it('refuses the prefix after anything else, such as another folder, so the folder stays at the root', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: pathCharacter, minLength: 1 }), suffix, (before, rest) => {
+        expect(() => throwawayDistDir({ THROWAWAY_DIST_DIR: `${before}${PREFIX}${rest}` })).toThrow(
+          REFUSED,
+        );
+      }),
+    );
+  });
+
+  it('refuses the prefix with another character in place of its dot', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(...'aZ09_-/\\'), suffix, (other, rest) => {
+        expect(() =>
+          throwawayDistDir({ THROWAWAY_DIST_DIR: `${other}${PREFIX.slice(1)}${rest}` }),
+        ).toThrow(REFUSED);
+      }),
+    );
+  });
+
   it('refuses a separator or a dot anywhere after the prefix, so the folder stays at the root', () => {
     fc.assert(
       fc.property(
