@@ -27,6 +27,7 @@ The last two rows are UI, which may import any layer. Folders not in the table h
   - **Code that routes or modules in one folder share stays in that folder.**
   - **Move it to `src/components/` or `src/hooks/`** when a second route needs it, not before. `npm run lint` fails a module there that isn't imported from two or more folders, not counting tests and test helpers, through [`scripts/check-shared-folders.ts`](../../scripts/check-shared-folders.ts).
   - **From `app/`, import `src/` through the `@/` alias,** such as `@/domain/<subject>/<module>`. Within a folder, import relatively.
+- **A component's stories go beside it,** in `<Component>.stories.tsx`, as [Stories](stories.md#where-a-story-lives) says. A story doesn't count as a user of a module in `src/components/` or `src/hooks/`.
 - **Keep a React component or hook out of any module a `unit` test loads,** directly or through another import. Give it a module of its own. The `unit` project builds code without the React Compiler, so such a file's coverage would split in two.
 - **Display code is UI,** so it goes beside the UI that uses it, by the rule above, not in `src/utils/` or `src/domain/`.
 - **The app's environment variables are parsed in `src/env.ts`,** as [types and schemas](types-and-schemas.md#the-environment) says. It sits at `src/`'s root, outside the layers.

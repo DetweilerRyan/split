@@ -1,0 +1,90 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, fn } from 'storybook/test';
+import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
+import { participantNamed } from '@/domain/receipt/roomSnapshot.testing';
+import { AppBar } from './AppBar';
+
+/** The purchase time a room reads from `stored`, the text it stores. */
+function purchasedAt(stored: string) {
+  return roomMetaSchema.parse({ purchasedAt: stored }).purchasedAt;
+}
+
+const meta = {
+  component: AppBar,
+  args: {
+    title: 'Trattoria Da Enzo',
+    purchasedAt: purchasedAt('2026-03-06T19:30'),
+    mealType: 'Dinner',
+    connection: { status: 'connected' },
+    peers: [{ id: 'peer-1', name: 'Alex' }],
+    you: null,
+    editing: false,
+    onDetails: fn(),
+    onIdentity: fn(),
+    onEdit: fn(),
+    onShare: fn(),
+  },
+} satisfies Meta<typeof AppBar>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Before the person has said who they are. */
+export const NotChosen: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Who are you?' }));
+    await expect(args.onIdentity).toHaveBeenCalledOnce();
+  },
+};
+
+/** The person has chosen who they are, and is editing the receipt. */
+export const Editing: Story = {
+  args: {
+    you: participantNamed('Alex', 0),
+    editing: true,
+    peers: [
+      { id: 'peer-1', name: 'Alex' },
+      { id: 'peer-2', name: 'Sam' },
+      { id: 'peer-3', name: 'Jo' },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Done editing receipt' })).toBeVisible();
+  },
+};
+
+/** A long title, meal and name, which truncate rather than push the buttons off a phone. */
+export const LongText: Story = {
+  args: {
+    title: 'Ristorante Pizzeria Al Vecchio Mulino di San Giovanni in Persiceto',
+    mealType: 'Late dinner with the whole extended family after the wedding',
+    you: participantNamed('Maximiliana Konstantinopoulou', 1),
+  },
+};
+
+/** Offline, from a receipt with no date or meal on it. */
+export const Offline: Story = {
+  args: {
+    connection: { status: 'disconnected' },
+    peers: [],
+    purchasedAt: purchasedAt(''),
+    mealType: '',
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Date not on receipt')).toBeVisible();
+    await expect(canvas.getByText('Offline')).toBeVisible();
+  },
+};
+
+/** Reconnecting, with a purchase time that isn't a date, which shows as written. */
+export const Reconnecting: Story = {
+  args: {
+    connection: { status: 'reconnecting' },
+    purchasedAt: purchasedAt('last Friday'),
+  },
+};
+
+/** A title with no letter to show as its initial. */
+export const NoInitial: Story = {
+  args: { title: '' },
+};

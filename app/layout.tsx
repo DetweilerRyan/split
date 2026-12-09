@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { fontHosts, fontStylesheet } from './fonts';
 import './index.css';
 
 export const metadata: Metadata = {
@@ -16,14 +17,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href={fontHosts.stylesheet} />
+        <link rel="preconnect" href={fontHosts.files} crossOrigin="anonymous" />
         {/* The root layout wraps every route, so the font loads on all pages. The rule targets the Pages Router. */}
         {/* oxlint-disable-next-line nextjs/no-page-custom-font */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap"
-          rel="stylesheet"
-        />
+        <link href={fontStylesheet} rel="stylesheet" />
       </head>
       <body>{children}</body>
     </html>

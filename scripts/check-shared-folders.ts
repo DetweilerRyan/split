@@ -2,7 +2,7 @@
 // Fails when a module in src/components/ or src/hooks/ is used from fewer than two folders. Those
 // folders hold UI that more than one route uses, and code one route or module uses lives beside
 // it, as docs/engineering/code-layout.md says. rev-dep finds each module's importers, through `@/`
-// aliases and relative paths; imports from tests and test helpers don't count. `npm run lint` runs
+// aliases and relative paths; imports from tests, test helpers and stories don't count. `npm run lint` runs
 // it from the repository root. Why it works this way is in docs/engineering/code-layout.meta.md,
 // under "Shared folders are checked"; read that only when changing or questioning the script.
 //
@@ -24,30 +24,31 @@ const revDep = fileURLToPath(new URL('../node_modules/.bin/rev-dep', import.meta
 
 /**
  * Whether a file is a test or a test helper, as docs/engineering/testing/testing-conventions.md
- * names them: `<module>.<kind>.test.<ext>` and `<module>.testing.<ext>`.
+ * names them: `<module>.<kind>.test.<ext>` and `<module>.testing.<ext>`; or a story,
+ * `<Component>.stories.<ext>`, as docs/engineering/stories.md names it.
  */
-export function isTest(path: string): boolean {
+export function isTestOrStory(path: string): boolean {
   const name = basename(path);
-  return name.includes('.test.') || name.includes('.testing.');
+  return name.includes('.test.') || name.includes('.testing.') || name.includes('.stories.');
 }
 
 /**
  * Whether the check covers a file, given by its path below a shared folder. A test, a test
- * helper and the `.gitkeep` that keeps an empty folder aren't shared code, and a private `_`
+ * helper, a story and the `.gitkeep` that keeps an empty folder aren't shared code, and a private `_`
  * folder's parts have one user by design, as code layout says.
  */
 export function isChecked(pathInFolder: string): boolean {
   const segments = pathInFolder.split('/');
   return (
     basename(pathInFolder) !== '.gitkeep' &&
-    !isTest(pathInFolder) &&
+    !isTestOrStory(pathInFolder) &&
     !segments.slice(0, -1).some((segment) => segment.startsWith('_'))
   );
 }
 
-/** The folders a module is used from: each importer's folder, leaving out tests. */
+/** The folders a module is used from: each importer's folder, leaving out tests and stories. */
 export function usingFolders(importers: readonly string[]): readonly string[] {
-  return [...new Set(importers.filter((importer) => !isTest(importer)).map(dirname))].sort();
+  return [...new Set(importers.filter((importer) => !isTestOrStory(importer)).map(dirname))].sort();
 }
 
 /** An error for each module used from fewer than two folders, saying what to do about it. */

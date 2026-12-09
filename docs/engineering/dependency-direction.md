@@ -14,7 +14,7 @@ Some code in this repository may import only from certain places. [rev-dep](http
 
 **Only `app/api/` may import a file under `app/api/`,** so [server-only code](code-layout.md#where-a-module-goes) can't reach a browser bundle. rev-dep's `restrictedDirectImportersDetection` checks it, and reports a breach under `Restricted Direct Importers Issues`.
 
-**Only Vitest tests (`.test.` files) and other `.testing` files may import a [test helper](testing/testing-conventions.md#which-project-a-test-belongs-in),** a file whose name holds `.testing.`, so test-only code can't reach the app. The same detection checks it.
+**Only Vitest tests (`.test.` files), [stories](stories.md) (`.stories.tsx` files) and other `.testing` files may import a [test helper](testing/testing-conventions.md#which-project-a-test-belongs-in),** a file whose name holds `.testing.`, so test-only code can't reach the app. The same detection checks it.
 
 The `src/` rules are the layers in [Code layout](code-layout.md). For `src/domain/` and `src/services/`, an override in [`.oxlintrc.json`](../../.oxlintrc.json) keeps out the npm packages those layers may not use, which rev-dep can't check. The `src/domain/` override also refuses JSX, since JSX imports React without an import statement. oxlint reports a breach as `eslint(no-restricted-imports)` or `react(jsx-filename-extension)`. A last `src/domain/` override refuses every global only a composition root may name, in its tests and test helpers too, for [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it). Each error says what to do instead.
 
@@ -34,7 +34,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 ## When it fails
 
 - **`Restricted Direct Importers Issues`:** a file outside `app/api/` imports one inside it. Move the code both need out of `app/api/`, into the layer [Code layout](code-layout.md) gives it.
-- **`Restricted Direct Importers Issues` naming a `.testing` file:** a file that isn't a Vitest test or another helper imports a test helper. Move what the code needs into the module, or into a module of its own.
+- **`Restricted Direct Importers Issues` naming a `.testing` file:** a file that isn't a Vitest test, a story or another helper imports a test helper. Move what the code needs into the module, or into a module of its own.
 - **`Module Boundary Issues` with `(NOT ALLOWED)`:** a file imports from outside what its rule allows. Change the import: move the code it needs inside the folder, or pass it in as a parameter. Changing what the rule allows changes the rule, so follow [Adding or changing a rule](#adding-or-changing-a-rule).
 - **`eslint(no-restricted-imports)` in `src/domain/` or `src/services/`:** the file imports a package its layer keeps out. Move the code that needs the package to a layer that may use it, as [Code layout](code-layout.md) says.
 - **`react(jsx-filename-extension)` in `src/domain/`:** the file holds JSX, which is UI. Move it beside the component that renders it.

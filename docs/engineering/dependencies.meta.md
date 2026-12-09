@@ -9,7 +9,7 @@ Why the rules in [choosing and adding dependencies](dependencies.md) are as they
 
 ## Owner approval
 
-Only the owner approves a new dependency, because each one adds something to install, update, ship to the browser and trust. A passing check or a reviewing agent can't weigh that trade. The rule was set in [#32](https://github.com/DetweilerRyan/split/pull/32) and applied on [#35](https://github.com/DetweilerRyan/split/issues/35) (`oxlint`, `oxfmt`) and [#38](https://github.com/DetweilerRyan/split/issues/38) (`vitest-browser-react`, `@vitest/browser-playwright`, `playwright`). It also covered `@vitejs/plugin-react`, approved in the session on 2026-11-21.
+Only the owner approves a new dependency, because each one adds something to install, update, ship to the browser and trust. A passing check or a reviewing agent can't weigh that trade. The rule was set in [#32](https://github.com/DetweilerRyan/split/pull/32) and applied on [#35](https://github.com/DetweilerRyan/split/issues/35) (`oxlint`, `oxfmt`) and [#38](https://github.com/DetweilerRyan/split/issues/38) (`vitest-browser-react`, `@vitest/browser-playwright`, `playwright`). It also covered `@vitejs/plugin-react`, approved in the session on 2026-11-21. On [#305](https://github.com/DetweilerRyan/split/issues/305#issuecomment-7561498517), on 2026-12-09, the owner approved `storybook`, `@storybook/nextjs-vite` and `@storybook/addon-a11y`, then `@storybook/addon-mcp` and `@storybook/addon-vitest`, each as its own approval, all as dev dependencies.
 
 ## Exact versions, at least two weeks old
 
@@ -18,4 +18,5 @@ Only the owner approves a new dependency, because each one adds something to ins
   - **A pre-1.0 package** such as `oxfmt` may change its output in a minor release, so an exact pin makes each update a deliberate change with its own diff.
   - **Packages that must match each other** need exact pins too. `@vitest/browser-playwright` declares `vitest` as an exact peer, so the two have to be updated together.
 - **Why two weeks old:** a release that has been out a while has had time for a broken or compromised version to be found and pulled before it reaches this repository. The rule was followed for every package added in #35 and #38. For example, `playwright` 1.65.0 was chosen over newer releases on 2026-11-21.
+- **The one exception so far:** Storybook 11.0.3, added on 2026-12-09, two days after its release, with the four Storybook packages added beside it. The owner said on [#305](https://github.com/DetweilerRyan/split/issues/305#issuecomment-7561498517): "i approve adding storybook 11. go ahead and bypass the two weeks old rule for this one." It covers those five packages at 11.0.3 only. The rule still applies to their updates and to every other package. The 10.x line was old enough, but its Vitest addon needs Vitest 3 or 4, and the repository has Vitest 5.
 - **Older entries** with `^` ranges were left as they are. Changing them is a separate decision.

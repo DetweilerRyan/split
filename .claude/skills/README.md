@@ -15,6 +15,20 @@ The copies differ from upstream only in formatting, applied by `npm run format`,
 
 To update them, copy the same folders from a newer upstream commit, leave out `agents/`, run `npm run format`, and change the commit above. Before adding another skill from upstream, read issue [#234](https://github.com/DetweilerRyan/split/issues/234).
 
+## Skills from Storybook
+
+These folders are edited from the skill text that the `storybook` package prints with `npx storybook skills <id>`, at version 11.0.3, under the MIT license in [LICENSE.storybook](LICENSE.storybook):
+
+| Skill           | Run it to                                                        |
+| :-------------- | :--------------------------------------------------------------- |
+| `write-stories` | Write a component's stories, one per state a person can see      |
+| `test-stories`  | Run the stories as tests, with their accessibility checks        |
+| `ui-review`     | Show the owner components and their states in a Storybook review |
+
+The edits make them follow [Stories](../../docs/engineering/stories.md): no package installs or upgrades, no module mocks, no network mocks, and stories as composition roots. They also name this repository's commands and paths.
+
+To update them, compare each with `npx storybook skills <id>` from the newer `storybook` version. Carry over what changed, keep the edits, run `npm run format`, and change the version above.
+
 ## Changing this document
 
 The reasons for these choices are in [README.meta.md](README.meta.md). Read it only when changing or questioning them.

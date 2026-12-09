@@ -42,12 +42,12 @@
           "files": ["app/api/**/*"],
           "allowImporters": ["app/api/**/*"],
         },
-        // A test helper, `<module>.testing.ts`: only Vitest tests and other helpers may import it,
-        // so it can't reach production code. The owner's decision on #283
+        // A test helper, `<module>.testing.ts`: only Vitest tests, stories and other helpers may
+        // import it, so it can't reach production code. The owner's decisions on #283 and #305
         // (docs/engineering/testing/testing-conventions.md).
         {
           "files": ["**/*.testing.*"],
-          "allowImporters": ["**/*.test.{ts,tsx}", "**/*.testing.*"],
+          "allowImporters": ["**/*.test.{ts,tsx}", "**/*.stories.tsx", "**/*.testing.*"],
         },
       ],
       "unresolvedImportsDetection": { "enabled": true, "reportNonLiteralImports": true },

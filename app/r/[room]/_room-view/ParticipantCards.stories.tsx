@@ -1,0 +1,71 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect } from 'storybook/test';
+import { participantNamed, roomSnapshotOf } from '@/domain/receipt/roomSnapshot.testing';
+import { ParticipantCards } from './ParticipantCards';
+
+const ryan = participantNamed('Ryan', 0);
+const jameson = participantNamed('Jameson', 1);
+
+/**
+ * Ryan ate €100 and Jameson €37 of a €140 card payment (€3 card tip), with a €10 cash tip. `meta`
+ * adds to or changes the room's details, as the room stores them.
+ */
+function dinnerWith(meta: Readonly<Record<string, unknown>>) {
+  return roomSnapshotOf({
+    meta: { title: 'Dinner', currency: 'EUR', cardTipEur: 3, cashTipEur: 10, ...meta },
+    participants: [ryan, jameson],
+    items: [
+      { name: 'Meal A', eur: 100, claimedBy: [ryan] },
+      { name: 'Meal B', eur: 37, claimedBy: [jameson] },
+    ],
+  });
+}
+
+const meta = {
+  component: ParticipantCards,
+  args: { snapshot: dinnerWith({}) },
+} satisfies Meta<typeof ParticipantCards>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Totals in the receipt's own currency. */
+export const ReceiptCurrency: Story = {};
+
+/** Shares converted at the rate the bank charge gives: $154 for €140. */
+export const ConvertedByBankCharge: Story = {
+  args: { snapshot: dinnerWith({ displayCurrency: 'USD', bankUsd: 154 }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/based on bank charge$/)).toBeVisible();
+  },
+};
+
+/** Shares converted at a looked-up rate, before the bank charge is known, marked as estimates. */
+export const ConvertedByEstimatedRate: Story = {
+  args: {
+    snapshot: dinnerWith({ displayCurrency: 'USD', rate: 1.0842, rateDate: '2026-03-06' }),
+  },
+};
+
+const table = [
+  participantNamed('Maximiliana Konstantinopoulou-Papadimitriou', 0),
+  participantNamed('Jean-Baptiste Emmanuel Zorg', 1),
+  participantNamed('Ana', 2),
+  participantNamed('Siddharth', 3),
+];
+
+/** Many people, with long names, sharing one item. */
+export const LongNames: Story = {
+  args: {
+    snapshot: roomSnapshotOf({
+      meta: { currency: 'EUR' },
+      participants: table,
+      items: [{ name: 'Tasting menu', eur: 480, claimedBy: table }],
+    }),
+  },
+};
+
+/** No one has joined yet. */
+export const NoParticipants: Story = {
+  args: { snapshot: roomSnapshotOf({}) },
+};

@@ -36,6 +36,7 @@ Why tests run through the React Compiler moved with the rule to [component and h
   - **What the name does:** the real projects include it, with the property-soak setup file. `**/*.property.test.ts` already matches it, so the `property/*` lint covers it unchanged. The unit projects exclude it.
   - **Not taken:** example tests only, which would have dropped the test that caught that copy; and leaving the properties in the `.real.test.ts` file, unsoaked and unlinted.
 - **`<module>.testing.ts` holds a helper that tests of one module share.** Decided by the owner in a Claude Code session on 2026-12-09, after research, on [#283](https://github.com/DetweilerRyan/split/pull/283) ([recorded](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7539738634)).
+- **Stories may import a test helper as well,** from [#305](https://github.com/DetweilerRyan/split/issues/305). [stories.meta.md](../stories.meta.md#a-story-is-a-composition-root) says why.
   - **The case:** #283 removed the last production caller of a function that formats a seed's validation issues. Two test files of the same module still needed it.
   - **Other ecosystems keep test-only code beside the code, marked by name:**
     - Go compiles `_test.go` files only for `go test`, and its tools ignore a `testdata` folder ([Go test packages](#go-test-packages)).

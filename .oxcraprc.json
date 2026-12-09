@@ -4,6 +4,8 @@
   // scores oxCrap itself. The options are in
   // scripts/oxcrap/README.md; how to respond to a finding is in docs/engineering/testing/crap-testing-practices.md.
   "files": ["src/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
+  // The default list, plus stories, which vitest.config.ts leaves out of the coverage report.
+  "ignorePatterns": ["node_modules/", ".*/", "*.test.*", "*.spec.*", "*.stories.*"],
   "limits": { "crap": 30, "complexity": 10 },
   // Every `npm test` writes this report, so run the tests first.
   "coverage": "coverage/coverage-final.json",

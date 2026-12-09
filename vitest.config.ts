@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
@@ -56,7 +57,8 @@ export default defineConfig({
       reporter: ['json'],
       reportsDirectory: 'coverage',
       include: ['src/**', 'app/**'],
-      exclude: ['**/*.test.ts', '**/*.test.tsx'],
+      // Stories aren't tests of themselves, and their project runs with coverage off.
+      exclude: ['**/*.test.ts', '**/*.test.tsx', '**/*.stories.tsx'],
     },
     projects: [
       {
@@ -155,6 +157,31 @@ export default defineConfig({
             headless: true,
             // The same locale and time zone on every machine, so a test can expect a time written
             // as the person reads it, such as "2:05 PM", from a fixed instant.
+            provider: playwright({ contextOptions: { locale: 'en-US', timezoneId: 'UTC' } }),
+            instances: [{ browser: 'chromium' }],
+          },
+        },
+      },
+      {
+        extends: true,
+        // Each story in .storybook/main.ts's `stories` as a test: it renders, its `play` passes,
+        // and axe finds no violation. docs/engineering/stories.md says what they're for.
+        plugins: [
+          storybookTest({ configDir: fileURLToPath(new URL('./.storybook', import.meta.url)) }),
+        ],
+        test: {
+          name: 'storybook',
+          // The framework's Vitest aliases send `react` to Next's own copy of React by prefix, which
+          // breaks the compiler's `react/compiler-runtime` import. This sends it to that copy too.
+          alias: {
+            'react/compiler-runtime': fileURLToPath(
+              import.meta.resolve('next/dist/compiled/react/compiler-runtime.js'),
+            ),
+          },
+          browser: {
+            enabled: true,
+            headless: true,
+            // The browser project's locale and time zone, so a story shows the same text everywhere.
             provider: playwright({ contextOptions: { locale: 'en-US', timezoneId: 'UTC' } }),
             instances: [{ browser: 'chromium' }],
           },

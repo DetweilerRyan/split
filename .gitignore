@@ -12,6 +12,8 @@ coverage/
 coverage-tooling/
 # Branch worktrees (docs/engineering/workflow/starting-work.md)
 .claude/worktrees/
+# Storybook's static build, which `npm run build-storybook` writes (docs/engineering/stories.md)
+storybook-static/
 # Playwright e2e output: the tests playwright-bdd generates from e2e/features, and run results
 .features-gen/
 test-results/

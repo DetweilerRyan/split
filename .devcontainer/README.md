@@ -48,7 +48,8 @@ Don't use the GitHub Pull Requests extension's **Checkout in Worktree** (or **Ch
 
 The container is for editing, reviewing agents' worktrees and the quick checks. Commands that need Docker run in the sandbox instead.
 
-- **In the container:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:tooling`, `npm run oxcrap`, `npm run build` and `npm run check:entry-imports`.
+- **In the container:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:tooling`, `npm run oxcrap`, `npm run build`, `npm run build-storybook` and `npm run check:entry-imports`.
+- **Storybook's dev server, `npm run storybook`, runs in the sandbox,** where `sbx port publish` reaches it, as [Stories](../docs/engineering/stories.md#viewing-them) says.
 - **In the sandbox:** `npm run test:e2e` and `npm run test:service`, which start Liveblocks' dev server in Docker, and `npm run lint:workflows`, which runs zizmor's and actionlint's images. Open a terminal there with **Remote-SSH: Connect to Host…** and `<name>.sbx`, without reopening in the container. Agents and CI run it too.
 
 ## Troubleshooting

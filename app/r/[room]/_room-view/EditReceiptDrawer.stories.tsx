@@ -1,0 +1,91 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, fn } from 'storybook/test';
+import { roomSnapshotOf } from '@/domain/receipt/roomSnapshot.testing';
+import { EditReceiptDrawer } from './EditReceiptDrawer';
+
+/** 2026-03-06 at 19:45 UTC, when a story's rate was last checked. */
+const checkedAt = 1_772_826_300_000;
+
+/** A euro receipt shown in dollars. `meta` adds to or changes its details, as the room stores them. */
+function receiptWith(meta: Readonly<Record<string, unknown>>) {
+  return roomSnapshotOf({
+    meta: {
+      title: 'Trattoria Da Enzo',
+      currency: 'EUR',
+      displayCurrency: 'USD',
+      rate: 1.0842,
+      rateDate: '2026-03-06',
+      cardTipEur: 3,
+      cashTipEur: 10,
+      ...meta,
+    },
+  });
+}
+
+const meta = {
+  component: EditReceiptDrawer,
+  args: {
+    snapshot: receiptWith({}),
+    refresh: { status: 'idle', checkedAt: null },
+    onMeta: fn(),
+    onCurrency: fn(),
+    onDisplayCurrency: fn(),
+    onRefreshRate: fn(),
+    onRate: fn(),
+    onAddItem: fn(),
+  },
+} satisfies Meta<typeof EditReceiptDrawer>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Converting to dollars at a looked-up rate. */
+export const Converting: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Refresh' }));
+    await expect(args.onRefreshRate).toHaveBeenCalledOnce();
+  },
+};
+
+/** While a refresh of the rate is out. */
+export const Refreshing: Story = {
+  args: { refresh: { status: 'refreshing', checkedAt } },
+};
+
+/** The rate was refreshed, and changed. */
+export const RateUpdated: Story = {
+  args: { refresh: { status: 'updated', checkedAt } },
+};
+
+/** The refresh failed, such as while offline. */
+export const RefreshFailed: Story = {
+  args: { refresh: { status: 'failed', checkedAt: null } },
+};
+
+/** No conversion, so there's no rate to show. */
+export const ReceiptCurrencyOnly: Story = {
+  args: { snapshot: receiptWith({ displayCurrency: null, rate: null, rateDate: '' }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  },
+};
+
+/** Amounts and a rate date a peer stored that don't decode: blank fields, each with a note. */
+export const UnreadableValues: Story = {
+  args: {
+    snapshot: receiptWith({
+      cardTipEur: 'three euros',
+      bankUsd: 'about 150 dollars',
+      rateDate: 'last week',
+    }),
+  },
+};
+
+/** A long title in its field. */
+export const LongTitle: Story = {
+  args: {
+    snapshot: receiptWith({
+      title: 'Ristorante Pizzeria Al Vecchio Mulino di San Giovanni in Persiceto',
+    }),
+  },
+};
