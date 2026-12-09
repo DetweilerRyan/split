@@ -1,14 +1,23 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'jsonc-parser';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 // The package bans in .oxlintrc.json's overrides for src/domain/ and src/services/, from #94, which
 // docs/engineering/dependency-direction.md describes, the code design principles' checks from #116
-// and #292, which code-design-principles.meta.md lists, and the browser-global checks from #286,
-// which react.meta.md lists. An override's globs match paths relative to the config, so this copies
+// and #292, and the composition-root checks from #299, which code-design-principles.meta.md lists.
+// An override's globs match paths relative to the config, so this copies
 // the real config into a throwaway project, links in the repository's own lint plugin, and runs the
 // real oxlint on files laid out like the repository.
 const config = fileURLToPath(new URL('./.oxlintrc.json', import.meta.url));
@@ -27,6 +36,12 @@ function runOxlint(files: Readonly<Record<string, string>>, format: 'unix' | 'js
   writeFileSync(
     join(cwd, 'tsconfig.json'),
     JSON.stringify({ compilerOptions: { lib: ['dom', 'esnext'], strict: true } }),
+  );
+  // Node's process and Vitest's vi, as globals, which the test files name as the repository's do.
+  writeFileSync(
+    join(cwd, 'globals.d.ts'),
+    'declare var process: { readonly env: Readonly<Record<string, string | undefined>> };\n' +
+      'declare var vi: { stubGlobal(name: string, value: unknown): void };\n',
   );
   mkdirSync(join(cwd, 'scripts'));
   symlinkSync(plugins, join(cwd, 'scripts/lint'));
@@ -174,84 +189,29 @@ function readRefusals(folder: string, names: readonly string[], rule: string) {
   return names.map((_, index) => `${folder}/reads${index}.ts:1 [${rule}]`).toSorted();
 }
 
-// Effects the shell passes into src/domain/ as arguments, from #116.
-const browser = ['navigator', 'window', 'document', 'location', 'history'];
-const storageGlobals = ['localStorage', 'sessionStorage', 'indexedDB'];
-const effects = ['fetch', 'setTimeout', 'setInterval'];
-const hiddenInputs = ['Temporal.Now.instant()', 'Math.random()'];
-
 describe('.oxlintrc.json’s code design principle checks', () => {
-  it('refuses the browser’s globals, its storage, timers and Proxy in src/domain/', () => {
-    const banned = [...browser, ...storageGlobals, ...effects, 'Proxy'];
-
-    expect(lint(readsOf('src/domain', banned))).toEqual({
-      status: 1,
-      problems: readRefusals('src/domain', banned, 'eslint(no-restricted-globals)'),
-    });
-  });
-
-  it('refuses the clock and randomness in src/domain/', () => {
-    expect(lint(readsOf('src/domain', hiddenInputs))).toEqual({
-      status: 1,
-      problems: readRefusals('src/domain', hiddenInputs, 'eslint(no-restricted-properties)'),
-    });
-  });
-
-  it('lets src/domain/ use a parameter named like a global, and other Temporal and Math members', () => {
-    const allowed = [
-      "['here'].map((location) => location)",
-      "Temporal.PlainDate.from('2026-01-01')",
-      'Math.max(1, 2)',
-    ];
-
-    expect(lint(readsOf('src/domain', allowed))).toEqual({ status: 0, problems: [] });
-  });
-
-  it('leaves the other folders free to use IndexedDB, timers, the clock and randomness', () => {
-    const all = ['indexedDB', ...effects, ...hiddenInputs];
-
-    expect(lint({ ...readsOf('src/sync', all), ...readsOf('app', all) })).toEqual({
-      status: 0,
-      problems: [],
-    });
-  });
-
   it('refuses Date anywhere, as a value, through globalThis, window or self, or as a type', () => {
     const banned = {
       'app/now.ts': 'export const now = Date.now();\n',
       'src/domain/epoch.ts': 'export const epoch = new Date(0);\n',
-      'src/sync/global.ts': 'export const D = globalThis.Date;\n',
+      'scripts/global.ts': 'export const D = globalThis.Date;\n',
       'scripts/window.ts': 'export const D = window.Date;\n',
       'src/services/type.ts': 'export type When = { readonly at: Date };\n',
-      'e2e/domain-global.ts': 'export const D = globalThis.Date;\n',
-      'src/hooks/self.ts': 'export const D = self.Date;\n',
+      'e2e/self.ts': 'export const D = self.Date;\n',
+      // In app/ and src/, the composition-root checks refuse globalThis itself.
+      'src/sync/global.ts': 'export const D = globalThis.Date;\n',
     };
 
     expect(lint(banned)).toEqual({
       status: 1,
       problems: [
         'app/now.ts:1 [eslint(no-restricted-globals)]',
-        'e2e/domain-global.ts:1 [eslint(no-restricted-properties)]',
+        'e2e/self.ts:1 [eslint(no-restricted-properties)]',
+        'scripts/global.ts:1 [eslint(no-restricted-properties)]',
         'scripts/window.ts:1 [eslint(no-restricted-properties)]',
         'src/domain/epoch.ts:1 [eslint(no-restricted-globals)]',
-        'src/hooks/self.ts:1 [eslint(no-restricted-properties)]',
         'src/services/type.ts:1 [typescript(no-restricted-types)]',
-        'src/sync/global.ts:1 [eslint(no-restricted-properties)]',
-      ],
-    });
-  });
-
-  it('refuses Date through globalThis or self in src/domain/, whose override replaces the bans', () => {
-    expect(
-      lint({
-        'src/domain/global.ts': 'export const D = globalThis.Date;\n',
-        'src/domain/self.ts': 'export const D = self.Date;\n',
-      }),
-    ).toEqual({
-      status: 1,
-      problems: [
-        'src/domain/global.ts:1 [eslint(no-restricted-properties)]',
-        'src/domain/self.ts:1 [eslint(no-restricted-properties)]',
+        'src/sync/global.ts:1 [eslint(no-restricted-globals)]',
       ],
     });
   });
@@ -308,74 +268,6 @@ describe('.oxlintrc.json’s code design principle checks', () => {
     });
   });
 
-  it('refuses the domain’s banned globals read through globalThis or self in src/domain/', () => {
-    const names = [...browser, ...storageGlobals, ...effects];
-    const reads = names.flatMap((name) => [`globalThis.${name}`, `self.${name}`]);
-
-    expect(lint(readsOf('src/domain', reads))).toEqual({
-      status: 1,
-      problems: readRefusals('src/domain', reads, 'eslint(no-restricted-properties)'),
-    });
-  });
-
-  it('names core and shell when refusing a global read through globalThis in src/domain/', () => {
-    const { status, output } = runOxlint(
-      {
-        'src/domain/x.ts': 'export const f = globalThis.fetch;\n',
-      },
-      'json',
-    );
-
-    expect(status).toBe(1);
-    expect(output).toContain(
-      `"help": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."`,
-    );
-  });
-
-  it('refuses crypto in src/domain/, as a global or through globalThis or self, tests too', () => {
-    const files = {
-      'src/domain/bare.ts': 'export const id = crypto.randomUUID();\n',
-      'src/domain/global.ts': 'export const id = globalThis.crypto.randomUUID();\n',
-      'src/domain/self.ts': 'export const id = self.crypto.randomUUID();\n',
-      'src/domain/id.test.ts': 'export const id = crypto.randomUUID();\n',
-    };
-
-    expect(lint(files)).toEqual({
-      status: 1,
-      problems: [
-        'src/domain/bare.ts:1 [eslint(no-restricted-globals)]',
-        'src/domain/global.ts:1 [eslint(no-restricted-properties)]',
-        'src/domain/id.test.ts:1 [eslint(no-restricted-globals)]',
-        'src/domain/self.ts:1 [eslint(no-restricted-properties)]',
-      ],
-    });
-  });
-
-  it('names core and shell when refusing crypto in src/domain/', () => {
-    const { status, output } = runOxlint(
-      { 'src/domain/x.ts': 'export const id = globalThis.crypto.randomUUID();\n' },
-      'json',
-    );
-
-    expect(status).toBe(1);
-    expect(output).toContain(
-      `"help": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."`,
-    );
-  });
-
-  it('lets the shell call crypto, as a global or through globalThis or self', () => {
-    const reads = [
-      'crypto.randomUUID()',
-      'globalThis.crypto.randomUUID()',
-      'self.crypto.randomUUID()',
-    ];
-
-    expect(lint({ ...readsOf('app', reads), ...readsOf('src/sync', reads) })).toEqual({
-      status: 0,
-      problems: [],
-    });
-  });
-
   it('refuses reassigning a read-only global, and adding to a built-in’s prototype, anywhere', () => {
     const banned = {
       'app/assign.ts': 'Object = Array;\n',
@@ -403,33 +295,130 @@ describe('.oxlintrc.json’s code design principle checks', () => {
   });
 });
 
-// Globals app code reaches only through an adapter module, from #286.
-const adapted = [
-  'window',
+// The globals only a composition root names, from #299: the global objects themselves, the
+// browser's APIs, and the platform's network, randomness, timers, clock and process.
+const globalObjects = ['globalThis', 'self', 'window'];
+const browserGlobals = [
   'document',
   'navigator',
   'location',
   'history',
   'localStorage',
   'sessionStorage',
+  'indexedDB',
+  'caches',
+  'confirm',
+  'alert',
+  'prompt',
+  'matchMedia',
+  'WebSocket',
+  'addEventListener',
+  'removeEventListener',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
 ];
+const platformGlobals = [
+  'crypto',
+  'fetch',
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'clearInterval',
+  'queueMicrotask',
+  'performance',
+  'process',
+];
+const rootGlobals = [...globalObjects, ...browserGlobals, ...platformGlobals];
+// The clock and randomness, reached through a property of a global the rule allows.
+const hiddenInputs = ['Temporal.Now.instant()', 'Math.random()'];
+// Folders that aren't roots, below app/ and src/, src/domain/ among them.
+const belowRoots = ['app', 'app/r/[room]/_room-view', 'app/api/_rooms', 'src/sync', 'src/domain'];
 
-describe('.oxlintrc.json’s browser-global checks', () => {
-  it('refuses the browser’s globals in app/ and src/', () => {
+/** `readsOf` for each folder in `folders`. */
+function readsIn(folders: readonly string[], names: readonly string[]) {
+  return Object.fromEntries(folders.flatMap((folder) => Object.entries(readsOf(folder, names))));
+}
+
+/** `readRefusals` for each folder in `folders`, sorted. */
+function refusalsIn(folders: readonly string[], names: readonly string[], rule: string) {
+  return folders.flatMap((folder) => readRefusals(folder, names, rule)).toSorted();
+}
+
+/** Every global and hidden input a root may name, read in one file. */
+const everyGlobal = `export const reads = [${[...rootGlobals, ...hiddenInputs, 'process.env.HOME'].join(', ')}];\n`;
+
+/** Proxy, Date and vi.stubGlobal, which no override lets a file use. */
+const alwaysBanned = [
+  'export const p = new Proxy({}, {});',
+  'export const now = Date.now();',
+  "vi.stubGlobal('fetch', undefined);",
+  '',
+].join('\n');
+
+/**
+ * `lint`, keeping only the restricted globals and properties. A computed key and a destructured
+ * method also break dot-notation and the type-aware rules, which aren't what these tests check.
+ */
+function restrictions(files: Readonly<Record<string, string>>) {
+  const { status, problems } = lint(files);
+  return { status, problems: problems.filter((problem) => problem.includes('(no-restricted-')) };
+}
+
+/** The globals and properties banned by the one override whose files are `files`. */
+function banOf(files: readonly string[]) {
+  const { overrides } = parse(readFileSync(config, 'utf8')) as {
+    readonly overrides: readonly {
+      readonly files: readonly string[];
+      readonly rules: Readonly<Record<string, unknown>>;
+    }[];
+  };
+  const matching = overrides.filter(
+    (override) =>
+      override.files.join() === files.join() && 'no-restricted-globals' in override.rules,
+  );
+  expect(matching).toHaveLength(1);
+  return matching.map(({ rules }) => [
+    rules['no-restricted-globals'],
+    rules['no-restricted-properties'],
+  ]);
+}
+
+describe('.oxlintrc.json’s composition-root checks', () => {
+  it('refuses each global below a root in app/ and src/, src/domain/ included', () => {
+    expect(lint(readsIn(belowRoots, rootGlobals))).toEqual({
+      status: 1,
+      problems: refusalsIn(belowRoots, rootGlobals, 'eslint(no-restricted-globals)'),
+    });
+  });
+
+  it('refuses the clock and randomness below a root', () => {
+    expect(lint(readsIn(belowRoots, hiddenInputs))).toEqual({
+      status: 1,
+      problems: refusalsIn(belowRoots, hiddenInputs, 'eslint(no-restricted-properties)'),
+    });
+  });
+
+  it('refuses a global read through globalThis, self or window, destructured or computed', () => {
+    const reads = [
+      ...['fetch', 'localStorage', 'crypto', 'Date'].flatMap((name) =>
+        globalObjects.map((object) => `${object}.${name}`),
+      ),
+      "globalThis['fetch']",
+      "self['set' + 'Timeout']",
+    ];
     const files = {
-      ...readsOf('app', adapted),
-      ...readsOf('app/r/[room]/_room-view', adapted),
-      ...readsOf('src/sync', adapted),
-      ...readsOf('src/hooks', adapted),
+      ...readsIn(['app', 'src/domain'], reads),
+      'src/sync/destructured.ts': 'export const { localStorage } = globalThis;\n',
+      'src/hooks/window.ts': 'export const { fetch: get } = window;\n',
     };
 
-    expect(lint(files)).toEqual({
+    expect(restrictions(files)).toEqual({
       status: 1,
       problems: [
-        ...readRefusals('app', adapted, 'eslint(no-restricted-globals)'),
-        ...readRefusals('app/r/[room]/_room-view', adapted, 'eslint(no-restricted-globals)'),
-        ...readRefusals('src/sync', adapted, 'eslint(no-restricted-globals)'),
-        ...readRefusals('src/hooks', adapted, 'eslint(no-restricted-globals)'),
+        ...refusalsIn(['app', 'src/domain'], reads, 'eslint(no-restricted-globals)'),
+        'src/hooks/window.ts:1 [eslint(no-restricted-globals)]',
+        'src/sync/destructured.ts:1 [eslint(no-restricted-globals)]',
       ].toSorted(),
     });
   });
@@ -438,10 +427,10 @@ describe('.oxlintrc.json’s browser-global checks', () => {
     const source = [
       'export const width = window.innerWidth;',
       'export const title = document.title;',
-      "export const added = window.addEventListener('pagehide', () => undefined);",
+      "export const added = addEventListener('pagehide', () => undefined);",
       'export const server = typeof window === "undefined";',
       'export const path = location.pathname;',
-      'export const back = history.length;',
+      'export const timer: ReturnType<typeof setTimeout> | undefined = undefined;',
       '',
     ].join('\n');
 
@@ -453,132 +442,222 @@ describe('.oxlintrc.json’s browser-global checks', () => {
     });
   });
 
-  it('lets a test, and each adapter, use them, but still refuses Proxy and Date there', () => {
-    const uses = adapted.map((name) => `export const ${name}Read = ${name};`).join('\n') + '\n';
+  it('refuses the clock and randomness reached by a computed key or destructuring', () => {
     const files = {
-      'app/r/[room]/_room-view/Field.browser.test.tsx': uses,
-      'app/page.test.ts': uses,
-      'src/sync/store.test.ts': uses,
-      'src/sync/deviceStorage.ts': uses,
-      'app/r/[room]/_room-view/clipboard.ts': uses,
-      'app/r/[room]/_room-view/confirmDialog.ts': uses,
-      'app/r/[room]/_room-view/pageHide.ts': uses,
-      'app/r/[room]/_room-view/useSiteOrigin.ts': uses,
-      'app/r/[room]/_room-view/proxy.test.ts': 'export const p = new Proxy({}, {});\n',
-      'src/sync/deviceStorage.test.ts': 'export const now = Date.now();\n',
+      'app/computed.ts': "export const now = Temporal['Now'].instant();\n",
+      'app/destructured.ts': 'export const { random } = Math;\n',
+      'src/sync/computed.ts': "export const r = Math['random']();\n",
     };
 
-    expect(lint(files)).toEqual({
+    expect(restrictions(files)).toEqual({
       status: 1,
       problems: [
-        'app/r/[room]/_room-view/proxy.test.ts:1 [eslint(no-restricted-globals)]',
-        'src/sync/deviceStorage.test.ts:1 [eslint(no-restricted-globals)]',
+        'app/computed.ts:1 [eslint(no-restricted-properties)]',
+        'app/destructured.ts:1 [eslint(no-restricted-properties)]',
+        'src/sync/computed.ts:1 [eslint(no-restricted-properties)]',
       ],
     });
   });
 
-  it('refuses them in a file named like an adapter in another folder', () => {
-    const lookalikePaths = [
-      'app/pageHide.ts',
-      'app/r/other/_room-view/clipboard.ts',
-      'app/r/other/_room-view/confirmDialog.ts',
-      'app/r/other/_room-view/pageHide.ts',
-      'app/r/other/_room-view/useSiteOrigin.ts',
-      'app/r/r/_room-view/clipboard.ts',
-      'src/deviceStorage.ts',
-    ];
+  it('refuses process.env as process, and as the environment, however it’s read', () => {
+    const reads = ['process.env.HOME', "process.env['HOME']", "process['env']"];
+    const files = {
+      ...readsOf('src/sync', reads),
+      'src/sync/destructured.ts': 'export const { env } = process;\n',
+    };
 
-    expect(
-      lint(
-        Object.fromEntries(lookalikePaths.map((path) => [path, 'export const d = document;\n'])),
-      ),
-    ).toEqual({
+    expect(restrictions(files)).toEqual({
       status: 1,
-      problems: lookalikePaths
-        .map((path) => `${path}:1 [eslint(no-restricted-globals)]`)
-        .toSorted(),
+      problems: [
+        ...readRefusals('src/sync', reads, 'eslint(no-restricted-globals)'),
+        ...readRefusals('src/sync', reads, 'eslint(no-restricted-properties)'),
+        'src/sync/destructured.ts:1 [eslint(no-restricted-globals)]',
+        'src/sync/destructured.ts:1 [eslint(no-restricted-properties)]',
+      ].toSorted(),
     });
   });
 
-  it('keeps the domain’s own bans, and message, on a test in src/domain/', () => {
-    const { status, output } = runOxlint({ 'src/domain/x.test.ts': 'export const w = window;\n' });
+  it('lets code below a root log, time out a request, and use a parameter named like a global', () => {
+    const allowed = [
+      "console.warn('here')",
+      'AbortSignal.timeout(1000)',
+      "['here'].map((fetch) => fetch)",
+      "['here'].map((location) => location)",
+      "Temporal.PlainDate.from('2026-01-01')",
+      'Math.max(1, 2)',
+    ];
 
-    expect(status).toBe(1);
-    expect(output).toContain(
-      "src/domain/x.test.ts:1:18: Unexpected use of 'window'. src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md).",
-    );
+    expect(lint(readsIn(belowRoots, allowed))).toEqual({ status: 0, problems: [] });
   });
 
-  it('leaves the folders outside the app free to use them', () => {
-    expect(lint({ ...readsOf('scripts', adapted), ...readsOf('e2e', adapted) })).toEqual({
+  it('lets each root, test, test helper, setup file and polyfill name a global', () => {
+    const exempt = [
+      'app/api/rooms/route.ts',
+      'app/r/[room]/page.tsx',
+      'app/page.tsx',
+      'app/r/[room]/layout.tsx',
+      'app/r/[room]/_room-view/RoomView.root.tsx',
+      'app/page.test.ts',
+      'app/r/[room]/_room-view/Field.browser.test.tsx',
+      'src/sync/store.test.ts',
+      'src/sync/store.testing.ts',
+      'app/r/[room]/_room-view/fakes.testing.tsx',
+      'app/browser-tests.setup.ts',
+      'app/service-tests.global-setup.ts',
+      'src/polyfills/temporal.ts',
+      'src/polyfills/temporal.setup.ts',
+    ];
+
+    expect(lint(Object.fromEntries(exempt.map((path) => [path, everyGlobal])))).toEqual({
       status: 0,
       problems: [],
     });
   });
 
-  it('refuses them read through globalThis or self in app/ and src/, destructured too', () => {
-    const reads = adapted.flatMap((name) => [`globalThis.${name}`, `self.${name}`]);
+  it('still refuses Proxy, Date and vi.stubGlobal in a root, a test and a polyfill', () => {
     const files = {
-      ...readsOf('app', reads),
-      ...readsOf('src/sync', reads),
-      'src/hooks/destructured.ts': 'export const { localStorage } = globalThis;\n',
+      'app/r/[room]/_room-view/RoomView.root.tsx': alwaysBanned,
+      'app/page.test.ts': alwaysBanned,
+      'src/polyfills/temporal.ts': alwaysBanned,
+    };
+
+    expect(lint(files)).toEqual({
+      status: 1,
+      problems: Object.keys(files)
+        .flatMap((path) => [
+          `${path}:1 [eslint(no-restricted-globals)]`,
+          `${path}:2 [eslint(no-restricted-globals)]`,
+          `${path}:3 [eslint(no-restricted-properties)]`,
+        ])
+        .toSorted(),
+    });
+  });
+
+  it('refuses a global in a file named like a root outside where roots live', () => {
+    const lookalikes = [
+      'src/sync/route.ts',
+      'src/components/page.tsx',
+      'src/hooks/layout.tsx',
+      'src/components/Room.root.tsx',
+      'app/r/[room]/_room-view/RoomView.root.ts',
+      'app/api/rooms/route.tsx',
+      'app/polyfills/temporal.ts',
+      'src/sync/store.test-helpers.ts',
+    ];
+
+    expect(
+      lint(Object.fromEntries(lookalikes.map((path) => [path, 'export const f = fetch;\n']))),
+    ).toEqual({
+      status: 1,
+      problems: lookalikes.map((path) => `${path}:1 [eslint(no-restricted-globals)]`).toSorted(),
+    });
+  });
+
+  it('keeps the full ban on src/domain/’s tests and test helpers', () => {
+    const files = {
+      'src/domain/id.test.ts': 'export const id = crypto.randomUUID();\n',
+      'src/domain/receipt/seed.testing.ts': 'export const f = globalThis.fetch;\n',
+      'src/domain/clock.test.ts': 'export const now = Temporal.Now.instant();\n',
+      'src/domain/stub.test.ts': "vi.stubGlobal('fetch', undefined);\n",
     };
 
     expect(lint(files)).toEqual({
       status: 1,
       problems: [
-        ...readRefusals('app', reads, 'eslint(no-restricted-properties)'),
-        ...readRefusals('src/sync', reads, 'eslint(no-restricted-properties)'),
-        'src/hooks/destructured.ts:1 [eslint(no-restricted-properties)]',
-      ].toSorted(),
+        'src/domain/clock.test.ts:1 [eslint(no-restricted-properties)]',
+        'src/domain/id.test.ts:1 [eslint(no-restricted-globals)]',
+        'src/domain/receipt/seed.testing.ts:1 [eslint(no-restricted-globals)]',
+        'src/domain/stub.test.ts:1 [eslint(no-restricted-properties)]',
+      ],
     });
   });
 
-  it('names core and shell when refusing one read through globalThis', () => {
+  it('applies the same ban to src/domain/ as to the rest of app/ and src/', () => {
+    expect(banOf(['src/domain/**'])).toEqual(banOf(['app/**', 'src/**']));
+  });
+
+  it('refuses vi.stubGlobal in a test anywhere, called or destructured', () => {
+    const files = {
+      'app/r/[room]/_room-view/Field.browser.test.tsx': "vi.stubGlobal('fetch', undefined);\n",
+      'src/sync/store.test.ts': 'export const { stubGlobal } = vi;\n',
+      'scripts/tool.test.ts': "vi['stubGlobal']('fetch', undefined);\n",
+      'e2e/steps.test.ts': "vi.stubGlobal('fetch', undefined);\n",
+    };
+
+    expect(restrictions(files)).toEqual({
+      status: 1,
+      problems: Object.keys(files)
+        .map((path) => `${path}:1 [eslint(no-restricted-properties)]`)
+        .toSorted(),
+    });
+  });
+
+  it('lets each file the temporary #299 override lists name a global, and no namesake', () => {
+    // #299: removed by the third PR, with the override.
+    const files = {
+      'app/r/[room]/_room-view/useToast.ts': 'export const t = setTimeout;\n',
+      'src/env.ts': 'export const e = process.env.HOME;\n',
+      'app/r/other/_room-view/useToast.ts': 'export const t = setTimeout;\n',
+    };
+
+    expect(lint(files)).toEqual({
+      status: 1,
+      problems: ['app/r/other/_room-view/useToast.ts:1 [eslint(no-restricted-globals)]'],
+    });
+  });
+
+  it('leaves the folders outside app/ and src/ free to name them', () => {
+    const folders = ['scripts', 'e2e', '.'];
+
+    expect(lint(readsIn(folders, [...rootGlobals, ...hiddenInputs]))).toEqual({
+      status: 0,
+      problems: [],
+    });
+  });
+
+  it('names core and shell in each message, and what to do instead', () => {
+    const { status, output } = runOxlint({
+      'app/a.ts': 'export const a = globalThis;\n',
+      'app/b.ts': 'export const b = document;\n',
+      'app/c.ts': 'export const c = fetch;\n',
+      'app/d.ts': 'export const d = process;\n',
+    });
+
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "app/a.ts:1:18: Unexpected use of 'globalThis'. Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument, a prop or a context the root provides (core and shell, docs/engineering/code-design-principles.md).",
+    );
+    expect(output).toContain(
+      "app/b.ts:1:18: Unexpected use of 'document'. Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md).",
+    );
+    expect(output).toContain(
+      "app/c.ts:1:18: Unexpected use of 'fetch'. Only a composition root names a global. Take the network, a scheduler, the clock or randomness as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md).",
+    );
+    expect(output).toContain(
+      "app/d.ts:1:18: Unexpected use of 'process'. Only a composition root names a global. Take what this code needs from the process as an argument from the root that builds it (core and shell, docs/engineering/code-design-principles.md).",
+    );
+  });
+
+  it('names core and shell when refusing the environment, the clock or vi.stubGlobal', () => {
     const { status, output } = runOxlint(
       {
-        'app/x.ts': 'export const s = globalThis.localStorage;\n',
+        'src/sync/env.ts': 'export const e = process.env.HOME;\n',
+        'src/sync/now.ts': 'export const n = Temporal.Now.instant();\n',
+        'src/sync/stub.test.ts': "vi.stubGlobal('fetch', undefined);\n",
       },
       'json',
     );
 
     expect(status).toBe(1);
     expect(output).toContain(
-      `"help": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."`,
+      `"help": "Only a composition root reads the environment. The root passes process.env to src/env.ts's parsers, and hands the checked values down (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/types-and-schemas.md)."`,
     );
-  });
-
-  it('lets a test and an adapter read them through globalThis or self, but still refuses Date', () => {
-    const reads =
-      adapted.map((name) => `export const ${name}Read = globalThis.${name};`).join('\n') +
-      '\nexport const selfRead = self.localStorage;\n';
-    const files = {
-      'app/page.test.ts': reads,
-      'src/sync/deviceStorage.ts': reads,
-      'app/r/[room]/_room-view/clipboard.ts': reads,
-      'src/sync/deviceStorage.test.ts': 'export const D = globalThis.Date;\n',
-    };
-
-    expect(lint(files)).toEqual({
-      status: 1,
-      problems: ['src/sync/deviceStorage.test.ts:1 [eslint(no-restricted-properties)]'],
-    });
-  });
-
-  it('leaves the folders outside the app free to read them through globalThis or self', () => {
-    const reads = adapted.flatMap((name) => [`globalThis.${name}`, `self.${name}`]);
-
-    expect(lint({ ...readsOf('scripts', reads), ...readsOf('e2e', reads) })).toEqual({
-      status: 0,
-      problems: [],
-    });
-  });
-
-  it('lets app code use a parameter named like a global', () => {
-    expect(lint(readsOf('app', ["['here'].map((location) => location)"]))).toEqual({
-      status: 0,
-      problems: [],
-    });
+    expect(output).toContain(
+      `"help": "Only a composition root names a global. Take the time, a clock or a random value as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."`,
+    );
+    expect(output).toContain(
+      `"help": "Pass the code a fake instead of replacing a global, which every module that names it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."`,
+    );
   });
 });
 
