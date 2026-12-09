@@ -365,12 +365,18 @@ function restrictions(files: Readonly<Record<string, string>>) {
   return { status, problems: problems.filter((problem) => problem.includes('(no-restricted-')) };
 }
 
-/** The globals and properties banned by the one override whose files are `files`. */
+/** A restricted global's name, or a restricted property as `object.property`. */
+type Restriction = { readonly name?: string; readonly object?: string; readonly property?: string };
+
+/**
+ * The globals and properties banned by the one override whose files are `files`, by name only:
+ * each copy words its messages for its own folder.
+ */
 function banOf(files: readonly string[]) {
   const { overrides } = parse(readFileSync(config, 'utf8')) as {
     readonly overrides: readonly {
       readonly files: readonly string[];
-      readonly rules: Readonly<Record<string, unknown>>;
+      readonly rules: Readonly<Record<string, readonly (string | Restriction)[]>>;
     }[];
   };
   const matching = overrides.filter(
@@ -378,10 +384,13 @@ function banOf(files: readonly string[]) {
       override.files.join() === files.join() && 'no-restricted-globals' in override.rules,
   );
   expect(matching).toHaveLength(1);
-  return matching.map(({ rules }) => [
-    rules['no-restricted-globals'],
-    rules['no-restricted-properties'],
-  ]);
+  return matching.map(({ rules }) =>
+    ['no-restricted-globals', 'no-restricted-properties'].map((rule) =>
+      (rules[rule] ?? [])
+        .filter((entry) => typeof entry !== 'string')
+        .map((entry) => entry.name ?? `${entry.object}.${entry.property}`),
+    ),
+  );
 }
 
 describe('.oxlintrc.json’s composition-root checks', () => {
@@ -533,7 +542,7 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     });
   });
 
-  it('refuses a global in a file named like a root outside where roots live', () => {
+  it('refuses a global in a file named like a root or a setup file, outside where they live', () => {
     const lookalikes = [
       'src/sync/route.ts',
       'src/components/page.tsx',
@@ -543,6 +552,10 @@ describe('.oxlintrc.json’s composition-root checks', () => {
       'app/api/rooms/route.tsx',
       'app/polyfills/temporal.ts',
       'src/sync/store.test-helpers.ts',
+      // Only the four setup files are exempt, by path, not any file named like one.
+      'app/r/[room]/_room-view/room.setup.ts',
+      'src/sync/sync.global-setup.ts',
+      'app/api/browser-tests.setup.ts',
     ];
 
     expect(
@@ -621,20 +634,43 @@ describe('.oxlintrc.json’s composition-root checks', () => {
       'app/b.ts': 'export const b = document;\n',
       'app/c.ts': 'export const c = fetch;\n',
       'app/d.ts': 'export const d = process;\n',
+      'app/e.ts': 'export const e = location;\n',
     });
 
     expect(status).toBe(1);
     expect(output).toContain(
-      "app/a.ts:1:18: Unexpected use of 'globalThis'. Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument, a prop or a context the root provides (core and shell, docs/engineering/code-design-principles.md).",
+      "app/a.ts:1:18: Unexpected use of 'globalThis'. Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md).",
     );
     expect(output).toContain(
-      "app/b.ts:1:18: Unexpected use of 'document'. Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md).",
+      "app/b.ts:1:18: Unexpected use of 'document'. Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md).",
     );
     expect(output).toContain(
       "app/c.ts:1:18: Unexpected use of 'fetch'. Only a composition root names a global. Take the network, a scheduler, the clock or randomness as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md).",
     );
     expect(output).toContain(
-      "app/d.ts:1:18: Unexpected use of 'process'. Only a composition root names a global. Take what this code needs from the process as an argument from the root that builds it (core and shell, docs/engineering/code-design-principles.md).",
+      "app/d.ts:1:18: Unexpected use of 'process'. Only a composition root names a global. Take what this code needs from the process as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md).",
+    );
+    expect(output).toContain(
+      "app/e.ts:1:18: Unexpected use of 'location'. Only a composition root names a global. Read the URL through next/navigation, or take this as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md).",
+    );
+  });
+
+  it('gives src/domain/ its own messages, which name no props, contexts or next', () => {
+    const { status, output } = runOxlint({
+      'src/domain/a.ts': 'export const a = globalThis;\n',
+      'src/domain/b.ts': 'export const b = location;\n',
+      'src/domain/c.ts': 'export const c = crypto;\n',
+    });
+
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "src/domain/a.ts:1:18: Unexpected use of 'globalThis'. src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading a global through globalThis, self or window still names it (core and shell, docs/engineering/code-design-principles.md).",
+    );
+    expect(output).toContain(
+      "src/domain/b.ts:1:18: Unexpected use of 'location'. src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md).",
+    );
+    expect(output).toContain(
+      "src/domain/c.ts:1:18: Unexpected use of 'crypto'. src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md).",
     );
   });
 

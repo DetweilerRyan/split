@@ -255,87 +255,87 @@
           },
           {
             "name": "globalThis",
-            "message": "Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument, a prop or a context the root provides (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "self",
-            "message": "Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument, a prop or a context the root provides (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "window",
-            "message": "Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument, a prop or a context the root provides (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "document",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "navigator",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "location",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Read the URL through next/navigation, or take this as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "history",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Read the URL through next/navigation, or take this as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "localStorage",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "sessionStorage",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "indexedDB",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "caches",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "confirm",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "alert",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "prompt",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "matchMedia",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "WebSocket",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "addEventListener",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "removeEventListener",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "requestAnimationFrame",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "cancelAnimationFrame",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "requestIdleCallback",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
           },
           {
             "name": "crypto",
@@ -371,7 +371,7 @@
           },
           {
             "name": "process",
-            "message": "Only a composition root names a global. Take what this code needs from the process as an argument from the root that builds it (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "Only a composition root names a global. Take what this code needs from the process as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
           }
         ],
         "no-restricted-properties": [
@@ -414,8 +414,12 @@
         "src/**/*.test.tsx",
         "**/*.testing.ts",
         "**/*.testing.tsx",
-        "**/*.setup.ts",
-        "**/*.global-setup.ts",
+        // Each setup file by its path, so a new one is a deliberate edit. Two are covered already,
+        // by src/polyfills/** or by sitting outside app/ and src/, and are listed so all four are.
+        "app/browser-tests.setup.ts",
+        "app/service-tests.global-setup.ts",
+        "src/polyfills/temporal.setup.ts",
+        "scripts/property-soak/property-soak.setup.ts",
         "src/polyfills/**"
       ],
       "rules": {
@@ -599,8 +603,9 @@
     },
     {
       // Core and shell (#299, #116): src/domain/ keeps the full ban, its tests and helpers included,
-      // as #296 decided. It comes last, so the exemptions above don't free them. The list copies the
-      // app/** and src/** override's, and oxlintrc.real.test.ts fails when the two differ.
+      // as #296 decided. It comes last, so the exemptions above don't free them. Its names copy the
+      // app/** and src/** override's, and oxlintrc.real.test.ts fails when they differ. Its messages
+      // are the domain's own, since the domain has no props or contexts and refuses next.
       "files": ["src/domain/**"],
       "rules": {
         "no-restricted-globals": [
@@ -615,123 +620,123 @@
           },
           {
             "name": "globalThis",
-            "message": "Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument, a prop or a context the root provides (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading a global through globalThis, self or window still names it (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "self",
-            "message": "Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument, a prop or a context the root provides (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading a global through globalThis, self or window still names it (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "window",
-            "message": "Only a composition root names a global, and reading one through globalThis, self or window still names it. Take what you need as an argument, a prop or a context the root provides (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading a global through globalThis, self or window still names it (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "document",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "navigator",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "location",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "history",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "localStorage",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "sessionStorage",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "indexedDB",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "caches",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "confirm",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "alert",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "prompt",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "matchMedia",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "WebSocket",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "addEventListener",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "removeEventListener",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "requestAnimationFrame",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "cancelAnimationFrame",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "requestIdleCallback",
-            "message": "Only a composition root names a global. Take this browser API, or what an adapter builds from it, as an argument, a prop or a context the root provides. Read the URL through next/navigation (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "crypto",
-            "message": "Only a composition root names a global. Take the network, a scheduler, the clock or randomness as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "fetch",
-            "message": "Only a composition root names a global. Take the network, a scheduler, the clock or randomness as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "setTimeout",
-            "message": "Only a composition root names a global. Take the network, a scheduler, the clock or randomness as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "clearTimeout",
-            "message": "Only a composition root names a global. Take the network, a scheduler, the clock or randomness as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "setInterval",
-            "message": "Only a composition root names a global. Take the network, a scheduler, the clock or randomness as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "clearInterval",
-            "message": "Only a composition root names a global. Take the network, a scheduler, the clock or randomness as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "queueMicrotask",
-            "message": "Only a composition root names a global. Take the network, a scheduler, the clock or randomness as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "performance",
-            "message": "Only a composition root names a global. Take the network, a scheduler, the clock or randomness as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "name": "process",
-            "message": "Only a composition root names a global. Take what this code needs from the process as an argument from the root that builds it (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           }
         ],
         "no-restricted-properties": [
@@ -739,17 +744,17 @@
           {
             "object": "Temporal",
             "property": "Now",
-            "message": "Only a composition root names a global. Take the time, a clock or a random value as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "object": "Math",
             "property": "random",
-            "message": "Only a composition root names a global. Take the time, a clock or a random value as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+            "message": "src/domain/ has no hidden inputs: take the time or the random value as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "object": "process",
             "property": "env",
-            "message": "Only a composition root reads the environment. The root passes process.env to src/env.ts's parsers, and hands the checked values down (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/types-and-schemas.md)."
+            "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
           },
           {
             "object": "vi",
