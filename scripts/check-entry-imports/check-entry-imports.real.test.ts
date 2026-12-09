@@ -3,8 +3,10 @@ import {
   cpSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -57,6 +59,36 @@ function app(scenario?: string): string {
 
 /** The root the base fixture's next.config.ts adds, which holds the linked packages. */
 const PACKAGE_ROOT = ['--package-root', '@packages'] as const;
+
+/** Next.js's own command, from the packages each throwaway app links to. */
+const nextBin = join(packages, 'next/dist/bin/next');
+
+/** Each file and folder under `folder`, with its size and when it last changed. */
+function listing(folder: string): readonly string[] {
+  return readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .map((path) => {
+      const { size, mtimeMs } = statSync(join(folder, path));
+      return `${path} ${size} ${mtimeMs}`;
+    })
+    .sort();
+}
+
+/**
+ * Overwrites each of Turbopack's cache files in `cwd`'s `.next` past its first 4 KiB, as a stale
+ * cache Next can't read. Returns how many it overwrote.
+ */
+function corruptCache(cwd: string): number {
+  const cache = join(cwd, '.next', 'cache', 'turbopack');
+  const files = readdirSync(cache, { recursive: true, encoding: 'utf8' }).filter((path) =>
+    path.endsWith('.sst'),
+  );
+  for (const file of files) {
+    const path = join(cache, file);
+    const head = readFileSync(path).subarray(0, 4096);
+    writeFileSync(path, Buffer.concat([head, Buffer.alloc(200_000, 0xa5)]));
+  }
+  return files.length;
+}
 
 /** Runs `node` with `args` in `cwd`, with Next's telemetry off so the test stays offline. */
 function node(cwd: string, args: readonly string[]) {
@@ -202,11 +234,55 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
   });
 
   // A page that doesn't parse can't show this: Next.js analyzes it as a module with no imports.
-  it("fails when Next.js can't analyze the app, printing why", async () => {
+  it("fails when Next.js can't analyze the app, printing why and that no old cache caused it", async () => {
     const { status, stdout, stderr } = await check('config-does-not-parse');
     expect({ status, stdout }).toEqual({ status: 1, stdout: '' });
-    expect(stderr).toMatch(/^next analyze --output --snapshot entry-imports failed/);
+    expect(stderr).toMatch(
+      new RegExp(
+        "^next analyze --output --snapshot entry-imports failed, so the check couldn't read the module graph. " +
+          "It analyzes into \\.next-entry-imports-\\w{6}, a folder made for this run, so no earlier build's cache caused this. " +
+          'Fix what Next names below, or run the check again if it names only Turbopack:\n',
+      ),
+    );
     expect(stderr).toContain('Failed to load next.config.ts');
+  });
+
+  it('passes, leaving .next as it was, when a stale cache there crashes next analyze (#315)', async () => {
+    const cwd = app();
+    try {
+      const analyzeIntoNext = [nextBin, 'analyze', '--output', '--snapshot', 'earlier'];
+      await node(cwd, analyzeIntoNext);
+      expect(corruptCache(cwd)).toBeGreaterThan(0);
+      const before = listing(join(cwd, '.next'));
+
+      expect(await node(cwd, [script, ...PACKAGE_ROOT])).toEqual({
+        status: 0,
+        stdout: PASSED,
+        stderr: '',
+      });
+      expect(listing(join(cwd, '.next'))).toEqual(before);
+      expect(readdirSync(cwd).filter((name) => name.startsWith('.next-entry-imports-'))).toEqual(
+        [],
+      );
+      // The cache the check left alone crashes Next's own analysis, which reads it. Only the first
+      // read crashes, since Next then drops the cache, so this runs after the check.
+      const crashed = await node(cwd, analyzeIntoNext);
+      expect(crashed.status).toBe(1);
+      expect(crashed.stderr).toContain('panicked');
+    } finally {
+      rmSync(cwd, { recursive: true });
+    }
+  });
+
+  it("fails when the app's next.config.ts doesn't build into the folder the check names", async () => {
+    const { status, stdout, stderr } = await check('config-ignores-throwaway-dist-dir');
+    expect({ status, stdout }).toEqual({ status: 1, stdout: '' });
+    expect(stderr).toMatch(
+      new RegExp(
+        '^next analyze wrote nothing to \\.next-entry-imports-\\w{6}, the folder the check named in THROWAWAY_DIST_DIR. ' +
+          "Make next.config.ts set distDir to THROWAWAY_DIST_DIR when it's set, so the analysis never shares \\.next\\.\\n$",
+      ),
+    );
   });
 
   it('follows the directive as Next.js does: a misplaced one makes no client component', async () => {
@@ -298,9 +374,15 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
 
     beforeAll(async () => {
       cwd = app();
-      await node(cwd, [script, ...PACKAGE_ROOT]);
-      const bin = join(packages, 'next/dist/bin/next');
-      const { stdout } = await node(cwd, [bin, 'analyze', 'export', '--snapshot', 'entry-imports']);
+      // Next's own analysis, into .next, since the script removes the folder it analyzes into.
+      await node(cwd, [nextBin, 'analyze', '--output', '--snapshot', 'entry-imports']);
+      const { stdout } = await node(cwd, [
+        nextBin,
+        'analyze',
+        'export',
+        '--snapshot',
+        'entry-imports',
+      ]);
       lines = stdout.trimEnd().split('\n');
       return () => rmSync(cwd, { recursive: true });
     }, TIMEOUT);

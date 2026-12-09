@@ -68,6 +68,19 @@ describe('next.config.ts', () => {
     },
   );
 
+  it('builds into a throwaway folder, keeping no cache, when THROWAWAY_DIST_DIR names one (#315)', () => {
+    expect(nextConfig({ THROWAWAY_DIST_DIR: '.next-entry-imports-a1b2c3' })).toMatchObject({
+      distDir: '.next-entry-imports-a1b2c3',
+      experimental: { turbopackFileSystemCacheForBuild: false },
+    });
+  });
+
+  it("builds into Next's own .next, with its cache, when THROWAWAY_DIST_DIR is unset", () => {
+    const config = nextConfig({});
+    expect(config).not.toHaveProperty('distDir');
+    expect(config).not.toHaveProperty('experimental');
+  });
+
   it('gives the config when the environment is well formed', () => {
     expect(nextConfig({ [BASE_URL]: 'http://localhost:1153' })).toHaveProperty('agentRules', false);
   });

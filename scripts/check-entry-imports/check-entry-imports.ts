@@ -7,15 +7,16 @@
 //
 // Usage: node scripts/check-entry-imports/check-entry-imports.ts [--package-root <name>]... [saved export]
 // Without an export, it runs `next analyze` on the app in the current folder, then reads the
-// graph `next analyze export` writes. With one, it reads that saved export instead. Each
-// `--package-root` names a root, without brackets, whose modules are packages, such as a Turbopack
-// additional root.
+// graph `next analyze export` writes. It analyzes into a folder of its own, made for the run and
+// removed after it, which it names to Next in THROWAWAY_DIST_DIR. With an export, it reads that
+// saved export instead. Each `--package-root` names a root, without brackets, whose modules are
+// packages, such as a Turbopack additional root.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Outcome, run } from './run.ts';
 
@@ -25,38 +26,75 @@ const SNAPSHOT = 'entry-imports';
 /** The analyzer's export can be several megabytes, past spawnSync's default buffer. */
 const MAX_BUFFER = 512 * 1024 * 1024;
 
-/** Runs the app's own `next` in `cwd` with `args`: its exit status, and what it printed. */
-function next(cwd: string, args: readonly string[]) {
+/** The variable that names the folder the app's next.config.ts builds into instead of `.next`. */
+const DIST_DIR_VARIABLE = 'THROWAWAY_DIST_DIR';
+
+/** What the name of the check's own build folder, at the app's root, starts with. */
+const DIST_DIR_PREFIX = '.next-entry-imports-';
+
+/** Runs the app's own `next` in `cwd` with `args` and `env`: its exit status, and what it printed. */
+function next(
+  cwd: string,
+  args: readonly string[],
+  env: Readonly<NodeJS.ProcessEnv> = process.env,
+) {
   const bin = createRequire(join(cwd, 'package.json')).resolve('next/dist/bin/next');
   const result = spawnSync(process.execPath, [bin, ...args], {
     cwd,
+    env,
     encoding: 'utf8',
     maxBuffer: MAX_BUFFER,
   });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-/** The failure of `next` run with `args`, with what it printed. */
-function failed(args: readonly string[], printed: string): Outcome {
+/** The failure of `next` run with `args`, with any `advice`, then what it printed. */
+function failed(args: readonly string[], printed: string, advice?: string): Outcome {
+  const failure = `next ${args.join(' ')} failed, so the check couldn't read the module graph`;
   return {
     status: 1,
     stdout: [],
-    stderr: [
-      `next ${args.join(' ')} failed, so the check couldn't read the module graph:`,
-      printed.trimEnd(),
-    ],
+    stderr: [advice === undefined ? `${failure}:` : `${failure}. ${advice}:`, printed.trimEnd()],
   };
 }
 
-/** The graph of the app in `cwd`, as `next analyze export` writes it, or why it couldn't be read. */
-function analyze(cwd: string): { readonly graph: string } | Outcome {
+/**
+ * The graph of the app in `cwd`, as `next analyze export` writes it, or why it couldn't be read.
+ * It analyzes into `distDir`, a fresh folder at the app's root, so no cache in `.next` can crash it.
+ */
+function analyzeInto(cwd: string, distDir: string): { readonly graph: string } | Outcome {
   const build = ['analyze', '--output', '--snapshot', SNAPSHOT];
-  const built = next(cwd, build);
-  if (built.status !== 0) return failed(build, `${built.stdout}${built.stderr}`);
-  const read = ['analyze', 'export', '--snapshot', SNAPSHOT];
+  const built = next(cwd, build, { ...process.env, [DIST_DIR_VARIABLE]: distDir });
+  if (built.status !== 0)
+    return failed(
+      build,
+      `${built.stdout}${built.stderr}`,
+      `It analyzes into ${distDir}, a folder made for this run, so no earlier build's cache caused this. ` +
+        'Fix what Next names below, or run the check again if it names only Turbopack',
+    );
+  if (!existsSync(join(cwd, distDir, 'diagnostics', 'analyze')))
+    return {
+      status: 1,
+      stdout: [],
+      stderr: [
+        `next analyze wrote nothing to ${distDir}, the folder the check named in ${DIST_DIR_VARIABLE}. ` +
+          `Make next.config.ts set distDir to ${DIST_DIR_VARIABLE} when it's set, so the analysis never shares .next.`,
+      ],
+    };
+  const read = ['analyze', 'export', '--dist-dir', distDir, '--snapshot', SNAPSHOT];
   const exported = next(cwd, read);
   if (exported.status !== 0) return failed(read, exported.stderr);
   return { graph: exported.stdout };
+}
+
+/** `analyzeInto` a folder of its own at `cwd`'s root, which it removes once it has the graph. */
+function analyze(cwd: string): { readonly graph: string } | Outcome {
+  const distDir = mkdtempSync(join(cwd, DIST_DIR_PREFIX));
+  try {
+    return analyzeInto(cwd, basename(distDir));
+  } finally {
+    rmSync(distDir, { recursive: true, force: true, maxRetries: 3 });
+  }
 }
 
 if (import.meta.main) {

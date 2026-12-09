@@ -23,6 +23,8 @@ test-results/
 /reports/
 # scripts/property-only-mutants.ts's throwaway configs, while it runs
 /.property-only-mutants-*/
+# The entry imports check's own build folder, while it runs (scripts/check-entry-imports/README.md)
+/.next-entry-imports-*/
 # Local environment files, such as the .env.local `vercel env pull` writes. .env.development is
 # committed: it holds only the Liveblocks dev server's fixed keys.
 .env*.local

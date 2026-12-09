@@ -97,3 +97,36 @@ The decisions behind each fix:
   - **A function declared at the top of the loader's body after the await doesn't count as after it,** since hoisting lets it run first. One declared in a block, or a function expression, runs only once the block or statement does.
   - **An `import()` outside every loader fails in the source too,** though the graph refuses it as an `import()` that isn't a `next/dynamic` entry. So the rule doesn't rest on how Next marks entries. `lazy-imports-past-loaders` now gets both errors for each.
 - **A RoomApp loader's own statements after its await may read `Temporal`,** since the polyfill is installed by then.
+
+## A build folder of its own, since #315
+
+[#315](https://github.com/DetweilerRyan/split/issues/315): on `main` at 4fdfec2, after several merges and builds in one checkout, `next analyze` failed three times in a row with Turbopack's `AnalyzedRoute::file_content was canceled` (`GenericFailure`). It passed once `.next` was moved aside. CI, which starts clean, passed.
+
+- **The cause:** `next analyze` reads and writes the Turbopack cache `next build` keeps in `.next/cache/turbopack`.
+  - Next 16.4.5's `build/turbopack-analyze` turns the cache on from `experimental.turbopackFileSystemCacheForBuild`.
+  - That option is on by default since 16.3 ([Next's docs](../../node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/turbopackFileSystemCache.md), line 44).
+  - The analysis also took `.next/lock` and wrote `.next/diagnostics/analyze`.
+- **The exact error wasn't reproduced** in a sandbox on 2026-12-09. Each of these passed:
+  - a build at db8bf09, then the check at 4fdfec2;
+  - a `.next` copied from a checkout last built on 2026-12-01;
+  - an analysis killed after 1 to 4 s, then run again;
+  - an analysis beside `next build`, which `.next/lock` holds back until the build ends.
+- **A cache corrupted on purpose crashes `next analyze`,** with a Turbopack panic and `GenericFailure`, the same kind of failure. The real test uses that, below.
+- **How it's fixed:** each run analyzes into a folder of its own, `.next-entry-imports-` and six characters, made with `mkdtemp` at the app's root and removed after the run.
+  - **Next has no option to name the folder for `next analyze`.** Only `next analyze export` has `--dist-dir` ([CLI reference](../../node_modules/next/dist/docs/01-app/03-api-reference/06-cli/next.md), line 287). So the check names it in `THROWAWAY_DIST_DIR`, and `next.config.ts` sets `distDir` from it.
+  - **`src/env.ts`'s `throwawayDistDir` reads the variable,** since [types and schemas](../../docs/engineering/types-and-schemas.md#the-environment) has every variable parsed there. It takes only a folder's name at the root, so the folder can't land outside the app.
+  - **The run keeps no Turbopack cache,** since no later run reads it. Next's docs advise that "to skip writing a cache that will not be read" (line 55). It saved about 0.3 s and 45 MB a run.
+  - **A folder for each run, not one fixed folder,** so two runs at once don't delete each other's. Two checks run together in one checkout both passed.
+- **Options not taken:**
+  - **Clear `.next/cache/turbopack` before each run.** It touches the app's `.next`, slows the next `next build`, and races a build running beside it.
+  - **Turn the cache off and keep `.next`.** The analysis would still take `.next`'s lock and write there.
+  - **Keep the check's own folder, and its cache, between runs.** It would start warm, but its cache could go stale the same way after a branch switch.
+- **Its cost, measured on 2026-12-09 in a sandbox with 16 cores:**
+  - **The check takes 3.6 to 4.2 s,** against 0.8 to 0.9 s after `next build`, and 4.6 s from a clean `.next`, before.
+  - **So running after the production build no longer warms it.** CI runs it there still, which costs nothing.
+- **The error for a failed analysis says no earlier build's cache caused it,** so an agent doesn't delete `.next` hoping to fix it. Turbopack can still crash on its own, so it says to run the check again then.
+- **The check fails when Next writes nothing to its folder,** as when `next.config.ts` ignores `THROWAWAY_DIST_DIR`. The analysis would then use `.next` again, and the export would find no snapshot. `config-ignores-throwaway-dist-dir` covers it.
+- **The real test corrupts the cache** in an app's `.next` after a first analysis, by overwriting each `.sst` file past its first 4 KiB.
+  - **It proves the corrupt cache crashes Next's own analysis,** by running it after the check. Next crashes on its first read only, then marks the cache invalid (`__turbo_tasks_invalidated_db`) and drops it. So a run before the check would leave it nothing stale to meet.
+  - **It failed with the check from 4fdfec2,** which crashed with the panic, and passes with this one.
+  - **It runs three analyses in a row,** so the real test takes 11 to 22 s, against 9 s, measured on 2026-12-09 in a sandbox.

@@ -54,13 +54,23 @@ Add a module to `ALLOWED`, in [`rules.ts`](rules.ts), only when it can't reach `
 
 When it says the export isn't in the form it reads, Next has changed `next analyze export`. Read [Next's bundling guide](../../node_modules/next/dist/docs/01-app/02-guides/package-bundling.md), then update [`graph.ts`](graph.ts) to read the new form. Never let the check pass an export it can't read.
 
+When `next analyze` fails, fix what Next names. The check analyzes into a fresh folder each run, so deleting `.next` won't help. If Next names only Turbopack's internals, run the check again.
+
+When it says `next analyze` wrote nothing to its folder, make [`next.config.ts`](../../next.config.ts) set `distDir` from `THROWAWAY_DIST_DIR` again.
+
 ## Running it by hand
 
 ```sh
 npm run check:entry-imports
 ```
 
-It writes the analysis to `.next/diagnostics/analyze`, as a snapshot named `entry-imports`. To check an export saved earlier instead, pass its file:
+It analyzes into a folder of its own at the root, named `.next-entry-imports-` and six characters, and saves a snapshot there named `entry-imports`.
+
+- **It makes the folder for the run, and removes it after.** So it never reads or writes `.next`, and a running `next dev` or `next build` is unaffected.
+- **It names the folder to Next in `THROWAWAY_DIST_DIR`.** [`next.config.ts`](../../next.config.ts) builds into that folder, keeping no Turbopack cache.
+- **A run killed partway leaves its folder behind.** Delete it; git ignores it.
+
+To check an export saved earlier instead, pass its file:
 
 ```sh
 node scripts/check-entry-imports/check-entry-imports.ts graph.jsonl
@@ -86,11 +96,13 @@ A module under a root other than `[project]` or `[externals]` fails the check. W
 ## Tests
 
 - **Each module's unit test,** beside it, checks that module alone. `walk.test.ts` and `run.test.ts` read in-memory exports, which [`graph.testing.ts`](graph.testing.ts) builds.
-- **[`check-entry-imports.real.test.ts`](check-entry-imports.real.test.ts)** runs it on throwaway Next.js apps built from the fixtures in [`fixtures/`](fixtures/). It analyzes each app with the repository's own Next.js, so it takes about 10 seconds.
+- **[`check-entry-imports.real.test.ts`](check-entry-imports.real.test.ts)** runs it on throwaway Next.js apps built from the fixtures in [`fixtures/`](fixtures/). It analyzes each app with the repository's own Next.js, so it takes about 20 seconds.
   - `base` is a small app laid out as the script expects.
   - Each other folder holds the files one scenario adds or replaces.
   - Each fixture file ends in `.txt`, which the test takes off as it copies.
   - The test links each app's `node_modules` to the repository's. The base app's `next.config.ts` lets Turbopack follow the link.
+  - The base app's `next.config.ts` builds into the folder `THROWAWAY_DIST_DIR` names, as the repository's does.
+  - One test corrupts Turbopack's cache in an app's `.next`, then checks that the check passes and leaves `.next` as it was.
 
 ## Changing this document
 
