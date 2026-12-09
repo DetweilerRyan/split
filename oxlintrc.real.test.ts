@@ -6,17 +6,20 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 // The package bans in .oxlintrc.json's overrides for src/domain/ and src/services/, from #94, which
-// docs/engineering/dependency-direction.md describes, and the code design principles' checks from
-// #116, which code-design-principles.meta.md lists, and the browser-global checks from #286, which
-// react.meta.md lists. An override's globs match paths relative to the config, so this copies
+// docs/engineering/dependency-direction.md describes, the code design principles' checks from #116
+// and #292, which code-design-principles.meta.md lists, and the browser-global checks from #286,
+// which react.meta.md lists. An override's globs match paths relative to the config, so this copies
 // the real config into a throwaway project, links in the repository's own lint plugin, and runs the
 // real oxlint on files laid out like the repository.
 const config = fileURLToPath(new URL('./.oxlintrc.json', import.meta.url));
 const plugins = fileURLToPath(new URL('./scripts/lint', import.meta.url));
 const oxlint = fileURLToPath(new URL('./node_modules/oxlint/bin/oxlint', import.meta.url));
 
-/** What oxlint reports in `files`, in its `unix` format, with its exit status. */
-function runOxlint(files: Readonly<Record<string, string>>) {
+/**
+ * What oxlint reports in `files`, with its exit status, in its `unix` format, or in its `default`
+ * one, which also prints a rule's help, where `no-restricted-properties` puts its message.
+ */
+function runOxlint(files: Readonly<Record<string, string>>, format: 'unix' | 'default' = 'unix') {
   const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-oxlint-'));
   onTestFinished(() => rmSync(cwd, { recursive: true }));
   copyFileSync(config, join(cwd, '.oxlintrc.json'));
@@ -33,7 +36,7 @@ function runOxlint(files: Readonly<Record<string, string>>) {
   }
   const result = spawnSync(
     process.execPath,
-    [oxlint, '-c', '.oxlintrc.json', '--format', 'unix', ...Object.keys(files)],
+    [oxlint, '-c', '.oxlintrc.json', '--format', format, ...Object.keys(files)],
     { cwd, encoding: 'utf8' },
   );
   return { status: result.status, output: result.stdout };
@@ -304,6 +307,65 @@ describe('.oxlintrc.json’s code design principle checks', () => {
       ],
     });
   });
+
+  it('refuses the domain’s banned globals read through globalThis or self in src/domain/', () => {
+    const names = [...browser, ...storageGlobals, ...effects];
+    const reads = names.flatMap((name) => [`globalThis.${name}`, `self.${name}`]);
+
+    expect(lint(readsOf('src/domain', reads))).toEqual({
+      status: 1,
+      problems: readRefusals('src/domain', reads, 'eslint(no-restricted-properties)'),
+    });
+  });
+
+  it('names core and shell when refusing a global read through globalThis in src/domain/', () => {
+    const { status, output } = runOxlint(
+      {
+        'src/domain/x.ts': 'export const f = globalThis.fetch;\n',
+      },
+      'default',
+    );
+
+    expect(status).toBe(1);
+    expect(output).toContain(
+      'help: src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md).',
+    );
+  });
+
+  it('lets globalThis.crypto and self.crypto through, in src/domain/ and app/', () => {
+    const reads = ['globalThis.crypto.randomUUID()', 'self.crypto.randomUUID()'];
+
+    expect(lint({ ...readsOf('src/domain', reads), ...readsOf('app', reads) })).toEqual({
+      status: 0,
+      problems: [],
+    });
+  });
+
+  it('refuses reassigning a read-only global, and adding to a built-in’s prototype, anywhere', () => {
+    const banned = {
+      'app/assign.ts': 'Object = Array;\n',
+      'scripts/assign.ts': 'globalThis = {};\n',
+      'src/sync/extend.ts': 'Array.prototype.last = 1;\n',
+      'e2e/extend.ts': "Object.defineProperty(String.prototype, 'shout', { value: 1 });\n",
+    };
+
+    expect(lint(banned)).toEqual({
+      status: 1,
+      problems: [
+        'app/assign.ts:1 [eslint(no-global-assign)]',
+        'e2e/extend.ts:1 [eslint(no-extend-native)]',
+        'scripts/assign.ts:1 [eslint(no-global-assign)]',
+        'src/sync/extend.ts:1 [eslint(no-extend-native)]',
+      ],
+    });
+  });
+
+  it('lets code change its own object, even one with a prototype property', () => {
+    const own =
+      'const shapes = { prototype: { sides: 0 } };\nshapes.prototype.sides = 4;\nexport { shapes };\n';
+
+    expect(lint({ 'src/sync/own.ts': own })).toEqual({ status: 0, problems: [] });
+  });
 });
 
 // Globals app code reaches only through an adapter module, from #286.
@@ -414,6 +476,64 @@ describe('.oxlintrc.json’s browser-global checks', () => {
 
   it('leaves the folders outside the app free to use them', () => {
     expect(lint({ ...readsOf('scripts', adapted), ...readsOf('e2e', adapted) })).toEqual({
+      status: 0,
+      problems: [],
+    });
+  });
+
+  it('refuses them read through globalThis or self in app/ and src/, destructured too', () => {
+    const reads = adapted.flatMap((name) => [`globalThis.${name}`, `self.${name}`]);
+    const files = {
+      ...readsOf('app', reads),
+      ...readsOf('src/sync', reads),
+      'src/hooks/destructured.ts': 'export const { localStorage } = globalThis;\n',
+    };
+
+    expect(lint(files)).toEqual({
+      status: 1,
+      problems: [
+        ...readRefusals('app', reads, 'eslint(no-restricted-properties)'),
+        ...readRefusals('src/sync', reads, 'eslint(no-restricted-properties)'),
+        'src/hooks/destructured.ts:1 [eslint(no-restricted-properties)]',
+      ].toSorted(),
+    });
+  });
+
+  it('names core and shell when refusing one read through globalThis', () => {
+    const { status, output } = runOxlint(
+      {
+        'app/x.ts': 'export const s = globalThis.localStorage;\n',
+      },
+      'default',
+    );
+
+    expect(status).toBe(1);
+    expect(output).toContain(
+      'help: Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md).',
+    );
+  });
+
+  it('lets a test and an adapter read them through globalThis or self, but still refuses Date', () => {
+    const reads =
+      adapted.map((name) => `export const ${name}Read = globalThis.${name};`).join('\n') +
+      '\nexport const selfRead = self.localStorage;\n';
+    const files = {
+      'app/page.test.ts': reads,
+      'src/sync/deviceStorage.ts': reads,
+      'app/r/[room]/_room-view/clipboard.ts': reads,
+      'src/sync/deviceStorage.test.ts': 'export const D = globalThis.Date;\n',
+    };
+
+    expect(lint(files)).toEqual({
+      status: 1,
+      problems: ['src/sync/deviceStorage.test.ts:1 [eslint(no-restricted-properties)]'],
+    });
+  });
+
+  it('leaves the folders outside the app free to read them through globalThis or self', () => {
+    const reads = adapted.flatMap((name) => [`globalThis.${name}`, `self.${name}`]);
+
+    expect(lint({ ...readsOf('scripts', reads), ...readsOf('e2e', reads) })).toEqual({
       status: 0,
       problems: [],
     });

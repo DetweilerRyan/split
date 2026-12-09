@@ -164,7 +164,10 @@ function keepClientOnFirstUse(): () => Liveblocks {
   };
 }
 
-/** This function instance's one Liveblocks client, kept while the instance is warm. */
+/**
+ * This function instance's one Liveblocks client, kept while the instance is warm. Every request
+ * the instance serves shares it on purpose: it holds the server's key, and nothing of a request's.
+ */
 export const sharedLiveblocksClient = keepClientOnFirstUse();
 
 /** `call`, with Liveblocks' refusal of the secret key turned into a `ServerNotSetUpError`. */

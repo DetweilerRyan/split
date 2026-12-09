@@ -296,6 +296,9 @@ Asked for on [#116](https://github.com/DetweilerRyan/split/issues/116): the chec
 | Deep modules    | `oxc/no-barrel-file`, with a threshold of 0                                                                                                                                                  |    0 |                                                                                                                                                                |
 | Honest types    | TypeScript's `exactOptionalPropertyTypes`                                                                                                                                                    |    2 | oxCrap's `merge` takes layers whose options may be `undefined`, which it already skipped                                                                       |
 | Honest types    | TypeScript's `noImplicitReturns`                                                                                                                                                             |    5 | Five `switch`es in oxCrap that fell off the end got a `default` that returns `undefined`                                                                       |
+| Core and shell  | `no-restricted-properties` in the `app/` and `src/` override: #286's browser globals read through `globalThis` or `self`, and in the `src/domain/` override, the domain's, since #292        |    0 |                                                                                                                                                                |
+| Least power     | `no-global-assign`, reassigning a read-only global, since #292                                                                                                                               |    0 | It was already on, as a warning, through oxlint's default `correctness` category, which `--deny-warnings` failed. It's now named, with its principle           |
+| Least power     | `no-extend-native`, adding to a built-in's prototype, since #292                                                                                                                             |    0 |                                                                                                                                                                |
 
 - **`functional/no-module-let` is a rule in the functional plugin,** not a plugin of its own. It's _contained state_'s, as the plugin's other two rules are, so it shares their file, their test setup and their `jsPlugins` entry. None of oxlint's built-in rules fits: `no-var` bans every `var` and no `let`, and `prefer-const` reports only a `let` that's never reassigned.
   - **What counts as module-level:** a `let` in the module's own scope or a namespace's, exported or not, and a `var` that no function or static block holds, since a block doesn't scope a `var`. A `let` in a top-level block, such as a `for` loop's counter, lives only as long as the block. A `declare`d one, or one in a `declare namespace` or `declare global`, names a type and holds nothing.
@@ -310,10 +313,90 @@ Asked for on [#116](https://github.com/DetweilerRyan/split/issues/116): the chec
 
 ### What the checks don't catch
 
-- **A global read through `globalThis` or `self`,** such as `globalThis.localStorage`, passes the `src/domain/` ban, which names only the globals themselves. Banning `globalThis` too would flag `createRoomId`'s `globalThis.crypto.randomUUID()`, which #116 left alone.
-- **`crypto`** isn't on the list, for the same reason.
+- **A global read through an alias of `globalThis`,** such as `const g = globalThis; g.localStorage`, or through a computed key that isn't a literal. Since #292, `no-restricted-properties` reports `globalThis.localStorage`, `self.localStorage` and `const { localStorage } = globalThis`, but it sees only the names `globalThis` and `self`.
+- **`crypto`** isn't on any list, bare or through `globalThis` or `self`, as [Globals](#globals-292) says.
+- **A new property written to a global,** such as `globalThis.cache = new Map()`. `no-global-assign` reports only reassigning a read-only global itself, and `no-extend-native` only a built-in's prototype. Review has to catch it.
+- **An import-time side effect** outside the polyfill entry. No rule here tells a module's definitions from its effects. Review has to catch it.
 - **A named re-export,** such as `export { a } from './a'`, isn't a barrel to `oxc/no-barrel-file`, which counts only `export *`. A module of only named re-exports is a pass-through that review has to catch.
-- **A module-level `const` holding a mutable object,** such as a `Map` that functions change, is state too. Review has to catch it.
+- **A module-level `const` holding a mutable object,** such as a `Map` that functions change, is state too. Since #292, _contained state_ names it, but no rule here can tell which functions change a `const`'s value. Review has to catch it.
+
+## Globals (#292)
+
+- **Asked for on [#292](https://github.com/DetweilerRyan/split/issues/292),** after web research in a session on 2026-12-09. The owner chose four changes there: each a bullet in its principle, not a seventh principle, and lint for what lint can check.
+  - **_Core and shell_: reach anything ambient through an argument or one named module.** It's the principle behind #286's adapters, `src/env.ts` and `src/domain/`'s bans. Their rules stay in [React](react.md#browser-apis) and [types and schemas](types-and-schemas.md#the-environment), which the bullet links to.
+  - **_Contained state_: no module-level mutable state outside `src/sync/`,** with request scope on the server, and a comment beside state meant to be shared. It states the rule behind a gap this sidecar recorded under [What the checks don't catch](#what-the-checks-dont-catch), which review still has to catch.
+  - **_Least power_: never write to a global or a built-in's prototype,** and import-time side effects only in the polyfill entry.
+  - **`globalThis.x` and `self.x`,** linted for the globals #286 bans.
+- **Each bullet has a test and a one-clause reason,** as [How the document is written](#how-the-document-is-written) asks.
+
+### Sources
+
+Each was read on 2026-12-09, and quoted only where the page was read.
+
+- **Miško Hevery, Google Testing Blog, 2008.** The [post](https://testing.googleblog.com/2008/08/by-miko-hevery-so-you-join-new-project.html) is titled "Singletons are Pathological Liars", dated 17 August 2008. Its body didn't render, in the issue's research or in this check, and nor did that of "Root Cause of Singletons", of 27 August. So none of Hevery's words are quoted here, and the claim credited to him, that global state hides a function's dependencies, is unverified.
+- **Michael Feathers on seams,** as Martin Fowler quotes him in [Legacy Seam](https://martinfowler.com/bliki/LegacySeam.html): "a seam is a place where you can alter behavior in your program without editing in that place". _Core and shell_'s one module or argument is such a seam, in one place.
+- **Ambient authority.** [Wikipedia](https://en.wikipedia.org/wiki/Ambient_authority): a program "is said to be using ambient authority if it only needs to specify the names of the involved object(s)". [Deno](https://docs.deno.com/runtime/fundamentals/security/) denies it by default: "Unless you specifically enable it, a program run with Deno has no access to sensitive APIs". _Core and shell_'s "ambient" borrows the term for what any module can reach by name.
+- **John Ousterhout on information leakage,** in his [CS 190 lecture on modular design](https://web.stanford.edu/~ouster/cgi-bin/cs190-winter18/lecture.php?topic=modularDesign): "Information leakage: opposite of information hiding". Reading a global named in many modules as a decision leaked into each is this document's reading, not the lecture's.
+- **Twelve-Factor on config:** "strict separation of config from code" ([config](https://12factor.net/config)). Next.js's [data security guide](https://nextjs.org/docs/app/guides/data-security) says "only the Data Access Layer should access process.env", in a "Good to know" note.
+- **React's purity rules:** "Components and Hooks should never modify values that aren't created locally in render". Its example pushes to a module-level `items` array, and "if items was created outside of the component, it holds on to its previous values and remembers changes" ([Components and Hooks must be pure](https://react.dev/reference/rules/components-and-hooks-must-be-pure)).
+- **React's `cache`:** "React will invalidate the cache for all memoized functions for each server request", and "`cache` is for use in Server Components only" ([cache](https://react.dev/reference/react/cache)). So _contained state_ names `cache` for a Server Component, and arguments everywhere else.
+- **Next's request scope.** [Its error page](https://nextjs.org/docs/messages/next-dynamic-api-wrong-context) says "A Request-time API was called outside a request scope. (Eg.: Global scope)."
+  - **No page of Next's docs says module state is shared across requests.**
+  - _Contained state_'s "every request and every user shares a server module's state" rests on two things. One is React's `cache` page, which makes per-request state something `cache` has to provide. The other is how Node loads a module once per process, which is from the session's own knowledge, not a page read.
+- **MDN on `globalThis`:** it's used "when writing to it, usually for the purpose of polyfills", and "adding properties to globalThis makes them global variables" ([globalThis](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/globalThis)).
+- **MDN on built-in prototypes:** extending them is "one misfeature that used to be prevalent". "Doing monkey patching risks forward compatibility", and "The only good reason for extending a built-in prototype is to backport the features of newer JavaScript engines" ([Inheritance and the prototype chain](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Inheritance_and_the_prototype_chain)). So a polyfill is _least power_'s one exception.
+- **Nicholas C. Zakas, [Maintainable JavaScript: Don't modify objects you don't own](https://humanwhocodes.com/blog/2010/03/02/maintainable-javascript-dont-modify-objects-you-down-own/),** 2010: "Don’t override methods, don’t add new methods, don’t remove existing methods."
+- **Import-time side effects.**
+  - webpack's [tree-shaking guide](https://webpack.js.org/guides/tree-shaking/) defines a side effect as "code that performs a special behavior when imported, other than exposing one or more exports". It adds: "An example of this are polyfills, which affect the global scope and usually do not provide an export."
+  - TypeScript's handbook says a [global-modifying module](https://www.typescriptlang.org/docs/handbook/declaration-files/templates/global-modifying-module-d-ts.html) "alters existing values in the global scope when they are imported". It calls the pattern "somewhat dangerous due to the possibility of runtime conflicts".
+  - _Least power_'s test, deleting an import nothing uses, is this document's own.
+- **ESLint's rules,** which oxlint ports:
+  - [`no-global-assign`](https://eslint.org/docs/latest/rules/no-global-assign): "This rule disallows modifications to read-only global variables." Its examples reassign the global itself, such as `Object = null`.
+  - [`no-extend-native`](https://eslint.org/docs/latest/rules/no-extend-native): "Disallows directly modifying the prototype of builtin objects." It adds: "You may want to disable this rule when working with polyfills".
+  - [`no-restricted-properties`](https://eslint.org/docs/latest/rules/no-restricted-properties): "This rule applies to both properties accessed by dot notation and destructuring."
+  - [`no-implicit-globals`](https://eslint.org/docs/latest/rules/no-implicit-globals): "This rule is mostly useful for browser scripts."
+- **oxlint's pages:** [`no-global-assign`](https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-global-assign.html) is in its `correctness` category, and "turned on by default". [`no-extend-native`](https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-extend-native.html) is `suspicious`, and [`no-restricted-properties`](https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-restricted-properties.html) is `restriction`. All three are in oxlint 1.93.0, the installed version.
+
+### Decisions
+
+- **`globalThis.crypto` stays allowed,** bare or through `self` too, in `src/domain/` as elsewhere.
+  - **Node and the browser both have it,** as they have timers and `fetch`, which [Browser APIs](react.md#browser-apis) calls directly.
+  - **In `src/domain/`, it's randomness.** `createRoomId` and `createSessionUserId` call `globalThis.crypto.randomUUID()`. _Core and shell_ asks the shell to pass randomness in, and the domain refuses `Math.random`.
+  - **Refusing it there would move the random part out of both functions,** which #292 didn't ask for. It's left to the owner, on #292's pull request.
+- **The globals through `globalThis` and `self`:**
+  - **In `app/` and `src/`, the seven #286 bans,** with #286's message and a sentence naming _core and shell_.
+  - **In `src/domain/`, every global the domain refuses,** with the domain's message. Its override replaces the rule's options, and the domain refuses timers, `fetch` and `indexedDB` too.
+  - **Tests and adapters get only the `Date` bans,** as they get only `Proxy` and `Date` under `no-restricted-globals`.
+  - **`window.x` needs no entry,** since `no-restricted-globals` already reports `window`.
+- **`no-global-assign` and `no-extend-native` take no message,** only a list of exceptions. So the comment above them in `.oxlintrc.json` names the principle, and oxlint prints its own message and help.
+- **`no-global-assign` was already on,** as a warning, through oxlint's `correctness` category, which applies when a config names no categories. `--deny-warnings` made it fail lint. It's now an error, named in the config with its principle, so the check is a choice rather than a default.
+- **`no-implicit-globals` is left off.** Every file here is a module, where a top-level declaration isn't global.
+- **`no-extend-native` needs no exception for the polyfills.** `dialog-closedby-polyfill` and `temporal-polyfill` write to built-ins from `node_modules`, which oxlint doesn't lint.
+- **The polyfill entry is `instrumentation-client.ts`,** which Next runs in the browser before the app.
+  - **It installs `Temporal` and `dialog-closedby-polyfill`,** so the bullet names the file, not "the one polyfill entry that installs `Temporal`", as #292 worded it.
+  - **`app/RoomApp.tsx`'s loaders also await `Temporal`'s polyfill,** inside a function, not on import.
+
+### Module-level mutable state in `app/` and `src/`
+
+Found at `main`'s 4584e4f, outside tests, by searching for module-level declarations, and for each `Map`, `Set` and `let` in a closure. No module-level `let` was there, in `src/sync/` or elsewhere.
+
+| Code                                         | State                                                                                         | Done                                                                                             |
+| :------------------------------------------- | :-------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| `app/api/_request-limits/rateLimit.ts`       | `hits`, a `Map` of each client's recent requests                                              | A comment beside it says every request the instance serves shares it on purpose                  |
+| `app/api/_liveblocks/liveblocks.ts`          | `sharedLiveblocksClient`, a closure that keeps one Liveblocks client                          | Its comment now says every request shares it on purpose, and that it holds nothing of one        |
+| `app/r/[room]/_room-view/useRoomProvider.ts` | `loads`, a `Map` of each room's load, for `use()`. Its route loads it with `ssr: false`       | A comment says the tab shares it on purpose, and that it runs only in the browser                |
+| `src/sync/savedIdentity.ts`                  | `listeners`, a `Set` of this tab's subscribers                                                | Nothing: `src/sync/` may hold it                                                                 |
+| `src/sync/yjsProvider.ts`                    | `providers`, a `Map` of each room's provider, and one Liveblocks client, both on `globalThis` | Nothing yet. `src/sync/` may hold the state, but writing it to `globalThis` breaks _least power_ |
+
+- **The rest hold values nothing changes:** `src/domain/money/currency.ts`'s `ReadonlySet` and `ReadonlyMap`, an `Intl.DateTimeFormat`, objects of functions, schemas and constants.
+- **`yjsProvider.ts`'s globals date from the commit that made the app a React app, 0550444,** with no reason recorded.
+  - **On `globalThis`, they survive the module loading again,** as under hot reload, so it finds the same providers.
+  - **Moving them into the module would change that,** so it's left to the owner, on #292's pull request.
+
+### What would reopen it
+
+- **oxlint gains a rule that reports a write to any property of a global,** or `no-restricted-syntax`, which could close the gaps above.
+- **The owner refuses `crypto` in `src/domain/`,** or moves `yjsProvider.ts`'s state off `globalThis`.
 
 ## No type assertions
 
