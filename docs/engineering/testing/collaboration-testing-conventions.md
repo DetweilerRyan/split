@@ -35,7 +35,7 @@ Some code's job is wiring collaborators that have tests of their own. For exampl
   Write new ones that way where it costs little, as [Prefer passing the dependency in](testing-conventions.md#replacing-external-dependencies) asks.
 
 - **Fake a store or service that opens its effects itself.** The test passes a fake that implements the interface. The real one's contract tests check what the code relies on.
-- **The edge is a browser or third-party API itself,** such as the clipboard. Fake it as [Replacing external dependencies](testing-conventions.md#replacing-external-dependencies) says. It needs no contract tests. Fake a third-party collaborator only at the edge too.
+- **The edge is a browser or third-party API itself,** such as the clipboard. The composition root passes the real one, and the test passes a fake, never replacing a global, as [Replacing external dependencies](testing-conventions.md#replacing-external-dependencies) says. It needs no contract tests. Fake a third-party collaborator only at the edge too.
 - **Keep fakes and contract tests in step.** When what a dependency is given or gives back changes meaning, change its fakes and its contract tests together.
 - **Keep at least one test that runs the code with its real dependencies,** such as one that runs the whole app.
 

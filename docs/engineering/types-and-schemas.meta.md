@@ -94,6 +94,13 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
     - **Checked for #287:** a build without `VERCEL_PROJECT_PRODUCTION_URL` shows `http://localhost:3000/api/mcp`, and one with it shows `https://<host>/api/mcp`. The host is no longer in the browser's chunks, where `env` had put the address.
   - **A deploy without the host fails its build.** Why is in [deployment.meta.md](deployment.meta.md#the-environments-variables).
   - **Not taken, on #283:** adding `src/env.ts` to the check's allow-list, which would also need zod allowed; and reading `VERCEL_PROJECT_PRODUCTION_URL` in the page, outside `src/env.ts`.
+- **Pure parsers that roots call with `process.env`,** the owner's third decision on [#299](https://github.com/DetweilerRyan/split/issues/299#issuecomment-7559790431). It replaced the rule that `src/env.ts` reads every variable itself, and nowhere else reads one.
+  - **Why:** only a composition root names a global, as [the code design principles' sidecar](code-design-principles.meta.md#only-a-composition-root-names-a-global-299) records, and `process` is one.
+  - **It still parses where the value enters.** The value enters at the root, which parses it through `src/env.ts`'s schemas before anything below sees it.
+  - **A browser root names each `NEXT_PUBLIC_` variable in full,** since Next inlines only that form, as above. Next wouldn't inline a value from the whole `process.env` passed on.
+  - **A server variable is still parsed when first needed:** the route passes a function, so `next build` still runs without secrets.
+  - **Until #299's third pull request migrates it,** `src/env.ts` still reads `process.env` itself, in #299's temporary lint override.
+- **Taking `Temporal.Now` and `performance.now()` from a root,** in [Values with rules](types-and-schemas.md#values-with-rules), is the same #299 rule. The bullet had said to read the clock with `Temporal.Now`.
 - **The document's scope,** set by the owner on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497948577): it "is about how to use typescript types and zod schemas". The deploy rule had gone here, and moved to `deployment.md`, with its principle in `error-handling.md`.
 
 ## Ids and the strings built from them

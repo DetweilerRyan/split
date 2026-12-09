@@ -33,6 +33,14 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
 - **What a route file may import** is the [entry imports check](../../scripts/check-entry-imports/README.md)'s, so this document points to it before such an import.
   - **Widened to `'use client'` files and `instrumentation-client.ts`** when #287 made the check read Next's module graph. The browser loads those before the polyfill. A server route file's own imports stay on the server.
 
+## Composition roots
+
+- **Added for [#299](https://github.com/DetweilerRyan/split/issues/299),** whose rule names the roots: a `route.ts`, `page.tsx`, `layout.tsx` or `*.root.tsx`, or an entry point a tool runs. _Core and shell_ stays framework-agnostic and points here, as the owner asked. The [code design principles' sidecar](code-design-principles.meta.md#only-a-composition-root-names-a-global-299) has the decision and its sources.
+- **Why those files:** Seemann puts a composition root "as close as possible to the application's entry point". Next runs a page, a layout or a route handler as an entry, and a container's `.root.tsx` is its only caller.
+- **Browser globals are bound in a client root,** since a server page can't reach the browser. Next says "Props passed to Client Components need to be serializable" (`01-app/01-getting-started/05-server-and-client-components.md`, Next 16.4.5), so a server page can't pass a client component a function either.
+- **Inside a function the root runs, not on load:** the room's root is loaded with `ssr: false`. So it runs only in the browser, and needs no `typeof window` check. Binding a global when the module loads would be an import-time effect, which _least power_ refuses.
+- **The proposal found no page that needs to pass a function across the boundary.**
+
 ## Route handlers and `proxy.ts`
 
 - **Where a route handler's code goes** is [code layout](code-layout.meta.md#server-only-code-beside-its-route)'s, from #239 and #240. Next's guide says route handlers "allow you to create custom request handlers for a given route using the Web Request and Response APIs" (`01-app/01-getting-started/15-route-handlers.md`).
@@ -46,6 +54,7 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
 - **Set on first use, not on import,** so the module keeps _least power_'s import-time rule. The provider cache was written on import until #292's pull request, which moved it into `getRoomProvider`.
 - **It names itself an exception to _least power_,** since the owner opened that principle's list on [#292's pull request](https://github.com/DetweilerRyan/split/pull/296#issuecomment-7558019108) to exceptions a framework guide names.
 - **Written as a rule, not a one-off,** because any client connection kept in module state meets the same re-run.
+- **The root names the cache and passes it down,** since [#299](https://github.com/DetweilerRyan/split/issues/299): only a root names a global, `globalThis` included. The cache stays on `globalThis`, so the exception to _least power_ stands. `src/sync/yjsProvider.ts` still names it itself, in #299's temporary lint override, until its migration.
 
 ## `next.config.ts`
 

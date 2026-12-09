@@ -26,6 +26,10 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
   - **Reopen when:** moving to plugin-react 6.x is worth adding Vite 8 and `@rolldown/plugin-babel`. Corrected on #162 from "Vitest moves to Vite 8", which Vitest's peer range already allowed.
   - **The case that showed why it matters:** with the compiler on, it memoized a `localStorage` read in `useActiveIdentity` on inputs that didn't include storage. See [#37](https://github.com/DetweilerRyan/split/pull/37#discussion_r4649234960).
 
+## A root-provided context in a test
+
+- **Added for [#299](https://github.com/DetweilerRyan/split/issues/299),** whose design gives a platform capability's context no working default, so its hook throws without a provider. A test must then render the provider with a fake, as the root does with the real one. [React's sidecar](../react.meta.md#composition-roots-299) has the context rule's reasons.
+
 ## A file of its own for a fresh page
 
 - **Asked for by the owner on #185** ([recorded](https://github.com/DetweilerRyan/split/pull/185#issuecomment-7288727751)): "fix the test isolation so double-Escape tests fail alone".

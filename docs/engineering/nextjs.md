@@ -14,6 +14,17 @@ Before using or changing a Next.js API, file convention or `next.config.ts` opti
 - **Before adding an import to a `'use client'` file, a route file or `instrumentation-client.ts`, read the [entry imports check](../../scripts/check-entry-imports/README.md).**
 - **Route handlers run on the server only.** [Route handlers and `proxy.ts`](#route-handlers-and-proxyts) says where their code goes.
 
+## Composition roots
+
+Only a composition root names a global, as [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. `npm run lint` lets these files name one, along with tests, test helpers and `src/polyfills/`.
+
+- **These files are roots:**
+  - a `route.ts`, `page.tsx` or `layout.tsx` under `app/`;
+  - a container's `*.root.tsx`, as [Containers](react.md#containers) names it;
+  - an entry point a tool runs, such as `next.config.ts`, `instrumentation-client.ts`, or a test's setup or global setup file.
+- **Bind browser globals in a client root,** a `*.root.tsx`. A server page can't reach `window`, and can't pass a function to a client component.
+- **Bind them inside a function the root runs,** such as its `useState` initializer, never when its module loads.
+
 ## Routing and the URL
 
 - **Use `next/navigation` for the path, the query and navigation,** not `location` or `history`.
@@ -33,7 +44,8 @@ Before using or changing a Next.js API, file convention or `next.config.ts` opti
 
 ## Fast Refresh
 
-- **Keep a client-side connection that must outlive Fast Refresh on `globalThis`,** set on first use, such as a chat socket.
+- **Keep a client-side connection that must outlive Fast Refresh in a cache on `globalThis`,** set on first use, such as a chat socket.
+  - **Let the composition root name the cache and pass it down,** since only a root names a global.
   - **Say so in a comment beside it,** citing Next's [Fast Refresh guide](../../node_modules/next/dist/docs/03-architecture/fast-refresh.md).
   - **It's the one exception Fast Refresh adds to [_least power_](code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job)'s ban on writing to a global.**
 

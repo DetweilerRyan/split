@@ -284,21 +284,25 @@ Researched on [agentpatterns.ai](https://agentpatterns.ai/instructions/) on 2026
 
 Asked for on [#116](https://github.com/DetweilerRyan/split/issues/116): the checks that cost little, because tools already installed can run them and little or no code broke them. Each is on in [`.oxlintrc.json`](../../.oxlintrc.json) or [`tsconfig.json`](../../tsconfig.json), with a comment naming its principle. Each hit count is from turning its check on: on 2026-11-24, or, where a row names an issue, in that issue.
 
-| Principle       | Check                                                                                                                                                                                        | Hits | What was done                                                                                                                                                  |
-| :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---: | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Core and shell  | `no-restricted-globals` in the `src/domain/` override: `navigator`, `window`, `document`, `location`, `localStorage`, `sessionStorage`, `indexedDB`, `fetch`, `setTimeout` and `setInterval` |    2 | Both were `localeCurrency` reading `navigator.language`. It takes the language now, and its hook passes it                                                     |
-| Core and shell  | `no-restricted-properties` in the `src/domain/` override: `Temporal.Now` and `Math.random`. It refused `Date.now` until #183 banned `Date` everywhere                                        |    0 |                                                                                                                                                                |
-| Contained state | `functional/no-module-let`, a module-level `let` or `var`, everywhere but `src/sync/`                                                                                                        |    2 | `scripts/stop-hook.ts` and `scripts/check-browser.mjs`, now `.ts`, each moved their `let` into a function                                                      |
-| Least power     | `no-eval`, `no-new-func`, and `Proxy` in `no-restricted-globals`                                                                                                                             |    0 |                                                                                                                                                                |
-| Honest types    | `no-restricted-globals`, `no-restricted-properties` and `typescript/no-restricted-types`: `Date` everywhere, since #183                                                                      |   12 | In 9 files, plus tests; each became `Temporal`, a clock passed in, or `performance.now()`                                                                      |
-| Honest types    | `render/no-parse` in `app/`: a parse call in a component's or hook's body, since #183                                                                                                        |    0 | None on `main` either: `AppBar` and `RestaurantModal` called `parsePurchasedAt` and `parseWebsiteLink`, which the rule doesn't name. The store parses them now |
-| Least power     | TypeScript's `noFallthroughCasesInSwitch`                                                                                                                                                    |    0 |                                                                                                                                                                |
-| Deep modules    | `oxc/no-barrel-file`, with a threshold of 0                                                                                                                                                  |    0 |                                                                                                                                                                |
-| Honest types    | TypeScript's `exactOptionalPropertyTypes`                                                                                                                                                    |    2 | oxCrap's `merge` takes layers whose options may be `undefined`, which it already skipped                                                                       |
-| Honest types    | TypeScript's `noImplicitReturns`                                                                                                                                                             |    5 | Five `switch`es in oxCrap that fell off the end got a `default` that returns `undefined`                                                                       |
-| Core and shell  | `no-restricted-properties` in the `app/` and `src/` override: #286's browser globals read through `globalThis` or `self`, and in the `src/domain/` override, the domain's, since #292        |    0 |                                                                                                                                                                |
-| Least power     | `no-global-assign`, reassigning a read-only global, since #292                                                                                                                               |    0 | It was already on, as a warning, through oxlint's default `correctness` category, which `--deny-warnings` failed. It's now named, with its principle           |
-| Least power     | `no-extend-native`, adding to a built-in's prototype, since #292                                                                                                                             |    0 |                                                                                                                                                                |
+| Principle       | Check                                                                                                                                                                                                   | Hits | What was done                                                                                                                                                           |
+| :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Core and shell  | `no-restricted-globals` in the `src/domain/` override: `navigator`, `window`, `document`, `location`, `localStorage`, `sessionStorage`, `indexedDB`, `fetch`, `setTimeout` and `setInterval`            |    2 | Both were `localeCurrency` reading `navigator.language`. It takes the language now, and its hook passes it                                                              |
+| Core and shell  | `no-restricted-properties` in the `src/domain/` override: `Temporal.Now` and `Math.random`. It refused `Date.now` until #183 banned `Date` everywhere                                                   |    0 |                                                                                                                                                                         |
+| Contained state | `functional/no-module-let`, a module-level `let` or `var`, everywhere but `src/sync/`                                                                                                                   |    2 | `scripts/stop-hook.ts` and `scripts/check-browser.mjs`, now `.ts`, each moved their `let` into a function                                                               |
+| Least power     | `no-eval`, `no-new-func`, and `Proxy` in `no-restricted-globals`                                                                                                                                        |    0 |                                                                                                                                                                         |
+| Honest types    | `no-restricted-globals`, `no-restricted-properties` and `typescript/no-restricted-types`: `Date` everywhere, since #183                                                                                 |   12 | In 9 files, plus tests; each became `Temporal`, a clock passed in, or `performance.now()`                                                                               |
+| Honest types    | `render/no-parse` in `app/`: a parse call in a component's or hook's body, since #183                                                                                                                   |    0 | None on `main` either: `AppBar` and `RestaurantModal` called `parsePurchasedAt` and `parseWebsiteLink`, which the rule doesn't name. The store parses them now          |
+| Least power     | TypeScript's `noFallthroughCasesInSwitch`                                                                                                                                                               |    0 |                                                                                                                                                                         |
+| Deep modules    | `oxc/no-barrel-file`, with a threshold of 0                                                                                                                                                             |    0 |                                                                                                                                                                         |
+| Honest types    | TypeScript's `exactOptionalPropertyTypes`                                                                                                                                                               |    2 | oxCrap's `merge` takes layers whose options may be `undefined`, which it already skipped                                                                                |
+| Honest types    | TypeScript's `noImplicitReturns`                                                                                                                                                                        |    5 | Five `switch`es in oxCrap that fell off the end got a `default` that returns `undefined`                                                                                |
+| Core and shell  | `no-restricted-properties` in the `app/` and `src/` override: #286's browser globals read through `globalThis` or `self`, and in the `src/domain/` override, the domain's, since #292                   |    0 |                                                                                                                                                                         |
+| Least power     | `no-global-assign`, reassigning a read-only global, since #292                                                                                                                                          |    0 | It was already on, as a warning, through oxlint's default `correctness` category, which `--deny-warnings` failed. It's now named, with its principle                    |
+| Least power     | `no-extend-native`, adding to a built-in's prototype, since #292                                                                                                                                        |    0 |                                                                                                                                                                         |
+| Core and shell  | `no-restricted-globals` in the `app/**` and `src/**` override, since #299: `globalThis`, `self`, `window`, the browser's APIs, `crypto`, `fetch`, timers, `queueMicrotask`, `performance` and `process` |   35 | In 13 files, all listed in the temporary override, which [Hits when #299's rules were turned on](#hits-when-299s-rules-were-turned-on) shows. 8 are `process.env` reads |
+| Core and shell  | `no-restricted-properties` in the same override, since #299: `Temporal.Now`, `Math.random` and `process.env`                                                                                            |   13 | 4 `Temporal.Now`, 1 `Math.random` and 8 `process.env`, in the same files. Each `process.env` read is also one of the 35 above                                           |
+| Core and shell  | The same two lists again in a last `src/domain/` override, its tests and helpers included, since #299                                                                                                   |    0 | The domain's own lists, from #116 and #292, gave way to the copy                                                                                                        |
+| Core and shell  | `no-restricted-properties` everywhere: `vi.stubGlobal`, since #299, for #293                                                                                                                            |    0 |                                                                                                                                                                         |
 
 - **`functional/no-module-let` is a rule in the functional plugin,** not a plugin of its own. It's _contained state_'s, as the plugin's other two rules are, so it shares their file, their test setup and their `jsPlugins` entry. None of oxlint's built-in rules fits: `no-var` bans every `var` and no `let`, and `prefer-const` reports only a `let` that's never reassigned.
   - **What counts as module-level:** a `let` in the module's own scope or a namespace's, exported or not, and a `var` that no function or static block holds, since a block doesn't scope a `var`. A `let` in a top-level block, such as a `for` loop's counter, lives only as long as the block. A `declare`d one, or one in a `declare namespace` or `declare global`, names a type and holds nothing.
@@ -313,8 +317,11 @@ Asked for on [#116](https://github.com/DetweilerRyan/split/issues/116): the chec
 
 ### What the checks don't catch
 
-- **A global read through an alias of `globalThis`,** such as `const g = globalThis; g.localStorage`, or through a computed key that isn't a literal. Since #292, `no-restricted-properties` reports `globalThis.localStorage`, `self.localStorage` and `const { localStorage } = globalThis`, but it sees only the names `globalThis` and `self`.
-- **`crypto` outside `src/domain/`,** which shell code calls directly, as [Decisions](#decisions) says.
+- **A global read through an alias of `globalThis` outside `app/` and `src/`,** such as `const g = globalThis; g.Date`. Since #299, `app/` and `src/` refuse `globalThis`, `self` and `window` themselves, so the alias is refused where it's made.
+- **A parameter or local named like a global,** such as a `fetch` parameter. It isn't the global, so the rules rightly pass it, but a reader may take it for one.
+- **An obscure bare property of `window`,** such as `innerWidth`, `open` or `name`. The rule lists the globals the code uses or is likely to; review has to catch the rest.
+- **The `Intl` default locale and time zone.** An `Intl` constructor or `toLocale*` call with no locale reads them, but no global is named. [#300](https://github.com/DetweilerRyan/split/issues/300) tracks passing them in from a root.
+- **A library reading a global inside itself,** such as Liveblocks or y-indexeddb. The rules cover the repository's own code only.
 - **A new property written to a global,** such as `globalThis.cache = new Map()`. `no-global-assign` reports only reassigning a read-only global itself, and `no-extend-native` only a built-in's prototype. Review has to catch it.
 - **An import-time side effect** outside the polyfill entry. No rule here tells a module's definitions from its effects. Review has to catch it.
 - **A named re-export,** such as `export { a } from './a'`, isn't a barrel to `oxc/no-barrel-file`, which counts only `export *`. A module of only named re-exports is a pass-through that review has to catch.
@@ -409,6 +416,79 @@ Found at `main`'s 4584e4f, outside tests, by searching for module-level declarat
 
 - **oxlint gains a rule that reports a write to any property of a global,** or `no-restricted-syntax`, which could close the gaps above.
 - **A second module wants state on `globalThis`** for a reason other than Fast Refresh.
+
+## Only a composition root names a global (#299)
+
+- **Asked for on [#299](https://github.com/DetweilerRyan/split/issues/299),** which the owner raised on #296, on an inline comment on `createReceiptRoom.ts`, and decided on 2026-12-09.
+  - **It replaces two rules:** the shell calling platform globals directly, and #291's rule that a component or hook imports a browser API's adapter itself.
+  - **_Core and shell_'s ambient-access bullet became the composition-root bullet,** drafted in [the design proposal](https://github.com/DetweilerRyan/split/issues/299#issuecomment-7559604096)'s §8.
+- **The owner's eight decisions** on the proposal are [recorded on #299](https://github.com/DetweilerRyan/split/issues/299#issuecomment-7559790431). Where they differ from the proposal, they win.
+  1. **Props or hook arguments by default.** A React context serves only a platform capability that a root provides. It must pass through two or more components that don't use it, and has no working default. [React's sidecar](react.meta.md#composition-roots-299) has the reasons.
+  2. **Delete the one-line adapters,** and let the root pass the global, or the object it belongs to. Adapters with real logic become factories. This refines the issue's "adapters become factories", since a factory that only passes the global through is a pass-through _deep modules_ removes.
+  3. **`src/env.ts` becomes pure parsers** that roots and `next.config.ts` call with `process.env`. [Types and schemas' sidecar](types-and-schemas.meta.md#the-environment) has the reasons.
+  4. **Three pull requests:** docs and lint, with a temporary override; the client's migrations; then the server's and `src/env.ts`'s, which delete the override.
+  5. **`src/polyfills/` is exempt.** A polyfill's job is the global, and the room's loader, which isn't a root, calls one.
+  6. **`src/domain/`'s tests stay under the ban,** as #296 decided. So the list appears twice in `.oxlintrc.json`, with a test that fails when the copies differ.
+  7. **#293's `vi.stubGlobal` ban ships in the first pull request,** which closes #293.
+  8. **`console` and `AbortSignal.timeout` stay allowed.** The `Intl` defaults are [#300](https://github.com/DetweilerRyan/split/issues/300).
+- **"No exemptions" in the issue's rule meant timers too:** a hook that schedules work takes a scheduler. Tests, test helpers, setup files and polyfills are exempt from the lint rule. They aren't exempt from the principle's test, whether a test could pass a fake.
+
+### Sources
+
+The design proposal checked each quote on 2026-12-09.
+
+- **Mark Seemann, [Composition Root](https://blog.ploeh.dk/2011/07/28/CompositionRoot/), 2011:**
+  - "A Composition Root is a (preferably) unique location in an application where modules are composed together."
+  - "As close as possible to the application's entry point."
+  - "Only applications should have Composition Roots. Libraries and frameworks shouldn't."
+  - **So a root is where a program starts.** Next has several entry points, a page, a layout or a route handler each, so the app has several roots, one per entry.
+- **Alistair Cockburn, [Hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/):** the intent is to "be developed and tested in isolation from its eventual run-time devices and databases", where "a technology-specific adapter converts it into a usable procedure call or message". A global is such a run-time device, and the root plugs it in.
+- **#292's sources still hold,** under [Globals (#292)](#sources): Feathers's seams, ambient authority, and Ousterhout's information leakage.
+
+### The lint rule
+
+- **`no-restricted-globals` refuses `globalThis`, `self` and `window` themselves.** That catches every read through one: a member, a computed key, destructuring, or an alias. It replaced #292's `no-restricted-properties` entries for each global read through `globalThis` or `self`.
+- **The browser's list** is the proposal's: the globals the app's code used, or is likely to. The platform's list is `crypto`, `fetch`, timers, `queueMicrotask`, `performance` and `process`.
+- **`no-restricted-properties` refuses `Temporal.Now` and `Math.random`,** which a global the rule allows reaches. It catches `Math['random']` and `const { random } = Math` too.
+- **`process.env` has an entry of its own,** though the `process` ban already reports it, so its error says where the environment is read. Each read then reports twice.
+- **The exemptions are one override, after the ban:** the roots, tests, test helpers, setup files and `src/polyfills/`. It keeps the top-level `Proxy`, `Date` and `vi.stubGlobal` bans, since an override's options replace the earlier ones.
+  - **`next.config.ts` and `instrumentation-client.ts` sit outside `app/` and `src/`,** so the ban never covers them.
+  - **The adapters' override is gone.** The temporary override takes its files until they're migrated.
+- **`src/domain/`'s override comes last,** so its tests and helpers keep the ban. For each rule, the last override that matches a file wins, as the proposal checked on oxlint 1.93.
+  - **Its lists copy the app's exactly,** messages included. The domain's own messages went, since a test now checks the copies are equal.
+  - **Not taken: `oxlint.config.ts`,** where one constant could hold the list. The owner chose the JSON copies with a test, in decision 6.
+- **`vi.stubGlobal` is refused in every list,** the top level's included, so a test in `scripts/` or `e2e/` is refused too. #293 counted no uses anywhere.
+- **The `Date` entries through `globalThis`, `window` and `self` left the app's list,** since the objects themselves are refused. They stay in the top level's and the exemptions' lists.
+- **Each message names _core and shell_** and says what to do instead, as _deep modules_ asks of an error.
+- **[`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts) checks it** with the real oxlint. It runs each banned form, the allowed ones, each exempt glob and its look-alikes, and the temporary override. It checks `src/domain/`'s ban, and that the two copies match.
+
+### Hits when #299's rules were turned on
+
+At `main`'s 897b47b, oxlint found 48 problems in 13 files, all outside the roots and tests. The proposal's `git grep` table listed the same modules, plus `savedIdentity.ts`, which names no global itself, and `liveblocks.ts`, whose `AbortSignal.timeout` stays allowed. Each file is in the temporary override until its pull request migrates it.
+
+| File                                         | Names                                       | Migrated by             |
+| :------------------------------------------- | :------------------------------------------ | :---------------------- |
+| `app/r/[room]/_room-view/clipboard.ts`       | `navigator`                                 | The second pull request |
+| `app/r/[room]/_room-view/confirmDialog.ts`   | `window`                                    | The second pull request |
+| `app/r/[room]/_room-view/pageHide.ts`        | `document`, `window`                        | The second pull request |
+| `app/r/[room]/_room-view/useExchangeRate.ts` | `Temporal.Now`                              | The second pull request |
+| `app/r/[room]/_room-view/useSiteOrigin.ts`   | `location`                                  | The second pull request |
+| `app/r/[room]/_room-view/useToast.ts`        | `setTimeout`, `clearTimeout`, `performance` | The second pull request |
+| `src/services/exchangeRates.ts`              | `fetch`, `indexedDB`, `Temporal.Now`        | The second pull request |
+| `src/sync/deviceStorage.ts`                  | `localStorage`, `window`                    | The second pull request |
+| `src/sync/liveblocksAuth.ts`                 | `crypto`, `fetch`                           | The second pull request |
+| `src/sync/receiptStore.ts`                   | `Temporal.Now`, `Math.random`               | The second pull request |
+| `src/sync/yjsProvider.ts`                    | `globalThis`                                | The second pull request |
+| `app/api/_request-limits/rateLimit.ts`       | `performance`                               | The third pull request  |
+| `src/env.ts`                                 | `process.env`                               | The third pull request  |
+
+- **Nothing else needed changing to pass lint.** No test used `vi.stubGlobal`, and no `src/domain/` file named a newly banned global.
+
+### What would reopen it
+
+- **A root grows logic of its own.** Only the end-to-end tests run a root, so it should only call factories.
+- **Prop drilling grows,** so that a service other than a page lifecycle capability passes through two or more components that don't use it.
+- **A global the lists miss** starts to be named below a root.
 
 ## No type assertions
 
