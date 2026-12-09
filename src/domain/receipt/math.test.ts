@@ -437,7 +437,7 @@ describe('allocateMinor', () => {
     ]);
   });
 
-  it('splits a total past the largest safe integer exactly when the weights divide it', () => {
+  it('splits a total exactly when the weights divide it and total times weight passes the largest safe integer', () => {
     // Found by a local run on #284.
     // 9007199254740862 is 7 × 1286742750677266, so 1:6 splits it into 1286742750677266 and
     // 6 × 1286742750677266 = 7720456504063596, with nothing left over.
