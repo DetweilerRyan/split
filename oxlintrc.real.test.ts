@@ -16,10 +16,10 @@ const plugins = fileURLToPath(new URL('./scripts/lint', import.meta.url));
 const oxlint = fileURLToPath(new URL('./node_modules/oxlint/bin/oxlint', import.meta.url));
 
 /**
- * What oxlint reports in `files`, with its exit status, in its `unix` format, or in its `default`
- * one, which also prints a rule's help, where `no-restricted-properties` puts its message.
+ * What oxlint reports in `files`, with its exit status, in its `unix` format, or as JSON, which
+ * also holds a rule's help, where `no-restricted-properties` puts its message.
  */
-function runOxlint(files: Readonly<Record<string, string>>, format: 'unix' | 'default' = 'unix') {
+function runOxlint(files: Readonly<Record<string, string>>, format: 'unix' | 'json' = 'unix') {
   const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-oxlint-'));
   onTestFinished(() => rmSync(cwd, { recursive: true }));
   copyFileSync(config, join(cwd, '.oxlintrc.json'));
@@ -323,12 +323,12 @@ describe('.oxlintrc.json’s code design principle checks', () => {
       {
         'src/domain/x.ts': 'export const f = globalThis.fetch;\n',
       },
-      'default',
+      'json',
     );
 
     expect(status).toBe(1);
     expect(output).toContain(
-      'help: src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md).',
+      `"help": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md)."`,
     );
   });
 
@@ -504,12 +504,12 @@ describe('.oxlintrc.json’s browser-global checks', () => {
       {
         'app/x.ts': 'export const s = globalThis.localStorage;\n',
       },
-      'default',
+      'json',
     );
 
     expect(status).toBe(1);
     expect(output).toContain(
-      'help: Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md).',
+      `"help": "Reach the browser through an adapter module, the only file that names this global, or the URL through next/navigation. Reading it through globalThis or self is still reading the global (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/react.md)."`,
     );
   });
 
