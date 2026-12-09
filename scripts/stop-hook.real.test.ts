@@ -14,8 +14,9 @@ const hookOutput = z.object({
 });
 
 // Fakes of the npm scripts the hook runs. `lint` fails when LINT_FAILS is set, `test` when a file
-// named tests-fail exists, `test:tooling` when tooling-fails exists, and `oxcrap:app` and
-// `oxcrap:tooling` print crap-output and exit with crap-status.
+// named tests-fail exists, `test:tooling` when tooling-fails exists, `check:entry-imports` when
+// entry-imports-fails exists, and `oxcrap:app` and `oxcrap:tooling` print crap-output and exit with
+// crap-status.
 const scripts = {
   lint: 'node -e "if (process.env.LINT_FAILS) { console.log(\'lint: 1 problem\'); process.exit(1) }"',
   test: "node -e \"const fs = require('fs'); if (fs.existsSync('tests-fail')) { console.log('FAIL adds up'); process.exit(1) }\"",
@@ -23,6 +24,8 @@ const scripts = {
     "node -e \"const fs = require('fs'); if (fs.existsSync('tooling-fails')) { console.log('FAIL the tool'); process.exit(1) }\"",
   'oxcrap:app': 'node fake-crap.mjs',
   'oxcrap:tooling': 'node fake-crap.mjs',
+  'check:entry-imports':
+    "node -e \"const fs = require('fs'); if (fs.existsSync('entry-imports-fails')) { console.log('app/page.tsx imports zod statically'); process.exit(1) }\"",
 } as const;
 const fakeCrap = `import { existsSync, readFileSync } from 'node:fs';
 const read = (file, otherwise) => (existsSync(file) ? readFileSync(file, 'utf8') : otherwise);
@@ -49,7 +52,7 @@ function repository() {
   write(cwd, {
     'package.json': JSON.stringify({ scripts }),
     'fake-crap.mjs': fakeCrap,
-    '.gitignore': 'tests-fail\ntooling-fails\ncrap-output\ncrap-status\n',
+    '.gitignore': 'tests-fail\ntooling-fails\nentry-imports-fails\ncrap-output\ncrap-status\n',
     'src/keep.ts': 'export const keep = 1;\n',
   });
   git(cwd, 'init', '--quiet', '--initial-branch=main');
@@ -177,6 +180,7 @@ describe('stop-hook', () => {
       'scripts/tool.ts': 'export {};\n',
       'tests-fail': '',
       'tooling-fails': '',
+      'entry-imports-fails': '',
       'crap-output': 'CRAP findings: run is over the limits.',
       'crap-status': '1',
     });
@@ -188,6 +192,7 @@ describe('stop-hook', () => {
     );
     expect(context).not.toContain('npm test');
     expect(context).not.toContain('npm run oxcrap:tooling');
+    expect(context).not.toContain('check:entry-imports');
   });
 
   it('counts a change to the CRAP config as an app change, running the app’s tests', () => {
@@ -234,6 +239,32 @@ describe('stop-hook', () => {
     );
     expect(context).not.toContain('oxcrap:app');
   });
+
+  it('runs the entry imports check when the app has changed, even while the tests fail', () => {
+    const cwd = repository();
+    write(cwd, {
+      'app/page.tsx': 'export default function Page() {}\n',
+      'tests-fail': '',
+      'entry-imports-fails': '',
+    });
+
+    expect(hook(cwd, { stop_hook_active: false }).context).toContain(
+      '`npm run check:entry-imports` fails:\napp/page.tsx imports zod statically',
+    );
+  });
+
+  it.each(['instrumentation-client.ts', 'next.config.ts'])(
+    'counts a change to %s, which the entry imports check reads, as an app change',
+    (file) => {
+      const cwd = repository();
+      write(cwd, { [file]: 'export {};\n', 'entry-imports-fails': '', 'tooling-fails': '' });
+
+      const { context } = hook(cwd, { stop_hook_active: false });
+
+      expect(context).toContain('`npm run check:entry-imports` fails');
+      expect(context).not.toContain('npm run test:tooling');
+    },
+  );
 
   it('puts lint failures first, and gives no CRAP score while the tests fail', () => {
     const cwd = repository();

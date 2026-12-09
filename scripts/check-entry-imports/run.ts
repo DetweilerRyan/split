@@ -21,17 +21,19 @@ export type Input = {
   readonly graph: string;
   /** The text of app/RoomApp.tsx, or `null` when there's none. */
   readonly loaders: string | null;
+  /** The roots besides `[project]` and `[externals]` that hold only packages, without brackets. */
+  readonly packageRoots?: readonly string[];
 };
 
 /**
  * Checks `input`: 0 and a summary when it passes; 1 and an error per problem when it doesn't, or
  * one error when the graph's form is unknown or RoomApp doesn't parse.
  */
-export function run({ graph, loaders }: Input): Outcome {
+export function run({ graph, loaders, packageRoots = [] }: Input): Outcome {
   let found: ReturnType<typeof walk>;
   let roomApp: Loaders;
   try {
-    found = walk(readGraph(graph));
+    found = walk(readGraph(graph, new Set(packageRoots)));
     roomApp = loaders === null ? { count: 0, unguarded: [] } : readLoaders(LOADERS, loaders);
   } catch (error) {
     return {

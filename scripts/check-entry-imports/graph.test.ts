@@ -23,6 +23,9 @@ describe('formatError', () => {
 });
 
 describe('sourceOf', () => {
+  /** The roots a caller names as holding packages, as the real test names its fixture's. */
+  const roots: ReadonlySet<string> = new Set(['@packages']);
+
   it.each([
     ['[project]/app/page.tsx', { kind: 'app', path: 'app/page.tsx' }],
     ['[project]/app/index.css', { kind: 'app', path: 'app/index.css' }],
@@ -31,19 +34,54 @@ describe('sourceOf', () => {
     ['[project]/node_modules/a/node_modules/zod/index.js', { kind: 'package', name: 'zod' }],
     ['[@packages]/zod-temporal/dist/index.js', { kind: 'package', name: 'zod-temporal' }],
     ['[@packages]/@scope/name/index.js', { kind: 'package', name: '@scope/name' }],
+    [
+      '[externals]/next/dist/compiled/next-server/app-page-turbo.runtime.prod.js',
+      { kind: 'package', name: 'next' },
+    ],
   ])('reads %s', (path, source) => {
-    expect(sourceOf(path)).toEqual(source);
+    expect(sourceOf(path, roots)).toEqual(source);
+  });
+
+  it('reads [externals] as packages without being told', () => {
+    expect(sourceOf('[externals]/zod/index.js', new Set())).toEqual({
+      kind: 'package',
+      name: 'zod',
+    });
+  });
+
+  it.each([
+    [
+      'a root it was not told holds packages',
+      '[@packages]/zod/index.js',
+      new Set<string>(),
+      '@packages',
+    ],
+    ['a root unlike any it knows', '[workspace]/app/page.tsx', roots, 'workspace'],
+    [
+      'an unknown root, even through node_modules/',
+      '[other]/node_modules/zod/index.js',
+      roots,
+      'other',
+    ],
+  ])('refuses %s, naming it and saying to list it', (_kind, path, named, root) => {
+    expect(() => sourceOf(path, named)).toThrow(
+      `next analyze export names the module '${path}' under the root [${root}], which ` +
+        "scripts/check-entry-imports/graph.ts doesn't read. If it holds only packages, as a " +
+        `Turbopack additional root does, run the check with --package-root ${root}. Otherwise ` +
+        'update graph.ts to read it. Keep the check failing until then, since a misread root ' +
+        'could pass a module that breaks the app in Safari.',
+    );
   });
 
   it('reads a folder only named like node_modules as app code', () => {
-    expect(sourceOf('[project]/src/my_node_modules/x.ts')).toEqual({
+    expect(sourceOf('[project]/src/my_node_modules/x.ts', roots)).toEqual({
       kind: 'app',
       path: 'src/my_node_modules/x.ts',
     });
   });
 
   it('refuses a path with no root', () => {
-    expect(() => sourceOf('app/page.tsx')).toThrow(
+    expect(() => sourceOf('app/page.tsx', roots)).toThrow(
       refused("the module path 'app/page.tsx' has no root, such as [project]/"),
     );
   });
@@ -211,6 +249,16 @@ describe('readGraph', () => {
       'dependencies whose import() list holds something other than strings',
       { type: 'module', ident: 'x', path: '[project]/x', dependencies: { sync: [], async: [1] } },
       "the module line for 'x''s dependencies has no list of strings `async`",
+    ],
+    [
+      'dependencies with a kind of edge it does not know',
+      {
+        type: 'module',
+        ident: 'x',
+        path: '[project]/x',
+        dependencies: { sync: [], async: [], traced: [], worker: [] },
+      },
+      "the module line for 'x' has a `dependencies` key 'worker' it doesn't know",
     ],
   ])('refuses %s', (_kind, line, detail) => {
     expect(() => readGraph(exportOf(line))).toThrow(refused(detail));

@@ -70,6 +70,17 @@ describe('run', () => {
     });
   });
 
+  it('reads a module under a root it is told holds packages, and fails one it is not', () => {
+    const linked = '[@packages]/next/dist/client/app-index.js [app-client] (ecmascript)';
+    const withLink = graph(moduleLine(linked));
+
+    expect(run({ graph: withLink, loaders, packageRoots: ['@packages'] }).status).toBe(0);
+    expect(run({ graph: withLink, loaders })).toMatchObject({
+      status: 1,
+      stderr: [expect.stringContaining('run the check with --package-root @packages')],
+    });
+  });
+
   it('fails with one error when the export is in a form it does not read', () => {
     expect(run({ graph: '', loaders })).toEqual({
       status: 1,

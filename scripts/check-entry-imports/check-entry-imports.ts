@@ -5,15 +5,18 @@
 // This file only connects run.ts to Next's analyzer, the file system and the process; the modules
 // beside it do the work.
 //
-// Usage: node scripts/check-entry-imports/check-entry-imports.ts [saved export]
-// Without an argument, it runs `next analyze` on the app in the current folder, then reads the
-// graph `next analyze export` writes. With one, it reads that saved export instead.
+// Usage: node scripts/check-entry-imports/check-entry-imports.ts [--package-root <name>]... [saved export]
+// Without an export, it runs `next analyze` on the app in the current folder, then reads the
+// graph `next analyze export` writes. With one, it reads that saved export instead. Each
+// `--package-root` names a root, without brackets, whose modules are packages, such as a Turbopack
+// additional root.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { parseArgs } from 'node:util';
 import { LOADERS } from './rules.ts';
 import { type Outcome, run } from './run.ts';
 
@@ -59,7 +62,11 @@ function analyze(cwd: string): { readonly graph: string } | Outcome {
 
 if (import.meta.main) {
   const cwd = process.cwd();
-  const [saved] = process.argv.slice(2);
+  const { values, positionals } = parseArgs({
+    options: { 'package-root': { type: 'string', multiple: true, default: [] } },
+    allowPositionals: true,
+  });
+  const [saved] = positionals;
   const analyzed = saved === undefined ? analyze(cwd) : { graph: readFileSync(saved, 'utf8') };
   const loaders = join(cwd, LOADERS);
   const { status, stdout, stderr } =
@@ -67,6 +74,7 @@ if (import.meta.main) {
       ? run({
           graph: analyzed.graph,
           loaders: existsSync(loaders) ? readFileSync(loaders, 'utf8') : null,
+          packageRoots: values['package-root'],
         })
       : analyzed;
   for (const line of stdout) console.log(line);

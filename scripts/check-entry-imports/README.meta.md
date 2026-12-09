@@ -8,7 +8,7 @@ The reasons for [the entry imports check](README.md).
 - **An allow-list, not a search for `Temporal`:** a module outside the list fails whether it uses `Temporal` directly, through zod-temporal, or through a package. So the check fails closed. Each allowed module is held to the same rules, so nothing reaches past the list.
 - **Route files' `import()` and RoomApp's loaders are checked too.** The first version trusted every `import()`. The review of #202 showed that a route file with its own loader, or a `RoomApp` loader without the await, passed.
 - **The real test uses fixture files, with neutral names.** The owner asked on #202 ([comment](https://github.com/DetweilerRyan/split/pull/202#discussion_r4747284826)): "be sure to not import real source code from this repo into this real test. use fixture data to test it." The owner chose files on disk over inline strings ([clarification](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7300278170)).
-  - The `.txt` suffix keeps lint, formatting and type-checking off files that are meant to be wrong, one of them unparseable. So neither lint, the formatter nor TypeScript needs an ignore entry for them.
+  - The `.txt` suffix keeps lint, formatting and type-checking off files that are meant to be wrong, one of them unparseable: `config-does-not-parse`'s `next.config.ts`, which makes `next analyze` fail. A page that doesn't parse can't test that, since Next analyzes it as a module with no imports and exits 0. So neither lint, the formatter nor TypeScript needs an ignore entry for them.
   - The folder beside the test and the suffix follow oxCrap's `reformat-fixtures/`, and real testing's "keep it in a fixture file beside the test".
 - **A folder of its own,** holding the script, its tests, this document and the fixtures, as `scripts/oxcrap/` does. The owner asked for it on #202, in a Claude Code session on 2026-12-01 ([recorded](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7300625595)): "we don't want to confuse the check-entry-imports-fixtures folder with a script itself".
 - **A readme sidecar,** as the owner asked on #202 ([comment](https://github.com/DetweilerRyan/split/pull/202#discussion_r4747268780)): "add a readme sidecar (check-entry-imports.md)". The script's long header comment moved into it.
@@ -45,14 +45,18 @@ The reasons for [the entry imports check](README.md).
   - another `schema_version`;
   - a missing field it reads;
   - fewer route lines than the meta line counts, as from an export cut short;
-  - an edge to a module the export has no line for.
+  - an edge to a module the export has no line for;
+  - a kind of edge other than `sync`, `async` and `traced`, which a new kind of import would add.
   - A page route's server entry must list `client_references`, even when it renders none. Otherwise a renamed field would hide every client component.
+- **A root other than `[project]` fails unless the caller names it,** as the owner decided on #297 ([decisions](https://github.com/DetweilerRyan/split/pull/297#issuecomment-7558854857)): "Only roots the real test names are read as packages. Any other root fails the check, with a message saying to list it."
+  - **`[externals]` is read as packages without being named.** The repository's own export has it, for the 38 packages the server loads from `node_modules/` at run time, measured on 2026-12-09. It never holds app code.
+  - **Why:** reading every other root as packages would pass app code under a root Next adds later, such as a monorepo's.
 - **Its own npm script and CI step, out of `npm run lint`,** since it needs a Turbopack compile, as the decision says.
   - **After the production build in CI,** measured on 2026-12-09 in a sandbox: a separate `next analyze --output` took about 4 s from a clean `.next`, and about 2.5 s after `next build`, which leaves Turbopack's cache warm. `next build --analyze`, which writes the same analysis during the build, added 3–4 s to it, so it saved nothing.
   - **Not cached between runs,** since the graph must be this commit's.
   - **The analysis doesn't touch the build's output,** so the end-to-end tests after it still run the production build.
 - **The real test builds throwaway apps in the system's temporary folder,** with `node_modules` linked to the repository's.
-  - **Turbopack refuses a link out of its root,** so the base fixture's `next.config.ts` names the link's target in `experimental.turbopackAdditionalRoots`. The graph then names packages under that root, such as `[@packages]/zod/…`, which `graph.ts` reads as packages.
+  - **Turbopack refuses a link out of its root,** so the base fixture's `next.config.ts` names the link's target in `experimental.turbopackAdditionalRoots`. The graph then names packages under that root, such as `[@packages]/zod/…`. The real test runs the check with `--package-root @packages`, so `graph.ts` reads them as packages.
   - **Not inside the repository,** where Turbopack finds the repository's lockfile, makes the repository its root, and applies its PostCSS config to the fixture.
   - **Concurrent,** so its 15 tests take about 10 s, not 30.
   - **Next's telemetry is off** in each run, so the test stays offline.
@@ -61,7 +65,7 @@ The reasons for [the entry imports check](README.md).
     - a file named like a route file in a private `_` folder was listed, though Next doesn't route it;
     - a loader that imports nothing counted towards the loaders, so it could hide another `next/dynamic` entry from the count;
     - a route whose entries Next marks `unknown` in `coverage` was read as complete.
-  - **Open, and older than #297,** since the source check had them too:
+  - **Open, and older than #297,** since the source check had them too. [#298](https://github.com/DetweilerRyan/split/issues/298) tracks them:
     - a listed module's own code may use `Temporal`, since the check refuses what a listed module imports, not what it runs;
     - a loader counts as guarded when a function of its own, not the polyfill's, is named `loadTemporalPolyfill`;
     - a loader can start its `import()` before the await, through a function declared later in its body, since the source check compares positions.
