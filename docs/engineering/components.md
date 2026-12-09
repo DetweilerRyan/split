@@ -29,7 +29,7 @@ Who decides where a component sits, and who decides how it looks. A component th
 
 ## Hooks
 
-- **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, so its test can pass fakes. Examples are the room's provider or store, a fetcher, or what a browser API's adapter gives. A hook may instead import the adapter, as [Browser APIs](#browser-apis) says. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it), which asks it of code that decides: a hook takes them even when it only wraps the provider. Pure functions, such as `src/domain/`'s, it calls directly. A component composes the hooks and renders.
+- **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, so its test can pass fakes. Examples are the room's provider or store, a fetcher, or what a browser API's adapter gives. For a browser API, it imports the adapter, or takes what it gives where a test needs a fake, as [Browser APIs](#browser-apis) says. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it), which asks it of code that decides: a hook takes them even when it only wraps the provider. Pure functions, such as `src/domain/`'s, it calls directly. A component composes the hooks and renders.
 
 ## Browser APIs
 
@@ -68,7 +68,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
 - **[Core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it):** a component is shell.
   - **Read a business result from the domain,** such as a share or a total, rather than computing it in the component.
   - **Keep a decision about the UI only,** such as whether a dialog is open, in the component or hook. If it's more than wiring, write it as a pure function beside them.
-  - **Take a store or service as a prop or hook argument,** typed by only what the component uses, rather than importing it.
+  - **Take a store or service as a prop or hook argument,** typed by only what the component uses, rather than importing it. The exception is a browser API's adapter, which [Browser APIs](#browser-apis) says when to import.
 - **[Contained state](code-design-principles.md#2-contained-state-keep-state-minimal-immutable-and-contained):**
   - **Derive a value from props or the snapshot during render.** Don't copy it into `useState`, which then drifts from its source.
   - **Read the room's data through the store's snapshot,** never a copy held in the component.
