@@ -1,6 +1,6 @@
 # Verifying work
 
-How to offer and run a check of a pull request on its Vercel preview, by hand. A preview check is an option: every pull request needs only the [definition-of-done checks](../../../AGENTS.md#definition-of-done) and CI.
+How to offer and run a check of a pull request on its Vercel preview, by hand. A preview check is an option: a pull request needs only the [definition-of-done checks](../../../AGENTS.md#definition-of-done) and CI, unless its description lists one.
 
 ## When to offer one
 
