@@ -3,7 +3,7 @@
 // counts each region separately.
 const MAX_KEYS = 1000;
 // Shared on purpose (contained state, docs/engineering/code-design-principles.md): every request
-// this instance serves, from every client, counts against the same window.
+// this instance serves counts toward its client's window, so the map outlives each request.
 const hits = new Map<string, readonly number[]>();
 
 /** Drops the keys with no hits in the window, and the oldest if every key still has some. */
