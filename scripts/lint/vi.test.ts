@@ -141,3 +141,28 @@ tester.run('by-name', byName, {
     },
   ],
 });
+
+// vi as a global that the linter's config declares, as oxlint's `globals` or a `vitest` env would:
+// references resolve to the global scope's variable instead of staying unresolved.
+const withGlobals = new RuleTester({
+  languageOptions: { parserOptions: { lang: 'tsx' }, globals: { vi: 'readonly' } },
+});
+
+withGlobals.run('by-name, with vi as a configured global', byName, {
+  valid: ['vi.useFakeTimers();', "vi['fn']();", 'function label(vi: number) { return vi; }'],
+  invalid: [
+    { code: 'const w = vi;\nw.useFakeTimers();', errors: [{ messageId: 'aliased', line: 1 }] },
+    { code: 'use(vi);', errors: [{ messageId: 'aliased', line: 1 }] },
+  ],
+});
+
+// A script's own top-level `var vi` lives in the global scope too, but it's defined in the file,
+// so it isn't Vitest's.
+const script = new RuleTester({
+  languageOptions: { sourceType: 'script', parserOptions: { lang: 'js' } },
+});
+
+script.run('by-name, in a script that declares its own vi', byName, {
+  valid: ['var vi = { fn() {} };\nuse(vi);'],
+  invalid: [],
+});
