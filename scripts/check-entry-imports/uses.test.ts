@@ -14,6 +14,28 @@ describe('readTemporalUses', () => {
     ['a computed key', 'export const keyed = { [Temporal.Now.instant().toString()]: 1 };'],
     ['a property destructured', 'export const { Temporal: T } = globalThis;'],
     ['a property destructured by its string', "export const { 'Temporal': T } = globalThis;"],
+    // Found by a local run on #302.
+    [
+      'a property destructured by a computed string',
+      "export const { ['Temporal']: T } = globalThis;",
+    ],
+    // Found by a local run on #302.
+    [
+      'a property named by its string in parentheses',
+      "export const now = globalThis[('Temporal')];",
+    ],
+    [
+      'a property named by its string in a cast',
+      "export const now = globalThis['Temporal' as const];",
+    ],
+    [
+      'a property named by its string checked against a type',
+      "export const now = globalThis['Temporal' satisfies string];",
+    ],
+    [
+      'a property named by its string with a non-null assertion',
+      "export const now = globalThis['Temporal'!];",
+    ],
   ])('reports %s', (_kind, code) => {
     expect(readTemporalUses('app/page.tsx', `'use client';\n${code}\n`)).toEqual([2]);
   });
@@ -37,6 +59,12 @@ describe('readTemporalUses', () => {
     ['a property of a string', "export const name = 'Temporal'.length;"],
   ])('ignores %s', (_kind, code) => {
     expect(readTemporalUses('app/page.tsx', `'use client';\n${code}\n`)).toEqual([]);
+  });
+
+  it('reports a property named by its string in an angle-bracket cast, which only .ts allows', () => {
+    expect(
+      readTemporalUses('src/polyfills/a.ts', "export const now = globalThis[<const>'Temporal'];"),
+    ).toEqual([1]);
   });
 
   it('reports each line once, in order', () => {

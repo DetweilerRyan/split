@@ -21,7 +21,7 @@ It requires:
   - `instrumentation-client.ts` or `.js`, at the root or in `src/`;
   - the modules its `ALLOWED` list names: the polyfill loaders in `src/polyfills/`.
 - **A listed module's own code doesn't read `Temporal`,** except a RoomApp loader's own statements after its await. The check reads each listed module the browser loads before the polyfill from its source, since the graph shows imports, not a global.
-  - **It refuses** the name `Temporal`, as in `Temporal.Now`, and a property named `Temporal`, as in `globalThis.Temporal`, `globalThis['Temporal']` or `const { Temporal: T } = globalThis`.
+  - **It refuses** the name `Temporal`, as in `Temporal.Now`, and a property named `Temporal`, as in `globalThis.Temporal` or `const { Temporal: T } = globalThis`. A string key counts too, as in `globalThis['Temporal']`, under any parentheses, casts or `!`.
   - **It passes** a type, a comment, another string, a key in an object or class, `typeof Temporal`, and `'Temporal' in globalThis`.
   - **An import of temporal-polyfill or zod-temporal** fails as any package does, under the first rule.
 - **An `import()` follows the same rules as a static import,** except in two places, whose modules run after the polyfill:

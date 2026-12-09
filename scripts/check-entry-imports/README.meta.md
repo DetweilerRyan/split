@@ -82,8 +82,13 @@ The decisions behind each fix:
 - **`Temporal` is found in the source, not the graph.** The graph records each module's imports, and reading the global `Temporal` needs none, so no graph can show it.
   - **Only the listed modules the walk reaches are read.** A server route file runs on the server, where `Temporal` is native, so its own code may use it.
   - **Imports of temporal-polyfill and zod-temporal are left to the graph,** which refuses every package outside the list. It sees only imports that run, so a type-only import passes, as the fixture shows.
-  - **What counts as a use leans to failing:** any name `Temporal` outside a type, and a property named `Temporal` on any object, as in `globalThis.Temporal`, or destructured from one. A string counts only as a property's name, as in `globalThis['Temporal']`, so `'Temporal' in globalThis` and messages pass. `typeof Temporal` passes too, since it reads nothing that isn't there.
-  - **A name built at run time isn't seen,** such as `Reflect.get(globalThis, name)`. Reading every computed property as a use would refuse ordinary code. A review would catch such code in a module the list holds.
+  - **What counts as a use leans to failing:** any name `Temporal` outside a type, and a property named `Temporal` on any object, as in `globalThis.Temporal`, or destructured from one. A string counts only as a property's name, as in `globalThis['Temporal']`, or as a key a pattern destructures, under any parentheses, casts or `!`, so `'Temporal' in globalThis` and messages pass. `typeof Temporal` passes too, since it reads nothing that isn't there.
+  - **A string anywhere but a member's or pattern's key isn't seen,** as the owner decided on #302 ([decision](https://github.com/DetweilerRyan/split/pull/302#issuecomment-7560833422)): "document the blind spot; don't refuse those forms." So these pass, though none builds the name at run time:
+    - `Reflect.get(globalThis, 'Temporal')`;
+    - `Object.getOwnPropertyDescriptor(globalThis, 'Temporal')`;
+    - `const k = 'Temporal'; globalThis[k]`.
+
+    Each is a deliberate dodge, and the check guards against accidental use. Refusing the string everywhere would refuse `'Temporal' in globalThis` and messages too. Lint's `no-eval` and `no-new-func` already refuse `eval` and `new Function`, which could build any code.
 - **The awaited call must resolve to the polyfill's import.** The source check matched the name, so a function of the module's own passed.
   - **Any other binding of the name, in any scope, fails each loader.** Telling scopes apart would need a scope analysis the check doesn't have, and RoomApp has no reason to bind the name twice.
   - **The call passes nothing,** since `loadTemporalPolyfill` takes the global object to test, and a stand-in would skip the install.
