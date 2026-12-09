@@ -1,3 +1,4 @@
+import { fakePageHide } from '../pageHide.testing';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -40,6 +41,7 @@ async function renderRow(props: Partial<Parameters<typeof ItemRow>[0]> = {}) {
       {...handlers}
       {...props}
     />,
+    { wrapper: fakePageHide().wrapper },
   );
   return { screen, ...handlers };
 }

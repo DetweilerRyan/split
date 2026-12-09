@@ -28,8 +28,8 @@ export function useExchangeRate(
   rateFetcher: RateFetcher,
   now: Clock,
   showToast: (message: string) => void,
-  /** The person's time zone, which dates a rate they type; the browser's, unless a test gives one. */
-  timeZone: () => string = () => Temporal.Now.timeZoneId(),
+  /** The person's time zone, which dates a rate they type. */
+  timeZone: () => string,
 ) {
   const [ended, setEnded] = useState<RefreshEnd | null>(null);
   const [checked, setChecked] = useState<CheckRecord | null>(null);

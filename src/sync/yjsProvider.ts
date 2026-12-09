@@ -3,12 +3,11 @@ import type * as Y from 'yjs';
 import { createClient } from '@liveblocks/client';
 import { getYjsProviderForRoom } from '@liveblocks/yjs';
 import { z } from 'zod';
-import { publicEnv } from '../env';
-import { liveblocksAuthEndpoint } from './liveblocksAuth';
+import type { liveblocksAuthEndpoint } from './liveblocksAuth';
 import type { RoomId } from '../domain/room/roomId';
 import { storedTextSchema } from '@/utils/schemas/storedText';
 import { ReceiptStore } from './receiptStore';
-import type { ParticipantId, RoomSnapshot } from '../domain/receipt/roomSnapshot';
+import type { ItemId, ParticipantId, RoomSnapshot } from '../domain/receipt/roomSnapshot';
 
 export type RoomProvider = {
   readonly doc: Y.Doc;
@@ -29,20 +28,28 @@ export function indexedDbName(roomId: RoomId): IndexedDbName {
   return `splitsmart-p2p-${roomId}` as const;
 }
 
-// The room providers and the Liveblocks client live on globalThis, set on first use, so they
-// survive Next's Fast Refresh in `next dev`. Fast Refresh re-runs an edited module and the modules
-// that import it (node_modules/next/dist/docs/03-architecture/fast-refresh.md). Kept in this
-// module, an edit to one it imports would open a second Liveblocks client and provider while the
-// old ones stay connected. That's why they're the named exception to least power's ban on writing
-// to a global (docs/engineering/nextjs.md).
-type ProviderRegistry = typeof globalThis & {
-  // oxlint-disable-next-line readonly/types -- a global cache, set on first use, that getRoomProvider adds to and removes from in place.
+/**
+ * Where the room providers and the Liveblocks client are kept, set on first use. The composition
+ * root passes `globalThis`, so they survive Next's Fast Refresh, as it says beside its call.
+ */
+export type RoomCache = {
+  // oxlint-disable-next-line readonly/types -- a cache, set on first use, that getRoomProvider adds to and removes from in place.
   __splitRoomProviders?: Map<RoomId, Promise<RoomProvider>>;
-  // oxlint-disable-next-line readonly/types -- a global slot, set on first use, so every room shares one Liveblocks client.
+  // oxlint-disable-next-line readonly/types -- a slot, set on first use, so every room shares one Liveblocks client.
   __splitLiveblocksClient?: ReturnType<typeof createClient>;
 };
 
-const providerRegistry: ProviderRegistry = globalThis;
+/** What a room's provider reaches outside itself for. The composition root passes the real ones. */
+export type RoomPlatform = {
+  readonly cache: RoomCache;
+  /** The Liveblocks server to connect to, such as the local dev server, or `null` for Liveblocks'. */
+  readonly liveblocksBaseUrl: string | null;
+  /** Liveblocks' auth callback, which gets each room's token. */
+  readonly auth: ReturnType<typeof liveblocksAuthEndpoint>;
+  /** Makes each new item's id. */
+  readonly newItemId: () => ItemId;
+};
+
 /**
  * The part of a peer's awareness state the peer list shows. Any peer can set it to anything, so a
  * state that doesn't fit shows as a guest.
@@ -66,13 +73,14 @@ const participantColors = [
  * The room's Liveblocks room, entered without connecting, and the Yjs provider over it. Every room
  * shares one Liveblocks client, which gets each room's token from the app's token route.
  */
-function enterLiveblocksRoom(roomId: RoomId) {
-  const baseUrl = publicEnv.liveblocksBaseUrl;
-  providerRegistry.__splitLiveblocksClient ??= createClient({
-    authEndpoint: liveblocksAuthEndpoint(),
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the platform's cache is set on first use, in place, so it can't be readonly.
+function enterLiveblocksRoom(roomId: RoomId, platform: RoomPlatform) {
+  const baseUrl = platform.liveblocksBaseUrl;
+  platform.cache.__splitLiveblocksClient ??= createClient({
+    authEndpoint: platform.auth,
     ...(baseUrl !== null ? { baseUrl } : {}),
   });
-  const { room } = providerRegistry.__splitLiveblocksClient.enterRoom(roomId, {
+  const { room } = platform.cache.__splitLiveblocksClient.enterRoom(roomId, {
     autoConnect: false,
     initialPresence: { user: null },
   });
@@ -141,13 +149,14 @@ function showPeers(awareness: PeerAwareness, store: Pick<ReceiptStore, 'setPeers
   updatePeers();
 }
 
-async function createProvider(roomId: RoomId): Promise<RoomProvider> {
-  const liveblocks = enterLiveblocksRoom(roomId);
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the platform's cache is set on first use, in place, so it can't be readonly.
+async function createProvider(roomId: RoomId, platform: RoomPlatform): Promise<RoomProvider> {
+  const liveblocks = enterLiveblocksRoom(roomId, platform);
   const doc = liveblocks.yjs.getYDoc();
   const persistence = new IndexeddbPersistence(indexedDbName(roomId), doc);
   await persistence.whenSynced;
 
-  const store = new ReceiptStore(doc);
+  const store = new ReceiptStore(doc, platform.newItemId);
   const awareness = followLiveblocks(liveblocks, store);
   showPeers(awareness, store);
   liveblocks.room.connect();
@@ -169,14 +178,19 @@ async function createProvider(roomId: RoomId): Promise<RoomProvider> {
   };
 }
 
-export function getRoomProvider(roomId: RoomId): Promise<RoomProvider> {
-  const providers = (providerRegistry.__splitRoomProviders ??= new Map<
+/**
+ * The provider of the room at `roomId`, made on first use through `platform`, and kept in its
+ * cache. A setup that fails is dropped from the cache, so the next call tries again.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the platform's cache is set on first use, in place, so it can't be readonly.
+export function getRoomProvider(roomId: RoomId, platform: RoomPlatform): Promise<RoomProvider> {
+  const providers = (platform.cache.__splitRoomProviders ??= new Map<
     RoomId,
     Promise<RoomProvider>
   >());
   let provider = providers.get(roomId);
   if (provider === undefined) {
-    provider = createProvider(roomId).catch((error: unknown) => {
+    provider = createProvider(roomId, platform).catch((error: unknown) => {
       providers.delete(roomId);
       throw error;
     });

@@ -1,31 +1,34 @@
-import type { RateFetcher } from './exchangeRateState';
+import type { Clock, RateFetcher } from './exchangeRateState';
 import { redirect } from 'next/navigation';
 import { useState } from 'react';
 import { AppBar } from './_app-bar/AppBar';
-import { systemClipboard } from './clipboard';
 import { IdentityModal } from './IdentityModal';
+import { createPageHide, PageHideContext } from './pageHide';
 import { ParticipantCards } from './ParticipantCards';
 import { ReceiptEditor } from './ReceiptEditor';
 import { ReceiptSummary } from './ReceiptSummary';
 import { RestaurantModal } from './RestaurantModal';
 import { type ItemsStore, RoomItems } from './RoomItems';
 import { type RoomServices, type RoomSlots, RoomView } from './RoomView';
+import { createScheduler } from './scheduler';
 import { ShareModal } from './ShareModal';
 import { Toast } from './Toast';
 import { useRoomProvider } from './useRoomProvider';
+import { createItemId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { decodeRoomParam } from '@/domain/room/roomPath';
-import { getExchangeRate, refreshExchangeRate } from '@/services/exchangeRates';
+import { publicEnv } from '@/env';
+import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/exchangeRates';
+import { createDeviceStorage } from '@/sync/deviceStorage';
+import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
+import { createSavedIdentity } from '@/sync/savedIdentity';
+import type { RoomCache, RoomPlatform } from '@/sync/yjsProvider';
 
-/** The real clock, which the receipt editor and its exchange rates tell the time by. */
-function now() {
-  return Temporal.Now.instant().epochMilliseconds;
-}
-
-/** Gets the editor's rates from Frankfurter, through the cache, telling the time by `now`. */
-const frankfurterRateFetcher: RateFetcher = {
-  get: (base, quote) => getExchangeRate(base, quote, { now: now() }),
-  refresh: (base, quote) => refreshExchangeRate(base, quote, { now: now() }),
+/** What the receipt editor reaches outside the room for: its rates, its clock and its time zone. */
+type EditorServices = {
+  readonly rateFetcher: RateFetcher;
+  readonly now: Clock;
+  readonly timeZone: () => string;
 };
 
 /**
@@ -33,18 +36,17 @@ const frankfurterRateFetcher: RateFetcher = {
  * component accepts what its slot passes; contract tests check it uses them. What a component
  * needs that the room doesn't compute is added here, so `RoomView` never sees it: the
  * restaurant dialog's `roomId`, the store the items and the editor read and change, and the
- * editor's rate fetcher and clock.
+ * editor's rate fetcher, clock and time zone.
  */
 function roomSlots(
   roomId: RoomId,
   store: ItemsStore & Parameters<typeof ReceiptEditor>[0]['store'],
+  editor: EditorServices,
 ): RoomSlots {
   return {
     appBar: (props) => <AppBar {...props} />,
     items: (props) => <RoomItems {...props} store={store} />,
-    editor: (props) => (
-      <ReceiptEditor {...props} store={store} rateFetcher={frankfurterRateFetcher} now={now} />
-    ),
+    editor: (props) => <ReceiptEditor {...props} store={store} {...editor} />,
     summary: (props) => <ReceiptSummary {...props} />,
     people: (props) => <ParticipantCards {...props} />,
     identityModal: (props) => <IdentityModal {...props} />,
@@ -54,8 +56,50 @@ function roomSlots(
   };
 }
 
-function browserServices(): RoomServices {
-  return { clipboard: systemClipboard() };
+/**
+ * Binds the browser's globals to what the room uses, once per room, as `RoomRoot`'s state. It runs
+ * only in the browser, since `RoomApp` loads this root with `ssr: false`, so it needs no guard.
+ */
+function browserServices() {
+  /** The real clock, which the editor, its exchange rates and new items' ids tell the time by. */
+  function now() {
+    return Temporal.Now.instant().epochMilliseconds;
+  }
+  const device = createDeviceStorage(window);
+  const sources = rateSources(window);
+  // The room providers and the Liveblocks client live on globalThis, set on first use, so they
+  // survive Next's Fast Refresh in `next dev`. Fast Refresh re-runs an edited module and the
+  // modules that import it (node_modules/next/dist/docs/03-architecture/fast-refresh.md). Kept in
+  // a module, an edit to one it imports would open a second Liveblocks client and provider while
+  // the old ones stay connected. That's why they're the named exception to least power's ban on
+  // writing to a global (docs/engineering/nextjs.md).
+  const cache: typeof globalThis & RoomCache = globalThis;
+  const room: RoomServices = {
+    // Missing outside a secure context, where the browser has no clipboard, whatever its type says.
+    clipboard: navigator.clipboard,
+    origin: location.origin,
+    scheduler: createScheduler(window),
+    savedIdentity: createSavedIdentity(device),
+  };
+  const platform: RoomPlatform = {
+    cache,
+    liveblocksBaseUrl: publicEnv.liveblocksBaseUrl,
+    auth: liveblocksAuthEndpoint({
+      fetch: (url, init) => fetch(url, init),
+      storage: device.storage,
+      randomUUID: () => crypto.randomUUID(),
+    }),
+    newItemId: () => createItemId(now(), Math.random()),
+  };
+  const editor: EditorServices = {
+    rateFetcher: {
+      get: (base, quote) => getExchangeRate(base, quote, now(), sources),
+      refresh: (base, quote) => refreshExchangeRate(base, quote, now(), sources),
+    },
+    now,
+    timeZone: () => Temporal.Now.timeZoneId(),
+  };
+  return { room, platform, editor, pageHide: createPageHide({ document, window }) };
 }
 
 /**
@@ -71,17 +115,20 @@ export default function RoomViewRoot({ param }: { readonly param: unknown }) {
 
 /**
  * The room at `roomId`, once its provider has loaded; it suspends until then. It's
- * `RoomView`'s composition root: it passes in the real provider, slots and services.
+ * `RoomView`'s composition root: it passes in the real provider, slots and services, and provides
+ * the page's hiding to the fields below.
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
-  const provider = useRoomProvider(roomId);
   const [services] = useState(browserServices);
+  const provider = useRoomProvider(roomId, services.platform);
   return (
-    <RoomView
-      roomId={roomId}
-      provider={provider}
-      slots={roomSlots(roomId, provider.store)}
-      services={services}
-    />
+    <PageHideContext value={services.pageHide}>
+      <RoomView
+        roomId={roomId}
+        provider={provider}
+        slots={roomSlots(roomId, provider.store, services.editor)}
+        services={services.room}
+      />
+    </PageHideContext>
   );
 }

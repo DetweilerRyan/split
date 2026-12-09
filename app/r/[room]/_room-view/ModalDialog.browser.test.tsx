@@ -1,16 +1,17 @@
 import { StrictMode, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { askToConfirm } from './confirmDialog';
 import { ModalDialog } from './ModalDialog';
 import { ToastContext } from './Toast';
 
-// The confirm dialog's adapter, so a test answers for the person. Its own test covers the dialog.
-vi.mock('./confirmDialog', () => ({ askToConfirm: vi.fn() }));
-
-// Reset after each test, so one that fails can't leave its answer for the next.
-afterEach(() => vi.mocked(askToConfirm).mockReset());
+/** A discard warning whose confirm dialog the person answers with `answer`, every time. */
+function discardWarning(answer: boolean) {
+  return {
+    question: 'Discard your draft?',
+    confirm: vi.fn<(question: string) => boolean>(() => answer),
+  };
+}
 
 async function renderDialog(toast = '') {
   const onClose = vi.fn();
@@ -145,41 +146,41 @@ describe('ModalDialog', () => {
   });
 
   it('asks before Escape discards what it holds, and stays open when the person says no', async () => {
-    const confirm = vi.mocked(askToConfirm).mockReturnValue(false);
+    const warning = discardWarning(false);
     const onClose = vi.fn();
     const screen = await render(
-      <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning="Discard your draft?">
+      <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning={warning}>
         <h2 id="draft-title">Draft</h2>
         <textarea aria-label="Draft text" />
       </ModalDialog>,
     );
     await userEvent.fill(screen.getByRole('textbox', { name: 'Draft text' }), 'Half a receipt');
     await userEvent.keyboard('{Escape}');
-    expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
+    expect(warning.confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
     await expect.element(screen.getByRole('dialog', { name: 'Draft' })).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it('closes on Escape once the person agrees to discard what it holds', async () => {
-    const confirm = vi.mocked(askToConfirm).mockReturnValue(true);
+    const warning = discardWarning(true);
     const onClose = vi.fn();
     const screen = await render(
-      <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning="Discard your draft?">
+      <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning={warning}>
         <h2 id="draft-title">Draft</h2>
         <textarea aria-label="Draft text" />
       </ModalDialog>,
     );
     await userEvent.fill(screen.getByRole('textbox', { name: 'Draft text' }), 'Half a receipt');
     await userEvent.keyboard('{Escape}');
-    expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
+    expect(warning.confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
     await expect.poll(() => onClose.mock.calls.length).toBe(1);
   });
 
   it('asks before a tap outside discards what it holds, and stays open when the person says no', async () => {
-    const confirm = vi.mocked(askToConfirm).mockReturnValue(false);
+    const warning = discardWarning(false);
     const onClose = vi.fn();
     const screen = await render(
-      <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning="Discard your draft?">
+      <ModalDialog labelledBy="draft-title" onClose={onClose} discardWarning={warning}>
         <h2 id="draft-title">Draft</h2>
         <textarea aria-label="Draft text" />
       </ModalDialog>,
@@ -187,7 +188,7 @@ describe('ModalDialog', () => {
     const dialog = screen.getByRole('dialog', { name: 'Draft' });
     await userEvent.fill(screen.getByRole('textbox', { name: 'Draft text' }), 'Half a receipt');
     await userEvent.click(dialog, { position: { x: -8, y: -8 }, force: true });
-    expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
+    expect(warning.confirm).toHaveBeenCalledExactlyOnceWith('Discard your draft?');
     await expect.element(dialog).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
   });

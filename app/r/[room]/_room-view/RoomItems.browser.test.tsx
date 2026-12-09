@@ -1,18 +1,18 @@
+import { fakePageHide } from './pageHide.testing';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import * as Y from 'yjs';
 import { RoomItems } from './RoomItems';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { amountSchema } from '@/domain/money/amount';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
-import { ReceiptStore } from '@/sync/receiptStore';
+import { storeOver } from '@/sync/receiptStore.testing';
 
 // RoomItems renders its real banner and list over a real store, so these tests check what a
 // person sees and does with the room's items. The banner and the list have tests of their own.
 async function renderItems({ editing = false, signedIn = true, editor = null as ReactNode } = {}) {
-  const store = new ReceiptStore(new Y.Doc());
+  const store = storeOver();
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
   store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
   store.addItem('Bread', '', amountSchema(defaultCurrencyCode).decode(3));
@@ -25,6 +25,7 @@ async function renderItems({ editing = false, signedIn = true, editor = null as 
       you={you}
       mode={editing ? { kind: 'editing', editor } : { kind: 'claiming' }}
     />,
+    { wrapper: fakePageHide().wrapper },
   );
   function item(name: string) {
     return screen.getByRole('article').filter({ hasText: name });
@@ -39,14 +40,19 @@ describe('RoomItems', () => {
   });
 
   it('shows the tips as unclaimed until someone claims an item, then no longer shows them', async () => {
-    const store = new ReceiptStore(new Y.Doc());
+    const store = storeOver();
     store.setMeta('currency', currencyCodeSchema.decode('EUR'));
     store.setMeta('cardTipEur', amountSchema(defaultCurrencyCode).decode(2));
     store.setMeta('cashTipEur', amountSchema(defaultCurrencyCode).decode(1));
     store.addItem('Coupon', '', amountSchema(defaultCurrencyCode).decode(-5));
     store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
     const alex = store.addParticipant('Alex');
-    const screen = await render(<RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} />);
+    const screen = await render(
+      <RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} />,
+      {
+        wrapper: fakePageHide().wrapper,
+      },
+    );
     await expect.element(screen.getByText('€10.00 + €3.00 tip unclaimed')).toBeVisible();
     // A discount is something claimed, so the tips go evenly to whoever claims it.
     await userEvent.click(screen.getByRole('button', { name: 'Coupon', exact: true }));
@@ -55,11 +61,14 @@ describe('RoomItems', () => {
 
   it('totals the list and the unclaimed amount as the receipt rounds each item', async () => {
     // Each item rounds to ¥2, so the receipt's items come to ¥4, not the ¥3 their prices add up to.
-    const store = new ReceiptStore(new Y.Doc());
+    const store = storeOver();
     store.setMeta('currency', currencyCodeSchema.decode('JPY'));
     store.addItem('Gum', '', amountSchema(defaultCurrencyCode).decode(1.5));
     store.addItem('Mint', '', amountSchema(defaultCurrencyCode).decode(1.5));
-    const screen = await render(<RoomItems store={store} you={null} mode={{ kind: 'claiming' }} />);
+    const screen = await render(
+      <RoomItems store={store} you={null} mode={{ kind: 'claiming' }} />,
+      { wrapper: fakePageHide().wrapper },
+    );
     const list = screen.getByRole('region', { name: 'Receipt items' });
     await expect.element(list.getByText('¥4', { exact: true })).toBeVisible();
     await expect.element(screen.getByText('¥4 unclaimed')).toBeVisible();

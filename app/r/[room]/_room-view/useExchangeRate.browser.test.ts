@@ -4,10 +4,10 @@ import * as Y from 'yjs';
 import { rateSchema } from '@/domain/money/amount';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema, rateDateText } from '@/domain/money/rateDate';
-import { ReceiptStore } from '@/sync/receiptStore';
 import { useReceiptStore } from '@/sync/useReceiptStore';
 import type { FetchRate, RateFetcher, RefreshStatus } from './exchangeRateState';
 import { useExchangeRate } from './useExchangeRate';
+import { storeOver } from '@/sync/receiptStore.testing';
 
 // 12:00 UTC on 24 November 2026, when the hook first renders.
 const openedAt = Temporal.Instant.from('2026-11-24T12:00Z').epochMilliseconds;
@@ -65,7 +65,7 @@ type Exchange = ReturnType<typeof useExchangeRate>;
 
 async function setup(rateFetcher: RateFetcher, timeZone = 'UTC') {
   const doc = new Y.Doc();
-  const store = new ReceiptStore(doc);
+  const store = storeOver(doc);
   store.setMeta('currency', eur);
   const showToast = vi.fn();
   const clock = fakeClock(openedAt);
@@ -91,7 +91,7 @@ async function setup(rateFetcher: RateFetcher, timeZone = 'UTC') {
   function peerSetsRate(displayCurrency: string, rate: number, rateDate: string) {
     const peerDoc = new Y.Doc();
     Y.applyUpdate(peerDoc, Y.encodeStateAsUpdate(doc));
-    new ReceiptStore(peerDoc).setExchangeRate(...exchangeRate(displayCurrency, rate, rateDate));
+    storeOver(peerDoc).setExchangeRate(...exchangeRate(displayCurrency, rate, rateDate));
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(peerDoc));
   }
   // Shows the receipt in dollars at 1.08, and has a refresh of that rate fail.

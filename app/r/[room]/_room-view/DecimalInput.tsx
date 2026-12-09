@@ -1,7 +1,7 @@
 import { type ComponentProps, useEffect, useId, useState } from 'react';
 import { MIN_TIP, type TypedField, fieldText } from '@/domain/money/amount';
 import { type CurrencyCode, currencyExponent } from '@/domain/money/currency';
-import { onPageHide } from './pageHide';
+import { usePageHide } from './pageHide';
 import { mergeClasses } from '@/utils/mergeClasses';
 
 /**
@@ -159,6 +159,7 @@ export function DecimalInput({
 }: DecimalInputProps) {
   const errorId = useId();
   const { stored, text, setText, refusal, setRefusal } = useFieldText(value, currency);
+  const onPageHide = usePageHide();
   /**
    * Writes what's typed, unless it's unchanged: passing through writes nothing, so it can't replace
    * a value a peer stored, or re-date a rate.

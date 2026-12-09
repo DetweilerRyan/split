@@ -6,7 +6,6 @@ import {
   createSessionUserId,
   parseSessionUserId,
 } from '../domain/user/sessionUserId';
-import { deviceStorage } from './deviceStorage';
 
 /** The app's route that issues Liveblocks tokens. */
 export const LIVEBLOCKS_AUTH_PATH = '/api/liveblocks-auth';
@@ -18,18 +17,19 @@ export const SESSION_USER_ID_KEY = 'splitsmart-session-user-id';
 type IdStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /**
- * This device's session user id, made and kept in `storage` the first time. A kept value that
- * isn't one is replaced. When storage can't be reached or refuses the write, as when a browser
- * blocks site data, the id lasts only this call, and Liveblocks counts the next as another user.
+ * This device's session user id, made from `randomUUID` and kept in `storage` the first time. A
+ * kept value that isn't one is replaced. When storage can't be reached or refuses the write, as
+ * when a browser blocks site data, the id lasts only this call. Liveblocks then counts the next
+ * call as another user.
  */
-export function sessionUserId(storage: () => IdStorage): SessionUserId {
+export function sessionUserId(storage: () => IdStorage, randomUUID: () => string): SessionUserId {
   try {
     const kept = parseSessionUserId(storage().getItem(SESSION_USER_ID_KEY));
     if (kept !== null) return kept;
   } catch {
     // Unreadable: make one, as above.
   }
-  const made = createSessionUserId(() => crypto.randomUUID());
+  const made = createSessionUserId(randomUUID);
   try {
     storage().setItem(SESSION_USER_ID_KEY, made);
   } catch {
@@ -44,20 +44,37 @@ const issuedToken = z.object({ token: z.string() });
 /** What Liveblocks' client takes from an auth callback when the request is refused for good. */
 type Forbidden = { readonly error: 'forbidden'; readonly reason: string };
 
+/** What the auth callback reaches outside itself for. The composition root passes the real ones. */
+export type AuthPlatform = {
+  /** Sends the request for a token, as the browser's `fetch` does. */
+  readonly fetch: (
+    url: string,
+    init: {
+      readonly method: 'POST';
+      readonly headers: Readonly<Record<string, string>>;
+      readonly body: string;
+    },
+  ) => Promise<Pick<Response, 'ok' | 'status' | 'text' | 'json'>>;
+  /** The storage this device's session user id is kept in. */
+  readonly storage: () => IdStorage;
+  /** Makes a version 4 UUID, for a new session user id. */
+  readonly randomUUID: () => string;
+};
+
 /**
- * Liveblocks' auth callback: it asks the token route for a token for `room`. A 4xx answer other
- * than 429 is refused for good, and Liveblocks' client stops trying; any other failure rejects,
- * and the client tries again later.
+ * Liveblocks' auth callback: it asks the token route for a token for `room`, through `platform`.
+ * A 4xx answer other than 429 is refused for good, and Liveblocks' client stops trying. Any other
+ * failure rejects, and the client tries again later.
  */
-export function liveblocksAuthEndpoint(
-  fetcher: typeof fetch = (input, init) => fetch(input, init),
-  storage: () => IdStorage = deviceStorage,
-) {
+export function liveblocksAuthEndpoint(platform: AuthPlatform) {
   return async (room?: string): Promise<{ readonly token: string } | Forbidden> => {
-    const response = await fetcher(LIVEBLOCKS_AUTH_PATH, {
+    const response = await platform.fetch(LIVEBLOCKS_AUTH_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room, userId: sessionUserId(storage) }),
+      body: JSON.stringify({
+        room,
+        userId: sessionUserId(platform.storage, platform.randomUUID),
+      }),
     });
     // Asking again won't change a 4xx answer, except a 429, which says to wait.
     if (response.status >= 400 && response.status < 500 && response.status !== 429) {
