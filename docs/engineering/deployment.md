@@ -15,7 +15,7 @@ Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](..
 These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How the app reads and checks each variable is in [Types and schemas](types-and-schemas.md#the-environment).
 
 - **Fail `next build` on any public variable that's set but malformed.**
-- **Fail a Vercel production or preview build whose server variables are missing or malformed.**
+- **Fail a Vercel production or preview build whose server variables are missing or malformed,** or that lacks `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets itself.
 - **Check the server variables again when the server reads them,** since local and CI builds skip that check. A route then answers with an error, and logs which variable is wrong.
 
 ## Changing this document

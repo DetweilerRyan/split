@@ -53,12 +53,13 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 
 ### The environment
 
-- **Read every environment variable the app uses in [`src/env.ts`](../../src/env.ts) and nowhere else,** through its schema there, not a domain codec. App code reads the checked values it exports.
+- **Read every environment variable the app uses in [`src/env.ts`](../../src/env.ts) and nowhere else,** through its schema there, not a domain codec. App code reads the checked values it exports. The one exception is a route file reading a value `next.config.ts` builds in, as the last rule here says.
 - **Read each variable there as `process.env.NAME`,** written out. Next inlines a `NEXT_PUBLIC_` value only where it's read that way, never through destructuring or an alias.
 - **Read an unset or blank variable as its default.**
 - **Refuse a variable that's set but malformed,** with an error naming it and the form it takes. When that fails a build is in [Deployment](deployment.md#the-environments-variables).
 - **Read a server variable through `serverEnv()`, which checks it when called.** Give it no `NEXT_PUBLIC_` prefix, so Next never inlines it. `next build` runs without secrets, and the browser loads `env.ts` too, so `serverEnv()` refuses a missing required variable only when the server calls it.
 - **Build a checked value into a route file through `next.config.ts`'s `env`,** when the file needs one. A route file can't import `src/env.ts`, by the [entry imports check](../../scripts/check-entry-imports/README.md). So `next.config.ts` passes the checked value, and the file reads it as `process.env.NAME`.
+  - **Build in only a value the browser may see,** never a `serverEnv()` value. Next puts every `env` value in the browser's bundle.
 
 ### Ids and the strings built from them
 

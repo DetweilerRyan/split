@@ -147,7 +147,8 @@ Then(
   '{word} is told to have an assistant start a room from the receipt',
   async ({ actorCalled }, person: string) => {
     await expect(actorCalled(person).answer(StepsToStartARoom)).toHaveText([
-      /^Connect your AI assistant to the SplitSmart MCP server at http:\/\/.+\/api\/mcp\.$/,
+      // A local build's address, as the end-to-end tests build the app with no Vercel host.
+      'Connect your AI assistant to the SplitSmart MCP server at http://localhost:3000/api/mcp.',
       'Send it a photo of the receipt.',
       'Share the room link it gives you with the table.',
     ]);

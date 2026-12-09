@@ -1,6 +1,7 @@
 // The environment, checked: `publicEnv`, which the browser's sync provider reads, `serverEnv()`,
-// which only the server reads, and `mcpServerUrl()`, which next.config.ts builds into the home page. next.config.ts imports this module, so a malformed
-// public value fails `next build`, as the owner chose for #183. Next inlines each `NEXT_PUBLIC_`
+// which only the server reads, and `mcpServerUrl()`, which next.config.ts builds into the home
+// page. next.config.ts imports this module, so a malformed public value fails `next build`, as the
+// owner chose for #183. Next inlines each `NEXT_PUBLIC_`
 // value into the browser's bundle only where it's read as `process.env.NAME`, so each is read that
 // way below, and nowhere else. A server variable has no `NEXT_PUBLIC_` prefix, so it never reaches
 // the browser.
@@ -54,11 +55,14 @@ const liveblocksSecretKeySchema = settingText.pipe(
 );
 
 /** The server's environment, keyed by each variable's name, so an error names the variable. */
+const serverVariables = {
+  LIVEBLOCKS_SECRET_KEY: liveblocksSecretKeySchema,
+  NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksBaseUrlSchema,
+};
+
+/** The server's environment, keyed by each variable's name, so an error names the variable. */
 const serverEnvSchema = z
-  .object({
-    LIVEBLOCKS_SECRET_KEY: liveblocksSecretKeySchema,
-    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksBaseUrlSchema,
-  })
+  .object(serverVariables)
   .transform((variables) => ({
     liveblocksSecretKey: variables.LIVEBLOCKS_SECRET_KEY,
     liveblocksBaseUrl: variables.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
@@ -87,6 +91,19 @@ const productionHostSchema = settingText.pipe(
     }),
   ]),
 );
+
+/**
+ * What a Vercel production or preview build needs: the server's environment, and production's
+ * host, so the home page can't show the local server's address on a deploy. Vercel sets the host
+ * itself, unless the project stops exposing its system variables.
+ */
+const deployedEnvSchema = z.object({
+  ...serverVariables,
+  VERCEL_PROJECT_PRODUCTION_URL: productionHostSchema.refine((host) => host !== '', {
+    error:
+      "must be set: Vercel sets it on production and preview builds, when the project's settings expose its system environment variables",
+  }),
+});
 
 /** The local server's origin, which `next start` and `next dev` serve from by default. */
 const LOCAL_ORIGIN = 'http://localhost:3000';
@@ -158,20 +175,24 @@ export function mcpServerUrl(): string {
 
 /**
  * On a Vercel production or preview build, checks the server's environment too, so a deploy that
- * couldn't open rooms fails its build, as the owner chose on #243. CI and local builds have no
- * `VERCEL_ENV` and no secret, so they skip it. next.config.ts calls this; the browser never does.
+ * couldn't open rooms fails its build, as the owner chose on #243. It checks production's host as
+ * well, so the home page can't show the local server's address, as the owner chose on #283. CI and
+ * local builds have no `VERCEL_ENV`, no secret and no host, so they skip it. next.config.ts calls
+ * this; the browser never does.
  */
-export function checkDeployedServerEnv(): void {
+export function checkDeployedEnv(): void {
   const deployment = process.env.VERCEL_ENV;
   if (deployment !== 'production' && deployment !== 'preview') return;
-  try {
-    serverEnv();
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`A Vercel ${deployment} build needs the server's environment. ${reason}`, {
-      cause: error,
-    });
-  }
+  const result = deployedEnvSchema.safeParse({
+    LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
+    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  });
+  if (result.success) return;
+  const reason = malformed(result.error.issues);
+  throw new Error(`A Vercel ${deployment} build needs its environment. ${reason.message}`, {
+    cause: reason,
+  });
 }
 
 /** The public environment, checked when this module loads. */
