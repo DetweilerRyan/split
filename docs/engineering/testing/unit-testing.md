@@ -26,9 +26,9 @@ A test in Vitest's `unit` project, as [the project table](testing-conventions.md
 
 ### Writing one
 
-- **Code that calls the DOM or another browser API itself, such as `localStorage`, can't run in the `unit` project,** which runs in Node. Choose one of these, by the [code design principles](../code-design-principles.md):
-  - **Pass the API in,** when the code decides something around it, as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks. Its `unit` test then passes a fake, as [Replacing external dependencies](testing-conventions.md#replacing-external-dependencies) says.
-  - **Move its test to the `browser` project,** as `<module>.browser.test.ts`, when the code only performs the effect. A fake would then leave nothing of the code's own to check.
+- **Code that uses the DOM or another browser API, such as `localStorage`, receives it from its composition root,** as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. It never names the global.
+  - **When the code decides something around the API, its `unit` test passes a fake,** as [Replacing external dependencies](testing-conventions.md#replacing-external-dependencies) says.
+  - **When the code only performs the effect, test it in the `browser` project,** as `<module>.browser.test.ts`. That test passes the real API in, since a fake would leave nothing of the code's own to check.
 - **Don't assert on layout or visibility in the `unit` project.** `toBeVisible`, `expect.element` and other DOM matchers exist only in the `browser` project.
 
 ### When one fails
