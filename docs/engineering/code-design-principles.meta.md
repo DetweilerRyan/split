@@ -531,6 +531,10 @@ The third pull request migrated the last two files, and deleted the temporary ov
   - **It provides them through `ViewerLocaleContext`,** as it provides the page's hiding. Components that format read them with `useViewerLocale()`, which throws without a provider. The owner chose a context in review round 1 on #317 ([recorded](https://github.com/DetweilerRyan/split/pull/317#issuecomment-7567804521)); [React's sidecar](react.meta.md) has why.
   - **The time zone is now read once per room,** from `Temporal.Now.timeZoneId()`. Before, `ReceiptEditor` called #306's function on each render, so a zone change mid-session showed at once. Now it shows when the room is next opened.
   - **Both are brands,** `Locale` and `TimeZone`, which the root parses. [Types and schemas' sidecar](types-and-schemas.meta.md) has why.
+  - **The root throws when either doesn't parse,** so the room doesn't open. The owner chose this in review round 2 on #317 ([recorded](https://github.com/DetweilerRyan/split/pull/317#issuecomment-7568884270)).
+    - **It departs from [error handling](error-handling.md)'s rule to degrade** when the app can work without a service. The app could fall back to a fixed locale and zone.
+    - **It's practically unreachable.** The browser's own engine gives both values, and the same engine checks them.
+    - **A loud failure beats a silent wrong one.** A fallback zone would show rates' times and dates in a zone that isn't the person's.
 - **The server formats nothing,** so no server root reads a locale. The room view renders only in the browser, and the routes, the MCP tool and the home page write no money or dates.
 - **The domain takes the locale as a required parameter,** not a default. `formatMoney`, `formatRate`, `fieldText`, `decimalSeparator`, `buildExportText` and `formatPurchaseTime` read it from their caller.
 - **A purchase time keeps `timeZone: 'UTC'`.** It's a plain date and time with no zone. Its format names `'UTC'` only so it never reads the runtime's default.

@@ -92,7 +92,7 @@ tester.run('no-default-locale', noDefaultLocale, {
     'const window = fake; window.navigator.language;',
     // The browser's other properties, and a language read from something else.
     'navigator.clipboard;',
-    'use(navigator);',
+    'type Browser = typeof navigator;',
     'use(globalThis);',
     'navigator.onLine;',
     'settings.language;',
@@ -155,6 +155,11 @@ tester.run('no-default-locale', noDefaultLocale, {
     aliased('Intl[0];'),
     aliased('new Intl[`${name}`]();'),
     aliased('new Intl[names.first]();'),
+    // navigator handed on, where the rule can't see whether its language is read.
+    error('navigatorAliased', 'use(navigator);'),
+    error('navigatorAliased', 'const { language } = navigator;'),
+    error('navigatorAliased', 'const nav = navigator; nav.languages;'),
+    error('navigatorAliased', 'const nav = globalThis.navigator;'),
   ],
 });
 
@@ -237,13 +242,13 @@ tester.run('no-default-time-zone', noDefaultTimeZone, {
     'Temporal.Now.plainTimeISO(zone);',
     'Temporal.Now.plainDateISO(...args);',
     'Temporal.Now.instant();',
-    'Temporal.Now.timeZoneId;',
     'Temporal.Instant.from(text);',
+    'x instanceof Temporal.Instant;',
     'Temporal.Then.timeZoneId();',
     'other.Now.timeZoneId();',
-    'Temporal.Now[method]();',
-    'use(Temporal.Now);',
-    'use(Temporal);',
+    // Temporal as a type reaches no value.
+    'type At = Temporal.Instant;',
+    'type T = typeof Temporal;',
   ],
   invalid: [
     formatError('new Intl.DateTimeFormat(locale);'),
@@ -281,6 +286,23 @@ tester.run('no-default-time-zone', noDefaultTimeZone, {
     nowError('Temporal.Now.plainTimeISO(void 0);', 'plainTimeISO'),
     nowError("Temporal['Now']['plainDateISO']();", 'plainDateISO'),
     nowError('globalThis.Temporal.Now.timeZoneId();', 'timeZoneId'),
+    // Temporal, or Temporal.Now, handed on, or a Temporal.Now method not called where it's named.
+    error('temporalAliased', 'use(Temporal);'),
+    error('temporalAliased', 'const { Now } = Temporal; Now.timeZoneId();'),
+    error('temporalAliased', 'const n = Temporal.Now; n.plainDateISO();'),
+    error('temporalAliased', 'use(Temporal.Now);'),
+    error('temporalAliased', 'Temporal.Now.timeZoneId;'),
+    error('temporalAliased', 'Temporal.Now.timeZoneId.call(undefined);'),
+    // Once for the method not called, and once for Temporal.Now handed to it.
+    {
+      code: 'Temporal.Now.timeZoneId.call(Temporal.Now);',
+      errors: [
+        { messageId: 'temporalAliased', line: 1, column: 0 },
+        { messageId: 'temporalAliased', line: 1, column: 29 },
+      ],
+    },
+    error('temporalAliased', 'Temporal.Now[method]();'),
+    error('temporalAliased', 'const T = globalThis.Temporal;'),
   ],
 });
 

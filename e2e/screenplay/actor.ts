@@ -56,7 +56,9 @@ export type BrowserTraits = {
  */
 async function confirmPolyfilled(page: Page): Promise<void> {
   const found = await page.evaluate(() => {
+    // oxlint-disable-next-line intl/no-default-time-zone -- this asks whether the page has Temporal, and reads no time zone.
     if (typeof Temporal === 'undefined') return 'no Temporal';
+    // oxlint-disable-next-line intl/no-default-time-zone -- this prints the function to see whose it is, and calls nothing.
     const native = Function.prototype.toString.call(Temporal.Now.instant).includes('[native code]');
     return native ? "Chromium's own Temporal" : 'the polyfill';
   });

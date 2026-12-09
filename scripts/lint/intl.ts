@@ -275,6 +275,8 @@ export const noDefaultLocale: Rule = {
         "`{{name}}` is the browser's language, which only a composition root reads. Take the locale as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md). A test or a story passes a fixed one.",
       aliased:
         "Use `Intl` only as `Intl.Name`, and an Intl format only where it's called. Under another name, the intl rules can't see whether it's given a locale or a time zone (scripts/lint/intl.md).",
+      navigatorAliased:
+        "Use `navigator` only as `navigator.name`. Under another name, the intl rules can't see whether it reads the browser's language (scripts/lint/intl.md).",
     },
     schema: [],
   },
@@ -300,11 +302,17 @@ export const noDefaultLocale: Rule = {
       else if (!isServiceSeen(named.read))
         context.report({ node: named.read, messageId: 'aliased' });
     }
-    /** Reports reading the browser's language from `navigator`, at `node`. */
+    /** Reports reading the browser's language from `navigator`, at `node`, and handing it on. */
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
     function checkNavigator(node: AnyNode) {
       const named = namedRead(node);
-      if (named !== undefined && LANGUAGES.has(named.name)) {
+      if (named === undefined) {
+        if (!TYPE_NODES.has(parentOf(node).type)) {
+          context.report({ node, messageId: 'navigatorAliased' });
+        }
+        return;
+      }
+      if (LANGUAGES.has(named.name)) {
         const name = `navigator.${named.name}`;
         context.report({ node: named.read, messageId: 'language', data: { name } });
       }
@@ -335,6 +343,8 @@ export const noDefaultTimeZone: Rule = {
       method:
         "`{{name}}` reads the runtime's default time zone when its options name none. Take the time zone as an argument from the root that builds this code, and pass it as `timeZone` (core and shell, docs/engineering/code-design-principles.md). A plain date or time reads the same in any zone, so pass it 'UTC'. A `Temporal.ZonedDateTime` carries its own zone and throws when given one, so disable this rule on its line, saying so.",
       now: "`{{name}}` reads the runtime's time zone when it's given none. Take the time zone as an argument from the root that builds this code, and pass it here (core and shell, docs/engineering/code-design-principles.md). A test passes a fixed one.",
+      temporalAliased:
+        "Use `Temporal` only as `Temporal.Name`, and call `Temporal.Now`'s methods where they're named, as `Temporal.Now.instant()`. Under another name, the intl rules can't see whether it reads the runtime's time zone (scripts/lint/intl.md).",
     },
     schema: [],
   },
@@ -348,14 +358,35 @@ export const noDefaultTimeZone: Rule = {
         context.report({ node: call, messageId: 'format', data: { name: 'Intl.DateTimeFormat' } });
       }
     }
-    /** Checks `Temporal`, at `node`, for each `Temporal.Now` call that reads the runtime's zone. */
+    /**
+     * Checks `Temporal`, at `node`, for each `Temporal.Now` call that reads the runtime's zone, and
+     * each time `Temporal` or `Temporal.Now` is handed on, or a `Temporal.Now` method isn't called.
+     */
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
     function checkTemporal(node: AnyNode) {
-      const now = namedRead(node);
-      const method = now?.name === 'Now' ? namedRead(now.read) : undefined;
-      if (method === undefined) return;
+      const named = namedRead(node);
+      if (named === undefined) {
+        if (!TYPE_NODES.has(parentOf(node).type)) {
+          context.report({ node, messageId: 'temporalAliased' });
+        }
+        return;
+      }
+      if (named.name !== 'Now') return;
+      const now = named.read;
+      /** Reports `Temporal.Now` handed on, or one of its methods not called where it's named. */
+      function handedOn() {
+        context.report({ node: now, messageId: 'temporalAliased' });
+      }
+      const method = namedRead(now);
+      if (method === undefined) {
+        handedOn();
+        return;
+      }
       const call = callOf(method.read);
-      if (call === undefined) return;
+      if (call === undefined) {
+        handedOn();
+        return;
+      }
       const reads =
         method.name === 'timeZoneId' ||
         (NOW_IN_ZONE.has(method.name) && argumentAt(call.arguments, 0) === 'missing');
