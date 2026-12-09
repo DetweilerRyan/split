@@ -37,9 +37,9 @@ export function isUuidRoomId(roomId: RoomId): boolean {
 }
 
 /**
- * The room id for `uuid`, a random version 4 UUID the shell makes, such as with
- * `crypto.randomUUID()`. Throws when `uuid` isn't one.
+ * A new room id, from the version 4 UUID `randomUUID` makes, such as `() => crypto.randomUUID()`
+ * in the shell. Throws when it makes anything else.
  */
-export function createRoomId(uuid: string): RoomId {
-  return roomIdSchema.parse(`${ROOM_ID_PREFIX}${uuid}`);
+export function createRoomId(randomUUID: () => string): RoomId {
+  return roomIdSchema.parse(`${ROOM_ID_PREFIX}${randomUUID()}`);
 }

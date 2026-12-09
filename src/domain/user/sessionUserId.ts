@@ -23,9 +23,9 @@ export function parseSessionUserId(value: unknown): SessionUserId | null {
 }
 
 /**
- * The session user id for `uuid`, a random version 4 UUID the shell makes, such as with
- * `crypto.randomUUID()`. Throws when `uuid` isn't one.
+ * A new session user id, from the version 4 UUID `randomUUID` makes, such as
+ * `() => crypto.randomUUID()` in the shell. Throws when it makes anything else.
  */
-export function createSessionUserId(uuid: string): SessionUserId {
-  return sessionUserIdSchema.parse(`${SESSION_USER_ID_PREFIX}${uuid}`);
+export function createSessionUserId(randomUUID: () => string): SessionUserId {
+  return sessionUserIdSchema.parse(`${SESSION_USER_ID_PREFIX}${randomUUID()}`);
 }

@@ -12,7 +12,7 @@ const uuid = '3f2b1c4d-1111-4222-8333-444455556666';
 
 describe('room URL segments', () => {
   it('encodes a UUID room id as a URL-safe segment, and decodes it back', () => {
-    const roomId = createRoomId(uuid);
+    const roomId = createRoomId(() => uuid);
     const encoded = encodeRoomId(roomId);
 
     expect(roomId).toMatch(/^urn:split:room:[0-9a-f-]{36}$/i);
@@ -54,7 +54,7 @@ describe('room URL segments', () => {
 
 describe('decodeRoomParam', () => {
   it("decodes the route's room parameter as a segment", () => {
-    const roomId = createRoomId(uuid);
+    const roomId = createRoomId(() => uuid);
     expect(decodeRoomParam(encodeRoomId(roomId))).toBe(roomId);
     expect(decodeRoomParam('split-k3x9')).toBe('split-k3x9');
   });
@@ -70,7 +70,7 @@ describe('decodeRoomParam', () => {
 
 describe('room paths', () => {
   it('parses and builds /r/<room> paths', () => {
-    const roomId = createRoomId(uuid);
+    const roomId = createRoomId(() => uuid);
     expect(parseRoomPath(roomPath(roomId))).toBe(roomId);
     expect(parseRoomPath(`${roomPath(roomId)}/`)).toBe(roomId);
     expect(parseRoomPath('/r/split-k3x9')).toBe('split-k3x9');

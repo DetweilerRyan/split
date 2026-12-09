@@ -3,6 +3,12 @@ import { createSessionUserId, parseSessionUserId } from './sessionUserId';
 
 const sessionUserId = 'urn:split:user:session:3f2b1c4d-1111-4222-8333-444455556666';
 
+/** A fake UUID source, giving `uuids` one per call, in turn. */
+function uuidsInTurn(...uuids: readonly string[]) {
+  let next = 0;
+  return () => uuids[next++] ?? '';
+}
+
 describe('parseSessionUserId', () => {
   it('accepts a session user id', () => {
     expect(parseSessionUserId(sessionUserId)).toBe(sessionUserId);
@@ -26,15 +32,25 @@ describe('parseSessionUserId', () => {
 });
 
 describe('createSessionUserId', () => {
-  it('makes the session user id for the UUID it is given, which parses', () => {
-    const made = createSessionUserId('3f2b1c4d-1111-4222-8333-444455556666');
+  it('makes a new session user id from each UUID its source makes, each of which parses', () => {
+    const randomUUID = uuidsInTurn(
+      '3f2b1c4d-1111-4222-8333-444455556666',
+      '9a8b7c6d-5555-4666-9777-888899990000',
+    );
 
-    expect(made).toBe('urn:split:user:session:3f2b1c4d-1111-4222-8333-444455556666');
-    expect(parseSessionUserId(made)).toBe(made);
+    const first = createSessionUserId(randomUUID);
+    const second = createSessionUserId(randomUUID);
+
+    expect([first, second]).toStrictEqual([
+      'urn:split:user:session:3f2b1c4d-1111-4222-8333-444455556666',
+      'urn:split:user:session:9a8b7c6d-5555-4666-9777-888899990000',
+    ]);
+    expect(parseSessionUserId(first)).toBe(first);
+    expect(parseSessionUserId(second)).toBe(second);
   });
 
   it('refuses what is not a version 4 UUID', () => {
-    expect(() => createSessionUserId('3f2b1c4d-1111-1222-8333-444455556666')).toThrow(
+    expect(() => createSessionUserId(() => '3f2b1c4d-1111-1222-8333-444455556666')).toThrow(
       'Session user ids are urn:split:user:session:<uuid>.',
     );
   });

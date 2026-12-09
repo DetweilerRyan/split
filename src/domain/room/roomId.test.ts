@@ -3,6 +3,12 @@ import { createRoomId, isUuidRoomId, parseRoomId, roomIdSchema } from './roomId'
 
 const uuidRoomId = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
 
+/** A fake UUID source, giving `uuids` one per call, in turn. */
+function uuidsInTurn(...uuids: readonly string[]) {
+  let next = 0;
+  return () => uuids[next++] ?? '';
+}
+
 describe('parseRoomId', () => {
   it('accepts a UUID room id', () => {
     expect(parseRoomId(uuidRoomId)).toBe(uuidRoomId);
@@ -53,15 +59,25 @@ describe('roomIdSchema', () => {
 });
 
 describe('createRoomId', () => {
-  it('makes the room id for the UUID it is given, which parses', () => {
-    const made = createRoomId('3f2b1c4d-1111-4222-8333-444455556666');
+  it('makes a new room id from each UUID its source makes, each of which parses', () => {
+    const randomUUID = uuidsInTurn(
+      '3f2b1c4d-1111-4222-8333-444455556666',
+      '9a8b7c6d-5555-4666-9777-888899990000',
+    );
 
-    expect(made).toBe('urn:split:room:3f2b1c4d-1111-4222-8333-444455556666');
-    expect(parseRoomId(made)).toBe(made);
+    const first = createRoomId(randomUUID);
+    const second = createRoomId(randomUUID);
+
+    expect([first, second]).toStrictEqual([
+      'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
+      'urn:split:room:9a8b7c6d-5555-4666-9777-888899990000',
+    ]);
+    expect(parseRoomId(first)).toBe(first);
+    expect(parseRoomId(second)).toBe(second);
   });
 
   it('refuses what is not a version 4 UUID', () => {
-    expect(() => createRoomId('split-k3x9')).toThrow(
+    expect(() => createRoomId(() => 'split-k3x9')).toThrow(
       'Room ids are urn:split:room:<uuid>, or split- and 1 to 4 base36 characters.',
     );
   });
