@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page as browserPage, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { Toast, ToastContext, type ToastState } from './Toast';
 
@@ -37,6 +37,22 @@ describe('Toast', () => {
     const { status } = await renderToast('Imported 3 receipt items.');
     await expect.element(status).toHaveTextContent('Imported 3 receipt items.');
     await expect.element(status).toHaveAttribute('aria-atomic', 'true');
+  });
+
+  it('keeps a long message 1rem from both edges of a 320px screen', async () => {
+    const { innerWidth, innerHeight } = window;
+    await browserPage.viewport(320, 568);
+    try {
+      const { status } = await renderToast(
+        'Exchange rate unavailable offline; showing receipt currency only.',
+      );
+      const message = status.getByText('Exchange rate unavailable offline', { exact: false });
+      const { left, right } = message.element().getBoundingClientRect();
+      expect(left).toBeGreaterThanOrEqual(16);
+      expect(right).toBeLessThanOrEqual(320 - 16);
+    } finally {
+      await browserPage.viewport(innerWidth, innerHeight);
+    }
   });
 
   it('keeps an empty status in the page while there is no message', async () => {

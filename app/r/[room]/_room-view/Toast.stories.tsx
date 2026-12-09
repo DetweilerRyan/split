@@ -7,7 +7,7 @@ function showing(message: string): ToastState {
   return { message, pause: fn(), resume: fn() };
 }
 
-const copied = showing('Room link copied');
+const copied = showing('Room link copied.');
 
 const meta = {
   component: Toast,
@@ -16,7 +16,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A short message. A mouse over it holds it up. */
+/** A short message, as after copying the room's link. A mouse over it holds it up. */
 export const Message: Story = {
   render: () => (
     <ToastContext value={copied}>
@@ -24,18 +24,19 @@ export const Message: Story = {
     </ToastContext>
   ),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.hover(canvas.getByText('Room link copied'));
+    await userEvent.hover(canvas.getByText('Room link copied.'));
     await expect(copied.pause).toHaveBeenCalled();
   },
 };
 
-/** A long message, which wraps within the screen. */
-export const LongMessage: Story = {
+/**
+ * The room's longest message, shown when the exchange rate can't load offline. On a phone it wraps,
+ * 1rem from each edge.
+ */
+export const OfflineRate: Story = {
   render: () => (
     <ToastContext
-      value={showing(
-        "Exchange rates are unavailable offline. The receipt keeps the last rate you saw until you're back online.",
-      )}
+      value={showing('Exchange rate unavailable offline; showing receipt currency only.')}
     >
       <Toast />
     </ToastContext>

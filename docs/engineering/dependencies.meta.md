@@ -21,7 +21,8 @@ Only the owner approves a new dependency, because each one adds something to ins
 - **The one exception so far:** Storybook 11.0.3, added on 2026-12-09, two days after its release, with the four Storybook packages added beside it. The owner said on [#305](https://github.com/DetweilerRyan/split/issues/305#issuecomment-7561498517): "i approve adding storybook 11. go ahead and bypass the two weeks old rule for this one." It covers those five packages at 11.0.3, and the packages under two weeks old that they brought in, which the [owner named](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562776793) on #307:
   - `@storybook/builder-vite`, `@storybook/react`, `@storybook/react-vite` and `vite-plugin-storybook-nextjs`, at 11.0.3, released on 2026-12-07;
   - `valibot` 1.6.0 and `@valibot/to-json-schema` 1.8.1, released on 2026-12-04;
-  - `@rollup/pluginutils` 5.6.0, released on 2026-12-03.
+  - `@rollup/pluginutils` 5.6.0, released on 2026-12-03;
+  - `@tmcp/transport-http` 0.9.2, released on 2026-11-26, and `@napi-rs/wasm-runtime` 1.3.0, released on 2026-12-07, an optional dependency used only on wasm32. The [owner added](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7563762957) these two in review round 2.
 
   The rule still applies to their updates and to every other package. The 10.x line was old enough, but its Vitest addon needs Vitest 3 or 4, and the repository has Vitest 5.
 
