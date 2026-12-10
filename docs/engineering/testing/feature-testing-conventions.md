@@ -33,11 +33,12 @@ This document holds the rules those kinds share. [Testing conventions](testing-c
   - **Make an action that only sets the scene a `Given`,** another actor's included.
   - **Otherwise, split a scenario whose actions each have an outcome worth checking.**
   - **When one actor's action is under test and another only looks at the result, make the looking part of the outcome.** For example: `When Claude books a table for six`, then `Then Alice sees the booking on opening the invite`.
+  - **Name the looking action in the first Then step only.**
 - **Treat each `And` after a `Then` as a Then step** in the rules on Then steps.
 - **Name who sees the outcome in every Then step, and never two people in one step.** For example: `Then Alice sees Bob's claim on the fries`, then `And Bob sees Alice's claim on the fries`.
   - **For a tool, name its user's result in the outcome,** such as "Lee's build fails".
 - **Keep a scenario to the steps its rule needs.**
-- **Use real-looking data,** such as a burger at $12.00 rather than "item 1".
+- **Use real-looking data,** such as a margherita at $14.50 rather than "item 1".
 - **Prefer five steps or fewer.** When a scenario needs more, write higher-level steps.
   - **Count a `Background:`'s steps toward each scenario's five.**
 - **Say what the user does and gets, not how the system does it.**
@@ -45,6 +46,7 @@ This document holds the rules those kinds share. [Testing conventions](testing-c
 - **Ban a new word for how the system is built in the `.gplintrc`.** Its `no-restricted-patterns` list fails on such words.
 - **Move setup that every scenario in a feature or `Rule:` repeats into its `Background:`.**
 - **Keep a `Background:` to four steps or fewer.** When it needs more, write higher-level steps.
+  - **A Background's steps count toward each scenario's five, so keep it to one or two where you can.**
 
 ## Steps and the Screenplay
 
@@ -58,7 +60,7 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
 - **Avoid possessive pronouns in steps,** such as "Mia settles up" rather than "Mia pays her share".
 - **Keep step definitions thin.** A step calls `actor.attemptsTo(...)` with tasks, or asserts on `actor.answer(...)` with a question. When a step needs one that doesn't exist, add it to the screenplay rather than doing the work in the step.
   - **A Then step whose outcome names a looking action performs that task, then asks its question.**
-  - **Touch the interface only in tasks and questions.** What the actor does belongs in tasks, and what they read belongs in questions. A step holds no locators and no Playwright calls.
+  - **Touch the interface only in tasks and questions.** What the actor does belongs in tasks, and what they read belongs in questions. A step holds no locators and no `page` calls.
   - **Build and change test data in tasks,** not in steps.
   - **Pass a data table's rows to a task as row objects from `hashes()`, unchanged.**
   - **Give a Then step one question and one assertion.** Put a second check in its own `And` step.
@@ -77,7 +79,7 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
 - **Reuse a thing's question in every step that reads it.**
 - **Phrase a step used as both a Given and a When so it reads as either.** A past tense can serve both, such as "Bob joined the table". The keyword plays no part in matching a step to its definition.
 - **When no one tense reads as both, use alternation for tense,** and for nothing else. This example shows only the syntax: `{word} joins/joined the table`.
-- **Name a step file after a domain concept, never after a feature,** such as `reservations.steps.ts`.
+- **Name a step file after a domain concept, never after a feature,** such as `reservations.steps.ts`. A concept that shares its name with a feature is fine.
 
 ## Feature contracts for deep modules
 
