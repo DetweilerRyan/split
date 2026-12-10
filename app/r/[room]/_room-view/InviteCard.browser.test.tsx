@@ -103,6 +103,41 @@ describe('InviteCard', () => {
     expect(link.element().scrollWidth).toBeGreaterThan(link.element().clientWidth);
   });
 
+  it.each([320, 390])(
+    'lines the code up with the words, runs them near the right edge, and keeps the × off the title, on a %ipx phone',
+    async (phone) => {
+      const screen = await render(
+        <div style={{ width: phone, paddingInline: 16 }}>
+          <InviteCard url={url} onShare={vi.fn()} />
+        </div>,
+      );
+      const button = screen.getByRole('button', { name: card }).element().getBoundingClientRect();
+      const code = screen.getByTestId('invite-qr-box').element().getBoundingClientRect();
+      const words = screen.getByTestId('invite-text').element().getBoundingClientRect();
+      expect(Math.abs(code.top - words.top)).toBeLessThanOrEqual(2);
+      expect(Math.abs(code.bottom - words.bottom)).toBeLessThanOrEqual(2);
+      expect(code.width).toBe(code.height);
+      // The words stop at the card's padding, at least 12px from its edge but no more than 16.
+      expect(button.right - words.right).toBeGreaterThanOrEqual(12);
+      expect(button.right - words.right).toBeLessThanOrEqual(16);
+      const close = screen
+        .getByRole('button', { name: 'Hide invite' })
+        .element()
+        .getBoundingClientRect();
+      // However the title wraps, its lines stop short of the ×, and the lines below run past it.
+      const title = screen.getByText('Splitting with the table?').element();
+      const titleBox = title.getBoundingClientRect();
+      const titleEnd = titleBox.right - Number.parseFloat(getComputedStyle(title).paddingRight);
+      expect(titleEnd).toBeLessThanOrEqual(close.left);
+      const sentence = screen
+        .getByText(/^Tap for a bigger code/u)
+        .element()
+        .getBoundingClientRect();
+      expect(close.bottom).toBeLessThanOrEqual(sentence.top);
+      expect(words.right).toBeGreaterThan(close.left);
+    },
+  );
+
   it('gives the × a touch target of at least 32px', async () => {
     const { screen } = await renderCard();
     const box = screen

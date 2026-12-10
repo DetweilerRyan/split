@@ -57,19 +57,30 @@ export function InviteCard({ url, onShare, className }: InviteCardProps) {
     <section aria-label="Invite the table" className={mergeClasses('flex flex-col', className)}>
       <div className={`${animate} ${fold(!hidden)}`} inert={hidden} aria-hidden={hidden}>
         {/* Clipped with a margin, so the card's shadow shows while the fold still hides the card. */}
-        <div className="relative min-h-0 overflow-clip [overflow-clip-margin:16px]">
+        <div className="@container relative min-h-0 overflow-clip [overflow-clip-margin:16px]">
           <button
             type="button"
-            className="flex w-full items-center gap-3.5 rounded-[20px] border border-indigo-200 bg-indigo-50 p-3.5 text-left shadow-[0_1px_2px_rgb(49_46_129/0.08),0_4px_12px_rgb(49_46_129/0.08)] transition-[background-color,box-shadow] outline-none focus-visible:ring-3 focus-visible:ring-indigo-500 active:bg-indigo-100 active:shadow-[inset_0_2px_4px_rgb(49_46_129/0.15)]"
+            className="flex w-full items-stretch gap-3 rounded-[20px] border border-indigo-200 bg-indigo-50 p-3.5 text-left shadow-[0_1px_2px_rgb(49_46_129/0.08),0_4px_12px_rgb(49_46_129/0.08)] transition-[background-color,box-shadow] outline-none focus-visible:ring-3 focus-visible:ring-indigo-500 active:bg-indigo-100 active:shadow-[inset_0_2px_4px_rgb(49_46_129/0.15)]"
             onClick={onShare}
           >
-            <span className="relative grid shrink-0">
+            {/*
+              The code is as tall as the words beside it, which stretch to its height, title at its
+              top and link at its bottom. CSS can't size a square from a sibling's height, since a
+              bigger code narrows the words and makes them taller, so the code's size steps with the
+              card's width, at the height the words take there in the app's fonts, measured in
+              Chromium: 110px below a 332px card, 91px below 408px, then the 84px floor, where the
+              words take 75px and spread to fill it.
+            */}
+            <span
+              data-testid="invite-qr-box"
+              className="relative size-[110px] shrink-0 self-start @min-[332px]:size-[91px] @min-[408px]:size-21"
+            >
               <svg
                 aria-hidden="true"
                 data-testid="invite-qr"
                 viewBox={`0 0 ${qr.size} ${qr.size}`}
                 shapeRendering="crispEdges"
-                className="block size-24 rounded-[10px] bg-white"
+                className="block size-full rounded-[10px] bg-white"
               >
                 <rect width={qr.size} height={qr.size} fill="#fff" />
                 <path d={qr.path} fill="#0f172a" />
@@ -78,8 +89,15 @@ export function InviteCard({ url, onShare, className }: InviteCardProps) {
                 <Maximize2 size={14} strokeWidth={2.5} aria-hidden="true" />
               </span>
             </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-1 pr-4.5">
-              <span className="text-sm font-extrabold text-indigo-950">
+            <span
+              data-testid="invite-text"
+              className="flex min-w-0 flex-1 flex-col justify-between gap-1"
+            >
+              {/* The title alone keeps room on its right for the × over the card's corner. */}
+              <span
+                data-testid="invite-title"
+                className="pr-7 text-sm font-extrabold text-indigo-950"
+              >
                 Splitting with the table?
               </span>
               <span className="text-xs text-indigo-800">
@@ -89,25 +107,30 @@ export function InviteCard({ url, onShare, className }: InviteCardProps) {
                 </span>
                 .
               </span>
-              <span className="mt-0.5 flex min-w-0 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2 py-1.25 text-indigo-900">
-                <LinkIcon size={14} aria-hidden="true" className="shrink-0 text-indigo-600" />
-                <span className="truncate font-mono text-[11px] font-bold">
-                  {shortRoomLink(url)}
+              <span className="mt-0.5 flex min-w-0 items-center gap-1">
+                <span
+                  data-testid="invite-link"
+                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2 py-1.25 text-indigo-900"
+                >
+                  <LinkIcon size={14} aria-hidden="true" className="shrink-0 text-indigo-600" />
+                  <span className="truncate font-mono text-[11px] font-bold">
+                    {shortRoomLink(url)}
+                  </span>
                 </span>
+                <ChevronRight
+                  size={18}
+                  strokeWidth={2.5}
+                  aria-hidden="true"
+                  className="shrink-0 text-indigo-600"
+                />
               </span>
             </span>
-            <ChevronRight
-              size={18}
-              strokeWidth={2.5}
-              aria-hidden="true"
-              className="shrink-0 self-end text-indigo-600"
-            />
           </button>
           <button
             ref={close}
             type="button"
             aria-label="Hide invite"
-            className="absolute top-2 right-2 grid size-8 place-items-center rounded-full text-indigo-700 transition-colors outline-none hover:bg-indigo-100 focus-visible:ring-2 focus-visible:ring-indigo-500"
+            className="absolute top-1.5 right-1.5 grid size-8 place-items-center rounded-full text-indigo-700 transition-colors outline-none hover:bg-indigo-100 focus-visible:ring-2 focus-visible:ring-indigo-500"
             onClick={() => toggle(true)}
           >
             <X size={14} strokeWidth={2.5} aria-hidden="true" />
