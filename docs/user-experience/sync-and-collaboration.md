@@ -23,6 +23,7 @@ Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-see
 
 - **Show in presence only the people online right now,** in the order they arrived.
 - **Freeze presence as it was while this phone is reconnecting or offline,** and dim it to mark it.
+- **Say in words that frozen presence is as of when this phone lost touch.**
 - **Keep a newcomer out of presence too, until they've said who they are.**
 - **Show a newcomer which receipt they're joining on the joining screen.**
 

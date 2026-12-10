@@ -34,6 +34,7 @@ Later decisions, the same day, narrowed and settled parts of it:
 ## Presence
 
 - **Presence freezes and dims while this phone is offline,** since this phone can't know who's there. The reason moved here from the rule in the third review of #353, on 2026-12-10. **(house choice)**
+- **Frozen presence also says in words that it's as of when this phone lost touch,** so dimming isn't its only cue, as _accessibility_'s invariant asks. The coordinating session's call in the fifteenth review of #353, on 2026-12-10. **(house choice)**
 - **Presence freezes and dims while this phone is reconnecting, as when offline.** The coordinating session's call in the sixth review of #353, on 2026-12-10. **(house choice)**
 - **The section's descriptions moved here in the sixth review of #353, on 2026-12-10:** a change applies to this phone's copy at once, every phone ends up with the same room, and only what needs storage, the network or another phone waits. [What was checked](#what-was-checked) and [Waiting](#waiting) give their grounds. "Someone who leaves fades out" went too, since [Layout and motion](layout-and-motion.md#what-may-move) owns how things leave. **(house choice)**
 - **Online people only, frozen and dimmed while offline:** the owner's decisions on [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590787413), after [the decisions on who's in the room](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830). **(house choice)**
