@@ -33,9 +33,64 @@ export function RoomLinkFrom(assistant: Actor): Question<string> {
   };
 }
 
-/** The badge in the header that says how the room is connected and to how many people. */
+/** Share in the room's bar, whose name says how the room is connected and how many are here. */
 export function ConnectionStatus({ page }: Actor): Locator {
-  return page.getByRole('banner').getByRole('status');
+  return page.getByRole('banner').getByRole('button', { name: /^Share\./ });
+}
+
+/** The controls the room's bar keeps in reach: who you are, the menu of actions, and Share. */
+export function ControlsInReach(actor: Actor): readonly Locator[] {
+  const bar = actor.page.getByRole('banner');
+  return [
+    // The bar names whoever the room knows you as, or asks who you are.
+    bar.getByRole('button', { name: new RegExp(`^(${actor.name}|Who are you\\?)$`) }),
+    bar.getByRole('button', { name: 'More actions', exact: true }),
+    actor.answer(ConnectionStatus),
+  ];
+}
+
+/** The top of the room: its title, when and where the meal was, and the restaurant's details. */
+export function ReceiptHeading({ page }: Actor): Locator {
+  return page.getByRole('region').filter({ has: page.getByRole('heading', { level: 1 }) });
+}
+
+/** The room's title, as its one top-level heading. */
+export function RoomTitle({ page }: Actor): Locator {
+  return page.getByRole('heading', { level: 1 });
+}
+
+/**
+ * How the room's title is cut short, if it is: whether its text is wider than its box, and whether
+ * its box runs past either edge of the screen. Each is `false` when the title shows in full. It
+ * wraps rather than clipping lines, so its height isn't checked.
+ */
+export function HowTheTitleIsCut(
+  actor: Actor,
+): Promise<{ readonly wider: boolean; readonly past: boolean }> {
+  return actor.answer(RoomTitle).evaluate((title) => {
+    const box = title.getBoundingClientRect();
+    return {
+      wider: title.scrollWidth > title.clientWidth,
+      past: box.left < 0 || box.right > window.innerWidth,
+    };
+  });
+}
+
+/** How far the room's page reaches past the screen's right edge, so it would move sideways. */
+export function SidewaysOverflow({ page }: Actor): Promise<number> {
+  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+}
+
+/** The restaurant's details dialog, whatever the receipt is titled. */
+export function RestaurantDetails({ page }: Actor): Locator {
+  return page.getByRole('dialog').filter({
+    has: page.getByRole('button', { name: 'Close restaurant details' }),
+  });
+}
+
+/** The card near the top of the room that invites the table in. */
+export function InviteCard({ page }: Actor): Locator {
+  return page.getByRole('region', { name: 'Invite the table', exact: true });
 }
 
 /** One line of the receipt, by the item's name. */
@@ -61,9 +116,9 @@ export function TotalMismatchNotice({ page }: Actor): Locator {
   return page.getByRole('status').filter({ hasText: /^Items add up to / });
 }
 
-/** The receipt's title, as the room shows it. */
+/** The receipt's title, as the room's top-level heading shows it. */
 export function ReceiptTitle(title: string): Question<Locator> {
-  return ({ page }) => page.getByRole('heading', { name: title, exact: true });
+  return ({ page }) => page.getByRole('heading', { level: 1, name: title, exact: true });
 }
 
 /** The home page's steps for starting a room, one item each. */
@@ -86,9 +141,9 @@ export function OldLinkNotice({ page }: Actor): Locator {
     .filter({ has: page.getByRole('heading', { name: 'This link no longer works', exact: true }) });
 }
 
-/** When the receipt was paid, as the room's bar shows it under the receipt's title. */
-export function PaidAt({ page }: Actor): Locator {
-  return page.getByRole('button', { name: /\(restaurant details\)$/ }).getByText(/\d{4}/);
+/** When the receipt was paid, as the line under the room's title shows it. */
+export function PaidAt(actor: Actor): Locator {
+  return actor.answer(ReceiptHeading).getByRole('paragraph').first();
 }
 
 /** The restaurant details dialog for the receipt titled `title`. */

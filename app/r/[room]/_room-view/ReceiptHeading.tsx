@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { CalendarDays, MapPin } from 'lucide-react';
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
@@ -32,11 +33,18 @@ export function ReceiptHeading({
   className,
 }: ReceiptHeadingProps) {
   const { locale, timeZone } = useViewerLocale();
+  const headingId = useId();
   const when = purchaseDayText(purchasedAt, locale, timeZone);
 
   return (
-    <section className={mergeClasses('page-column flex flex-col gap-1.5 pt-4 pb-2.5', className)}>
-      <h1 className="text-3xl leading-[1.15] font-extrabold tracking-[-0.01em] text-pretty break-words text-slate-900">
+    <section
+      aria-labelledby={headingId}
+      className={mergeClasses('page-column flex flex-col gap-1.5 pt-4 pb-2.5', className)}
+    >
+      <h1
+        id={headingId}
+        className="text-3xl leading-[1.15] font-extrabold tracking-[-0.01em] text-pretty break-words text-slate-900"
+      >
         {mealType !== '' && (
           <>
             <span className="mb-0.5 block font-display text-4xl leading-[1.1] font-semibold tracking-normal text-indigo-700 italic">
