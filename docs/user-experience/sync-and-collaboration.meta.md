@@ -32,6 +32,7 @@ Checked on 2026-12-10, against `src/sync/yjsProvider.ts` and `src/sync/receiptSt
 - **Changes at the same time merge with no conflict to resolve.** Yjs's shared types "automatically merge without merge conflicts" ([Yjs docs](https://docs.yjs.dev/)). **(evidence)**
 - **Two changes to the same key keep one value, the same on every copy.** Sync calls it last-writer-wins, in its rule against writing a repair back. Yjs's FAQ says "The ClientID is used for conflict resolution" ([FAQ](https://docs.yjs.dev/api/faq)). **(evidence)** The docs read didn't say which write wins, so the document says only that one does, the same everywhere.
 - **Two people's claims on one item both count.** The store keeps each claim under its own key, the item's id and the person's id together, in a `claims` map. Two people claiming the same item write different keys, so both survive, and the receipt's math splits the item between its claimants. One person's own claim, toggled on two phones at once, is one key, so one of the two wins. **(evidence)**
+- **"Show the result of a person's change at once" was removed,** since _one shared table_ says it. Removed in the eleventh review of #353, on 2026-12-10. **(house choice)**
 
 ## Presence
 
@@ -54,5 +55,5 @@ Checked on 2026-12-10, against `src/sync/yjsProvider.ts` and `src/sync/receiptSt
 
 ## Known exceptions
 
-- **The screen before joining isn't built,** so a newcomer enters before saying who they are, until [#339](https://github.com/DetweilerRyan/split/issues/339) merges. The owner asked for it to be listed in the document, not only here. Whether that screen reuses the identity picker is left to #339's design, the coordinating session's call in the second review of #353, on 2026-12-10. **(evidence)**
+- **The screen before joining isn't built,** so a newcomer enters before saying who they are, until [#339](https://github.com/DetweilerRyan/split/issues/339) merges. The owner asked for it to be listed in the document, not only here. Whether that screen reuses the identity dialog's content is left to #339's design, the coordinating session's call in the second review of #353, on 2026-12-10. **(evidence)**
 - **The loading screen shows "Restoring this room…" at once** (`app/r/[room]/loading.tsx`), where the rule shows progress only after about 400 ms. The post-merge review of 2026-12-10 found it, and #346 was widened for it. **(evidence)**

@@ -4,24 +4,23 @@ When a screen interrupts a person, which states it shows, and which controls it 
 
 ## Interrupting
 
-Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
+Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 
-- **Offer undo after a change that removes or overwrites something, rather than asking to confirm it first.**
 - **Offer undo in a snackbar at the bottom of the screen, over the page.**
 - **While a dialog or sheet is open, show the snackbar at the bottom of its layer,** in front of it.
 - **Show one snackbar or toast at a time.**
 - **Keep an undo snackbar until the person's next tap or keypress anywhere but Undo,** not on a timer.
 - **Don't count moving focus as that next action,** whether by Tab, Shift+Tab or a screen reader's navigation.
-- **Let nothing replace an undo snackbar before that next action.**
+- **Avoid replacing an undo snackbar before that next action.**
 - **Make Undo reachable by keyboard and screen reader** as [Accessibility](accessibility.md#focus) says.
 - **You may let a status toast, such as "Table plan copied.", time out.**
 - **Announce a snackbar or toast as a status message,** as [Accessibility](accessibility.md#names) says.
-- **Ask to confirm only a change that:**
+- **Ask to confirm rarely.** The common cases are a change that:
   - ends the room;
   - deletes something else undo can't restore;
   - discards typed text that would take long to enter again.
-- **Open a dialog the person didn't ask for only to confirm a change.** The joining screen is a screen, not such a dialog.
-- **Tell the person about anything else where they'll look.**
+- **Avoid opening a dialog the person didn't ask for, except to confirm a change.**
+- **Treat the joining screen and a room-full screen as screens, not interruptions.**
 
 ## States
 
@@ -38,7 +37,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Show the money's states,** unclaimed, can't read and estimated, as [Money](money.md#states) says.
 - **Show what changed in the person's breakdown, not in a snackbar.**
 - **Fade the changed figure** as [Layout and motion](layout-and-motion.md#animation) says.
-- **Say in the offline state what still works, and when the rest will,** such as that changes will sync when the phone reconnects.
+- **Say in the offline state what still works, and when the rest will,** such as "You can keep claiming. It'll sync when you're back online."
 - **Word a full or error state's message** as [Wording](wording.md#messages) says.
 - **Show who's in the room, and the result of a change,** as [Sync and collaboration](sync-and-collaboration.md) says.
 
@@ -47,7 +46,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
 - **Start showing every press on touch-down,** as a tint over the control that fades in with the fast effects spring.
-- **Never let the tint change the layout.**
+- **Draw the tint over the control, without changing the layout.**
 - **Act on release, never on `pointerdown`.**
 - **Cancel the tap when the finger moves off the control, or starts a scroll.**
 

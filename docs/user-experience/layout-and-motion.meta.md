@@ -6,7 +6,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 
 ## What may move
 
-- **The 500 ms window** is web.dev's: a layout shift within 500 ms of the user's input doesn't count towards [Cumulative Layout Shift](https://web.dev/articles/cls), since the user expects it. **(evidence)**
+- **The 500 ms window** is web.dev's: a layout shift within 500 ms of the user's input doesn't count towards [Cumulative Layout Shift](https://web.dev/articles/cls), since the user expects it. **(evidence)** web.dev says the flag is "only true for discrete input events, such as tap, click, or keypress". Extending the window to gestures is a **(house choice)**.
 - **Keeping the layout still for others' changes** follows W3C's [cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/), that content doesn't move unexpectedly. The case was the invite card, which the owner made static on [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591351925) after research on shifts the user doesn't cause. **(evidence)**
 - **Reserving space** is web.dev's own remedy for layout shift. **(evidence)**
 - **"Otherwise, fade in place", and an addition that needs space never pushing content on screen,** came in the sixth review of #353, on 2026-12-10. How such an addition waits, or where it lands, is an open question on #346, listed as a known exception. The coordinating session's call in the sixth review of #353, on 2026-12-10. **(house choice)**
@@ -24,6 +24,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **The additions rule says "avoid" too, and keeping the reader's place covers any move that can't be helped,** not only an insertion. **(house choice)**
 - **Inserting above what the person is reading is a strong default to avoid, not an absolute.** The owner's feedback on 2026-12-10: "never is a strong word. there should be room for nuance. it should be restated to strongly avoid it and take special care when doing so". Anchoring the scroll position is that special care. **(house choice)**
 - **Inserting above what the person is reading covers only what others or the network add.** The coordinating session's call in the tenth review of #353, on 2026-12-10. The person's own input, such as Undo, may restore content there. **(house choice)**
+- **"Prefer" and "avoid" replaced "only" and "never"** for others' moves, closing a gap and the additions rule. Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 
 ## Animation
 
@@ -54,7 +55,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **Today's easings are CSS keywords and Tailwind's defaults,** checked on 2026-12-10: `app/index.css`'s animations use `ease-out` and `ease-in`, and the `transition-*` classes use Tailwind's default curve. **(evidence)**
 
 - **0.8 for a flick** is the owner's decision of 2026-12-10, so a flick overshoots slightly. Apple's Music uses 80% damping for swipe-to-dismiss, as [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) says: "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying to have the motion follow that gesture". **(evidence)** for what Apple's Music does; how it feels is Apple's judgment.
-- **A flick uses the fast speed's stiffness, 1400,** the coordinating session's call in the second review of #353, on 2026-12-10, since a flicked control is small and quick. **(house choice)**
+- **A flick takes the stiffness its size's speed gives,** so a flicked sheet moves at a sheet's speed. Apple's source is Music's swipe-to-dismiss sheet, not a small control. Changed in the eleventh review of #353, on 2026-12-10. **(house choice)**
 - **Functional motion by default, with a noticeable entrance only on a person's first arrival,** follows IBM Carbon's split of [productive and expressive motion](https://carbondesignsystem.com/elements/motion/overview/): "Reserve expressive motion for occasional, important moments". **(evidence)** "A person's first arrival" narrows Carbon's "occasional". **(house choice)** Applying it to a face arriving in Share is the coordinating session's. **(house choice)** The entrance may travel farther or scale from smaller, never on reconnecting, from the coordinating session's call in the seventh review of #353, on 2026-12-10. **(house choice)**
 - **The rule doesn't use Carbon's word "expressive",** since the same section says Material's expressive motion isn't used. The post-merge review renamed it on 2026-12-10, and kept the standard springs for the entrance. **(house choice)**
 - **The crossfade rule no longer repeats _continuity_'s "never counting through numbers",** trimmed in the eighth review of #353, on 2026-12-10. **(house choice)**
@@ -62,6 +63,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **A move within the bar never shifts a control the person is pressing,** so a press doesn't land on another control. The coordinating session's call in the ninth review of #353, on 2026-12-10. **(house choice)**
 - **The section also serves _accessibility_,** for its reduced-motion rules, from the ninth review of #353, on 2026-12-10. **(house choice)**
 - **The reduced-motion rules became one bullet, with the scroll-snapped sheet under it,** in the tenth review of #353, on 2026-12-10. **(house choice)**
+- **Transitions, the noticeable entrance, loading and the bar's outside are now "avoid" or "keep for".** "Never block a tap" is an invariant, so the rule keeps only the redirect. Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 
 ## Gestures
 
@@ -71,6 +73,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **Building a drag on the page's scrolling** keeps the browser's own momentum, rubber-banding and accessibility. Writing it by hand is more code, and often feels worse. **(opinion)**
 - **A gesture as a shortcut for a visible control** keeps every action reachable without one: by a screen reader, a switch or a mouse. **(house choice)**, from _accessibility_.
 - **Swipe-to-dismiss bottom sheets** are [#348](https://github.com/DetweilerRyan/split/issues/348), which the owner filed with these rules. **(house choice)**
+- **Pointer-tracking code is now "prefer scrolling".** A gesture stays a shortcut, never the only way, since WCAG 2.5.1 requires a single-pointer alternative. Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 
 ## Fitting a narrow phone
 

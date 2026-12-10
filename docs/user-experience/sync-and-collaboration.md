@@ -6,7 +6,6 @@ How a screen shows a room that several phones change at once, online or offline.
 
 Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
-- **Show the result of a person's change at once.**
 - **Design no pending, saving or failed-to-save state for a change to the room,** and no spinner or "Saving…" for one.
 - **Word the offline state** as [Feedback and states](feedback-and-states.md#states) says.
 
@@ -24,20 +23,20 @@ Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-see
 
 - **Show in presence only the people online right now,** in the order they arrived.
 - **Freeze presence as it was while this phone is reconnecting or offline,** and dim it to mark it.
-- **Keep a newcomer out of the room, and out of presence, until they've said who they are.**
+- **Keep a newcomer out of presence too, until they've said who they are.**
 - **Show a newcomer which receipt they're joining on the joining screen.**
 
 ## Waiting
 
 Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
-- **Aim to answer within about 400 ms,** as a guide, not a limit.
-- **Show progress only after about 400 ms.**
+- **Aim to show what a wait produces within about 400 ms.**
+- **Wait about 400 ms before showing progress.**
 
 ## Known exceptions
 
 - **While this phone is reconnecting, presence is frozen but not dimmed,** marked only by Share's amber ring (`whoIsHereDisplay.ts`). [#344](https://github.com/DetweilerRyan/split/issues/344) adds a second cue.
-- **A newcomer enters the room before saying who they are.** [#339](https://github.com/DetweilerRyan/split/issues/339) builds the joining screen. Its design decides whether that screen reuses the identity dialog.
+- **A newcomer enters the room before saying who they are.** [#339](https://github.com/DetweilerRyan/split/issues/339) builds the joining screen. Its design decides whether that screen reuses the identity dialog's content.
 - **The room's loading screen shows progress at once** (`app/r/[room]/loading.tsx`), not after about 400 ms. [#346](https://github.com/DetweilerRyan/split/issues/346) fixes it.
 
 ## Changing this document

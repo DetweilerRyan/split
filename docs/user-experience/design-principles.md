@@ -4,29 +4,31 @@ Nine principles for deciding what a person sees, hears and taps in SplitSmart. E
 
 The principles are axioms. Each stands on its own, and this document links to no other but its sidecar. The topic documents apply them and link up to the principle each rule serves, never the reverse. When a topic document and a principle seem to disagree, follow the principle and fix the topic document.
 
+Each principle is a strong default. When two pull apart, weigh them as [When two principles pull apart](#when-two-principles-pull-apart) says. Only the [invariants](#invariants) are absolute.
+
 Design mobile first, in the existing interface's visual language. Use a clear hierarchy, compact layouts and touch-friendly controls, and keep important status easy to find on a small screen.
 
 Apply the principles to what your task designs or changes. Don't redesign other screens to fit them unless the task asks. Not all existing screens follow them yet, so follow the principle, not the nearest screen.
 
-| #   | Name                                                                                                              | Principle                                                                                                  |
-| :-- | :---------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
-| 1   | [Calm](#1-calm-the-layout-moves-only-for-the-persons-own-input)                                                   | The layout moves only for the person's own input; values others change update in place, where they'll look |
-| 2   | [Honest interface](#2-honest-interface-show-whats-true-and-offer-what-works)                                      | Show what's true, and offer what works                                                                     |
-| 3   | [Plain words](#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers)                                 | One meaning, in table talk, for eyes, ears and fingers                                                     |
-| 4   | [Just in time](#4-just-in-time-put-each-action-where-and-when-the-job-needs-it)                                   | Put each action where and when the job needs it                                                            |
-| 5   | [Any phone, across the table](#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite) | Design for 320px in any grip, and for the person opposite                                                  |
-| 6   | [Earned features](#6-earned-features-add-only-what-a-current-job-needs)                                           | Add a screen, control or state only when a current job needs it                                            |
-| 7   | [One shared table](#7-one-shared-table-everyone-sees-the-same-room)                                               | Everyone sees the same room, and your own taps never wait or get lost                                      |
-| 8   | [Accessibility](#8-accessibility-everything-works-by-any-sense-and-input)                                         | Everything works for everyone, by any sense and input                                                      |
-| 9   | [Continuity](#9-continuity-every-change-shows-where-it-came-from)                                                 | Every change shows where it came from                                                                      |
+| #   | Name                                                                                                              | Principle                                                                                           |
+| :-- | :---------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| 1   | [Calm](#1-calm-mostly-the-persons-own-input-moves-the-layout)                                                     | Mostly the person's own input moves the layout; others' changes move it only as much as they matter |
+| 2   | [Honest interface](#2-honest-interface-show-whats-true-and-offer-what-works)                                      | Show what's true, and offer what works                                                              |
+| 3   | [Plain words](#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers)                                 | One meaning, in table talk, for eyes, ears and fingers                                              |
+| 4   | [Just in time](#4-just-in-time-put-each-action-where-and-when-the-job-needs-it)                                   | Put each action where and when the job needs it                                                     |
+| 5   | [Any phone, across the table](#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite) | Design for 320px in any grip, and for the person opposite                                           |
+| 6   | [Earned features](#6-earned-features-add-only-what-a-current-job-needs)                                           | Add a screen, control or state only when a current job needs it                                     |
+| 7   | [One shared table](#7-one-shared-table-everyone-sees-the-same-room)                                               | Everyone sees the same room, and your own taps never wait or get lost                               |
+| 8   | [Accessibility](#8-accessibility-everything-works-by-any-sense-and-input)                                         | Everything works for everyone, by any sense and input                                               |
+| 9   | [Continuity](#9-continuity-every-change-shows-where-it-came-from)                                                 | Every change shows where it came from                                                               |
 
 Refer to a principle by its name.
 
-## 1. Calm: the layout moves only for the person's own input
+## 1. Calm: mostly the person's own input moves the layout
 
-The layout moves only for the person's own input (a tap, keypress or gesture); values others change update in place, where they'll look. A screen that shifts under someone else's change makes a person lose their place, or tap the wrong thing.
+Mostly the person's own input (a tap, keypress or gesture) moves the layout; others' changes move it only as much as they matter. Values others change routinely update in place, where they'll look. A screen that shifts under someone else's change makes a person lose their place, or tap the wrong thing.
 
-A change others cause may move or displace things when moving is how it's made visible. How much it moves must match how much it matters to the person. Faces arriving in Share are the example. They confirm that people really joined, and show that the room is live. Later updates from others then don't surprise. Routine updates, such as a claim, a total or a name, change in place.
+A change others cause may move or displace things when moving is how it's made visible. Faces arriving in Share are the example. They confirm that people really joined, and show that the room is live. Later updates from others then don't surprise. Routine updates, such as a claim, a total or a name, change in place.
 
 Decide by asking whether this person's own input caused the change. If not, ask whether how much it moves matches how much it matters.
 
@@ -35,15 +37,14 @@ Apply it by:
 - **Keeping the layout still for routine changes others cause.**
 - **Avoiding moving what the person is reading or about to tap,** and keeping their place still when it can't be helped.
 - **Offering undo for a change that removes or overwrites something,** rather than asking to confirm.
-- **Interrupting only for what ends the room, or deletes what undo can't restore,** such as a long typed entry.
+- **Interrupting rarely, for what ends the room or can't be undone.**
 - **Telling the person about the rest where they'll look,** without taking their focus.
-- **Never singling anyone out in front of the table,** such as who hasn't paid.
 
 ## 2. Honest interface: show what's true, and offer what works
 
 Show what's true, including the money, and offer what works or will work, saying when. A person acts on what the screen shows, so a state, cue or control that isn't true costs them a wrong move.
 
-Decide by asking whether every visible state, cue and control would survive the person acting on it. The money is the main case: what everyone owes, plus what's unclaimed, always adds up to the bill. The person can see it add up, with any rounding shown.
+Decide by asking whether every visible state, cue and control would survive the person acting on it. The money is the main case, and its total is an [invariant](#invariants). The person can see it add up, with any rounding shown.
 
 Apply it by:
 
@@ -117,14 +118,12 @@ Decide by asking whether it can be perceived, operated and understood without si
 
 Apply it by:
 
-- **Never carrying meaning by colour alone.**
 - **Announcing a change of status without moving focus.**
 - **Honouring the person's setting to reduce motion.**
-- **Never carrying meaning by motion alone.**
 
 ## 9. Continuity: every change shows where it came from
 
-After the screen loads, nothing pops in, vanishes or jumps. It enters from where it comes from, leaves toward where it goes, and changes in place by fading. A change with no visible path makes a person rebuild the screen in their head.
+After the screen loads, avoid things popping in or vanishing; show where they came from. A thing enters from where it comes from, leaves toward where it goes, and changes in place by fading. A change with no visible path makes a person rebuild the screen in their head.
 
 Motion settles without a bounce. The one exception is a gesture with momentum, such as a flicked card, which may overshoot slightly, as a thrown object would.
 
@@ -133,10 +132,20 @@ Decide by asking where this was a moment ago, and whether the motion shows that 
 Apply it by:
 
 - **Opening a thing from what opened it, or from the edge it belongs to,** and closing it back the same way.
-- **Changing a value in place by fading it,** never by counting through numbers that aren't true.
+- **Changing a value in place by fading it,** rather than counting through numbers that aren't true.
 - **Moving like a physical object that settles,** quickly and without a bounce, unless the person flicked it.
 - **Letting a drag follow the finger,** and carry on at the speed it was let go.
-- **Never making a person wait for motion to finish** before they can tap again.
+
+## Invariants
+
+These hold without exception. A topic document says "never" only for one of these, or for a hard technical fact.
+
+- **Never carry meaning by colour alone, or by motion alone** (_Accessibility_).
+- **Never move a control while it's being pressed, and act on release** (_Calm_).
+- **Never block a tap while something animates** (_Continuity_).
+- **Never single anyone out in front of the table,** such as who hasn't paid (_Calm_).
+- **Never suggest, preselect or rank tips** (_Calm_).
+- **What everyone owes, plus what's unclaimed, adds up to the bill** (_Honest interface_).
 
 ## When two principles pull apart
 

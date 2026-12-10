@@ -30,6 +30,7 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 - **"A sensible nearby control, never the page"** is the general rule the documents keep, so a deletion never drops focus. Undo stays reachable by keyboard and screen reader without focus moving to it. **(house choice)**
 - **Focus that moves on someone else's change** would take a screen-reader user somewhere they didn't go. Tying focus to _calm_ is the session's call. **(opinion)**
 - **A status region that stays on the page** is how a screen reader hears a change to it. The offline message already works this way, since [#337](https://github.com/DetweilerRyan/split/pull/337). **(house choice)**
+- **Moving focus for others' changes is now "avoid".** Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 
 ## Vibration
 
