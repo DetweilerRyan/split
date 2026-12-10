@@ -7,6 +7,10 @@ When a screen interrupts a person, which states it shows, and which controls it 
 Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
 
 - **Offer undo after a change, rather than asking to confirm it first.**
+- **Offer undo in a snackbar at the bottom of the screen, over the page,** so nothing moves.
+- **Show one snackbar at a time.**
+- **Keep a snackbar until the person's next action, or until they dismiss it,** not on a timer.
+- **Announce a snackbar as a status message,** as [Accessibility](accessibility.md#names) says.
 - **Ask to confirm only a change that can't be undone, or one that deletes or ends something for the whole table,** such as ending a room for everyone.
 - **Interrupt with a dialog only for a change that needs confirming.** Tell the person about anything else where they'll look, without moving focus.
 
@@ -24,6 +28,12 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Say in the offline state what still works, and when the rest will,** such as that changes will sync when the phone reconnects.
 - **Word a full or error state's message** as [Wording](wording.md#messages) says.
 - **Show who's in the room, and the result of a change,** as [Sync and collaboration](sync-and-collaboration.md) says.
+
+## Pressing
+
+Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
+
+- **Show every press at once,** as a tint over the control that doesn't change the layout.
 
 ## Controls
 

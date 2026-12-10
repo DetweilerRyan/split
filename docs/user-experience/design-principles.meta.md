@@ -10,7 +10,7 @@ The owner settled the content in a Claude Code session on 2026-12-10, after rese
 
 - **The principles sit at the altitude of the [code design principles](../engineering/code-design-principles.md):** a few named ways of deciding, each with how to decide and why. The detailed rules live in linked topic documents. So the reasons the code principles give for that shape, in [How the document is written](../engineering/code-design-principles.meta.md#how-the-document-is-written), hold here too.
 - **A new folder, `docs/user-experience/`,** as [the index's sidecar](README.meta.md) says.
-- **Eight principles: seven from the research, plus _accessibility_ as its own principle.** The owner chose that over folding accessibility into the others.
+- **Eight principles: seven from the research, plus _accessibility_ as its own principle.** The owner chose that over folding accessibility into the others. _Continuity_ became the ninth later the same day, as [9. Continuity](#9-continuity) says.
 - **Money is _honest interface_'s main case, not a principle of its own:** the shares always add up, visibly, with rounding shown.
 - **The Share button's accessible name becomes just "Share",** with the room's status announced once, when it changes, through a status message. That's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344), not this document's pull request. The rule is in [Accessibility](accessibility.md#names).
 - **_Calm_'s wording is the owner's:** "the layout moves only for the person's own tap; values others change update in place, where they'll look". The first draft, "move only what the person moved", read as narrower than the owner meant.
@@ -116,6 +116,21 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
   - [WCAG 2.2](https://www.w3.org/TR/WCAG22/), whose four principles, perceivable, operable, understandable and robust, give the test;
   - Microsoft's [Inclusive Design](https://inclusive.microsoft.design/): "solve for one, extend to many".
 
+### 9. Continuity
+
+- **The owner asked for Material Design's motion guidance** on 2026-12-10: "i'm fond of the material as metaphor concept … nothing in the real world simply appears in front of us and therefore fluid physics/spring based motion when things change in a ui is very important". The owner's four decisions:
+  1. **_Continuity_ is a ninth principle,** not a line in _calm_.
+  2. **Material's standard springs, with no visible bounce:** damping 0.9 for movement, and 1 for fades and colour. Material's expressive overshoot isn't used.
+  3. **Reduced motion makes movement instant, and keeps fades of 150 ms or less.** This replaced "every change instant".
+  4. **These additions go in [#345](https://github.com/DetweilerRyan/split/pull/345).**
+- **Sources:**
+  - Material Design 1's [introduction](https://webarchive.library.unt.edu/web/20160706101945mp_/http://www.google.com/design/spec/material-design/introduction.html) (archived), whose "material as metaphor" is the owner's starting point;
+  - Material 1's [material motion](https://m1.material.io/motion/material-motion.html) and [duration and easing](https://m1.material.io/motion/duration-easing.html) pages;
+  - Material 3's springs, from Google's [Motion.md](https://raw.githubusercontent.com/material-components/material-components-android/master/docs/theming/Motion.md) in its Android components repository. The m3.material.io pages render only with JavaScript, so the values were read there instead;
+  - Apple's [Human Interface Guidelines on motion](https://developer.apple.com/design/human-interface-guidelines/motion), and [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) from WWDC 2018.
+- **The statement and the decide-by question are the coordinating session's wording,** from those sources. That a change with no visible path makes a person rebuild the screen is the principle's reason, not a measured finding. **(opinion)**
+- **No visible bounce** is the owner's choice over Material 3's expressive springs, so motion stays quiet beside _calm_. **(house choice)**
+
 ## When two principles pull apart
 
 - **Honest interface over earned features for a reachable state.** [#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)'s message is the model: minimal and honest, with no workaround.
@@ -123,6 +138,9 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Calm bounds honest interface on delivery,** so telling the truth doesn't become an interruption.
 
 The three precedences came from the session's research and the owner settled them with the principles. The wording is the session's.
+
+- **Calm and continuity split whether from how.** _Calm_ decides whether others' changes may move anything; _continuity_ decides how any change looks. So others' routine changes fade in place. The wording is the coordinating session's, from the owner's decisions on _continuity_.
+- **Accessibility bounds continuity,** from the owner's third decision on reduced motion.
 
 ## Limits of the research
 

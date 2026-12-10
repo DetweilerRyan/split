@@ -1,6 +1,6 @@
 # User-experience design principles
 
-Eight principles for deciding what a person sees, hears and taps in SplitSmart. Each says how to decide, with the reason, so it applies to cases no rule names.
+Nine principles for deciding what a person sees, hears and taps in SplitSmart. Each says how to decide, with the reason, so it applies to cases no rule names.
 
 The principles are axioms. Each stands on its own, and this document links to no other but its sidecar. The topic documents apply them and link up to the principle each rule serves, never the reverse. When a topic document and a principle seem to disagree, follow the principle and fix the topic document.
 
@@ -18,6 +18,7 @@ Apply the principles to what your task designs or changes. Don't redesign other 
 | 6   | [Earned features](#6-earned-features-add-only-what-a-current-job-needs)                                           | Add a screen, control or state only when a current job needs it                                          |
 | 7   | [One shared table](#7-one-shared-table-everyone-sees-the-same-room)                                               | Everyone sees the same room, and your own taps never wait or get lost                                    |
 | 8   | [Accessibility](#8-accessibility-everything-works-by-any-sense-and-input)                                         | Everything works for everyone, by any sense and input                                                    |
+| 9   | [Continuity](#9-continuity-every-change-shows-where-it-came-from)                                                 | Every change shows where it came from                                                                    |
 
 Refer to a principle by its name.
 
@@ -116,13 +117,29 @@ Apply it by:
 
 - **Never carrying meaning by colour alone.**
 - **Announcing a change of status without moving focus.**
-- **Letting a person turn motion off.**
+- **Letting a person turn movement off.**
+- **Never carrying meaning by motion alone.**
+
+## 9. Continuity: every change shows where it came from
+
+Nothing appears, vanishes or jumps. It enters from where it comes from, leaves toward where it goes, and changes in place by fading. A change with no visible path makes a person rebuild the screen in their head.
+
+Decide by asking where this was a moment ago, and whether the motion shows that path or only decorates.
+
+Apply it by:
+
+- **Opening a thing from what opened it,** and closing it back toward it.
+- **Changing a value in place by fading it,** never by counting through numbers that aren't true.
+- **Moving like a physical object that settles,** quickly and without a bounce.
+- **Never making a person wait for motion to finish** before they can tap again.
 
 ## When two principles pull apart
 
 - **Honest interface wins over earned features for any state a person can reach.** Show it with the least that's true, and add no workaround.
 - **Calm bounds just in time.** A timely action appears on the person's own action or on load, not by moving the screen under them.
 - **Calm limits how honest interface speaks:** say what affects the person, quietly, where they'll look.
+- **Calm decides whether others' changes move; continuity decides how anything changes.** Others' routine changes fade in place.
+- **Accessibility bounds continuity:** with motion reduced, movement is instant and only short fades remain.
 - **Honest interface and one shared table can outweigh calm, in proportion.** A change others cause may move things when that movement is how the person sees it's true, or that the room is live. The more it moves, the more it must matter.
 
 ## Changing this document

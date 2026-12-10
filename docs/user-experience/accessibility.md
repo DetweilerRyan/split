@@ -20,7 +20,14 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Any phone, across the table_](design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite).
 
-- **Make every target at least 24 by 24 CSS pixels,** and aim for 44 by 44.
+- **Make every control's target at least 44 by 44 CSS pixels.**
+- **Extend a control that looks smaller with padding,** without overlapping a neighbour's target.
+
+## Motion
+
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from).
+
+- **Never carry meaning by motion alone.** Pair it with text, an icon or a lasting change of state.
 
 ## Focus
 
@@ -37,6 +44,8 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 ## Known exceptions
 
 - **The Share button's accessible name carries the room's status today.** [#344](https://github.com/DetweilerRyan/split/issues/344) names it just "Share" and announces the status through a status message. Don't copy the current name's pattern.
+
+- **The room bar's controls are 40 pixels tall** (`h-10` and `size-10` in `RoomBar.tsx`, `ShareButton.tsx` and `MoreMenu.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) enlarges them.
 
 ## Changing this document
 

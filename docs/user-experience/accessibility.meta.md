@@ -6,17 +6,20 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 
 ## Rules and their criteria
 
-| Rule                                        | Source                                                                                                    |
-| :------------------------------------------ | :-------------------------------------------------------------------------------------------------------- |
-| Never colour alone                          | WCAG 1.4.1, [Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)                 |
-| A name starts with the visible text         | WCAG 2.5.3, [Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html)               |
-| Status in a status message, not a name      | WCAG 4.1.3, [Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)           |
-| At least 24 pixels                          | WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
-| Aim for 44 pixels                           | Apple's 44pt and Material's 48dp guidelines                                                               |
-| Focus moves only on the person's own action | _Calm_'s test, applied to focus                                                                           |
+| Rule                                        | Source                                                                                                                                                       |
+| :------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Never colour alone                          | WCAG 1.4.1, [Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)                                                                    |
+| A name starts with the visible text         | WCAG 2.5.3, [Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html)                                                                  |
+| Status in a status message, not a name      | WCAG 4.1.3, [Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)                                                              |
+| At least 44 pixels                          | Apple's 44pt and Material's 48dp guidelines, above WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
+| Never meaning by motion alone               | _Accessibility_ and _continuity_                                                                                                                             |
+| Focus moves only on the person's own action | _Calm_'s test, applied to focus                                                                                                                              |
 
 - **"Starts with" is stricter than 2.5.3,** which asks that the name contain the visible text, and advises putting it first. Requiring it first is the session's call. **(house choice)**
-- **Aim for 44, not 48,** as the smaller of the two platforms' figures, which fits a compact layout. **(house choice)**
+- **44, not 48,** as the smaller of the two platforms' figures, which fits a compact layout. **(house choice)**
+- **44 became the floor on 2026-12-10,** with _continuity_'s additions, replacing "at least 24, aim for 44". WCAG 2.5.8's 24 is a minimum; padding lets a control look small and still meet 44. **(house choice)**
+- **The bar's 40-pixel controls** are a known exception that #346 fixes, widened by the coordinating session.
+- **Never meaning by motion alone** extends _never colour alone_ to motion, which reduced motion can remove. **(house choice)**
 - **Focus that moves on someone else's change** would take a screen-reader user somewhere they didn't go. Tying focus to _calm_ is the session's call. **(opinion)**
 - **A status region that stays on the page** is how a screen reader hears a change to it. The offline message already works this way, since [#337](https://github.com/DetweilerRyan/split/pull/337).
 
