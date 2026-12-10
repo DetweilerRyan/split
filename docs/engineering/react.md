@@ -32,7 +32,8 @@ Who decides where a component sits, and who decides how it looks. A component th
 
 - **Let an overlay place itself.** A dialog or a toast is fixed to the viewport, so it takes no `className` for placement.
 - _(client)_ **Render a dialog only while it's open,** and give it no `open` prop. Its state then resets when it closes.
-- _(client)_ **Build [Feedback and states](../user-experience/feedback-and-states.md#interrupting)' question before losing typed text with a dialog's `discardWarning`,** such as for a long typed note. A swipe, Escape or a tap outside then asks.
+- _(client)_ **Build [Feedback and states](../user-experience/feedback-and-states.md#interrupting)' question before losing typed text with a dialog's `discardWarning`,** such as for a long typed note.
+- _(client)_ **Make every way the dialog or sheet closes ask through `discardWarning`, a swipe included.**
 - **Line a full-width component's content up with the page through the `page-column` class.** It sets the page's content width, centring and side padding in one place. The component's border and background still span the page.
 - **A container places the slots it renders.** It places each with its own wrapper's spacing, or with a `className` it passes where a wrapper can't, such as making a slot sticky. [Containers](#containers) says how a container's slots work.
 
@@ -47,6 +48,8 @@ How motion is written. [Layout and motion](../user-experience/layout-and-motion.
 - **Use the `linear()` tokens for motion that doesn't start from a drag.**
 - **Animate a thrown element that scrolling doesn't drive with a small per-frame spring,** or Web Animations keyframes generated on release. Use no library for it.
 - **Make that spring's movement instant under reduced motion.**
+- **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
+- **Let a contained move that Layout and motion allows ease its own `width`.**
 
 ### Containers
 

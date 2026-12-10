@@ -35,7 +35,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Design the finished state too.**
 - **Give the next step once.**
 - **Show the money's states,** unclaimed, can't read and estimated, as [Money](money.md#states) says.
-- **Show what changed in the person's breakdown, not in a snackbar.**
+- **Show what changed in this person's own breakdown, not in a snackbar.**
 - **Fade the changed figure** as [Layout and motion](layout-and-motion.md#animation) says.
 - **Say in the offline state what still works, and when the rest will,** such as "You can keep claiming. It'll sync when you're back online."
 - **Word a full or error state's message** as [Wording](wording.md#messages) says.
@@ -45,7 +45,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Calm_'s invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 
-- **Start showing every press on touch-down,** as a tint over the control that fades in with the fast effects spring.
+- **Start showing every press on touch-down,** as a tint that fades in with the fast effects spring.
 - **Draw the tint over the control, without changing the layout.**
 - **Act on release, never on `pointerdown`,** [an invariant](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 - **Cancel the tap when the finger moves off the control, or starts a scroll.**

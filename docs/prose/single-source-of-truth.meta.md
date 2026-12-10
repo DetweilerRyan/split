@@ -18,7 +18,7 @@ The reasons for [Single source of truth](single-source-of-truth.md)'s rules. The
   - **Why issues:** an issue closes when the gap does, so the document needs no edit when the code catches up.
   - **Sidecars changed too.** They had been exempt, since their history recorded the code of its time. Paths and class names in them drift the same way, so a code check now keeps only its date and what was found.
   - **Merged with "referencing code",** since both stop a document copying what the code holds. The module a procedure uses, such as a script to run, still counts as the point.
-- **Few issue links,** as the owner asked on 2026-12-10, in the same session: "i'd also avoid linking to issues too often from the docs in the repo". **(house choice)** Issues close, and a number says nothing on its own. A link stays where it's a decision's source, so a reader can find the discussion.
+- **Few issue links,** as the owner asked on 2026-12-10, in the same session: "i'd also avoid linking to issues too often from the docs in the repo". Issues close, and a number says nothing on its own. A link stays where it's a decision's source, so a reader can find the discussion.
 - **What the sweep on #171 kept as generic rules:** facts a removed example had carried. Examples are the `readOnly` hazard of a served JSON Schema, and the "within one module" condition on keeping a `switch`. An independent comparison found each of these when it was first cut.
 - **Reopen when:** a rule can't be followed without naming more code, or a catalogue comes back because readers needed it.
 

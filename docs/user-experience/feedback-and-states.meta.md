@@ -6,8 +6,8 @@ The rules serve [_calm_](design-principles.md#1-calm-mostly-the-persons-own-inpu
 
 ## Interrupting
 
-- **Undo over confirm** follows Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/), which offers undo alongside confirmation rather than in place of it: "do go to great lengths to provide undo, because some user errors will remain despite the even the best of confirmation dialogs". Making undo replace confirmation for most changes is a **(house choice)**. It also follows W3C's [cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/) on limiting interruptions. **(evidence)**
-- **Superseded wording: "confirm what can't be undone, or deletes or ends something for the whole table".** The next bullet replaced it. It generalised the confirm sheet the owner chose for deleting a receipt for everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451), [#334](https://github.com/DetweilerRyan/split/issues/334)). The first draft said "affects everyone", which a review found too broad: almost any change to the room affects everyone. The narrower wording is the review's fix, made on 2026-12-10. **(house choice)**
+- **Undo over confirm** follows Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/), which offers undo alongside confirmation rather than in place of it: "do go to great lengths to provide undo, because some user errors will remain despite the even [sic] the best of confirmation dialogs". Making undo replace confirmation for most changes is a **(house choice)**. It also follows W3C's [cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/) on limiting interruptions. **(evidence)**
+- **Superseded wording: "confirm what can't be undone, or deletes or ends something for the whole table".** The next bullet replaced it. It generalised the confirm sheet the owner chose for deleting a receipt for everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451)). The first draft said "affects everyone", which a review found too broad: almost any change to the room affects everyone. The narrower wording is the review's fix, made on 2026-12-10. **(house choice)**
 - **Undo, not confirm, for deleting an item or removing a person,** and confirm only what ends the room or deletes what undo can't restore. The coordinating session's call in the first review of #353, on 2026-12-10, since undo can restore both. The confirm rule is now "rarely", with common cases. **(house choice)**
 - **"Offer undo, not a confirmation, for deleting an item or removing a person" was removed** in the seventh review of #353, on 2026-12-10. Undo-first and the confirm list already say it. **(house choice)**
 - **"Tell the person where they'll look" no longer says "without moving focus",** since [Accessibility](accessibility.md#focus) owns where focus goes. Changed in the second review of #353, on 2026-12-10. **(house choice)**
@@ -32,7 +32,7 @@ The rules serve [_calm_](design-principles.md#1-calm-mostly-the-persons-own-inpu
 
 ## States
 
-- **Empty, full, offline and error** are the states the room has needed so far: full from [#338](https://github.com/DetweilerRyan/split/issues/338), offline from [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066). **(house choice)**
+- **Empty, full, offline and error** are the states the room has needed so far: full from #338, offline from [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066). **(house choice)**
 - **The least that's still true, with no workaround,** is the owner's "keep this simple" for a full room ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)). It's how _honest interface_ wins over _earned features_ for a reachable state. **(house choice)**
 - **The offline state says when the rest will work.** That's true because the phone keeps its changes, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#what-was-checked) says. **(house choice)**
 
@@ -56,7 +56,7 @@ The rules serve [_calm_](design-principles.md#1-calm-mostly-the-persons-own-inpu
 
 - **No control for an unbuilt feature:** the owner held the menu's Delete item back until it's built ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451)). **(house choice)**
 - **A disabled control with its reason, for one that will work later,** is the research's limit on that rule. Hiding it would leave the person not knowing it exists. **(opinion)**
-- **No "Try again" that can't work** comes from [#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059): a full room stays full until someone leaves, so retrying at once changes nothing. **(house choice)**
+- **No "Try again" that can't work** comes from the same #338 comment: a full room stays full until someone leaves, so retrying at once changes nothing. **(house choice)**
 - **"Leave it out when retrying now can't change the result"** replaced "only something outside the phone" in the thirteenth review of #353, on 2026-12-10. The example is made up. **(house choice)**
 
 ## Sheets

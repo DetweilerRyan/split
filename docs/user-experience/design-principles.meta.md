@@ -23,7 +23,7 @@ The owner settled the content in a Claude Code session on 2026-12-10, after rese
 
 ## Where each principle comes from
 
-Each principle's sources, and the decisions on [#316](https://github.com/DetweilerRyan/split/issues/316) and after that it generalises. Every decision listed was the owner's, on 2026-12-10.
+Each principle's sources, and the decisions on #316 and after that it generalises. Every decision listed was the owner's, on 2026-12-10.
 
 ### 1. Calm
 
@@ -66,7 +66,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **"Table talk"** is this repository's phrase for the words friends at the meal use. **(house choice)**
 - **Decisions it came from:**
   - the room's states named for the person, such as "were here" ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830)), which became [Naming](../engineering/naming.md#a-domain-states-name)'s domain-state rule **(house choice)**;
-  - "phones" and "This room is full" ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)). **(house choice)**
+  - "phones" and "This room is full", in the same #338 comment. **(house choice)**
 
 ### 4. Just in time
 
@@ -99,7 +99,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **It mirrors _earned complexity_** in the code principles, for what a person sees. **(house choice)**
 - **Limit:** simple to use can mean more work behind one screen, as GOV.UK's "do the hard work" says, so this isn't a case against building. **(opinion)**
 - **Decisions it came from:**
-  - "keep this simple" for a full room ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)), with the WebRTC options for more phones set aside **(house choice)**;
+  - "keep this simple" for a full room, in the same comment, with the WebRTC options for more phones set aside **(house choice)**;
   - side-by-side phone widths in Storybook deferred. **(house choice)**
 
 ### 7. One shared table
@@ -144,7 +144,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 ## When two principles pull apart
 
-- **Honest interface over earned features for a reachable state.** [#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)'s message is the model: minimal and honest, with no workaround. **(house choice)**
+- **Honest interface over earned features for a reachable state.** #338's message is the model: minimal and honest, with no workaround. **(house choice)**
 - **Calm bounds just in time,** so a timely action doesn't arrive by moving the screen under the person. **(house choice)**
 - **Calm bounds honest interface on delivery,** so telling the truth doesn't become an interruption. **(house choice)**
 

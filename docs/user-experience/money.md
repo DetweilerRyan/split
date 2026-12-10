@@ -18,7 +18,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works), [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and [its invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) on tips and singling out.
 
-- **Split tax, service charge and tip across the people who've claimed, in proportion to what each claimed.**
+- **Split tax, service charge and tip in proportion to the amount each person claimed, counting only items priced above zero.**
 - **Count them in the unclaimed figure only while nobody has claimed anything.**
 - **Record the tip that was paid, as an amount.**
 - **Offer no preset tip buttons,** such as percentages to pick from.
@@ -45,8 +45,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **Reconcile in one visible line,** such as "Everyone owes €84.00 + unclaimed €6.50 = bill €90.50".
 - **Flag the line when the items, tax and service charge don't add up to the printed receipt total, or an amount can't be read.**
-- **When the receipt's figures disagree, show both.**
-- **Make the copied summary match the line.**
+- **When the receipt's figures disagree, show the items' sum and the printed total.**
+- **Make any summary a person copies or shares match the line.**
 
 ## States
 
@@ -60,7 +60,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
-- **Show a rate with its source and its date,** such as "ECB rate, 30 Nov" or "from your bank charge".
+- **Show a rate with its source and its date,** such as "ECB rate, 30 Nov", "from your bank charge" or "set by hand".
 - **Say that a rate from a bank charge includes the bank's fees.**
 - **Show the difference from the ECB rate as the bank's fee,** when it's known.
 

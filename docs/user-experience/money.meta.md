@@ -5,7 +5,7 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 ## The document
 
 - **The owner asked for research on Stripe, Monzo and Shopify "to make sure users trust and understand the money".** On 2026-12-10, in the coordinating session, the owner chose:
-  - a `money.md` of its own, in [#345](https://github.com/DetweilerRyan/split/pull/345) **(house choice)**;
+  - a `money.md` of its own **(house choice)**;
   - tax and service charge split in proportion to claims **(house choice)**;
   - the gaps filed as issues: reconciliation and unclaimed totals, the per-person breakdown and why a total changed, and exchange rates. **(house choice)**
 - **The coordinating session read the sources.** This file summarises them from its research, without reading them again. **(house choice)**
@@ -32,6 +32,7 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 - **A leftover unit is never allocated at random,** since every phone must compute the same split. Giving it to the same person is now "avoid". Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 - **Both tip rules now live in _calm_'s singling-out invariant,** which says the split's own figures aren't singling out. The section links to it instead, from the thirteenth review of #353, on 2026-12-10. **(house choice)**
 - **Tax, service charge and tip split across the people who've claimed, and unclaimed only while nobody has,** state directly what "as the tip is split" pointed to. It follows the earlier decisions to split tax and service like the tip, and the tip's fallback. The fallback's details stay with that feature's issue. The coordinating session's call in the fourteenth review of #353, on 2026-12-10. **(house choice)**
+- **Splitting by items priced above zero** extends the owner's "gross charges" decision for tips on 2026-12-09 ([#295](https://github.com/DetweilerRyan/split/issues/295)) to tax and service charge. A discount then can't break the split. The coordinating session's call in the fifteenth review of #353, on 2026-12-10. **(house choice)**
 - **The tip is recorded as the amount paid, with no preset buttons,** since preset percentages suggest a tip, which _calm_'s invariant rules out. The coordinating session's call in the fourteenth review of #353, on 2026-12-10. **(house choice)**
 - **The unclaimed figure counts unclaimed items, with no separate mention of discounts,** since Wording's glossary makes a discount an item. Same review. **(house choice)**
 
