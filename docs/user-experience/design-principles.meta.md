@@ -13,6 +13,9 @@ The owner settled the content in a Claude Code session on 2026-12-10, after rese
 - **Eight principles: seven from the research, plus _accessibility_ as its own principle.** The owner chose that over folding accessibility into the others. _Continuity_ became the ninth later the same day, as [9. Continuity](#9-continuity) says.
 - **Money is _honest interface_'s main case, not a principle of its own:** the shares always add up, visibly, with rounding shown.
 - **The Share button's accessible name becomes just "Share",** with the room's status announced once, when it changes, through a status message. That's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344), not this document's pull request. The rule is in [Accessibility](accessibility.md#names).
+- **"Own tap" became "own tap or keypress"** in the fifth review of #353, on 2026-12-10, so _calm_ covers a keyboard. **(house choice)**
+- **_Honest interface_'s money sentence adds "plus what's unclaimed"** in the fifth review of #353, on 2026-12-10, since what everyone owes adds up to the bill only once nothing is unclaimed.
+- **_Continuity_ opens a thing "from what opened it, or from the edge it belongs to",** in the fifth review of #353, on 2026-12-10, so a sheet entering from its edge fits the principle.
 - **_Calm_'s wording is the owner's:** "the layout moves only for the person's own tap; values others change update in place, where they'll look". The first draft, "move only what the person moved", read as narrower than the owner meant.
 - **Claims show whose claim each one is, not who tapped it,** so _one shared table_ promises no credit for who changed what.
 - **Where the app breaks a rule today, the topic document lists it as a known exception,** linking the issue that fixes it. [#346](https://github.com/DetweilerRyan/split/issues/346) covers most of them, such as the motion, the small targets, the loading screen and the missing undo. Each topic document names the issue for each of its exceptions.
@@ -112,7 +115,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 ### 8. Accessibility
 
-- **The owner's choice,** as a principle of its own, like GOV.UK's "This is for everyone" in its [government design principles](https://www.gov.uk/guidance/government-design-principles).
+- **The owner's choice,** as a principle of its own, like GOV.UK's "This is for everyone" in its [government design principles](https://www.gov.uk/guidance/government-design-principles) **(evidence)**.
 - **Sources:**
   - [WCAG 2.2](https://www.w3.org/TR/WCAG22/), whose four principles, perceivable, operable, understandable and robust, give the test **(evidence)**;
   - Microsoft's [Inclusive Design](https://inclusive.microsoft.design/): "solve for one, extend to many" **(opinion)**, as a design manifesto.

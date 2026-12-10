@@ -32,7 +32,7 @@ Who decides where a component sits, and who decides how it looks. A component th
 
 - **Let an overlay place itself.** A dialog or a toast is fixed to the viewport, so it takes no `className` for placement.
 - _(client)_ **Render a dialog only while it's open,** and give it no `open` prop. Its state then resets when it closes.
-- _(client)_ **Give a dialog a `discardWarning` while it holds input that would take long to enter again,** such as a pasted receipt. Escape or a tap outside then asks before losing it.
+- _(client)_ **Build [Feedback and states](../user-experience/feedback-and-states.md#controls)' question before losing typed text with a dialog's `discardWarning`,** such as for a pasted receipt. Escape or a tap outside then asks.
 - **Line a full-width component's content up with the page through the `page-column` class.** It sets the page's content width, centring and side padding in one place. The component's border and background still span the page.
 - **A container places the slots it renders.** It places each with its own wrapper's spacing, or with a `className` it passes where a wrapper can't, such as making a slot sticky. [Containers](#containers) says how a container's slots work.
 

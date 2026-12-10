@@ -4,7 +4,7 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. E
 
 ## What may move
 
-Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
+Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
 - **Move or resize content in answer to the person's own input,** starting within 500 ms of it.
 - **Change in place what others or the network change routinely,** such as a claim, a total or a name. Keep the layout still for it.
@@ -13,27 +13,25 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
   - **Allowed:** a contained move in the sticky bar announcing who's here, such as a face arriving in Share.
   - **Not allowed:** reflowing the list the person is reading, or moving a target under their finger.
 - **Fade in place what others add or remove,** rather than sliding it in or out.
-- **Close the gap a removal leaves only while no part of it is on screen.**
-- **Keep a row that someone else's change takes out of the person's filter in place, marked,** until the person changes the filter or reloads.
-- **Fade in place a row another person's change brings into the filter,** when it lands below or out of view.
-- **Hold such a row that would land above what the person is reading** until they change the filter or reload.
+- **Close the gap another person's removal leaves only while no part of it is on screen.**
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
-- **Fade in place the controls that come with what others add to the room,** such as a new item's claim chips.
 - **Never insert content above what the person is reading.**
 
 ## Animation
 
-Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
+Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress).
 
 - **Give nothing an appearance or a disappearance without a transition from or to where it comes from.**
   - **A dialog or a menu grows from the control that opened it.**
   - **A sheet enters from its edge.**
 - **Change a value in place by crossfading it,** never by counting through numbers that aren't true.
 - **Keep a changing number's width steady** with tabular figures, as [Wording](wording.md#money) says.
-- **Move things with a spatial spring only for the person's own tap,** or for a move [What may move](#what-may-move) allows.
-- **Fade and change colour with an effects spring,** except a control tapped many times, as the next rules say.
-- **Keep motion functional.** Allow a more noticeable entrance only for a moment that happens once per person or room, such as a face arriving in Share. Still use the standard springs for it.
+- **Move things with a spatial spring only for the person's own tap or keypress,** or for a move [What may move](#what-may-move) allows.
+- **Fade and change colour with an effects spring.**
+- **Keep motion functional.**
+- **Allow a more noticeable entrance only for a moment that happens once per person or room,** such as a face arriving in Share.
+- **Use the standard springs for that entrance too.**
 - **Use the standard springs below, Material 3's values, with no visible bounce:**
 
   | Speed   | Use it for         | Spatial: damping, stiffness | Effects: damping, stiffness |
@@ -42,12 +40,11 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
   | Default | Part of the screen | 0.9, 700                    | 1, 1600                     |
   | Slow    | The whole screen   | 0.9, 300                    | 1, 800                      |
 
-- **Give a flick, a gesture released with momentum, a damping of 0.8 and the fast stiffness, 1400.**
+- **Give a flick a damping of 0.8 and the fast stiffness, 1400,** when it's a drag that scrolling doesn't drive.
 - **Keep a damping of 0.9 for every other movement.**
 - **Check that the spring you choose settles within 1% in under about 400 ms.**
 - **Never block a tap while something animates.** A new tap redirects the motion from where it is.
-- **Keep motion off a control tapped many times,** such as a claim.
-- **Change such a control's on and off colours at once, with no fade.**
+- **Keep movement off a control tapped many times,** such as a claim. Its colour still fades like any other.
 - **Show the press on such a control instead,** as [Feedback and states](feedback-and-states.md#pressing) says.
 - **Animate nothing in when the screen first loads.**
 - **Count entering the room after choosing a name as the screen loading.**
@@ -68,7 +65,8 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Track the finger one to one** from where it touched.
 - **Show the result continuously while the finger drags.**
 - **Make every gesture a shortcut for a visible control,** never the only way.
-- **Start a released drag's spring at the finger's velocity.**
+- **Start a released drag's spring at the finger's velocity** when scrolling doesn't drive the drag.
+- **Leave a scroll-driven swipe to the browser's own momentum.**
 
 ## Fitting a narrow phone
 

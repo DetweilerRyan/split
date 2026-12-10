@@ -14,7 +14,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 ## Tax, service and tip
 
-Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress).
 
 - **Split tax and service charge in proportion to what each person claimed,** as the tip is split. They aren't items to claim.
 - **Record the tip the table agreed.**
@@ -42,15 +42,13 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **Reconcile in one visible line,** such as "Everyone owes €84.00 + unclaimed €6.50 = bill €90.50".
 - **Flag the line when it doesn't add up.**
-- **Write the line in the receipt's currency.**
-- **Show the converted total beside the line** when the room converts.
 - **Make the copied summary match the line.**
 
 ## States
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
-- **Count in the unclaimed figure every amount that isn't in anyone's total,** discounts and an unassigned tip included.
+- **Count in the unclaimed figure every amount that isn't in anyone's total,** discounts and an unclaimed tip included.
 - **Mark an amount that can't be read wherever it feeds a total,** each claimer's total included.
 - **Mark a converted total as estimated until a bank charge fixes the rate.**
 
@@ -67,7 +65,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **When remainders tie, the tip's leftover cents go to the people listed first.** [#349](https://github.com/DetweilerRyan/split/issues/349) makes them even out.
 - **Tax and service charge are items to claim today.** [#352](https://github.com/DetweilerRyan/split/issues/352) splits them in proportion to claims.
 - **A person's breakdown doesn't show their items, their parts of tax and service, rounding or the rate.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it, with the tax and service part after [#352](https://github.com/DetweilerRyan/split/issues/352).
-- **There's no reconciliation line, and the copied summary gives only a total.** [#349](https://github.com/DetweilerRyan/split/issues/349) adds them.
+- **There's no reconciliation line.** [#349](https://github.com/DetweilerRyan/split/issues/349) adds it.
+- **The copied summary lists each person's items and the total, but leaves out the unclaimed money** (`exportText.ts`). [#349](https://github.com/DetweilerRyan/split/issues/349) adds it.
 - **The unclaimed figure leaves out an unclaimed discount, and an unreadable item isn't marked in each claimer's total.** [#349](https://github.com/DetweilerRyan/split/issues/349) fixes both.
 - **A stored rate shows its date but not its source; a bank-charge rate shows neither its date nor the bank's fee.** [#351](https://github.com/DetweilerRyan/split/issues/351) adds them.
 

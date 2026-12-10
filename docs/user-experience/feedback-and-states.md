@@ -4,7 +4,7 @@ When a screen interrupts a person, which states it shows, and which controls it 
 
 ## Interrupting
 
-Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
+Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress).
 
 - **Offer undo after a change, rather than asking to confirm it first.**
 - **Offer undo in a snackbar at the bottom of the screen, over the page.**
@@ -12,9 +12,7 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **Show one snackbar or toast at a time.**
 - **Keep an undo snackbar until the person's next tap or keypress anywhere but Undo,** not on a timer.
 - **Don't count moving focus as that next action,** whether by Tab, Shift+Tab or a screen reader's navigation.
-- **When it goes, let any new snackbar or toast take its place.**
-- **Hold a toast the person didn't cause until the undo goes.**
-- **Treat a late result of the person's own action, arriving on its own, as not caused by them,** such as "Rate unavailable offline" after a currency change.
+- **Let nothing replace an undo snackbar before that next action.**
 - **Make Undo reachable by keyboard and screen reader** as [Accessibility](accessibility.md#focus) says.
 - **You may let a status toast, such as "Table plan copied.", time out.**
 - **Announce a snackbar or toast as a status message,** as [Accessibility](accessibility.md#names) says.
@@ -35,12 +33,9 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Show a state a person can reach, however rare,** with the least that's still true, and no workaround.
 - **Say in an empty state what's missing, and the first step to fill it.**
 - **Design the finished state too.**
-- **Show "All claimed" only when the unclaimed figure is zero,** an unassigned tip included.
-- **Show it with the reconciliation line, not instead of it,** as [Money](money.md#adding-up) says.
 - **Give the next step once.**
 - **Show the money's states,** unclaimed, can't read and estimated, as [Money](money.md#states) says.
-- **Show what changed in your breakdown, not in a snackbar,** such as "Pizza now split with Sam".
-- **Keep a "what changed" line until the person closes their breakdown after seeing it, or the room reloads.**
+- **Show what changed in the person's breakdown, not in a snackbar.**
 - **Fade the changed figure** as [Layout and motion](layout-and-motion.md#animation) says.
 - **Say in the offline state what still works, and when the rest will,** such as that changes will sync when the phone reconnects.
 - **Word a full or error state's message** as [Wording](wording.md#messages) says.
@@ -65,7 +60,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Give a sheet or a dialog whose changes apply at once a single "Done".**
 - **Offer "Cancel" only where nothing has been applied yet.**
 - **Close a sheet by a swipe, a tap outside or Escape through one path.**
-- **Ask on that path before losing typed text.**
+- **Ask on that path before losing typed text that would take long to enter again.** [React](../engineering/react.md#layout) says how it's built.
 - **Show one sheet at a time.**
 
 ## Known exceptions
