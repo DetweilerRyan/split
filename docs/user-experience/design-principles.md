@@ -70,7 +70,7 @@ Decide by naming the job the action serves at that moment, in the person's situa
 Apply it by:
 
 - **Knowing the jobs before placing the actions.**
-- **Letting a new action or control appear only on the person's own action, or when the screen loads.**
+- **Letting a new action or control appear only on the person's own action, or when the screen loads.** Controls that come with what others add to the room fade in place instead.
 
 ## 5. Any phone, across the table: design for 320px in any grip and the person opposite
 

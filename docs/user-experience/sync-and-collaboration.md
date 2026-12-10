@@ -27,8 +27,9 @@ Every phone ends up with the same room, and changes made at the same time merge 
 Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
 - **Show in presence only the people online right now,** in the order they arrived. Someone who leaves disappears.
-- **Freeze and dim presence as it was while this phone is offline,** since this phone can't know who's there.
-- **Keep a newcomer out of the room, and out of presence, until they've said who they are.** Show them which receipt they're joining first.
+- **Freeze and dim presence as it was while this phone is offline.**
+- **Keep a newcomer out of the room, and out of presence, until they've said who they are.**
+- **Show a newcomer which receipt they're joining on the joining screen.**
 
 ## Waiting
 

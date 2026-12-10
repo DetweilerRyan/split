@@ -45,7 +45,8 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
   - **If it was the last row,** move focus to the same control in the previous row.
   - **If the list is now empty,** move focus to the list's heading.
 - **Never move focus for any other change someone else makes.**
-- **Make an undo snackbar's Undo the next item in tab order,** and leave focus where it is.
+- **Put an undo snackbar's Undo next in tab order after wherever focus is when it appears.** That includes where a deletion just moved focus.
+- **Leave focus where it is when the snackbar appears.**
 
 ## Checking
 
@@ -65,9 +66,14 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
   - the invite card's Hide button, 32 pixels (`InviteCard.tsx`);
   - the "Phone, website and directions" link, 32 pixels (`ReceiptHeading.tsx`);
   - the `button-primary` and `button-secondary` buttons, about 32 pixels (`app/index.css`);
-  - the identity dialog's name and Remove buttons, about 28 and 30 pixels (`IdentityModal.tsx`).
+  - the identity dialog's name and Remove buttons, about 28 and 30 pixels (`IdentityModal.tsx`);
+  - the dialogs' close buttons, about 34 pixels (`IdentityModal.tsx`, `ShareModal.tsx`, `RestaurantModal.tsx`);
+  - the `input` utility's fields, about 38 pixels (`app/index.css`);
+  - the item's claim button, about 20 pixels tall for a one-line item (`ItemRow.tsx`).
 
 - **The claim chips show who has claimed an item by colour alone** (`ItemRow.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) adds a second cue.
+
+- **Share's ring shows the connection's status by colour alone,** amber or green (`whoIsHereDisplay.ts`, `ShareButton.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) adds a second cue.
 
 ## Changing this document
 

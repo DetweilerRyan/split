@@ -28,6 +28,7 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 - **Never suggesting a tip at all** goes further than the study, which found that suggestions raise tips, and warned only against high ones. It's chosen so the app never pushes a tip on the table. **(house choice)**
 - **A Capterra survey on [tipping fatigue](https://www.capterra.com/resources/tip-fatigue/)** points the same way. **(marketing)**, as a vendor's survey. The page refused automated fetches on 2026-12-10, so it wasn't read again.
 - **Never singling out a tip** is _calm_'s social norm, as [Wording](wording.md#people) applies it to people. **(house choice)**
+- **A person's proportional part of the tip, in their own breakdown, isn't singling out.** Only that person sees it, and it follows from the split. The coordinating session's call in the third review of #353, on 2026-12-10. **(house choice)**
 
 ## Showing the working
 
@@ -41,6 +42,7 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 
 - **One reconciliation line** follows Polaris's DataTable, whose summary row totals the columns ([DataTable README, 4.6.1](https://unpkg.com/@shopify/polaris@4.6.1/docs/components/DataTable/README.md)). **(evidence)**
 - **Polaris's live pages redirect,** so they were read from that package mirror. Shopify's [price display guidelines](https://shopify.dev/themes/pricing-payments/price-display-ux-guidelines) add that "Cart and checkout totals should always use explicit currency formatting". **(evidence)**
+- **The line in the receipt's currency, with the converted total beside it,** is the coordinating session's call in the third review of #353, on 2026-12-10, so the line adds up in the currency the receipt was paid in. **(house choice)**
 - **The copied summary matching the line** keeps one truth in and out of the app, as _one shared table_ asks. **(house choice)**
 
 ## States
@@ -50,6 +52,6 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 
 ## Exchange rates
 
-- **A rate's source and date, and a bank's fee shown as the difference from the ECB rate,** follow Monzo, which explains the rate it charges and compares it with the ECB's ([ECB rates](https://monzo.com/ecb-rates), [Monzo's exchange rate](https://monzo.com/blog/2018/06/05/monzo-exchange-rate/)). **(evidence)** for what Monzo shows; how far it builds trust is Monzo's claim.
+- **A rate's source and date, and a bank's fee shown as the difference from the ECB rate,** follow a regulation Monzo's [ECB rates](https://monzo.com/ecb-rates) page describes: "All banks are required to show you the ECB rate and how the exchange rate you get compares to this". **(evidence)** for the requirement, as Monzo states it. Monzo's [exchange rate](https://monzo.com/blog/2018/06/05/monzo-exchange-rate/) post explains the rate it charges, but makes no ECB comparison.
 - **Wise's [hidden fees campaign](https://wise.com/gb/blog/hidden-fees-update)** argues that a fee hidden in a rate misleads. **(marketing)**
 - **The rate's known gap was checked in `ParticipantCards.tsx` on 2026-12-10:** a stored rate reads "rate of" and its date, with no source, and a bank-charge rate reads "based on bank charge", with no date or fee.

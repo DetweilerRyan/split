@@ -11,8 +11,9 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **While a dialog is open, show the snackbar at the bottom of the dialog's layer,** above the dialog.
 - **Show one snackbar or toast at a time.**
 - **Keep an undo snackbar until the person's next tap or keypress anywhere but Undo,** not on a timer.
+- **Don't count moving focus as that next action,** whether by Tab, Shift+Tab or a screen reader's navigation.
 - **When it goes, let any new snackbar or toast take its place.**
-- **Hold a toast the person didn't cause until the undo goes,** such as "Exchange rate unavailable offline". Nothing replaces an undo before the person's next tap or keypress.
+- **Hold a toast the person didn't cause until the undo goes,** such as "Rate unavailable offline".
 - **Make Undo reachable by keyboard and screen reader** as [Accessibility](accessibility.md#focus) says.
 - **You may let a status toast, such as "Room link copied.", time out.**
 - **Announce a snackbar or toast as a status message,** as [Accessibility](accessibility.md#names) says.
@@ -32,9 +33,12 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
   - an error.
 - **Show a state a person can reach, however rare,** with the least that's still true, and no workaround.
 - **Say in an empty state what's missing, and the first step to fill it.**
-- **Design the finished state too.** When nothing is left to claim, say so and give the next step, once, briefly, such as "All claimed · adds up to the bill".
+- **Design the finished state too.**
+- **When nothing is left to claim, show "All claimed" with the reconciliation line,** not instead of it, as [Money](money.md#adding-up) says.
+- **Give the next step once.**
 - **Show the money's states,** unclaimed, can't read and estimated, as [Money](money.md#states) says.
 - **Show what changed in your breakdown, not in a snackbar,** such as "Pizza now split with Sam".
+- **Keep a "what changed" line until the person opens their breakdown, or the room reloads.**
 - **Fade the changed figure** as [Layout and motion](layout-and-motion.md#animation) says.
 - **Say in the offline state what still works, and when the rest will,** such as that changes will sync when the phone reconnects.
 - **Word a full or error state's message** as [Wording](wording.md#messages) says.
@@ -45,7 +49,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
 - **Show every press at once,** as a tint over the control that doesn't change the layout.
-- **Show the press on touch-down, and act on release.** Never act on `pointerdown`.
+- **Show the press on touch-down.**
+- **Act on release, never on `pointerdown`.**
 - **Cancel the tap when the finger moves off the control, or starts a scroll.**
 
 ## Controls
@@ -53,10 +58,12 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs).
 
 - **Leave out a control for a feature that isn't built,** including a menu item that would do nothing.
-- **Show a control that's unavailable for now, and will work later, disabled,** with a short reason beside it, such as "Needs a connection".
+- **Show a control that's unavailable for now, and will work later, disabled,** with the reason beside it, such as "Needs a connection".
 - **Offer "Try again" only when trying again can work.** Leave it out when only something outside the phone can change the result.
-- **Give a sheet or a dialog whose changes apply at once a single "Done".** Offer "Cancel" only where nothing has been applied yet.
-- **Close a sheet by a swipe, a tap outside or Escape through one path,** which asks before losing typed text.
+- **Give a sheet or a dialog whose changes apply at once a single "Done".**
+- **Offer "Cancel" only where nothing has been applied yet.**
+- **Close a sheet by a swipe, a tap outside or Escape through one path.**
+- **Ask on that path before losing typed text.**
 - **Show one sheet at a time.**
 
 ## Known exceptions

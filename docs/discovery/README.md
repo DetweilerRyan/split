@@ -4,7 +4,7 @@ How the project decides what to build, before any of it is delivered. That cover
 
 [`AGENTS.md`](../../AGENTS.md) points here rather than to each procedure. Read this index, then each procedure whose "Read when" matches.
 
-Turning a decision into merged code is [Delivery](../delivery/README.md). How code is written and tested is [Engineering](../engineering/README.md), which both use.
+Turning a decision into merged code is [Delivery](../delivery/README.md). How code is written and tested is [Engineering](../engineering/README.md), and what a person sees, hears and taps is [User experience](../user-experience/README.md). Both folders serve Discovery and Delivery alike.
 
 ## Index
 

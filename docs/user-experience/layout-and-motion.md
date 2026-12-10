@@ -8,13 +8,16 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 
 - **Move or resize content in answer to the person's own input,** starting within 500 ms of it.
 - **Change in place what others or the network change routinely,** such as a claim, a total or a name. Keep the layout still for it.
-- **Let a change others cause move things only when moving is how it's made visible.** Move it only as much as it matters to the person.
-  - **Allowed:** a brief, contained move in the sticky bar announcing who's here, such as a face arriving in Share.
+- **Let a change others cause move things only when moving is how it's made visible.**
+- **Move it only as much as it matters to the person.**
+  - **Allowed:** a contained move in the sticky bar announcing who's here, such as a face arriving in Share.
   - **Not allowed:** reflowing the list the person is reading, or moving a target under their finger.
 - **Fade in place what others add or remove,** rather than sliding it in or out.
 - **Close the gap a removal leaves only while no part of it is on screen.**
+- **Keep a row that someone else's change takes out of the person's filter in place, marked,** until the person changes the filter or reloads.
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
-- **Let a new action or control appear only on the person's own action, or when the screen loads.**
+- **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
+- **Fade in place the controls that come with what others add to the room,** such as a new item's claim chips.
 - **Never insert content above what the person is reading.**
 
 ## Animation
@@ -41,12 +44,15 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Keep a damping of 0.9 for every other movement.**
 - **Check that the spring you choose settles within 1% in under about 400 ms.**
 - **Never block a tap while something animates.** A new tap redirects the motion from where it is.
-- **Keep motion off a control tapped many times,** such as a claim. Show the press, as [Feedback and states](feedback-and-states.md#pressing) says, not a movement.
+- **Keep motion off a control tapped many times,** such as a claim.
+- **Show the press on such a control instead,** as [Feedback and states](feedback-and-states.md#pressing) says.
 - **Animate nothing in when the screen first loads.**
+- **Count entering the room after choosing a name as the screen loading.**
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **A contained move this document allows may ease its own `width`,** such as Share widening.
 - **Let such a move shift the bar's other controls within the bar,** never anything outside it.
-- **With reduced motion, make movement instant, and play fades and colour changes with the fast effects spring,** 150 ms at most.
+- **With reduced motion, make movement instant.**
+- **With reduced motion, play fades and colour changes with the fast effects spring,** 150 ms at most.
 - **Write motion in code as [React](../engineering/react.md#motion) says.**
 - **Let the person pause, stop or hide anything that moves for longer than five seconds** and starts on its own.
 
@@ -54,8 +60,10 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 
 Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) and [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
-- **Build a drag on the page's own scrolling,** such as a sheet that scrolls away with scroll snap. Write pointer-tracking code only for what scrolling can't do.
-- **Track the finger one to one** from where it touched, and show the result continuously while it drags.
+- **Build a drag on the page's own scrolling,** such as a sheet that scrolls away with scroll snap.
+- **Write pointer-tracking code only for what scrolling can't do.**
+- **Track the finger one to one** from where it touched.
+- **Show the result continuously while the finger drags.**
 - **Make every gesture a shortcut for a visible control,** never the only way.
 - **Start a released drag's spring at the finger's velocity.**
 
@@ -73,7 +81,8 @@ Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-t
 
 Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite).
 
-- **Make what another person reads or scans large,** such as a code to scan, in a view of its own the person opens.
+- **Show what another person reads or scans in a view of its own the person opens,** such as a code to scan.
+- **Make it as wide as the screen allows.**
 
 ## Known exceptions
 
@@ -88,6 +97,7 @@ Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-t
 - **Reduced motion removes fades entirely,** rather than playing them with the fast effects spring (`motion-reduce:transition-none` in `RoomBackground.tsx`, `ShareButton.tsx`, `InviteCard.tsx` and `RoomBar.tsx`).
 - **The toast has no entrance or exit transition** (`Toast.tsx`).
 - **Item rows and claim chips appear and vanish instantly** (`ItemRow.tsx`).
+- **A filtered list drops a row at once when someone else's change takes it out of the filter** (`ItemList.tsx`).
 - **The +N bubble pops when it first mounts,** not only when its number changes (`ShareButton.tsx`).
 
 The room's dialogs open with no entrance transition either (`ModalDialog.tsx`). [#348](https://github.com/DetweilerRyan/split/issues/348) turns them into bottom sheets.
