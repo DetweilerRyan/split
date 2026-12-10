@@ -3,6 +3,33 @@
 @theme {
   --font-sans: 'Plus Jakarta Sans', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
+  /* The room heading's meal line, in italic at weight 600, the one style app/fonts.ts loads. */
+  --font-display: 'Fraunces', serif;
+
+  /* A face in Share joining or leaving the stack, and the +N bubble's number changing. */
+  --animate-face-in: face-in 250ms ease-out;
+  --animate-face-out: face-out 250ms ease-in forwards;
+  --animate-pop: pop 250ms ease-out;
+
+  @keyframes face-in {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+
+  @keyframes face-out {
+    to {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+
+  @keyframes pop {
+    50% {
+      scale: 1.25;
+    }
+  }
 }
 
 /* Tailwind v4's preflight leaves buttons with the browser's arrow cursor. This keeps v3's pointer,
@@ -36,6 +63,13 @@ body {
 /* The page's content column: the room's main area, and the app bar's content, which lines up with it. */
 @utility page-column {
   @apply mx-auto max-w-6xl px-4;
+}
+
+/* The page behind the room's heading and list while the room is offline: dots on grey. */
+@utility offline-texture {
+  background:
+    radial-gradient(#b8c2cf 1.3px, transparent 1.5px) 0 0 / 12px 12px,
+    #eef2f6;
 }
 
 @utility card {
