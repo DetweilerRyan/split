@@ -8,7 +8,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 
 - **Use one term for each concept,** the one in this glossary, on every screen and in every accessible name.
 - **Add a concept's term here before using it on screen,** when the glossary has none.
-- **Never use "share" for what someone owes.** Use "Share" only as the verb for sending the room link.
+- **Never use "share" for what someone owes.**
 
 | Term           | Means                                                                                       | Not                              |
 | :------------- | :------------------------------------------------------------------------------------------ | :------------------------------- |
@@ -28,7 +28,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 | online         | This phone is in touch with the room                                                        | connected                        |
 | reconnecting   | This phone lost touch with the room and is getting it back                                  | retrying                         |
 | offline        | This phone isn't in touch, and keeps its changes until it is                                | disconnected                     |
-| rounding       | The minor unit a split moved so the parts add up                                            | adjustment, remainder            |
+| rounding       | The minor unit a split or a conversion moved so the parts add up                            | adjustment, remainder            |
 | rate           | How much of one currency one unit of another buys                                           | conversion, FX                   |
 | bank charge    | What a card was actually charged, in its own currency                                       | settlement, transaction          |
 | unclaimed      | On the bill, but in nobody's total yet                                                      | unassigned, orphaned             |
@@ -83,7 +83,7 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **Amounts show only the locale's symbol, even when two currencies show** (`ParticipantCards.tsx`, `ReceiptSummary.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) adds the codes.
 - **The per-person heading reads "Per-person totals"** (`ParticipantCards.tsx`). [#350](https://github.com/DetweilerRyan/split/issues/350) renames it.
 - **An estimated converted total reads "est."** (`ParticipantCards.tsx`). [#351](https://github.com/DetweilerRyan/split/issues/351) spells it out.
-- **The rate is written two ways:** "1 EUR = 1.0832 USD" under the totals (`ParticipantCards.tsx`), and "1.0832 USD / EUR" in the summary (`ReceiptSummary.tsx`). [#351](https://github.com/DetweilerRyan/split/issues/351) makes them one.
+- **The rate is written two ways.** It reads "1 EUR = 1.0832 USD" under the totals (`ParticipantCards.tsx`). The summary reads "1.0832 USD / EUR" (`ReceiptSummary.tsx`). [#351](https://github.com/DetweilerRyan/split/issues/351) makes them one.
 
 ## Changing this document
 

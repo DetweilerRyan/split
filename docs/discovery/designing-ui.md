@@ -5,7 +5,7 @@ How to design a screen, or a change to one, from the jobs it serves to stories t
 ## Before you start
 
 - **Work on a branch, as [Starting work](../delivery/starting-work.md) says.** The feature file, the stories and the owner's decisions all land on it.
-- **Follow the [user-experience design principles](../user-experience/design-principles.md)** in every option, and the topic documents their [index](../user-experience/README.md) lists.
+- **Follow the [user-experience design principles](../user-experience/design-principles.md)** in every option, and each topic document their [index](../user-experience/README.md) lists whose "Read when" matches.
 
 ## Steps
 
