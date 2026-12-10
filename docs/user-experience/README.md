@@ -15,6 +15,7 @@ How a design is made, from job stories to approved stories, is [Discovery](../di
 | [Accessibility](accessibility.md)                   | Before adding or changing a control, its accessible name, a status message, colour that carries meaning, a target's size, or where focus goes         |
 | [Wording](wording.md)                               | Before writing or changing any words on screen: a label, heading, message or accessible name                                                          |
 | [Feedback and states](feedback-and-states.md)       | Before adding a dialog, a confirmation or undo; designing an empty, full, offline or error state; or deciding whether a control is hidden or disabled |
+| [Money](money.md)                                   | Before changing how an amount is worked out, split, rounded, converted, reconciled or explained on screen                                             |
 | [Sync and collaboration](sync-and-collaboration.md) | Before designing how a person's change, another person's change, presence, or anything that waits on storage or the network shows on screen           |
 
 ## Adding a document
