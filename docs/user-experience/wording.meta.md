@@ -34,6 +34,10 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 - **The minus before the symbol** is the en-US order `Intl.NumberFormat` already gives, such as -$4.20. Other locales place it differently, and the app formats in the viewer's locale, so the rule describes en-US.
 - **The known gap was checked in the code on 2026-12-10:** `formatMoney` formats with the locale's currency symbol, and `ParticipantCards.tsx` shows a converted total above the receipt-currency total that way. With USD and EUR, a person sees "$" and "€" with no code, and "$" alone can mean several currencies.
 
+- **The money rules added on 2026-12-10,** with [Money](money.md): all minor digits, right-aligned tabular figures, one way to write a rate, "estimated" spelled out, and naming what an amount is. They came from the owner's research request on Stripe, Monzo and Shopify, as [Money's sidecar](money.meta.md#the-document) records. Shopify's [price display guidelines](https://shopify.dev/themes/pricing-payments/price-display-ux-guidelines) and Stripe's [currencies](https://docs.stripe.com/currencies) back the minor digits. **(evidence)** The rest are house rules. **(house choice)**
+- **The glossary's money rows** are the coordinating session's. **(house choice)**
+- **The known gaps** were checked in `ParticipantCards.tsx` on 2026-12-10: its heading reads "Per-person totals", and an estimated total reads "est.". The heading is [#350](https://github.com/DetweilerRyan/split/issues/350)'s; "est." is [#351](https://github.com/DetweilerRyan/split/issues/351)'s, since it's about the rate.
+
 ## People
 
 - **Never single anyone out** is Calm Technology's "respect social norms" ([calmtech.com](https://calmtech.com)), folded into _calm_. Naming who hasn't paid in front of the table would shame them. **(opinion)**

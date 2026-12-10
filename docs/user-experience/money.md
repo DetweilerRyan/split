@@ -1,0 +1,58 @@
+# Money
+
+How the room works out, shows and explains what each person owes, so the table can trust it. Each section applies the [design principles](design-principles.md) it names. How an amount is written, such as its currency and its digits, is in [Wording](wording.md#money).
+
+## Exact amounts
+
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
+
+- **Work in whole minor units,** such as cents, never in fractions of one.
+- **Allocate so the parts add up exactly to the whole.**
+- **Give a leftover minor unit by a rule that evens out over the bill.** Never give it to the same person every time, and never at random.
+- **Keep exact minor units on money everywhere.** Round only percentages.
+
+## Tax, service and tip
+
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
+
+- **Split tax and service charge in proportion to what each person claimed,** as the tip is split. They aren't items to claim.
+- **Record the tip the table agreed.** Never suggest, preselect or rank tips.
+- **Never single out what one person tipped.**
+
+## Showing the working
+
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it).
+
+- **Show the working at three depths:**
+  - **at a glance,** what each person owes;
+  - **one tap on a person,** their items, with "½" for a shared one, their part of tax, service and tip and how it was worked out, any rounding, and the rate;
+  - **for the table,** the reconciliation [below](#adding-up).
+- **Show rounding only in a person's breakdown,** as the minor unit it moved, such as "+0.01 rounding". Keep it off the headline total.
+
+## Adding up
+
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
+
+- **Reconcile in one visible line,** such as "Everyone owes €84.00 + unclaimed €6.50 = bill €90.50".
+- **Flag the line when it doesn't add up.**
+- **Make the copied summary match the line.**
+
+## Exchange rates
+
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
+
+- **Show a rate with its source and its date,** such as "ECB rate, 30 Nov" or "from your bank charge".
+- **Say that a rate from a bank charge includes the bank's fees.**
+- **Show the difference from the ECB rate as the bank's fee,** when it's known.
+
+## Known exceptions
+
+- **The tip's leftover cents always go to the people listed first.** [#349](https://github.com/DetweilerRyan/split/issues/349) makes them even out.
+- **Tax and service charge are items to claim today.** [#352](https://github.com/DetweilerRyan/split/issues/352) splits them in proportion to claims.
+- **A person's breakdown doesn't show their items, their parts of tax and service, rounding or the rate.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it.
+- **There's no reconciliation line, and the copied summary gives only a total.** [#349](https://github.com/DetweilerRyan/split/issues/349) adds them.
+- **A rate shows its date, but not its source or the bank's fee.** [#351](https://github.com/DetweilerRyan/split/issues/351) adds them.
+
+## Changing this document
+
+The reasons for these rules, their sources and the decisions behind them are in [money.meta.md](money.meta.md). Read it only when changing or questioning a rule here.

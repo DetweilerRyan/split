@@ -10,19 +10,24 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 - **Add a concept's term here before using it on screen,** when the glossary has none.
 - **Never use "share" for what someone owes.** Use "Share" only as the verb for sending the room link.
 
-| Term         | Means                                               | Not                        |
-| :----------- | :-------------------------------------------------- | :------------------------- |
-| room         | The shared page a room link opens                   | session, lobby, document   |
-| receipt      | The bill the table is splitting                     | order, invoice             |
-| item         | One line on the receipt                             | entry, product             |
-| claim        | Marking an item as one you had                      | select, assign             |
-| owes         | What one person pays for their items, tax and tip   | share, portion             |
-| Share (verb) | Send the room link                                  |                            |
-| person       | Someone at the table, named in the room             | user, participant, member  |
-| the table    | Everyone splitting the receipt                      | group, party               |
-| phone        | A device that has the room open                     | device, client, peer       |
-| online       | This phone is in touch with the room                | connected                  |
-| offline      | This phone isn't, and keeps its changes until it is | disconnected, reconnecting |
+| Term         | Means                                                 | Not                        |
+| :----------- | :---------------------------------------------------- | :------------------------- |
+| room         | The shared page a room link opens                     | session, lobby, document   |
+| receipt      | The bill the table is splitting                       | order, invoice             |
+| item         | One line on the receipt                               | entry, product             |
+| claim        | Marking an item as one you had                        | select, assign             |
+| owes         | What one person pays for their items, tax and tip     | share, portion             |
+| Share (verb) | Send the room link                                    |                            |
+| person       | Someone at the table, named in the room               | user, participant, member  |
+| the table    | Everyone splitting the receipt                        | group, party               |
+| phone        | A device that has the room open                       | device, client, peer       |
+| online       | This phone is in touch with the room                  | connected                  |
+| offline      | This phone isn't, and keeps its changes until it is   | disconnected, reconnecting |
+| rounding     | The minor unit a split moved so the parts add up      | adjustment, remainder      |
+| rate         | How much of one currency one unit of another buys     | conversion, FX             |
+| bank charge  | What a card was actually charged, in its own currency | settlement, transaction    |
+| unclaimed    | On the bill, but in nobody's total yet                | unassigned, orphaned       |
+| can't read   | A value the room holds that isn't a valid amount      | invalid, malformed, error  |
 
 ## Style
 
@@ -46,6 +51,12 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Show the currency code beside an amount whenever the room shows more than one currency,** and always on a converted total.
 - **Use the bare symbol only when one currency is in play.**
 - **Put the minus sign before the symbol,** such as −$4.20.
+- **Show every amount with all of its currency's minor digits:** none for JPY, two for EUR, three for KWD.
+- **Right-align amounts, in tabular figures.**
+- **Write a rate one way,** such as "1 EUR = 1.0832 USD".
+- **Spell out "estimated".**
+- **Name what an amount is,** such as "What everyone owes", not "Per-person totals".
+- **Work out, round and explain amounts** as [Money](money.md) says.
 
 ## People
 
@@ -58,6 +69,8 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **The identity picker's name field has the accessible name "Participant name"** (`IdentityModal.tsx`), not a word from the glossary. [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
 - **The receipt editor's "Convert shares to" label uses "share" for what people owe** (`EditReceiptDrawer.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
 - **A converted total, and the receipt's total beside it, show only the locale's symbols,** with no currency code (`ParticipantCards.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) adds the codes.
+- **The per-person heading reads "Per-person totals"** (`ParticipantCards.tsx`). [#350](https://github.com/DetweilerRyan/split/issues/350) renames it.
+- **An estimated converted total reads "est."** (`ParticipantCards.tsx`). [#351](https://github.com/DetweilerRyan/split/issues/351) spells it out.
 
 ## Changing this document
 

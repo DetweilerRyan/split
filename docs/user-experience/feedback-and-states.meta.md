@@ -21,6 +21,9 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 
 - **The finished state** follows Atlassian's guidance on [empty states](https://atlassian.design/foundations/content/designing-messages/empty-state), applied to a receipt with nothing left to claim. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
 
+- **The money states,** unclaimed counting everything, unreadable amounts marked in every total, estimated until a bank charge, and others' changes shown in the breakdown, came with [Money](money.md) on 2026-12-10, from the owner's research request on money. Their gaps are [#349](https://github.com/DetweilerRyan/split/issues/349) and [#350](https://github.com/DetweilerRyan/split/issues/350), which the owner filed. **(house choice)**
+- **Others' changes to your total fade in place and show in your breakdown, not a snackbar,** because a snackbar is for undoing your own change, and _calm_ keeps others' routine changes quiet.
+
 ## Pressing
 
 - **A tint over the pressed control** is Material's state layer: the press shows at once, and the layout doesn't change, as _calm_ asks. Added with _continuity_ on 2026-12-10.
