@@ -20,7 +20,7 @@ Feature: Know which receipt you're splitting, on any phone
     And Alice uses a <phone>
     When Alice opens the room link Claude was given
     Then Alice reads "Late dinner at Trattoria Luigi del Porto Vecchio" in full as the room's title
-    And Alice reads that it was on "Fri, Mar 6, 9:45 PM"
+    And Alice reads that it was on "Friday, March 6" at "9:45 PM"
     And Alice sees the whole width of the room without moving it sideways
 
     Examples:
