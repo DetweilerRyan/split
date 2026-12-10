@@ -42,6 +42,7 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 - **"No participants yet.", "Connected", "Reconnecting" and the two close buttons' names** were found in the second review of #353, on 2026-12-10, and #344 was widened for them.
 - **"Live P2P session", the page title, "Items subtotal", "Exchange rate" and "line items"** were found in the third review of #353, on 2026-12-10, and #344 was widened for them.
 - **The Share exception now names "Connecting" and "Connected".** The opening state's name is "Share. Connecting" in `whoIsHereDisplay.ts`. "Reconnecting" left the exception, since the glossary now uses it.
+- **"Amount summary" is a made-up example** of an unnamed amount, replacing the app's "Per-person totals" in the sixth review of #353, on 2026-12-10, so the rule doesn't copy the code.
 - **The known gaps** were checked in `ParticipantCards.tsx` on 2026-12-10: its heading reads "Per-person totals", and an estimated total reads "est.". The first review of #353, on 2026-12-10 added `ReceiptSummary.tsx`, which shows a converted total by symbol too, and writes the rate as "1.0832 USD / EUR" where `ParticipantCards.tsx` writes "1 EUR = 1.0832 USD". The heading is [#350](https://github.com/DetweilerRyan/split/issues/350)'s; "est." is [#351](https://github.com/DetweilerRyan/split/issues/351)'s, since it's about the rate.
 
 ## People

@@ -6,15 +6,15 @@ How the room works out, shows and explains what each person owes, so the table c
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
-- **Work in whole minor units,** such as cents, never in fractions of one.
+- **Work in whole minor units of the amount's currency.**
+- **Round to a whole minor unit only where a split or a conversion makes a fraction,** and allocate it as below.
 - **Allocate so the parts add up exactly to the whole.**
 - **Give a leftover minor unit by a rule that evens out over the bill.** Never give it to the same person every time, and never at random.
-- **Keep exact minor units on money everywhere.**
-- **Round only percentages.**
+- **Round a percentage for display.**
 
 ## Tax, service and tip
 
-Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress).
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
 
 - **Split tax and service charge in proportion to what each person claimed,** as the tip is split. They aren't items to claim.
 - **Record the tip the table agreed.**
@@ -64,7 +64,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **When remainders tie, the tip's leftover cents go to the people listed first.** [#349](https://github.com/DetweilerRyan/split/issues/349) makes them even out.
 - **Tax and service charge are items to claim today.** [#352](https://github.com/DetweilerRyan/split/issues/352) splits them in proportion to claims.
-- **A person's breakdown doesn't show their items, their parts of tax and service, rounding or the rate.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it, with the tax and service part after [#352](https://github.com/DetweilerRyan/split/issues/352).
+- **A person's breakdown doesn't show their items, their parts of tax and service, rounding or the rate.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it. The tax and service part comes after [#352](https://github.com/DetweilerRyan/split/issues/352).
 - **There's no reconciliation line.** [#349](https://github.com/DetweilerRyan/split/issues/349) adds it.
 - **The copied summary lists each person's items and the total, but leaves out the unclaimed money** (`exportText.ts`). [#349](https://github.com/DetweilerRyan/split/issues/349) adds it.
 - **The unclaimed figure leaves out an unclaimed discount, and an unreadable item isn't marked in each claimer's total.** [#349](https://github.com/DetweilerRyan/split/issues/349) fixes both.

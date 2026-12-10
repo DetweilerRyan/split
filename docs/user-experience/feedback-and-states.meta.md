@@ -2,7 +2,7 @@
 
 Why [Feedback and states](feedback-and-states.md)'s rules are as they are. Read this only when changing or questioning a rule there. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**.
 
-The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress), [_honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs), which the owner settled on 2026-12-10.
+The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input), [_honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs), which the owner settled on 2026-12-10.
 
 ## Interrupting
 
@@ -41,6 +41,7 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 
 ## Pressing
 
+- **The tint fades in on touch-down with the fast effects spring,** like any other colour change. The coordinating session's call in the sixth review of #353, on 2026-12-10. **(house choice)**
 - **A tint over the pressed control** is Material's state layer: the press shows at once, and the layout doesn't change, as _calm_ asks. Added with _continuity_ on 2026-12-10. **(opinion)**, from the session's knowledge of Material; no page on state layers was read.
 - **Touch-down to show, release to act, cancel on moving off or scrolling** is how platform buttons behave, so a person who starts a scroll on a button doesn't trigger it. **(opinion)**, from the session's knowledge of the platforms.
 - **Press styles barely built** is the coordinating session's count: one `active:` style in the app on 2026-12-10. #346 was widened for it.
@@ -59,6 +60,8 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 
 ## Sheets
 
+- **Every sheet has a visible close,** "Done" or a close button, so it never depends on a swipe or Escape. The coordinating session's call in the sixth review of #353, on 2026-12-10. **(house choice)**
+- **Discarding typed text that would take long to enter again is a change to confirm,** added to the allowed confirmations in the sixth review of #353, on 2026-12-10, so the rule agrees with asking before losing typed text. **(house choice)**
 - **One "Done" for changes applied at once, "Cancel" only where nothing has applied,** follows _honest interface_: a Cancel that can't undo what already synced would lie.
 - **One closing path for swipe, tap outside and Escape** keeps one place to ask before losing typed text. **(house choice)**
 - **Asking before losing typed text that would take long to enter again is stated once, here.** [React](../engineering/react.md#layout)'s `discardWarning` says how it's built and links here. Chosen in the fifth review of #353, on 2026-12-10, since the rule is about what a person meets.

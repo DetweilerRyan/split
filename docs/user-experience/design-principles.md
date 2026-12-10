@@ -8,27 +8,27 @@ Design mobile first, in the existing interface's visual language. Use a clear hi
 
 Apply the principles to what your task designs or changes. Don't redesign other screens to fit them unless the task asks. Not all existing screens follow them yet, so follow the principle, not the nearest screen.
 
-| #   | Name                                                                                                              | Principle                                                                                                            |
-| :-- | :---------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
-| 1   | [Calm](#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress)                                         | The layout moves only for the person's own tap or keypress; values others change update in place, where they'll look |
-| 2   | [Honest interface](#2-honest-interface-show-whats-true-and-offer-what-works)                                      | Show what's true, and offer what works                                                                               |
-| 3   | [Plain words](#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers)                                 | One meaning, in table talk, for eyes, ears and fingers                                                               |
-| 4   | [Just in time](#4-just-in-time-put-each-action-where-and-when-the-job-needs-it)                                   | Put each action where and when the job needs it                                                                      |
-| 5   | [Any phone, across the table](#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite) | Design for 320px in any grip, and for the person opposite                                                            |
-| 6   | [Earned features](#6-earned-features-add-only-what-a-current-job-needs)                                           | Add a screen, control or state only when a current job needs it                                                      |
-| 7   | [One shared table](#7-one-shared-table-everyone-sees-the-same-room)                                               | Everyone sees the same room, and your own taps never wait or get lost                                                |
-| 8   | [Accessibility](#8-accessibility-everything-works-by-any-sense-and-input)                                         | Everything works for everyone, by any sense and input                                                                |
-| 9   | [Continuity](#9-continuity-every-change-shows-where-it-came-from)                                                 | Every change shows where it came from                                                                                |
+| #   | Name                                                                                                              | Principle                                                                                                  |
+| :-- | :---------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
+| 1   | [Calm](#1-calm-the-layout-moves-only-for-the-persons-own-input)                                                   | The layout moves only for the person's own input; values others change update in place, where they'll look |
+| 2   | [Honest interface](#2-honest-interface-show-whats-true-and-offer-what-works)                                      | Show what's true, and offer what works                                                                     |
+| 3   | [Plain words](#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers)                                 | One meaning, in table talk, for eyes, ears and fingers                                                     |
+| 4   | [Just in time](#4-just-in-time-put-each-action-where-and-when-the-job-needs-it)                                   | Put each action where and when the job needs it                                                            |
+| 5   | [Any phone, across the table](#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite) | Design for 320px in any grip, and for the person opposite                                                  |
+| 6   | [Earned features](#6-earned-features-add-only-what-a-current-job-needs)                                           | Add a screen, control or state only when a current job needs it                                            |
+| 7   | [One shared table](#7-one-shared-table-everyone-sees-the-same-room)                                               | Everyone sees the same room, and your own taps never wait or get lost                                      |
+| 8   | [Accessibility](#8-accessibility-everything-works-by-any-sense-and-input)                                         | Everything works for everyone, by any sense and input                                                      |
+| 9   | [Continuity](#9-continuity-every-change-shows-where-it-came-from)                                                 | Every change shows where it came from                                                                      |
 
 Refer to a principle by its name.
 
-## 1. Calm: the layout moves only for the person's own tap or keypress
+## 1. Calm: the layout moves only for the person's own input
 
-The layout moves only for the person's own tap or keypress; values others change update in place, where they'll look. A screen that shifts under someone else's change makes a person lose their place, or tap the wrong thing.
+The layout moves only for the person's own input (a tap, keypress or gesture); values others change update in place, where they'll look. A screen that shifts under someone else's change makes a person lose their place, or tap the wrong thing.
 
 A change others cause may move or displace things when moving is how it's made visible. How much it moves must match how much it matters to the person. Faces arriving in Share are the example. They confirm that people really joined, and show that the room is live. Later updates from others then don't surprise. Routine updates, such as a claim, a total or a name, change in place.
 
-Decide by asking whether this person's own tap or keypress caused the change. If not, ask whether how much it moves matches how much it matters.
+Decide by asking whether this person's own input caused the change. If not, ask whether how much it moves matches how much it matters.
 
 Apply it by:
 

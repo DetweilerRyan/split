@@ -60,12 +60,12 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Right-align amounts, in tabular figures.**
 - **Write a rate one way,** such as "1 EUR = 1.0832 USD".
 - **Spell out "estimated".**
-- **Name what an amount is,** such as "What everyone owes", not "Per-person totals".
+- **Name what an amount is,** such as "What everyone owes", not "Amount summary".
 - **Work out, round and explain amounts** as [Money](money.md) says.
 
 ## People
 
-Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress).
+Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
 
 - **Never single anyone out in front of the table,** such as "Priya hasn't paid". Say what the table has left to do instead, such as "3 drinks still to settle".
 
