@@ -7,6 +7,7 @@ import { rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import { useReceiptStore } from '@/sync/useReceiptStore';
 import type { FetchRate, RateFetcher, RefreshStatus } from './exchangeRateState';
 import { useExchangeRate } from './useExchangeRate';
+import { rateReply } from './exchangeRateState.testing';
 import { testTimeZone } from '@/domain/locale/locale.testing';
 import { storeOver } from '@/sync/receiptStore.testing';
 
@@ -31,13 +32,8 @@ function exchangeRate(code: string, rate: number, date: string) {
   ] as const;
 }
 
-/** A rate the provider gave, and its day, decoded as the exchange-rate service gives them. */
-function reply(rate: number, date: string) {
-  return { rate: rateSchema.decode(rate), date: rateDateSchema.decode(date) };
-}
-
 function fetchesRate(rate: number, date: string) {
-  return vi.fn<FetchRate>(() => Promise.resolve(reply(rate, date)));
+  return vi.fn<FetchRate>(() => Promise.resolve(rateReply(rate, date)));
 }
 
 /** Rates that `get` gives; `refresh` gives none. */
@@ -174,7 +170,7 @@ describe('useExchangeRate', () => {
     const refresh = vi
       .fn<FetchRate>()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(reply(1.09, '2026-11-21'));
+      .mockResolvedValueOnce(rateReply(1.09, '2026-11-21'));
     const hook = await setup({ get: fetchesRate(1.08, '2026-11-20'), refresh });
     await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
     await hook.act(() => hook.current().refreshRate());
@@ -191,7 +187,7 @@ describe('useExchangeRate', () => {
     const refresh = vi
       .fn<FetchRate>()
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(reply(1.09, '2026-11-21'));
+      .mockResolvedValueOnce(rateReply(1.09, '2026-11-21'));
     const hook = await setup({ get, refresh });
     await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
     await hook.act(() => hook.current().refreshRate());
@@ -205,7 +201,7 @@ describe('useExchangeRate', () => {
     const refresh = vi
       .fn<FetchRate>()
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(reply(1.08, '2026-11-20'));
+      .mockResolvedValueOnce(rateReply(1.08, '2026-11-20'));
     const hook = await setup({ get: fetchesRate(1.08, '2026-11-20'), refresh });
     await hook.failRefresh();
     await hook.act(() => hook.current().refreshRate());
@@ -260,7 +256,7 @@ describe('useExchangeRate', () => {
       await hook.act(() => hook.current().changeCurrency(gbp));
       await expect.poll(() => hook.rate().rate).toBe(1.27);
       await hook.act(async () => {
-        answer.resolve(reply(1.09, '2026-11-22'));
+        answer.resolve(rateReply(1.09, '2026-11-22'));
         await refreshing;
       });
       expect(hook.rate()).toEqual({
@@ -298,7 +294,7 @@ describe('useExchangeRate', () => {
         status: 'refreshing',
         checkedAt: null,
       });
-      await hook.answerWith(reply(1.09, '2026-11-21'));
+      await hook.answerWith(rateReply(1.09, '2026-11-21'));
       expect(hook.current().refresh).toEqual<RefreshStatus>({
         status: 'updated',
         checkedAt: answeredAt,
@@ -308,17 +304,17 @@ describe('useExchangeRate', () => {
     it.each([
       {
         gives: 'the same rate, from a later day',
-        result: reply(1.08, '2026-11-21'),
+        result: rateReply(1.08, '2026-11-21'),
         status: 'updated',
       },
       {
         gives: 'a new rate, from the same day',
-        result: reply(1.09, '2026-11-20'),
+        result: rateReply(1.09, '2026-11-20'),
         status: 'updated',
       },
       {
         gives: 'the same rate, from the same day',
-        result: reply(1.08, '2026-11-20'),
+        result: rateReply(1.08, '2026-11-20'),
         status: 'unchanged',
       },
     ] as const)(
@@ -334,7 +330,7 @@ describe('useExchangeRate', () => {
       const hook = await refreshOut();
       await hook.act(() => hook.current().refreshRate());
       expect(hook.refresh).toHaveBeenCalledOnce();
-      await hook.answerWith(reply(1.09, '2026-11-21'));
+      await hook.answerWith(rateReply(1.09, '2026-11-21'));
       expect(hook.current().refresh.status).toBe('updated');
       expect(hook.rate().rate).toBe(1.09);
     });
@@ -349,7 +345,7 @@ describe('useExchangeRate', () => {
       const hook = await refreshOut();
       await hook.act(() => hook.peerSetsRate('USD', 1.1, '2026-11-21'));
       expect(hook.current().refresh).toEqual(idle);
-      await hook.answerWith(reply(1.09, '2026-11-22'));
+      await hook.answerWith(rateReply(1.09, '2026-11-22'));
       expect(hook.current().refresh).toEqual(idle);
       expect(hook.rate().rate).toBe(1.1);
     });
@@ -395,7 +391,7 @@ describe('useExchangeRate', () => {
 
     it('says nothing of an update once someone else in the room changes the rate', async () => {
       const hook = await refreshOut();
-      await hook.answerWith(reply(1.09, '2026-11-21'));
+      await hook.answerWith(rateReply(1.09, '2026-11-21'));
       await hook.act(() => hook.peerSetsRate('USD', 1.1, '2026-11-22'));
       expect(hook.current().refresh).toEqual(idle);
     });
@@ -403,7 +399,7 @@ describe('useExchangeRate', () => {
     it('writes the answer to the room after the editor has gone', async () => {
       const hook = await refreshOut();
       await hook.unmount();
-      await hook.answerWith(reply(1.09, '2026-11-21'));
+      await hook.answerWith(rateReply(1.09, '2026-11-21'));
       expect(hook.rate()).toEqual({
         currency: 'EUR',
         displayCurrency: 'USD',
@@ -416,7 +412,7 @@ describe('useExchangeRate', () => {
       const hook = await refreshOut();
       await hook.unmount();
       hook.peerSetsRate('USD', 1.1, '2026-11-21');
-      await hook.answerWith(reply(1.09, '2026-11-22'));
+      await hook.answerWith(rateReply(1.09, '2026-11-22'));
       expect(hook.rate()).toEqual({
         currency: 'EUR',
         displayCurrency: 'USD',
@@ -432,7 +428,7 @@ describe('useExchangeRate', () => {
       const later = Promise.withResolvers<Awaited<ReturnType<FetchRate>>>();
       const refresh = vi
         .fn<FetchRate>()
-        .mockResolvedValueOnce(reply(1.09, '2026-11-21'))
+        .mockResolvedValueOnce(rateReply(1.09, '2026-11-21'))
         .mockReturnValueOnce(later.promise);
       const hook = await setup({ get: fetchesRate(1.08, '2026-11-20'), refresh });
       await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));

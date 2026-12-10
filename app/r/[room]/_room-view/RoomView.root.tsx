@@ -1,18 +1,9 @@
-import type { Clock, RateFetcher } from './exchangeRateState';
 import { redirect } from 'next/navigation';
 import { useState } from 'react';
-import { AppBar } from './_app-bar/AppBar';
-import { IdentityModal } from './IdentityModal';
 import { createPageHide, PageHideContext } from './pageHide';
-import { ParticipantCards } from './ParticipantCards';
-import { ReceiptEditor } from './ReceiptEditor';
-import { ReceiptSummary } from './ReceiptSummary';
-import { RestaurantModal } from './RestaurantModal';
-import { type ItemsStore, RoomItems } from './RoomItems';
-import { type RoomServices, type RoomSlots, RoomView } from './RoomView';
+import { type RoomServices, RoomView } from './RoomView';
+import { type EditorServices, roomSlots } from './roomSlots';
 import { createScheduler } from './scheduler';
-import { ShareModal } from './ShareModal';
-import { Toast } from './Toast';
 import { useRoomProvider } from './useRoomProvider';
 import { createItemId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
@@ -25,37 +16,6 @@ import { createSavedIdentity } from '@/sync/savedIdentity';
 import type { RoomCache, RoomPlatform } from '@/sync/yjsProvider';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
-
-/** What the receipt editor reaches outside the room for: its rates and its clock. */
-type EditorServices = {
-  readonly rateFetcher: RateFetcher;
-  readonly now: Clock;
-};
-
-/**
- * Renders the real components into `RoomView`'s slots. TypeScript checks here that each
- * component accepts what its slot passes; contract tests check it uses them. What a component
- * needs that the room doesn't compute is added here, so `RoomView` never sees it: the
- * restaurant dialog's `roomId`, the store the items and the editor read and change, and the
- * editor's rate fetcher and clock.
- */
-function roomSlots(
-  roomId: RoomId,
-  store: ItemsStore & Parameters<typeof ReceiptEditor>[0]['store'],
-  editor: EditorServices,
-): RoomSlots {
-  return {
-    appBar: (props) => <AppBar {...props} />,
-    items: (props) => <RoomItems {...props} store={store} />,
-    editor: (props) => <ReceiptEditor {...props} store={store} {...editor} />,
-    summary: (props) => <ReceiptSummary {...props} />,
-    people: (props) => <ParticipantCards {...props} />,
-    identityModal: (props) => <IdentityModal {...props} />,
-    restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
-    shareModal: (props) => <ShareModal {...props} />,
-    toast: <Toast />,
-  };
-}
 
 /**
  * Binds the browser's globals to what the room uses, as `RoomRoot`'s state. React may call it more

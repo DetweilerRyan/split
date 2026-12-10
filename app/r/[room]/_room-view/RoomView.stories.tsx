@@ -11,20 +11,12 @@ import {
   storeHolding,
 } from '@/sync/receiptStore.testing';
 import { createSavedIdentity, savedIdentityKey } from '@/sync/savedIdentity';
-import { AppBar } from './_app-bar/AppBar';
 import type { RateFetcher } from './exchangeRateState';
 import { fakeRateFetcher } from './exchangeRateState.testing';
-import { IdentityModal } from './IdentityModal';
 import { fakePageHide } from './pageHide.testing';
-import { ParticipantCards } from './ParticipantCards';
-import { ReceiptEditor } from './ReceiptEditor';
-import { ReceiptSummary } from './ReceiptSummary';
-import { RestaurantModal } from './RestaurantModal';
-import { RoomItems } from './RoomItems';
-import { type RoomServices, type RoomSlots, RoomView } from './RoomView';
+import { type RoomServices, RoomView } from './RoomView';
+import { roomSlots } from './roomSlots';
 import { fakeScheduler } from './scheduler.testing';
-import { ShareModal } from './ShareModal';
-import { Toast } from './Toast';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 const roomId = roomIdSchema.parse('split-r1');
@@ -53,8 +45,8 @@ type RoomProps = {
 /**
  * The room as its root binds it, over a store holding `room` and fakes of what the root binds to the
  * browser: the clipboard, the toast's scheduler, which stands still, and the device's storage, which
- * holds `saved`. Its slots render the real components, as the root's do, and the editor's rates come
- * from `rateFetcher`. Each render gets a room of its own, so a story's play starts afresh.
+ * holds `saved`. Its slots are the root's own `roomSlots`, with the editor's rates from
+ * `rateFetcher`. Each story starts from a room of its own, so a play starts afresh.
  */
 function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
   const [bound] = useState(() => {
@@ -66,19 +58,7 @@ function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
       scheduler: fakeScheduler(),
       savedIdentity: createSavedIdentity(device),
     };
-    const slots: RoomSlots = {
-      appBar: (props) => <AppBar {...props} />,
-      items: (props) => <RoomItems {...props} store={store} />,
-      editor: (props) => (
-        <ReceiptEditor {...props} store={store} rateFetcher={rateFetcher} now={now} />
-      ),
-      summary: (props) => <ReceiptSummary {...props} />,
-      people: (props) => <ParticipantCards {...props} />,
-      identityModal: (props) => <IdentityModal {...props} />,
-      restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
-      shareModal: (props) => <ShareModal {...props} />,
-      toast: <Toast />,
-    };
+    const slots = roomSlots(roomId, store, { rateFetcher, now });
     return { provider: { store, setIdentity: tellPeers }, services, slots };
   });
   return (

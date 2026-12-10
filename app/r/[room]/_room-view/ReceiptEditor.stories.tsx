@@ -32,7 +32,7 @@ type EditorProps = {
 
 /**
  * The editor as the room's root binds it, over a store holding a receipt with `meta`, and a clock
- * that stands still. Each render gets a store of its own, so a story's play starts afresh.
+ * that stands still. Each story starts from a store of its own, so a play starts afresh.
  */
 function BoundEditor({ meta, rateFetcher, notify }: EditorProps) {
   const [store] = useState(() => storeHolding({ meta }));

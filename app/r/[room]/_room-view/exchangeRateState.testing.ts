@@ -22,9 +22,12 @@ export function fakeRateFetcher({
   };
 }
 
+/** A rate the provider gave, and its day, decoded as the exchange-rate service gives them. */
+export function rateReply(rate: number, date: string): NonNullable<Reply> {
+  return { rate: rateSchema.decode(rate), date: rateDateSchema.decode(date) };
+}
+
 /** `given` decoded, as the exchange-rate service gives a rate. */
 function decoded(given: GivenRate): Reply {
-  return given === null
-    ? null
-    : { rate: rateSchema.decode(given.rate), date: rateDateSchema.decode(given.date) };
+  return given === null ? null : rateReply(given.rate, given.date);
 }
