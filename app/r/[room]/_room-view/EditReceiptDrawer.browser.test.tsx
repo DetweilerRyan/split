@@ -55,8 +55,7 @@ async function renderDrawer(
         ...roomMetaSchema.parse({ ...receipt, ...details }),
         participants: [],
         items: [],
-        connection: { status: 'connected' },
-        peers: [],
+        whoIsHere: { status: 'online', here: [] },
       }}
       refresh={refresh}
       {...handlers}

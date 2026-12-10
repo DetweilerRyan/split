@@ -16,8 +16,7 @@ const enzo = {
   title: 'Trattoria Da Enzo',
   purchasedAt: purchasedAt('2026-03-06T19:30'),
   mealType: 'Dinner',
-  connection: { status: 'connected' },
-  peers: [{ id: 'peer-1', name: 'Alex' }],
+  whoIsHere: { status: 'online', here: [] },
 } as const;
 
 async function renderBar(props: Partial<Parameters<typeof AppBar>[0]> = {}, locale = 'en-US') {
@@ -157,7 +156,7 @@ describe('AppBar', () => {
 
   it('says how the room is connected and how many people are online', async () => {
     const { banner } = await renderBar({
-      connection: { status: 'reconnecting' },
+      whoIsHere: { status: 'reconnecting', here: [] },
     });
     await expect
       .element(banner.getByRole('status'))

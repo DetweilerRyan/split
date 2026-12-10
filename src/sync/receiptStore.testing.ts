@@ -49,8 +49,7 @@ export type StoredRoom = {
   readonly participants?: readonly Participant[];
   /** The items, in the receipt's order; the first is stored as `item-0`. */
   readonly items?: readonly StoredItem[];
-  readonly connection?: RoomSnapshot['connection'];
-  readonly peers?: RoomSnapshot['peers'];
+  readonly whoIsHere?: RoomSnapshot['whoIsHere'];
 };
 
 /**
@@ -85,8 +84,7 @@ export function storeHolding(stored: StoredRoom): ReceiptStore {
       claimedBy.forEach((participant) => claims.set(claimKey(id, participant.id), true));
     });
   });
-  store.setConnection(room.connection);
-  store.setPeers(room.peers);
+  store.setWhoIsHere(room.whoIsHere);
   return store;
 }
 
@@ -100,6 +98,5 @@ const emptyRoom: Required<StoredRoom> = {
   meta: {},
   participants: [],
   items: [],
-  connection: { status: 'connected' },
-  peers: [],
+  whoIsHere: { status: 'online', here: [] },
 };

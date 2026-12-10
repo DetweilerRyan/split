@@ -2,7 +2,7 @@ import { CalendarDays, ChevronRight, Pencil, Share2, Users } from 'lucide-react'
 import { purchaseTimeText } from '@/domain/receipt/mealInfo';
 import type { Participant, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
-import { getConnectionStatusDisplay } from './connectionStatus';
+import { whoIsHereDisplay } from './whoIsHereDisplay';
 import { useViewerLocale } from '../viewerLocale';
 
 type AppBarProps = {
@@ -10,9 +10,8 @@ type AppBarProps = {
   readonly title: string;
   readonly purchasedAt: RoomSnapshot['purchasedAt'];
   readonly mealType: string;
-  /** How the room is connected, and who's online. */
-  readonly connection: RoomSnapshot['connection'];
-  readonly peers: RoomSnapshot['peers'];
+  /** Who's in the room with you, and how it's connected. */
+  readonly whoIsHere: RoomSnapshot['whoIsHere'];
   /** Who you are in the room, or `null` before you choose. */
   readonly you: Participant | null;
   readonly editing: boolean;
@@ -29,8 +28,7 @@ export function AppBar({
   title,
   purchasedAt,
   mealType,
-  connection,
-  peers,
+  whoIsHere,
   you,
   editing,
   onDetails,
@@ -42,11 +40,12 @@ export function AppBar({
   const { locale } = useViewerLocale();
   const when = purchaseTimeText(purchasedAt, locale);
   const initial = title.trim().charAt(0).toUpperCase();
-  const {
-    label: statusLabel,
-    indicatorColor,
-    textColor,
-  } = getConnectionStatusDisplay(connection.status);
+  const { label: statusLabel, indicatorColor, textColor } = whoIsHereDisplay(whoIsHere);
+  // You and the others here, while the room can tell who's online.
+  const online =
+    whoIsHere.status === 'online' || whoIsHere.status === 'reconnecting'
+      ? whoIsHere.here.length + 1
+      : 0;
 
   return (
     <header
@@ -119,7 +118,7 @@ export function AppBar({
         </div>
         <div
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2"
-          aria-label={`Liveblocks ${statusLabel.toLowerCase()}, ${peers.length} connections online`}
+          aria-label={`Liveblocks ${statusLabel.toLowerCase()}, ${online} connections online`}
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is the connection's state.
           role="status"
         >
@@ -133,7 +132,7 @@ export function AppBar({
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 text-xs text-slate-600">
             <Users size={14} />
-            <span>{peers.length} online</span>
+            <span>{online} online</span>
           </span>
         </div>
       </div>

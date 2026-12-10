@@ -80,8 +80,7 @@ function snapshotOf(r: Receipt): RoomSnapshot {
       rate: r.conversion.rate,
       rateDate: '',
     }),
-    connection: { status: 'connected' },
-    peers: [],
+    whoIsHere: { status: 'online', here: [] },
     participants: names
       .slice(0, r.participantCount)
       .map((name, colorIdx) => ({ id: idOf(name), name, colorIdx })),

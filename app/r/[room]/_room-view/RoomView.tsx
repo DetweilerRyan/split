@@ -28,8 +28,7 @@ export type RoomSlots = {
     readonly title: string;
     readonly purchasedAt: RoomSnapshot['purchasedAt'];
     readonly mealType: string;
-    readonly connection: RoomSnapshot['connection'];
-    readonly peers: RoomSnapshot['peers'];
+    readonly whoIsHere: RoomSnapshot['whoIsHere'];
     readonly you: Participant | null;
     readonly editing: boolean;
     readonly onDetails: () => void;
@@ -158,8 +157,7 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
         title: snapshot.title,
         purchasedAt: snapshot.purchasedAt,
         mealType: snapshot.mealType,
-        connection: snapshot.connection,
-        peers: snapshot.peers,
+        whoIsHere: snapshot.whoIsHere,
         you: identity.you,
         editing,
         onDetails: () => setDetailsOpen(true),

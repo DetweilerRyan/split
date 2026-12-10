@@ -80,25 +80,19 @@ describe('room sync provider selection', () => {
       }),
       setLocalStateField: vi.fn(),
     };
-    let onRoomStatus:
-      | ((status: 'initial' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected') => void)
-      | undefined;
+    const listeners = new Map<string, (value: string) => void>();
+    function onRoomStatus(status: string) {
+      listeners.get('status')?.(status);
+    }
     const room = {
       getStatus: () => 'connecting' as const,
-      subscribe: vi.fn(
-        (
-          _event: string,
-          listener: (
-            status: 'initial' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected',
-          ) => void,
-        ) => {
-          onRoomStatus = listener;
-          return vi.fn();
-        },
-      ),
+      subscribe: vi.fn((event: string, listener: (value: string) => void) => {
+        listeners.set(event, listener);
+        return vi.fn();
+      }),
       connect: vi.fn(() => {
         expect(doc.getMap('meta').get('title')).toBe('Restored locally');
-        onRoomStatus?.('connected');
+        onRoomStatus('connected');
       }),
     };
     const client = { enterRoom: vi.fn(() => ({ room, leave: vi.fn() })) };
@@ -132,30 +126,36 @@ describe('room sync provider selection', () => {
     expect(provider.doc).toBe(doc);
     expect(room.connect).toHaveBeenCalledOnce();
     expect(room.subscribe).toHaveBeenCalledWith('status', expect.any(Function));
-    expect(provider.store.getSnapshot().connection).toEqual({ status: 'connected' });
+    expect(room.subscribe).toHaveBeenCalledWith('lost-connection', expect.any(Function));
     expect(provider.store.getSnapshot().title).toBe('Restored locally');
-    expect(provider.store.getSnapshot().peers).toEqual([
-      { id: '1', name: 'Peer' },
-      { id: '2', name: 'Duplicate identity' },
-      { id: '3', name: 'Missing id' },
-    ]);
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({
+      status: 'online',
+      here: [
+        { id: '1', name: 'Peer' },
+        { id: '2', name: 'Duplicate identity' },
+        { id: '3', name: 'Missing id' },
+      ],
+    });
     states.set(4, { user: { id: 'peer-2', name: 'Another peer' } });
     onAwarenessChange?.();
-    expect(provider.store.getSnapshot().peers).toEqual([
-      { id: '1', name: 'Peer' },
-      { id: '2', name: 'Duplicate identity' },
-      { id: '3', name: 'Missing id' },
-      { id: '4', name: 'Another peer' },
-    ]);
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({
+      status: 'online',
+      here: [
+        { id: '1', name: 'Peer' },
+        { id: '2', name: 'Duplicate identity' },
+        { id: '3', name: 'Missing id' },
+        { id: '4', name: 'Another peer' },
+      ],
+    });
     states.delete(1);
     states.delete(2);
     states.delete(3);
     states.delete(4);
     onAwarenessChange?.();
-    expect(provider.store.getSnapshot().peers).toEqual([]);
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'online', here: [] });
 
-    onRoomStatus?.('disconnected');
-    expect(provider.store.getSnapshot().connection.status).toBe('disconnected');
+    onRoomStatus('disconnected');
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'offline', wereHere: [] });
     provider.setIdentity({
       id: participantIdSchema.parse('p-person'),
       name: 'Person',
@@ -181,25 +181,80 @@ describe('room sync provider selection', () => {
     expect(provider.doc).toBe(mocks.IndexeddbPersistence.mock.calls[0]?.[1]);
     expect(provider.store.getSnapshot().items).toEqual([]);
     expect(provider.store.getSnapshot().participants).toEqual([]);
-    expect(provider.store.getSnapshot().connection).toEqual({ status: 'connecting' });
-    expect(provider.store.getSnapshot().peers).toEqual([{ id: '1', name: 'Same person' }]);
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'opening' });
     doc.destroy();
   });
 
   it.each([
-    ['initial', 'connecting'],
-    ['connecting', 'connecting'],
-    ['connected', 'connected'],
-    ['reconnecting', 'reconnecting'],
-    ['disconnected', 'disconnected'],
-  ] as const)('shows a Liveblocks room that is %s as %s', async (status, shown) => {
+    ['initial', { status: 'opening' }],
+    ['connecting', { status: 'opening' }],
+    ['connected', { status: 'online', here: [] }],
+    ['reconnecting', { status: 'reconnecting', here: [] }],
+    ['disconnected', { status: 'offline', wereHere: [] }],
+  ] as const)('shows a Liveblocks room that is %s as %j', async (status, shown) => {
     const doc = new Y.Doc();
     mockLiveblocks(doc, fakeAwareness(), status);
 
     const platform = roomPlatform();
     const provider = await getRoomProvider(roomIdSchema.parse('split-st'), platform);
 
-    expect(provider.store.getSnapshot().connection).toEqual({ status: shown });
+    expect(provider.store.getSnapshot().whoIsHere).toEqual(shown);
+    doc.destroy();
+  });
+
+  it('leaves this phone out of who is here', async () => {
+    const doc = new Y.Doc();
+    const states = new Map<number, unknown>([
+      [doc.clientID, { user: { name: 'Me' } }],
+      [1, { user: { name: 'Bea' } }],
+    ]);
+    mockLiveblocks(doc, fakeAwareness(states), 'connected');
+
+    const provider = await getRoomProvider(roomIdSchema.parse('split-me'), roomPlatform());
+
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({
+      status: 'online',
+      here: [{ id: '1', name: 'Bea' }],
+    });
+    doc.destroy();
+  });
+
+  it('freezes who was here once the connection is lost, though Liveblocks forgets them silently, and catches up once it is restored', async () => {
+    const doc = new Y.Doc();
+    const states = new Map<number, unknown>([
+      [1, { user: { name: 'Bea' } }],
+      [2, { user: { name: 'Carlo' } }],
+    ]);
+    const room = mockLiveblocks(doc, fakeAwareness(states), 'connected');
+    const listeners = new Map<string, (value: string) => void>();
+    room.subscribe.mockImplementation((event: string, listener: (value: string) => void) => {
+      listeners.set(event, listener);
+    });
+    const provider = await getRoomProvider(roomIdSchema.parse('split-lost'), roomPlatform());
+    const bea = { id: '1', name: 'Bea' };
+    const carlo = { id: '2', name: 'Carlo' };
+
+    listeners.get('status')?.('reconnecting');
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({
+      status: 'reconnecting',
+      here: [bea, carlo],
+    });
+    // Liveblocks forgets the others as it reports the loss, and the awareness says nothing.
+    states.clear();
+    listeners.get('lost-connection')?.('lost');
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({
+      status: 'offline',
+      wereHere: [bea, carlo],
+    });
+
+    states.set(2, { user: { name: 'Carlo' } });
+    states.set(3, { user: { name: 'Dana' } });
+    listeners.get('status')?.('connected');
+    listeners.get('lost-connection')?.('restored');
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({
+      status: 'online',
+      here: [carlo, { id: '3', name: 'Dana' }],
+    });
     doc.destroy();
   });
 
@@ -222,17 +277,20 @@ describe('room sync provider selection', () => {
       [3, { user: {} }],
       [4, { user: 'not a user' }],
     ]);
-    mockLiveblocks(new Y.Doc(), fakeAwareness(states));
+    mockLiveblocks(new Y.Doc(), fakeAwareness(states), 'connected');
 
     const platform = roomPlatform();
     const provider = await getRoomProvider(roomIdSchema.parse('split-pr'), platform);
 
-    expect(provider.store.getSnapshot().peers).toEqual([
-      { id: '1', name: 'Colored', color: '#123456' },
-      { id: '2', name: 'Blank color' },
-      { id: '3', name: 'Guest' },
-      { id: '4', name: 'Guest' },
-    ]);
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({
+      status: 'online',
+      here: [
+        { id: '1', name: 'Colored', color: '#123456' },
+        { id: '2', name: 'Blank color' },
+        { id: '3', name: 'Guest' },
+        { id: '4', name: 'Guest' },
+      ],
+    });
     provider.doc.destroy();
   });
 
@@ -300,7 +358,7 @@ describe('room sync provider selection', () => {
     await expect(getRoomProvider(roomId, platform)).rejects.toThrow('IndexedDB is unavailable');
     const provider = await getRoomProvider(roomId, platform);
 
-    expect(provider.store.getSnapshot().connection).toEqual({ status: 'connecting' });
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'opening' });
     expect(mocks.IndexeddbPersistence).toHaveBeenCalledTimes(2);
     provider.doc.destroy();
   });

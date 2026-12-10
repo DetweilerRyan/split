@@ -65,8 +65,7 @@ function dinnerWith(
         claims: { [jameson]: true },
       },
     ],
-    connection: { status: 'connected' },
-    peers: [],
+    whoIsHere: { status: 'online', here: [] },
   };
 }
 
