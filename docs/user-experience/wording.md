@@ -10,34 +10,34 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 - **Add a concept's term here before using it on screen,** when the glossary has none.
 - **Never use "share" for what someone owes.**
 
-| Term           | Means                                                                                                       | Not                              |
-| :------------- | :---------------------------------------------------------------------------------------------------------- | :------------------------------- |
-| room           | The shared page itself                                                                                      | session, lobby, document         |
-| joining screen | The screen a room link opens the first time on this phone, where a person says who they are                 | pre-join screen, identity picker |
-| receipt        | The paper slip the table was given, and its items                                                           | order, invoice                   |
-| receipt total  | The total printed on the receipt                                                                            | subtotal                         |
-| bill           | Everything the table pays: the receipt's items, tax and service charge, plus the tip                        | check, tab                       |
-| item           | A line on the receipt a person can claim; tax and service charge aren't items                               | entry, product                   |
-| discount       | A receipt line that lowers the bill; an item with a negative amount                                         |                                  |
-| service charge | A charge the receipt adds for service, such as a printed gratuity or service line                           | service fee, cover               |
-| tax            | What the receipt adds on top of its items                                                                   |                                  |
-| tip            | The card and cash tips together                                                                             | gratuity                         |
-| breakdown      | One person's items, their part of tax, service charge and tip, any rounding and the rate                    | details, itemisation             |
-| claim          | Marking an item as one you had                                                                              | select, assign                   |
-| owes           | What one person pays for their items, tax, service charge and tip                                           | share, portion                   |
-| Share (verb)   | Send the room link                                                                                          |                                  |
-| person         | Someone at the table, named in the room                                                                     | user, participant, member        |
-| the table      | Everyone splitting the bill                                                                                 | group, party                     |
-| phone          | A device that has the room open                                                                             | device, client, peer             |
-| opening        | This phone is opening the room, before it's in touch                                                        | connecting, loading              |
-| online         | This phone is in touch with the room                                                                        | connected                        |
-| reconnecting   | This phone lost touch with the room and is getting it back                                                  | retrying                         |
-| offline        | This phone isn't in touch, and keeps its changes until it is                                                | disconnected                     |
-| rounding       | The minor unit a split or a conversion moved so the parts add up; a receipt's cash-rounding line is an item | adjustment, remainder            |
-| rate           | How much of one currency one unit of another buys                                                           | conversion, FX                   |
-| bank charge    | What a card was actually charged, in its own currency                                                       | settlement, transaction          |
-| unclaimed      | On the bill, but in nobody's total yet                                                                      | unassigned, orphaned             |
-| can't read     | A value the room holds that isn't a valid amount                                                            | invalid, malformed, error        |
+| Term           | Means                                                                                                                 | Not                              |
+| :------------- | :-------------------------------------------------------------------------------------------------------------------- | :------------------------------- |
+| room           | The shared page itself                                                                                                | session, lobby, document         |
+| joining screen | The screen a room link opens the first time on this phone, where a person says who they are                           | pre-join screen, identity picker |
+| receipt        | The paper slip the table was given, and its items                                                                     | order, invoice                   |
+| receipt total  | The total printed on the receipt                                                                                      | subtotal                         |
+| bill           | Everything the table pays: the receipt's items, tax and service charge, plus the tip                                  | check, tab                       |
+| item           | A line on the receipt a person can claim; tax and service charge aren't items                                         | entry, product                   |
+| discount       | A receipt line that lowers the bill; an item with a negative amount                                                   |                                  |
+| service charge | A charge the receipt adds for service, such as a printed gratuity or service line                                     | service fee, cover               |
+| tax            | What the receipt adds on top of its items                                                                             |                                  |
+| tip            | The card and cash tips together                                                                                       | gratuity                         |
+| breakdown      | One person's items, their part of tax, service charge and tip, any rounding and the rate, when an amount is converted | details, itemisation             |
+| claim          | Marking an item as one you had                                                                                        | select, assign                   |
+| owes           | What one person pays for their items, tax, service charge and tip                                                     | share, portion                   |
+| Share (verb)   | Send the room link                                                                                                    |                                  |
+| person         | Someone at the table, named in the room                                                                               | user, participant, member        |
+| the table      | Everyone splitting the bill                                                                                           | group, party                     |
+| phone          | A device that has the room open                                                                                       | device, client, peer             |
+| opening        | This phone is getting the room ready, before it's in touch                                                            | connecting, loading              |
+| online         | This phone is in touch with the room                                                                                  | connected                        |
+| reconnecting   | This phone lost touch with the room and is getting it back                                                            | retrying                         |
+| offline        | This phone isn't in touch, and keeps its changes until it is                                                          | disconnected                     |
+| rounding       | The minor unit a split or a conversion moved so the parts add up; a receipt's cash-rounding line is an item           | adjustment, remainder            |
+| rate           | How much of one currency one unit of another buys                                                                     | conversion, FX                   |
+| bank charge    | What a card was actually charged, in its own currency                                                                 | settlement, transaction          |
+| unclaimed      | On the bill, but in nobody's total yet                                                                                | unassigned, orphaned             |
+| can't read     | A value the room holds that isn't a valid amount                                                                      | invalid, malformed, error        |
 
 ## Style
 

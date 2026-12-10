@@ -45,7 +45,8 @@ How motion is written. [Layout and motion](../user-experience/layout-and-motion.
 - **Give each spring a matching duration token,** the time it takes to settle within 1%, such as `--duration-spring-fast-spatial`.
 - **Generate each curve from its spring's stiffness and damping,** and write those two values in a comment beside the token.
 - **Write reduced motion in one `@media (prefers-reduced-motion: reduce)` block.** Zero the spatial tokens' durations there, and point the effects tokens at the fast effects spring's curve and duration.
-- **Use the `linear()` tokens for motion that doesn't start from a drag.**
+- **Use the `linear()` tokens for motion that neither a drag nor the page's scrolling drives.**
+- **Open or close a scroll-snapped sheet with smooth scrolling.**
 - **Animate a thrown element that scrolling doesn't drive with a small per-frame spring,** or Web Animations keyframes generated on release. Use no library for it.
 - **Make that spring's movement instant under reduced motion.**
 - **Under reduced motion, scroll a scroll-snapped sheet open or closed instantly.**

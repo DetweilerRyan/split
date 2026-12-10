@@ -34,7 +34,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
     - their items, with the fraction for a shared one, such as ½ or ⅓;
     - their part of tax, service charge and tip, and how it was worked out;
     - any rounding;
-    - the rate;
+    - the rate, when an amount is converted;
   - **for the table,** the reconciliation [below](#adding-up).
 - **Show rounding in a person's breakdown,** as the minor unit it moved, such as "+€0.01 rounding".
 - **Prefer leaving the rounding line off the at-a-glance figure.**

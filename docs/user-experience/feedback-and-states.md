@@ -18,7 +18,7 @@ Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-t
 - **Announce a snackbar or toast as a status message,** as [Accessibility](accessibility.md#names) says.
 - **Ask to confirm rarely.** The common cases are a change that:
   - ends the room;
-  - deletes something else undo can't restore;
+  - deletes something undo can't restore;
   - discards typed text that would take long to enter again.
 - **Avoid opening a dialog the person didn't ask for, except to confirm a change.**
 - **Treat the joining screen and a room-full screen as screens, not interruptions.**
@@ -40,7 +40,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Show the money's states,** unclaimed, can't read and estimated, as [Money](money.md#states) says.
 - **Show what changed in this person's own breakdown, not in a snackbar.**
 - **Fade the changed figure** as [Layout and motion](layout-and-motion.md#animation) says.
-- **Say in the offline state what still works, and when the rest will,** such as "You can keep claiming. It'll sync when you're back online."
+- **Say in the offline state what still works, and when the rest will,** such as "You can keep claiming. Your changes reach the others when you're back online."
 - **Word a full or error state's message** as [Wording](wording.md#messages) says.
 - **Show who's in the room** as [Sync and collaboration](sync-and-collaboration.md#presence) says.
 
