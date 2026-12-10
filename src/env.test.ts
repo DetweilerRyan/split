@@ -21,7 +21,13 @@ describe('parsePublicEnv', () => {
     expect(parsePublicEnv({ [BASE_URL]: url }).liveblocksBaseUrl).toBe(read);
   });
 
-  it.each(['localhost:1153', 'ws://localhost:1153', 'https://'])(
+  it.each([
+    'localhost:1153',
+    'ws://localhost:1153',
+    'https://',
+    'shttp://localhost:1153',
+    'httpx://localhost:1153',
+  ])(
     "refuses a Liveblocks server, %j, that isn't an http:// or https:// URL, naming the variable and its form",
     (url) => {
       expect(() => parsePublicEnv({ [BASE_URL]: url })).toThrow(
@@ -55,7 +61,7 @@ describe('serverEnv', () => {
     });
   });
 
-  it.each([undefined, '', '  ', 'pk_prod_abc123', 'sk_', 'sk_prod abc'])(
+  it.each([undefined, '', '  ', 'pk_prod_abc123', 'pk_sk_prod_abc123', 'sk_', 'sk_prod abc'])(
     "refuses a secret key, %j, that's missing or isn't a Liveblocks secret key, naming the variable",
     (key) => {
       expect(() => serverEnv({ [SECRET]: key })).toThrow(

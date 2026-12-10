@@ -115,6 +115,15 @@ describe('parse', () => {
     ]);
   });
 
+  it('lists a named export as a simple statement, before the declaration it holds', () => {
+    const code = 'export const grade = 1;';
+    const { statements } = parse('example.ts', code);
+    expect(statements.map(({ start, end }) => code.slice(start, end))).toEqual([
+      'export const grade = 1;',
+      'const grade = 1;',
+    ]);
+  });
+
   it('throws a ParseError naming the file when the code doesn’t parse', () => {
     expect(() => parse('broken.ts', 'function (')).toThrow(ParseError);
     expect(() => parse('broken.ts', 'function (')).toThrow("Couldn't parse broken.ts");

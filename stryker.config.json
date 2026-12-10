@@ -12,7 +12,6 @@
     "!scripts/oxcrap/features/**",
     "!scripts/oxcrap/oxcrap.ts"
   ],
-  "ignoreStatic": true,
   "disableTypeChecks": false,
   "thresholds": { "high": 100, "low": 99, "break": 99 },
   "reporters": ["clear-text", "progress", "html", "json"],

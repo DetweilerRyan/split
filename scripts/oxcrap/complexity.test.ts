@@ -130,6 +130,26 @@ describe('complexity', () => {
     expect(complexityOf('function f(xs) { for (const x of xs) { break; } }')).toBe(2);
   });
 
+  it.each([
+    [
+      'each non-default case',
+      'function f(n) { switch (n) { case 1: return 1; case 2: return 2; default: return 0; } }',
+      3,
+    ],
+    [
+      'each logical operator, not each run of one',
+      'function f(a, b, c, d) { return (a && b && c) || d; }',
+      4,
+    ],
+    [
+      'no break or continue to a label',
+      'function f(xs) { outer: for (const x of xs) { for (const y of x) { if (y) continue outer; break outer; } } }',
+      4,
+    ],
+  ])('counts %s when counting as before #74', (_, code, expected) => {
+    expect(complexityOf(code, SEPARATELY)).toBe(expected);
+  });
+
   it('doesn’t count a TypeScript optional parameter as ?.', () => {
     expect(complexityOf('function f(a?: number) { return a; }')).toBe(1);
   });

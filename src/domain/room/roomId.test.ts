@@ -35,6 +35,7 @@ describe('parseRoomId', () => {
     ['an empty string', ''],
     ['an encoded room segment', btoa(uuidRoomId).replace(/=+$/, '')],
     ['a storage key', `splitsmart-user-${uuidRoomId}`],
+    ['a UUID room id with more after it', `${uuidRoomId}0`],
   ])('rejects %s', (_label, value) => {
     expect(parseRoomId(value)).toBeNull();
   });

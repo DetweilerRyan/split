@@ -40,6 +40,7 @@ export type Outcome = {
 };
 
 export const USAGE =
+  // Stryker disable next-line StringLiteral: not equivalent, since it changes the usage text, but that text's owner is the feature contract, which checks it and which Stryker doesn't run. The unit test builds its expected text from USAGE, so only a test restating the text could fail here.
   'Usage: node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [--verbose] [<path>...]';
 
 function toPosix(path: string) {
