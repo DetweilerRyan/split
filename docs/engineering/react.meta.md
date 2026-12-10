@@ -228,6 +228,7 @@ At `main`'s 4e3585a, after #283, `git grep` found these in `app/` and `src/`, ou
 - **`linear()`** draws any curve, a spring's included, from points, as Chrome's [article](https://developer.chrome.com/docs/css-ui/css-linear-easing-function) shows, so CSS can play a spring without JavaScript.
 - **Stiffness and damping in a comment** keep the generated points checkable, and let a later session regenerate them. **(house choice)**
 - **One `@media` block** keeps reduced motion in one place. **(house choice)**
+- **A thrown element needs its own spring, not a `linear()` token,** because a token's curve is fixed when it's written, while a throw starts at the finger's velocity, known only on release. Added with the gesture rules on 2026-12-10 ([Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/)). No library, since a small spring is a few lines and [dependencies](../engineering/dependencies.md) need the owner's approval. **(house choice)**
 
 ## What would reopen this
 

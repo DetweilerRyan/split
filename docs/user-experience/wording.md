@@ -36,7 +36,16 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 
 Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
+- **When a field refuses what was typed, keep the text and say why beside the field.**
 - **Say what happened, then what to do,** such as "This photo is too dark to read. Take it again in better light."
+
+## Money
+
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers).
+
+- **Show the currency code beside an amount whenever the room shows more than one currency,** and always on a converted total.
+- **Use the bare symbol only when one currency is in play.**
+- **Put the minus sign before the symbol,** such as −$4.20.
 
 ## People
 
@@ -48,6 +57,7 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 
 - **The identity picker's name field has the accessible name "Participant name"** (`IdentityModal.tsx`), not a word from the glossary. [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
 - **The receipt editor's "Convert shares to" label uses "share" for what people owe** (`EditReceiptDrawer.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
+- **A converted total, and the receipt's total beside it, show only the locale's symbols,** with no currency code (`ParticipantCards.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) adds the codes.
 
 ## Changing this document
 

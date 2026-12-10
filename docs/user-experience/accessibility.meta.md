@@ -23,6 +23,11 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 - **Focus that moves on someone else's change** would take a screen-reader user somewhere they didn't go. Tying focus to _calm_ is the session's call. **(opinion)**
 - **A status region that stays on the page** is how a screen reader hears a change to it. The offline message already works this way, since [#337](https://github.com/DetweilerRyan/split/pull/337).
 
+## Vibration
+
+- **No vibration,** because iOS Safari has no Vibration API ([Can I use](https://caniuse.com/vibration)). The same tap would then feel different on two phones at the table, which _one shared table_ rules out. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+- **Apple's [guidance on haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics)** expects haptics to match what a person sees and hears, consistently. A web app can't give that on every phone. **(opinion)**
+
 ## Share's name
 
 - **Share's accessible name carries the room's status today,** such as how many people are here. A screen reader then repeats the status each time focus lands on Share.

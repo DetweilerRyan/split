@@ -124,13 +124,16 @@ Apply it by:
 
 Nothing appears, vanishes or jumps. It enters from where it comes from, leaves toward where it goes, and changes in place by fading. A change with no visible path makes a person rebuild the screen in their head.
 
+Motion settles without a bounce. The one exception is a gesture with momentum, such as a flicked sheet, which may overshoot slightly, as a thrown object would.
+
 Decide by asking where this was a moment ago, and whether the motion shows that path or only decorates.
 
 Apply it by:
 
 - **Opening a thing from what opened it,** and closing it back toward it.
 - **Changing a value in place by fading it,** never by counting through numbers that aren't true.
-- **Moving like a physical object that settles,** quickly and without a bounce.
+- **Moving like a physical object that settles,** quickly and without a bounce, unless the person flicked it.
+- **Letting a drag follow the finger,** and carry on at the speed it was let go.
 - **Never making a person wait for motion to finish** before they can tap again.
 
 ## When two principles pull apart

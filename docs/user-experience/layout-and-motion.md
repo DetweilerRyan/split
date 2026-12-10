@@ -25,6 +25,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Show others' routine changes with a fade or a colour change only,** never by moving, scaling or bouncing.
 - **Move things with a spatial spring only for the person's own tap,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**
+- **Make motion productive by default.** Use expressive motion only for a moment that happens once per person or room, such as a face arriving in Share.
 - **Use Material's standard springs, with no visible bounce:**
 
   | Speed   | Use it for         | Spatial: damping, stiffness | Effects: damping, stiffness |
@@ -32,6 +33,8 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
   | Fast    | A control          | 0.9, 1400                   | 1, 3800                     |
   | Default | Part of the screen | 0.9, 700                    | 1, 1600                     |
   | Slow    | The whole screen   | 0.9, 300                    | 1, 800                      |
+
+- **Give a flick, a gesture released with momentum, a damping of about 0.8,** so it overshoots slightly. Keep 0.9 for every other movement.
 
 - **Keep each transition under about 400 ms.** Enter in about 225 ms, and leave faster than you entered.
 - **Never block a tap while something animates.** A new tap redirects the motion from where it is.
@@ -42,6 +45,15 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **When the person asks for reduced motion, make movement instant.** Keep fades and colour changes of 150 ms or less.
 - **Write motion in code as [React](../engineering/react.md#motion) says.**
 - **Let the person pause, stop or hide anything that moves for longer than five seconds** and starts on its own.
+
+## Gestures
+
+Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it).
+
+- **Build a drag on the page's own scrolling,** such as a sheet that scrolls away with scroll snap. Write pointer-tracking code only for what scrolling can't do.
+- **Track the finger one to one** from where it touched, and show the result continuously while it drags.
+- **Make every gesture a shortcut for a visible control,** never the only way.
+- **When a drag ends, start the spring at the finger's velocity.** Use the fixed curves only for motion a tap starts.
 
 ## Fitting a narrow phone
 

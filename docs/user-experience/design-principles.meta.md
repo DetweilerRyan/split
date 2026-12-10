@@ -130,6 +130,8 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
   - Apple's [Human Interface Guidelines on motion](https://developer.apple.com/design/human-interface-guidelines/motion), and [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) from WWDC 2018.
 - **The statement and the decide-by question are the coordinating session's wording,** from those sources. That a change with no visible path makes a person rebuild the screen is the principle's reason, not a measured finding. **(opinion)**
 - **No visible bounce** is the owner's choice over Material 3's expressive springs, so motion stays quiet beside _calm_. **(house choice)**
+- **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken". The survey's other ideas went into the topic documents, which their sidecars record.
+- **Following the finger, and carrying on at its speed,** are from the same talk. Swipe-to-dismiss sheets are [#348](https://github.com/DetweilerRyan/split/issues/348).
 
 ## When two principles pull apart
 

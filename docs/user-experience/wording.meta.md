@@ -22,9 +22,17 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 
 ## Messages
 
+- **Keeping refused text and saying why beside the field** follows the [GOV.UK Design System's patterns](https://design-system.service.gov.uk/patterns/). The app's decimal field already does both, checked on 2026-12-10, so no gap is listed. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+
 - **What happened, then what to do** is Nielsen's heuristic 9: error messages should "precisely indicate the problem, and constructively suggest a solution".
 - **It moved here from [React](../engineering/react.md#code-design-principles)** on 2026-12-10, where it was a bullet under _deep modules_: "A message the user sees says what went wrong and what to do about it." The words on screen are this folder's, so React links here.
 - **_Deep modules_' rule that an error says what went wrong and what to do** ([code design principles](../engineering/code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour)) stays there. It's about errors code raises, which an agent or a log reads, so it's a separate fact.
+
+## Money
+
+- **Currency codes when more than one currency shows, and the minus before the symbol,** are from Shopify Polaris's [Formatting localized currency](https://polaris.shopify.com/foundations/formatting-localized-currency). That page now redirects, so the rules came from search results' snippets of it. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session. **(house choice)**, as applied here.
+- **The minus before the symbol** is the en-US order `Intl.NumberFormat` already gives, such as -$4.20. Other locales place it differently, and the app formats in the viewer's locale, so the rule describes en-US.
+- **The known gap was checked in the code on 2026-12-10:** `formatMoney` formats with the locale's currency symbol, and `ParticipantCards.tsx` shows a converted total above the receipt-currency total that way. With USD and EUR, a person sees "$" and "€" with no code, and "$" alone can mean several currencies.
 
 ## People
 
