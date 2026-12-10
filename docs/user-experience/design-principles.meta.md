@@ -107,7 +107,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 - **Sources:**
   - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/): "no spinners", and "the network is optional" **(opinion)**;
-  - Figma showing who changed what, from the session's knowledge of the product. The linked post, [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), covers only the sync technology. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says **(opinion)**;
+  - Figma showing who changed what, from the session's knowledge of the product. The linked post, [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), covers only the sync technology. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says **(anecdote)**, unverified;
   - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms. The linked page says it's from a 1982 paper by Doherty and Thadani in the IBM Systems Journal. The original wasn't read, so it's kept as a guide, not a limit **(evidence)**, unverified.
 - **How a conflict shows is a design choice, not a property of the data.** **(opinion)**
 - **"Your own taps never wait" isn't called optimistic,** at the owner's direction. Nothing is waiting on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says. **(house choice)**
@@ -186,7 +186,7 @@ The owner's decision on 2026-12-10, after review round 1 listed Share's growing 
 - **_Honest interface_ and _one shared table_ give the justification:** the move shows what's true, that people joined, and that the room is live. **(house choice)**
 - **Sources that support it:**
   - Nielsen's first heuristic, visibility of system status ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)), which _calm_'s sources were already in tension with **(evidence)**;
-  - presence indicators in multiplayer tools, such as the avatars Figma shows of who's in a file ([How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)). That Figma's avatars appear in its toolbar is the session's knowledge of the product, not something that page was read for. **(anecdote)**
+  - presence indicators in multiplayer tools, such as the avatars Figma shows of who's in a file ([How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)). That Figma's avatars appear in its toolbar is the session's knowledge of the product, not something that page was read for. **(anecdote)**, unverified
 - **The proportionality test is a house rule.** No source states it; it's how this repository resolves the tension between _calm_ and visibility of status. **(house choice)**
 - **That an early visible update makes later ones less jarring is the owner's reasoning,** not a finding of a study. **(opinion)**
 
@@ -215,6 +215,7 @@ The owner's decisions of 2026-12-10, answering how many review findings came fro
 - **_Calm_ interrupts "rarely, for what ends the room or can't be undone",** replacing a closed "only for…" list. Feedback and states' confirm list now gives the common cases. **(house choice)**
 - **Topic documents say "never" only for an invariant, a hard technical fact, or a definition.** Elsewhere they say "avoid" or "prefer", with what to do when it can't be helped. The 44px target and 320px rules stay as stated. **(house choice)**
 - **The invariants moved into their principles' sections,** each as a short **Invariants** list at the end, on 2026-12-10. The owner's words: "i'd prefer that the invariants for each principle be listed in their own sections". The separate section was removed. **(house choice)**
+- **The split's own figures aren't singling out; calling out one person's lapse or choice is.** Added to _calm_'s invariant in the thirteenth review of #353, on 2026-12-10, the coordinating session's call. Money's tip rules now link to it. **(house choice)**
 - **A press ends when its tap is cancelled,** so a swipe that starts on a control doesn't count as moving a pressed control. The coordinating session's call in the twelfth review of #353, on 2026-12-10. **(house choice)**
 - **"Never" also fits a definition,** such as a glossary term's meaning, from the twelfth review of #353, on 2026-12-10. **(house choice)**
 - **"Your own taps never wait and never get lost" in _one shared table_ stays,** since it states what the room's local-first design guarantees. **(house choice)**

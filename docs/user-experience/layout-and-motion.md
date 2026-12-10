@@ -20,8 +20,8 @@ Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-t
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
 - **Avoid inserting what others or the network add above what the person is reading.**
-- **Let the person's own input, such as Undo, put content there.**
 - **Mark such an insertion without sliding it in.**
+- **Let the person's own input, such as Undo, put content there.**
 - **When moving what the person is reading can't be helped, keep their place still on screen,** such as by anchoring the scroll position to it.
 
 ## Animation

@@ -4,7 +4,7 @@ How the room works out, shows and explains what each person owes, so the table c
 
 ## Exact amounts
 
-Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [its invariant](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
 - **Work in whole minor units of the amount's currency.**
 - **Round to a whole minor unit only where a split or a conversion makes a fraction,** and allocate it as below.
@@ -16,12 +16,10 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 ## Tax, service charge and tip
 
-Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works), [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and [its invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) on tips.
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works), [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and [its invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) on tips and singling out.
 
 - **Split tax and service charge in proportion to what each person claimed,** as the tip is split. They aren't items to claim.
 - **Record the tip the table agreed.**
-- **Never show a tip as one person's choice.**
-- **Show a person's proportional part of the tip wherever it belongs,** since it's the split's, not their choice.
 
 ## Showing the working
 
@@ -41,7 +39,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 ## Adding up
 
-Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) with [its invariant](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works), and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
 - **Reconcile in one visible line,** such as "Everyone owes €84.00 + unclaimed €6.50 = bill €90.50".
 - **Flag the line when the items, tax and service charge don't add up to the printed receipt total, or an amount can't be read.**

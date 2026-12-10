@@ -15,6 +15,7 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 - **"Owes" is what one person pays for their items, tax, service charge and tip,** the coordinating session's call on 2026-12-10. The post-merge review added service, which [Money](money.md#tax-service-charge-and-tip) splits like tax. **(house choice)** The app showed no word for it on screen; "Card total" and "Receipt total" are totals of the bill.
 - **The "Convert shares to" label still uses the noun,** so the document lists it as a known exception. [#344](https://github.com/DetweilerRyan/split/issues/344) was widened to rename it. **(house choice)**
 - **"Use the glossary's term for each concept"** keeps only what this document adds to _plain words_' bullet, trimmed in the eighth review of #353, on 2026-12-10. **(house choice)**
+- **A receipt's cash-rounding line is an item, not rounding,** since the receipt prints it, from the thirteenth review of #353, on 2026-12-10. **(house choice)**
 
 ## Style
 

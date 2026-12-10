@@ -43,7 +43,7 @@ Apply it by:
 **Invariants:**
 
 - **Never move a control while it's being pressed, and act on release.** A press ends when its tap is cancelled.
-- **Never single anyone out in front of the table,** such as who hasn't paid.
+- **Never single anyone out in front of the table,** such as who hasn't paid. The split's own figures aren't singling out; calling out one person's lapse or choice is.
 - **Never suggest, preselect or rank tips.**
 
 ## 2. Honest interface: show what's true, and offer what works

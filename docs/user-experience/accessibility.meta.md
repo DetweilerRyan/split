@@ -43,7 +43,7 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 
 - **Share's accessible name carries the room's status today,** such as how many people are here. A screen reader then repeats the status each time focus lands on Share. **(evidence)**
 - **The owner chose, on 2026-12-10, to name it just "Share",** and to announce the room's status once, when it changes, through a status message. **(house choice)**
-- **It's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344),** apart from the pull request that wrote these documents, which changed no app code. Until #344 merges, the button is the known exception the document lists, and the exception goes with it. **(house choice)**
+- **It's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344),** apart from the pull request that wrote these documents, which changed no app code. Until #344 is done, the button is the known exception the document lists, and the exception goes with it. **(house choice)**
 
 ## Checking
 
