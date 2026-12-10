@@ -480,6 +480,10 @@ describe('resolveImport', () => {
     '/repo/src/kinds.json.ts': '',
     '/repo/src/shape.ts': '',
     '/repo/src/shape.mts': '',
+    '/repo/src/esm.mts': '',
+    '/repo/src/plain.js': '',
+    '/repo/src/legacy.mjs': '',
+    '/repo/src/widgets/index.tsx': '',
   });
 
   it.each([
@@ -491,6 +495,11 @@ describe('resolveImport', () => {
     ['./both', '/repo/src/both.ts'],
     ['./kinds.json.js', '/repo/src/kinds.json.ts'],
     ['./shape.mjs', '/repo/src/shape.mts'],
+    ['./view', '/repo/src/view.tsx'],
+    ['./esm', '/repo/src/esm.mts'],
+    ['./plain', '/repo/src/plain.js'],
+    ['./legacy', '/repo/src/legacy.mjs'],
+    ['./widgets', '/repo/src/widgets/index.tsx'],
     ['../src/kinds', '/repo/src/kinds.ts'],
     ['./missing', undefined],
   ])('%s from src/grade.ts is %s', (from, expected) => {

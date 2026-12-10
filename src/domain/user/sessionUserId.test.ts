@@ -21,6 +21,7 @@ describe('parseSessionUserId', () => {
     ['an arbitrary string', 'anonymous'],
     ['an empty string', ''],
     ['a session user id with more after it', `${sessionUserId}x`],
+    ['a session user id with more before it', `x${sessionUserId}`],
   ])('rejects %s', (_label, value) => {
     expect(parseSessionUserId(value)).toBeNull();
   });

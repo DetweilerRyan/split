@@ -31,6 +31,11 @@ describe('parseParticipantId', () => {
     expect(parseParticipantId('p-')).toBeNull();
   });
 
+  it('refuses an id with p- after other text, or a space in a later word', () => {
+    expect(parseParticipantId('xp-sam')).toBeNull();
+    expect(parseParticipantId('p-sam-lee kim')).toBeNull();
+  });
+
   it('refuses an id with an empty word, a separator other than -, or no p- prefix', () => {
     expect(parseParticipantId('p--sam')).toBeNull();
     expect(parseParticipantId('p-sam-')).toBeNull();

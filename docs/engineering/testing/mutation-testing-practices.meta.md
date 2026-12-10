@@ -27,7 +27,7 @@ Why [mutation testing](mutation-testing-practices.md) works the way it does here
   - **Stop after four rounds.** MUTGEN ([arXiv 2506.02954](https://arxiv.org/abs/2506.02954)) reports that mutation scores "tend to converge after the fourth iteration". agentpatterns.ai's summary, "plateaus around four iterations", is its own wording. Further loops "start exercising equivalent mutants the filter missed".
   - **A second judge for equivalence.** The page says "raw mutation output runs at >50% survival rate on rigorous test suites", and advises "a different model, a learned classifier, or human review for equivalence". Meta's ACH ([arXiv 2501.12862](https://arxiv.org/abs/2501.12862)) raised its judge's precision from 0.79 to 0.95 with preprocessing.
 - **`oxcrap.ts` isn't mutated.** It only gives `run.ts` and `files.ts` the real file system and the process, so no unit test reaches it, and its 16 mutants could only ever show as "no coverage". The feature contract checks it end to end. The owner chose "Unit-test files.ts, exclude oxcrap.ts" on [#79](https://github.com/DetweilerRyan/split/issues/79#issuecomment-7118031362): `files.ts`'s logic moved behind a search it's given, so unit tests reach it, and `oxcrap.ts` left `mutate`.
-- **`ignoreStatic`:** a mutant that runs when its file loads, not in a test, makes every test run. oxCrap's module-level constants, such as `DEFAULTS` and `COUNT_ALL`, would each run the whole suite.
+- **Module-level code is mutated: `ignoreStatic` is off** ([#320](https://github.com/DetweilerRyan/split/issues/320)). [Testing static mutants](#testing-static-mutants-320) below gives the measurement and the owner's decision.
 - **No TypeScript checker.** The owner approved `@stryker-mutator/typescript-checker`, but it can't run with this repository's TypeScript 7, so it's uninstalled.
   - **Why it fails:** TypeScript 7's package exposes only its version at the top level, and its compiler API under `typescript/unstable/*`.
   - **The experimental mode doesn't help:** the checker's `experimentalNativePreview` looks for `typescript/native/unstable/sync`, which TypeScript 7.0.2 doesn't publish.
@@ -104,6 +104,39 @@ The owner had the survivors split into three batches, each worked by a subagent 
 - **No restructure removes the equivalent.** Once no function starts on the line, none can start at the statement's start, so any lower bound leaves one: `>`, a line comparison, or a bound on the function's end.
 - **The start bound's `ConditionalExpression` mutants stay on and are killed,** so a test still fails if the bound goes missing.
 - **Stryker's disable syntax targets mutators, not replacements** ([disabling mutants](https://stryker-mutator.io/docs/stryker-js/disable-mutants/)), so no comment can hide `>` and keep `<`. The start bound has a line of its own, so the comment leaves the end bound's mutants on.
+
+## Testing static mutants (#320)
+
+A static mutant is one in code that runs when its module loads, such as a module-level regex, zod schema, constant set or lookup table. Every test has to run against it, since none can be traced to it.
+
+- **`ignoreStatic` was on until #320.** It was chosen because oxCrap's module-level constants, such as `DEFAULTS` and `COUNT_ALL`, would each run the whole suite. Stryker reported their mutants as "Ignored (static)", so `npm run test:mutation`, `npm run test:mutation:property-only` and `npm run test:examples` passed without testing them.
+- **What it hid:**
+  - [#318](https://github.com/DetweilerRyan/split/pull/318): nothing tested `src/env.ts`'s `THROWAWAY_DIST_DIR` pattern's `^` anchor or escaped dot. A reviewer found it by mutating the pattern by hand, as [the entry imports check's sidecar](../../../scripts/check-entry-imports/README.meta.md) records.
+  - [#294](https://github.com/DetweilerRyan/split/pull/294): mutants in the per-currency schema factories were hidden the same way, until that pull request removed their cache.
+- **The measurement,** on `main` at d100607, by a read-only research run on 2026-12-09 ([comment](https://github.com/DetweilerRyan/split/issues/320)):
+  - **A full `npm run test:mutation`** took 1 min 29 s with `ignoreStatic` on and 1 min 28 s with it off. Off, it tested 81 more mutants, and 15 survived. The score fell from 100.00 to 99.21, against a `break` of 99.
+  - **`npm run test:mutation:property-only -- src/env.ts`** took 11 s on and 13 s off. Off, 3 mutants survived both runs.
+  - **`npm run test:mutation:changed`** took about 5 s more when module-level code changed.
+- **The owner's decision,** given in a Claude Code session on 2026-12-09 and recorded on #320: "turn `ignoreStatic` off everywhere." In the same pull request, kill the real gaps with tests, fix or move the fixture survivors, and mark the equivalent mutants with reasons and a second judge.
+  - **Options not taken:** keeping it on for `scripts/oxcrap/` only, through a second config or the scripts; or keeping it, and listing hand-made mutants of static code in each pull request, as #318 did.
+- **The 18 survivors, and what #320 did with each:**
+  - **12 real gaps, killed by example tests:**
+    - `allow.ts`'s `FORMAT`: its `^` and `$` anchors, and `\d` made `\D` in a decimal score, which no test used;
+    - `functions.ts`'s `'ExportNamedDeclaration'` in `SIMPLE_STATEMENTS`. A comment above `export const x = call(…)` still matches without it, since the declaration inside starts on the same line, so a test of `parse`'s statements kills it;
+    - `run.ts`'s `IMPORT_ENDINGS`: `.tsx`, `.mts`, `.js`, `.mjs` and `/index.tsx`;
+    - `src/env.ts`'s `/^https?$/` without `^` or `$`, and `/^sk_\S+$/` without `^`. Two property tests of those dodges were added beside the examples.
+  - **4 fixture survivors,** in `complexity.ts`'s `COUNT_SEPARATELY`, which only tests use: the whole object, `switchCases`, `logicalOperators` and `labelledJumps`. Tests now pin its counting of a switch, a run of logical operators and a labelled jump.
+    - **Why tests, not a move to `complexity.testing.ts`:** the object documents the counting before #74, which tests can pin. A move would also need `mutate`, `mutation.ts`'s scope and oxCrap's own config to leave `.testing.ts` files out.
+  - **2 mutants marked with disable comments,** each confirmed by a fresh-context reviewer subagent:
+    - **`COUNT_SEPARATELY`'s `nestedFunctions: 'own'` made `''` is equivalent:** oxCrap only compares the field with `'enclosing'`.
+    - **`run.ts`'s `USAGE` made `''` isn't equivalent,** since it changes what oxCrap prints. The feature contract owns the text and checks it, but Stryker doesn't run it. The unit test builds its expected text from `USAGE`, so only a test restating the text, against [single source of truth](../../prose/single-source-of-truth.md), could kill it. The reviewer judged the disable comment the better call, and asked that its reason say it isn't equivalent.
+
+- **Outside the measurement, in the app,** #320 ran `npm run test:mutation:property-only` with `ignoreStatic` off on every module under `src/` and `app/` that has a property test, 22 of them. It also ran Stryker once on the 9 modules with module-level schemas, regexes or tables, unit tests and no property test.
+  - **Killed with example tests:**
+    - static mutants only a property killed, in `roomId.ts`, `sessionUserId.ts`, `roomSnapshot.ts`'s participant id pattern and `receiptSeed.ts`'s text limit;
+    - survivors of both runs that change what a person or an agent gets: `amount.ts`'s typed number with no digit before its point, and `purchasedAt.ts`'s minutes written with one digit.
+  - **Four more `roomSnapshot.ts` mutants listed as property-only** were killed by the example tests, checked by hand with `npm run test:examples`. Each breaks a fixture the example test file builds when it loads, which Stryker reports as a runtime error, not a kill.
+  - **Left for the owner to decide, 41 static survivors,** listed in #320's pull request. Most are error texts no test asserts, in `receiptSeed.ts`, `purchasedAt.ts`, `currency.ts` and `roomSnapshot.ts`. The rest are `receiptStore.ts`'s encoder tables and empty snapshot, and constants such as storage names that only browser or service tests reach.
 
 ## Where it lives
 

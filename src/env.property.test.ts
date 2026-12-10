@@ -1,9 +1,56 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { mcpServerUrl, throwawayDistDir } from './env';
+import { mcpServerUrl, parsePublicEnv, serverEnv, throwawayDistDir } from './env';
 
 /** Whitespace a setting may carry around its value, which reading it trims. */
 const padding = fc.string({ unit: fc.constantFrom(' ', '\t', '\n') });
+
+describe('parsePublicEnv', () => {
+  /** Letters a URL's scheme may start with, none of them the `h` of `http`. */
+  const schemeStart = fc.string({ unit: fc.constantFrom(...'aZx'), minLength: 1 });
+  /** A character a scheme may hold after its first letter, but no `s`, which turns `http` into `https`. */
+  const schemeCharacter = fc.constantFrom(...'aZ0+-.');
+  /** What may follow `http` or `https` in the scheme: any of those characters, or none. */
+  const schemeRest = fc.string({ unit: schemeCharacter });
+
+  it('refuses a server whose scheme only holds http or https, with more before or after it', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.tuple(schemeStart, schemeRest),
+          fc.tuple(fc.constant(''), fc.string({ unit: schemeCharacter, minLength: 1 })),
+        ),
+        fc.constantFrom('http', 'https'),
+        ([before, after], scheme) => {
+          expect(() =>
+            parsePublicEnv({
+              NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: `${before}${scheme}${after}://localhost:1153`,
+            }),
+          ).toThrow('NEXT_PUBLIC_LIVEBLOCKS_BASE_URL must be an http:// or https:// URL');
+        },
+      ),
+    );
+  });
+});
+
+describe('serverEnv', () => {
+  /** A character a key may hold, other than the `s` a key starts with. */
+  const keyCharacter = fc.constantFrom(...'aZ09_-');
+
+  it('refuses a secret key with anything before sk_', () => {
+    fc.assert(
+      fc.property(
+        fc.string({ unit: keyCharacter, minLength: 1 }),
+        fc.string({ unit: keyCharacter, minLength: 1 }),
+        (before, rest) => {
+          expect(() => serverEnv({ LIVEBLOCKS_SECRET_KEY: `${before}sk_${rest}` })).toThrow(
+            'LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key',
+          );
+        },
+      ),
+    );
+  });
+});
 
 describe('mcpServerUrl', () => {
   it('gives the MCP server on any host Vercel could set, padded or not, over https', () => {

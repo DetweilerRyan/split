@@ -153,6 +153,25 @@ describe('findAllows', () => {
     ]);
   });
 
+  it.each([
+    [
+      'other text before it',
+      '// @crap-allow, as in @crap-allow CRAP 156, complexity 12. A reason.',
+    ],
+    ['text straight after its complexity', '// @crap-allow CRAP 156, complexity 12.A reason.'],
+    ['a second decimal place in its score', '// @crap-allow CRAP 30.55, complexity 5. A reason.'],
+  ])('fails a comment with %s, as not in the form', (_, comment) => {
+    expect(allows(`${comment}\nfunction grade(n) {}\n`).problems).toEqual([
+      '1: This @crap-allow comment isn’t in the form `// @crap-allow CRAP <score>, complexity <n>. <reason>`.',
+    ]);
+  });
+
+  it('reads a score with one decimal place, as oxCrap prints it', () => {
+    expect(
+      allows('// @crap-allow CRAP 30.5, complexity 5. A reason.\nfunction grade(n) {}\n'),
+    ).toMatchObject({ allowed: [{ name: 'grade', crap: 30.5, complexity: 5 }], problems: [] });
+  });
+
   it('fails a comment with no reason, but still matches it to its function', () => {
     const result = allows('// @crap-allow CRAP 156, complexity 12.\nfunction grade(n) {}\n');
     expect(result.problems).toEqual(['1: The @crap-allow comment for grade gives no reason.']);
@@ -175,6 +194,14 @@ describe('findAllows', () => {
     const code = `${allow}\nseed.items.forEach(\n  (item) => {\n    if (item) use(item);\n  },\n);\n`;
     expect(allows(code)).toMatchObject({
       allowed: [{ name: 'seed.items.forEach callback', line: 1 }],
+      problems: [],
+    });
+  });
+
+  it('matches a callback a formatter wrapped below an exported declaration', () => {
+    const code = `${allow}\nexport const graded = items.map(\n  (item) => {\n    if (item) use(item);\n  },\n);\n`;
+    expect(allows(code)).toMatchObject({
+      allowed: [{ name: 'items.map callback', line: 1 }],
       problems: [],
     });
   });

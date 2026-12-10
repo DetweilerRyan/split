@@ -124,6 +124,7 @@ export const COUNT_ALL: Counting = {
  * tables, and every case and logical operator counted: the counting before #74.
  */
 export const COUNT_SEPARATELY: Counting = {
+  // Stryker disable next-line StringLiteral: oxCrap only compares nestedFunctions with 'enclosing', so any other text, '' included, counts nested functions on their own, as 'own' does.
   nestedFunctions: 'own',
   defaultValues: false,
   optionalChaining: false,

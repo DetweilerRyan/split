@@ -42,6 +42,7 @@ describe('purchasedAtSchema', () => {
     ['an offset', '2026-11-24T19:45+01:00', '2026-11-24T19:45'],
     ['a time of day after the minutes', '2026-11-24 07:45 PM', '2026-11-24T07:45'],
     ['a time with no minutes', '2026-11-24T19', '2026-11-24'],
+    ['a time with one digit of minutes', '2026-11-24T19:5', '2026-11-24'],
   ])('ignores %s', (_kind, text, canonical) => {
     expect(purchasedAtSchema.encode(purchasedAtSchema.decode(text))).toBe(canonical);
   });

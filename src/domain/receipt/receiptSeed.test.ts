@@ -78,6 +78,12 @@ describe('receiptSeedSchema', () => {
     expect(problems({ ...seed, bankUsd: Infinity })).toEqual(['bankUsd must be a finite number']);
   });
 
+  it('refuses a title past 200 characters, naming the limit', () => {
+    expect(problems({ ...seed, title: 'a'.repeat(201) })).toEqual([
+      'title must be at most 200 characters',
+    ]);
+  });
+
   it.each([
     ['JPY', 10_000_000_000_000, 1, '10000000000000'],
     ['EUR', 100_000_000_000, 0.01, '100000000000'],
