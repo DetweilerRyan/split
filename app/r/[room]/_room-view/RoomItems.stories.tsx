@@ -100,7 +100,10 @@ type Story = StoryObj<typeof meta>;
 export const PartlyClaimed: Story = {
   play: async ({ canvas, userEvent }) => {
     await expect(canvas.getByText('€12.80 unclaimed')).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Espresso', pressed: false })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Espresso' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     await userEvent.click(canvas.getByRole('button', { name: 'Espresso' }));
     await expect(await canvas.findByText('€10.00 unclaimed')).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Espresso', pressed: true })).toBeVisible();
@@ -130,7 +133,10 @@ export const OnlyMine: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'mine' }));
     await expect(canvas.getByRole('button', { name: 'mine', pressed: true })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'all', pressed: false })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'all' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     await expect(canvas.getByRole('button', { name: /^Diavola/ })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: /^Margherita/ })).toBeNull();
   },

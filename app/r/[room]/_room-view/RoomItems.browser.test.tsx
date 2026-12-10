@@ -102,7 +102,10 @@ describe('RoomItems', () => {
 
   it('claims nothing when you tap an item before choosing who you are', async () => {
     const { screen } = await renderItems({ signedIn: false });
-    await userEvent.click(screen.getByRole('button', { name: 'Pizza', exact: true }));
+    // It's aria-disabled, which Playwright won't click unless forced; a person still can.
+    await userEvent.click(screen.getByRole('button', { name: 'Pizza', exact: true }), {
+      force: true,
+    });
     await expect.element(screen.getByText('€13.00 unclaimed')).toBeVisible();
   });
 

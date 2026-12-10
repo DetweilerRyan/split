@@ -111,9 +111,9 @@ describe('ItemRow', () => {
       async (width) => {
         await viewAt(width);
         const { screen } = await renderRow({
-          item: { ...tortilla, eur: price('€12,50-per-person-including-the-service-charge') },
+          item: { ...tortilla, eur: price('€12,50perpersonincludingtheservicecharge') },
         });
-        const shown = screen.getByText(/^€12,50-per-person/);
+        const shown = screen.getByText(/^€12,50perperson/);
         await expect.element(shown).toBeVisible();
         const root = screen.container.ownerDocument.documentElement;
         expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
@@ -144,23 +144,41 @@ describe('ItemRow', () => {
     it('shows the item as not pressed while only others have a share of it', async () => {
       const { screen } = await renderRow({ shares: [{ participant: sam, minor: 1200 }] });
       await expect
-        .element(screen.getByRole('button', { name: 'Tortilla', exact: true, pressed: false }))
-        .toBeVisible();
+        .element(screen.getByRole('button', { name: 'Tortilla', exact: true }))
+        .toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('shows the item as not pressed before you choose who you are', async () => {
+    it('shows the item as not pressed, and unavailable, before you choose who you are', async () => {
       const { screen } = await renderRow({
         activeId: null,
         shares: [{ participant: sam, minor: 1200 }],
       });
+      const claim = screen.getByRole('button', { name: 'Tortilla', exact: true });
+      await expect.element(claim).toHaveAttribute('aria-pressed', 'false');
+      await expect.element(claim).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('keeps the item reachable by keyboard before you choose who you are', async () => {
+      const { screen } = await renderRow({ activeId: null });
+      await userEvent.tab();
       await expect
-        .element(screen.getByRole('button', { name: 'Tortilla', exact: true, pressed: false }))
-        .toBeVisible();
+        .element(screen.getByRole('button', { name: 'Tortilla', exact: true }))
+        .toHaveFocus();
+    });
+
+    it('offers the item to claim once you’ve chosen who you are', async () => {
+      const { screen } = await renderRow();
+      await expect
+        .element(screen.getByRole('button', { name: 'Tortilla', exact: true }))
+        .toHaveAttribute('aria-disabled', 'false');
     });
 
     it('claims nothing when you tap the item before choosing who you are', async () => {
       const { screen, onClaim } = await renderRow({ activeId: null });
-      await userEvent.click(screen.getByRole('button', { name: 'Tortilla', exact: true }));
+      // It's aria-disabled, which Playwright won't click unless forced; a person still can.
+      await userEvent.click(screen.getByRole('button', { name: 'Tortilla', exact: true }), {
+        force: true,
+      });
       expect(onClaim).not.toHaveBeenCalled();
     });
 
@@ -217,7 +235,9 @@ describe('ItemRow', () => {
         shares: [],
       });
       await expect.element(screen.getByText('Unclaimed')).toBeVisible();
-      await expect.element(screen.getByRole('button', { name: 'All', exact: true })).toBeVisible();
+      await expect
+        .element(screen.getByRole('button', { name: 'All', exact: true }))
+        .toHaveAttribute('aria-pressed', 'false');
       await expect
         .element(screen.getByRole('button', { name: 'Alex', exact: true }))
         .toHaveAttribute('aria-pressed', 'false');
@@ -248,13 +268,17 @@ describe('ItemRow', () => {
           { participant: sam, minor: 600 },
         ],
       });
-      await userEvent.click(screen.getByRole('button', { name: '✓ All', exact: true }));
+      const all = screen.getByRole('button', { name: 'All', exact: true });
+      await expect.element(all).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(all);
       expect(onClaimAll).toHaveBeenCalledExactlyOnceWith('item-0', [alex, sam], false);
     });
 
     it('doesn’t show All as done when nobody is on the bill', async () => {
       const { screen, onClaimAll } = await renderRow({ participants: [], activeId: null });
-      await userEvent.click(screen.getByRole('button', { name: 'All', exact: true }));
+      const all = screen.getByRole('button', { name: 'All', exact: true });
+      await expect.element(all).toHaveAttribute('aria-pressed', 'false');
+      await userEvent.click(all);
       expect(onClaimAll).toHaveBeenCalledExactlyOnceWith('item-0', [], true);
     });
 
@@ -305,6 +329,34 @@ describe('ItemRow', () => {
       await expect
         .element(screen.getByRole('textbox', { name: 'Price in EUR' }))
         .toHaveAccessibleDescription("2,50 Can't read this amount");
+    });
+
+    it('wraps a price that isn’t an amount between its words, under its field, on a 320px screen', async () => {
+      await viewAt(320);
+      const written = 'two euros fifty per person with bread and service for the whole table';
+      const { screen } = await renderRow({
+        editing: true,
+        item: { ...coffee, eur: price(written) },
+      });
+      // The price as written and its note, which sit together under the field.
+      const shown = screen.getByText(/^two euros.*amount$/);
+      await expect.element(shown).toBeVisible();
+      for (const word of [...written.split(' '), "Can't", 'read', 'this', 'amount']) {
+        expect(linesSpannedBy(shown, word), word).toBe(1);
+      }
+    });
+
+    it('keeps a long unbroken price that isn’t an amount, under its field, inside a 320px screen', async () => {
+      await viewAt(320);
+      const { screen } = await renderRow({
+        editing: true,
+        item: { ...coffee, eur: price('€2,50perpersonincludingbreadandtheservicecharge') },
+      });
+      const shown = screen.getByText(/^€2,50perperson/);
+      await expect.element(shown).toBeVisible();
+      const root = screen.container.ownerDocument.documentElement;
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+      expect(shown.element().getBoundingClientRect().right).toBeLessThanOrEqual(320);
     });
 
     it('keeps a price that isn’t an amount when you leave its blank field', async () => {

@@ -58,7 +58,7 @@ export function UnclaimedBanner({
           </span>
         )}
       </div>
-      <div className="flex gap-1 rounded-xl bg-slate-200 p-1">
+      <fieldset aria-label="Show items" className="flex gap-1 rounded-xl bg-slate-200 p-1">
         {(['all', 'unclaimed', 'mine'] as const).map((value) => (
           <button
             key={value}
@@ -69,7 +69,7 @@ export function UnclaimedBanner({
             {value}
           </button>
         ))}
-      </div>
+      </fieldset>
     </section>
   );
 }

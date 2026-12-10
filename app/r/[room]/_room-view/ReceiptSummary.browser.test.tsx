@@ -312,8 +312,10 @@ describe('ReceiptSummary: on a phone', () => {
     expect(fitsWidth()).toBe(true);
   });
 
-  it("wraps a long rate's date that isn't a date inside a 320px screen", async () => {
-    const written = 'the Friday before last, just after the bank closed';
+  it.each([
+    'the Friday before last, just after the bank closed',
+    'theFridaybeforelastjustafterthebankclosed',
+  ])("wraps a rate's date that isn't a date, %s, inside a 320px screen", async (written) => {
     const { term, fitsWidth } = await renderOnPhone(320, written);
     await expect.element(term).toHaveTextContent(`Exchange rate (${written}) Can't read this date`);
     expect(fitsWidth()).toBe(true);

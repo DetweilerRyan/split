@@ -210,10 +210,12 @@ describe('UnclaimedBanner', () => {
     'shows the %s filter as the one pressed while it is chosen',
     async (filter) => {
       const { screen } = await renderBanner({ filter });
-      await expect
-        .element(screen.getByRole('button', { name: filter, exact: true, pressed: true }))
-        .toBeVisible();
-      await expect.element(screen.getByRole('button', { pressed: false })).toHaveLength(2);
+      const filters = screen.getByRole('group', { name: 'Show items' });
+      for (const value of ['all', 'unclaimed', 'mine']) {
+        await expect
+          .element(filters.getByRole('button', { name: value, exact: true }))
+          .toHaveAttribute('aria-pressed', String(value === filter));
+      }
     },
   );
 

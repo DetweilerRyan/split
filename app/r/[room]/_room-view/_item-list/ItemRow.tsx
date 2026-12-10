@@ -133,6 +133,9 @@ function ItemClaimer({
         <button
           className="flex min-w-0 flex-1 items-start gap-3 text-left"
           aria-pressed={claimedByMe}
+          // Until you choose who you are, tapping claims nothing. It stays focusable, so a screen
+          // reader still finds the item.
+          aria-disabled={activeId === null}
           onClick={() => {
             if (activeId !== null) onClaim(item.id, activeId);
           }}
@@ -181,9 +184,12 @@ function ItemClaimer({
           ))}
           <button
             className="rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-bold"
+            aria-pressed={allClaimed}
             onClick={() => onClaimAll(item.id, participants, !allClaimed)}
           >
-            {allClaimed ? '✓ All' : 'All'}
+            {/* The check only draws the pressed state, so it's left out of the button's name. */}
+            {allClaimed && <span aria-hidden="true">✓ </span>}
+            All
           </button>
         </div>
         <Sharing shares={shares} currency={currency} locale={locale} />
