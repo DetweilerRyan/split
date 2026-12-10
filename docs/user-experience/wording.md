@@ -16,7 +16,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 | joining screen | The screen a room link opens the first time on this phone, where a person says who they are | pre-join screen, identity picker |
 | receipt        | The paper slip the table was given, and its items                                           | order, invoice                   |
 | receipt total  | The total printed on the receipt                                                            | subtotal, amount                 |
-| bill           | Everything the table pays: the receipt total plus tips                                      | check, tab                       |
+| bill           | Everything the table pays: the receipt's items plus tips                                    | check, tab                       |
 | item           | One line on the receipt                                                                     | entry, product                   |
 | claim          | Marking an item as one you had                                                              | select, assign                   |
 | owes           | What one person pays for their items, tax, service and tip                                  | share, portion                   |
@@ -53,11 +53,11 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers).
 
-- **Show the currency code beside an amount whenever the room shows more than one currency,** and always on a converted total.
+- **Show the currency code beside an amount whenever the room shows more than one currency,** such as "EUR 84.00", and always on a converted total.
 - **Use the bare symbol only when the room shows one currency.**
 - **Let `Intl.NumberFormat` place the sign.**
 - **Show every amount with all of its currency's minor digits:** none for JPY, two for EUR, three for KWD.
-- **Right-align amounts, in tabular figures.**
+- **Right-align amounts,** in the tabular figures [Layout and motion](layout-and-motion.md#animation) asks for.
 - **Write a rate one way,** such as "1 EUR = 1.0832 USD".
 - **Spell out "estimated".**
 - **Name what an amount is,** such as "What everyone owes", not "Amount summary".

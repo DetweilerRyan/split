@@ -47,7 +47,7 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 
 - **The tint fades in on touch-down with the fast effects spring,** like any other colour change. The coordinating session's call in the sixth review of #353, on 2026-12-10. The two press rules became one, "Start showing every press on touch-down", in the seventh review of #353, on 2026-12-10. **(house choice)**
 - **A tint over the pressed control** is Material's state layer: the press shows at once, and the layout doesn't change, as _calm_ asks. Added with _continuity_ on 2026-12-10. **(opinion)**, from the session's knowledge of Material; no page on state layers was read.
-- **Touch-down to show, release to act, cancel on moving off or scrolling** is how platform buttons behave, so a person who starts a scroll on a button doesn't trigger it. **(opinion)**, from the session's knowledge of the platforms.
+- **Touch-down to show, release to act, cancel on moving off or scrolling** is how platform buttons behave, so a person who starts a scroll on a button doesn't trigger it. **(opinion)**, from the session's knowledge of the platforms. WCAG 2.5.2, [Pointer Cancellation](https://www.w3.org/WAI/WCAG22/Understanding/pointer-cancellation.html), supports it. It asks that "the down-event of the pointer is not used to execute any part of the function", or that it can be aborted. **(evidence)**
 - **Press styles barely built** is the coordinating session's count: one `active:` style in the app on 2026-12-10. #346 was widened for it. **(evidence)**
 
 ## Controls

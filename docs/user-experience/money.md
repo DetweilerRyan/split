@@ -9,7 +9,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Work in whole minor units of the amount's currency.**
 - **Round to a whole minor unit only where a split or a conversion makes a fraction,** and allocate it as below.
 - **Allocate so the parts add up exactly to the whole.**
-- **Give a leftover minor unit by a rule that evens out over the bill.** Never give it to the same person every time, and never at random.
+- **Give a leftover minor unit by a rule that evens out over the bill.**
+- **Never give a leftover minor unit to the same person every time, or at random.**
 - **Round a percentage for display.**
 
 ## Tax, service and tip
@@ -19,7 +20,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Split tax and service charge in proportion to what each person claimed,** as the tip is split. They aren't items to claim.
 - **Record the tip the table agreed.**
 - **Never suggest, preselect or rank tips.**
-- **Never single out what one person tipped.** A person's proportional part of the tip, in that person's breakdown, doesn't count, whoever opens it.
+- **Never single out what one person tipped.**
+- **Never count a person's proportional part of the tip as singling out,** wherever it shows.
 
 ## Showing the working
 
@@ -41,7 +43,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
 - **Reconcile in one visible line,** such as "Everyone owes €84.00 + unclaimed €6.50 = bill €90.50".
-- **Flag the line when the receipt's items don't add up to its printed total, or an amount can't be read.**
+- **Flag the line, showing both figures, when the items don't add up to the printed receipt total, or an amount can't be read.**
 - **Make the copied summary match the line.**
 
 ## States

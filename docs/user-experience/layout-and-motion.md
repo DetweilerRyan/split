@@ -22,13 +22,13 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 
 ## Animation
 
-Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
+Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from), [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input) and [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
 - **Give nothing an appearance or a disappearance without a transition from or to where it comes from.**
   - **A dialog or a menu grows from the control that opened it.**
   - **A sheet enters from its edge.**
 - **Crossfade a value that changes in place.**
-- **Keep a changing number's width steady** with tabular figures, as [Wording](wording.md#money) says.
+- **Keep every changing number's width steady with tabular figures.**
 - **Move things with a spatial spring only for the person's own input,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**
 - **Keep motion functional.**
@@ -51,11 +51,13 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Show the press on such a control instead,** as [Feedback and states](feedback-and-states.md#pressing) says.
 - **Animate nothing in when the screen first loads.**
 - **Count entering the room after choosing a name as the screen loading.**
+- **Count what arrives while this phone is opening the room as the screen loading.**
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
-- **A contained move this document allows may ease its own `width`,** such as Share widening.
-- **Let such a move shift the bar's other controls within the bar,** never anything outside it.
+- **A contained move this document allows may ease its own `width`.**
+- **Let such a move shift the bar's other controls within the bar,** never a control the person is pressing, and never anything outside it.
 - **With reduced motion, make movement instant.**
-- **Let a scroll-snapped sheet's own scroll still follow the finger under reduced motion.** Make only the animation the app adds instant.
+- **Let a scroll-snapped sheet's own scroll still follow the finger under reduced motion.**
+- **Under reduced motion, make only the animation the app adds instant.**
 - **With reduced motion, play fades and colour changes with the fast effects spring,** 150 ms at most.
 - **Write motion in code as [React](../engineering/react.md#motion) says.**
 - **Let the person pause, stop or hide anything that moves for longer than five seconds** and starts on its own.
