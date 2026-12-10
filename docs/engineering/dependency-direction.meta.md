@@ -63,6 +63,12 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
   - **Packages:** React, Next, `lucide-react`, Yjs, the `y-*` providers and Liveblocks are kept out of `src/services/`. Browser storage stays allowed, since `exchangeRates.ts` caches rates in IndexedDB.
   - **`next/server` is kept out with the rest of `next`.** A service is called from the browser, as `RoomViewRoot` passes `exchangeRates.ts`'s `getExchangeRate` to the room's receipt editor, and `next/server` is the framework's server runtime, so it would tie a service to Next and to the server. The rule's single `next` entry bans it without a list of Next's subpaths.
 
+- **`app/`:** Yjs, the `y-*` providers and Liveblocks, as the owner decided on [#336](https://github.com/DetweilerRyan/split/issues/336) on 2026-12-10.
+  - **Why:** a component that imports a sync library learns its states, as `RoomSnapshot`'s `connection` and `peers` had in #316. `src/sync/` translates them, as [Naming](naming.md#a-domain-states-name) says.
+  - **`app/api/` is left out:** it's the server's adapter, and calls Liveblocks' REST client from `@liveblocks/node`.
+  - **Tests are left out,** by `**/*.test.*`, since a component's browser test may build a `Y.Doc` for the store it renders with.
+  - **The smallest rule:** one more override, as #316's work proposed, rather than a rev-dep rule, which can't see packages. UI, storage and server packages stay allowed, since `app/` is where the UI and the roots live.
+
 ### rev-dep checks the rules
 
 - **The rule first ran as an oxlint override** in `.oxlintrc.json`, from #64: `import/no-relative-parent-imports` and a `no-restricted-imports` pattern for `@/**`.
