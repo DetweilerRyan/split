@@ -18,8 +18,8 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 // app/, from #336, which docs/engineering/dependency-direction.md describes, the code design
 // principles' checks from #116 and #292, and the composition-root checks from #299, which
 // code-design-principles.meta.md lists. An override's globs match paths relative to the config, so
-// this copies the real config into a throwaway project, links in the repository's own lint plugin, and runs the
-// real oxlint on files laid out like the repository.
+// this copies the real config into a throwaway project, links in the repository's own lint plugin,
+// and runs the real oxlint on files laid out like the repository.
 const config = fileURLToPath(new URL('./.oxlintrc.json', import.meta.url));
 const plugins = fileURLToPath(new URL('./scripts/lint', import.meta.url));
 const oxlint = fileURLToPath(new URL('./node_modules/oxlint/bin/oxlint', import.meta.url));
@@ -995,7 +995,10 @@ describe('render/no-parse, from scripts/lint/render.ts', () => {
 });
 
 describe('naming/no-library-words, from scripts/lint/naming.ts', () => {
-  /** The owner's words, each in a name or a union's case, one file each, under `folder`. */
+  /**
+   * The owner's words, each in a name or a union's case, one file each, under `folder`. `z` is
+   * undeclared, since the rule knows z.enum and z.literal by their names.
+   */
   function libraryWordsIn(folder: string) {
     return {
       [`${folder}/a.ts`]: 'export const peers: readonly string[] = [];\n',
@@ -1005,6 +1008,9 @@ describe('naming/no-library-words, from scripts/lint/naming.ts', () => {
       [`${folder}/e.ts`]: "export type Status = 'online' | 'disconnected';\n",
       [`${folder}/f.ts`]: 'export const liveblocksRoom = 1;\n',
       [`${folder}/g.ts`]: 'export const yjsDoc = 1;\n',
+      [`${folder}/h.ts`]: "export const status = z.enum(['online', 'disconnected']);\n",
+      [`${folder}/i.ts`]: "export const gone = z.literal('disconnected');\n",
+      [`${folder}/j.ts`]: "export const statuses = ['online', 'disconnected'] as const;\n",
     };
   }
 
@@ -1020,7 +1026,7 @@ describe('naming/no-library-words, from scripts/lint/naming.ts', () => {
         'src/domain/room/a.test.ts': 'export const peers: readonly string[] = [];\n',
       }),
     ).toEqual(
-      ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'a.test']
+      ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'a.test']
         .map((name) => `src/domain/room/${name}.ts:1 [naming(no-library-words)]`)
         .toSorted(),
     );

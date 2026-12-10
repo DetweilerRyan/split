@@ -11,9 +11,13 @@ The plugin is one file, [`naming.ts`](naming.ts), with no runtime dependencies. 
 
 ## What it reports
 
-- **An identifier holding a listed word:** a variable, a function, a parameter, a property, a type or an import. It reads `peerCount`, `PEER_COUNT` and `peer_count` as the words `peer count`.
-- **A string literal type holding one,** such as a union's case `'disconnected'`, which is where a state's name lives.
-- **A word counts whole, or in the plural.** `peer` matches `peers` and `peerCount`, not `TypeError` or `peerless`. A listed `clientId` matches `clientIds` and `byClientID`.
+- **A name holding a listed word:** a variable, a function, a parameter, a property, a type, an import or a private `#name`. It reads `peerCount`, `PEER_COUNT`, `peer_count` and `PEERCount` as the words `peer count`, and `peer2` as `peer 2`.
+- **A quoted key holding one,** such as `{ 'peers': number }`, in a type, an object or a class.
+- **A union's case holding one,** which is where a state's name lives:
+  - a string literal type, such as `'disconnected'`;
+  - a string passed to `z.literal(…)`, or in the array passed to `z.enum([…])`, called on any object;
+  - a string in an array written `[…] as const`.
+- **A word counts whole, or in the plural.** `peer` matches `peers` and `peerCount`, not `TypeError` or `peerless`. A listed `clientId` matches `clientIds`, `byClientID` and `clientid`.
 
 ```ts
 // ❌ The domain repeats a library's words
@@ -28,7 +32,8 @@ To fix one, name the state in the words a person would use, as [Naming](../../do
 ## What it doesn't report
 
 - **A comment.** [Naming](../../docs/engineering/naming.md#a-domain-states-name) covers comments too, so a review checks them.
-- **A string that isn't a type,** such as a message or a map's key.
+- **Any other string,** such as a message, a computed key `{ ['peers']: 1 }`, an array without `as const`, or a value written `'peers' as const`.
+- **A union's cases built another way,** such as `z.union([…])` of other schemas, an object written `as const`, or an `enum`'s member values.
 - **A word the options don't list,** such as `connection` or `connected`.
 
 ## Tests

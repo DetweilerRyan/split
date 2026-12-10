@@ -8,9 +8,9 @@ Turning a decision into merged code is [Delivery](../delivery/README.md). How co
 
 ## Index
 
-| Procedure                         | Read when                                                                                                                          |
-| :-------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
-| [Designing a UI](designing-ui.md) | Before designing or redesigning a screen, sketching options, or starting a design canvas; or before iterating on a screen's design |
+| Procedure                         | Read when                                                                                                                                |
+| :-------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| [Designing a UI](designing-ui.md) | Before designing or redesigning a screen, mocking one up, sketching options, starting a design canvas, or iterating on a screen's design |
 
 ## Adding a procedure
 
