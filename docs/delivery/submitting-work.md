@@ -12,7 +12,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    gh pr create --draft --title "<title>" --body-file <file>
    ```
 
-3. **Wait for a CI run only when one runs.** [CI](../ci.md) runs on a pull request only while it has the `ci` label. You may add the label to have GitHub's runners check the change too:
+3. **Wait for a CI run only when one runs.** [CI](../engineering/ci.md) runs on a pull request only while it has the `ci` label. You may add the label to have GitHub's runners check the change too:
 
    ```bash
    gh pr edit <n> --add-label ci
@@ -26,11 +26,11 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
 
    - **Give the command a timeout longer than a CI run,** about three minutes, or run it in the background.
    - **If it says no checks were reported, wait a few seconds and run it again.** The run hasn't started yet, so this isn't a failure.
-   - **If a check fails,** follow [CI](../ci.md#when-a-run-fails), then wait again.
+   - **If a check fails,** follow [CI](../engineering/ci.md#when-a-run-fails), then wait again.
 
 4. **Mark it ready only when:**
-   - every check in [`AGENTS.md`'s definition of done](../../../AGENTS.md#definition-of-done) passed in your local run, on the commit you pushed;
-   - any [CI](../ci.md) run on that commit has passed;
+   - every check in [`AGENTS.md`'s definition of done](../../AGENTS.md#definition-of-done) passed in your local run, on the commit you pushed;
+   - any [CI](../engineering/ci.md) run on that commit has passed;
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
    - every question for the owner has been answered.
 
@@ -68,7 +68,7 @@ The owner merges. A session never merges a pull request and never pushes to `mai
 
 ## When `main` moves
 
-Rebase onto `origin/main`, never merge `main` in ([`AGENTS.md`](../../../AGENTS.md#boundaries)), then run the definition-of-done checks again, even when the rebase is clean: a change on `main` can break a pull request's tests without touching its lines. Put a ready pull request back to draft if anything fails.
+Rebase onto `origin/main`, never merge `main` in ([`AGENTS.md`](../../AGENTS.md#boundaries)), then run the definition-of-done checks again, even when the rebase is clean: a change on `main` can break a pull request's tests without touching its lines. Put a ready pull request back to draft if anything fails.
 
 ```bash
 git fetch origin main
@@ -80,8 +80,8 @@ git push --force-with-lease
 
 - **Decide low-stakes product, UI and wording choices yourself.** List each under the description's "Decisions made". The owner can overrule one after the merge.
 - **Ask the owner, under "For the owner to confirm", before:**
-  - adding or changing a dependency, as [Choosing and adding dependencies](../dependencies.md) says;
-  - losing a person's data, beyond what [Sync](../sync.md) allows;
+  - adding or changing a dependency, as [Choosing and adding dependencies](../engineering/dependencies.md) says;
+  - losing a person's data, beyond what [Sync](../engineering/sync.md) allows;
   - a change that affects security;
   - a large redesign.
 

@@ -26,11 +26,11 @@ Replace `<n>` with the pull request number.
 
 4. **Keep the description current.** Update the sections in [What the description carries](submitting-work.md#what-the-description-carries) so they describe the pull request as it is now. Keep each piece of feedback given in the session in "Decisions made" until the pull request merges, and say when a later one replaces it. Leave feedback given on GitHub where it was given, with its reply there, and don't copy it into the description.
 
-5. **Record decisions a later session could undo** in the changed document's sidecar, as [Reasons live in a `.meta.md` sidecar](../../prose/single-source-of-truth.md#reasons-live-in-a-metamd-sidecar) says.
+5. **Record decisions a later session could undo** in the changed document's sidecar, as [Reasons live in a `.meta.md` sidecar](../prose/single-source-of-truth.md#reasons-live-in-a-metamd-sidecar) says.
 
 6. **Review your own work again** before pushing, as [Reviewing work](reviewing-work.md) says. Read the whole branch diff, not only the revision: a change made for one comment can break something elsewhere on the branch.
 
-7. **Push and reply.** Run the [definition-of-done checks](../../../AGENTS.md#definition-of-done) and push.
+7. **Push and reply.** Run the [definition-of-done checks](../../AGENTS.md#definition-of-done) and push.
    - **For feedback given on GitHub, reply to say what changed and in which commits.** Reply to an inline review comment in its thread. A pull request comment has no thread, so post a new comment that links to the one it answers.
    - **For feedback given in the session, say what changed in its "Decisions made" entry.**
    - **In either case, say which option was taken where the owner was given options,** and why where the feedback was declined or changed.

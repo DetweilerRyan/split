@@ -56,7 +56,7 @@ To find the mutants [property testing's rule on property-only mutants](property-
 
 3. **Stop after four rounds** of adding tests and running the changed lines again. Report what still survives in the pull request, rather than keep going.
 4. **Then apply [property testing's rule on property-only mutants](property-testing.md#writing-one).**
-5. **A second judge confirms each proposed equivalent mutant:** a fresh-context reviewer subagent, as in [reviewing work](../workflow/reviewing-work.md), or the owner. The author of the tests mustn't be the only judge. List each one in the pull request; a disable comment stays only if the reviewer agrees.
+5. **A second judge confirms each proposed equivalent mutant:** a fresh-context reviewer subagent, as in [reviewing work](../../delivery/reviewing-work.md), or the owner. The author of the tests mustn't be the only judge. List each one in the pull request; a disable comment stays only if the reviewer agrees.
 
 ## A surviving mutant of a text
 

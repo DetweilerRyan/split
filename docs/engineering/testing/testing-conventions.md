@@ -126,7 +126,7 @@ Two kinds of test sit outside these projects:
 2. **Run it against the unfixed code,** and confirm it fails for the reason you expect. If it passes, it doesn't reproduce the bug yet.
 3. **Fix the code,** and watch the same test pass.
 
-When you change what an existing test expects, give the reason in the pull request. [Submitting work](../workflow/submitting-work.md#what-the-description-carries) says how to list it.
+When you change what an existing test expects, give the reason in the pull request. [Submitting work](../../delivery/submitting-work.md#what-the-description-carries) says how to list it.
 
 ## Kinds of test
 

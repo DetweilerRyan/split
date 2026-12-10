@@ -21,7 +21,7 @@ import { logFailedRequests } from './scripts/log-failed-requests';
 const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
 const realTests = ['**/*.real.test.ts', '**/*.real.property.test.ts'] as const;
 const serviceTests = ['**/*.service.test.ts'] as const;
-// Branch worktrees live inside the checkout (docs/engineering/workflow/starting-work.md). Without this, a
+// Branch worktrees live inside the checkout (docs/delivery/starting-work.md). Without this, a
 // run from one checkout also runs every worktree's copy of the tests.
 const ignored = [
   ...configDefaults.exclude,

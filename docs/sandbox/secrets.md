@@ -47,7 +47,7 @@ sbx secret set-custom --sandbox <sandbox-name> --host <api.example.com> --env <V
 
 ## Vercel's preview bypass
 
-Previews are behind Vercel Authentication. An agent [verifying work](../engineering/workflow/verifying-work.md) reaches one through a bypass secret, which the proxy adds to its requests. One sbx entry holds it, pointed at one preview at a time. Run these steps on your machine, not in the sandbox.
+Previews are behind Vercel Authentication. An agent [verifying work](../delivery/verifying-work.md) reaches one through a bypass secret, which the proxy adds to its requests. One sbx entry holds it, pointed at one preview at a time. Run these steps on your machine, not in the sandbox.
 
 ### Setting it up once
 

@@ -179,7 +179,7 @@ Moved with the rules to [collaboration testing conventions' sidecar](collaborati
 
 ## Changed test expectations
 
-The rule that a changed expectation needs a reason in the pull request is owned by [reviewing work](../workflow/reviewing-work.md#changed-test-expectations); its source is in that document's sidecar.
+The rule that a changed expectation needs a reason in the pull request is owned by [reviewing work](../../delivery/reviewing-work.md#changed-test-expectations); its source is in that document's sidecar.
 
 ## Sources
 

@@ -1,6 +1,6 @@
 # Verifying work
 
-How to offer and run a check of a pull request on its Vercel preview, by hand. A preview check is an option: a pull request needs only the [definition-of-done checks](../../../AGENTS.md#definition-of-done), unless its description lists one.
+How to offer and run a check of a pull request on its Vercel preview, by hand. A preview check is an option: a pull request needs only the [definition-of-done checks](../../AGENTS.md#definition-of-done), unless its description lists one.
 
 ## When to offer one
 
@@ -8,7 +8,7 @@ How to offer and run a check of a pull request on its Vercel preview, by hand. A
   - a third-party service's real settings or permissions;
   - a Vercel setting or environment variable.
 
-  Local runs and CI have no secrets and no Vercel environment, as [Deployment](../deployment.md#environments) says.
+  Local runs and CI have no secrets and no Vercel environment, as [Deployment](../engineering/deployment.md#environments) says.
 
 - **Offer a preview check for such a change under Verification, without scenarios.** The offer needs no answer before the pull request is marked ready.
 - **When no check runs on such a change, say so under Verification.** That isn't a "not checked" result, so it doesn't keep the pull request a draft.
@@ -17,7 +17,7 @@ How to offer and run a check of a pull request on its Vercel preview, by hand. A
 
 ## Getting a preview
 
-Vercel deploys a preview only for a branch named `preview/<name>`, as [Deployment](../deployment.md#which-branches-deploy) says.
+Vercel deploys a preview only for a branch named `preview/<name>`, as [Deployment](../engineering/deployment.md#which-branches-deploy) says.
 
 - **Push the commit to check as `preview/<name>`,** naming it after the branch's topic:
 
@@ -43,7 +43,7 @@ Vercel deploys a preview only for a branch named `preview/<name>`, as [Deploymen
 
 ## Reaching the preview
 
-Reach a preview only through the bypass secret the sandbox proxy adds, as [Sandbox secrets](../../sandbox/secrets.md#vercels-preview-bypass) says. Never ask for the secret, a Vercel token or a Vercel login.
+Reach a preview only through the bypass secret the sandbox proxy adds, as [Sandbox secrets](../sandbox/secrets.md#vercels-preview-bypass) says. Never ask for the secret, a Vercel token or a Vercel login.
 
 1. **Wait for Vercel to deploy the pushed commit.** `gh pr checks <n>` shows a passing `Vercel` check for it.
 2. **Find the preview's address** in Vercel's comment on the pull request. Use the branch's alias, which follows the branch's latest deploy. If there is no comment, ask the owner for the `preview/` branch's alias, which Vercel's dashboard shows.

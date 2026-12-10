@@ -41,14 +41,14 @@ A changed expectation with no reason, or with a reason the intent doesn't cover,
 
 For each module the work adds, and each module it moves code into:
 
-- **Check whether the code needs a property test,** as [Property testing](../testing/property-testing.md#when-to-write-one) says: a rule you can check without working out the answer the way the code does. If it does, it needs one. A missing one is a finding.
+- **Check whether the code needs a property test,** as [Property testing](../engineering/testing/property-testing.md#when-to-write-one) says: a rule you can check without working out the answer the way the code does. If it does, it needs one. A missing one is a finding.
 - **Check the tests that covered the code before still reach it.** A test of the file it came from may have covered only one case of what moved.
 
 When a finding says the tests can't catch a bug, answer it with a test that can, such as a property test, not only with examples of the case the finding names.
 
 ## Mutants only a property kills
 
-A mutant that [property testing's rule on property-only mutants](../testing/property-testing.md#writing-one) asks about, with no [example test](../testing/testing-conventions.md#which-project-a-test-belongs-in) added, is a finding. That rule says what to add and how to check.
+A mutant that [property testing's rule on property-only mutants](../engineering/testing/property-testing.md#writing-one) asks about, with no [example test](../engineering/testing/testing-conventions.md#which-project-a-test-belongs-in) added, is a finding. That rule says what to add and how to check.
 
 ## Changing this document
 

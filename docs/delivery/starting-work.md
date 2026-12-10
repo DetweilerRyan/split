@@ -1,6 +1,6 @@
 # Starting work
 
-A piece of work is one branch, checked out in its own git worktree under `.claude/worktrees/`, and delivered as one pull request. The [workflow index](README.md) lists the procedure for each later stage.
+A piece of work is one branch, checked out in its own git worktree under `.claude/worktrees/`, and delivered as one pull request. The [delivery index](README.md) lists the procedure for each later stage.
 
 Keep the main checkout on `main`, so its working tree only ever changes when `main` is updated.
 
@@ -33,7 +33,7 @@ For work whose branch already exists, follow [Resuming work](resuming-work.md) i
    sh scripts/prepare-sandbox.sh
    ```
 
-3. **Run everything for the branch from its worktree**: edits, commits, the [definition-of-done checks](../../../AGENTS.md#definition-of-done), and pushes. Don't run a branch's git commands from the main checkout or another worktree.
+3. **Run everything for the branch from its worktree**: edits, commits, the [definition-of-done checks](../../AGENTS.md#definition-of-done), and pushes. Don't run a branch's git commands from the main checkout or another worktree.
 
 ## Where worktrees live
 
