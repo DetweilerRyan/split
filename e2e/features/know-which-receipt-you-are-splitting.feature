@@ -1,6 +1,6 @@
 Feature: Know which receipt you're splitting, on any phone
   When I'm at the table with the receipt open on my phone,
-  I want to see at a glance which restaurant, day and meal it's for,
+  I want to see at a glance that this is our meal, and which restaurant, day and meal it was,
   so I can be sure I'm splitting the right bill before I claim anything.
 
   When I'm splitting the receipt days after the meal,
@@ -11,7 +11,7 @@ Feature: Know which receipt you're splitting, on any phone
   I want who I am, editing and sharing to stay in reach,
   so I can fix a mistake or invite someone without losing my place.
 
-  Scenario Outline: The receipt's name, date and meal can be read in full on a <phone>
+  Scenario Outline: The room is titled by the meal and the restaurant on a <phone>
     Given Claude has read a receipt from "Trattoria Luigi del Porto Vecchio" for "Alice" and "Bob", totalling "12.00":
       | item   | price |
       | Burger | 12.00 |
@@ -19,14 +19,22 @@ Feature: Know which receipt you're splitting, on any phone
     And Claude has created a receipt room
     And Alice uses a <phone>
     When Alice opens the room link Claude was given
-    Then Alice reads "Trattoria Luigi del Porto Vecchio" in full at the top of the room
-    And Alice reads that it was a "Late dinner" on "Fri, Mar 6, 9:45 PM"
+    Then Alice reads "Late dinner at Trattoria Luigi del Porto Vecchio" in full as the room's title
+    And Alice reads that it was on "Fri, Mar 6, 9:45 PM"
     And Alice sees the whole width of the room without moving it sideways
 
     Examples:
       | phone         |
       | small phone   |
       | typical phone |
+
+  Scenario: A receipt with no meal is titled by the restaurant alone
+    Given Claude has read a receipt from "Trattoria Luigi del Porto Vecchio" for "Alice" and "Bob", totalling "12.00":
+      | item   | price |
+      | Burger | 12.00 |
+    And Claude has created a receipt room
+    When Alice opens the room link Claude was given
+    Then Alice reads "Trattoria Luigi del Porto Vecchio" as the room's title
 
   Scenario: The restaurant's details bring back where the meal was
     Given Claude has read a receipt from "Trattoria Luigi del Porto Vecchio" for "Alice" and "Bob", totalling "12.00":
