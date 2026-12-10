@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
-import { expect, fn } from 'storybook/test';
-import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import { expect, fn, waitFor } from 'storybook/test';
+import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
+import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
 import { RoomBar } from './_app-bar/RoomBar';
 import { InviteCard } from './InviteCard';
 import { fakePageHide } from './pageHide.testing';
@@ -35,45 +36,38 @@ const dinner = {
   ],
 };
 
-/** The table's other people, in the order they arrive. */
-const table = ['Bea', 'Carlo', 'Dana', 'Eli', 'Fran', 'Gio', 'Hana', 'Ivo', 'Jun'].map(
-  (name, index) => ({ id: String(index + 1), name }),
-);
-
 /** What the room's parts do when tapped, which the preview only records. */
 const actions = { onIdentity: fn(), onEdit: fn(), onShare: fn(), onDetails: fn() };
 
 type RoomTopProps = {
-  /** How the room is connected as the story opens. */
-  readonly status: RoomSnapshot['connection']['status'];
-  /** How many others are here as the story opens. */
-  readonly othersHere: number;
+  /** Who's in the room as the story opens. */
+  readonly start: WhoIsHere;
 };
 
 /**
  * The top of the room as #316 lays it out: the sticky bar, then on the page's background the
  * heading, the invite card and the items. Buttons at the foot bring people in and take the room
- * offline and back, to watch the texture, the faces and the card change.
+ * offline and back, to watch the texture, the faces and the card change. Nobody can join or leave
+ * while offline; while you're away, the first to arrive leaves and someone new sits down, which
+ * reconnecting catches up.
  */
-function RoomTop({ status: initialStatus, othersHere }: RoomTopProps) {
+function RoomTop({ start }: RoomTopProps) {
   const [store] = useState(() => storeHolding(dinner));
   const snapshot = store.getSnapshot();
-  const [status, setStatus] = useState(initialStatus);
-  const [count, setCount] = useState(othersHere);
-  const connection = { status };
+  const table = useSimulatedTable(start);
+  const { whoIsHere } = table;
   const control =
-    'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-sm';
+    'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-sm disabled:opacity-50';
   return (
     <div className="min-h-screen pb-24">
       <RoomBar
         className="sticky top-0 z-20"
         you={alexandria}
-        others={table.slice(0, count)}
-        connection={connection}
+        whoIsHere={whoIsHere}
         editing={false}
         {...actions}
       />
-      <RoomBackground connection={connection} className="min-h-screen pb-4">
+      <RoomBackground whoIsHere={whoIsHere} className="min-h-screen pb-4">
         <ReceiptHeading
           title={snapshot.title}
           mealType={snapshot.mealType}
@@ -83,7 +77,7 @@ function RoomTop({ status: initialStatus, othersHere }: RoomTopProps) {
         />
         <div className="page-column mb-2">
           <InviteCard
-            alone={count === 0}
+            whoIsHere={whoIsHere}
             url="https://split.example/r/trattoria-luigi-7f3k"
             onShare={actions.onShare}
           />
@@ -99,23 +93,18 @@ function RoomTop({ status: initialStatus, othersHere }: RoomTopProps) {
         <button
           type="button"
           className={control}
-          onClick={() => setStatus(status === 'disconnected' ? 'connected' : 'disconnected')}
+          onClick={table.offline ? table.reconnect : table.goOffline}
         >
-          {status === 'disconnected' ? 'Reconnect' : 'Go offline'}
+          {table.offline ? 'Reconnect' : 'Go offline'}
         </button>
-        <button
-          type="button"
-          className={control}
-          disabled={count >= table.length}
-          onClick={() => setCount(count + 1)}
-        >
+        <button type="button" className={control} disabled={!table.canJoin} onClick={table.join}>
           Someone joins
         </button>
         <button
           type="button"
           className={control}
-          disabled={count === 0}
-          onClick={() => setCount(count - 1)}
+          disabled={!table.canLeave}
+          onClick={table.leaveLast}
         >
           Someone leaves
         </button>
@@ -140,7 +129,7 @@ const meta = {
       </PageHide>
     ),
   ],
-  args: { status: 'connected', othersHere: 2 },
+  args: { start: { status: 'online', here: theTable.slice(0, 2) } },
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof RoomTop>;
 
@@ -156,17 +145,30 @@ export const Connected: Story = {};
 export const ConnectedSmallPhone: Story = { globals: smallPhone };
 
 /** Just you, on a 320px phone: the invite card shows the code to scan. */
-export const JustYouSmallPhone: Story = { args: { othersHere: 0 }, globals: smallPhone };
-
-/** Offline: the dotted page, the badge on Share, dimmed faces and the message under the bar. */
-export const Offline: Story = {
-  args: { status: 'disconnected' },
+export const JustYouSmallPhone: Story = {
+  args: { start: { status: 'online', here: [] } },
   globals: smallPhone,
 };
 
 /**
+ * Offline: the dotted page, the faces of who were here frozen and dimmed, the badge on Share, and
+ * the message under the bar. Nobody can join or leave until you reconnect.
+ */
+export const Offline: Story = {
+  args: { start: { status: 'offline', wereHere: theTable.slice(0, 2) } },
+  globals: smallPhone,
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('button', { name: 'Share. Offline, 3 people were here' }),
+    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Someone joins' })).toBeDisabled();
+  },
+};
+
+/**
  * Going offline and reconnecting, with the button at the foot: the texture, badge and message fade
- * in together as the faces dim, and all of it reverses on reconnecting.
+ * in together as the faces dim and freeze, and all of it reverses on reconnecting. While you were
+ * away, Bea left and Dana sat down, so the faces catch up as you come back.
  */
 export const GoOfflineAndReconnect: Story = {
   play: async ({ canvas, userEvent }) => {
@@ -174,12 +176,25 @@ export const GoOfflineAndReconnect: Story = {
     await expect(await canvas.findByRole('status')).toHaveTextContent(
       'Offline. Your changes will sync when you reconnect.',
     );
+    await expect(
+      canvas.getByRole('button', { name: 'Share. Offline, 3 people were here' }),
+    ).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Reconnect' }));
     await expect(
       canvas.getByRole('button', { name: 'Share. Connected, 3 people here' }),
     ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        canvas.getAllByTestId('share-circle').map((circle) => circle.dataset.label),
+      ).toStrictEqual(['C', 'D']),
+    );
   },
 };
 
 /** Reconnecting after a drop: the faces' ring turns amber, and the page stays plain. */
-export const Reconnecting: Story = { args: { status: 'reconnecting' } };
+export const Reconnecting: Story = {
+  args: { start: { status: 'reconnecting', here: theTable.slice(0, 2) } },
+};
+
+/** Opening the room, before it can tell who's here: the invite card waits folded. */
+export const Opening: Story = { args: { start: { status: 'opening' } } };

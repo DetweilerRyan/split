@@ -1,20 +1,11 @@
 import { Share2, WifiOff } from 'lucide-react';
 import { useState } from 'react';
-import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import { getConnectionStatusDisplay } from './connectionStatus';
-import {
-  type Other,
-  type StackEntry,
-  restack,
-  settledStack,
-  stackSpots,
-  withoutLeft,
-} from './faceStack';
+import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import { type StackEntry, restack, settledStack, stackSpots, withoutLeft } from './faceStack';
+import { whoIsHereDisplay } from './whoIsHereDisplay';
 
 type ShareButtonProps = {
-  /** The other people online in the room, in the order they arrived. */
-  readonly others: readonly Other[];
-  readonly connection: RoomSnapshot['connection'];
+  readonly whoIsHere: WhoIsHere;
   readonly onShare: () => void;
 };
 
@@ -55,20 +46,16 @@ function phaseAnimation(phase: StackEntry['phase']) {
   }
 }
 
-/** What Share's name says of the people here, counting you. */
-function peopleHere(others: number) {
-  return others === 0 ? 'only you here' : `${others + 1} people here`;
-}
-
 /**
  * Share, showing the other people in the room as overlapping faces ringed in the connection's
  * colour, with a `+N` bubble past three, or the word "Invite" while you're alone. Faces animate in
- * and out as people join and leave. Offline, the faces dim and a badge shows on it. Its accessible
- * name says the connection and how many are here; the faces are hidden from screen readers.
+ * and out as people join and leave. Offline, it shows who were here when the room went offline,
+ * frozen and dimmed, with a badge. Its accessible name says the connection and how many are or were
+ * here; the faces are hidden from screen readers.
  */
-export function ShareButton({ others, connection, onShare }: ShareButtonProps) {
-  const { spoken, offline, ringColor } = getConnectionStatusDisplay(connection.status);
-  const spots = stackSpots(others);
+export function ShareButton({ whoIsHere, onShare }: ShareButtonProps) {
+  const { offline, people, known, ringColor, shareName } = whoIsHereDisplay(whoIsHere);
+  const spots = stackSpots(people);
   // The stack redraws only when the circles it should show change, which the signature tells.
   const signature = spots.map((spot) => `${spot.key}=${spot.label}`).join('\n');
   const [drawnFor, setDrawnFor] = useState(signature);
@@ -83,15 +70,13 @@ export function ShareButton({ others, connection, onShare }: ShareButtonProps) {
     setDrawn((stack) => withoutLeft(stack, key));
   }
 
-  const alone = others.length === 0;
-  const name = alone
-    ? `Share. Invite the table. ${spoken}, ${peopleHere(0)}`
-    : `Share. ${spoken}, ${peopleHere(others.length)}`;
+  // Alone, it says Invite; while the room opens, it can't tell yet, so it shows neither.
+  const alone = known && people.length === 0;
 
   return (
     <button
       type="button"
-      aria-label={name}
+      aria-label={shareName}
       className="relative inline-flex h-10 shrink-0 items-center rounded-xl bg-indigo-600 pr-2.5 pl-1.5 text-xs font-extrabold text-white transition-colors hover:bg-indigo-700"
       onClick={onShare}
     >

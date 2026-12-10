@@ -1,12 +1,15 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
 import { RoomBackground } from './RoomBackground';
 
-async function renderBackground(status: RoomSnapshot['connection']['status']) {
+const online: WhoIsHere = { status: 'online', here: [] };
+const offline: WhoIsHere = { status: 'offline', wereHere: [] };
+
+async function renderBackground(whoIsHere: WhoIsHere) {
   const screen = await render(
-    <RoomBackground connection={{ status }}>
+    <RoomBackground whoIsHere={whoIsHere}>
       <p>The room's heading and list</p>
     </RoomBackground>,
   );
@@ -19,15 +22,15 @@ async function renderBackground(status: RoomSnapshot['connection']['status']) {
 
 describe('RoomBackground', () => {
   it('shows the page on it', async () => {
-    const { page } = await renderBackground('connected');
+    const { page } = await renderBackground(online);
     await expect.element(page).toBeVisible();
   });
 
-  it('shows the dotted texture only while offline, ending fully shown or hidden', async () => {
-    const { texture, rerender } = await renderBackground('connected');
+  it('shows the dotted texture only while offline, not while reconnecting, ending fully shown or hidden', async () => {
+    const { texture, rerender } = await renderBackground({ status: 'reconnecting', here: [] });
     expect(getComputedStyle(texture).opacity).toBe('0');
     await rerender(
-      <RoomBackground connection={{ status: 'disconnected' }}>
+      <RoomBackground whoIsHere={offline}>
         <p>The room's heading and list</p>
       </RoomBackground>,
     );
@@ -38,7 +41,7 @@ describe('RoomBackground', () => {
   it('changes at once with reduced motion', async () => {
     await commands.emulateReducedMotion(true);
     onTestFinished(() => commands.emulateReducedMotion(false));
-    const { texture } = await renderBackground('disconnected');
+    const { texture } = await renderBackground(offline);
     expect(getComputedStyle(texture).transitionProperty).toBe('none');
     expect(getComputedStyle(texture).opacity).toBe('1');
   });

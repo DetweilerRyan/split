@@ -1,16 +1,14 @@
 // Which faces Share shows, and how the stack it draws moves as people join and leave. The faces are
-// the other people online in the room, in the order they arrived. The room keeps no record of
-// anyone who has left, so nobody shows offline (#316).
-
-/** Someone else online in the room, as Share shows them. */
-export type Other = { readonly id: string; readonly name: string };
+// the other people in the room, in the order they arrived: those here now, or, offline, those who
+// were here when the room went offline (#316).
+import type { Person } from '@/domain/receipt/roomSnapshot';
 
 /** How many faces Share shows before it counts the rest in a `+N` bubble. */
 export const faceCap = 3;
 
 /** The faces Share shows, the first `faceCap` people in the order given, and how many more there are. */
-export function shareFaces(others: readonly Other[]): {
-  readonly faces: readonly Other[];
+export function shareFaces(others: readonly Person[]): {
+  readonly faces: readonly Person[];
   readonly more: number;
 } {
   return { faces: others.slice(0, faceCap), more: Math.max(0, others.length - faceCap) };
@@ -39,7 +37,7 @@ function initialOf(name: string) {
 }
 
 /** The circles Share's stack should end up showing for `others`. */
-export function stackSpots(others: readonly Other[]): readonly StackSpot[] {
+export function stackSpots(others: readonly Person[]): readonly StackSpot[] {
   const { faces, more } = shareFaces(others);
   const spots: StackSpot[] = faces.map((other, slot) => ({
     key: `face:${other.id}`,

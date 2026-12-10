@@ -1,36 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { useState } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
-import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
+import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
 import { RoomBar } from './RoomBar';
 
-/** The table's other people, in the order they arrive. */
-const table = [
-  'Bea',
-  'Carlo',
-  'Dana',
-  'Eli',
-  'Fran',
-  'Gio',
-  'Hana',
-  'Ivo',
-  'Jun',
-  'Kai',
-  'Lia',
-].map((name, index) => ({ id: String(index + 1), name }));
-
-/** The first `count` of the table's other people. */
-function others(count: number) {
-  return table.slice(0, count);
+/** Online, with the first `count` of the table here. */
+function online(count: number): WhoIsHere {
+  return { status: 'online', here: theTable.slice(0, count) };
 }
 
 const meta = {
   component: RoomBar,
   args: {
     you: participantNamed('Alexandria', 0),
-    others: others(2),
-    connection: { status: 'connected' },
+    whoIsHere: online(2),
     editing: false,
     onIdentity: fn(),
     onEdit: fn(),
@@ -54,7 +38,7 @@ export const ThreePeopleSmallPhone: Story = { globals: smallPhone };
 
 /** Just you: Share says "Invite" in place of faces. */
 export const JustYou: Story = {
-  args: { others: [] },
+  args: { whoIsHere: online(0) },
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole('button', { name: 'Share. Invite the table. Connected, only you here' }),
@@ -64,7 +48,7 @@ export const JustYou: Story = {
 
 /** Ten people here: three faces, then +6 for the rest of the others. */
 export const TenPeople: Story = {
-  args: { others: others(9) },
+  args: { whoIsHere: online(9) },
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole('button', { name: 'Share. Connected, 10 people here' }),
@@ -98,20 +82,34 @@ export const Editing: Story = {
   },
 };
 
-/** The room is offline: a badge on Share, the faces dimmed, and a message under the bar. */
+/**
+ * The room is offline: the faces of who were here when it went offline, frozen and dimmed, a badge
+ * on Share, and a message under the bar.
+ */
 export const Offline: Story = {
-  args: { connection: { status: 'disconnected' } },
+  args: { whoIsHere: { status: 'offline', wereHere: theTable.slice(0, 4) } },
   globals: smallPhone,
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('status')).toHaveTextContent(
       'Offline. Your changes will sync when you reconnect.',
     );
+    await expect(
+      canvas.getByRole('button', { name: 'Share. Offline, 5 people were here' }),
+    ).toBeVisible();
+  },
+};
+
+/** Opening the room, before it can tell who's here: Share shows neither faces nor Invite. */
+export const Opening: Story = {
+  args: { whoIsHere: { status: 'opening' } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Share. Connecting' })).toBeVisible();
   },
 };
 
 /** Reconnecting: the faces' ring turns amber, with no offline message. */
 export const Reconnecting: Story = {
-  args: { connection: { status: 'reconnecting' } },
+  args: { whoIsHere: { status: 'reconnecting', here: theTable.slice(0, 2) } },
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole('button', { name: 'Share. Reconnecting, 3 people here' }),
@@ -121,7 +119,7 @@ export const Reconnecting: Story = {
 
 /** Before the person has said who they are, on a 320px phone, while offline. */
 export const NotChosen: Story = {
-  args: { you: null, connection: { status: 'disconnected' } },
+  args: { you: null, whoIsHere: { status: 'offline', wereHere: theTable.slice(0, 2) } },
   globals: smallPhone,
 };
 
@@ -130,7 +128,7 @@ export const LongNameSmallPhone: Story = {
   args: {
     you: participantNamed('Maximiliana Konstantinopoulou', 1),
     editing: true,
-    others: others(9),
+    whoIsHere: online(9),
   },
   globals: smallPhone,
 };
@@ -139,67 +137,58 @@ export const LongNameSmallPhone: Story = {
 const barActions = { onIdentity: fn(), onEdit: fn(), onShare: fn(), onDetails: fn() };
 
 /**
- * The bar with buttons, under it, that bring people in, send them away and take the room offline,
- * so the faces' animations can be watched.
+ * The bar with buttons, under it, that bring people in, send them away, and take the room offline
+ * and back, so the faces' animations can be watched. Nobody can join or leave while offline; while
+ * you're away, the first to arrive leaves and someone new sits down, which reconnecting catches up.
  */
 function PeopleComeAndGo() {
-  const [count, setCount] = useState(2);
-  const [arrived, setArrived] = useState(0);
-  const [status, setStatus] = useState<RoomSnapshot['connection']['status']>('connected');
-  // The others here are a window on the table: `arrived` have left from the front, `count` remain.
-  const here = table.slice(arrived, arrived + count);
+  const table = useSimulatedTable(online(2));
   const control =
-    'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700';
+    'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50';
   return (
     <>
       <RoomBar
         you={participantNamed('Alexandria', 0)}
-        others={here}
-        connection={{ status }}
+        whoIsHere={table.whoIsHere}
         editing={false}
         {...barActions}
       />
       <section aria-label="Story controls" className="flex flex-wrap gap-2 p-4">
-        <button
-          type="button"
-          className={control}
-          disabled={arrived + count >= table.length}
-          onClick={() => setCount(count + 1)}
-        >
+        <button type="button" className={control} disabled={!table.canJoin} onClick={table.join}>
           Someone joins
         </button>
         <button
           type="button"
           className={control}
-          disabled={count === 0}
-          onClick={() => setCount(count - 1)}
+          disabled={!table.canLeave}
+          onClick={table.leaveLast}
         >
           The last to come leaves
         </button>
         <button
           type="button"
           className={control}
-          disabled={count === 0}
-          onClick={() => {
-            setArrived(arrived + 1);
-            setCount(count - 1);
-          }}
+          disabled={!table.canLeave}
+          onClick={table.leaveFirst}
         >
           The first to come leaves
         </button>
         <button
           type="button"
           className={control}
-          onClick={() => setStatus(status === 'disconnected' ? 'connected' : 'disconnected')}
+          onClick={table.offline ? table.reconnect : table.goOffline}
         >
-          {status === 'disconnected' ? 'Reconnect' : 'Go offline'}
+          {table.offline ? 'Reconnect' : 'Go offline'}
         </button>
       </section>
     </>
   );
 }
 
-/** People join and leave, and the room goes offline and back, with the buttons under the bar. */
+/**
+ * People join and leave, and the room goes offline and back, with the buttons under the bar.
+ * Offline, the faces freeze; reconnecting, they catch up with who came and went meanwhile.
+ */
 export const PeopleJoinAndLeave: Story = {
   render: () => <PeopleComeAndGo />,
   play: async ({ canvas, userEvent }) => {
@@ -215,13 +204,18 @@ export const PeopleJoinAndLeave: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'The first to come leaves' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Go offline' }));
     await expect(
-      canvas.getByRole('button', {
-        name: 'Share. Offline, changes will sync later, 4 people here',
-      }),
+      canvas.getByRole('button', { name: 'Share. Offline, 4 people were here' }),
     ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Someone joins' })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: 'Reconnect' }));
+    // Carlo left and Fran arrived while you were away: Dana, Eli and Fran are here now.
     await expect(
       canvas.getByRole('button', { name: 'Share. Connected, 4 people here' }),
     ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        canvas.getAllByTestId('share-circle').map((circle) => circle.dataset.label),
+      ).toStrictEqual(['D', 'E', 'F']),
+    );
   },
 };

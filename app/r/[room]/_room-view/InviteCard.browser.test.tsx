@@ -1,24 +1,28 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
 import { InviteCard } from './InviteCard';
 
 const url = 'https://split.example/r/trattoria-luigi-7f3k';
 
-async function renderCard(alone: boolean) {
+const justYou: WhoIsHere = { status: 'online', here: [] };
+const withBea: WhoIsHere = { status: 'online', here: [{ id: '1', name: 'Bea' }] };
+
+async function renderCard(whoIsHere: WhoIsHere) {
   const onShare = vi.fn();
-  const screen = await render(<InviteCard alone={alone} url={url} onShare={onShare} />);
+  const screen = await render(<InviteCard whoIsHere={whoIsHere} url={url} onShare={onShare} />);
   return {
     screen,
     onShare,
-    rerender: (next: boolean) =>
-      screen.rerender(<InviteCard alone={next} url={url} onShare={onShare} />),
+    rerender: (next: WhoIsHere) =>
+      screen.rerender(<InviteCard whoIsHere={next} url={url} onShare={onShare} />),
   };
 }
 
 describe('InviteCard', () => {
   it("shows the room's code and shares the link while you're alone", async () => {
-    const { screen, onShare } = await renderCard(true);
+    const { screen, onShare } = await renderCard(justYou);
     await expect
       .element(screen.getByRole('img', { name: 'QR code for the room link' }))
       .toBeVisible();
@@ -32,8 +36,8 @@ describe('InviteCard', () => {
   });
 
   it('folds to one row that opens the share dialog once others are here', async () => {
-    const { screen, onShare, rerender } = await renderCard(true);
-    await rerender(false);
+    const { screen, onShare, rerender } = await renderCard(justYou);
+    await rerender(withBea);
     await expect
       .element(screen.getByRole('img', { name: 'QR code for the room link' }))
       .not.toBeInTheDocument();
@@ -44,10 +48,27 @@ describe('InviteCard', () => {
     expect(onShare).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['while the room opens', { status: 'opening' }],
+    ['offline, when others were here', { status: 'offline', wereHere: [{ id: '1', name: 'Bea' }] }],
+  ] as const)('stays folded %s', async (_case, whoIsHere) => {
+    const { screen } = await renderCard(whoIsHere);
+    await expect
+      .element(screen.getByRole('button', { name: 'Invite more of the table Show QR' }))
+      .toBeVisible();
+  });
+
+  it('shows the code offline, when nobody else was here', async () => {
+    const { screen } = await renderCard({ status: 'offline', wereHere: [] });
+    await expect
+      .element(screen.getByRole('img', { name: 'QR code for the room link' }))
+      .toBeVisible();
+  });
+
   it('changes form at once with reduced motion', async () => {
     await commands.emulateReducedMotion(true);
     onTestFinished(() => commands.emulateReducedMotion(false));
-    const { screen } = await renderCard(false);
+    const { screen } = await renderCard(withBea);
     const row = screen.getByRole('button', { name: 'Invite more of the table Show QR' }).element();
     const fold = row.parentElement?.parentElement ?? row;
     expect(getComputedStyle(fold).transitionProperty).toBe('none');
