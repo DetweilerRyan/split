@@ -58,7 +58,8 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Avoid animating anything in when the screen first loads.**
 - **Count entering the room after choosing a name as the screen loading.**
 - **Count what arrives while this phone is opening the room as the screen loading.**
-- **Animate without changing the layout,** except a contained move this document allows, which may change its own size.
+- **Change the layout once, then animate the change without reflowing as it plays.**
+- **Let a contained move this document allows change its own size as it plays.**
 - **Let such a move shift a sticky bar's other controls within that bar.**
 - **Avoid letting such a move shift anything outside the bar.**
 - **With reduced motion, make the movement the app adds instant.**

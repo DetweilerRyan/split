@@ -96,20 +96,17 @@ The owner asked for web research on seven questions the review left open, and ch
 ## A dialog is rendered only while it's open
 
 - **The owner chose that a dialog's state resets when it closes,** on #177 ([recorded](https://github.com/DetweilerRyan/split/issues/177#issuecomment-7287420524)), after the research there ([comment](https://github.com/DetweilerRyan/split/issues/177#issuecomment-7226027694)).
-- **React keeps state while a component is rendered.** Its docs say "React preserves a component's state for as long as it's being rendered at its position in the UI tree" ([Preserving and Resetting State](https://react.dev/learn/preserving-and-resetting-state)). A dialog that rendered `null` while closed kept its typed text, so the next opening showed it.
+- **React keeps state while a component is rendered.** Its docs say "React preserves a component's state for as long as it's being rendered at its position in the UI tree" ([Preserving and Resetting State](https://react.dev/learn/preserving-and-resetting-state)).
 - **The libraries agree.** Radix, Headless UI, MUI and React Aria unmount a dialog's content while it's closed. Users report state that outlives closing as a bug ([MUI #16325](https://github.com/mui/material-ui/issues/16325)).
 - **No `open` prop,** since a dialog that's rendered is open, as the room's modal dialog already was. A caller then can't render a closed dialog.
 - **Not taken:** keeping `open` and remounting the dialog with a `key` ([Radix discussion #1518](https://github.com/radix-ui/primitives/discussions/1518)), which hides the reset in each caller.
 - **Focus returns to the opener,** as the WAI-ARIA dialog pattern asks ([Dialog (Modal) Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)).
-  - Escape and a tap outside call the browser's `close()`, which restores focus.
-  - Closing by a button unmounts the dialog, and a test found focus then went to the page's body.
-  - So the modal dialog calls `close()` in a layout effect's cleanup, before React removes it. A `close()` after React removed it didn't restore focus.
-  - React's development-mode double effect then fires a stale `close` event, which the modal dialog ignores while it's open again.
+  - **(evidence)** checked in the code on 2026-12-10: closing by a button lost focus unless the dialog called `close()` before React removed it.
 
 ## A dialog asks before losing input
 
 - **Asked for by the owner on [#185](https://github.com/DetweilerRyan/split/pull/185)**, after research into the review points: "apply these changes to their prs". Rendering a dialog only while it's open made an accidental tap outside lose a pasted receipt.
-- **Design systems agree a dialog holding unsaved input shouldn't close on an outside tap without asking.** Primer: "if the Dialog contains a form that can have unsaved changes, the backdrop won't dismiss the Dialog" ([Dialog guidelines](https://primer.style/product/components/dialog/guidelines)). Apple's HIG asks people to confirm before a sheet with unsaved changes is dismissed ([Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)).
+- **Design systems agree a dialog holding unsaved input shouldn't close on an outside tap without asking.** Primer: "if the Dialog contains a form that can have unsaved changes, the backdrop won't dismiss the Dialog" ([Dialog guidelines](https://primer.style/product/components/dialog/guidelines)). Apple's HIG asks people to confirm before a sheet with unsaved changes is dismissed ([Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)), unverified: the page wasn't reread.
 - **Asking, not refusing to close:** the HTML spec's own example cancels the dialog's `cancel` event when there's unsaved data ([close requests](https://html.spec.whatwg.org/multipage/interaction.html)). The `closedby` polyfill sends a cancellable `cancel` too, so it works where Safari lacks `closedby`.
 - **Only input that would take long to enter again.** A name, as in the identity dialog, is quick to type again, so asking would only slow the person down.
 - **Not taken:** turning off a tap outside for every dialog with a field.
