@@ -41,3 +41,7 @@ The hook came with the CRAP check, which the owner decided on [#63](https://gith
 - **A `PostToolUse` hook marking edits as dirty:** it misses edits made through Bash, and it adds a second hook.
 - **`FileChanged`:** it can't watch a folder.
 - **Reading the turn's tool calls from the transcript:** it depends on the transcript's format, and misses Bash edits too.
+
+## The advice's last line
+
+- **The advice ends "the definition of done fails on each of these",** not "CI fails on each of these", since [#329](https://github.com/DetweilerRyan/split/issues/329) made CI optional on a pull request. Found by the review round on [#332](https://github.com/DetweilerRyan/split/pull/332).

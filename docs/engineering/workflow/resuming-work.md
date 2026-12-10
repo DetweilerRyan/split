@@ -31,7 +31,7 @@ Replace `<branch>` with the branch, `<n>` with its pull request number, and `<na
    gh api repos/{owner}/{repo}/pulls/<n>/comments --jq '.[] | {path, body}'   # inline review comments
    ```
 
-   The pull request description's "Decisions made" and "For the owner to confirm" say what is settled and what is still open. Feedback in the comments with no reply yet is still to do; [revising work](revising-work.md) says how to handle it. Don't reopen a settled decision. Keep uncommitted work unless you know it's abandoned, and ask the owner if you don't.
+   The pull request description's "Decisions made" and "For the owner to confirm" say what is settled and what is still open. Feedback in the comments with no reply yet is still to do. An owner's entry in "Decisions made" that doesn't yet say what changed is still to do; [revising work](revising-work.md) says how to handle it. Don't reopen a settled decision. Keep uncommitted work unless you know it's abandoned, and ask the owner if you don't.
 
 4. **Refresh dependencies.** From the worktree's root, run the script [starting work](starting-work.md#starting-a-branch) names for where you are. It skips the install when nothing has changed.
 

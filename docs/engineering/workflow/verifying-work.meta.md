@@ -26,6 +26,8 @@ Why [Verifying work](verifying-work.md) is as it is. Read this only when changin
 
 - **A preview needs a `preview/` branch,** since the owner chose on [#329](https://github.com/DetweilerRyan/split/issues/329), in a Claude Code session on 2026-12-10, to stop Vercel deploying every branch. [deployment.meta.md](../deployment.meta.md#which-branches-deploy) gives the reasons and the Vercel docs relied on. The issue's words: "push the branch as `preview/<name>`, or redeploy from Vercel's dashboard."
 - **Pushing `HEAD:preview/<name>`** leaves the pull request's own branch as it is. A pull request can't move to a branch of another name.
+- **`--force-with-lease` after a rebase:** the `preview/` branch's old commit isn't an ancestor of the rebased one, so a plain push is refused. Found by the review round on [#332](https://github.com/DetweilerRyan/split/pull/332).
+- **An empty commit when a push doesn't deploy** is unconfirmed. Vercel's docs don't say whether pushing a commit it has already built to a new branch deploys it again.
 - **Deleting the `preview/` branch afterwards** keeps the branch list to work in progress. Its deployments stay in Vercel.
 - **Asking the owner for the alias** when Vercel hasn't commented: Vercel comments on a pull request whose branch it deployed. A `preview/` branch with no pull request may get no comment, and Vercel's docs don't say how its alias writes the `/`.
 

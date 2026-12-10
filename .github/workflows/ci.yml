@@ -12,7 +12,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancels a superseded run on a pull request only, so every push to main gets a whole run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -83,7 +84,7 @@ jobs:
 
   tooling:
     # The Tooling tests check, then oxCrap's score of its own code. On a pull request they run only
-    # when a path the tests they run depend on changed; on main they always run.
+    # when a path the tests they run depend on changed; otherwise they always run.
     name: Tooling tests
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci')
     runs-on: ubuntu-latest

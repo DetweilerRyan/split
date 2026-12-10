@@ -54,7 +54,13 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
    npm run test:mutation
    ```
 
-7. **Verify.** `git branch -a` shows none of the pull request's branches, `git worktree list` doesn't show its worktree, and the [definition-of-done checks](../../../AGENTS.md#definition-of-done) pass on `main`.
+7. **Check `main`'s CI run** for the merge, once it finishes. If it failed, fix it in a new pull request, or open an issue for it.
+
+   ```bash
+   gh run list --workflow ci.yml --branch main --limit 1
+   ```
+
+8. **Verify.** `git branch -a` shows none of the pull request's branches, `git worktree list` doesn't show its worktree, and the [definition-of-done checks](../../../AGENTS.md#definition-of-done) pass on `main`.
 
 ## Never
 

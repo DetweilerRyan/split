@@ -9,7 +9,7 @@ The checks are the same in both.
 
 ## Review rounds
 
-A round is one review of a pull request by someone other than its author, such as a subagent asked to check it. Your own reviews before submitting and revising aren't rounds.
+A round is one review of a pull request that the session runs or asks for, by someone other than its author, such as a subagent. Your own reviews before submitting and revising aren't rounds, and neither is the owner's review.
 
 - **Give a pull request one round.**
 - **Run a second round only when the first found a correctness or security problem.** Have it check the fixes for those findings.

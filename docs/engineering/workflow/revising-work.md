@@ -24,7 +24,7 @@ Replace `<n>` with the pull request number.
 
 3. **Make the change.**
 
-4. **Keep the description current.** Update the sections in [What the description carries](submitting-work.md#what-the-description-carries) so they describe the pull request as it is now. Keep each decision of the owner's in "Decisions made" until the pull request merges, and say when a later one replaces it.
+4. **Keep the description current.** Update the sections in [What the description carries](submitting-work.md#what-the-description-carries) so they describe the pull request as it is now. Keep each piece of feedback given in the session in "Decisions made" until the pull request merges, and say when a later one replaces it. Leave feedback given on GitHub where it was given, with its reply there, and don't copy it into the description.
 
 5. **Record decisions a later session could undo** in the changed document's sidecar, as [Reasons live in a `.meta.md` sidecar](../../prose/single-source-of-truth.md#reasons-live-in-a-metamd-sidecar) says.
 
