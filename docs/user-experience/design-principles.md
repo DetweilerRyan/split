@@ -34,7 +34,7 @@ Apply it by:
 
 - **Keeping the layout still for routine changes others cause,** and never moving what the person is reading or about to tap.
 - **Offering undo for a change that removes or overwrites something,** rather than asking to confirm.
-- **Interrupting only for what ends the room, or deletes what undo can't restore,** such as typed text.
+- **Interrupting only for what ends the room, or deletes what undo can't restore,** such as a long typed entry.
 - **Telling the person about the rest where they'll look,** without taking their focus.
 - **Never singling anyone out in front of the table,** such as who hasn't paid.
 
@@ -125,7 +125,7 @@ Apply it by:
 
 After the screen loads, nothing pops in, vanishes or jumps. It enters from where it comes from, leaves toward where it goes, and changes in place by fading. A change with no visible path makes a person rebuild the screen in their head.
 
-Motion settles without a bounce. The one exception is a gesture with momentum, such as a flicked sheet, which may overshoot slightly, as a thrown object would.
+Motion settles without a bounce. The one exception is a gesture with momentum, such as a flicked card, which may overshoot slightly, as a thrown object would.
 
 Decide by asking where this was a moment ago, and whether the motion shows that path or only decorates.
 

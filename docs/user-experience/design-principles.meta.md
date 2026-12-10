@@ -39,6 +39,8 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
   - the offline texture fades in and out ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066)) **(house choice)**;
   - deleting a receipt for everyone opens a confirm sheet, since it affects everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451), built in [#334](https://github.com/DetweilerRyan/split/issues/334)). **(house choice)**
 - **Disagreement:** Nielsen's first heuristic, visibility of system status ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)), favours showing others' changes. _Calm_ still shows them, in place and in reserved space, rather than hiding them. Where to draw that line is **(opinion)**.
+- **_Calm_'s interrupt example is "a long typed entry",** narrowed in the tenth review of #353, on 2026-12-10, the coordinating session's call. Feedback and states' confirm list says "deletes something else", so its typed-text case owns that one. **(house choice)**
+- **The overshoot example is a flicked card,** since a sheet uses scrolling's own momentum. Changed in the tenth review of #353, on 2026-12-10. **(house choice)**
 - **_Calm_'s undo bullet is scoped to a change that removes or overwrites something,** and its interrupt bullet adds "such as typed text". Both are the coordinating session's calls in the eighth review of #353, on 2026-12-10. **(house choice)**
 
 ### 2. Honest interface
@@ -105,7 +107,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Sources:**
   - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/): "no spinners", and "the network is optional" **(opinion)**;
   - Figma showing who changed what, from the session's knowledge of the product. The linked post, [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), covers only the sync technology. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says **(opinion)**;
-  - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms, from a 1982 IBM report, not a peer-reviewed study. It's kept as a guide, not a limit **(evidence)**.
+  - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms. The linked page says it's from a 1982 paper by Doherty and Thadani in the IBM Systems Journal. The original wasn't read, so it's kept as a guide, not a limit **(evidence)**, unverified.
 - **How a conflict shows is a design choice, not a property of the data.** **(opinion)**
 - **"Your own taps never wait" isn't called optimistic,** at the owner's direction. Nothing is waiting on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says. **(house choice)**
 - **Decisions it came from:**
@@ -154,7 +156,7 @@ The three precedences came from the session's research and the owner settled the
 ## Limits of the research
 
 - **Most sources are guidelines and heuristics, not studies** of a bill split at a table. Applying them here is this document's reading. **(opinion)**
-- **The Doherty threshold rests on one 1982 IBM report,** read about on a secondary page, so it's a guide. **(opinion)**
+- **The Doherty threshold rests on one 1982 paper,** read about only on a secondary page, so it's a guide. **(opinion)**
 - **Hoober's grip figures are from 2013,** before today's larger phones. Only "grips change" is relied on. **(opinion)**
 - **The research was done once, in one session,** and only the pages linked here were read. **(house choice)**
 
