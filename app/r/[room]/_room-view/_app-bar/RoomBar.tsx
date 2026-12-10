@@ -24,7 +24,8 @@ type RoomBarProps = {
 /**
  * The room's slim bar, which stays in reach as the page scrolls: your name, Done while editing,
  * Share with the others' faces, and the ⋮ menu of every action. Under it, while the room is
- * offline, a message says changes will sync later.
+ * offline, a message says changes will sync later. It has no backdrop filter, which would make it
+ * the containing block of the menu's tap-catcher, so a tap below the bar wouldn't close the menu.
  */
 export function RoomBar({
   you,
@@ -68,9 +69,7 @@ export function RoomBar({
   ];
 
   return (
-    <header
-      className={mergeClasses('border-b border-slate-200 bg-white/95 backdrop-blur-sm', className)}
-    >
+    <header className={mergeClasses('border-b border-slate-200 bg-white/95', className)}>
       <div className="page-column flex items-center gap-1.5 py-2">
         {/* A long name truncates; the button's accessible name is still the whole name. */}
         <button
