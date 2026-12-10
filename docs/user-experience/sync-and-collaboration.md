@@ -35,14 +35,14 @@ Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-see
 
 Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
-Only what needs storage, the network or another phone waits, such as opening a room, or the screen before joining.
+Only what needs storage, the network or another phone waits, such as opening a room, or the joining screen.
 
 - **Aim to answer within about 400 ms,** as a guide, not a limit.
 - **Show progress only after about 400 ms.**
 
 ## Known exceptions
 
-- **A newcomer enters the room before saying who they are.** [#339](https://github.com/DetweilerRyan/split/issues/339) builds the screen before joining. Its design decides whether that screen reuses the identity picker.
+- **A newcomer enters the room before saying who they are.** [#339](https://github.com/DetweilerRyan/split/issues/339) builds the joining screen. Its design decides whether that screen reuses the identity dialog.
 - **The room's loading screen shows progress at once** (`app/r/[room]/loading.tsx`), not after about 400 ms. [#346](https://github.com/DetweilerRyan/split/issues/346) fixes it.
 
 ## Changing this document

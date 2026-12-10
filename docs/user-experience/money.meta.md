@@ -28,7 +28,7 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 - **Never suggesting a tip at all** goes further than the study, which found that suggestions raise tips, and warned only against high ones. It's chosen so the app never pushes a tip on the table. **(house choice)**
 - **A Capterra survey on [tipping fatigue](https://www.capterra.com/resources/tip-fatigue/)** points the same way. **(marketing)**, as a vendor's survey. The page refused automated fetches on 2026-12-10, so it wasn't read again.
 - **Never singling out a tip** is _calm_'s social norm, as [Wording](wording.md#people) applies it to people. **(house choice)**
-- **A person's proportional part of the tip, in their own breakdown, isn't singling out.** Only that person sees it, and it follows from the split. The coordinating session's call in the third review of #353, on 2026-12-10. **(house choice)**
+- **A person's proportional part of the tip, in their own breakdown, isn't singling out.** It follows from the split, so it shows nothing the table chose about one person. The coordinating session's call in the third review of #353, on 2026-12-10. The fourth review, the same day, added "whoever opens it", since anyone can open anyone's breakdown. **(house choice)**
 
 ## Showing the working
 

@@ -47,6 +47,7 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 - **Never move focus for any other change someone else makes.**
 - **Put an undo snackbar's Undo next in tab order after wherever focus is when it appears.** That includes where a deletion just moved focus.
 - **Leave focus where it is when the snackbar appears.**
+- **After Undo, move focus to the same control in the restored row.**
 
 ## Checking
 

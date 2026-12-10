@@ -33,7 +33,8 @@ Decide by asking whether this person's own tap caused the change. If not, ask wh
 Apply it by:
 
 - **Keeping the layout still for routine changes others cause,** and never moving what the person is reading or about to tap.
-- **Offering undo rather than asking to confirm,** and interrupting only for what ends the room, or deletes what undo can't restore.
+- **Offering undo rather than asking to confirm.**
+- **Interrupting only for what ends the room, or deletes what undo can't restore.**
 - **Telling the person about the rest where they'll look,** without taking their focus.
 - **Never singling anyone out in front of the table,** such as who hasn't paid.
 

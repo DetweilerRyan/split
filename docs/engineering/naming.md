@@ -28,7 +28,7 @@ export function sendGridInvoiceSender(apiKey: string): InvoiceSender;
 
 A state the domain describes, such as who's in the room with you, is named for the person living through it. [_Core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) names the domain "in the domain's own words".
 
-- **Name the domain's states in the words a person would use for them, not a library's,** such as `online` and `offline` rather than a sync library's `connected` and `disconnected`. [_Honest types_](code-design-principles.md#6-honest-types-let-the-types-rule-out-states-that-cant-happen) writes the states as a union's cases, so the cases are where those names live.
+- **Name the domain's states in the words a person would use for them, not a library's,** such as `online` and `offline` rather than a sync library's `connected` and `disconnected`. [Wording](../user-experience/wording.md#terms) lists those words. [_Honest types_](code-design-principles.md#6-honest-types-let-the-types-rule-out-states-that-cant-happen) writes the states as a union's cases, so the cases are where those names live.
 - **Keep a library's own terms in the adapter that translates them,** under `src/sync/` or `src/services/`: its status strings, and words such as awareness, presence, peer and client id. Only the adapter says how the library's states map onto the domain's. [_Deep modules_](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour) has a module hide what its callers needn't carry, and the library's states are that.
 - **Name the adapter's own types for the library,** such as `LiveblocksStatus`, so a reader can tell which side of the translation a name is on.
 - **Use the person's words in the domain's comments too,** such as "another phone" rather than "a peer".
@@ -37,7 +37,7 @@ A state the domain describes, such as who's in the room with you, is named for t
 ```ts
 // Wrong: the domain repeats a library's states, so its callers learn the library's rules.
 type RoomSnapshot = {
-  readonly connection: { readonly status: 'connected' | 'reconnecting' | 'disconnected' };
+  readonly connection: { readonly status: 'connected' | 'disconnected' };
 };
 
 // Right: the domain says what a person sees; src/sync/ maps the library's states onto it.
