@@ -224,6 +224,19 @@ export type WhoIsHere =
   | { readonly status: 'reconnecting'; readonly here: readonly Person[] }
   | { readonly status: 'offline'; readonly wereHere: readonly Person[] };
 
+/** The people `whoIsHere` holds: here now, here a moment ago, or here when the room went offline. */
+export function peopleHeldBy(whoIsHere: WhoIsHere): readonly Person[] {
+  switch (whoIsHere.status) {
+    case 'opening':
+      return [];
+    case 'online':
+    case 'reconnecting':
+      return whoIsHere.here;
+    case 'offline':
+      return whoIsHere.wereHere;
+  }
+}
+
 /**
  * Everything a room shows: its details, participants and items, read from the room's document,
  * and who's in the room with you, which the app tracks itself rather than storing.

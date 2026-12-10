@@ -9,7 +9,7 @@
 //   the room's other clients, and later sends `restored`, or `failed` when it gives up;
 // - the Yjs awareness doesn't say it has changed when Liveblocks forgets them, so this freezes the
 //   list as it stood, rather than trusting the awareness while the connection is lost.
-import type { Person, WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import { type Person, type WhoIsHere, peopleHeldBy } from '@/domain/receipt/roomSnapshot';
 
 /** Liveblocks' connection status, as its room reports it. */
 export type LiveblocksStatus =
@@ -28,24 +28,11 @@ export type RoomSignal =
   | { readonly kind: 'lostConnection'; readonly event: LostConnectionEvent }
   | { readonly kind: 'awarenessChanged' };
 
-/** The people `whoIsHere` holds: here now, here a moment ago, or here when the room went offline. */
-function heldPeople(whoIsHere: WhoIsHere): readonly Person[] {
-  switch (whoIsHere.status) {
-    case 'opening':
-      return [];
-    case 'online':
-    case 'reconnecting':
-      return whoIsHere.here;
-    case 'offline':
-      return whoIsHere.wereHere;
-  }
-}
-
 /** Offline, with the people as they stood when the room went offline. */
 function goneOffline(whoIsHere: WhoIsHere): WhoIsHere {
   return whoIsHere.status === 'offline'
     ? whoIsHere
-    : { status: 'offline', wereHere: heldPeople(whoIsHere) };
+    : { status: 'offline', wereHere: peopleHeldBy(whoIsHere) };
 }
 
 function afterStatus(
@@ -62,7 +49,7 @@ function afterStatus(
     case 'reconnecting':
       return whoIsHere.status === 'offline'
         ? whoIsHere
-        : { status: 'reconnecting', here: heldPeople(whoIsHere) };
+        : { status: 'reconnecting', here: peopleHeldBy(whoIsHere) };
     case 'disconnected':
       return goneOffline(whoIsHere);
   }

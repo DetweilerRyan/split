@@ -1,4 +1,4 @@
-import type { Person, WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import { type Person, type WhoIsHere, peopleHeldBy } from '@/domain/receipt/roomSnapshot';
 
 /**
  * How the room shows who's here: the faces' ring colour, the people whose faces Share shows,
@@ -6,11 +6,12 @@ import type { Person, WhoIsHere } from '@/domain/receipt/roomSnapshot';
  * those who were here when the room went offline.
  */
 export function whoIsHereDisplay(whoIsHere: WhoIsHere) {
+  const people = peopleHeldBy(whoIsHere);
   switch (whoIsHere.status) {
     case 'opening':
       return {
         offline: false,
-        people: [],
+        people,
         known: false,
         ringColor: 'border-amber-400',
         shareName: 'Share. Connecting',
@@ -18,26 +19,26 @@ export function whoIsHereDisplay(whoIsHere: WhoIsHere) {
     case 'online':
       return {
         offline: false,
-        people: whoIsHere.here,
+        people,
         known: true,
         ringColor: 'border-emerald-500',
-        shareName: shareName('Connected', whoIsHere.here, 'here'),
+        shareName: shareName('Connected', people, 'here'),
       };
     case 'reconnecting':
       return {
         offline: false,
-        people: whoIsHere.here,
+        people,
         known: true,
         ringColor: 'border-amber-400',
-        shareName: shareName('Reconnecting', whoIsHere.here, 'here'),
+        shareName: shareName('Reconnecting', people, 'here'),
       };
     case 'offline':
       return {
         offline: true,
-        people: whoIsHere.wereHere,
+        people,
         known: true,
         ringColor: 'border-slate-400',
-        shareName: shareName('Offline', whoIsHere.wereHere, 'were here'),
+        shareName: shareName('Offline', people, 'were here'),
       };
   }
 }
