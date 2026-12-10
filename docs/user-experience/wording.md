@@ -54,7 +54,8 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers).
 
-- **Show the currency code beside an amount whenever the room shows more than one currency,** such as "EUR 84.00", and always on a converted total.
+- **Show the currency code beside an amount whenever the room shows more than one currency,** such as "EUR 84.00".
+- **Always show it on a converted total.**
 - **Use the bare symbol only when the room shows one currency.**
 - **Let `Intl.NumberFormat` place the sign.**
 - **Show every amount with all of its currency's minor digits:** none for JPY, two for EUR, three for KWD.
@@ -66,7 +67,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 ## People
 
-Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
+Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and the [invariants](design-principles.md#invariants).
 
 - **Say what the table has left to do, not who hasn't done it,** such as "3 drinks still to settle", not "Priya hasn't paid".
 

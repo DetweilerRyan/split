@@ -14,7 +14,7 @@ The owner settled the content in a Claude Code session on 2026-12-10, after rese
 - **"Own tap" became "own input (a tap, keypress or gesture)"** over the fifth and sixth reviews of #353, on 2026-12-10. It clarifies the owner's wording rather than changing it: gestures and the keyboard were always meant. The heading's anchor changed with it. **(house choice)**
 - **_Honest interface_'s money sentence adds "plus what's unclaimed"** in the fifth review of #353, on 2026-12-10, since what everyone owes adds up to the bill only once nothing is unclaimed. **(house choice)**
 - **_Continuity_ opens a thing "from what opened it, or from the edge it belongs to",** in the fifth review of #353, on 2026-12-10, so a sheet entering from its edge fits the principle. **(house choice)**
-- **_Calm_'s wording is the owner's:** "the layout moves only for the person's own tap; values others change update in place, where they'll look". The first draft, "move only what the person moved", read as narrower than the owner meant. **(house choice)**
+- **_Calm_'s first wording was the owner's:** "the layout moves only for the person's own tap; values others change update in place, where they'll look". The first draft, "move only what the person moved", read as narrower than the owner meant. **(house choice)** Softened later, as [Defaults and invariants](#defaults-and-invariants) says.
 - **Claims show whose claim each one is, not who tapped it,** so _one shared table_ promises no credit for who changed what. **(house choice)**
 - **Where the app breaks a rule today, the topic document lists it as a known exception,** linking the issue that fixes it. [#346](https://github.com/DetweilerRyan/split/issues/346) covers most of them, such as the motion, the small targets, the loading screen and the missing undo. Each topic document names the issue for each of its exceptions. **(house choice)**
 - **Movement others cause may be in proportion to how much it matters,** so Share's growing faces aren't an exception to _calm_, as [Movement others cause](#movement-others-cause) says. **(house choice)**
@@ -141,12 +141,12 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying to have the motion follow that gesture". **(evidence)** The survey's other ideas are listed [below](#the-survey-of-other-guidelines).
 - **Following the finger, and carrying on at its speed,** are from the same talk. **(evidence)** Swipe-to-dismiss sheets are [#348](https://github.com/DetweilerRyan/split/issues/348).
 - **The overshoot example is a flicked card,** since a sheet uses scrolling's own momentum. Changed in the tenth review of #353, on 2026-12-10. **(house choice)**
-- **"After the screen loads, nothing pops in, vanishes or jumps"** replaced "Nothing appears" over the two reviews of #353, on 2026-12-10, so the principle agrees with the rule that nothing animates in on load. **(house choice)**
+- **Superseded: "After the screen loads, nothing pops in, vanishes or jumps"** replaced "Nothing appears" over the two reviews of #353, on 2026-12-10, so the principle agrees with the rule that nothing animates in on load. **(house choice)** Softened later, as [Defaults and invariants](#defaults-and-invariants) says.
 
 ## When two principles pull apart
 
 - **Honest interface over earned features for a reachable state.** [#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)'s message is the model: minimal and honest, with no workaround. **(house choice)**
-- **Calm bounds just in time,** so a timely action never arrives by moving the screen under the person. **(house choice)**
+- **Calm bounds just in time,** so a timely action doesn't arrive by moving the screen under the person. **(house choice)**
 - **Calm bounds honest interface on delivery,** so telling the truth doesn't become an interruption. **(house choice)**
 
 The three precedences came from the session's research and the owner settled them with the principles. The wording is the session's. **(house choice)**
@@ -182,7 +182,7 @@ The owner's decision on 2026-12-10, after review round 1 listed Share's growing 
 
 > "add some nuance that allows for the honest interface (or a different more relevant principle) to justify un-initiated movement and or displacement that is obtrusive in proportion to the relevance and importance of the visual change/update is to the end user. ie. animating in the faces in the share button provides visual confirmation that others have actually joined the receipt room. it being this prominent also reinforces in the user the fact that this page is actually live and real time so when others add their claims, it's not as jarring when the ui updates because their expectations have been set that the ui may update because of other people's input."
 
-- **So _calm_ keeps its default,** that the layout moves only for the person's own input, and adds a test of proportion for changes others cause. **(house choice)**
+- **So _calm_ keeps its default,** that mostly the person's own input moves the layout, and adds a test of proportion for changes others cause. **(house choice)**
 - **_Honest interface_ and _one shared table_ give the justification:** the move shows what's true, that people joined, and that the room is live. **(house choice)**
 - **Sources that support it:**
   - Nielsen's first heuristic, visibility of system status ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)), which _calm_'s sources were already in tension with **(evidence)**;
@@ -209,9 +209,11 @@ The owner's decisions of 2026-12-10, answering how many review findings came fro
 - **Why:** in the fifth to tenth reviews of #353, about half the important findings came from an absolute rule meeting a settled case. Examples are Share's faces, an Undo above the reader, and an insertion that can't wait. **(house choice)**
 - **The principles are strong defaults,** weighed against each other as "When two principles pull apart" says. **(house choice)**
 - **A short, named list of invariants is absolute.** Each guards against harm no other principle outweighs: a lost cue, a mis-tap, a blocked tap, a person singled out, a nudged tip, or money that doesn't add up. **(house choice)**
-- **Each invariant is stated once,** in its own section. The principles that held it as a bullet now leave it to that section, and _honest interface_ points to it for the money's total. **(house choice)**
+- **Each invariant is stated once, and applied by name where a topic rule needs it,** in its own section. The principles that held it as a bullet now leave it to that section, and _honest interface_ points to it for the money's total. **(house choice)**
 - **_Calm_'s headline became "Mostly the person's own input moves the layout; others' changes move it only as much as they matter".** The old "moves only for the person's own input" was the owner's wording. **(house choice)**
 - **_Continuity_ became "Avoid things popping in or vanishing; show where they came from",** replacing "nothing pops in, vanishes or jumps". **(house choice)**
 - **_Calm_ interrupts "rarely, for what ends the room or can't be undone",** replacing a closed "only for…" list. Feedback and states' confirm list now gives the common cases. **(house choice)**
-- **Topic documents say "never" only for an invariant or a hard technical fact.** Elsewhere they say "avoid" or "prefer", with what to do when it can't be helped. The 44px target and 320px rules stay as stated. **(house choice)**
+- **Topic documents say "never" only for an invariant, a hard technical fact, or a definition.** Elsewhere they say "avoid" or "prefer", with what to do when it can't be helped. The 44px target and 320px rules stay as stated. **(house choice)**
+- **A press ends when its tap is cancelled,** so a swipe that starts on a control doesn't count as moving a pressed control. The coordinating session's call in the twelfth review of #353, on 2026-12-10. **(house choice)**
+- **"Never" also fits a definition,** such as a glossary term's meaning, from the twelfth review of #353, on 2026-12-10. **(house choice)**
 - **"Your own taps never wait and never get lost" in _one shared table_ stays,** since it states what the room's local-first design guarantees. **(house choice)**
