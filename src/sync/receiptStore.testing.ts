@@ -54,11 +54,19 @@ export type StoredRoom = {
 };
 
 /**
- * The snapshot a room holding `stored` shows. It writes `stored` into an in-memory Yjs document in
- * the shape peers store, and reads it back through a real `ReceiptStore`. So each value decodes, and
- * participants and items are filtered and ordered, as they are in the app.
+ * The snapshot a room holding `stored` shows. It's what `storeHolding` reads, so each value decodes,
+ * and participants and items are filtered and ordered, as they are in the app.
  */
 export function roomSnapshotOf(stored: StoredRoom): RoomSnapshot {
+  return storeHolding(stored).getSnapshot();
+}
+
+/**
+ * A real `ReceiptStore` over a room holding `stored`, for a container that reads and changes it. It
+ * writes `stored` into an in-memory Yjs document in the shape peers store, so no network is
+ * involved, and its new items get the ids `itemIdsInTurn` makes.
+ */
+export function storeHolding(stored: StoredRoom): ReceiptStore {
   const room = { ...emptyRoom, ...stored };
   const ydoc = new Y.Doc();
   const store = storeOver(ydoc);
@@ -79,7 +87,7 @@ export function roomSnapshotOf(stored: StoredRoom): RoomSnapshot {
   });
   store.setConnection(room.connection);
   store.setPeers(room.peers);
-  return store.getSnapshot();
+  return store;
 }
 
 /** A Yjs map holding `entries`, as a peer stores a participant or an item. */

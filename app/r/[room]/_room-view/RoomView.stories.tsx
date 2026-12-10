@@ -1,0 +1,328 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useState } from 'react';
+import { expect } from 'storybook/test';
+import type { Participant } from '@/domain/receipt/roomSnapshot';
+import { roomIdSchema } from '@/domain/room/roomId';
+import { fakeDevice } from '@/sync/deviceStorage.testing';
+import {
+  type StoredItem,
+  type StoredRoom,
+  participantNamed,
+  storeHolding,
+} from '@/sync/receiptStore.testing';
+import { createSavedIdentity, savedIdentityKey } from '@/sync/savedIdentity';
+import { AppBar } from './_app-bar/AppBar';
+import type { RateFetcher } from './exchangeRateState';
+import { fakeRateFetcher } from './exchangeRateState.testing';
+import { IdentityModal } from './IdentityModal';
+import { fakePageHide } from './pageHide.testing';
+import { ParticipantCards } from './ParticipantCards';
+import { ReceiptEditor } from './ReceiptEditor';
+import { ReceiptSummary } from './ReceiptSummary';
+import { RestaurantModal } from './RestaurantModal';
+import { RoomItems } from './RoomItems';
+import { type RoomServices, type RoomSlots, RoomView } from './RoomView';
+import { fakeScheduler } from './scheduler.testing';
+import { ShareModal } from './ShareModal';
+import { Toast } from './Toast';
+import { fakeViewerLocale } from './viewerLocale.testing';
+
+const roomId = roomIdSchema.parse('split-r1');
+
+const ryan = participantNamed('Ryan', 0);
+const sam = participantNamed('Sam', 1);
+const jo = participantNamed('Jo', 2);
+
+/** 2026-03-07 at 19:45 UTC, the time the editor's clock stands at. */
+function now() {
+  return 1_772_912_700_000;
+}
+
+/** Who you are, told to the room's peers. A story has no peers to tell. */
+function tellPeers() {}
+
+type RoomProps = {
+  /** What the room holds, as peers store it. */
+  readonly room: StoredRoom;
+  /** The identity this device saved for the room, or `null` when it saved none. */
+  readonly saved: Participant | null;
+  /** Where the editor gets exchange rates. */
+  readonly rateFetcher: RateFetcher;
+};
+
+/**
+ * The room as its root binds it, over a store holding `room` and fakes of what the root binds to the
+ * browser: the clipboard, the toast's scheduler, which stands still, and the device's storage, which
+ * holds `saved`. Its slots render the real components, as the root's do, and the editor's rates come
+ * from `rateFetcher`. Each render gets a room of its own, so a story's play starts afresh.
+ */
+function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
+  const [bound] = useState(() => {
+    const store = storeHolding(room);
+    const device = fakeDevice(saved === null ? {} : { [savedIdentityKey(roomId)]: saved.id });
+    const services: RoomServices = {
+      clipboard: { writeText: () => Promise.resolve() },
+      origin: 'https://split.example',
+      scheduler: fakeScheduler(),
+      savedIdentity: createSavedIdentity(device),
+    };
+    const slots: RoomSlots = {
+      appBar: (props) => <AppBar {...props} />,
+      items: (props) => <RoomItems {...props} store={store} />,
+      editor: (props) => (
+        <ReceiptEditor {...props} store={store} rateFetcher={rateFetcher} now={now} />
+      ),
+      summary: (props) => <ReceiptSummary {...props} />,
+      people: (props) => <ParticipantCards {...props} />,
+      identityModal: (props) => <IdentityModal {...props} />,
+      restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
+      shareModal: (props) => <ShareModal {...props} />,
+      toast: <Toast />,
+    };
+    return { provider: { store, setIdentity: tellPeers }, services, slots };
+  });
+  return (
+    <RoomView
+      roomId={roomId}
+      provider={bound.provider}
+      slots={bound.slots}
+      services={bound.services}
+    />
+  );
+}
+
+/** The dinner's details, as the room stores them. */
+const details = {
+  title: 'Trattoria Da Enzo',
+  purchasedAt: '2026-03-06T19:30',
+  mealType: 'Dinner',
+  address: 'Via dei Genovesi 30, 00153 Roma',
+  phone: '+39 06 581 2260',
+  website: 'https://www.daenzoal29.com',
+  currency: 'EUR',
+  total: 45.8,
+  cardTipEur: 3,
+};
+
+/** Who's online besides you. */
+const peers = [
+  { id: 'peer-1', name: 'Ryan' },
+  { id: 'peer-2', name: 'Jo' },
+];
+
+/** The dinner holding `items`, which Ryan, Sam and Jo split. `meta` adds to or changes its details. */
+function dinnerOf(
+  items: readonly StoredItem[],
+  meta: Readonly<Record<string, unknown>> = {},
+): StoredRoom {
+  return {
+    meta: { ...details, ...meta },
+    participants: [ryan, sam, jo],
+    items,
+    peers,
+  };
+}
+
+/** Some of the dinner claimed: one item each, one shared, and two no one has claimed. */
+const partlyClaimed: readonly StoredItem[] = [
+  { name: 'Margherita', en: 'Tomato and mozzarella pizza', eur: 12, claimedBy: [ryan] },
+  { name: 'Diavola', en: 'Spicy salami pizza', eur: 13.5, claimedBy: [sam] },
+  { name: 'Tiramisu', eur: 7.5, claimedBy: [ryan, jo] },
+  { name: 'Vino della casa', en: 'House wine, half litre', eur: 10, claimedBy: [] },
+  { name: 'Espresso', eur: 2.8, claimedBy: [] },
+];
+
+/** The same dinner with every item claimed. */
+const fullyClaimed: readonly StoredItem[] = [
+  { name: 'Margherita', en: 'Tomato and mozzarella pizza', eur: 12, claimedBy: [ryan] },
+  { name: 'Diavola', en: 'Spicy salami pizza', eur: 13.5, claimedBy: [sam] },
+  { name: 'Tiramisu', eur: 7.5, claimedBy: [ryan, jo] },
+  { name: 'Vino della casa', en: 'House wine, half litre', eur: 10, claimedBy: [ryan, sam, jo] },
+  { name: 'Espresso', eur: 2.8, claimedBy: [jo] },
+];
+
+/** The dinner as it's first shared: its items, unclaimed, and no one on the bill yet. */
+const newRoom: StoredRoom = {
+  meta: details,
+  items: partlyClaimed.map((item) => ({ ...item, claimedBy: [] })),
+  peers,
+};
+
+/** The dinner shown in dollars, at a rate looked up the day before. */
+const inDollars = { displayCurrency: 'USD', rate: 1.0842, rateDate: '2026-03-06' };
+
+const dishes = [
+  [
+    'Spaghettoni alla chitarra con vongole veraci e bottarga',
+    'Thick spaghetti with clams and mullet roe',
+  ],
+  ['Carciofi alla giudia croccanti con mentuccia romana', 'Crisp fried artichokes with Roman mint'],
+  [
+    'Saltimbocca di vitello al vino bianco e salvia fresca',
+    'Veal with prosciutto, white wine and sage',
+  ],
+  [
+    'Rigatoni con la pajata e pecorino romano stagionato',
+    'Rigatoni with veal intestine and aged pecorino',
+  ],
+  [
+    'Fiori di zucca ripieni di mozzarella e alici',
+    'Courgette flowers stuffed with mozzarella and anchovy',
+  ],
+  ['Abbacchio scottadito con patate al rosmarino', 'Grilled lamb chops with rosemary potatoes'],
+  [
+    'Puntarelle in salsa di acciughe, aglio e limone',
+    'Chicory shoots in anchovy, garlic and lemon dressing',
+  ],
+  ['Coda alla vaccinara con sedano e cacao amaro', 'Oxtail stew with celery and bitter cocoa'],
+  ['Supplì al telefono con ragù di manzo', 'Fried rice balls with beef ragù and mozzarella'],
+  ['Crostata di visciole e ricotta di pecora', 'Sour cherry and sheep ricotta tart'],
+] as const;
+
+const portions = ['per il tavolo', 'porzione doppia', 'senza glutine', 'da asporto'];
+
+/** Who claims each of the long receipt's items, in turn: Ryan, Sam, Jo, or no one. */
+const claimers = [[ryan], [sam], [jo], []] as const;
+
+/**
+ * Forty items with long names, as a big table's receipt has: each dish in four portions, claimed in
+ * turn by Ryan, Sam, Jo or no one. The receipt prints no total, so none is checked against them.
+ */
+const longReceipt: readonly StoredItem[] = portions.flatMap((portion, round) =>
+  dishes.map(([name, en], index) => ({
+    name: `${name}, ${portion}`,
+    en,
+    eur: 8 + ((index * 7 + round * 3) % 17) + 0.5 * (round % 2),
+    claimedBy: claimers[(index + round) % claimers.length] ?? [],
+  })),
+);
+
+// The editing fields keep what's typed when the page hides, so they need the page's hiding,
+// which the room's root provides. The story provides a fake in its place.
+const { wrapper: PageHide } = fakePageHide();
+
+// Amounts and times are written in the viewer's locale and time zone, which the room's root
+// provides. The story provides fixed ones, en-US and UTC, in their place.
+const { wrapper: ViewerLocale } = fakeViewerLocale();
+
+const smallPhone = { viewport: { value: 'smallPhone', isRotated: false } };
+
+const meta = {
+  component: BoundRoom,
+  decorators: [
+    (Story) => (
+      <PageHide>
+        <ViewerLocale>
+          <Story />
+        </ViewerLocale>
+      </PageHide>
+    ),
+  ],
+  args: {
+    room: dinnerOf(partlyClaimed),
+    saved: sam,
+    rateFetcher: fakeRateFetcher({
+      cached: { rate: 1.0842, date: '2026-03-06' },
+      fresh: { rate: 1.0871, date: '2026-03-07' },
+    }),
+  },
+  // The room spans the page, so it renders without Storybook's padding.
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta<typeof BoundRoom>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** A new room: the receipt's items, and no one on the bill yet, so you haven't said who you are. */
+export const NotChosen: Story = {
+  args: { room: newRoom, saved: null },
+};
+
+/** Saying who you are: the picker, over a room no one has joined yet. */
+export const ChoosingWhoYouAre: Story = {
+  args: { room: newRoom, saved: null },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Who are you?' }));
+    await expect(await canvas.findByRole('dialog')).toBeVisible();
+  },
+};
+
+/** Sam's view of a dinner partly claimed. */
+export const PartlyClaimed: Story = {};
+
+/** The same on a 320px phone. */
+export const PartlyClaimedSmallPhone: Story = { globals: smallPhone };
+
+/** Every item claimed, so each person's share is settled. */
+export const FullyClaimed: Story = {
+  args: { room: dinnerOf(fullyClaimed) },
+};
+
+/** The receipt in euros, and each share converted to dollars at a looked-up rate. */
+export const Converted: Story = {
+  args: { room: dinnerOf(partlyClaimed, inDollars) },
+};
+
+/** Refreshing the rate fails, as offline: the editor keeps the day-old rate, and says so. */
+export const RateRefreshFailed: Story = {
+  args: {
+    room: dinnerOf(partlyClaimed, inDollars),
+    rateFetcher: fakeRateFetcher({ cached: { rate: 1.0842, date: '2026-03-06' }, fresh: null }),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit receipt' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Refresh' }));
+    await expect(
+      await canvas.findByText("Couldn't refresh – showing the rate from 2026-03-06."),
+    ).toBeVisible();
+  },
+};
+
+/** Offline, with no one else online. */
+export const Offline: Story = {
+  args: { room: { ...dinnerOf(partlyClaimed), connection: { status: 'disconnected' }, peers: [] } },
+};
+
+/** Reconnecting after the connection dropped. */
+export const Reconnecting: Story = {
+  args: { room: { ...dinnerOf(partlyClaimed), connection: { status: 'reconnecting' } } },
+};
+
+/** Values a peer stored that don't decode: an item's price, the tip, the total and the rate's day. */
+export const UnreadableValues: Story = {
+  args: {
+    room: dinnerOf(
+      [
+        ...partlyClaimed,
+        { name: 'Coperto', en: 'Cover charge', eur: 'two euros fifty per person', claimedBy: [] },
+      ],
+      { ...inDollars, cardTipEur: 'three euros', total: 'about fifty', rateDate: 'last week' },
+    ),
+  },
+};
+
+/** A big table's receipt: forty items with long names. */
+export const LongReceipt: Story = {
+  args: {
+    room: dinnerOf(longReceipt, {
+      title: 'Ristorante Pizzeria Al Vecchio Mulino di Trastevere',
+      total: '',
+    }),
+  },
+};
+
+/** The same long receipt on a 320px phone. */
+export const LongReceiptSmallPhone: Story = { ...LongReceipt, globals: smallPhone };
+
+/** Editing: the editor above the items, which show their fields. */
+export const Editing: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit receipt' }));
+    await expect(
+      canvas.getByRole('heading', { name: 'Edit receipt and bank reconciliation' }),
+    ).toBeVisible();
+  },
+};
+
+/** Editing on a 320px phone. */
+export const EditingSmallPhone: Story = { ...Editing, globals: smallPhone };

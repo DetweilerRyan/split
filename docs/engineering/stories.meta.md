@@ -20,9 +20,11 @@ A story provides a fixed locale and time zone since [#300](https://github.com/De
 
 Storybook's own `write-stories` skill mocks modules with `sb.mock`. That conflicts with [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies)' ban on mocking the repository's own modules, so the rule here bans both.
 
+A container's story binds it in a component of the story file, since [#313](https://github.com/DetweilerRyan/split/issues/313). A container's store is a `ReceiptStore` over a `Y.Doc`, and a `play` changes it. Built at module load and passed as an arg, the store would keep one story's changes into its next render. Storybook also sends args to its manager, so they stay plain data. Built in the component's `useState` initializer, each render starts from the story's data. The component renders the real slots, as the root's `roomSlots` does, rather than importing the root, which would bring in the Liveblocks provider and the browser's services.
+
 ## The first stories cover presentational components only
 
-The coordinator's brief for #305 asked for stories of the room view's presentational components first; #305 itself doesn't set the scope. In review round 1 on #307, the [owner added](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562559516) `RestaurantModal`, `ShareModal`, `IdentityModal`, `Toast` and `UnreadableNote`. Containers such as `RoomView` wait for [#299](https://github.com/DetweilerRyan/split/issues/299)'s second pull request, which was migrating their wiring at the time.
+The coordinator's brief for #305 asked for stories of the room view's presentational components first; #305 itself doesn't set the scope. In review round 1 on #307, the [owner added](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562559516) `RestaurantModal`, `ShareModal`, `IdentityModal`, `Toast` and `UnreadableNote`. Containers such as `RoomView` wait for [#299](https://github.com/DetweilerRyan/split/issues/299)'s second pull request, which was migrating their wiring at the time. [#313](https://github.com/DetweilerRyan/split/issues/313) added them once it merged.
 
 - **AppBar's "Long text" story shows today's bug,** a long name covering the title, which [#308](https://github.com/DetweilerRyan/split/issues/308) fixes in its own pull request, as the owner chose.
 - **Stories open at a phone's width,** 390px, with 320px and desktop in the toolbar, as the [owner chose](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562559516). The app is designed for phones first.
