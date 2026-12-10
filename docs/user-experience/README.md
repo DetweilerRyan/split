@@ -23,7 +23,7 @@ How a design is made, from job stories to approved stories, is [Discovery](../di
 Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the engineering index, with two differences:
 
 - **Write the document as `docs/user-experience/<topic>.md`,** with its row in the index above.
-- **Start each rules section with a line linking up to the principle it serves** in [Design principles](design-principles.md). Never link a principle down to the document. A section may also link an [invariant](design-principles.md#invariants) it applies.
+- **Start each rules section with a line linking up to the principle it serves** in [Design principles](design-principles.md). Never link a principle down to the document. A section may also link the principle whose invariant it applies.
 
 ## Known exceptions
 

@@ -67,7 +67,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 ## People
 
-Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and the [invariants](design-principles.md#invariants).
+Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and [its invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 
 - **Say what the table has left to do, not who hasn't done it,** such as "3 drinks still to settle", not "Priya hasn't paid".
 
