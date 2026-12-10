@@ -34,6 +34,7 @@ Checked on 2026-12-10, against `src/sync/yjsProvider.ts` and `src/sync/receiptSt
 
 ## Presence
 
+- **Presence freezes and dims while this phone is offline,** since this phone can't know who's there. The reason moved here from the rule in the third review of #353, on 2026-12-10.
 - **Online people only, frozen and dimmed while offline:** the owner's decisions on [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590787413), after [the decisions on who's in the room](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830). **(house choice)**
 - **Nobody in the room until they've said who they are,** with the receipt they're joining shown first: the owner's decisions on [#339](https://github.com/DetweilerRyan/split/issues/339#issuecomment-7594429056), not built yet. **(house choice)**
 - **Whose claim each one is** is what the room stores, so it's what the screen can show truthfully. Figma shows who is changing what ([How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)); the room has no record of who tapped, so it doesn't. Showing that, rather than a conflict dialog, is a design choice. **(opinion)**

@@ -25,6 +25,10 @@ Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the 
 - **Write the document as `docs/user-experience/<topic>.md`,** with its row in the index above.
 - **Start each rules section with a line linking up to the principle it serves** in [Design principles](design-principles.md). Never link a principle down to the document.
 
+## Known exceptions
+
+Each topic document ends with its known exceptions. Known exceptions list the breaks found so far, each against an issue. An unlisted break is still a break: follow the rule, and add the exception when you find one.
+
 ## Changing this document
 
 The reasons for this folder and its layout are in [README.meta.md](README.meta.md). Read it only when changing or questioning it.

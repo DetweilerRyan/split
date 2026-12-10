@@ -32,7 +32,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
   - W3C's [Making Content Usable for People with Cognitive and Learning Disabilities](https://www.w3.org/TR/coga-usable/): controls and content don't move unexpectedly, the user controls when content changes, and interruptions are limited **(evidence)**.
   - web.dev's [Cumulative Layout Shift](https://web.dev/articles/cls): a shift within 500 ms of the user's input doesn't count against the page. That's where [Layout and motion](layout-and-motion.md#what-may-move)'s 500 ms comes from **(evidence)**.
   - Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/): overused confirmations get dismissed without reading, and undo complements a confirmation rather than replacing it **(evidence)**.
-- **It folds in forgiveness,** undo over confirm, **and social norms,** never singling anyone out. Neither became a principle of its own. **(house choice)**
+- **It folds in forgiveness,** undo over confirm, **and social norms,** never singling anyone out. Neither became a principle of its own. **(house choice)** Calm Technology's "respect social norms" is about introducing technology gradually, so the rule is a house choice inspired by it, not its finding.
 - **Decisions it came from:**
   - the invite card stays static, with a Hide control, so only the person's own tap changes its height ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591351925));
   - the offline texture fades in and out ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066));
@@ -66,7 +66,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 ### 4. Just in time
 
-- **"A new action or control" appears only on the person's own action or on load.** What others add to the room isn't covered; [Layout and motion](layout-and-motion.md#what-may-move) fades it in place. The coordinating session's call in the second review of #353, on 2026-12-10. **(house choice)**
+- **"A new action or control" appears only on the person's own action or on load.** Controls that come with what others add to the room fade in place instead, as the principle now says, a carve-out the coordinating session moved into the rule text in the third review of #353, on 2026-12-10. What others add isn't covered; [Layout and motion](layout-and-motion.md#what-may-move) fades it in place. The coordinating session's call in the second review of #353, on 2026-12-10. **(house choice)**
 - **Sources:** Nielsen Norman Group on [progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/), and Nielsen's heuristic 6, recognition rather than recall **(evidence)**.
 - **Decisions it came from:**
   - the invite card shows while the person is alone, when inviting is the job ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575795112));

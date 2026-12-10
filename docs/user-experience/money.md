@@ -17,7 +17,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **Split tax and service charge in proportion to what each person claimed,** as the tip is split. They aren't items to claim.
 - **Record the tip the table agreed.** Never suggest, preselect or rank tips.
-- **Never single out what one person tipped.**
+- **Never single out what one person tipped.** A person's proportional part of the tip, in their own breakdown, doesn't count.
 
 ## Showing the working
 
@@ -31,7 +31,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
     - any rounding;
     - the rate;
   - **for the table,** the reconciliation [below](#adding-up).
-- **Show rounding only in a person's breakdown,** as the minor unit it moved, such as "+0.01 rounding". Keep it off the headline total.
+- **Show rounding only in a person's breakdown,** as the minor unit it moved, such as "+€0.01 rounding". Keep it off the headline total.
 - **Write a rounding line in the currency of the amount it adjusts.**
 
 ## Adding up
@@ -40,6 +40,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **Reconcile in one visible line,** such as "Everyone owes €84.00 + unclaimed €6.50 = bill €90.50".
 - **Flag the line when it doesn't add up.**
+- **Write the line in the receipt's currency.**
+- **Show the converted total beside the line** when the room converts.
 - **Make the copied summary match the line.**
 
 ## States
