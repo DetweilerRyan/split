@@ -1,7 +1,8 @@
-import { ChevronRight, Maximize2, QrCode, X } from 'lucide-react';
+import { ChevronRight, LinkIcon, Maximize2, QrCode, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { mergeClasses } from '@/utils/mergeClasses';
 import { qrSvgPath } from '@/utils/qr';
+import { shortRoomLink } from './shortRoomLink';
 
 type InviteCardProps = {
   /** The room's link, which the code holds. */
@@ -23,7 +24,8 @@ function fold(shown: boolean) {
 
 /**
  * Asks you to bring the table in: the whole card is one button that opens the share dialog, with
- * the code bigger and the link to send, and a separate × hides it. It's the same whoever is here, so nothing the room does moves the list under it. Only you change its
+ * the code bigger and the link to send. It shows the link shortened in a small field, from the same
+ * `url` the code holds, and a separate × hides it. It's the same whoever is here, so nothing the room does moves the list under it. Only you change its
  * size: its × shrinks it to one slim row, and the row opens it again, each animating over about
  * 300ms, or at once with reduced motion. Which it shows isn't remembered across reloads.
  */
@@ -38,7 +40,7 @@ export function InviteCard({ url, onShare, className }: InviteCardProps) {
   const row = useRef<HTMLButtonElement>(null);
   const qr = qrSvgPath(url);
   const animate =
-    'grid transition-[grid-template-rows,opacity] duration-300 motion-reduce:transition-none';
+    'grid grid-cols-[minmax(0,1fr)] transition-[grid-template-rows,opacity] duration-300 motion-reduce:transition-none';
 
   useEffect(() => {
     if (!focusAfterToggle.current) return;
@@ -86,6 +88,12 @@ export function InviteCard({ url, onShare, className }: InviteCardProps) {
                   link to send
                 </span>
                 .
+              </span>
+              <span className="mt-0.5 flex min-w-0 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2 py-1.25 text-indigo-900">
+                <LinkIcon size={14} aria-hidden="true" className="shrink-0 text-indigo-600" />
+                <span className="truncate font-mono text-[11px] font-bold">
+                  {shortRoomLink(url)}
+                </span>
               </span>
             </span>
             <ChevronRight
