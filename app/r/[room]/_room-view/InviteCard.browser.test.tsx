@@ -9,7 +9,8 @@ import { InviteCard } from './InviteCard';
 const url = 'https://split.example/r/trattoria-luigi-7f3k';
 
 /** The card's name, as one button: its words. */
-const card = 'Splitting with the table? Tap for a bigger code to scan, or the link to send.';
+const card =
+  'Splitting with the table? Tap for a bigger code to scan, or the link to send. split.example/r/trattori…';
 
 /** The slim row's name, once the card is hidden: its words. */
 const rowName = 'Invite the table Show QR';
@@ -46,7 +47,7 @@ describe('InviteCard', () => {
     await expect
       .element(screen.getByRole('button', { name: card, exact: true }))
       .toHaveTextContent(
-        'Splitting with the table?Tap for a bigger code to scan, or the link to send.',
+        'Splitting with the table?Tap for a bigger code to scan, or the link to send.split.example/r/trattori…',
       );
     await expect.element(screen.getByRole('button', { name: 'Hide invite' })).toBeVisible();
     await expect.element(screen.getByTestId('invite-qr')).toBeVisible();
@@ -64,6 +65,7 @@ describe('InviteCard', () => {
 
   it.each([
     ['its words', 'Splitting with the table?'],
+    ['its link', 'split.example/r/trattori…'],
     ['its code', null],
   ] as const)('opens sharing when you tap %s', async (_part, text) => {
     const { screen, onShare } = await renderCard();
@@ -80,6 +82,25 @@ describe('InviteCard', () => {
     expect(onShare).toHaveBeenCalledTimes(2);
     await userEvent.keyboard('{Tab}');
     await expect.element(screen.getByRole('button', { name: 'Hide invite' })).toHaveFocus();
+  });
+
+  it('fits its link in the card on a 320px phone, cutting a long one with an ellipsis', async () => {
+    const long = 'https://split-the-bill-with-everyone-at-the-table.example.com/r/3f9c2a1e7b6d4c0a';
+    const screen = await render(
+      <div style={{ width: 320, paddingInline: 16 }}>
+        <InviteCard url={long} onShare={vi.fn()} />
+      </div>,
+    );
+    const button = screen.getByRole('button', { name: /^Splitting with the table\?/u }).element();
+    const link = screen.getByText(
+      'split-the-bill-with-everyone-at-the-table.example.com/r/3f9c2a1e…',
+    );
+    expect(button.getBoundingClientRect().width).toBe(288);
+    expect(button.scrollWidth).toBe(button.clientWidth);
+    const field = link.element().getBoundingClientRect();
+    expect(field.right).toBeLessThanOrEqual(button.getBoundingClientRect().right);
+    expect(getComputedStyle(link.element()).textOverflow).toBe('ellipsis');
+    expect(link.element().scrollWidth).toBeGreaterThan(link.element().clientWidth);
   });
 
   it('gives the × a touch target of at least 32px', async () => {

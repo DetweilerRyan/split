@@ -14,7 +14,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The card's name, as one button: its words. */
-const card = 'Splitting with the table? Tap for a bigger code to scan, or the link to send.';
+const card =
+  'Splitting with the table? Tap for a bigger code to scan, or the link to send. split.example/r/trattori…';
 
 /** The slim row's name, once the card is hidden: its words. */
 const rowName = 'Invite the table Show QR';
@@ -25,7 +26,8 @@ const rowName = 'Invite the table Show QR';
  */
 export const Card: Story = {
   play: async ({ canvas, userEvent, args }) => {
-    await userEvent.click(canvas.getByText('Splitting with the table?'));
+    await expect(canvas.getByRole('button', { name: card })).toBeVisible();
+    await userEvent.click(canvas.getByText('split.example/r/trattori…'));
     await expect(args.onShare).toHaveBeenCalledOnce();
     await expect(canvas.getByRole('button', { name: 'Hide invite' })).toBeVisible();
   },
