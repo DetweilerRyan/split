@@ -1,4 +1,5 @@
 import { use } from 'react';
+import * as Y from 'yjs';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -53,6 +54,9 @@ function FakeHeading(props: PropsOf<'heading'>) {
   return (
     <section aria-label="Heading">
       <h1>{props.title}</h1>
+      <p>Meal: {props.mealType}</p>
+      <p>Address: {props.address}</p>
+      <p>Paid: {JSON.stringify(props.purchasedAt)}</p>
       <button onClick={props.onDetails}>Heading details</button>
     </section>
   );
@@ -157,7 +161,14 @@ const fakeSlots: RoomSlots = {
 };
 
 async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
-  const store = storeOver();
+  // The heading's details have no setter, as only an assistant writes them, so they go straight
+  // into the room's document, as the assistant's room holds them.
+  const doc = new Y.Doc();
+  const meta = doc.getMap<unknown>('meta');
+  meta.set('mealType', 'Late dinner');
+  meta.set('address', '12 Harbour Street, Porto Vecchio');
+  meta.set('purchasedAt', '2026-03-06T21:45');
+  const store = storeOver(doc);
   store.setMeta('title', 'Trattoria Da Enzo');
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
   store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
@@ -201,6 +212,12 @@ describe('RoomView', () => {
   it("gives each slot the room's receipt", async () => {
     const { screen } = await renderRoom();
     await expect.element(screen.getByRole('heading', { name: 'Trattoria Da Enzo' })).toBeVisible();
+    const heading = screen.getByRole('region', { name: 'Heading' });
+    await expect.element(heading.getByText('Meal: Late dinner')).toBeVisible();
+    await expect
+      .element(heading.getByText('Address: 12 Harbour Street, Porto Vecchio'))
+      .toBeVisible();
+    await expect.element(heading.getByText(/^Paid: .*"2026-03-06T21:45/u)).toBeVisible();
     await expect.element(screen.getByText('Summary of Trattoria Da Enzo')).toBeVisible();
     await expect.element(screen.getByText('Cards for 2 people')).toBeVisible();
   });
