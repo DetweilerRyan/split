@@ -46,6 +46,9 @@ describe('nextWhoIsHere', () => {
 
   it('stays offline, unchanged, while the awareness changes or Liveblocks keeps retrying', () => {
     expect(nextWhoIsHere(offline, { kind: 'awarenessChanged' }, [dana])).toStrictEqual(offline);
+    expect(nextWhoIsHere(offline, { kind: 'status', status: 'connecting' }, [dana])).toStrictEqual(
+      offline,
+    );
     expect(nextWhoIsHere(offline, { kind: 'status', status: 'reconnecting' }, [])).toStrictEqual(
       offline,
     );
