@@ -31,17 +31,19 @@ This document holds the rules those kinds share. [Testing conventions](testing-c
 - **Prefer one When–Then pair per scenario:** one action, then its outcome. A `.gplintrc` fails on a second `When` keyword.
 - **Avoid an `And` after a `When`, except when another actor's action, Claude's included, is the behaviour under test.**
   - **Make an action that only sets the scene a `Given`,** another actor's included.
-  - **Split a scenario whose actions each have an outcome worth checking.**
+  - **Otherwise, split a scenario whose actions each have an outcome worth checking.**
   - **When one actor's action is under test and another only looks at the result, make the looking part of the outcome.** For example: `When Claude creates a receipt room`, then `Then Alice sees the receipt on opening the room link`.
 - **Treat each `And` after a `Then` as a Then step** in the rules on Then steps.
 - **Name who sees the outcome in every Then step, one step for each person who sees it.** For example: `Then Alice sees Bob's claim on the fries`, then `And Bob sees Alice's claim on the fries`.
+  - **For a tool, name its user's result in the outcome,** such as "Dana's check fails".
 - **Keep a scenario to the steps its rule needs.**
 - **Use real-looking data,** such as a burger at $12.00 rather than "item 1".
 - **Prefer five steps or fewer.** When a scenario needs more, write higher-level steps.
+  - **Count a `Background:`'s steps toward each scenario's five.**
 - **Say what the user does and gets, not how the system does it.**
 - **Reword a step in its user's words if its wording would change with the implementation.**
-- **Ban a new word for how the system is built in the `.gplintrc`.** Its `no-restricted-patterns` list fails on such words. When a scenario uses a new one, add it to the list rather than to the scenario.
-- **Move setup that every scenario in the feature repeats into a `Background:`.**
+- **Ban a new word for how the system is built in the `.gplintrc`.** Its `no-restricted-patterns` list fails on such words.
+- **Move setup that every scenario in a feature or `Rule:` repeats into its `Background:`.**
 - **Keep a `Background:` to four steps or fewer.** When it needs more, write higher-level steps.
 
 ## Steps and the Screenplay
@@ -55,8 +57,10 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
 - **Use a pronoun only when the step itself shows who it means.**
 - **Avoid possessive pronouns in steps,** such as "Mia settles up" rather than "Mia pays her share".
 - **Keep step definitions thin.** A step calls `actor.attemptsTo(...)` with tasks, or asserts on `actor.answer(...)` with a question. When a step needs one that doesn't exist, add it to the screenplay rather than doing the work in the step.
+  - **A Then step whose outcome names a looking action performs that task, then asks its question.**
   - **Touch the interface only in tasks and questions.** What the actor does belongs in tasks, and what they read belongs in questions. A step holds no locators and no Playwright calls.
   - **Build and change test data in tasks,** not in steps.
+  - **Pass a data table's rows to a task unchanged.**
   - **Give a Then step one question and one assertion.** Put a second check in its own `And` step.
 - **Give each closed set of domain words one custom parameter type,** such as `{course}` for starter, main or dessert. Check the word in the parameter type, not in the step.
 - **Every step definition is used by some feature, and steps don't call other steps.**
@@ -72,7 +76,7 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
 - **Prefer one question for each thing the user reads.**
 - **Reuse a thing's question in every step that reads it.**
 - **Phrase a Given or When step so it reads as either,** such as a past tense that serves both, like "Bob joined the table". The keyword plays no part in matching a step to its definition.
-- **Use alternation only for tense,** such as `{word} joins/joined the table`.
+- **When no one tense reads as both, use alternation for tense,** and for nothing else, such as `{word} joins/joined the table`.
 - **Name a step file after a domain concept, never after a feature,** such as `reservations.steps.ts`.
 
 ## Feature contracts for deep modules
