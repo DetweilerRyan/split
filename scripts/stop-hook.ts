@@ -211,7 +211,7 @@ function advice(input: HookInput) {
   }
   if (sections.length === 0) return undefined;
   // oxCrap already says where to get help, so this only says what kind of message it is.
-  return `${sections.join('\n\n')}\n\nThis is advice; CI fails on each of these.`;
+  return `${sections.join('\n\n')}\n\nThis is advice; the definition of done fails on each of these.`;
 }
 
 /** The advice for the hook's input on stdin, or why the hook couldn't run. */

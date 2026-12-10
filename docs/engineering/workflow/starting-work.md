@@ -7,7 +7,11 @@ Keep the main checkout on `main`, so its working tree only ever changes when `ma
 ## What a branch covers
 
 - **Deliver related small issues in one branch and pull request.** Close each one, as [What the description carries](submitting-work.md#what-the-description-carries) says.
-- **Start the next ready issue without asking when it conflicts with no open work.**
+- **Start the next ready issue without asking when it conflicts with no open work.** A ready issue is:
+  - open and unassigned;
+  - not blocked by an open pull request or issue;
+  - not waiting on the owner's design call.
+- **Put the next issue on a new branch, unless it's related to the current one.**
 
 ## Starting a branch
 

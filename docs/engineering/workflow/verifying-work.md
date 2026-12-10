@@ -26,7 +26,19 @@ Vercel deploys a preview only for a branch named `preview/<name>`, as [Deploymen
   ```
 
 - **Or ask the owner to deploy the branch from Vercel's dashboard,** by redeploying or with Create Deployment.
-- **Push to `preview/<name>` again after each push you want the preview to follow.**
+- **Push to `preview/<name>` again after each push you want the preview to follow.** After a rebase, push with `--force-with-lease`:
+
+  ```bash
+  git push --force-with-lease origin HEAD:preview/<name>
+  ```
+
+- **If a push of a commit Vercel has already seen doesn't deploy, push an empty commit.** This is unconfirmed: Vercel's docs don't say whether it deploys a commit twice.
+
+  ```bash
+  git commit --allow-empty -m "Deploy a preview"
+  git push origin HEAD:preview/<name>
+  ```
+
 - **Delete the `preview/` branch once its checks are done:** `git push origin --delete preview/<name>`.
 
 ## Reaching the preview

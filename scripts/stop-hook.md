@@ -2,7 +2,7 @@
 
 [`stop-hook.ts`](stop-hook.ts) is this repository's Claude Code Stop hook, set in [`.claude/settings.json`](../.claude/settings.json). It runs each time a Claude Code session in this repository finishes a turn. It checks the session's changes, and gives Claude what fails as advice, so Claude can fix it before you see the turn's result.
 
-It never blocks a session and always exits 0. CI runs the same checks and fails on them, so the hook only gets findings to Claude sooner.
+It never blocks a session and always exits 0. The [definition of done](../AGENTS.md#definition-of-done) runs the same checks and fails on them, so the hook only gets findings to Claude sooner.
 
 ## What it does
 
@@ -17,7 +17,7 @@ The app is `src/`, `app/`, `instrumentation-client.ts`, `next.config.ts`, `tscon
 6. **Runs `npm run oxcrap:app`** if those tests passed, and passes on its findings. They end with oxCrap's `Get help:` line.
 7. **If the app changed, runs `npm run check:entry-imports`,** whether or not the tests passed, since it reads Next's module graph, not the coverage report.
 8. **If tooling changed, runs `npm run test:tooling`,** then, if it passed, **`npm run oxcrap:tooling`**, which scores oxCrap's own code.
-9. **Sends what failed to Claude** as `hookSpecificOutput.additionalContext`, ending with "This is advice; CI fails on each of these." If everything passed, it sends nothing.
+9. **Sends what failed to Claude** as `hookSpecificOutput.additionalContext`, ending with "This is advice; the definition of done fails on each of these." If everything passed, it sends nothing.
 
 ## What Claude sees
 
@@ -28,7 +28,7 @@ src/rate.ts:1:1: rate: CRAP 182, complexity 13, coverage 0%, but its @crap-allow
 
 Get help: docs/engineering/testing/crap-testing-practices.md
 
-This is advice; CI fails on each of these.
+This is advice; the definition of done fails on each of these.
 ```
 
 ## Running it by hand

@@ -77,6 +77,7 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
 - **Not taken: caching `.next/cache`.** It saves about 2 s of build.
 - **Not taken: `microsoft/playwright-github-action`.** Its README marks it deprecated, and the repository was archived on 2025-01-23.
 - **`concurrency` with `cancel-in-progress`** stops a run when a newer push to the same branch arrives, so nobody waits on an outdated run.
+  - **Only on a pull request,** since [#329](https://github.com/DetweilerRyan/split/issues/329)'s review round on [#332](https://github.com/DetweilerRyan/split/pull/332). With no required checks, a run on `main` is what finds a merge that broke it, so each push there keeps its run. A push queued behind one may still replace an older queued run, as GitHub's concurrency does.
 
 ## The tooling's real tests in their own job
 

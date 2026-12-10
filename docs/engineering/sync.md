@@ -14,7 +14,10 @@ Any peer in a room can write any value into its Yjs document, so the document is
 - **Give a key whose schema is `z.unknown()` `.optional()`,** before any `.transform()`. zod 4 otherwise makes the key required, and a map without it fails the whole parse.
 - **Parse an id on its own,** apart from the map's schema. Its fallback is the map's key, and a malformed one is left out with a warning, as #124 decided.
 - **Never write a repaired value back** into the document. A repair written back races the other peers under last-writer-wins, and can erase what they wrote. Repair it in the snapshot only.
-- **You may rename or remove a field, or change its encoding, without a migration.** Rooms and IndexedDB copies written before the change may then read as empty or reset. Assume every peer runs the latest deploy.
+
+## Changing the document's shape
+
+- **You may rename or remove a field, or change its encoding, without a migration.** Rooms and IndexedDB copies written before the change may then read as empty, unreadable or reset. Assume every peer runs the latest deploy.
 
 ## Writing the document
 

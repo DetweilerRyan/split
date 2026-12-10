@@ -97,7 +97,9 @@ describe('stop-hook', () => {
     expect(result.context).toContain(
       '`npm run oxcrap:app` reports:\nCRAP findings: grade is over the limits.',
     );
-    expect(result.context).toContain('This is advice; CI fails on each of these.');
+    expect(result.context).toContain(
+      'This is advice; the definition of done fails on each of these.',
+    );
   });
 
   it('says nothing at a session’s next stop if src/ hasn’t changed since, and speaks again after an edit', () => {
