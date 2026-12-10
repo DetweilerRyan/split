@@ -33,8 +33,8 @@ Decide by asking whether this person's own input caused the change. If not, ask 
 Apply it by:
 
 - **Keeping the layout still for routine changes others cause,** and never moving what the person is reading or about to tap.
-- **Offering undo rather than asking to confirm.**
-- **Interrupting only for what ends the room, or deletes what undo can't restore.**
+- **Offering undo for a change that removes or overwrites something,** rather than asking to confirm.
+- **Interrupting only for what ends the room, or deletes what undo can't restore,** such as typed text.
 - **Telling the person about the rest where they'll look,** without taking their focus.
 - **Never singling anyone out in front of the table,** such as who hasn't paid.
 
@@ -118,7 +118,7 @@ Apply it by:
 
 - **Never carrying meaning by colour alone.**
 - **Announcing a change of status without moving focus.**
-- **Letting a person turn movement off.**
+- **Honouring the person's setting to reduce motion.**
 - **Never carrying meaning by motion alone.**
 
 ## 9. Continuity: every change shows where it came from

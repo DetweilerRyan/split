@@ -1,6 +1,6 @@
 # Layout and motion: reasons and sources
 
-Why [Layout and motion](layout-and-motion.md)'s rules are as they are. Read this only when changing or questioning a rule there. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**.
+Why [Layout and motion](layout-and-motion.md)'s rules are as they are. Read this only when changing or questioning a rule there. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**, and **unverified** where the source wasn't read.
 
 The rules come from the owner's decisions of 2026-12-10, recorded in [the principles' sidecar](design-principles.meta.md#the-document). Each section names the principles it serves: _calm_, _just in time_, _honest interface_, _one shared table_, _continuity_ and _any phone, across the table_.
 
@@ -18,6 +18,8 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **"Out of view" means no part of it is on screen,** the coordinating session's call in the second review of #353, on 2026-12-10. **(house choice)**
 - **Only a new action or control waits for the person's own action or a load.** What others add to the room isn't covered by that rule; it fades in place. The coordinating session's call in the second review of #353, on 2026-12-10, which scoped "new content" down. **(house choice)**
 - **The duplicate rule "Show others' routine changes with a fade or a colour change only"** was removed in the second review of #353, on 2026-12-10, since "change in place" and "fade in place" already say it. **(house choice)**
+- **The 500 ms window became its own rule,** "Count a change as the person's own only when it starts within 500 ms", in the eighth review of #353, on 2026-12-10. **(house choice)**
+- **"Never let an addition that needs space push content" now starts "Outside a move allowed above",** in the eighth review of #353, on 2026-12-10, so it doesn't forbid an allowed move. **(house choice)**
 
 ## Animation
 
@@ -34,7 +36,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **Growing from the opening control, and entering from an edge,** follow Material 1's [material motion](https://m1.material.io/motion/material-motion.html) and Apple's [motion guidelines](https://developer.apple.com/design/human-interface-guidelines/motion). **(evidence)**
 - **Never blocking a tap, and redirecting from where the motion is,** follow Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/), on interruptible motion. **(evidence)**
 - **Crossfading a value, not counting through untrue numbers,** follows _honest interface_: an intermediate number was never the amount. Tabular figures keep the width, so nothing beside it moves. **(house choice)**
-- **No motion on a control tapped many times, and nothing animating in on load,** are the coordinating session's rules, so motion marks a change rather than decorating. **(opinion)**
+- **No motion on a control tapped many times, and nothing animating in on load,** are the coordinating session's rules, so motion marks a change rather than decorating. **(house choice)**
 - **`transform` and `opacity`** animate without moving the layout, so they cause no layout shift. **(opinion)**, from the session's knowledge of how browsers render, not a page read.
 - **Reduced motion** is WCAG 2.3.3, [Animation from Interactions](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html), which concerns motion, not changes of opacity or colour. **(evidence)** So the owner's decision keeps fades of 150 ms or less and makes movement instant. The 150 ms limit is the owner's. **(house choice)**
 - **Playing fades with the fast effects spring** is the post-merge review's wording of 2026-12-10, so reduced motion names a spring like every other rule. The same review stated the rule once, here, and left [React](../engineering/react.md#motion) only how it's coded. **(house choice)**
@@ -51,6 +53,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **A flick uses the fast speed's stiffness, 1400,** the coordinating session's call in the second review of #353, on 2026-12-10, since a flicked control is small and quick. **(house choice)**
 - **Functional motion by default, with a noticeable entrance only on a person's first arrival,** follows IBM Carbon's split of [productive and expressive motion](https://carbondesignsystem.com/elements/motion/overview/): "Reserve expressive motion for occasional, important moments". **(evidence)** "A person's first arrival" narrows Carbon's "occasional". **(house choice)** Applying it to a face arriving in Share is the coordinating session's. **(house choice)** The entrance may travel farther or scale from smaller, never on reconnecting, from the coordinating session's call in the seventh review of #353, on 2026-12-10. **(house choice)**
 - **The rule doesn't use Carbon's word "expressive",** since the same section says Material's expressive motion isn't used. The post-merge review renamed it on 2026-12-10, and kept the standard springs for the entrance. **(house choice)**
+- **The crossfade rule no longer repeats _continuity_'s "never counting through numbers",** trimmed in the eighth review of #353, on 2026-12-10. **(house choice)**
 
 ## Gestures
 

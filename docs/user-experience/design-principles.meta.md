@@ -1,6 +1,6 @@
 # User-experience design principles: reasons and sources
 
-Where the [user-experience design principles](design-principles.md) come from, why they're written the way they are, and the decisions behind them. Read this only when changing or questioning a principle. Following them needs nothing from this file.
+Where the [user-experience design principles](design-principles.md) come from, why they're written the way they are, and the decisions behind them. Read this only when changing or questioning a principle. Following them needs nothing from this file. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**, and **unverified** where the source wasn't read.
 
 Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**. A decision of the owner's or a session's is a house choice.
 
@@ -41,6 +41,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
   - the offline texture fades in and out ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066)) **(house choice)**;
   - deleting a receipt for everyone opens a confirm sheet, since it affects everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451), built in [#334](https://github.com/DetweilerRyan/split/issues/334)). **(house choice)**
 - **Disagreement:** Nielsen's first heuristic, visibility of system status ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)), favours showing others' changes. _Calm_ still shows them, in place and in reserved space, rather than hiding them. Where to draw that line is **(opinion)**.
+- **_Calm_'s undo bullet is scoped to a change that removes or overwrites something,** and its interrupt bullet adds "such as typed text". Both are the coordinating session's calls in the eighth review of #353, on 2026-12-10. **(house choice)**
 
 ### 2. Honest interface
 
@@ -106,7 +107,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Sources:**
   - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/): "no spinners", and "the network is optional" **(opinion)**;
   - Figma showing who changed what, from the session's knowledge of the product. The linked post, [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), covers only the sync technology. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says **(opinion)**;
-  - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms, from a 1982 study. It's kept as a guide, not a limit **(evidence)**.
+  - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms, from a 1982 IBM report, not a peer-reviewed study. It's kept as a guide, not a limit **(evidence)**.
 - **How a conflict shows is a design choice, not a property of the data.** **(opinion)**
 - **"Your own taps never wait" isn't called optimistic,** at the owner's direction. Nothing is waiting on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says. **(house choice)**
 - **Decisions it came from:**
@@ -119,14 +120,15 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Sources:**
   - [WCAG 2.2](https://www.w3.org/TR/WCAG22/), whose four principles, perceivable, operable, understandable and robust, give the test **(evidence)**;
   - Microsoft's [Inclusive Design](https://inclusive.microsoft.design/): "solve for one, extend to many" **(opinion)**, as a design manifesto.
+- **"Honouring the person's setting to reduce motion" replaced "Letting a person turn movement off"** in the eighth review of #353, on 2026-12-10. The person sets it on the phone, not in the app. **(house choice)**
 
 ### 9. Continuity
 
 - **The owner asked for Material Design's motion guidance** on 2026-12-10: "i'm fond of the material as metaphor concept … nothing in the real world simply appears in front of us and therefore fluid physics/spring based motion when things change in a ui is very important". The owner's four decisions:
-  1. **_Continuity_ is a ninth principle,** not a line in _calm_.
-  2. **Material 3's springs, with no visible bounce:** damping 0.9 for movement, and 1 for fades and colour. Material's expressive overshoot isn't used.
-  3. **Reduced motion makes movement instant, and keeps fades of 150 ms or less.** This replaced "every change instant".
-  4. **These additions go in [#345](https://github.com/DetweilerRyan/split/pull/345).**
+  1. **_Continuity_ is a ninth principle,** not a line in _calm_. **(house choice)**
+  2. **Material 3's springs, with no visible bounce:** damping 0.9 for movement, and 1 for fades and colour. Material's expressive overshoot isn't used. **(house choice)**
+  3. **Reduced motion makes movement instant, and keeps fades of 150 ms or less.** This replaced "every change instant". **(house choice)**
+  4. **These additions go in [#345](https://github.com/DetweilerRyan/split/pull/345).** **(house choice)**
 - **Sources:**
   - Material Design 1's [introduction](https://webarchive.library.unt.edu/web/20160706101945mp_/http://www.google.com/design/spec/material-design/introduction.html) (archived), whose "material as metaphor" is the owner's starting point **(evidence)**;
   - Material 1's [material motion](https://m1.material.io/motion/material-motion.html) and [duration and easing](https://m1.material.io/motion/duration-easing.html) pages **(evidence)**;
@@ -145,7 +147,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Calm bounds just in time,** so a timely action never arrives by moving the screen under the person. **(opinion)**
 - **Calm bounds honest interface on delivery,** so telling the truth doesn't become an interruption. **(opinion)**
 
-The three precedences came from the session's research and the owner settled them with the principles. The wording is the session's.
+The three precedences came from the session's research and the owner settled them with the principles. The wording is the session's. **(house choice)**
 
 - **Calm and continuity split whether from how.** _Calm_ decides whether others' changes may move anything; _continuity_ decides how any change looks. So others' routine changes fade in place. The wording is the coordinating session's, from the owner's decisions on _continuity_. **(opinion)**
 - **Accessibility bounds continuity,** from the owner's third decision on reduced motion. **(house choice)**
@@ -154,7 +156,7 @@ The three precedences came from the session's research and the owner settled the
 ## Limits of the research
 
 - **Most sources are guidelines and heuristics, not studies** of a bill split at a table. Applying them here is this document's reading. **(opinion)**
-- **The Doherty threshold rests on one 1982 study,** read about on a secondary page, so it's a guide. **(opinion)**
+- **The Doherty threshold rests on one 1982 IBM report,** read about on a secondary page, so it's a guide. **(opinion)**
 - **Hoober's grip figures are from 2013,** before today's larger phones. Only "grips change" is relied on. **(opinion)**
 - **The research was done once, in one session,** and only the pages linked here were read. **(house choice)**
 
