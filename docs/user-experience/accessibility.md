@@ -14,7 +14,8 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 - **Start a control's accessible name with its visible text,** such as "Pin Kim" for a button showing "Pin".
 - **Name a control for what it does.** Keep a status out of its name.
-- **Announce a status in a status message,** once, when it changes. Keep the message's region on the page while the status can change.
+- **Announce a status in a status message,** once, when it changes.
+- **Keep the message's region on the page while the status can change.**
 
 ## Targets
 
@@ -39,8 +40,12 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
 
-- **Move focus only on the person's own action,** such as opening or closing a dialog. Never move it when someone else changes the room.
-- **Make an undo snackbar's Undo the next item in tab order,** so a keyboard or screen-reader user reaches it without focus moving.
+- **Move focus only on the person's own action,** such as opening or closing a dialog, or when the focused control is deleted.
+- **When anyone deletes the focused control, move focus to the same control in the next row.**
+  - **If it was the last row,** move focus to the same control in the previous row.
+  - **If the list is now empty,** move focus to the list's heading.
+- **Never move focus for any other change someone else makes.**
+- **Make an undo snackbar's Undo the next item in tab order,** and leave focus where it is.
 
 ## Checking
 

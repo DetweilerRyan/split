@@ -12,7 +12,6 @@ So the document says what the room does, and its rules follow from that:
 
 - show a change's result at once;
 - design no pending or failed-to-save state for an edit;
-- make attribution visible where edits at the same time can surprise;
 - keep the Doherty threshold as a guide for what does wait, such as opening a room or the screen before joining.
 
 Two later decisions, the same day, narrowed and settled parts of it:
@@ -51,5 +50,5 @@ Checked on 2026-12-10, against `src/sync/yjsProvider.ts` and `src/sync/receiptSt
 
 ## Known exceptions
 
-- **The screen before joining isn't built,** so a newcomer enters before saying who they are, until [#339](https://github.com/DetweilerRyan/split/issues/339) merges. The owner asked for it to be listed in the document, not only here.
+- **The screen before joining isn't built,** so a newcomer enters before saying who they are, until [#339](https://github.com/DetweilerRyan/split/issues/339) merges. The owner asked for it to be listed in the document, not only here. Whether that screen reuses the identity picker is left to #339's design, the coordinating session's call in the second review of #353, on 2026-12-10.
 - **The loading screen shows "Restoring this room…" at once** (`app/r/[room]/loading.tsx`), where the rule shows progress only after about 400 ms. The post-merge review of 2026-12-10 found it, and #346 was widened for it.

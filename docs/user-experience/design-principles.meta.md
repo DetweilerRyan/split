@@ -66,6 +66,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 ### 4. Just in time
 
+- **"A new action or control" appears only on the person's own action or on load.** What others add to the room isn't covered; [Layout and motion](layout-and-motion.md#what-may-move) fades it in place. The coordinating session's call in the second review of #353, on 2026-12-10. **(house choice)**
 - **Sources:** Nielsen Norman Group on [progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/), and Nielsen's heuristic 6, recognition rather than recall **(evidence)**.
 - **Decisions it came from:**
   - the invite card shows while the person is alone, when inviting is the job ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575795112));
@@ -79,9 +80,9 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Sources:**
   - Luke Wroblewski, [Mobile First](https://www.lukew.com/ff/entry.asp?933) **(opinion)**;
   - WCAG 1.4.10, [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html), for 320 CSS pixels **(evidence)**;
-  - WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), for its 24-pixel minimum, with Apple's [44pt](https://developer.apple.com/design/human-interface-guidelines/accessibility) and Material's [48dp](https://m3.material.io/foundations/designing/structure) guidelines behind [Accessibility](accessibility.md#targets)'s 44-pixel floor **(evidence)**. Apple's and Material's pages render only with JavaScript, so their figures weren't read there;
+  - WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), for its 24-pixel minimum, with Apple's [44pt](https://developer.apple.com/design/human-interface-guidelines/accessibility) and Material's [48dp](https://m3.material.io/foundations/designing/structure) guidelines behind [Accessibility](accessibility.md#targets)'s 44-pixel floor. WCAG is **(evidence)**. Apple's and Material's pages render only with JavaScript, so their figures weren't read there on 2026-12-10: unverified;
   - Steven Hoober, [How Do Users Really Hold Mobile Devices?](https://www.uxmatters.com/mt/archives/2013/02/how-do-users-really-hold-mobile-devices.php): 49% held the phone in one hand, and grips change as people use it **(evidence)**.
-- **"Any grip, either hand", not a "thumb zone".** Hoober later disavowed the thumb-reach diagrams drawn from his study, so no rule here places controls by reach. No source stating the disavowal was found on 2026-12-10: unverified.
+- **"Any grip, either hand", not a "thumb zone".** Hoober is said to have disavowed the thumb-reach diagrams drawn from his study, so no rule here places controls by reach. No source stating the disavowal was found on 2026-12-10: unverified.
 - **"Across the table" is a house idea, with no source.** It comes from how the app is used: a phone passed round, or held up for a code to be scanned. **(house choice)**
 - **Decisions it came from:**
   - the receipt's heading moved out of the bar into the page ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7574427367));
@@ -131,9 +132,9 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **The statement and the decide-by question are the coordinating session's wording,** from those sources. That a change with no visible path makes a person rebuild the screen is the principle's reason, not a measured finding. **(opinion)**
 - **No visible bounce** is the owner's choice over Material 3's bouncier expressive motion, so motion stays quiet beside _calm_. **(house choice)**
 - **Motion.md labels its springs only by speed and kind,** never "standard" or "expressive". Calling the springs used "standard" is this repository's name, and that Material 3 has expressive motion is the session's knowledge of Material, not from Motion.md. **(house choice)**
-- **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying". **(evidence)** The survey's other ideas are listed [below](#the-survey-of-other-guidelines).
+- **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying to have the motion follow that gesture". **(evidence)** The survey's other ideas are listed [below](#the-survey-of-other-guidelines).
 - **Following the finger, and carrying on at its speed,** are from the same talk. **(evidence)** Swipe-to-dismiss sheets are [#348](https://github.com/DetweilerRyan/split/issues/348).
-- **"Nothing appears after the screen loads"** replaced "Nothing appears" in the first review of #353, on 2026-12-10, so the principle agrees with the rule that nothing animates in on load. **(house choice)**
+- **"After the screen loads, nothing pops in, vanishes or jumps"** replaced "Nothing appears" over the two reviews of #353, on 2026-12-10, so the principle agrees with the rule that nothing animates in on load. **(house choice)**
 
 ## When two principles pull apart
 
@@ -145,6 +146,7 @@ The three precedences came from the session's research and the owner settled the
 
 - **Calm and continuity split whether from how.** _Calm_ decides whether others' changes may move anything; _continuity_ decides how any change looks. So others' routine changes fade in place. The wording is the coordinating session's, from the owner's decisions on _continuity_.
 - **Accessibility bounds continuity,** from the owner's third decision on reduced motion.
+- **Honest interface and one shared table can outweigh calm, in proportion,** from the owner's decision on [movement others cause](#movement-others-cause). **(house choice)**
 
 ## Limits of the research
 

@@ -41,7 +41,7 @@ Only what needs storage, the network or another phone waits, such as opening a r
 
 ## Known exceptions
 
-- **A newcomer enters the room before saying who they are.** [#339](https://github.com/DetweilerRyan/split/issues/339) builds the screen before joining.
+- **A newcomer enters the room before saying who they are.** [#339](https://github.com/DetweilerRyan/split/issues/339) builds the screen before joining. Its design decides whether that screen reuses the identity picker.
 - **The room's loading screen shows progress at once** (`app/r/[room]/loading.tsx`), not after about 400 ms. [#346](https://github.com/DetweilerRyan/split/issues/346) fixes it.
 
 ## Changing this document
