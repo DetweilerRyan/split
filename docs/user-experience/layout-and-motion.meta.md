@@ -11,7 +11,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **Reserving space** is web.dev's own remedy for layout shift. **(evidence)**
 - **"Otherwise, fade in place", and an addition that needs space never pushing content on screen,** came in the sixth review of #353, on 2026-12-10. How such an addition waits, or where it lands, is an open question on #346, listed as a known exception. The coordinating session's call in the sixth review of #353, on 2026-12-10. **(house choice)**
 - **What others add or remove fades in place, and a removal's gap closes only out of view.** The coordinating session's call in the first review of #353, on 2026-12-10, so a change others cause never reflows what the person is reading. **(house choice)**
-- **Filtered lists moved to [#346](https://github.com/DetweilerRyan/split/issues/346):** a row others take out of the filter staying in place, marked, and a row they bring in fading below or waiting above. The third and fourth reviews of #353 had added them. The owner decided in the fifth review of #353, on 2026-12-10 to prune feature-level edge cases from these documents into the issues they serve, for each feature's own design. **(house choice)** The documents keep the general rule that others' changes never reflow what the person is reading.
+- **Filtered lists moved to [#346](https://github.com/DetweilerRyan/split/issues/346):** a row others take out of the filter staying in place, marked, and a row they bring in fading below or waiting above. The third and fourth reviews of #353 had added them. After the fifth review of #353, the owner moved feature-level edge cases into the issues they serve. **(house choice)** The documents keep the general rule that others' changes never reflow what the person is reading.
 - **The gap rule covers another person's removal only.** The person's own deletion closes its gap at once, as their own input. Scoped in the fifth review of #353, on 2026-12-10. **(house choice)**
 - **Controls that come with what others add to the room fade in place,** a carve-out from "a new action or control appears only on the person's own action". It's stated in _just in time_ alone since the fifth review of #353, on 2026-12-10, and this document links up to it. **(house choice)**
 - **"Brief" was dropped from the allowed move** in the third review of #353, on 2026-12-10, since the springs set how long it takes. **(house choice)**
@@ -20,6 +20,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **The duplicate rule "Show others' routine changes with a fade or a colour change only"** was removed in the second review of #353, on 2026-12-10, since "change in place" and "fade in place" already say it. **(house choice)**
 - **The 500 ms window became its own rule,** "Count a change as the person's own only when it starts within 500 ms", in the eighth review of #353, on 2026-12-10. **(house choice)**
 - **"Never let an addition that needs space push content" now starts "Outside a move allowed above",** in the eighth review of #353, on 2026-12-10, so it doesn't forbid an allowed move. **(house choice)**
+- **"Never insert above what the person is reading" covers only what others or the network add,** the coordinating session's call in the tenth review of #353, on 2026-12-10. The person's own input, such as Undo, may restore content there. **(house choice)**
 
 ## Animation
 
@@ -57,6 +58,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **What arrives while this phone is opening counts as the screen loading,** the coordinating session's call in the ninth review of #353, on 2026-12-10. **(house choice)**
 - **A move within the bar never shifts a control the person is pressing,** the coordinating session's call in the ninth review of #353, on 2026-12-10, so a press doesn't land on another control. **(house choice)**
 - **The section also serves _accessibility_,** for its reduced-motion rules, from the ninth review of #353, on 2026-12-10. **(house choice)**
+- **The reduced-motion rules became one bullet, with the scroll-snapped sheet under it,** in the tenth review of #353, on 2026-12-10. **(house choice)**
 
 ## Gestures
 
@@ -86,6 +88,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **The rest came later the same day,** as #346 was widened: the easings, the progress bar and the pop with _continuity_, and the menu's missing entrance in the post-merge review. The dialogs' missing entrance is [#348](https://github.com/DetweilerRyan/split/issues/348)'s, since it turns them into sheets. **(house choice)**
 - **Reduced motion removing fades** was found in the first review of #353, on 2026-12-10: `RoomBackground.tsx` and `ShareButton.tsx` set `motion-reduce:transition-none` on opacity and colour transitions. The second review of #353, on 2026-12-10 added `InviteCard.tsx` and `RoomBar.tsx`, whose transitions include `opacity`. #346 was widened for it. **(evidence)**
 - **The toast, item rows and claim chips, and the +N bubble's pop on mount** were found in the second review of #353, on 2026-12-10, and #346 was widened for them. `Toast.tsx` renders its message only while there is one, with no transition. The bubble's label is keyed, so `animate-pop` runs when it mounts. **(evidence)**
+- **Share's faces stay as the documents' example of an allowed move,** since the owner settled that case. Elsewhere the rules use generic or made-up examples, from the tenth review of #353, on 2026-12-10. **(house choice)**
 - **Share's faces were a third, until the owner's decision below.** #346 was narrowed to drop them. **(house choice)**
 
 ## Movement others cause, in proportion

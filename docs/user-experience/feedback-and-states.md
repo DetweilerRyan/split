@@ -8,7 +8,7 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 
 - **Offer undo after a change that removes or overwrites something, rather than asking to confirm it first.**
 - **Offer undo in a snackbar at the bottom of the screen, over the page.**
-- **While a dialog or sheet is open, show the snackbar at the bottom of its layer,** above it.
+- **While a dialog or sheet is open, show the snackbar at the bottom of its layer,** in front of it.
 - **Show one snackbar or toast at a time.**
 - **Keep an undo snackbar until the person's next tap or keypress anywhere but Undo,** not on a timer.
 - **Don't count moving focus as that next action,** whether by Tab, Shift+Tab or a screen reader's navigation.
@@ -18,7 +18,7 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **Announce a snackbar or toast as a status message,** as [Accessibility](accessibility.md#names) says.
 - **Ask to confirm only a change that:**
   - ends the room;
-  - deletes what undo can't restore;
+  - deletes something else undo can't restore;
   - discards typed text that would take long to enter again.
 - **Open a dialog the person didn't ask for only to confirm a change.** The joining screen is a screen, not such a dialog.
 - **Tell the person about anything else where they'll look.**

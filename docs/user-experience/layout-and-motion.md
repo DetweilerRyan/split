@@ -8,17 +8,18 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 
 - **Move or resize content in answer to the person's own input.**
 - **Count a change as the person's own only when it starts within 500 ms of their input.**
-- **Change in place what others or the network change routinely,** such as a claim, a total or a name. Keep the layout still for it.
+- **Change in place what others or the network change routinely,** such as a claim, a total or a name.
+- **Keep the layout still for those routine changes.**
 - **Let a change others cause move things only when moving is how it's made visible.**
 - **Move it only as much as it matters to the person.**
-  - **Allowed:** a contained move in the sticky bar announcing who's here, such as a face arriving in Share.
+  - **Allowed:** a contained move in a sticky bar announcing who's here, such as a new face arriving.
   - **Not allowed:** reflowing the list the person is reading, or moving a target under their finger.
 - **Otherwise, fade in place what others add or remove,** rather than sliding it in or out.
 - **Outside a move allowed above, never let an addition that needs space push content that's on screen.**
 - **Close the gap another person's removal leaves only while no part of it is on screen.**
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
-- **Never insert content above what the person is reading.**
+- **Never insert what others or the network add above what the person is reading.** The person's own input, such as Undo, may put content there.
 
 ## Animation
 
@@ -32,7 +33,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Move things with a spatial spring only for the person's own input,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**
 - **Keep motion functional.**
-- **Allow a more noticeable entrance only on a person's first arrival in this room,** such as their face arriving in Share, never on reconnecting.
+- **Allow a more noticeable entrance only on a person's first arrival in this room,** such as their face arriving among who's here, never on reconnecting.
 - **Let that entrance travel farther or scale from smaller, still with the standard springs.**
 - **Use the standard springs below, Material 3's values, with no visible bounce:**
 
@@ -55,9 +56,8 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **A contained move this document allows may ease its own `width`.**
 - **Let such a move shift the bar's other controls within the bar,** never a control the person is pressing, and never anything outside it.
-- **With reduced motion, make movement instant.**
-- **Let a scroll-snapped sheet's own scroll still follow the finger under reduced motion.**
-- **Under reduced motion, make only the animation the app adds instant.**
+- **With reduced motion, make the movement the app adds instant.**
+  - A scroll-snapped sheet's own scroll still follows the finger.
 - **With reduced motion, play fades and colour changes with the fast effects spring,** 150 ms at most.
 - **Write motion in code as [React](../engineering/react.md#motion) says.**
 - **Let the person pause, stop or hide anything that moves for longer than five seconds** and starts on its own.
@@ -80,7 +80,7 @@ Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-t
 
 - **Fit every screen at 320px wide without scrolling sideways.** [Viewing them](../engineering/stories.md#viewing-them) says which widths to check in Storybook.
 - **When something doesn't fit, move content onto its own row first.**
-- **Truncate only after that,** cutting the least important end, such as a link's tail.
+- **Truncate only after that,** cutting the least important end, such as the middle of a long file name.
 - **Design for any grip, in either hand.** Don't place a control by where a thumb is assumed to reach.
 
 [Accessibility](accessibility.md#targets) owns how big a target must be.

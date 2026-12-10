@@ -13,7 +13,8 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers).
 
 - **Start a control's accessible name with its visible text,** such as "Pin Kim" for a button showing "Pin".
-- **Name a control for what it does.** Keep a status out of its name.
+- **Name a control for what it does.**
+- **Keep a status out of a control's name.**
 - **Announce a status in a status message,** once, when it changes.
 - **Keep the message's region on the page while the status can change.**
 

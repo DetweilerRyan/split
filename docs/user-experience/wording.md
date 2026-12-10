@@ -16,8 +16,8 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 | joining screen | The screen a room link opens the first time on this phone, where a person says who they are | pre-join screen, identity picker |
 | receipt        | The paper slip the table was given, and its items                                           | order, invoice                   |
 | receipt total  | The total printed on the receipt                                                            | subtotal, amount                 |
-| bill           | Everything the table pays: the receipt's items plus tips                                    | check, tab                       |
-| item           | One line on the receipt                                                                     | entry, product                   |
+| bill           | Everything the table pays: the receipt's items, tax and service charge, plus tips           | check, tab                       |
+| item           | A line on the receipt a person can claim; tax and service charge aren't items               | entry, product                   |
 | claim          | Marking an item as one you had                                                              | select, assign                   |
 | owes           | What one person pays for their items, tax, service and tip                                  | share, portion                   |
 | Share (verb)   | Send the room link                                                                          |                                  |
@@ -46,7 +46,8 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 
 Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
-- **When a field refuses what was typed, keep the text and say why beside the field.**
+- **Keep the text when a field refuses what was typed.**
+- **Say why beside the field.**
 - **Give what happened and what to do as two short sentences,** such as "This photo is too dark to read. Take it again in better light."
 
 ## Money
