@@ -15,11 +15,11 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 | room           | The shared page itself                                                                                      | session, lobby, document         |
 | joining screen | The screen a room link opens the first time on this phone, where a person says who they are                 | pre-join screen, identity picker |
 | receipt        | The paper slip the table was given, and its items                                                           | order, invoice                   |
-| receipt total  | The total printed on the receipt                                                                            | subtotal, amount                 |
+| receipt total  | The total printed on the receipt                                                                            | subtotal                         |
 | bill           | Everything the table pays: the receipt's items, tax and service charge, plus the tip                        | check, tab                       |
 | item           | A line on the receipt a person can claim; tax and service charge aren't items                               | entry, product                   |
 | discount       | A receipt line that lowers the bill; an item with a negative amount                                         |                                  |
-| tax            | What the receipt adds on top of its items; tax already in item prices isn't split again                     |                                  |
+| tax            | What the receipt adds on top of its items                                                                   |                                  |
 | tip            | The card and cash tips together                                                                             | gratuity                         |
 | breakdown      | One person's items, their part of tax, service charge and tip, any rounding and the rate                    | details, itemisation             |
 | claim          | Marking an item as one you had                                                                              | select, assign                   |
@@ -71,7 +71,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and [its invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 
-- **Say what the table has left to do, not who hasn't done it,** such as "3 drinks still to settle", not "Priya hasn't paid".
+- **Say what the table has left to do, not who hasn't done it,** such as "3 items still unclaimed", not "Priya hasn't paid".
 
 ## Changing this document
 

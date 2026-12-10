@@ -22,7 +22,7 @@ Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-t
 - **Avoid inserting what others or the network add above what the person is reading.**
 - **When such an insertion can't be avoided, mark it without sliding it in.**
 - **Let the person's own input, such as Undo, put content there.**
-- **When moving what the person is reading can't be helped, keep their place still on screen,** such as by anchoring the scroll position to it.
+- **When moving what the person reads can't be helped, keep their place on screen,** such as by anchoring the scroll.
 
 ## Animation
 
@@ -31,6 +31,9 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Avoid an appearance or a disappearance without a transition from or to where it comes from.**
   - **A dialog or a menu grows from the control that opened it.**
   - **A sheet enters from its edge.**
+- **When a button or Escape opens or closes a scroll-snapped sheet, scroll it smoothly to open or closed.** The browser sets that timing.
+- **Fade out a removed thing that has nowhere to go.**
+- **Slide what follows into its gap with transforms,** where [What may move](#what-may-move) allows it.
 - **Crossfade a value that changes in place.**
 - **Keep every changing number's width steady with tabular figures.**
 - **Move things with a spatial spring,** where [What may move](#what-may-move) allows it.

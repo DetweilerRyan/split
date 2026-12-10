@@ -112,7 +112,8 @@ A module earns its place by carrying complexity its callers would otherwise carr
 - **Its interface is everything a caller relies on:** its exports and types, and also the invariants it keeps and the errors it can raise. Test it through that interface. A test of the module that has to reach past its interface means the module has the wrong shape. A module inside it is tested through its own interface, which isn't reaching past.
 - **Anything that implements an interface keeps the contract its callers rely on,** not only its types: the invariants and errors the interface promises (Liskov substitution). A fake in a test keeps the part the code under test relies on.
 - **Put a stable interface where variation is real,** and pass the implementation in (open-closed, read as protected variation, narrowed to variation that's there). Variation is real when there are two or more implementations, a test's fake among them. Move a closed set from _least power_'s `switch` to an interface when the same `switch` over the same union recurs in two or more modules, or when a second implementation of those cases lives outside the module. A provider can show both sides: callers depend on its interface, which tests fake. Inside its one module, a `switch` on one closed choice picks the backend.
-- **An error says what went wrong and what to do about it.** Whoever reads it, a person or an agent, acts on its words.
+- **An error code raises says what went wrong and what to do about it.** An agent or a log reads it, and acts on its words.
+- **Word a message a person sees on screen as [Wording](../user-experience/wording.md#messages) says.**
 
 ## 6. Honest types: let the types rule out states that can't happen
 

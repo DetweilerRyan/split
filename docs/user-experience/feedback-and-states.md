@@ -46,7 +46,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Calm_'s invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 
-- **Start showing every press on touch-down,** as a tint that fades in with the fast effects spring.
+- **Start showing every press on touch-down,** as a tint that fades in with [the fast effects spring](layout-and-motion.md#animation).
 - **Draw the tint over the control, without changing the layout.**
 - **Act on release, never on touch-down,** [an invariant](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 - **Cancel the tap when the finger moves off the control, or starts a scroll.**
