@@ -213,10 +213,10 @@ export type Person = {
  *
  * - **`opening`:** the room hasn't reached anyone yet, so it can't tell.
  * - **`online`:** the people here now.
- * - **`reconnecting`:** the connection has dropped for a moment; the people who were here a moment
- *   ago, as the room still counts them.
- * - **`offline`:** the connection has been gone for a while. The people who were here when it went,
- *   which no longer changes until the room is back online.
+ * - **`reconnecting`:** your phone has lost touch with the room for a moment; the people who were
+ *   here a moment ago, as the room still counts them.
+ * - **`offline`:** your phone has been out of touch for a while. The people who were here when it
+ *   went offline, which no longer changes until it's back online.
  */
 export type WhoIsHere =
   | { readonly status: 'opening' }
