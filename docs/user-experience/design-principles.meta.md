@@ -144,3 +144,15 @@ The owner's decision on 2026-12-10, after review round 1 listed Share's growing 
   - presence indicators in multiplayer tools, such as the avatars Figma shows of who's in a file ([How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)). That Figma's avatars appear in its toolbar is the session's knowledge of the product, not something that page was read for.
 - **The proportionality test is a house rule.** No source states it; it's how this repository resolves the tension between _calm_ and visibility of status. **(house choice)**
 - **That an early visible update makes later ones less jarring is the owner's reasoning,** not a finding of a study. **(opinion)**
+
+## Principles as axioms
+
+The owner's inline comment on [#345](https://github.com/DetweilerRyan/split/pull/345), on 2026-12-10:
+
+> "these design principles should be treated as axioms and should not reference other docs in order to better explain the principles. these principles should stand on their own. the topic docs containing specifics will reference this doc and its principles. make sure this is clear in the intro to this doc."
+
+- **So the principles document links to no other but this sidecar.** Each principle, its "apply it by" bullets and the precedences are stated in their own words, at the principle's altitude.
+- **The topic documents link up instead:** each section names the principle or principles it serves. A bullet that only delegated, such as "as Layout and motion says", became the idea in a few words, and its specific rule stayed in its topic document.
+- **_Earned features_ no longer points to _earned complexity_** in the code principles. It still mirrors it, as [6. Earned features](#6-earned-features) says.
+- **The code principles get the same treatment in [#347](https://github.com/DetweilerRyan/split/issues/347),** not in this pull request.
+- **The first draft followed the code principles' shape,** whose "apply it by" bullets link down to the documents holding the rules. The owner chose the axiom form for this document first.

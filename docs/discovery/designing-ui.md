@@ -9,7 +9,7 @@ How to design a screen, or a change to one, from the jobs it serves to stories t
 
 ## Steps
 
-1. **Write the jobs as job stories:** "When … I want to … so I can …". Write one in the issue for each situation the screen serves. For example: "When I leave early, I want to settle my share first, so I can go."
+1. **Write the jobs as job stories:** "When … I want to … so I can …". Write one in the issue for each situation the screen serves. For example: "When I leave early, I want to settle what I owe first, so I can go." [_Just in time_](../user-experience/design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) and [_earned features_](../user-experience/design-principles.md#6-earned-features-add-only-what-a-current-job-needs) decide from them.
 2. **List the states a person can be in, before drawing anything.** The feature file, the sketches and the stories all cover this one list.
    - **Write them as one union,** each case named in the words the person would use, as [A domain state's name](../engineering/naming.md#a-domain-states-name) says.
    - **Give each case only what's true in it,** as [_honest types_](../engineering/code-design-principles.md#6-honest-types-let-the-types-rule-out-states-that-cant-happen) says.

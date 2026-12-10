@@ -1,8 +1,10 @@
 # Wording
 
-The words a person reads or hears on screen: labels, headings, messages and accessible names. [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers) is the principle behind it. Names in code follow [Naming](../engineering/naming.md), whose [domain states](../engineering/naming.md#a-domain-states-name) use these words too.
+The words a person reads or hears on screen: labels, headings, messages and accessible names. Each section applies the [design principles](design-principles.md) it names. Names in code follow [Naming](../engineering/naming.md), whose [domain states](../engineering/naming.md#a-domain-states-name) use these words too.
 
 ## Terms
+
+Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers).
 
 - **Use one term for each concept,** the one in this glossary, on every screen and in every accessible name.
 - **Add a concept's term here before using it on screen,** when the glossary has none.
@@ -24,15 +26,21 @@ The words a person reads or hears on screen: labels, headings, messages and acce
 
 ## Style
 
+Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers).
+
 - **Write as a friend at the table would say it.**
 - **Use sentence case** for headings, buttons and labels.
 - **Put the key word first,** such as "Tip: 10%" rather than "You've chosen a 10% tip".
 
 ## Messages
 
+Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
+
 - **Say what happened, then what to do,** such as "This photo is too dark to read. Take it again in better light."
 
 ## People
+
+Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
 
 - **Never single anyone out in front of the table,** such as "Priya hasn't paid". Say what the table has left to do instead, such as "3 drinks still to settle".
 

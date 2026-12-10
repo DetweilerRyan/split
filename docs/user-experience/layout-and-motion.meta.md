@@ -27,7 +27,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 ## Across the table
 
 - **A large view of its own for what another person reads or scans** generalises the share dialog's large QR code. The owner chose it because the invite card's code is too small to scan across a table ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591706602)).
-- **It moved here from _any phone, across the table_** in review on 2026-12-10, since it's a rule, and the principle now links to it.
+- **It moved here from _any phone, across the table_** in review on 2026-12-10, since it's a rule. The principle states the idea in its own words, and the section links up to it.
 
 ## Known exceptions
 

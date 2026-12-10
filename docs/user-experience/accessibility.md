@@ -1,12 +1,16 @@
 # Accessibility
 
-How a screen works for a person by any sense and any input. [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) is the principle behind it.
+How a screen works for a person by any sense and any input. Each section applies the [design principles](design-principles.md) it names.
 
 ## Colour
+
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
 - **Never carry meaning by colour alone.** Pair it with text, an icon or a shape, such as a tick beside a green row.
 
 ## Names
+
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers).
 
 - **Start a control's accessible name with its visible text,** such as "Pin Kim" for a button showing "Pin".
 - **Name a control for what it does.** Keep a status out of its name.
@@ -14,13 +18,19 @@ How a screen works for a person by any sense and any input. [_Accessibility_](de
 
 ## Targets
 
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Any phone, across the table_](design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite).
+
 - **Make every target at least 24 by 24 CSS pixels,** and aim for 44 by 44.
 
 ## Focus
 
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
+
 - **Move focus only on the person's own action,** such as opening or closing a dialog. Never move it when someone else changes the room.
 
 ## Checking
+
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
 - **Let axe check every story,** and fix what it finds as [Stories](../engineering/stories.md#running-them) says.
 

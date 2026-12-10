@@ -1,14 +1,18 @@
 # Feedback and states
 
-When a screen interrupts a person, which states it shows, and which controls it offers in each. [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap), [_honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs) are the principles behind it.
+When a screen interrupts a person, which states it shows, and which controls it offers in each. Each section applies the [design principles](design-principles.md) it names.
 
 ## Interrupting
+
+Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
 
 - **Offer undo after a change, rather than asking to confirm it first.**
 - **Ask to confirm only a change that can't be undone, or one that deletes or ends something for the whole table,** such as ending a room for everyone.
 - **Interrupt with a dialog only for a change that needs confirming.** Tell the person about anything else where they'll look, without moving focus.
 
 ## States
+
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs).
 
 - **Design each of these states for every screen that can reach it:**
   - empty, such as a receipt with no items yet;
@@ -22,6 +26,8 @@ When a screen interrupts a person, which states it shows, and which controls it 
 - **Show who's in the room, and the result of a change,** as [Sync and collaboration](sync-and-collaboration.md) says.
 
 ## Controls
+
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs).
 
 - **Leave out a control for a feature that isn't built,** including a menu item that would do nothing.
 - **Show a control that's unavailable for now, and will work later, disabled,** with a short reason beside it, such as "Needs a connection".
