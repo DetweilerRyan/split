@@ -15,7 +15,7 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 | Never meaning by motion alone               | _Accessibility_ and _continuity_                                                                                                                                                                                                                                                                      |
 | Focus moves only on the person's own action | _Calm_'s test, applied to focus                                                                                                                                                                                                                                                                       |
 
-- **The WCAG criteria and the platforms' guidelines in the table** are **(evidence)**. Apple's and Material's pages render only with JavaScript, so their figures weren't read there on 2026-12-10. The two rows that cite principles are **(house choice)**.
+- **The WCAG criteria in the table** are **(evidence)**. Apple's and Material's pages render only with JavaScript, so their figures weren't read there on 2026-12-10: unverified. The two rows that cite principles are **(house choice)**.
 
 - **"Starts with" is stricter than 2.5.3,** which asks that the name contain the visible text, and advises putting it first. Requiring it first follows the owner's brief for the principles. **(house choice)**
 - **44, not 48,** as the smaller of the two platforms' figures, which fits a compact layout. **(house choice)**
@@ -24,13 +24,15 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 - **The claim chips, the filter chips, the invite card's Hide and the details link** are also under 44. The post-merge review of 2026-12-10 found them in their classes: `py-1` with `text-xs` for the chips, `size-8` for Hide and `min-h-8` for the link. #346 was widened for them.
 - **The buttons, the identity dialog's buttons and the claim chips' colour-only state** were found in the first review of #353, on 2026-12-10, and #346 was widened for them. `button-primary` and `button-secondary` are `py-2` with `text-xs`, about 32 pixels. The identity dialog's name button is `p-1` with `text-sm`, and its Remove button `p-2` round a 14-pixel icon. A claimed chip differs from an unclaimed one only in its border, background and text colours.
 - **Never meaning by motion alone** extends _never colour alone_ to motion, which reduced motion can remove. **(house choice)**
-- **Undo as the next item in tab order** is the coordinating session's call in the first review of #353, on 2026-12-10. A keyboard or screen-reader user reaches it with one Tab, and focus never moves on its own, as _calm_ asks. **(house choice)**
+- **Undo as the next item in tab order** is the coordinating session's call in the first review of #353, on 2026-12-10. A keyboard or screen-reader user then reaches it without focus moving, and focus never moves on its own, as _calm_ asks. **(house choice)**
+- **Focus after the focused control is deleted** goes to the same control in the next row, the previous row, or the list's heading. The coordinating session's call in the second review of #353, on 2026-12-10. It covers another person's deletion too: focus on a control that no longer exists is lost, which is worse than moving it. **(house choice)**
 - **Focus that moves on someone else's change** would take a screen-reader user somewhere they didn't go. Tying focus to _calm_ is the session's call. **(opinion)**
 - **A status region that stays on the page** is how a screen reader hears a change to it. The offline message already works this way, since [#337](https://github.com/DetweilerRyan/split/pull/337). **(house choice)**
 
 ## Vibration
 
-- **No vibration,** because iOS Safari has no Vibration API ([Can I use](https://caniuse.com/vibration)). The same tap would then feel different on two phones at the table, which _one shared table_ rules out. **(evidence)** for Safari's support; the rule is a **(house choice)**.
+- **No vibration serves _accessibility_** because vibration is a cue only some people get, and some find it unpleasant. A person who can't feel it, or turns it off, would miss what it says. **(opinion)**
+- **It also serves _one shared table_,** because iOS Safari has no Vibration API ([Can I use](https://caniuse.com/vibration)). The same tap would then feel different on two phones at the table, which _one shared table_ rules out. **(evidence)** for Safari's support; the rule is a **(house choice)**.
 - **Apple's [guidance on haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics)** expects haptics to match what a person sees and hears, consistently. A web app can't give that on every phone. **(opinion)**
 
 ## Share's name

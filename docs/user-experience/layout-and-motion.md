@@ -12,9 +12,10 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
   - **Allowed:** a brief, contained move in the sticky bar announcing who's here, such as a face arriving in Share.
   - **Not allowed:** reflowing the list the person is reading, or moving a target under their finger.
 - **Fade in place what others add or remove,** rather than sliding it in or out.
-- **Close the gap a removal leaves only while it isn't in view.**
+- **Close the gap a removal leaves only while no part of it is on screen.**
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
-- **Let new content appear on the person's own action, or when the screen loads.** Never insert it above what the person is reading.
+- **Let a new action or control appear only on the person's own action, or when the screen loads.**
+- **Never insert content above what the person is reading.**
 
 ## Animation
 
@@ -25,7 +26,6 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
   - **A sheet enters from its edge.**
 - **Change a value in place by crossfading it,** never by counting through numbers that aren't true.
 - **Keep a changing number's width steady** with tabular figures, as [Wording](wording.md#money) says.
-- **Show others' routine changes with a fade or a colour change only,** never by moving, scaling or bouncing.
 - **Move things with a spatial spring only for the person's own tap,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**
 - **Keep motion functional.** Allow a more noticeable entrance only for a moment that happens once per person or room, such as a face arriving in Share. Still use the standard springs for it.
@@ -37,14 +37,15 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
   | Default | Part of the screen | 0.9, 700                    | 1, 1600                     |
   | Slow    | The whole screen   | 0.9, 300                    | 1, 800                      |
 
-- **Give a flick, a gesture released with momentum, a damping of about 0.8,** so it overshoots slightly.
+- **Give a flick, a gesture released with momentum, a damping of 0.8 and the fast stiffness, 1400.**
 - **Keep a damping of 0.9 for every other movement.**
 - **Check that the spring you choose settles within 1% in under about 400 ms.**
 - **Never block a tap while something animates.** A new tap redirects the motion from where it is.
 - **Keep motion off a control tapped many times,** such as a claim. Show the press, as [Feedback and states](feedback-and-states.md#pressing) says, not a movement.
 - **Animate nothing in when the screen first loads.**
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
-- **A contained move this document allows may ease its own `width`** when it moves nothing outside its container. Share growing within the bar is an example.
+- **A contained move this document allows may ease its own `width`,** such as Share widening.
+- **Let such a move shift the bar's other controls within the bar,** never anything outside it.
 - **With reduced motion, make movement instant, and play fades and colour changes with the fast effects spring,** 150 ms at most.
 - **Write motion in code as [React](../engineering/react.md#motion) says.**
 - **Let the person pause, stop or hide anything that moves for longer than five seconds** and starts on its own.
@@ -84,7 +85,10 @@ Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-t
 - **The unclaimed progress bar uses `transition-all`, with no reduced-motion override** (`UnclaimedBanner.tsx`).
 - **The +N bubble in Share pops to 125% when its number changes** (`--animate-pop` in `app/index.css`), a visible bounce.
 - **The ⋮ menu opens with no entrance transition** (`MoreMenu.tsx`), rather than growing from its button.
-- **Reduced motion removes fades entirely,** rather than playing them with the fast effects spring (`motion-reduce:transition-none` in `RoomBackground.tsx` and `ShareButton.tsx`).
+- **Reduced motion removes fades entirely,** rather than playing them with the fast effects spring (`motion-reduce:transition-none` in `RoomBackground.tsx`, `ShareButton.tsx`, `InviteCard.tsx` and `RoomBar.tsx`).
+- **The toast has no entrance or exit transition** (`Toast.tsx`).
+- **Item rows and claim chips appear and vanish instantly** (`ItemRow.tsx`).
+- **The +N bubble pops when it first mounts,** not only when its number changes (`ShareButton.tsx`).
 
 The room's dialogs open with no entrance transition either (`ModalDialog.tsx`). [#348](https://github.com/DetweilerRyan/split/issues/348) turns them into bottom sheets.
 

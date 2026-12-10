@@ -10,6 +10,9 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **Keeping the layout still for others' changes** follows W3C's [cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/), that content doesn't move unexpectedly. The case was the invite card, which the owner made static on [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591351925) after research on shifts the user doesn't cause. **(evidence)**
 - **Reserving space** is web.dev's own remedy for layout shift. **(evidence)**
 - **What others add or remove fades in place, and a removal's gap closes only out of view.** The coordinating session's call in the first review of #353, on 2026-12-10, so a change others cause never reflows what the person is reading. **(house choice)**
+- **"Out of view" means no part of it is on screen,** the coordinating session's call in the second review of #353, on 2026-12-10. **(house choice)**
+- **Only a new action or control waits for the person's own action or a load.** What others add to the room isn't covered by that rule; it fades in place. The coordinating session's call in the second review of #353, on 2026-12-10, which scoped "new content" down. **(house choice)**
+- **The duplicate rule "Show others' routine changes with a fade or a colour change only"** was removed in the second review of #353, on 2026-12-10, since "change in place" and "fade in place" already say it.
 
 ## Animation
 
@@ -34,7 +37,8 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **The new known exceptions,** today's easings, `transition-all` on the progress bar, and the +N bubble's pop, are #346's, widened by the coordinating session.
 - **Today's easings are CSS keywords and Tailwind's defaults,** checked on 2026-12-10: `app/index.css`'s animations use `ease-out` and `ease-in`, and the `transition-*` classes use Tailwind's default curve.
 
-- **About 0.8 for a flick** is the owner's decision of 2026-12-10. Apple's Music uses 80% damping for swipe-to-dismiss, as [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) says. "If a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying." **(evidence)** for what Apple's Music does; how it feels is Apple's judgment.
+- **About 0.8 for a flick** is the owner's decision of 2026-12-10, so a flick overshoots slightly. Apple's Music uses 80% damping for swipe-to-dismiss, as [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) says: "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying to have the motion follow that gesture". **(evidence)** for what Apple's Music does; how it feels is Apple's judgment.
+- **A flick uses the fast speed's stiffness, 1400,** the coordinating session's call in the second review of #353, on 2026-12-10, since a flicked control is small and quick. **(house choice)**
 - **Functional motion by default, and a more noticeable entrance only once per person or room,** is IBM Carbon's split of [productive and expressive motion](https://carbondesignsystem.com/elements/motion/overview/). **(evidence)** Applying it to a face arriving in Share is the coordinating session's. **(house choice)**
 - **The rule doesn't use Carbon's word "expressive",** since the same section says Material's expressive motion isn't used. The post-merge review renamed it on 2026-12-10, and kept the standard springs for the entrance. **(house choice)**
 
@@ -63,7 +67,8 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 
 - **The offline strip and the invite card's Hide were the owner's first known gaps,** recorded on 2026-12-10, and [#346](https://github.com/DetweilerRyan/split/issues/346) fixes them. Each animates a layout property, not `transform` or `opacity`.
 - **The rest came later the same day,** as #346 was widened: the easings, the progress bar and the pop with _continuity_, and the menu's missing entrance in the post-merge review. The dialogs' missing entrance is [#348](https://github.com/DetweilerRyan/split/issues/348)'s, since it turns them into sheets.
-- **Reduced motion removing fades** was found in the first review of #353, on 2026-12-10: `RoomBackground.tsx` and `ShareButton.tsx` set `motion-reduce:transition-none` on opacity and colour transitions. #346 was widened for it.
+- **Reduced motion removing fades** was found in the first review of #353, on 2026-12-10: `RoomBackground.tsx` and `ShareButton.tsx` set `motion-reduce:transition-none` on opacity and colour transitions. The second review of #353, on 2026-12-10 added `InviteCard.tsx` and `RoomBar.tsx`, whose transitions include `opacity`. #346 was widened for it.
+- **The toast, item rows and claim chips, and the +N bubble's pop on mount** were found in the second review of #353, on 2026-12-10, and #346 was widened for them. `Toast.tsx` renders its message only while there is one, with no transition. The bubble's label is keyed, so `animate-pop` runs when it mounts.
 - **Share's faces were a third, until the owner's decision below.** #346 was narrowed to drop them.
 
 ## Movement others cause, in proportion
@@ -71,4 +76,5 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **The owner decided on 2026-12-10 that Share's growing faces aren't an exception to _calm_.** The owner's words: "animating in the faces in the share button provides visual confirmation that others have actually joined the receipt room. it being this prominent also reinforces in the user the fact that this page is actually live and real time so when others add their claims, it's not as jarring when the ui updates". [The principles' sidecar](design-principles.meta.md#movement-others-cause) has the full decision.
 - **The allowed and forbidden examples are the session's,** drawn from the owner's case. The sticky bar stays put while the page scrolls, so a move inside it doesn't shift what the person is reading. Reflowing the list, or moving a target under a finger, is what the first rule guards against. **(house choice)**
 - **Easing `width` is allowed for a contained move,** because the move itself is sanctioned, and `transform` can't grow a box without scaling its contents. Share's faces slide with `translate` inside a container whose `width` eases, so only the bar's own items move. **(house choice)**
+- **Share widening may shift the bar's other controls, within the bar, never outside it.** That's _calm_'s proportion rule: faces arriving matter enough to move the bar, not the page. The coordinating session's call in the second review of #353, on 2026-12-10. **(house choice)**
 - **Reduced motion still makes it instant.** The move is allowed; the animation of it isn't required.

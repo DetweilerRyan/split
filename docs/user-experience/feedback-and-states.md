@@ -7,15 +7,18 @@ When a screen interrupts a person, which states it shows, and which controls it 
 Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
 
 - **Offer undo after a change, rather than asking to confirm it first.**
-- **Offer undo in a snackbar at the bottom of the screen, over the page,** so nothing moves.
+- **Offer undo in a snackbar at the bottom of the screen, over the page.**
+- **While a dialog is open, show the snackbar at the bottom of the dialog's layer,** above the dialog.
 - **Show one snackbar or toast at a time.**
-- **An undo snackbar stays until the person's next tap or keypress that changes something, or until they dismiss it,** not on a timer.
-- **Never replace an undo snackbar with another message.** Let a status toast wait until the snackbar has gone.
+- **Keep an undo snackbar until the person's next tap or keypress anywhere but Undo,** not on a timer.
+- **When it goes, let any new snackbar or toast take its place.**
 - **Make Undo reachable by keyboard and screen reader** as [Accessibility](accessibility.md#focus) says.
 - **You may let a status toast, such as "Room link copied.", time out.**
 - **Announce a snackbar or toast as a status message,** as [Accessibility](accessibility.md#names) says.
-- **Ask to confirm only a change that ends the room, or deletes what undo can't restore.** Offer undo instead for deleting an item or removing a person.
-- **Open a dialog the person didn't ask for only to confirm a change.** Tell the person about anything else where they'll look, without moving focus.
+- **Ask to confirm only a change that ends the room, or deletes what undo can't restore.**
+- **Offer undo, not a confirmation, for deleting an item or removing a person.**
+- **Open a dialog the person didn't ask for only to confirm a change.**
+- **Tell the person about anything else where they'll look.**
 
 ## States
 
@@ -60,7 +63,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Deleting an item or removing a person has no undo.** [#346](https://github.com/DetweilerRyan/split/issues/346) adds it.
 - **The item's claim button is disabled with no reason shown until the person has chosen a name** (`ItemRow.tsx`). [#339](https://github.com/DetweilerRyan/split/issues/339) removes that state. A newcomer will then choose a name before entering.
 - **Press styles are barely built:** the app has one `active:` style. [#346](https://github.com/DetweilerRyan/split/issues/346) adds them.
-- **A breakdown doesn't show what changed your total.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it.
+- **A breakdown doesn't show what changed your total.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it. Its design decides the breakdown's form, and how a person learns their total changed.
 - **No sheet closes by a swipe yet.** [#348](https://github.com/DetweilerRyan/split/issues/348) turns the room's dialogs into bottom sheets that do.
 
 ## Changing this document
