@@ -41,7 +41,7 @@ Who decides where a component sits, and who decides how it looks. A component th
 How motion is written. [Layout and motion](../user-experience/layout-and-motion.md#animation) says which motion to use.
 
 - **Write each spring as a `--ease-spring-<speed>-<kind>` token in `app/index.css`'s `@theme`,** holding a CSS `linear()` curve, such as `--ease-spring-fast-spatial`.
-- **Give each spring a matching duration token,** such as `--duration-spring-fast-spatial`.
+- **Give each spring a matching duration token,** the time it takes to settle within 1%, such as `--duration-spring-fast-spatial`.
 - **Generate each curve from its spring's stiffness and damping,** and write those two values in a comment beside the token.
 - **Write reduced motion in one `@media (prefers-reduced-motion: reduce)` block.** Zero the spatial tokens' durations there, and point the effects tokens at the fast effects spring's curve and duration.
 - **Use the `linear()` tokens for motion that doesn't start from a drag.**

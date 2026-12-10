@@ -6,29 +6,31 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 
 ## Rules and their criteria
 
-| Rule                                        | Source                                                                                                                                                       |
-| :------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Never colour alone                          | WCAG 1.4.1, [Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)                                                                    |
-| A name starts with the visible text         | WCAG 2.5.3, [Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html)                                                                  |
-| Status in a status message, not a name      | WCAG 4.1.3, [Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)                                                              |
-| At least 44 pixels                          | Apple's 44pt and Material's 48dp guidelines, above WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
-| Never meaning by motion alone               | _Accessibility_ and _continuity_                                                                                                                             |
-| Focus moves only on the person's own action | _Calm_'s test, applied to focus                                                                                                                              |
+| Rule                                        | Source                                                                                                                                                                                                                                                                                                |
+| :------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Never colour alone                          | WCAG 1.4.1, [Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)                                                                                                                                                                                                             |
+| A name starts with the visible text         | WCAG 2.5.3, [Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html)                                                                                                                                                                                                           |
+| Status in a status message, not a name      | WCAG 4.1.3, [Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)                                                                                                                                                                                                       |
+| At least 44 pixels                          | Apple's [44pt](https://developer.apple.com/design/human-interface-guidelines/accessibility) and Material's [48dp](https://m3.material.io/foundations/designing/structure) guidelines, above WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
+| Never meaning by motion alone               | _Accessibility_ and _continuity_                                                                                                                                                                                                                                                                      |
+| Focus moves only on the person's own action | _Calm_'s test, applied to focus                                                                                                                                                                                                                                                                       |
 
-- **The WCAG criteria and the platforms' guidelines in the table** are **(evidence)**. The two rows that cite principles are **(house choice)**.
+- **The WCAG criteria and the platforms' guidelines in the table** are **(evidence)**. Apple's and Material's pages render only with JavaScript, so their figures weren't read there on 2026-12-10. The two rows that cite principles are **(house choice)**.
 
-- **"Starts with" is stricter than 2.5.3,** which asks that the name contain the visible text, and advises putting it first. Requiring it first is the session's call. **(house choice)**
+- **"Starts with" is stricter than 2.5.3,** which asks that the name contain the visible text, and advises putting it first. Requiring it first follows the owner's brief for the principles. **(house choice)**
 - **44, not 48,** as the smaller of the two platforms' figures, which fits a compact layout. **(house choice)**
 - **44 became the floor on 2026-12-10,** with _continuity_'s additions, replacing "at least 24, aim for 44". WCAG 2.5.8's 24 is a minimum; padding lets a control look small and still meet 44. **(house choice)**
 - **The bar's 40-pixel controls** are a known exception that #346 fixes, widened by the coordinating session.
 - **The claim chips, the filter chips, the invite card's Hide and the details link** are also under 44. The post-merge review of 2026-12-10 found them in their classes: `py-1` with `text-xs` for the chips, `size-8` for Hide and `min-h-8` for the link. #346 was widened for them.
+- **The buttons, the identity dialog's buttons and the claim chips' colour-only state** were found in the first review of #353, on 2026-12-10, and #346 was widened for them. `button-primary` and `button-secondary` are `py-2` with `text-xs`, about 32 pixels. The identity dialog's name button is `p-1` with `text-sm`, and its Remove button `p-2` round a 14-pixel icon. A claimed chip differs from an unclaimed one only in its border, background and text colours.
 - **Never meaning by motion alone** extends _never colour alone_ to motion, which reduced motion can remove. **(house choice)**
+- **Undo as the next item in tab order** is the coordinating session's call in the first review of #353, on 2026-12-10. A keyboard or screen-reader user reaches it with one Tab, and focus never moves on its own, as _calm_ asks. **(house choice)**
 - **Focus that moves on someone else's change** would take a screen-reader user somewhere they didn't go. Tying focus to _calm_ is the session's call. **(opinion)**
 - **A status region that stays on the page** is how a screen reader hears a change to it. The offline message already works this way, since [#337](https://github.com/DetweilerRyan/split/pull/337). **(house choice)**
 
 ## Vibration
 
-- **No vibration,** because iOS Safari has no Vibration API ([Can I use](https://caniuse.com/vibration)). The same tap would then feel different on two phones at the table, which _one shared table_ rules out. **(evidence)** for Safari's support; the rule is a **(house choice)**. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+- **No vibration,** because iOS Safari has no Vibration API ([Can I use](https://caniuse.com/vibration)). The same tap would then feel different on two phones at the table, which _one shared table_ rules out. **(evidence)** for Safari's support; the rule is a **(house choice)**.
 - **Apple's [guidance on haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics)** expects haptics to match what a person sees and hears, consistently. A web app can't give that on every phone. **(opinion)**
 
 ## Share's name

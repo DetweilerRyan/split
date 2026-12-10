@@ -31,7 +31,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
   - [Calm Technology](https://calmtech.com): technology should use the periphery, respect social norms, and use the minimum needed **(opinion)**.
   - W3C's [Making Content Usable for People with Cognitive and Learning Disabilities](https://www.w3.org/TR/coga-usable/): controls and content don't move unexpectedly, the user controls when content changes, and interruptions are limited **(evidence)**.
   - web.dev's [Cumulative Layout Shift](https://web.dev/articles/cls): a shift within 500 ms of the user's input doesn't count against the page. That's where [Layout and motion](layout-and-motion.md#what-may-move)'s 500 ms comes from **(evidence)**.
-  - Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/): overused confirmations get dismissed without reading, so undo serves better **(evidence)**.
+  - Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/): overused confirmations get dismissed without reading, and undo complements a confirmation rather than replacing it **(evidence)**.
 - **It folds in forgiveness,** undo over confirm, **and social norms,** never singling anyone out. Neither became a principle of its own. **(house choice)**
 - **Decisions it came from:**
   - the invite card stays static, with a Hide control, so only the person's own tap changes its height ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591351925));
@@ -72,16 +72,16 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
   - the card, the bar's Share and the menu all open one share dialog ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591706602));
   - the rarer actions moved into a ⋮ menu ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575021367));
   - a newcomer sees what they're joining before committing ([#339](https://github.com/DetweilerRyan/split/issues/339#issuecomment-7594429056)).
-- **Disagreement:** Nielsen Norman Group generally counts several entry points to one feature as poor. The three ways into sharing are justified only while sharing is the job at its peak. **(opinion)**
+- **Disagreement:** Nielsen Norman Group on [progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/): "it's rarely a good idea to offer multiple ways to progress to secondary options" **(evidence)**. The three ways into sharing are justified only while sharing is the job at its peak. **(opinion)**
 
 ### 5. Any phone, across the table
 
 - **Sources:**
   - Luke Wroblewski, [Mobile First](https://www.lukew.com/ff/entry.asp?933) **(opinion)**;
   - WCAG 1.4.10, [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html), for 320 CSS pixels **(evidence)**;
-  - WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), for its 24-pixel minimum, with Apple's 44pt and Material's 48dp guidelines behind [Accessibility](accessibility.md#targets)'s 44-pixel floor;
+  - WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), for its 24-pixel minimum, with Apple's [44pt](https://developer.apple.com/design/human-interface-guidelines/accessibility) and Material's [48dp](https://m3.material.io/foundations/designing/structure) guidelines behind [Accessibility](accessibility.md#targets)'s 44-pixel floor **(evidence)**. Apple's and Material's pages render only with JavaScript, so their figures weren't read there;
   - Steven Hoober, [How Do Users Really Hold Mobile Devices?](https://www.uxmatters.com/mt/archives/2013/02/how-do-users-really-hold-mobile-devices.php): 49% held the phone in one hand, and grips change as people use it **(evidence)**.
-- **"Any grip, either hand", not a "thumb zone".** Hoober later disavowed the thumb-reach diagrams drawn from his study, so no rule here places controls by reach.
+- **"Any grip, either hand", not a "thumb zone".** Hoober later disavowed the thumb-reach diagrams drawn from his study, so no rule here places controls by reach. No source stating the disavowal was found on 2026-12-10: unverified.
 - **"Across the table" is a house idea, with no source.** It comes from how the app is used: a phone passed round, or held up for a code to be scanned. **(house choice)**
 - **Decisions it came from:**
   - the receipt's heading moved out of the bar into the page ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7574427367));
@@ -104,7 +104,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
   - Figma's [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), on showing who changed what. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says **(evidence)**;
   - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms, from a 1982 study. It's kept as a guide, not a limit **(evidence)**.
 - **How a conflict shows is a design choice, not a property of the data.** **(opinion)**
-- **"Your own taps never wait" isn't called optimistic,** at the owner's direction. Nothing is waiting on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says.
+- **"Your own taps never wait" isn't called optimistic,** at the owner's direction. Nothing is waiting on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says. **(house choice)**
 - **Decisions it came from:**
   - presence shows only who's online, and freezes while your phone is offline ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590787413));
   - nobody is in the room until they've said who they are ([#339](https://github.com/DetweilerRyan/split/issues/339#issuecomment-7594429056)).
@@ -114,7 +114,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **The owner's choice,** as a principle of its own, like GOV.UK's "This is for everyone" in its [government design principles](https://www.gov.uk/guidance/government-design-principles).
 - **Sources:**
   - [WCAG 2.2](https://www.w3.org/TR/WCAG22/), whose four principles, perceivable, operable, understandable and robust, give the test **(evidence)**;
-  - Microsoft's [Inclusive Design](https://inclusive.microsoft.design/): "solve for one, extend to many" **(evidence)**.
+  - Microsoft's [Inclusive Design](https://inclusive.microsoft.design/): "solve for one, extend to many" **(opinion)**, as a design manifesto.
 
 ### 9. Continuity
 
@@ -130,9 +130,10 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
   - Apple's [Human Interface Guidelines on motion](https://developer.apple.com/design/human-interface-guidelines/motion), and [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) from WWDC 2018 **(evidence)**.
 - **The statement and the decide-by question are the coordinating session's wording,** from those sources. That a change with no visible path makes a person rebuild the screen is the principle's reason, not a measured finding. **(opinion)**
 - **No visible bounce** is the owner's choice over Material 3's bouncier expressive motion, so motion stays quiet beside _calm_. **(house choice)**
-- **Motion.md labels its springs only by speed and kind,** never "standard" or "expressive". Calling the springs used "standard" is this repository's name, and that Material 3 has expressive motion is the session's knowledge of Material, not from Motion.md.
-- **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying". **(evidence)** The survey's other ideas went into the topic documents, which their sidecars record.
-- **Following the finger, and carrying on at its speed,** are from the same talk. Swipe-to-dismiss sheets are [#348](https://github.com/DetweilerRyan/split/issues/348).
+- **Motion.md labels its springs only by speed and kind,** never "standard" or "expressive". Calling the springs used "standard" is this repository's name, and that Material 3 has expressive motion is the session's knowledge of Material, not from Motion.md. **(house choice)**
+- **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying". **(evidence)** The survey's other ideas are listed [below](#the-survey-of-other-guidelines).
+- **Following the finger, and carrying on at its speed,** are from the same talk. **(evidence)** Swipe-to-dismiss sheets are [#348](https://github.com/DetweilerRyan/split/issues/348).
+- **"Nothing appears after the screen loads"** replaced "Nothing appears" in the first review of #353, on 2026-12-10, so the principle agrees with the rule that nothing animates in on load. **(house choice)**
 
 ## When two principles pull apart
 
@@ -148,9 +149,23 @@ The three precedences came from the session's research and the owner settled the
 ## Limits of the research
 
 - **Most sources are guidelines and heuristics, not studies** of a bill split at a table. Applying them here is this document's reading. **(opinion)**
-- **The Doherty threshold rests on one 1982 study** of mainframe response times, so it's a guide.
+- **The Doherty threshold rests on one 1982 study,** read about on a secondary page, so it's a guide.
 - **Hoober's grip figures are from 2013,** before today's larger phones. Only "grips change" is relied on.
 - **The research was done once, in one session,** and only the pages linked here were read.
+
+## The survey of other guidelines
+
+The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session. Each topic document's sidecar gives its sources.
+
+1. A slight overshoot for a flicked gesture only, in _continuity_ and [Layout and motion](layout-and-motion.meta.md#animation).
+2. Gestures that follow the finger, carry its velocity, build on scrolling and stand in for a visible control ([Layout and motion](layout-and-motion.meta.md#gestures)).
+3. Functional motion by default, with a more noticeable entrance once per person or room ([Layout and motion](layout-and-motion.meta.md#animation)).
+4. A press shown on touch-down, acted on at release, and cancelled by a scroll ([Feedback and states](feedback-and-states.meta.md#pressing)).
+5. A finished state ([Feedback and states](feedback-and-states.meta.md#states)).
+6. Sheets with one "Done", one closing path, and one at a time ([Feedback and states](feedback-and-states.meta.md#sheets)).
+7. Refused text kept, with the reason beside the field ([Wording](wording.meta.md#messages)).
+8. Currency codes when more than one currency shows ([Wording](wording.meta.md#money)).
+9. No vibration ([Accessibility](accessibility.meta.md#vibration)).
 
 ## Movement others cause
 

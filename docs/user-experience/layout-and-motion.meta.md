@@ -9,6 +9,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **The 500 ms window** is web.dev's: a layout shift within 500 ms of the user's input doesn't count towards [Cumulative Layout Shift](https://web.dev/articles/cls), since the user expects it. **(evidence)**
 - **Keeping the layout still for others' changes** follows W3C's [cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/), that content doesn't move unexpectedly. The case was the invite card, which the owner made static on [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591351925) after research on shifts the user doesn't cause. **(evidence)**
 - **Reserving space** is web.dev's own remedy for layout shift. **(evidence)**
+- **What others add or remove fades in place, and a removal's gap closes only out of view.** The coordinating session's call in the first review of #353, on 2026-12-10, so a change others cause never reflows what the person is reading. **(house choice)**
 
 ## Animation
 
@@ -17,6 +18,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **"Standard" is this repository's name for the springs.** Motion.md names them only by speed and kind, such as `motionSpringFastSpatial`, and uses neither "standard" nor "expressive" for them. **(house choice)**
 - **No visible bounce** is the owner's choice: damping 0.9 overshoots too little to see. Material 3's bouncier expressive motion isn't used; that it exists is the session's knowledge of Material, not from Motion.md. **(house choice)**
 - **Under about 400 ms** is Material 1's: "Transitions that exceed 400ms may feel too slow" ([duration and easing](https://m1.material.io/motion/duration-easing.html)). **(evidence)** It replaced the first draft's 250 to 500 ms.
+- **"Within 1%"** gives the 400 ms check a tolerance, since a spring only approaches rest. The first review of #353, on 2026-12-10 added it, with the same tolerance for React's duration tokens. **(house choice)**
 - **It checks the chosen spring, rather than setting a duration,** since a spring's stiffness and damping decide how long it takes. Material 1's "Elements entering the screen occur over 225ms", and its faster exits, were dropped in the post-merge review of #345 on 2026-12-10: a fixed duration contradicted the springs. **(house choice)**
 - **Sizing motion by distance** follows the same page: "Use longer durations when objects need to travel large distances". **(evidence)** Mapping fast, default and slow to a control, part of the screen and the whole screen is the coordinating session's. **(house choice)**
 - **Growing from the opening control, and entering from an edge,** follow Material 1's [material motion](https://m1.material.io/motion/material-motion.html) and Apple's [motion guidelines](https://developer.apple.com/design/human-interface-guidelines/motion). **(evidence)**
@@ -38,9 +40,9 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 
 ## Gestures
 
-- The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
 - **Following the finger one to one, carrying its velocity into the spring, and interrupting from where the motion is** are from Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/). **(evidence)**
-- **The `linear()` tokens for any motion that doesn't start from a drag** replaced "only for motion a tap starts" in the post-merge review of 2026-12-10. The old wording left no curve for motion others cause, such as a fade. **(house choice)**
+- **The `linear()` tokens for any motion that doesn't start from a drag** replaced "only for motion a tap starts" in the post-merge review of 2026-12-10. The old wording left no curve for motion others cause, such as a fade. The rule is about code, so the first review of #353, on 2026-12-10 left it only in [React](../engineering/react.md#motion). **(house choice)**
+- **The section also serves _accessibility_,** since a gesture is a shortcut for a visible control. Added in the first review of #353, on 2026-12-10.
 - **Building a drag on the page's scrolling** keeps the browser's own momentum, rubber-banding and accessibility. Writing it by hand is more code, and often feels worse. **(opinion)**
 - **A gesture as a shortcut for a visible control** keeps every action reachable without one: by a screen reader, a switch or a mouse. **(house choice)**, from _accessibility_.
 - **Swipe-to-dismiss bottom sheets** are [#348](https://github.com/DetweilerRyan/split/issues/348), which the owner filed with these rules.
@@ -61,6 +63,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 
 - **The offline strip and the invite card's Hide were the owner's first known gaps,** recorded on 2026-12-10, and [#346](https://github.com/DetweilerRyan/split/issues/346) fixes them. Each animates a layout property, not `transform` or `opacity`.
 - **The rest came later the same day,** as #346 was widened: the easings, the progress bar and the pop with _continuity_, and the menu's missing entrance in the post-merge review. The dialogs' missing entrance is [#348](https://github.com/DetweilerRyan/split/issues/348)'s, since it turns them into sheets.
+- **Reduced motion removing fades** was found in the first review of #353, on 2026-12-10: `RoomBackground.tsx` and `ShareButton.tsx` set `motion-reduce:transition-none` on opacity and colour transitions. #346 was widened for it.
 - **Share's faces were a third, until the owner's decision below.** #346 was narrowed to drop them.
 
 ## Movement others cause, in proportion

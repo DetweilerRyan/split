@@ -40,6 +40,7 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
 
 - **Move focus only on the person's own action,** such as opening or closing a dialog. Never move it when someone else changes the room.
+- **Make an undo snackbar's Undo the next item in tab order,** so a keyboard or screen-reader user reaches it without focus moving.
 
 ## Checking
 
@@ -51,13 +52,17 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 - **The Share button's accessible name carries the room's status today.** [#344](https://github.com/DetweilerRyan/split/issues/344) names it just "Share" and announces the status through a status message. Don't copy the current name's pattern.
 
-- **The room bar's controls are 40 pixels tall** (`h-10` and `size-10` in `RoomBar.tsx`, `ShareButton.tsx` and `MoreMenu.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) enlarges them.
+- **The room bar's controls are 40 pixels tall** (`min-h-10` in `RoomBar.tsx`, `h-10` in `ShareButton.tsx` and `size-10` in `MoreMenu.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) enlarges them.
 
 - **These controls are also under 44 pixels,** and [#346](https://github.com/DetweilerRyan/split/issues/346) enlarges them too:
   - the claim chips (`ItemRow.tsx`);
   - the filter chips (`UnclaimedBanner.tsx`);
   - the invite card's Hide button, 32 pixels (`InviteCard.tsx`);
-  - the "Phone, website and directions" link, 32 pixels (`ReceiptHeading.tsx`).
+  - the "Phone, website and directions" link, 32 pixels (`ReceiptHeading.tsx`);
+  - the `button-primary` and `button-secondary` buttons, about 32 pixels (`app/index.css`);
+  - the identity dialog's name and Remove buttons, about 28 and 30 pixels (`IdentityModal.tsx`).
+
+- **The claim chips show who has claimed an item by colour alone** (`ItemRow.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) adds a second cue.
 
 ## Changing this document
 

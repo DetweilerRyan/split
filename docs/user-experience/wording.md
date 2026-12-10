@@ -69,9 +69,10 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **The identity picker's name field has the accessible name "Participant name"** (`IdentityModal.tsx`), not a word from the glossary. [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
 - **A refused name shows its message in a toast, not beside the field, and says "participant"** (`useIdentity.ts`). The field also clears what was typed (`IdentityModal.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) moves the message beside the field, keeps the text and drops the word.
 - **The receipt editor's "Convert shares to" label uses "share" for what people owe** (`EditReceiptDrawer.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
-- **A converted total, and the receipt's total beside it, show only the locale's symbols,** with no currency code (`ParticipantCards.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) adds the codes.
+- **A converted total, and the receipt's total beside it, show only the locale's symbols,** with no currency code (`ParticipantCards.tsx`, `ReceiptSummary.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) adds the codes.
 - **The per-person heading reads "Per-person totals"** (`ParticipantCards.tsx`). [#350](https://github.com/DetweilerRyan/split/issues/350) renames it.
 - **An estimated converted total reads "est."** (`ParticipantCards.tsx`). [#351](https://github.com/DetweilerRyan/split/issues/351) spells it out.
+- **The rate is written two ways:** "1 EUR = 1.0832 USD" under the totals (`ParticipantCards.tsx`), and "1.0832 USD / EUR" in the summary (`ReceiptSummary.tsx`). [#351](https://github.com/DetweilerRyan/split/issues/351) makes them one.
 
 ## Changing this document
 
