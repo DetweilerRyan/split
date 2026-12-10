@@ -1,76 +1,113 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import type { ReactNode } from 'react';
+import { participantNamed } from '@/sync/receiptStore.testing';
+import { RoomBar } from './_app-bar/RoomBar';
 import { InviteCard } from './InviteCard';
 
 const url = 'https://split.example/r/trattoria-luigi-7f3k';
 
-const justYou: WhoIsHere = { status: 'online', here: [] };
-const withBea: WhoIsHere = { status: 'online', here: [{ id: '1', name: 'Bea' }] };
-
-async function renderCard(whoIsHere: WhoIsHere) {
+async function renderCard() {
   const onShare = vi.fn();
-  const screen = await render(<InviteCard whoIsHere={whoIsHere} url={url} onShare={onShare} />);
-  return {
-    screen,
-    onShare,
-    rerender: (next: WhoIsHere) =>
-      screen.rerender(<InviteCard whoIsHere={next} url={url} onShare={onShare} />),
-  };
+  const screen = await render(<InviteCard url={url} onShare={onShare} />);
+  return { screen, onShare };
+}
+
+const others = ['Bea', 'Carlo', 'Dana'].map((name, index) => ({ id: String(index + 1), name }));
+
+/** The room's bar with `count` others here, and `card` under it, as the room lays them out. */
+function roomTop(count: number, card: ReactNode) {
+  return (
+    <>
+      <RoomBar
+        you={participantNamed('Alexandria', 0)}
+        whoIsHere={{ status: 'online', here: others.slice(0, count) }}
+        editing={false}
+        onIdentity={vi.fn()}
+        onEdit={vi.fn()}
+        onShare={vi.fn()}
+        onDetails={vi.fn()}
+      />
+      {card}
+    </>
+  );
 }
 
 describe('InviteCard', () => {
-  it("shows the room's code and shares the link while you're alone", async () => {
-    const { screen, onShare } = await renderCard(justYou);
+  it("shows the room's code and shares the link", async () => {
+    const { screen, onShare } = await renderCard();
     await expect
       .element(screen.getByRole('img', { name: 'QR code for the room link' }))
       .toBeVisible();
     await expect.element(screen.getByText('Splitting with the table?')).toBeVisible();
     await expect.element(screen.getByText('They scan this, or you send the link.')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Hide invite' })).toBeVisible();
     await expect
-      .element(screen.getByRole('button', { name: 'Invite more of the table Show QR' }))
+      .element(screen.getByRole('button', { name: 'Show the invite' }))
       .not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Share link' }));
     expect(onShare).toHaveBeenCalledOnce();
   });
 
-  it('folds to one row that opens the share dialog once others are here', async () => {
-    const { screen, onShare, rerender } = await renderCard(justYou);
-    await rerender(withBea);
+  it('gives the × a touch target of at least 32px', async () => {
+    const { screen } = await renderCard();
+    const box = screen
+      .getByRole('button', { name: 'Hide invite' })
+      .element()
+      .getBoundingClientRect();
+    expect(box.width).toBeGreaterThanOrEqual(32);
+    expect(box.height).toBeGreaterThanOrEqual(32);
+  });
+
+  it('shrinks to a row with the ×, focusing the row, and opens again from it, focusing the ×', async () => {
+    const { screen, onShare } = await renderCard();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide invite' }));
+    const row = screen.getByRole('button', { name: 'Show the invite' });
+    await expect.element(row).toHaveFocus();
+    await expect.element(screen.getByText('Invite the table')).toBeVisible();
     await expect
       .element(screen.getByRole('img', { name: 'QR code for the room link' }))
       .not.toBeInTheDocument();
-    await expect
-      .element(screen.getByRole('button', { name: 'Share link' }))
-      .not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Invite more of the table Show QR' }));
-    expect(onShare).toHaveBeenCalledOnce();
-  });
 
-  it.each([
-    ['while the room opens', { status: 'opening' }],
-    ['offline, when others were here', { status: 'offline', wereHere: [{ id: '1', name: 'Bea' }] }],
-  ] as const)('stays folded %s', async (_case, whoIsHere) => {
-    const { screen } = await renderCard(whoIsHere);
-    await expect
-      .element(screen.getByRole('button', { name: 'Invite more of the table Show QR' }))
-      .toBeVisible();
-  });
-
-  it('shows the code offline, when nobody else was here', async () => {
-    const { screen } = await renderCard({ status: 'offline', wereHere: [] });
+    await userEvent.click(row);
+    await expect.element(screen.getByRole('button', { name: 'Hide invite' })).toHaveFocus();
     await expect
       .element(screen.getByRole('img', { name: 'QR code for the room link' }))
       .toBeVisible();
+    expect(onShare).not.toHaveBeenCalled();
   });
 
-  it('changes form at once with reduced motion', async () => {
+  it('moves no focus as it first shows', async () => {
+    await renderCard();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('keeps its height and place as 0, 1 and then 3 others join the room', async () => {
+    const card = <InviteCard url={url} onShare={vi.fn()} />;
+    const screen = await render(roomTop(0, card));
+    const section = screen.getByRole('region', { name: 'Invite the table' }).element();
+    function box() {
+      const { top, height } = section.getBoundingClientRect();
+      return { top, height };
+    }
+    const first = box();
+    await screen.rerender(roomTop(1, card));
+    expect(box()).toStrictEqual(first);
+    await screen.rerender(roomTop(3, card));
+    expect(box()).toStrictEqual(first);
+  });
+
+  it('animates the change, and changes at once with reduced motion', async () => {
+    const { screen } = await renderCard();
+    const form = screen
+      .getByRole('button', { name: 'Hide invite' })
+      .element()
+      .closest('.duration-300');
+    expect(getComputedStyle(form ?? document.body).transitionDuration).toBe('0.3s');
+
     await commands.emulateReducedMotion(true);
     onTestFinished(() => commands.emulateReducedMotion(false));
-    const { screen } = await renderCard(withBea);
-    const row = screen.getByRole('button', { name: 'Invite more of the table Show QR' }).element();
-    const fold = row.parentElement?.parentElement ?? row;
-    expect(getComputedStyle(fold).transitionProperty).toBe('none');
+    expect(getComputedStyle(form ?? document.body).transitionProperty).toBe('none');
   });
 });
