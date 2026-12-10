@@ -1,10 +1,12 @@
 import { QrCode, Share2 } from 'lucide-react';
+import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
 import { qrSvgPath } from '@/utils/qr';
+import { whoIsHereDisplay } from './_app-bar/whoIsHereDisplay';
 
 type InviteCardProps = {
-  /** Whether you're the only one in the room, which shows the whole card. */
-  readonly alone: boolean;
+  /** Who's in the room with you: the whole card shows while nobody else is, or was. */
+  readonly whoIsHere: WhoIsHere;
   /** The room's link, which the code holds. */
   readonly url: string;
   /** Opens the share dialog, with the code and the link to copy. */
@@ -19,11 +21,15 @@ function fold(shown: boolean) {
 }
 
 /**
- * Asks you to bring the table in. While you're alone, it shows the room's code to scan and a
- * button to share the link. Once others are here, it folds down to one slim row that opens the
+ * Asks you to bring the table in. While you're alone, online or offline, it shows the room's code to
+ * scan and a button to share the link. Once others are here, it folds down to one slim row that opens the
  * share dialog. The change animates over about half a second, and is instant with reduced motion.
  */
-export function InviteCard({ alone, url, onShare, className }: InviteCardProps) {
+export function InviteCard({ whoIsHere, url, onShare, className }: InviteCardProps) {
+  // While the room opens it can't tell who's here, so the card waits folded rather than showing the
+  // code to someone who may not be alone.
+  const { known, people } = whoIsHereDisplay(whoIsHere);
+  const alone = known && people.length === 0;
   const qr = qrSvgPath(url);
   const animate =
     'grid transition-[grid-template-rows,opacity,visibility] duration-450 motion-reduce:transition-none';

@@ -1,17 +1,14 @@
 import { Pencil, Share2, Store, UserRound } from 'lucide-react';
-import type { Participant, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { Participant, WhoIsHere } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
-import { getConnectionStatusDisplay } from './connectionStatus';
-import type { Other } from './faceStack';
 import { MoreMenu } from './MoreMenu';
 import { ShareButton } from './ShareButton';
+import { whoIsHereDisplay } from './whoIsHereDisplay';
 
 type RoomBarProps = {
   /** Who you are in the room, or `null` before you choose. */
   readonly you: Participant | null;
-  /** The other people online in the room, in the order they arrived. */
-  readonly others: readonly Other[];
-  readonly connection: RoomSnapshot['connection'];
+  readonly whoIsHere: WhoIsHere;
   readonly editing: boolean;
   readonly onIdentity: () => void;
   readonly onEdit: () => void;
@@ -29,8 +26,7 @@ type RoomBarProps = {
  */
 export function RoomBar({
   you,
-  others,
-  connection,
+  whoIsHere,
   editing,
   onIdentity,
   onEdit,
@@ -38,7 +34,7 @@ export function RoomBar({
   onDetails,
   className,
 }: RoomBarProps) {
-  const { offline } = getConnectionStatusDisplay(connection.status);
+  const { offline } = whoIsHereDisplay(whoIsHere);
   const actions = [
     {
       key: 'edit',
@@ -89,7 +85,7 @@ export function RoomBar({
             Done
           </button>
         )}
-        <ShareButton others={others} connection={connection} onShare={onShare} />
+        <ShareButton whoIsHere={whoIsHere} onShare={onShare} />
         <MoreMenu actions={actions} />
       </div>
       {/* Present while online too, though hidden, so a screen reader hears the message arrive. */}

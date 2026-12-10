@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
-import { getConnectionStatusDisplay } from './_app-bar/connectionStatus';
+import { whoIsHereDisplay } from './_app-bar/whoIsHereDisplay';
 
 type RoomBackgroundProps = {
-  readonly connection: RoomSnapshot['connection'];
+  readonly whoIsHere: WhoIsHere;
   /** The page that sits on it: the room's heading and list. */
   readonly children: ReactNode;
   /** Where the caller places it; merged with its own classes. */
@@ -17,8 +17,8 @@ type RoomBackgroundProps = {
  * with reduced motion. The bar's message says the same in words, so the cue never relies on the
  * texture alone.
  */
-export function RoomBackground({ connection, children, className }: RoomBackgroundProps) {
-  const { offline } = getConnectionStatusDisplay(connection.status);
+export function RoomBackground({ whoIsHere, children, className }: RoomBackgroundProps) {
+  const { offline } = whoIsHereDisplay(whoIsHere);
   return (
     <div className={mergeClasses('relative isolate', className)}>
       <div
