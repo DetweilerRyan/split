@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
-import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { theTable, useSimulatedTable } from './whoIsHere.testing';
 
-async function simulate(start: WhoIsHere) {
+async function simulate(start: WhoIsHereLetIn) {
   const hook = await renderHook(() => useSimulatedTable(start));
   return {
     current: () => hook.result.current,
@@ -11,7 +11,7 @@ async function simulate(start: WhoIsHere) {
   };
 }
 
-function names(whoIsHere: WhoIsHere) {
+function names(whoIsHere: WhoIsHereLetIn) {
   switch (whoIsHere.status) {
     case 'opening':
       return [];

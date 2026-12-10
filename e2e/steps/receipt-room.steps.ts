@@ -11,6 +11,7 @@ import {
   PaidAt,
   ReceiptDetails,
   ReceiptTitle,
+  RoomFullNotice,
   StepsToStartARoom,
   ToolCallFailed,
   ToolResultText,
@@ -21,6 +22,7 @@ import {
   Claim,
   CreateReceiptRoom,
   isRoomWindow,
+  JoinFullRoomOf,
   JoinRoomOf,
   OpenARoomLinkThatNamesNoRoom,
   OpenOldLink,
@@ -176,6 +178,22 @@ Then(
 Given("{word} has joined {word}'s room", async ({ actorCalled }, person: string, host: string) => {
   await actorCalled(person).attemptsTo(JoinRoomOf(actorCalled(host)));
 });
+
+When(
+  "{word} opens {word}'s room while it's full",
+  async ({ actorCalled }, person: string, host: string) => {
+    await actorCalled(person).attemptsTo(JoinFullRoomOf(actorCalled(host)));
+  },
+);
+
+Then(
+  '{word} is told the room is full, and to try again when someone leaves',
+  async ({ actorCalled }, person: string) => {
+    await expect(actorCalled(person).answer(RoomFullNotice)).toHaveText(
+      'Up to 10 phones can be in a room at once. Open the room link again when someone leaves.',
+    );
+  },
+);
 
 When('{word} claims {string}', async ({ actorCalled }, person: string, item: string) => {
   await actorCalled(person).attemptsTo(Claim(item));

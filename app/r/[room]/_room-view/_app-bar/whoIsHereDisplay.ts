@@ -1,11 +1,11 @@
-import { type Person, type WhoIsHere, peopleHeldBy } from '@/domain/receipt/roomSnapshot';
+import { type Person, type WhoIsHereLetIn, peopleHeldBy } from '@/domain/receipt/roomSnapshot';
 
 /**
  * How the room shows who's here: the faces' ring colour, the people whose faces Share shows,
  * whether the room shows itself offline, and Share's accessible name. Offline, the faces are
  * those who were here when the room went offline.
  */
-export function whoIsHereDisplay(whoIsHere: WhoIsHere) {
+export function whoIsHereDisplay(whoIsHere: WhoIsHereLetIn) {
   const people = peopleHeldBy(whoIsHere);
   switch (whoIsHere.status) {
     case 'opening':

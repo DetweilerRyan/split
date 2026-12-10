@@ -17,7 +17,16 @@ const signal: fc.Arbitrary<RoomSignal> = fc.oneof(
     .constantFrom('lost', 'restored', 'failed')
     .map((event) => ({ kind: 'lostConnection', event }) as const),
   fc.constant({ kind: 'awarenessChanged' } as const),
+  // A full room's code, the other codes Liveblocks names, and any other.
+  fc
+    .oneof(fc.constantFrom(4005, -1, 4001, 4006, 4999), fc.integer())
+    .map((code) => ({ kind: 'connectionError', code }) as const),
 );
+
+/** Whether `signal` says a full room turned the phone away. */
+function turnedAway(next: RoomSignal) {
+  return next.kind === 'connectionError' && next.code === 4005;
+}
 
 /** Whether `signal` brings the connection back, the only thing that ends being offline. */
 function reconnects(next: RoomSignal) {
@@ -28,14 +37,14 @@ function reconnects(next: RoomSignal) {
 }
 
 describe('nextWhoIsHere', () => {
-  it('never changes who were here while offline, until the connection is back', () => {
+  it('never changes who were here while offline, until the connection is back or the room is full', () => {
     fc.assert(
       fc.property(fc.array(fc.tuple(signal, others), { maxLength: 30 }), (steps) => {
         let whoIsHere: WhoIsHere = { status: 'opening' };
         for (const [next, reading] of steps) {
           const before = whoIsHere;
           whoIsHere = nextWhoIsHere(whoIsHere, next, reading);
-          if (before.status === 'offline' && !reconnects(next)) {
+          if (before.status === 'offline' && !reconnects(next) && !turnedAway(next)) {
             expect(whoIsHere).toStrictEqual(before);
           }
         }
@@ -61,6 +70,21 @@ describe('nextWhoIsHere', () => {
           if (whoIsHere.status === 'reconnecting' && before !== null) {
             expect(whoIsHere.here).toBe(before);
           }
+        }
+      }),
+    );
+  });
+
+  it('is full exactly when a full room turned the phone away and the connection has not been back since', () => {
+    fc.assert(
+      fc.property(fc.array(fc.tuple(signal, others), { maxLength: 30 }), (steps) => {
+        let whoIsHere: WhoIsHere = { status: 'opening' };
+        let shutOut = false;
+        for (const [next, reading] of steps) {
+          whoIsHere = nextWhoIsHere(whoIsHere, next, reading);
+          if (turnedAway(next)) shutOut = true;
+          if (reconnects(next)) shutOut = false;
+          expect(whoIsHere.status === 'full').toBe(shutOut);
         }
       }),
     );

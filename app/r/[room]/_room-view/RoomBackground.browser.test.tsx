@@ -1,13 +1,13 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { RoomBackground } from './RoomBackground';
 
-const online: WhoIsHere = { status: 'online', here: [] };
-const offline: WhoIsHere = { status: 'offline', wereHere: [] };
+const online: WhoIsHereLetIn = { status: 'online', here: [] };
+const offline: WhoIsHereLetIn = { status: 'offline', wereHere: [] };
 
-async function renderBackground(whoIsHere: WhoIsHere) {
+async function renderBackground(whoIsHere: WhoIsHereLetIn) {
   const screen = await render(
     <RoomBackground whoIsHere={whoIsHere}>
       <p>The room's heading and list</p>

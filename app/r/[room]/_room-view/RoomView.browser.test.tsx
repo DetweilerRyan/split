@@ -158,6 +158,7 @@ const fakeSlots: RoomSlots = {
   restaurantModal: (props) => <FakeRestaurantModal {...props} />,
   shareModal: (props) => <FakeShareModal {...props} />,
   toast: <FakeToast />,
+  full: <p>The room is full</p>,
 };
 
 async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
@@ -205,10 +206,23 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
       requestAnimationFrame(() => resolve());
     });
   }
-  return { screen, button, dialog, clipboard, advanceTimers };
+  return { screen, store, button, dialog, clipboard, advanceTimers };
 }
 
 describe('RoomView', () => {
+  it('shows only that the room is full once a full room turns the phone away, with nothing else', async () => {
+    const { screen, store, button, dialog } = await renderRoom();
+    await button('Details');
+    await expect.element(dialog('Details')).toBeVisible();
+    store.setWhoIsHere({ status: 'full' });
+    await expect.element(screen.getByText('The room is full')).toBeVisible();
+    await expect.element(screen.getByRole('banner')).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByText('Background sees', { exact: false }))
+      .not.toBeInTheDocument();
+    await expect.element(dialog('Details')).not.toBeInTheDocument();
+  });
+
   it("gives each slot the room's receipt", async () => {
     const { screen } = await renderRoom();
     await expect.element(screen.getByRole('heading', { name: 'Trattoria Da Enzo' })).toBeVisible();
@@ -296,6 +310,7 @@ describe('RoomView', () => {
     const { screen } = await renderRoom();
     await expect.element(screen.getByText('Bar sees opening')).toBeVisible();
     await expect.element(screen.getByText('Background sees opening')).toBeVisible();
+    await expect.element(screen.getByText('The room is full')).not.toBeInTheDocument();
   });
 
   it("opens the share dialog from the bar with the room's link, copies it, and closes", async () => {

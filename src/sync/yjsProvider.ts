@@ -1,6 +1,6 @@
 import { IndexeddbPersistence } from 'y-indexeddb';
 import type * as Y from 'yjs';
-import { createClient } from '@liveblocks/client';
+import { type LiveblocksErrorContext, createClient } from '@liveblocks/client';
 import { getYjsProviderForRoom } from '@liveblocks/yjs';
 import { z } from 'zod';
 import type { liveblocksAuthEndpoint } from './liveblocksAuth';
@@ -104,12 +104,26 @@ type SharedUser = NonNullable<Parameters<RoomProvider['setIdentity']>[0]> & {
   readonly color: (typeof participantColors)[number] | undefined;
 };
 
-/** What the room reads of the Liveblocks room: its status, and when it loses its connection. */
+/**
+ * What the room reads of an error the Liveblocks room reports: what it's about, and for an error
+ * of its connection, the code Liveblocks closed it with.
+ */
+type LiveblocksRoomError = {
+  readonly context:
+    | { readonly type: 'ROOM_CONNECTION_ERROR'; readonly code: number }
+    | { readonly type: Exclude<LiveblocksErrorContext['type'], 'ROOM_CONNECTION_ERROR'> };
+};
+
+/**
+ * What the room reads of the Liveblocks room: its status, when it loses its connection, and the
+ * errors it reports, such as a full room's.
+ */
 type LiveblocksRoom = {
   readonly getStatus: () => LiveblocksStatus;
   readonly subscribe: {
     (event: 'status', listener: (status: LiveblocksStatus) => void): unknown;
     (event: 'lost-connection', listener: (event: LostConnectionEvent) => void): unknown;
+    (event: 'error', listener: (error: LiveblocksRoomError) => void): unknown;
   };
 };
 
@@ -132,8 +146,8 @@ function othersIn(awareness: PeerAwareness, selfId: number): readonly Person[] {
 }
 
 /**
- * Keeps the store's `whoIsHere` in step with Liveblocks: its status, its `lost-connection` events
- * and the awareness, now and as each changes. It reads the awareness afresh on each, since the
+ * Keeps the store's `whoIsHere` in step with Liveblocks: its status, its `lost-connection` events,
+ * its connection's errors and the awareness, now and as each changes. It reads the awareness afresh on each, since the
  * awareness says nothing when Liveblocks forgets the others on losing the connection.
  */
 function followWhoIsHere(
@@ -149,6 +163,12 @@ function followWhoIsHere(
   update({ kind: 'status', status: room.getStatus() });
   room.subscribe('status', (status) => update({ kind: 'status', status }));
   room.subscribe('lost-connection', (event) => update({ kind: 'lostConnection', event }));
+  room.subscribe('error', (error) => {
+    // The room's other errors, such as a comment's, say nothing about its connection.
+    if (error.context.type === 'ROOM_CONNECTION_ERROR') {
+      update({ kind: 'connectionError', code: error.context.code });
+    }
+  });
   awareness.on('change', () => update({ kind: 'awarenessChanged' }));
 }
 

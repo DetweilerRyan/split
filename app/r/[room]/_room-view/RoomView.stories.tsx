@@ -278,6 +278,14 @@ export const Reconnecting: Story = {
 };
 
 /**
+ * Turned away by a full room: only the message shows, not the receipt the phone holds, whose
+ * claims couldn't reach the table.
+ */
+export const Full: Story = {
+  args: { room: { ...dinnerOf(partlyClaimed), whoIsHere: { status: 'full' } } },
+};
+
+/**
  * Values a peer stored that don't decode: an item's price, both tips, the total and the rate's day.
  * The totals count each as 0, and the summary and every person's card say so.
  */

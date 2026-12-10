@@ -1,11 +1,11 @@
 import { Share2, WifiOff } from 'lucide-react';
 import { useState } from 'react';
-import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { type StackEntry, restack, settledStack, stackSpots, withoutLeft } from './faceStack';
 import { whoIsHereDisplay } from './whoIsHereDisplay';
 
 type ShareButtonProps = {
-  readonly whoIsHere: WhoIsHere;
+  readonly whoIsHere: WhoIsHereLetIn;
   readonly onShare: () => void;
 };
 
