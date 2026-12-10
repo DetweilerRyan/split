@@ -1,6 +1,6 @@
 # Accessibility: reasons and sources
 
-Why [Accessibility](accessibility.md)'s rules are as they are. Read this only when changing or questioning a rule there. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**.
+Why [Accessibility](accessibility.md)'s rules are as they are. Read this only when changing or questioning a rule there. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**, and **unverified** where the source wasn't read.
 
 The owner made [_accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) a principle of its own on 2026-12-10, as [the principles' sidecar](design-principles.meta.md#the-document) records. The rules follow [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
 

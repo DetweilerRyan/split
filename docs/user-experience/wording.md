@@ -6,7 +6,7 @@ The words a person reads or hears on screen: labels, headings, messages and acce
 
 Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers).
 
-- **Use one term for each concept,** the one in this glossary, on every screen and in every accessible name.
+- **Use the glossary's term for each concept,** on every screen and in every accessible name.
 - **Add a concept's term here before using it on screen,** when the glossary has none.
 - **Never use "share" for what someone owes.**
 
@@ -47,7 +47,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
 - **When a field refuses what was typed, keep the text and say why beside the field.**
-- **Say what happened, then what to do,** such as "This photo is too dark to read. Take it again in better light."
+- **Give what happened and what to do as two short sentences,** such as "This photo is too dark to read. Take it again in better light."
 
 ## Money
 
@@ -67,7 +67,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
 
-- **Never single anyone out in front of the table,** such as "Priya hasn't paid". Say what the table has left to do instead, such as "3 drinks still to settle".
+- **Say what the table has left to do, not who hasn't done it,** such as "3 drinks still to settle", not "Priya hasn't paid".
 
 ## Known exceptions
 

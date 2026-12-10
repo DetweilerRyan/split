@@ -1,6 +1,6 @@
 # Feedback and states: reasons and sources
 
-Why [Feedback and states](feedback-and-states.md)'s rules are as they are. Read this only when changing or questioning a rule there. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**.
+Why [Feedback and states](feedback-and-states.md)'s rules are as they are. Read this only when changing or questioning a rule there. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**, and **unverified** where the source wasn't read.
 
 The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input), [_honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs), which the owner settled on 2026-12-10.
 
@@ -26,6 +26,7 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 - **Undo's keyboard and screen-reader access is [Accessibility](accessibility.md#focus)'s rule,** so this document links to it. **(house choice)**
 - **One at a time, announced as a status message,** keeps a screen-reader user hearing each one. **(opinion)**
 - **Telling the rest where the person will look** is Calm Technology's periphery ([calmtech.com](https://calmtech.com)). **(opinion)**, as a design manifesto, not a study.
+- **Undo is offered for a change that removes or overwrites something,** the coordinating session's call in the eighth review of #353, on 2026-12-10. A change that adds something needs no undo to be safe. **(house choice)**
 
 ## States
 
@@ -40,6 +41,7 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 - **The "what changed" line's lifetime moved to [#350](https://github.com/DetweilerRyan/split/issues/350),** and "All claimed" beside the reconciliation line, shown only when nothing is unclaimed, moved to [#349](https://github.com/DetweilerRyan/split/issues/349). The owner decided in the fifth review of #353, on 2026-12-10 to prune feature-level edge cases from these documents into the issues they serve, for each feature's own design. **(house choice)** The documents keep "show what changed in the person's breakdown, not in a snackbar" and "design the finished state".
 - **The breakdown's form, and how a person learns their total changed,** are left to #350's design, so they're in the known exception, not a rule. The coordinating session's call in the second review of #353, on 2026-12-10. **(house choice)**
 - **Others' changes to your total show in your breakdown, not a snackbar,** because a snackbar is for undoing your own change, and _calm_ keeps others' routine changes quiet. The fade is [Layout and motion](layout-and-motion.md#animation)'s, so the post-merge review left only a link here. Its gap is [#350](https://github.com/DetweilerRyan/split/issues/350). **(house choice)**
+- **"Show a state a person can reach, however rare" was removed** in the eighth review of #353, on 2026-12-10. It copied _earned features_' bullet, and the precedence between principles already says "no workaround". **(house choice)**
 
 ## Pressing
 

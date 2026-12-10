@@ -1,6 +1,6 @@
 # User-experience index: reasons
 
-Why the [user-experience index](README.md) exists and is laid out as it is. Read this only when changing or questioning it.
+Why the [user-experience index](README.md) exists and is laid out as it is. Read this only when changing or questioning it. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**, and **unverified** where the source wasn't read.
 
 - **A folder of its own, `docs/user-experience/`.** The owner chose it in a Claude Code session on 2026-12-10, while settling the [design principles](design-principles.meta.md#the-document). **(house choice)**
   - **The axes:** [Engineering](../engineering/README.md) is a craft, how code is written. [Discovery](../discovery/README.md) and [Delivery](../delivery/README.md) are process, deciding and shipping. User experience is a second craft, what a person meets on screen, which both processes use. **(house choice)**

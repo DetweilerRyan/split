@@ -14,7 +14,8 @@ Follow [Stories](../../../docs/engineering/stories.md) for where a story lives a
 - **Storybook is installed already.** Never install, upgrade or add a Storybook package or addon, even when asked to set Storybook up, as [dependencies](../../../docs/engineering/dependencies.md) says.
 - **Start from the component's states, listed as one union** when it was designed, as [Designing a UI](../../../docs/discovery/designing-ui.md#steps) says. Write one story for each case, so the stories and the designed states come from one list.
 - **Read the component and its browser test,** to find each variant of a state a person can see. When no union was written, find the states there.
-- **Check each state against the [user-experience design principles](../../../docs/user-experience/design-principles.md),** and against each topic document the [user-experience index](../../../docs/user-experience/README.md) lists whose "Read when" matches, such as [Wording](../../../docs/user-experience/wording.md) for its words.
+- **Check each state against the [user-experience design principles](../../../docs/user-experience/design-principles.md).**
+- **Check it against each topic document the [user-experience index](../../../docs/user-experience/README.md) lists whose "Read when" matches,** such as [Wording](../../../docs/user-experience/wording.md) for its words.
 
 ## The file's shape
 

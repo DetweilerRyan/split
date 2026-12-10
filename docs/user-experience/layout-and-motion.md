@@ -6,14 +6,15 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. E
 
 Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
-- **Move or resize content in answer to the person's own input,** starting within 500 ms of it.
+- **Move or resize content in answer to the person's own input.**
+- **Count a change as the person's own only when it starts within 500 ms of their input.**
 - **Change in place what others or the network change routinely,** such as a claim, a total or a name. Keep the layout still for it.
 - **Let a change others cause move things only when moving is how it's made visible.**
 - **Move it only as much as it matters to the person.**
   - **Allowed:** a contained move in the sticky bar announcing who's here, such as a face arriving in Share.
   - **Not allowed:** reflowing the list the person is reading, or moving a target under their finger.
 - **Otherwise, fade in place what others add or remove,** rather than sliding it in or out.
-- **Never let an addition that needs space push content that's on screen.**
+- **Outside a move allowed above, never let an addition that needs space push content that's on screen.**
 - **Close the gap another person's removal leaves only while no part of it is on screen.**
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
@@ -26,7 +27,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Give nothing an appearance or a disappearance without a transition from or to where it comes from.**
   - **A dialog or a menu grows from the control that opened it.**
   - **A sheet enters from its edge.**
-- **Change a value in place by crossfading it,** never by counting through numbers that aren't true.
+- **Crossfade a value that changes in place.**
 - **Keep a changing number's width steady** with tabular figures, as [Wording](wording.md#money) says.
 - **Move things with a spatial spring only for the person's own input,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**

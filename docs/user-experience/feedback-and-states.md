@@ -6,7 +6,7 @@ When a screen interrupts a person, which states it shows, and which controls it 
 
 Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
 
-- **Offer undo after a change, rather than asking to confirm it first.**
+- **Offer undo after a change that removes or overwrites something, rather than asking to confirm it first.**
 - **Offer undo in a snackbar at the bottom of the screen, over the page.**
 - **While a dialog or sheet is open, show the snackbar at the bottom of its layer,** above it.
 - **Show one snackbar or toast at a time.**
@@ -32,7 +32,6 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
   - full, such as a room that turns a phone away;
   - offline;
   - an error.
-- **Show a state a person can reach, however rare,** with the least that's still true, and no workaround.
 - **Say in an empty state what's missing, and the first step to fill it.**
 - **Design the finished state too.**
 - **Give the next step once.**
