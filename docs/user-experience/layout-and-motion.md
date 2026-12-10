@@ -1,8 +1,10 @@
 # Layout and motion
 
-What may move on a screen, how it moves, and how a screen fits a narrow phone. [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap) and [_any phone, across the table_](design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite) are the principles behind it.
+What may move on a screen, how it moves, and how a screen fits a narrow phone. Each section applies the [design principles](design-principles.md) it names.
 
 ## What may move
+
+Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
 - **Move or resize content in answer to the person's own input** within 500 ms of it.
 - **Change in place what others or the network change routinely,** such as a claim, a total or a name. Keep the layout still for it.
@@ -14,6 +16,8 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. [
 
 ## Animation
 
+Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap) and [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
+
 - **Animate a change the person caused,** over about 250 to 500 ms.
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **A contained move this document allows may ease its own `width`** when it moves nothing outside its container, such as Share growing within the bar.
@@ -22,6 +26,8 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. [
 
 ## Fitting a narrow phone
 
+Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite).
+
 - **Fit every screen at 320px wide without scrolling sideways.** [Viewing them](../engineering/stories.md#viewing-them) says which widths to check in Storybook.
 - **When something doesn't fit, move content onto its own row first.** Truncate only after that, cutting the least important end, such as a link's tail.
 - **Design for any grip, in either hand.** Don't place a control by where a thumb is assumed to reach.
@@ -29,6 +35,8 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. [
 [Accessibility](accessibility.md#targets) owns how big a target must be.
 
 ## Across the table
+
+Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite).
 
 - **Make what another person reads or scans large,** such as a code to scan, in a view of its own the person opens.
 

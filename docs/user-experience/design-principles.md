@@ -1,6 +1,8 @@
 # User-experience design principles
 
-Eight principles for deciding what a person sees, hears and taps in SplitSmart. Each says how to decide, with the reason, so it applies to cases nothing below names. The detailed rules live in the topic documents each one links to.
+Eight principles for deciding what a person sees, hears and taps in SplitSmart. Each says how to decide, with the reason, so it applies to cases no rule names.
+
+The principles are axioms. Each stands on its own, and this document links to no other but its sidecar. The topic documents apply them and link up to the principle each rule serves, never the reverse. When a topic document and a principle seem to disagree, follow the principle and fix the topic document.
 
 Design mobile first, in the existing interface's visual language. Use a clear hierarchy, compact layouts and touch-friendly controls, and keep important status easy to find on a small screen.
 
@@ -25,13 +27,14 @@ The layout moves only for the person's own tap; values others change update in p
 
 A change others cause may move or displace things when moving is how it's made visible. How much it moves must match how much it matters to the person. Faces arriving in Share are the example: they confirm that people really joined, and show that the room is live, so later updates from others don't surprise. Routine updates, such as a claim, a total or a name, change in place.
 
-Decide by asking whether this person's own tap caused the change. If not, ask whether how much it moves matches how much it matters. [Layout and motion](layout-and-motion.md#what-may-move) says what follows when it didn't, and [Feedback and states](feedback-and-states.md#interrupting) when to interrupt.
+Decide by asking whether this person's own tap caused the change. If not, ask whether how much it moves matches how much it matters.
 
 Apply it by:
 
-- **Keeping the layout still for routine changes others cause,** and moving it only in proportion for the rest, as [Layout and motion](layout-and-motion.md#what-may-move) says.
-- **Offering undo rather than asking to confirm,** as [Feedback and states](feedback-and-states.md#interrupting) says.
-- **Never singling anyone out in front of the table,** as [Wording](wording.md#people) says.
+- **Keeping the layout still for routine changes others cause,** and never moving what the person is reading or about to tap.
+- **Offering undo rather than asking to confirm,** and interrupting only for what can't be undone, or deletes or ends something for the whole table.
+- **Telling the person about the rest where they'll look,** without taking their focus.
+- **Never singling anyone out in front of the table,** such as who hasn't paid.
 
 ## 2. Honest interface: show what's true, and offer what works
 
@@ -41,9 +44,9 @@ Decide by asking whether every visible state, cue and control would survive the 
 
 Apply it by:
 
-- **Designing the empty, full, offline and error states,** as [Feedback and states](feedback-and-states.md#states) says.
-- **Leaving out a control that can't work,** and explaining one that will work later, as [Feedback and states](feedback-and-states.md#controls) says.
-- **Showing who is in the room only as far as this phone knows,** as [Sync and collaboration](sync-and-collaboration.md#presence) says.
+- **Designing every state a person can reach,** such as empty, full, offline and an error, not only the one where everything works.
+- **Leaving out a control that can't work,** and explaining one that will work later.
+- **Showing only what this phone knows,** such as who is in the room, and saying when it may be out of date.
 
 ## 3. Plain words: one meaning, in table talk, for eyes, ears and fingers
 
@@ -53,20 +56,20 @@ Decide by asking whether a friend at the table would say it, and whether a scree
 
 Apply it by:
 
-- **Using the glossary's term for each concept,** as [Wording](wording.md#terms) says. Code names follow [Naming](../engineering/naming.md) instead.
-- **Saying what happened, then what to do,** as [Wording](wording.md#messages) says.
-- **Starting each control's accessible name with its visible text,** as [Accessibility](accessibility.md#names) says.
+- **Using one term for each concept,** everywhere it appears.
+- **Saying what happened, then what to do.**
+- **Giving each control the name it shows,** so what a person hears matches what they see.
 
 ## 4. Just in time: put each action where and when the job needs it
 
 Put each action where and when the job needs it, with one destination. A screen that offers everything at once buries the one thing the person came to do.
 
-Decide by naming the job story the action serves at that moment. If none does now, put it behind one level of disclosure, such as a menu. Give every way into the same task the same destination, such as one dialog.
+Decide by naming the job the action serves at that moment, in the person's situation. If none does now, put it behind one level of disclosure, such as a menu. Give every way into the same task the same destination, such as one dialog.
 
 Apply it by:
 
-- **Writing the job stories first,** as [Designing a UI](../discovery/designing-ui.md#steps) says.
-- **Letting new things appear only on the person's own action or on load,** as [Layout and motion](layout-and-motion.md#what-may-move) says.
+- **Knowing the jobs before placing the actions.**
+- **Letting new things appear on the person's own action, or when the screen loads.**
 
 ## 5. Any phone, across the table: design for 320px in any grip and the person opposite
 
@@ -76,20 +79,20 @@ Decide by checking that the screen reflows at 320px and that its targets are big
 
 Apply it by:
 
-- **Fitting a narrow phone,** as [Layout and motion](layout-and-motion.md#fitting-a-narrow-phone) says, at the widths [Viewing them](../engineering/stories.md#viewing-them) names.
-- **Sizing every target,** as [Accessibility](accessibility.md#targets) says.
-- **Designing for the person opposite,** as [Layout and motion](layout-and-motion.md#across-the-table) says.
+- **Fitting the narrowest phone without scrolling sideways.**
+- **Making every target big enough for an imprecise thumb.**
+- **Making what another person reads or scans large enough to read across the table.**
 
 ## 6. Earned features: add only what a current job needs
 
 Add a screen, control or state only when a current job needs it, not one you expect. Each addition is something every person has to read past.
 
-Decide as [_earned complexity_](../engineering/code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) does for code: a current job, not an expected one. Simple to use may take more work behind one screen.
+Decide by naming the current job an addition serves. An expected job doesn't count. Simple to use may take more work behind one screen.
 
 Apply it by:
 
-- **Naming the job story an addition serves** in the issue, as [Designing a UI](../discovery/designing-ui.md#steps) says.
-- **Showing a state a person can reach, however rare,** with the least that's still true, as [Feedback and states](feedback-and-states.md#states) says.
+- **Naming the job an addition serves** before designing it.
+- **Showing a rare state a person can reach** with the least that's still true.
 
 ## 7. One shared table: everyone sees the same room
 
@@ -99,9 +102,9 @@ Decide by asking whether two people acting at once, or one offline, end up seein
 
 Apply it by:
 
-- **Showing a person's own change at once,** as [Sync and collaboration](sync-and-collaboration.md#your-own-changes) says.
-- **Showing whose claim each one is,** as [Sync and collaboration](sync-and-collaboration.md#other-peoples-changes) says.
-- **Keeping a newcomer out of the room until they've said who they are,** as [Sync and collaboration](sync-and-collaboration.md#presence) says.
+- **Showing a person's own change at once,** with nothing to wait for.
+- **Showing what the room records about who did what,** such as whose claim each one is.
+- **Letting someone into the room only once they've said who they are.**
 
 ## 8. Accessibility: everything works by any sense and input
 
@@ -111,14 +114,14 @@ Decide by asking whether it can be perceived, operated and understood without si
 
 Apply it by:
 
-- **Following [Accessibility](accessibility.md),** for colour, names, status, targets and focus.
-- **Making every change instant under reduced motion,** as [Layout and motion](layout-and-motion.md#animation) says.
-- **Fixing every axe violation a story reports,** as [Stories](../engineering/stories.md#running-them) says.
+- **Never carrying meaning by colour alone.**
+- **Announcing a change of status without moving focus.**
+- **Letting a person turn motion off.**
 
 ## When two principles pull apart
 
-- **Honest interface wins over earned features for any state a person can reach,** as [Feedback and states](feedback-and-states.md#states) says.
-- **Calm bounds just in time:** a timely action still arrives as [Layout and motion](layout-and-motion.md#what-may-move) allows.
+- **Honest interface wins over earned features for any state a person can reach.** Show it with the least that's true, and add no workaround.
+- **Calm bounds just in time.** A timely action appears on the person's own action or on load, not by moving the screen under them.
 - **Calm limits how honest interface speaks:** say what affects the person, quietly, where they'll look.
 - **Honest interface and one shared table can outweigh calm, in proportion.** A change others cause may move things when that movement is how the person sees it's true, or that the room is live. The more it moves, the more it must matter.
 

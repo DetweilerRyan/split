@@ -1,8 +1,10 @@
 # Sync and collaboration
 
-How a screen shows a room that several phones change at once, online or offline. [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room) is the principle behind it. How the room's data is read and written is in [Sync](../engineering/sync.md).
+How a screen shows a room that several phones change at once, online or offline. Each section applies the [design principles](design-principles.md) it names. How the room's data is read and written is in [Sync](../engineering/sync.md).
 
 ## Your own changes
+
+Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
 A change a person makes is applied to this phone's copy of the room at once. No server approves it, so nothing refuses or rolls it back. Someone else's change to the same value can still replace it. Offline, the phone keeps the change and sends it on reconnecting.
 
@@ -12,6 +14,8 @@ A change a person makes is applied to this phone's copy of the room at once. No 
 
 ## Other people's changes
 
+Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
+
 Every phone ends up with the same room, and changes made at the same time merge on their own.
 
 - **Design no conflict dialog.**
@@ -20,11 +24,15 @@ Every phone ends up with the same room, and changes made at the same time merge 
 
 ## Presence
 
+Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
+
 - **Show in presence only the people online right now,** in the order they arrived. Someone who leaves disappears.
 - **Freeze and dim presence as it was while this phone is offline,** since this phone can't know who's there.
 - **Keep a newcomer out of the room, and out of presence, until they've said who they are.** Show them which receipt they're joining first.
 
 ## Waiting
+
+Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
 Only what needs storage, the network or another phone waits, such as opening a room, or the screen before joining.
 
