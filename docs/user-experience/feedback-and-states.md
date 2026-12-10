@@ -9,10 +9,12 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **Offer undo after a change, rather than asking to confirm it first.**
 - **Offer undo in a snackbar at the bottom of the screen, over the page,** so nothing moves.
 - **Show one snackbar or toast at a time.**
-- **An undo snackbar stays until the person's next action, or until they dismiss it,** not on a timer.
+- **An undo snackbar stays until the person's next tap or keypress that changes something, or until they dismiss it,** not on a timer.
+- **Never replace an undo snackbar with another message.** Let a status toast wait until the snackbar has gone.
+- **Make Undo reachable by keyboard and screen reader** as [Accessibility](accessibility.md#focus) says.
 - **You may let a status toast, such as "Room link copied.", time out.**
 - **Announce a snackbar or toast as a status message,** as [Accessibility](accessibility.md#names) says.
-- **Ask to confirm only a change that can't be undone.** Also ask before a change that deletes or ends something for the whole table, such as ending a room for everyone.
+- **Ask to confirm only a change that ends the room, or deletes what undo can't restore.** Offer undo instead for deleting an item or removing a person.
 - **Open a dialog the person didn't ask for only to confirm a change.** Tell the person about anything else where they'll look, without moving focus.
 
 ## States
@@ -28,7 +30,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Say in an empty state what's missing, and the first step to fill it.**
 - **Design the finished state too.** When nothing is left to claim, say so and give the next step, once, briefly, such as "All claimed · adds up to the bill".
 - **Show the money's states,** unclaimed, can't read and estimated, as [Money](money.md#states) says.
-- **Show who changed what in your breakdown, not in a snackbar,** such as "Sam joined Pizza". [Layout and motion](layout-and-motion.md#animation) says how the changed figure fades.
+- **Show what changed in your breakdown, not in a snackbar,** such as "Pizza now split with Sam".
+- **Fade the changed figure** as [Layout and motion](layout-and-motion.md#animation) says.
 - **Say in the offline state what still works, and when the rest will,** such as that changes will sync when the phone reconnects.
 - **Word a full or error state's message** as [Wording](wording.md#messages) says.
 - **Show who's in the room, and the result of a change,** as [Sync and collaboration](sync-and-collaboration.md) says.
@@ -55,9 +58,9 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 ## Known exceptions
 
 - **Deleting an item or removing a person has no undo.** [#346](https://github.com/DetweilerRyan/split/issues/346) adds it.
-- **An item's claim chip is disabled with no reason shown before the person has chosen a name** (`ItemRow.tsx`). [#339](https://github.com/DetweilerRyan/split/issues/339) removes that state, since a newcomer then chooses a name before entering.
+- **The item's claim button is disabled with no reason shown until the person has chosen a name** (`ItemRow.tsx`). [#339](https://github.com/DetweilerRyan/split/issues/339) removes that state. A newcomer will then choose a name before entering.
 - **Press styles are barely built:** the app has one `active:` style. [#346](https://github.com/DetweilerRyan/split/issues/346) adds them.
-- **A breakdown doesn't say who changed your total.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it.
+- **A breakdown doesn't show what changed your total.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it.
 - **No sheet closes by a swipe yet.** [#348](https://github.com/DetweilerRyan/split/issues/348) turns the room's dialogs into bottom sheets that do.
 
 ## Changing this document

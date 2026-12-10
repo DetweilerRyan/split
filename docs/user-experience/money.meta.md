@@ -24,15 +24,17 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 ## Tax, service and tip
 
 - **Tax and service in proportion to claims** is how Splitwise's Itemize splits them, as [Digital Trends](https://www.digitaltrends.com/phones/splitwise-now-lets-you-calculate-everyones-share-of-a-restaurant-bill-including-tax-and-tip/) reports: it "can divide tax and tip proportionally". **(opinion)**, since it's from the press, not the product's documentation. Tab is said to split them the same way, but no source was found for it: unverified. The owner chose it on 2026-12-10, as #352.
-- **Recording the agreed tip** follows Haggag and Paci's [study of default tips](https://www.aeaweb.org/articles?id=10.1257/app.6.3.1) (2014), on New York taxi rides. Its abstract: "a higher proportion of customers opt to leave no credit card tip when presented with the higher suggested amounts". **(evidence)**
-- **Never suggesting a tip at all** goes further than the study, which compared higher and lower suggestions. **(house choice)**
+- **Recording the agreed tip** follows Haggag and Paci's [study of default tips](https://www.aeaweb.org/articles?id=10.1257/app.6.3.1) (2014), on New York City taxi rides. Its main finding is that default tip suggestions raise tips: they "have a large impact on tip amounts". It also warns of a cost of setting them too high: "a higher proportion of customers opt to leave no credit card tip when presented with the higher suggested amounts". **(evidence)**
+- **Never suggesting a tip at all** goes further than the study, which found that suggestions raise tips, and warned only against high ones. It's chosen so the app never pushes a tip on the table. **(house choice)**
 - **A Capterra survey on [tipping fatigue](https://www.capterra.com/resources/tip-fatigue/)** points the same way. **(marketing)**, as a vendor's survey. The page refused automated fetches on 2026-12-10, so it wasn't read again.
 - **Never singling out a tip** is _calm_'s social norm, as [Wording](wording.md#people) applies it to people. **(house choice)**
 
 ## Showing the working
 
-- **Three depths** are a house rule. **(house choice)** Stripe's invoices and dashboards, which show amounts in column tables with the working beside them, suggest that people check money this way. **(opinion)**
+- **Three depths** are a house rule. **(house choice)** Stripe's [invoices](https://docs.stripe.com/invoicing) and dashboards, which show amounts in column tables with the working beside them, suggest that people check money this way. **(opinion)**
 - **Rounding only in the breakdown** keeps the headline a plain amount, and the explanation where a person looks for one. **(house choice)**
+- **Any fraction for a shared item, and a rounding line in the breakdown's currency,** were added in the first review of #353, on 2026-12-10. An item can be split three ways, and a converted breakdown would otherwise mix currencies. **(house choice)**
+- **#350's tax and service part comes after [#352](https://github.com/DetweilerRyan/split/issues/352),** since tax and service are items to claim until #352 splits them. Recorded on #350 in the first review of #353, on 2026-12-10.
 
 ## Adding up
 

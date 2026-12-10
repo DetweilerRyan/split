@@ -26,12 +26,13 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Show the working at three depths:**
   - **at a glance,** what each person owes;
   - **one tap on a person,** their breakdown:
-    - their items, with "½" for a shared one;
+    - their items, with the fraction for a shared one, such as ½ or ⅓;
     - their part of tax, service and tip, and how it was worked out;
     - any rounding;
     - the rate;
   - **for the table,** the reconciliation [below](#adding-up).
 - **Show rounding only in a person's breakdown,** as the minor unit it moved, such as "+0.01 rounding". Keep it off the headline total.
+- **Write a rounding line in the breakdown's currency.**
 
 ## Adding up
 
@@ -61,7 +62,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **When remainders tie, the tip's leftover cents go to the people listed first.** [#349](https://github.com/DetweilerRyan/split/issues/349) makes them even out.
 - **Tax and service charge are items to claim today.** [#352](https://github.com/DetweilerRyan/split/issues/352) splits them in proportion to claims.
-- **A person's breakdown doesn't show their items, their parts of tax and service, rounding or the rate.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it.
+- **A person's breakdown doesn't show their items, their parts of tax and service, rounding or the rate.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it, with the tax and service part after [#352](https://github.com/DetweilerRyan/split/issues/352).
 - **There's no reconciliation line, and the copied summary gives only a total.** [#349](https://github.com/DetweilerRyan/split/issues/349) adds them.
 - **The unclaimed figure leaves out an unclaimed discount, and an unreadable item isn't marked in each claimer's total.** [#349](https://github.com/DetweilerRyan/split/issues/349) fixes both.
 - **A stored rate shows its date but not its source; a bank-charge rate shows neither its date nor the bank's fee.** [#351](https://github.com/DetweilerRyan/split/issues/351) adds them.

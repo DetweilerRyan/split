@@ -26,14 +26,14 @@ Refer to a principle by its name.
 
 The layout moves only for the person's own tap; values others change update in place, where they'll look. A screen that shifts under someone else's change makes a person lose their place, or tap the wrong thing.
 
-A change others cause may move or displace things when moving is how it's made visible. How much it moves must match how much it matters to the person. Faces arriving in Share are the example: they confirm that people really joined, and show that the room is live, so later updates from others don't surprise. Routine updates, such as a claim, a total or a name, change in place.
+A change others cause may move or displace things when moving is how it's made visible. How much it moves must match how much it matters to the person. Faces arriving in Share are the example. They confirm that people really joined, and show that the room is live. Later updates from others then don't surprise. Routine updates, such as a claim, a total or a name, change in place.
 
 Decide by asking whether this person's own tap caused the change. If not, ask whether how much it moves matches how much it matters.
 
 Apply it by:
 
 - **Keeping the layout still for routine changes others cause,** and never moving what the person is reading or about to tap.
-- **Offering undo rather than asking to confirm,** and interrupting only for what can't be undone, or deletes or ends something for the whole table.
+- **Offering undo rather than asking to confirm,** and interrupting only for what ends the room, or deletes what undo can't restore.
 - **Telling the person about the rest where they'll look,** without taking their focus.
 - **Never singling anyone out in front of the table,** such as who hasn't paid.
 
@@ -122,7 +122,7 @@ Apply it by:
 
 ## 9. Continuity: every change shows where it came from
 
-Nothing appears, vanishes or jumps. It enters from where it comes from, leaves toward where it goes, and changes in place by fading. A change with no visible path makes a person rebuild the screen in their head.
+Nothing appears after the screen loads, vanishes or jumps. It enters from where it comes from, leaves toward where it goes, and changes in place by fading. A change with no visible path makes a person rebuild the screen in their head.
 
 Motion settles without a bounce. The one exception is a gesture with momentum, such as a flicked sheet, which may overshoot slightly, as a thrown object would.
 

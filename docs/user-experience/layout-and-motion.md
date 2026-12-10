@@ -11,6 +11,8 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **Let a change others cause move things only when moving is how it's made visible.** Move it only as much as it matters to the person.
   - **Allowed:** a brief, contained move in the sticky bar announcing who's here, such as a face arriving in Share.
   - **Not allowed:** reflowing the list the person is reading, or moving a target under their finger.
+- **Fade in place what others add or remove,** rather than sliding it in or out.
+- **Close the gap a removal leaves only while it isn't in view.**
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let new content appear on the person's own action, or when the screen loads.** Never insert it above what the person is reading.
 
@@ -37,7 +39,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 
 - **Give a flick, a gesture released with momentum, a damping of about 0.8,** so it overshoots slightly.
 - **Keep a damping of 0.9 for every other movement.**
-- **Check that the spring you choose settles in under about 400 ms.**
+- **Check that the spring you choose settles within 1% in under about 400 ms.**
 - **Never block a tap while something animates.** A new tap redirects the motion from where it is.
 - **Keep motion off a control tapped many times,** such as a claim. Show the press, as [Feedback and states](feedback-and-states.md#pressing) says, not a movement.
 - **Animate nothing in when the screen first loads.**
@@ -49,12 +51,11 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 
 ## Gestures
 
-Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it).
+Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) and [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
 - **Build a drag on the page's own scrolling,** such as a sheet that scrolls away with scroll snap. Write pointer-tracking code only for what scrolling can't do.
 - **Track the finger one to one** from where it touched, and show the result continuously while it drags.
 - **Make every gesture a shortcut for a visible control,** never the only way.
-- **Use the `linear()` tokens for motion that doesn't start from a drag.**
 - **Start a released drag's spring at the finger's velocity.**
 
 ## Fitting a narrow phone
@@ -83,6 +84,7 @@ Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-t
 - **The unclaimed progress bar uses `transition-all`, with no reduced-motion override** (`UnclaimedBanner.tsx`).
 - **The +N bubble in Share pops to 125% when its number changes** (`--animate-pop` in `app/index.css`), a visible bounce.
 - **The ⋮ menu opens with no entrance transition** (`MoreMenu.tsx`), rather than growing from its button.
+- **Reduced motion removes fades entirely,** rather than playing them with the fast effects spring (`motion-reduce:transition-none` in `RoomBackground.tsx` and `ShareButton.tsx`).
 
 The room's dialogs open with no entrance transition either (`ModalDialog.tsx`). [#348](https://github.com/DetweilerRyan/split/issues/348) turns them into bottom sheets.
 

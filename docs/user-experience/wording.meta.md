@@ -9,7 +9,7 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 - **One term per concept** is Nielsen's heuristic 4, consistency and standards ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)). **(evidence)**
 - **The glossary's entries are the session's,** drawn from the words the app already shows, such as "receipt", "claimed", "phones" and "offline". Its "Not" column lists the words a library or another app would use. **(house choice)**
 - **"Phone", not "device",** follows the full-room message the owner chose on [#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059). **(house choice)**
-- **The known exceptions** are the owner's choice on 2026-12-10: list where the app breaks a rule, linking the issue that fixes it. [#344](https://github.com/DetweilerRyan/split/issues/344) is to be widened to cover "Participant name".
+- **The known exceptions** are the owner's choice on 2026-12-10: list where the app breaks a rule, linking the issue that fixes it. [#344](https://github.com/DetweilerRyan/split/issues/344) was widened to cover "Participant name".
 - **"Online" and "offline"** are the person's words that [Naming](../engineering/naming.md#a-domain-states-name) gives the domain's states, from [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830). Naming owns names in code; this document owns the words on screen. The two agree because both use the person's words.
 - **"Share" is only the verb for sending the room link,** never what someone owes. The first draft kept the noun for what one person owes, which clashed with the Share button. The coordinating session decided it on 2026-12-10, settling the question the draft left open.
 - **"Owes" is what one person pays for their items, tax, service and tip,** the coordinating session's call on 2026-12-10. The post-merge review added service, which [Money](money.md#tax-service-and-tip) splits like tax. **(house choice)** The app showed no word for it on screen; "Card total" and "Receipt total" are totals of the bill.
@@ -22,7 +22,7 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 
 ## Messages
 
-- **Keeping refused text and saying why beside the field** follows the [GOV.UK Design System's patterns](https://design-system.service.gov.uk/patterns/). **(evidence)** The app's decimal field already does both, checked on 2026-12-10. The name field doesn't: a refused name shows its message in a toast, says "participant", and the field clears what was typed (`useIdentity.ts`, `IdentityModal.tsx`). The post-merge review found it, and #344 was widened for it. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+- **Keeping refused text and saying why beside the field** follows the [GOV.UK Design System's patterns](https://design-system.service.gov.uk/patterns/). **(evidence)** The app's decimal field already does both, checked on 2026-12-10. The name field doesn't: a refused name shows its message in a toast, says "participant", and the field clears what was typed (`useIdentity.ts`, `IdentityModal.tsx`). The post-merge review found it, and #344 was widened for it.
 
 - **What happened, then what to do** is Nielsen's heuristic 9: error messages should "precisely indicate the problem, and constructively suggest a solution". **(evidence)**
 - **It moved here from [React](../engineering/react.md#code-design-principles)** on 2026-12-10, where it was a bullet under _deep modules_: "A message the user sees says what went wrong and what to do about it." The words on screen are this folder's, so React links here.
@@ -36,7 +36,7 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 
 - **The money rules added on 2026-12-10,** with [Money](money.md): all minor digits, right-aligned tabular figures, one way to write a rate, "estimated" spelled out, and naming what an amount is. They came from the owner's research request on Stripe, Monzo and Shopify, as [Money's sidecar](money.meta.md#the-document) records. Shopify's [price display guidelines](https://shopify.dev/themes/pricing-payments/price-display-ux-guidelines) and Stripe's [currencies](https://docs.stripe.com/currencies) back the minor digits. **(evidence)** The rest are house rules. **(house choice)**
 - **The glossary's money rows** are the coordinating session's. **(house choice)**
-- **The known gaps** were checked in `ParticipantCards.tsx` on 2026-12-10: its heading reads "Per-person totals", and an estimated total reads "est.". The heading is [#350](https://github.com/DetweilerRyan/split/issues/350)'s; "est." is [#351](https://github.com/DetweilerRyan/split/issues/351)'s, since it's about the rate.
+- **The known gaps** were checked in `ParticipantCards.tsx` on 2026-12-10: its heading reads "Per-person totals", and an estimated total reads "est.". The first review of #353, on 2026-12-10 added `ReceiptSummary.tsx`, which shows a converted total by symbol too, and writes the rate as "1.0832 USD / EUR" where `ParticipantCards.tsx` writes "1 EUR = 1.0832 USD". The heading is [#350](https://github.com/DetweilerRyan/split/issues/350)'s; "est." is [#351](https://github.com/DetweilerRyan/split/issues/351)'s, since it's about the rate.
 
 ## People
 

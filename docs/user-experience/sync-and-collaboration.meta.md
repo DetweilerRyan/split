@@ -41,7 +41,7 @@ Checked on 2026-12-10, against `src/sync/yjsProvider.ts` and `src/sync/receiptSt
 
 ## Waiting
 
-- **About 400 ms** is the [Doherty threshold](https://lawsofux.com/doherty-threshold/), from a 1982 study of mainframe response times. **(evidence)**, from one old study, so it's kept as a guide, not a limit.
+- **About 400 ms** is the [Doherty threshold](https://lawsofux.com/doherty-threshold/), from a 1982 study of computer response times. **(evidence)**, though read on a secondary page, about one old study, so it's kept as a guide, not a limit.
 - **Opening a room waits** for the IndexedDB copy to load, then connects in the background. So the document says storage, not only the network, can make something wait. The screen before joining is [#339](https://github.com/DetweilerRyan/split/issues/339)'s.
 - **"No spinners"** for edits is Ink & Switch's local-first ideal ([local-first software](https://www.inkandswitch.com/essay/local-first/)), which the room meets for its own changes. **(opinion)**, as an essay's ideal.
 

@@ -6,13 +6,16 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 
 ## Interrupting
 
-- **Undo over confirm** follows Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/), and W3C's [cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/) on limiting interruptions. **(evidence)**
+- **Undo over confirm** follows Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/), which offers undo alongside confirmation rather than in place of it: "do go to great lengths to provide undo, because some user errors will remain despite the even the best of confirmation dialogs". Making undo replace confirmation for most changes is a **(house choice)**. It also follows W3C's [cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/) on limiting interruptions. **(evidence)**
 - **Confirm what can't be undone, or deletes or ends something for the whole table,** generalises the confirm sheet the owner chose for deleting a receipt for everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451), [#334](https://github.com/DetweilerRyan/split/issues/334)). The first draft said "affects everyone", which a review found too broad: almost any change to the room affects everyone. The narrower wording is the review's fix, made on 2026-12-10. **(house choice)**
+- **Undo, not confirm, for deleting an item or removing a person,** and confirm only what ends the room or deletes what undo can't restore. The coordinating session's call in the first review of #353, on 2026-12-10, since undo can restore both. #346 adds the undo. **(house choice)**
 - **"Open a dialog the person didn't ask for only to confirm a change"** replaced "Interrupt with a dialog only for a change that needs confirming" in the post-merge review of 2026-12-10. The old wording seemed to forbid dialogs a person opens themselves. **(house choice)**
 - **Undo in a snackbar at the bottom, over the page, one at a time,** is Material's pattern. Material 1's [snackbars](https://m1.material.io/components/snackbars-toasts.html): "Snackbars provide brief feedback about an operation through a message at the bottom of the screen", and "Only one snackbar may be displayed at a time". **(evidence)** It was added with _continuity_ on 2026-12-10. Over the page, it moves nothing, as _calm_ asks.
 - **No timer** is WCAG 2.2.1, [Timing Adjustable](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html): a person who reads or reaches slowly still gets to undo. **(evidence)**
 - **Only an undo snackbar waits; a status toast, such as "Room link copied.", may time out.** A person who misses a status toast loses nothing, while a missed undo is lost for good. The coordinating session's call in the post-merge review of 2026-12-10. **(house choice)**
 - **The room's toast was checked on 2026-12-10:** `useToast.ts` clears it after five seconds, and `Toast.tsx` shows one message at a time, at the bottom right over the page, in a status region. That fits a status toast. It has no undo, which is the known exception #346 fixes, so no new gap is listed.
+- **An undo is never replaced, and a status toast waits behind it;** "next action" means the next tap or keypress that changes something. Both are the coordinating session's calls in the first review of #353, on 2026-12-10, so a person can't lose an undo to a message they didn't cause, or to a scroll. **(house choice)**
+- **Undo's keyboard and screen-reader access is [Accessibility](accessibility.md#focus)'s rule,** so this document links to it.
 - **One at a time, announced as a status message,** keeps a screen-reader user hearing each one. **(opinion)**
 - **Telling the rest where the person will look** is Calm Technology's periphery ([calmtech.com](https://calmtech.com)). **(opinion)**, as a design manifesto, not a study.
 
@@ -22,17 +25,16 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 - **The least that's still true, with no workaround,** is the owner's "keep this simple" for a full room ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)). It's how _honest interface_ wins over _earned features_ for a reachable state. **(house choice)**
 - **The offline state says when the rest will work,** as the offline message's "will sync when you reconnect" does. That's true because the phone keeps its changes, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#what-was-checked) says.
 
-- **The finished state** follows Atlassian's guidance on [empty states](https://atlassian.design/foundations/content/designing-messages/empty-state), applied to a receipt with nothing left to claim. **(evidence)** The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+- **The finished state** follows Atlassian's guidance on [empty states](https://atlassian.design/foundations/content/designing-messages/empty-state), applied to a receipt with nothing left to claim. **(evidence)**
 
 - **The money states moved to [Money](money.meta.md#states)** in the post-merge review of 2026-12-10, since they're about money, and this document links there. **(house choice)**
+- **"What changed", not "who changed",** such as "Pizza now split with Sam". The room records only whose claim each one is, not who tapped ([#345](https://github.com/DetweilerRyan/split/pull/345)'s decision A), and keeps no history, so this phone works out the change itself. The coordinating session's call in the first review of #353, on 2026-12-10, recorded on [#350](https://github.com/DetweilerRyan/split/issues/350). **(house choice)**
 - **Others' changes to your total show in your breakdown, not a snackbar,** because a snackbar is for undoing your own change, and _calm_ keeps others' routine changes quiet. The fade is [Layout and motion](layout-and-motion.md#animation)'s, so the post-merge review left only a link here. Its gap is [#350](https://github.com/DetweilerRyan/split/issues/350). **(house choice)**
 
 ## Pressing
 
 - **A tint over the pressed control** is Material's state layer: the press shows at once, and the layout doesn't change, as _calm_ asks. Added with _continuity_ on 2026-12-10. **(opinion)**, from the session's knowledge of Material; no page on state layers was read.
-- **No elevation system,** unlike Material's. The interface's cards and dialogs need none so far. **(house choice)**
-
-- **Touch-down to show, release to act, cancel on moving off or scrolling** is how platform buttons behave, so a person who starts a scroll on a button doesn't trigger it. **(opinion)**, from the session's knowledge of the platforms. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+- **Touch-down to show, release to act, cancel on moving off or scrolling** is how platform buttons behave, so a person who starts a scroll on a button doesn't trigger it. **(opinion)**, from the session's knowledge of the platforms.
 - **Press styles barely built** is the coordinating session's count: one `active:` style in the app on 2026-12-10. #346 was widened for it.
 
 ## Controls
@@ -45,11 +47,11 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 
 - **Listing them is the owner's choice on 2026-12-10,** each with the issue that fixes it.
 - **No undo for deleting an item or removing a person** is [#346](https://github.com/DetweilerRyan/split/issues/346)'s.
-- **The claim chip's unexplained disabled state** goes with [#339](https://github.com/DetweilerRyan/split/issues/339): once a newcomer names themselves before entering, nobody in the room can lack a name.
+- **The item's claim button's unexplained disabled state** (`aria-disabled` in `ItemRow.tsx`) goes with [#339](https://github.com/DetweilerRyan/split/issues/339): once a newcomer names themselves before entering, nobody in the room can lack a name.
 
 ## Sheets
 
-- **One "Done" for changes applied at once, "Cancel" only where nothing has applied,** follows _honest interface_: a Cancel that can't undo what already synced would lie. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+- **One "Done" for changes applied at once, "Cancel" only where nothing has applied,** follows _honest interface_: a Cancel that can't undo what already synced would lie.
 - **One closing path for swipe, tap outside and Escape** keeps one place to ask before losing typed text. **(house choice)**
 - **One sheet at a time** keeps _continuity_'s path to each sheet readable. **(opinion)**
 - **No swipe yet** is [#348](https://github.com/DetweilerRyan/split/issues/348).
