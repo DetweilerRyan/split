@@ -1,0 +1,37 @@
+import { expect } from '@playwright/test';
+import type { DataTable } from 'playwright-bdd';
+import { Then, When } from '../screenplay/fixtures';
+import { ItemRow, ItemRows, UnclaimedLines } from '../screenplay/questions';
+import { Claim, RemoveItem } from '../screenplay/tasks';
+
+When('{word} claims/claimed {string}', async ({ actorCalled }, person: string, item: string) => {
+  await actorCalled(person).attemptsTo(Claim(item));
+});
+
+When(
+  '{word} removes {string} from the receipt',
+  async ({ actorCalled }, person: string, item: string) => {
+    await actorCalled(person).attemptsTo(RemoveItem(item));
+  },
+);
+
+Then(
+  '{word} sees the items, unclaimed, at these prices:',
+  async ({ actorCalled }, person: string, table: DataTable) => {
+    await expect(actorCalled(person).answer(ItemRows)).toHaveText(UnclaimedLines(table.hashes()));
+  },
+);
+
+Then(
+  '{word} sees {string} claimed by one person',
+  async ({ actorCalled }, person: string, item: string) => {
+    await expect(actorCalled(person).answer(ItemRow(item))).toContainText('Solo');
+  },
+);
+
+Then(
+  '{word} sees {string} split at {string}',
+  async ({ actorCalled }, person: string, item: string, share: string) => {
+    await expect(actorCalled(person).answer(ItemRow(item))).toContainText(share);
+  },
+);

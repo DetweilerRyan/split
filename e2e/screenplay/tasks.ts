@@ -1,7 +1,101 @@
 import { expect } from '@playwright/test';
-import type { Actor, Task } from './actor';
+import type { Actor, Notes, Task } from './actor';
 import { liveblocksDevServerUrl } from '../liveblocksDevServer';
 import { ConnectionStatus, ItemRow, ReceiptHeading, RoomLinkFrom } from './questions';
+import { readPrintedTime } from './receipts';
+import { cell, type TableRow } from './tables';
+
+/** What an assistant read off a receipt: who is at the table, and each line's item and price. */
+export type ReceiptAsRead = {
+  readonly title: string;
+  readonly people: readonly string[];
+  readonly total: string;
+  readonly items: readonly TableRow[];
+};
+
+/** Remembers `receipt` as the one the actor read, as they would send it to the MCP server. */
+function RememberReceipt(receipt: Notes['receipt']): Task {
+  return (actor) => {
+    actor.remember('receipt', receipt);
+    return Promise.resolve();
+  };
+}
+
+/** Changes the receipt the actor remembers, as reading more of it would. */
+function ChangeReceipt(change: (receipt: Notes['receipt']) => Notes['receipt']): Task {
+  return (actor) => RememberReceipt(change(actor.recall('receipt')))(actor);
+}
+
+/** Reads a receipt: its title, who is at the table, its total, and each line's item and price. */
+export function ReadReceipt({ title, people, total, items }: ReceiptAsRead): Task {
+  return RememberReceipt({
+    title,
+    total: Number(total),
+    cardTipEur: 0,
+    cashTipEur: 0,
+    bankUsd: 0,
+    roster: [...people],
+    items: items.map((row, index) => {
+      const name = cell(row, 'item', 'receipt');
+      return { id: `item-${index}`, name, en: name, eur: Number(cell(row, 'price', 'receipt')) };
+    }),
+  });
+}
+
+/** Reads a long receipt for `people`: `count` dishes at 1.00 each. */
+export function ReadLongReceipt(count: number, people: readonly string[]): Task {
+  return RememberReceipt({
+    title: 'A long dinner',
+    total: count,
+    cardTipEur: 0,
+    cashTipEur: 0,
+    bankUsd: 0,
+    roster: [...people],
+    items: Array.from({ length: count }, (_, index) => ({
+      id: `item-${index}`,
+      name: `Dish ${index + 1}`,
+      en: `Dish ${index + 1}`,
+      eur: 1,
+    })),
+  });
+}
+
+/** The details an assistant reads off a receipt one at a time, in the words of a scenario. */
+export const receiptDetails = ['total', 'website', 'address', 'meal', 'time'] as const;
+export type ReceiptDetail = (typeof receiptDetails)[number];
+
+/** How each detail, as printed on the receipt, is written into the receipt the assistant sends. */
+const writing: Readonly<Record<ReceiptDetail, (printed: string) => Partial<Notes['receipt']>>> = {
+  total: (printed) => ({ total: Number(printed) }),
+  website: (printed) => ({ website: printed }),
+  address: (printed) => ({ address: printed }),
+  meal: (printed) => ({ mealType: printed }),
+  time: (printed) => ({ purchasedAt: readPrintedTime(printed) }),
+};
+
+/** Reads one more detail off the receipt, as printed on it. */
+export function ReadDetail(detail: ReceiptDetail, printed: string): Task {
+  return ChangeReceipt((receipt) => ({ ...receipt, ...writing[detail](printed) }));
+}
+
+/** Finds no items on the receipt. */
+export const FindNoItems: Task = ChangeReceipt((receipt) => ({ ...receipt, items: [] }));
+
+/** Gives each item a table row names the id in that row. Rows have "item" and "id" columns. */
+export function GiveIds(rows: readonly TableRow[]): Task {
+  const ids = new Map(rows.map((row) => [cell(row, 'item', 'ids'), cell(row, 'id', 'ids')]));
+  return ChangeReceipt((receipt) => {
+    for (const name of ids.keys()) {
+      if (!receipt.items.some((item) => item.name === name)) {
+        throw new Error(`The receipt has no "${name}".`);
+      }
+    }
+    return {
+      ...receipt,
+      items: receipt.items.map((item) => ({ ...item, id: ids.get(item.name) ?? item.id })),
+    };
+  });
+}
 
 /** Calls the MCP server's create_receipt_room tool with the receipt the actor remembers. */
 export async function CreateReceiptRoom(actor: Actor): Promise<void> {
@@ -48,27 +142,28 @@ const oldReceipt = encodeURIComponent(
 );
 
 /**
- * Where each old link pointed, by its name in a scenario: links that carried the receipt itself,
- * from before the app's server made rooms.
+ * The old links, by their names in a scenario: links that carried the receipt itself, from before
+ * the app's server made rooms.
  */
-const oldLinks: Readonly<Record<string, string>> = {
+export const oldLinks = [
+  'receipt link to the home page',
+  'room link carrying the receipt',
+  'receipt link',
+] as const;
+export type OldLink = (typeof oldLinks)[number];
+
+/** Where each old link pointed. */
+const oldAddresses: Readonly<Record<OldLink, string>> = {
   'receipt link': `/ingest#ingest=${oldReceipt}`,
   'receipt link to the home page': `/?ingest=${oldReceipt}`,
-  'room link carrying its receipt': `/#room=split-k3x9&seed=${oldReceipt}`,
+  'room link carrying the receipt': `/#room=split-k3x9&seed=${oldReceipt}`,
 };
 
 /** Opens the old link named `link`, which the app no longer opens a room from. */
-export function OpenOldLink(link: string): Task {
-  const address = oldLinks[link];
-  if (address === undefined) {
-    throw new Error(
-      `No old link is called "${link}". Use ${Object.keys(oldLinks).join(', ')}, or add it to ` +
-        'oldLinks in e2e/screenplay/tasks.ts.',
-    );
-  }
+export function OpenOldLink(link: OldLink): Task {
   return async (actor) => {
     const page = await actor.browseTheWeb();
-    await page.goto(address);
+    await page.goto(oldAddresses[link]);
   };
 }
 
@@ -111,22 +206,13 @@ export function JoinFullRoomOf(host: Actor): Task {
   };
 }
 
-/** A window the room opens over itself, in the words of the people at the table. */
-export type RoomWindow = 'share' | 'restaurant details' | "who's at the table";
-
-export function isRoomWindow(name: string): name is RoomWindow {
-  return name === 'share' || name === 'restaurant details' || name === "who's at the table";
-}
+/** The windows the room opens over itself, in the words of the people at the table. */
+export const roomWindows = ['share', 'restaurant details', "who's at the table"] as const;
+export type RoomWindow = (typeof roomWindows)[number];
 
 /** Opens the ⋮ menu in the room's bar. */
 export async function OpenTheMenu(actor: Actor): Promise<void> {
   await actor.page.getByRole('banner').getByRole('button', { name: 'More actions' }).click();
-}
-
-/** Closes the open ⋮ menu, as a keyboard user would. */
-export async function CloseTheMenu(actor: Actor): Promise<void> {
-  await actor.page.keyboard.press('Escape');
-  await expect(actor.page.getByRole('menu')).toBeHidden();
 }
 
 /** Chooses `item` from the ⋮ menu in the room's bar. */
@@ -185,11 +271,6 @@ export function Claim(item: string): Task {
   };
 }
 
-/** Opens the receipt's restaurant details from the ⋮ menu in the room's bar. */
-export async function OpenReceiptDetails(actor: Actor): Promise<void> {
-  await chooseFromMenu(actor, 'Restaurant details Address, phone and website');
-}
-
 /** Opens the restaurant's details from the top of the room, under its title. */
 export async function OpenDetailsFromTheHeading(actor: Actor): Promise<void> {
   await actor
@@ -198,12 +279,9 @@ export async function OpenDetailsFromTheHeading(actor: Actor): Promise<void> {
     .click();
 }
 
-/** A phone by its size, in the words of the people at the table. */
-export type Phone = 'small phone' | 'typical phone';
-
-export function isPhone(name: string): name is Phone {
-  return name === 'small phone' || name === 'typical phone';
-}
+/** The phones, by their sizes, in the words of the people at the table. */
+export const phones = ['small phone', 'typical phone'] as const;
+export type Phone = (typeof phones)[number];
 
 /** Each phone's screen: an iPhone SE's first size, and an iPhone 14's. */
 const screens: Readonly<Record<Phone, { readonly width: number; readonly height: number }>> = {
