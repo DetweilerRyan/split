@@ -1,8 +1,6 @@
 # User-experience design principles: reasons and sources
 
-Where the [user-experience design principles](design-principles.md) come from, why they're written the way they are, and the decisions behind them. Read this only when changing or questioning a principle. Following them needs nothing from this file. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**, and **unverified** where the source wasn't read.
-
-Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**. A decision of the owner's or a session's is a house choice.
+Where the [user-experience design principles](design-principles.md) come from, why they're written the way they are, and the decisions behind them. Read this only when changing or questioning a principle. Following them needs nothing from this file. Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**, and **unverified** where the source wasn't read. A decision of the owner's or a session's is a house choice.
 
 ## The document
 
@@ -116,7 +114,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 ### 8. Accessibility
 
-- **The owner's choice,** as a principle of its own, like GOV.UK's "This is for everyone" in its [government design principles](https://www.gov.uk/guidance/government-design-principles) **(evidence)**.
+- **The owner's choice,** as a principle of its own **(house choice)**, like GOV.UK's "This is for everyone" in its [government design principles](https://www.gov.uk/guidance/government-design-principles) **(evidence)**.
 - **Sources:**
   - [WCAG 2.2](https://www.w3.org/TR/WCAG22/), whose four principles, perceivable, operable, understandable and robust, give the test **(evidence)**;
   - Microsoft's [Inclusive Design](https://inclusive.microsoft.design/): "solve for one, extend to many" **(opinion)**, as a design manifesto.
@@ -144,12 +142,12 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 ## When two principles pull apart
 
 - **Honest interface over earned features for a reachable state.** [#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)'s message is the model: minimal and honest, with no workaround. **(house choice)**
-- **Calm bounds just in time,** so a timely action never arrives by moving the screen under the person. **(opinion)**
-- **Calm bounds honest interface on delivery,** so telling the truth doesn't become an interruption. **(opinion)**
+- **Calm bounds just in time,** so a timely action never arrives by moving the screen under the person. **(house choice)**
+- **Calm bounds honest interface on delivery,** so telling the truth doesn't become an interruption. **(house choice)**
 
 The three precedences came from the session's research and the owner settled them with the principles. The wording is the session's. **(house choice)**
 
-- **Calm and continuity split whether from how.** _Calm_ decides whether others' changes may move anything; _continuity_ decides how any change looks. So others' routine changes fade in place. The wording is the coordinating session's, from the owner's decisions on _continuity_. **(opinion)**
+- **Calm and continuity split whether from how.** _Calm_ decides whether others' changes may move anything; _continuity_ decides how any change looks. So others' routine changes fade in place. The wording is the coordinating session's, from the owner's decisions on _continuity_. **(house choice)**
 - **Accessibility bounds continuity,** from the owner's third decision on reduced motion. **(house choice)**
 - **Honest interface and one shared table can outweigh calm, in proportion,** from the owner's decision on [movement others cause](#movement-others-cause). **(house choice)**
 
