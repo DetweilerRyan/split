@@ -19,6 +19,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 | bill           | Everything the table pays: the receipt's items, tax and service charge, plus the tip                        | check, tab                       |
 | item           | A line on the receipt a person can claim; tax and service charge aren't items                               | entry, product                   |
 | discount       | A receipt line that lowers the bill; an item with a negative amount                                         |                                  |
+| service charge | A charge the receipt adds for service, such as a printed gratuity or service line                           | service fee, cover               |
 | tax            | What the receipt adds on top of its items                                                                   |                                  |
 | tip            | The card and cash tips together                                                                             | gratuity                         |
 | breakdown      | One person's items, their part of tax, service charge and tip, any rounding and the rate                    | details, itemisation             |
@@ -60,7 +61,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **Show the currency code beside an amount whenever the room shows more than one currency,** such as "EUR 84.00".
 - **Place the minus sign where the viewer's locale puts it.**
-- **Show every amount with all of its currency's minor digits:** none for JPY, two for EUR, three for KWD.
+- **Show every amount with its ISO 4217 minor digits:** none for JPY, two for EUR, three for KWD.
 - **Right-align amounts,** in the tabular figures [Layout and motion](layout-and-motion.md#animation) asks for.
 - **Write a rate one way,** such as "1 EUR = 1.0832 USD".
 - **Spell out "estimated".**

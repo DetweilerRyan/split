@@ -30,6 +30,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Design each of these states for every screen that can reach it:**
   - empty, such as a receipt with no items yet;
   - full, such as a room that turns a phone away;
+  - opening;
+  - reconnecting;
   - offline;
   - an error.
 - **Say in an empty state what's missing, and the first step to fill it.**
@@ -56,7 +58,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs).
 
 - **Leave out a control for a feature that isn't built,** including a menu item that would do nothing.
-- **Show a control that's unavailable for now, and will work later, disabled,** with the reason beside it, such as "Needs a connection".
+- **Show a control that's unavailable for now, and will work later, disabled,** with the reason beside it, such as "Works when you're online".
 - **Offer "Try again" only when trying again can work.**
 - **Leave it out when retrying now can't change the result,** such as a limit only someone else can lift.
 - **Offer "Cancel" only where nothing has been applied yet.**
