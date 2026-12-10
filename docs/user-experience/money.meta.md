@@ -23,14 +23,17 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 ## Tax, service charge and tip
 
 - **Tax and service in proportion to claims** is how Splitwise's Itemize splits them, as [Digital Trends](https://www.digitaltrends.com/phones/splitwise-now-lets-you-calculate-everyones-share-of-a-restaurant-bill-including-tax-and-tip/) reports: it "can divide tax and tip proportionally". **(opinion)**, since it's from the press, not the product's documentation. The article covers tax and tip; splitting service the same way is a **(house choice)**. Tab is said to split them the same way, but no source was found for it: unverified. The owner chose it on 2026-12-10.
-- **Recording the agreed tip** follows Haggag and Paci's [study of default tips](https://www.aeaweb.org/articles?id=10.1257/app.6.3.1) (2014), on New York City taxi rides. Its main finding is that default tip suggestions raise tips: they "have a large impact on tip amounts". It also warns of a cost of setting them too high: "a higher proportion of customers opt to leave no credit card tip when presented with the higher suggested amounts". **(evidence)**
+- **Recording the agreed tip** follows Haggag and Paci's [study of default tips](https://www.aeaweb.org/articles?id=10.1257/app.6.3.1) (2014), on New York City taxi rides. Its main finding is that default tip suggestions raise tips: they "have a large impact on tip amounts". It also warns of a cost of setting them too high: "a higher proportion of customers opt to leave no credit card tip when presented with the higher suggested amounts". **(evidence)** for the second quote, checked against the AEA abstract on 2026-12-10. The first is from memory, unverified: the page was down when rechecked.
 - **Never suggesting a tip at all** goes further than the study, which found that suggestions raise tips, and warned only against high ones. It's chosen so the app never pushes a tip on the table. **(house choice)**
 - **A Capterra survey on [tipping fatigue](https://www.capterra.com/resources/tip-fatigue/)** points the same way. **(marketing)**, as a vendor's survey. The page refused automated fetches on 2026-12-10, so it wasn't read again.
 - **Never singling out a tip** is _calm_'s social norm, as [Wording](wording.md#people) applies it to people. **(house choice)**
 - **A person's proportional part of the tip isn't singling out, wherever it shows.** It follows from the split, so it shows nothing the table chose about one person. The coordinating session exempted the person's own breakdown in the third review of #353, on 2026-12-10. The ninth review widened it to wherever it shows. **(house choice)**
-- **"Never show a tip as one person's choice"** applies the singling-out invariant to tips, from the eleventh review of #353, on 2026-12-10. A person's proportional part is the split's, not their choice, so it shows wherever it belongs. **(house choice)**
+- **Superseded: "Never show a tip as one person's choice"** applied the singling-out invariant to tips, from the eleventh review of #353, on 2026-12-10. A person's proportional part is the split's, not their choice, so it shows wherever it belongs. **(house choice)**
 - **A leftover unit is never allocated at random,** since every phone must compute the same split. Giving it to the same person is now "avoid". Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 - **Both tip rules now live in _calm_'s singling-out invariant,** which says the split's own figures aren't singling out. The section links to it instead, from the thirteenth review of #353, on 2026-12-10. **(house choice)**
+- **Tax, service charge and tip split across the people who've claimed, and unclaimed only while nobody has,** state directly what "as the tip is split" pointed to. It follows the earlier decisions to split tax and service like the tip, and the tip's fallback. The fallback's details stay with that feature's issue. The coordinating session's call in the fourteenth review of #353, on 2026-12-10. **(house choice)**
+- **The tip is recorded as the amount paid, with no preset buttons,** since preset percentages suggest a tip, which _calm_'s invariant rules out. The coordinating session's call in the fourteenth review of #353, on 2026-12-10. **(house choice)**
+- **The unclaimed figure counts unclaimed items, with no separate mention of discounts,** since Wording's glossary makes a discount an item. Same review. **(house choice)**
 
 ## Showing the working
 
@@ -38,7 +41,6 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 - **Rounding in the breakdown, preferably off the headline,** keeps the headline plain, and the explanation where a person looks for one. **(house choice)**
 - **Any fraction for a shared item** was added in the first review of #353, on 2026-12-10, since an item can be split three ways. **(house choice)**
 - **A rounding line in the currency of the amount it adjusts** is the coordinating session's call in the second review of #353, on 2026-12-10, replacing "the breakdown's currency": a converted breakdown holds amounts in both currencies. **(house choice)**
-- **The breakdown's tax and service part comes after tax and service become separate from items.** Recorded in the first review of #353, on 2026-12-10. **(house choice)**
 
 ## Adding up
 

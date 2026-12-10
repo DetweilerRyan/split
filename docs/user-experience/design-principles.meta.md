@@ -9,7 +9,7 @@ The owner settled the content in a Claude Code session on 2026-12-10, after rese
 - **The principles sit at the altitude of the [code design principles](../engineering/code-design-principles.md):** a few named ways of deciding, each with how to decide and why. The detailed rules live in linked topic documents. So the reasons the code principles give for that shape, in [How the document is written](../engineering/code-design-principles.meta.md#how-the-document-is-written), hold here too. **(house choice)**
 - **A new folder, `docs/user-experience/`,** as [the index's sidecar](README.meta.md) says. **(house choice)**
 - **Eight principles: seven from the research, plus _accessibility_ as its own principle.** The owner chose that over folding accessibility into the others. _Continuity_ became the ninth later the same day, as [9. Continuity](#9-continuity) says. **(house choice)**
-- **Money is _honest interface_'s main case, not a principle of its own:** the shares always add up, visibly, with rounding shown. **(house choice)**
+- **Money is _honest interface_'s main case, not a principle of its own:** the shares (past wording for what each person owes) always add up, visibly, with rounding shown. **(house choice)**
 - **The Share button's accessible name becomes just "Share",** with the room's status announced once, when it changes, through a status message. That's an app change, not this document's pull request. The rule is in [Accessibility](accessibility.md#names). **(house choice)**
 - **"Own tap" became "own input (a tap, keypress or gesture)"** over the fifth and sixth reviews of #353, on 2026-12-10. It clarifies the owner's wording rather than changing it: gestures and the keyboard were always meant. The heading's anchor changed with it. **(house choice)**
 - **_Honest interface_'s money sentence adds "plus what's unclaimed"** in the fifth review of #353, on 2026-12-10, since what everyone owes adds up to the bill only once nothing is unclaimed. **(house choice)**
@@ -54,7 +54,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
   - offline, the faces show who "were here", not who is ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830)) **(house choice)**;
   - no Delete item in the menu until it's built ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451)) **(house choice)**;
   - a full room says so, with no "Try again" and no workaround ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)) **(house choice)**;
-  - the offline message says changes "will sync when you reconnect". **(house choice)**
+  - the offline message says changes "will sync when you reconnect". **(house choice)**, with no recorded discussion.
 - **Limit:** an explained disabled control may serve better than a missing one for an action that's only unavailable for now. "No item that does nothing" is for features that aren't built. [Feedback and states](feedback-and-states.md#controls) draws that line. **(opinion)**
 
 ### 3. Plain words

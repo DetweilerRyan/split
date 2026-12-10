@@ -23,15 +23,12 @@ Later decisions, the same day, narrowed and settled parts of it:
 
 ## What was checked
 
-**(evidence)** checked in the code on 2026-12-10, with Yjs 13.6, y-indexeddb 9 and Liveblocks' Yjs provider 3.25.1.
-
-- **A change is applied to this phone's copy at once.** The room's store writes straight to the Yjs document Liveblocks' provider gives it. No code waits for an answer before the snapshot changes. **(evidence)**
-- **Liveblocks relays and stores the updates; it doesn't approve them.** The app's Liveblocks endpoint decides who may enter a room, not which updates are kept. **(evidence)**
+- **(evidence)** checked in the code on 2026-12-10: a change applied to this phone's copy at once, Liveblocks relayed updates without approving them, and offline changes persisted locally.
 - **Every copy converges.** Yjs is a CRDT: "As long as all changes eventually arrive, the documents will sync", and "The order in which document updates are applied doesn't matter" ([Yjs docs](https://docs.yjs.dev/)). This is strong eventual consistency. **(evidence)**
-- **Offline changes stay on the phone.** The provider persists each room's document to IndexedDB through y-indexeddb, and loads it before the room opens. y-indexeddb's page says it "Makes offline editing possible" ([y-indexeddb](https://docs.yjs.dev/ecosystem/database-provider/y-indexeddb)). **(evidence)** On reconnecting, Liveblocks' Yjs provider sends the updates the other copies lack; that step is from the provider's documented role, not read in its code, so it's unverified. That's why the offline message can say changes "will sync when you reconnect".
+- **Offline changes stay on the phone.** y-indexeddb's page says it "Makes offline editing possible" ([y-indexeddb](https://docs.yjs.dev/ecosystem/database-provider/y-indexeddb)). **(evidence)** On reconnecting, Liveblocks' Yjs provider sends the updates the other copies lack; that step is from the provider's documented role, not read in its code, so it's unverified. That's why the offline message can say changes "will sync when you reconnect".
 - **Changes at the same time merge with no conflict to resolve.** Yjs's shared types "automatically merge without merge conflicts" ([Yjs docs](https://docs.yjs.dev/)). **(evidence)**
 - **Two changes to the same key keep one value, the same on every copy.** Sync calls it last-writer-wins, in its rule against writing a repair back. Yjs's FAQ says "The ClientID is used for conflict resolution" ([FAQ](https://docs.yjs.dev/api/faq)). **(evidence)** The docs read didn't say which write wins, so the document says only that one does, the same everywhere.
-- **Two people's claims on one item both count.** The store keeps each claim under its own key, the item's id and the person's id together. Two people claiming the same item write different keys, so both survive, and the receipt's math splits the item between its claimants. One person's own claim, toggled on two phones at once, is one key, so one of the two wins. **(evidence)**
+- **Two people's claims on one item both count.** **(evidence)** checked in the code on 2026-12-10: each claim had its own key, so both survived.
 - **"Show the result of a person's change at once" was removed,** since _one shared table_ says it. Removed in the eleventh review of #353, on 2026-12-10. **(house choice)**
 
 ## Presence
@@ -46,7 +43,7 @@ Later decisions, the same day, narrowed and settled parts of it:
 ## Waiting
 
 - **About 400 ms** is the [Doherty threshold](https://lawsofux.com/doherty-threshold/), which the linked page says is a 1982 paper by Doherty and Thadani in the IBM Systems Journal. **(evidence)**, unverified: the original wasn't read. It's kept as a guide, not a limit.
-- **Opening a room waits** for the IndexedDB copy to load, then connects in the background. So the document says storage, not only the network, can make something wait. **(evidence)**
+- **Opening a room waits** for storage, not only the network. **(evidence)** checked in the code on 2026-12-10: the room loaded its stored copy, then connected.
 - **"No spinners"** for edits is Ink & Switch's local-first ideal ([local-first software](https://www.inkandswitch.com/essay/local-first/)), which the room meets for its own changes. **(opinion)**, as an essay's ideal.
 
 ## Splitting a claimed item

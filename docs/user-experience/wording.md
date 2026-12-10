@@ -18,6 +18,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 | receipt total  | The total printed on the receipt                                                                            | subtotal, amount                 |
 | bill           | Everything the table pays: the receipt's items, tax and service charge, plus tips                           | check, tab                       |
 | item           | A line on the receipt a person can claim; tax and service charge aren't items                               | entry, product                   |
+| discount       | A receipt line that lowers the bill; an item with a negative amount                                         |                                  |
 | claim          | Marking an item as one you had                                                                              | select, assign                   |
 | owes           | What one person pays for their items, tax, service charge and tip                                           | share, portion                   |
 | Share (verb)   | Send the room link                                                                                          |                                  |
@@ -40,7 +41,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 
 - **Write as a friend at the table would say it.**
 - **Use sentence case** for headings, buttons and labels.
-- **Put the key word first,** such as "Tip: 10%" rather than "You've chosen a 10% tip".
+- **Put the key word first,** such as "Tip: €8.00" rather than "You've added a tip of €8.00".
 
 ## Messages
 

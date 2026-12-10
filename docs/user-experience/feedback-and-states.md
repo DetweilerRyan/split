@@ -63,8 +63,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
   - a single "Done" when its changes apply at once;
   - "Save" and "Cancel" when they apply only on Save;
   - a close button when there's nothing to apply.
-- **Close a sheet by a swipe, a tap outside or Escape through one path.**
-- **Confirm on that path before discarding typed text,** as [Interrupting](#interrupting) says. [React](../engineering/react.md#layout) says how it's built.
+- **Let a swipe, a tap outside and Escape all close a sheet.**
+- **Ask before discarding typed text whichever way it closes,** as [Interrupting](#interrupting) says. [React](../engineering/react.md#layout) says how it's built.
 - **Show one sheet at a time.**
 
 ## Changing this document

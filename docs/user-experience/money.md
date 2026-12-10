@@ -11,15 +11,17 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Allocate so the parts add up exactly to the whole.**
 - **Give a leftover minor unit by a rule that evens out over the bill.**
 - **Avoid giving a leftover minor unit to the same person every time.**
-- **Never allocate a leftover minor unit at random,** since every phone must compute the same split.
+- **Never allocate a leftover minor unit at random.**
 - **Round a percentage for display.**
 
 ## Tax, service charge and tip
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works), [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and [its invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) on tips and singling out.
 
-- **Split tax and service charge in proportion to what each person claimed,** as the tip is split. They aren't items to claim.
-- **Record the tip the table agreed.**
+- **Split tax, service charge and tip across the people who've claimed, in proportion to what each claimed.**
+- **Count them in the unclaimed figure only while nobody has claimed anything.**
+- **Record the tip that was paid, as an amount.**
+- **Offer no preset tip buttons,** such as percentages to pick from.
 
 ## Showing the working
 
@@ -50,7 +52,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
-- **Count in the unclaimed figure every amount that isn't in anyone's total,** discounts and an unclaimed tip included.
+- **Count every item nobody has claimed in the unclaimed figure.**
 - **Mark an amount that can't be read wherever it feeds a total,** each claimer's total included.
 - **Mark a converted total as estimated until a bank charge fixes the rate.**
 
