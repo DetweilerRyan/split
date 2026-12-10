@@ -24,16 +24,17 @@ This document holds the rules those kinds share. [Testing conventions](testing-c
 
 ### Phrasing a feature
 
-- **State the feature's jobs in its description, as job stories:** "When <situation>, I want to <motivation>, so I can <outcome>".
+- **State the feature's jobs in its description, as job stories:** `When <situation>, I want to <motivation>, so I can <outcome>`.
   - **Make the situation concrete,** such as "When the waiter brings one bill for six".
   - **Leave the interface out of "I want to".** Say what the user wants done, not the screen that does it.
 - **Put the scenarios for each business rule under a `Rule:`** that states the rule.
 - **Title a scenario with its outcome, in the present tense,** such as "Each guest pays for what they ordered".
-- **Give each scenario one When–Then pair:** one action, then its outcome. A `.gplintrc` fails on a second When.
+- **Give each scenario one When–Then pair:** one action, then its outcome. A `.gplintrc` fails on a second `When` keyword.
+- **Write no `And` after a `When`.** It is a second action too, though the `.gplintrc` doesn't catch it.
 - **Keep a scenario to the steps its rule needs,** with real-looking data, and five steps or fewer where you can.
 - **Say what the user does and gets, never how the system does it.** Ask of each step: would its wording change if the implementation did? If so, reword it in its user's words.
 - **Ban a new word for how the system is built in the `.gplintrc`.** Its `no-restricted-patterns` list fails on such words. When a scenario uses a new one, add it to the list rather than to the scenario.
-- **Move setup that three or more scenarios repeat into a `Background:` of four steps or fewer.** When it needs more, write higher-level steps.
+- **Move setup that every scenario in the feature repeats, when there are three or more scenarios, into a `Background:` of four lines or fewer.** When it needs more, write higher-level steps.
 
 ## Steps and the Screenplay
 
@@ -47,7 +48,7 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
 - **Keep step definitions thin.** A step calls `actor.attemptsTo(...)` with tasks, or asserts on `actor.answer(...)` with a question. When a step needs one that doesn't exist, add it to the screenplay rather than doing the work in the step.
   - **Touch the interface only in tasks and questions.** What the actor does belongs in tasks, and what they read belongs in questions. A step holds no locators and no Playwright calls.
   - **Build and change test data in tasks,** not in steps.
-  - **Give a Then step one question and one assertion.** Put any further checks in the question.
+  - **Give a Then step one question and one assertion.** Put a second check in its own `And` step.
 - **Give each closed set of domain words one custom parameter type,** such as `{course}` for starter, main or dessert. Check the word in the parameter type, not in the step.
 - **Every step definition is used by some feature, and steps don't call other steps.**
   - **What fails:** running the features fails on a step with no definition, or one that two definitions match. `npm run lint` fails on a definition no feature uses, through `scripts/check-unused-steps.ts`.
@@ -60,9 +61,10 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
 
 - **Before adding a step, reuse an existing phrasing, or generalise one with a parameter.**
 - **Keep one question for each thing the user reads,** and reuse it in every step that reads it.
-- **Phrase a step to read as both a Given and a When.** The keyword plays no part in matching a step to its definition.
+- **Phrase a Given or When step so it reads as either.** The keyword plays no part in matching a step to its definition.
 - **Use alternation only for tense,** such as `{word} joins/joined the table`.
 - **Name a step file after a domain concept, never after a feature,** such as `reservations.steps.ts`.
+- **Don't reuse a step [#342](https://github.com/DetweilerRyan/split/issues/342) lists.** Fix it, or write one that follows these rules.
 
 ## Feature contracts for deep modules
 
