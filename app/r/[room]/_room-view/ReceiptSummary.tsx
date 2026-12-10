@@ -39,6 +39,29 @@ function TotalRow({
   );
 }
 
+/**
+ * A tip that didn't decode, as written, with a note, since the totals count it as 0. A tip that
+ * decoded shows nothing here: the card total holds the card tip.
+ */
+function UnreadableTipRow({
+  term,
+  tip,
+}: {
+  readonly term: string;
+  readonly tip: RoomSnapshot['cardTipEur'];
+}) {
+  if (tip.kind !== 'invalid') return null;
+  return (
+    <div className="flex justify-between gap-3">
+      <dt>{term}</dt>
+      <dd className="text-right font-mono break-all">
+        {tip.raw}
+        <UnreadableNote what="amount" />
+      </dd>
+    </div>
+  );
+}
+
 type TotalNoticeProps = {
   readonly total: RoomSnapshot['total'];
   readonly items: RoomSnapshot['items'];
@@ -105,10 +128,12 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
             </dd>
           </div>
           <TotalRow total={snapshot.total} currency={math.currency} locale={locale} />
+          <UnreadableTipRow term="Card tip" tip={snapshot.cardTipEur} />
           <div className="flex justify-between">
             <dt>Card total</dt>
             <dd className="font-mono">{formatMoney(math.cardTotal, math.currency, locale)}</dd>
           </div>
+          <UnreadableTipRow term="Cash tip" tip={snapshot.cashTipEur} />
           {displayCurrency !== null && math.effectiveRate !== null && (
             <>
               {(snapshot.bankUsd.kind === 'invalid' || amountOrZero(snapshot.bankUsd) > 0) && (

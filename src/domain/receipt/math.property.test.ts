@@ -98,6 +98,16 @@ const receipt = fc.record({
   rate: fc.oneof(fc.constant(0), fc.double({ min: 0.0001, max: 10_000, noNaN: true })),
 });
 
+/**
+ * A tip as a peer might store it that doesn't decode: words, a comma for the decimal point, text
+ * that isn't a finite number, a tip below 0, or one past the largest amount in any currency.
+ */
+const unreadableTip = fc.oneof(
+  fc.constantFrom('three euros', '3,00', '€3', 'NaN', 'Infinity'),
+  minor.map((amount) => -(amount + 1)),
+  fc.double({ min: 1e14, max: Number.MAX_VALUE, noNaN: true }),
+);
+
 type Receipt = DeepReadonly<typeof receipt extends fc.Arbitrary<infer R> ? R : never>;
 
 function major(amountMinor: number, exponent: number) {
@@ -641,6 +651,41 @@ describe('computeReceiptMath', () => {
         });
         expect(Object.keys(result.perPerson)).toEqual(ids.slice(0, r.participantCount).map(idOf));
       }),
+    );
+  });
+
+  it("counts a tip it can't read as 0, and names it, card first", () => {
+    fc.assert(
+      fc.property(
+        receipt,
+        fc.option(unreadableTip),
+        fc.option(unreadableTip),
+        (r, cardWritten, cashWritten) => {
+          // The same receipt with each tip a peer wrote unreadably at 0 instead.
+          const readable = snapshotOf({
+            ...r,
+            cardTipMinor: cardWritten === null ? r.cardTipMinor : 0,
+            cashTipMinor: cashWritten === null ? r.cashTipMinor : 0,
+          });
+          const tips = roomMetaSchema.parse({
+            currency: r.currency.written,
+            cardTipEur: cardWritten ?? major(r.cardTipMinor, r.currency.exponent),
+            cashTipEur: cashWritten ?? major(r.cashTipMinor, r.currency.exponent),
+          });
+          const result = computeReceiptMath({
+            ...readable,
+            cardTipEur: tips.cardTipEur,
+            cashTipEur: tips.cashTipEur,
+          });
+          expect(result).toStrictEqual({
+            ...computeReceiptMath(readable),
+            unreadableTips: [
+              ...(cardWritten === null ? [] : ['card']),
+              ...(cashWritten === null ? [] : ['cash']),
+            ],
+          });
+        },
+      ),
     );
   });
 
