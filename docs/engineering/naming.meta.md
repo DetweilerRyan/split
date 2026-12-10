@@ -25,6 +25,19 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
 - **`SecretKeyRefusedError` became `ServerNotSetUpError`** in the same change. One error now covers a missing, malformed or refused key, which both routes answer alike. The name still says what went wrong.
 - **What would reopen it:** a second service behind one of these types would confirm the rule. A type that only ever wraps one service, and gains nothing from a role name, would question it.
 
+## A domain state's name
+
+- **The case:** #316's room snapshot held Liveblocks' connection status (`connecting`, `connected`, `reconnecting`, `disconnected`) and its awareness `peers`. The new bar keyed its offline cues to `disconnected`. Reading Liveblocks 3.25.1 showed that a phone that loses signal goes to `reconnecting` and stays there while it retries; `disconnected` is only `@idle.failed`, when Liveblocks gives up. So a phone without signal would never have shown as offline. The library's word had been taken to mean what a person means by it.
+- **What else the reading found,** in `@liveblocks/core` and `@liveblocks/yjs`:
+  - after `lostConnectionTimeout`, 5 s by default, Liveblocks sends `lost-connection` with `lost`, clears its list of the others and emits an others `reset`, and later sends `restored`, or `failed` when the status goes to `disconnected`;
+  - the Yjs awareness emits no `change` on that `reset`, so a list built from its `change` events kept the old peers by accident.
+- **The decision:** the owner's, from a Claude Code session on 2026-12-10, recorded on [#316](https://github.com/DetweilerRyan/split/issues/316). The domain describes the room in a person's words, as `WhoIsHere`: `opening`, `online`, `reconnecting`, and `offline` with who were here. A pure function in `src/sync/whoIsHere.ts` maps Liveblocks' status, its `lost-connection` events and the awareness onto it, and the owner asked for this rule so the next state is named the same way.
+- **The principles it links,** and why each fits:
+  - _core and shell_ says the domain is "named in the domain's own words", which this rule applies to states;
+  - _honest types_ writes the states as a union's cases, which is where the names end up;
+  - _deep modules_ has the adapter hide what callers needn't carry: here, the library's states and quirks, such as the silent reset.
+- **What would reopen it:** a library whose states are the domain's own, such that translating them adds nothing but a copy of the same words.
+
 ## Older names
 
 - **Renames of older types** are [#244](https://github.com/DetweilerRyan/split/issues/244), as the owner asked. It lists `RateService` and `IdentityProvider`, and why `RoomProvider` keeps its name.
