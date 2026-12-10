@@ -4,7 +4,7 @@ Nine principles for deciding what a person sees, hears and taps in SplitSmart. E
 
 The principles are axioms. Each stands on its own, and this document links to no other but its sidecar. The topic documents apply them and link up to the principle each rule serves, never the reverse. When a topic document and a principle seem to disagree, follow the principle and fix the topic document.
 
-Each principle is a strong default. When two pull apart, weigh them as [When two principles pull apart](#when-two-principles-pull-apart) says. Only the [invariants](#invariants) are absolute.
+Each principle is a strong default. When two pull apart, weigh them as [When two principles pull apart](#when-two-principles-pull-apart) says. Only the bullets under a principle's "Invariants" are absolute. A topic document says "never" only for an invariant, a hard technical fact, or a definition.
 
 Design mobile first, in the existing interface's visual language. Use a clear hierarchy, compact layouts and touch-friendly controls, and keep important status easy to find on a small screen.
 
@@ -40,17 +40,27 @@ Apply it by:
 - **Interrupting rarely, for what ends the room or can't be undone.**
 - **Telling the person about the rest where they'll look,** without taking their focus.
 
+**Invariants:**
+
+- **Never move a control while it's being pressed, and act on release.** A press ends when its tap is cancelled.
+- **Never single anyone out in front of the table,** such as who hasn't paid.
+- **Never suggest, preselect or rank tips.**
+
 ## 2. Honest interface: show what's true, and offer what works
 
 Show what's true, including the money, and offer what works or will work, saying when. A person acts on what the screen shows, so a state, cue or control that isn't true costs them a wrong move.
 
-Decide by asking whether every visible state, cue and control would survive the person acting on it. The money is the main case, and its total is an [invariant](#invariants). The person can see it add up, with any rounding shown.
+Decide by asking whether every visible state, cue and control would survive the person acting on it. The money is the main case, and its total is an invariant. The person can see it add up, with any rounding shown.
 
 Apply it by:
 
 - **Designing every state a person can reach,** such as empty, full, offline and an error, not only the one where everything works.
 - **Leaving out a control that can't work,** and explaining one that will work later.
 - **Showing only what this phone knows,** such as who is in the room, and saying when it may be out of date.
+
+**Invariants:**
+
+- **What everyone owes, plus what's unclaimed, adds up to the bill.**
 
 ## 3. Plain words: one meaning, in table talk, for eyes, ears and fingers
 
@@ -121,6 +131,10 @@ Apply it by:
 - **Announcing a change of status without moving focus.**
 - **Honouring the person's setting to reduce motion.**
 
+**Invariants:**
+
+- **Never carry meaning by colour alone, or by motion alone.**
+
 ## 9. Continuity: every change shows where it came from
 
 After the screen loads, avoid things popping in or vanishing; show where they came from. A thing enters from where it comes from, leaves toward where it goes, and changes in place by fading. A change with no visible path makes a person rebuild the screen in their head.
@@ -136,16 +150,9 @@ Apply it by:
 - **Moving like a physical object that settles,** quickly and without a bounce, unless the person flicked it.
 - **Letting a drag follow the finger,** and carry on at the speed it was let go.
 
-## Invariants
+**Invariants:**
 
-These hold without exception. A topic document says "never" only for one of these, a hard technical fact, or a definition.
-
-- **Never carry meaning by colour alone, or by motion alone** (_Accessibility_).
-- **Never move a control while it's being pressed, and act on release.** A press ends when its tap is cancelled (_Calm_).
-- **Never block a tap while something animates** (_Continuity_).
-- **Never single anyone out in front of the table,** such as who hasn't paid (_Calm_).
-- **Never suggest, preselect or rank tips** (_Calm_).
-- **What everyone owes, plus what's unclaimed, adds up to the bill** (_Honest interface_).
+- **Never block a tap while something animates.**
 
 ## When two principles pull apart
 

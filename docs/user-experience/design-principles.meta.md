@@ -208,12 +208,13 @@ The owner's decisions of 2026-12-10, answering how many review findings came fro
 
 - **Why:** in the fifth to tenth reviews of #353, about half the important findings came from an absolute rule meeting a settled case. Examples are Share's faces, an Undo above the reader, and an insertion that can't wait. **(house choice)**
 - **The principles are strong defaults,** weighed against each other as "When two principles pull apart" says. **(house choice)**
-- **A short, named list of invariants is absolute.** Each guards against harm no other principle outweighs: a lost cue, a mis-tap, a blocked tap, a person singled out, a nudged tip, or money that doesn't add up. **(house choice)**
-- **Each invariant is stated once, and applied by name where a topic rule needs it,** in its own section. The principles that held it as a bullet now leave it to that section, and _honest interface_ points to it for the money's total. **(house choice)**
+- **A short list of named invariants is absolute.** Each guards against harm no other principle outweighs: a lost cue, a mis-tap, a blocked tap, a person singled out, a nudged tip, or money that doesn't add up. **(house choice)**
+- **Each invariant is stated once, and applied by name where a topic rule needs it,** under the principle it belongs to. It first sat in a separate Invariants section. **(house choice)**
 - **_Calm_'s headline became "Mostly the person's own input moves the layout; others' changes move it only as much as they matter".** The old "moves only for the person's own input" was the owner's wording. **(house choice)**
 - **_Continuity_ became "Avoid things popping in or vanishing; show where they came from",** replacing "nothing pops in, vanishes or jumps". **(house choice)**
 - **_Calm_ interrupts "rarely, for what ends the room or can't be undone",** replacing a closed "only for…" list. Feedback and states' confirm list now gives the common cases. **(house choice)**
 - **Topic documents say "never" only for an invariant, a hard technical fact, or a definition.** Elsewhere they say "avoid" or "prefer", with what to do when it can't be helped. The 44px target and 320px rules stay as stated. **(house choice)**
+- **The invariants moved into their principles' sections,** each as a short **Invariants** list at the end, on 2026-12-10. The owner's words: "i'd prefer that the invariants for each principle be listed in their own sections". The separate section was removed. **(house choice)**
 - **A press ends when its tap is cancelled,** so a swipe that starts on a control doesn't count as moving a pressed control. The coordinating session's call in the twelfth review of #353, on 2026-12-10. **(house choice)**
 - **"Never" also fits a definition,** such as a glossary term's meaning, from the twelfth review of #353, on 2026-12-10. **(house choice)**
 - **"Your own taps never wait and never get lost" in _one shared table_ stays,** since it states what the room's local-first design guarantees. **(house choice)**

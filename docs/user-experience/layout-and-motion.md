@@ -13,7 +13,7 @@ Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-t
 - **Match how much it moves to how much it matters to the person:**
   - **Allowed:** a contained move in a sticky bar announcing who's here, such as a new face arriving.
   - **Avoid:** reflowing the list the person is reading.
-  - **Never:** moving a control the person is pressing, an [invariant](design-principles.md#invariants).
+  - **Never:** moving a control the person is pressing, [an invariant](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 - **Otherwise, fade in place what others add or remove,** rather than sliding it in or out.
 - **Outside a move allowed above, avoid letting an addition that needs space push content that's on screen.**
 - **Prefer closing the gap another person's removal leaves while no part of it is on screen.**
@@ -58,7 +58,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **A contained move this document allows may ease its own `width`.**
 - **Let such a move shift the bar's other controls within the bar.**
-- **Never shift a control the person is pressing,** an [invariant](design-principles.md#invariants).
+- **Never shift a control the person is pressing,** [an invariant](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 - **Avoid shifting anything outside the bar.**
 - **With reduced motion, make the movement the app adds instant.**
   - A scroll-snapped sheet's own scroll still follows the finger.

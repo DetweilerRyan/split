@@ -4,7 +4,7 @@ How a screen works for a person by any sense and any input. Each section applies
 
 ## Colour
 
-Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and the [invariants](design-principles.md#invariants).
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [its invariants](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
 - **Pair colour that carries meaning with text, an icon or a shape,** such as a tick beside a green row.
 
@@ -27,7 +27,7 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 ## Motion
 
-Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input), [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and the [invariants](design-principles.md#invariants).
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input), [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Accessibility_'s invariants](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
 - **Pair motion that carries meaning with text, an icon or a lasting change of state.**
 
