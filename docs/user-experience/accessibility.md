@@ -43,6 +43,8 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 - **Move focus on the person's own action,** such as opening or closing a dialog.
 - **When a screen opens, move focus to its heading.**
+- **When a dialog or sheet opens, move focus into it.**
+- **When a dialog or sheet closes, return focus to what opened it.**
 - **When the focused control goes away, move focus to a sensible nearby control,** not to the page.
 - **Avoid moving focus for a change someone else or the network makes.**
 - **Make an undo snackbar's Undo reachable by keyboard and screen reader** without moving focus to it.

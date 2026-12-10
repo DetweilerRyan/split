@@ -1,6 +1,6 @@
 # Money
 
-How the room works out, shows and explains what each person owes, so the table can trust it. Each section applies the [design principles](design-principles.md) it names. How an amount is written, such as its currency and its digits, is in [Wording](wording.md#money). Item, discount, tax, bill and rounding mean what [Wording's glossary](wording.md#terms) says.
+How the room works out, shows and explains what each person owes, so the table can trust it. Each section applies the [design principles](design-principles.md) it names. How an amount is written, such as its currency and its digits, is in [Wording](wording.md#money). Item, discount, tax, service charge, bill and rounding mean what [Wording's glossary](wording.md#terms) says.
 
 ## Exact amounts
 
@@ -18,7 +18,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works), [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and [its invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) on tips and singling out.
 
 - **Split tax, service charge and tip in proportion to the amount each person claimed, counting only items priced above zero.**
-- **Don't split again tax already included in item prices.**
+- **Treat a printed line for tax already included in item prices as information.**
+- **Leave it out of the bill, the split and the check against the printed total.**
 - **Count tax, service charge and tip in the unclaimed figure only while nobody has claimed an item priced above zero.**
 - **Record the tip that was paid, as an amount.**
 - **Offer no preset tip buttons,** such as percentages to pick from.

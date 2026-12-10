@@ -25,7 +25,7 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 - **Where focus goes after a deletion, and after Undo, moved to that feature's issue.** The first to fourth reviews of #353 had added rules for each: Undo next in tab order after wherever focus is, the next or previous row or the list's heading after a deletion, and the restored row after Undo. After the fifth review of #353, the owner moved feature-level edge cases into the issues they serve. **(house choice)**
 - **"A sensible nearby control, not the page"** is the general rule the documents keep, so a deletion doesn't drop focus. Undo stays reachable by keyboard and screen reader without focus moving to it. **(house choice)**
 - **Focus that moves on someone else's change** would take a screen-reader user somewhere they didn't go. Tying focus to _calm_ is the session's call. **(opinion)**
-- **A status region that stays on the page** is how a screen reader hears a change to it. **(house choice)** **(evidence)** checked in the code on 2026-12-10: the offline message worked this way.
+- **A status region that stays on the page** is how a screen reader hears a change to it. **(evidence)** for the platform fact. **(evidence)** checked in the code on 2026-12-10: the offline message worked this way.
 - **Moving focus for others' changes is now "avoid".** Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 - **Focus moves to a new screen's heading,** so a screen reader starts at the top of what opened. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
 

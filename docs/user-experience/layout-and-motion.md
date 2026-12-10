@@ -33,7 +33,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
   - **A sheet enters from its edge.**
 - **When a button or Escape opens or closes a scroll-snapped sheet, scroll it smoothly to open or closed.** The browser sets that timing.
 - **Fade out a removed thing that has nowhere to go.**
-- **Slide what follows into its gap with transforms,** where [What may move](#what-may-move) allows it.
+- **Slide what follows into its gap,** where [What may move](#what-may-move) allows it.
 - **Crossfade a value that changes in place.**
 - **Keep every changing number's width steady with tabular figures.**
 - **Move things with a spatial spring,** where [What may move](#what-may-move) allows it.
@@ -50,7 +50,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 
 - **Give a flick a damping of 0.8 at the stiffness of its size's row in the table above,** when scrolling doesn't drive it.
 - **Keep the table's damping for every other movement the app animates.**
-- **Move a sheet taller than half the screen at the slow speed,** the whole screen's.
+- **Move a sheet taller than half the screen at the slow speed,** the whole screen's, when scrolling doesn't drive it.
 - **Check that the spring you choose settles within 1% in under about 400 ms.**
 - **Let a new tap redirect the motion from where it is.**
 - **Keep movement off a control tapped many times,** such as a claim. Its colour still fades like any other.

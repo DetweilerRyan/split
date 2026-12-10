@@ -43,7 +43,7 @@ Code changes far more often than the rules it follows. A document that names the
 - **Name code only where the name is the point:**
   - the file or module the reader opens or changes, such as a rule's config file, a procedure's module, or its script;
   - a fact the code owns, as [rule 4](#rules) says.
-- **Make up an example's names, and never take an example from the codebase.** Write it about something the app doesn't have, so no code change makes it stale.
+- **Make up an example's names, and never take an example from the codebase,** except a fact the code owns, as [rule 4](#rules) says. Write it about something the app doesn't have, so no code change makes it stale.
 - **A tool's own documentation describes the tool's code.** A script's README names its files and options, since they're what it documents.
 - **The README describes what the app is and does,** as its row in the table above says.
 - **A sidecar records a check of the code as one dated line, naming no file, line or class.** For example: "checked in the code on 2026-01-15: the banner hides after a minute".

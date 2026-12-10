@@ -12,7 +12,7 @@ So the document says what the room does, and its rules follow from that:
 
 - show a change's result at once **(house choice)**;
 - design no pending or failed-to-save state for an edit **(house choice)**;
-- keep the Doherty threshold as a guide for what does wait, such as opening a room or the screen before joining. **(house choice)**
+- keep the Doherty threshold as a guide for what does wait, such as opening a room or "the screen before joining", past wording for the joining screen. **(house choice)**
 
 Later decisions, the same day, narrowed and settled parts of it:
 
@@ -39,16 +39,16 @@ Later decisions, the same day, narrowed and settled parts of it:
 - **The section's descriptions moved here in the sixth review of #353, on 2026-12-10:** a change applies to this phone's copy at once, every phone ends up with the same room, and only what needs storage, the network or another phone waits. [What was checked](#what-was-checked) and [Waiting](#waiting) give their grounds. "Someone who leaves fades out" went too, since [Layout and motion](layout-and-motion.md#what-may-move) owns how things leave. **(house choice)**
 - **Online people only, frozen and dimmed while offline:** the owner's decisions on [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590787413), after [the decisions on who's in the room](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830). **(house choice)**
 - **Nobody in the room until they've said who they are,** with the receipt they're joining shown first: the owner's decisions on [#339](https://github.com/DetweilerRyan/split/issues/339#issuecomment-7594429056). **(house choice)**
-- **Whose claim each one is** is what the room stores, so it's what the screen can show truthfully. Figma shows who is changing what, from the session's knowledge of the product, not [the linked post](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), which covers only the sync technology **(anecdote)**, unverified. The room has no record of who tapped, so it doesn't. Showing that, rather than a conflict dialog, is a design choice. **(opinion)**
+- **Whose claim each one is** was what the room stored, when checked in the code on 2026-12-10, so it's what the screen can show truthfully. Figma shows who is changing what, from the session's knowledge of the product, not [the linked post](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), which covers only the sync technology **(anecdote)**, unverified. The room had no record of who tapped, so it doesn't. Showing that, rather than a conflict dialog, is a design choice. **(opinion)**
 - **Freezing and dimming are separate rules,** one instruction each. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
 
 ## Waiting
 
 - **About 400 ms** is the [Doherty threshold](https://lawsofux.com/doherty-threshold/), which the linked page says is a 1982 paper by Doherty and Thadani in the IBM Systems Journal. **(evidence)**, unverified: the original wasn't read. It's kept as a guide, not a limit.
 - **Opening a room waits** for storage, not only the network. **(evidence)** checked in the code on 2026-12-10: the room loaded its stored copy, then connected.
-- **"No spinners"** for edits is Ink & Switch's local-first ideal ([local-first software](https://www.inkandswitch.com/essay/local-first/)), which the room meets for its own changes. **(opinion)**, as an essay's ideal.
+- **"No spinners"** for edits is Ink & Switch's local-first ideal ([local-first software](https://www.inkandswitch.com/essay/local-first/)), which the room met for its own changes when checked in the code on 2026-12-10. **(opinion)**, as an essay's ideal.
 - **Waiting serves _honest interface_,** since it's about showing what's true while something loads. _One shared table_ no longer fit it. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
 
 ## Splitting a claimed item
 
-- **The document's rule to show two claims on one item as a split** rests on the data layout above: each claim is its own key, so both survive and both count. The layout belongs to [Sync](../engineering/sync.md), so the document leaves it out. **(evidence)**
+- **The document's rule to show two claims on one item as a split** rests on the data layout checked above on 2026-12-10: each claim had its own key, so both survived and both counted. The layout belongs to [Sync](../engineering/sync.md), so the document leaves it out. **(evidence)**
