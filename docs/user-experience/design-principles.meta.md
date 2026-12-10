@@ -13,6 +13,9 @@ The owner settled the content in a Claude Code session on 2026-12-10, after rese
 - **Eight principles: seven from the research, plus _accessibility_ as its own principle.** The owner chose that over folding accessibility into the others.
 - **Money is _honest interface_'s main case, not a principle of its own:** the shares always add up, visibly, with rounding shown.
 - **The Share button's accessible name becomes just "Share",** with the room's status announced once, when it changes, through a status message. That's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344), not this document's pull request. The rule is in [Accessibility](accessibility.md#names).
+- **_Calm_'s wording is the owner's:** "the layout moves only for the person's own tap; values others change update in place, where they'll look". The first draft, "move only what the person moved", read as narrower than the owner meant.
+- **Claims show whose claim each one is, not who tapped it,** so _one shared table_ promises no credit for who changed what.
+- **Where the app breaks a rule today, the topic document lists it as a known exception,** linking the issue that fixes it. [#346](https://github.com/DetweilerRyan/split/issues/346) covers the layout animations and the missing undo.
 - **Sync is described as it is, not as optimistic updates.** The owner's direction, given the same day while this document was written, is in [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction).
 
 `AGENTS.md`'s "Product guidance" paragraph moved into the introduction, reworded and with its meaning kept. It read: "Use a mobile-first design language consistent with the existing interface: prioritize clear hierarchy, compact layouts, touch-friendly controls, and important status information that remains easy to find on small screens." "Consistent with the existing interface" now covers the visual language only, since the introduction also says existing screens don't all follow the principles. **(house choice)**
@@ -97,7 +100,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 - **Sources:**
   - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/): "no spinners", and "the network is optional";
-  - Figma's [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), on showing who changed what;
+  - Figma's [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), on showing who changed what. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says;
   - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms, from a 1982 study. It's kept as a guide, not a limit.
 - **How a conflict shows is a design choice, not a property of the data.** **(opinion)**
 - **"Your own taps never wait" isn't called optimistic,** at the owner's direction. Nothing is waiting on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says.

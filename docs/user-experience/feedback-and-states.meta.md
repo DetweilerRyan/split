@@ -2,12 +2,12 @@
 
 Why [Feedback and states](feedback-and-states.md)'s rules are as they are. Read this only when changing or questioning a rule there. Sentences marked **(opinion)** or **(house choice)** are judgments this repository made, not findings of a source.
 
-The rules serve [_calm_](design-principles.md#1-calm-move-only-what-the-person-moved), [_honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs), which the owner settled on 2026-12-10.
+The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap), [_honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs), which the owner settled on 2026-12-10.
 
 ## Interrupting
 
 - **Undo over confirm** follows Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/), and W3C's [cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/) on limiting interruptions.
-- **Confirm what can't be undone or affects everyone** generalises the confirm sheet the owner chose for deleting a receipt for everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451), [#334](https://github.com/DetweilerRyan/split/issues/334)).
+- **Confirm what can't be undone, or deletes or ends something for the whole table,** generalises the confirm sheet the owner chose for deleting a receipt for everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451), [#334](https://github.com/DetweilerRyan/split/issues/334)). The first draft said "affects everyone", which a review found too broad: almost any change to the room affects everyone. The narrower wording is the review's fix, made on 2026-12-10.
 - **Telling the rest where the person will look** is Calm Technology's periphery ([calmtech.com](https://calmtech.com)).
 
 ## States
@@ -21,3 +21,9 @@ The rules serve [_calm_](design-principles.md#1-calm-move-only-what-the-person-m
 - **No control for an unbuilt feature:** the owner held the menu's Delete item back until [#334](https://github.com/DetweilerRyan/split/issues/334) builds it ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451)).
 - **A disabled control with its reason, for one that will work later,** is the research's limit on that rule. Hiding it would leave the person not knowing it exists. **(opinion)**
 - **No "Try again" that can't work** comes from [#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059) and [#341](https://github.com/DetweilerRyan/split/pull/341): a full room stays full until someone leaves, so retrying at once changes nothing.
+
+## Known exceptions
+
+- **Listing them is the owner's choice on 2026-12-10,** each with the issue that fixes it.
+- **No undo for deleting an item or removing a person** is [#346](https://github.com/DetweilerRyan/split/issues/346)'s.
+- **The claim chip's unexplained disabled state** goes with [#339](https://github.com/DetweilerRyan/split/issues/339): once a newcomer names themselves before entering, nobody in the room can lack a name.

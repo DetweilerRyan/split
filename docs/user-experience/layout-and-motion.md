@@ -1,6 +1,6 @@
 # Layout and motion
 
-What may move on a screen, how it moves, and how a screen fits a narrow phone. [_Calm_](design-principles.md#1-calm-move-only-what-the-person-moved) and [_any phone, across the table_](design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite) are the principles behind it.
+What may move on a screen, how it moves, and how a screen fits a narrow phone. [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap) and [_any phone, across the table_](design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite) are the principles behind it.
 
 ## What may move
 
@@ -23,6 +23,18 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. [
 - **Design for any grip, in either hand.** Don't place a control by where a thumb is assumed to reach.
 
 [Accessibility](accessibility.md#targets) owns how big a target must be.
+
+## Across the table
+
+- **Make what another person reads or scans large,** such as a code to scan, in a view of its own the person opens.
+
+## Known exceptions
+
+[#346](https://github.com/DetweilerRyan/split/issues/346) fixes each of these:
+
+- **The offline strip under the bar animates `grid-template-rows`** (`RoomBar.tsx`).
+- **Share's faces animate `width`** (`ShareButton.tsx`).
+- **The invite card's Hide animates `grid-template-rows`** (`InviteCard.tsx`).
 
 ## Changing this document
 
