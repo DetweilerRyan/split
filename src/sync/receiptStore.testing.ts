@@ -42,7 +42,7 @@ export type StoredItem = {
   readonly claimedBy: readonly Participant[];
 };
 
-/** What a room holds, for `roomSnapshotOf`. Each part may be left out. */
+/** What a room holds, for `storeHolding`. Each part may be left out. */
 export type StoredRoom = {
   /** The room's details, as its `meta` map stores them; any left out read as their defaults. */
   readonly meta?: Readonly<Record<string, unknown>>;
@@ -95,7 +95,7 @@ function mapOf(entries: Readonly<Record<string, unknown>>): Y.Map<unknown> {
   return new Y.Map(Object.entries(entries));
 }
 
-/** A connected room with nothing in it, which `roomSnapshotOf` fills from what it's given. */
+/** A connected room with nothing in it, which `storeHolding` fills from what it's given. */
 const emptyRoom: Required<StoredRoom> = {
   meta: {},
   participants: [],

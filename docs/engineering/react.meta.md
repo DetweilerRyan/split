@@ -220,6 +220,7 @@ At `main`'s 4e3585a, after #283, `git grep` found these in `app/` and `src/`, ou
   - **A first version passed them as props,** reasoning that every component they passed through used them. That was wrong.
   - The [code design principles' sidecar](code-design-principles.meta.md#the-default-locale-and-time-zone-300) has the rest.
 - **The Containers line about adapters** now calls a browser API the container uses or hands on a service, bound by its root. The context the root provides isn't a service prop.
+- **The real components may be rendered in a module only the root and stories import,** which names no global, the owner's decision in review round 1 on #322 ([recorded](https://github.com/DetweilerRyan/split/pull/322#issuecomment-7572546572)). The room's stories then render the same slots as its root, from `roomSlots.tsx`, without importing the root, which imports the Liveblocks provider and binds the browser.
 
 ## What would reopen this
 

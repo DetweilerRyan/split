@@ -19,9 +19,9 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
   - **Provide a context the root provides, such as the page's hiding, with its fake,** such as `fakePageHide`'s `wrapper`, in a decorator.
   - **Provide a fixed locale and time zone with `fakeViewerLocale`'s `wrapper`,** in a decorator. It gives `'en-US'` and `'UTC'` unless told otherwise.
 - **Bind a container in a component of the story file, as its root binds it,** and make that component the meta's `component`:
-  - **Build its store and services in a `useState` initializer,** so each render gets its own and a `play` starts afresh. Take a store over the room from `storeHolding`, in `src/sync/receiptStore.testing.ts`.
-  - **Give it plain data as args,** such as the `StoredRoom` it holds and a fake service, never the store itself.
-  - **Render the real components into the container's slots,** as its root does, binding a nested container to the same store.
+  - **Build its store and services in a `useState` initializer,** so each story starts from its own store, and a `play` starts afresh. Take a store over the room from `storeHolding`, in `src/sync/receiptStore.testing.ts`.
+  - **Give it the room's data and fakes as args,** never the store or anything holding a `Y.Doc`.
+  - **Fill the container's slots with the real components from the module its root takes them from,** such as `roomSlots.tsx`, never by importing the root.
 - **Never mock the repository's own modules,** with `sb.mock`, `vi.mock` or anything else.
 - **Name no global in a story.** Pass a fake clock, scheduler or browser API instead. `npm run lint` checks it, as for any file under `app/` or `src/`.
 - **Make no request from a story,** as [Tests stay offline](testing/testing-conventions.md#tests-stay-offline) says for tests.

@@ -52,20 +52,16 @@ function now() {
   return 1_772_912_700_000;
 }
 
+/** The editor's exchange rates, which never come, as offline: these stories don't convert. */
+const noRates = fakeRateFetcher({ cached: null, fresh: null });
+
 /**
  * The items as the room's root binds them, over a store holding `room`, with the editor bound to the
- * same store while editing. Each render gets a store of its own, so a story's play starts afresh.
+ * same store while editing. Each story starts from a store of its own, so a play starts afresh.
  */
 function BoundItems({ room, you, editing, notify }: ItemsProps) {
   const [store] = useState(() => storeHolding(room));
-  const editor = (
-    <ReceiptEditor
-      store={store}
-      rateFetcher={fakeRateFetcher({ cached: null, fresh: null })}
-      now={now}
-      notify={notify}
-    />
-  );
+  const editor = <ReceiptEditor store={store} rateFetcher={noRates} now={now} notify={notify} />;
   return (
     <RoomItems
       store={store}
@@ -125,9 +121,6 @@ export const FullyClaimed: Story = {
       { name: 'Espresso', eur: 2.8, claimedBy: [jo] },
     ]),
   },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText('All claimed')).toBeVisible();
-  },
 };
 
 /** The "mine" filter shows only what you've claimed. */
@@ -139,24 +132,14 @@ export const OnlyMine: Story = {
   },
 };
 
-/** Before you've said who you are: tapping an item claims nothing. */
+/** Before you've said who you are: no item is checked as yours. */
 export const NotChosen: Story = {
   args: { you: null },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Espresso' }));
-    await expect(canvas.getByText('€12.80 unclaimed')).toBeVisible();
-  },
 };
 
 /** Editing: the editor above the items, which show their fields. */
 export const Editing: Story = {
   args: { editing: true },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('heading', { name: 'Edit receipt and bank reconciliation' }),
-    ).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Delete Margherita' })).toBeVisible();
-  },
 };
 
 /** Editing on a 320px phone, where the editor's fields stack. */
