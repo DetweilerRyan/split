@@ -254,6 +254,27 @@ describe('RoomBar', () => {
       expect(rendered[handler]).toHaveBeenCalledOnce();
     });
 
+    it('closes on a tap on the page below the bar', async () => {
+      const actions = handlers();
+      const screen = await render(
+        <>
+          <RoomBar
+            you={alexandria}
+            others={[]}
+            connection={{ status: 'connected' }}
+            editing={false}
+            {...actions}
+          />
+          <p className="h-96">The receipt's items</p>
+        </>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      await expect.element(screen.getByRole('menu')).toBeVisible();
+      // `force` taps the spot without first waiting for the page to be uncovered.
+      await userEvent.click(screen.getByText("The receipt's items"), { force: true });
+      await expect.element(screen.getByRole('menu')).not.toBeInTheDocument();
+    });
+
     it('offers to finish editing while editing', async () => {
       const { menu } = await openMenu({ editing: true });
       await expect
