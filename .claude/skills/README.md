@@ -25,7 +25,7 @@ These folders are edited from the skill text that the `storybook` package prints
 | `test-stories`  | Run the stories as tests, with their accessibility checks        |
 | `ui-review`     | Show the owner components and their states in a Storybook review |
 
-The edits keep only what's specific to Storybook, and link to [Stories](../../docs/engineering/stories.md) for this repository's rules. They drop `write-stories`' module mocks with `sb.mock`, which conflict with those rules, and name this repository's commands and paths.
+The edits keep only what's specific to Storybook, and link to [Stories](../../docs/engineering/stories.md) and the [user-experience design principles](../../docs/user-experience/design-principles.md) for this repository's rules. They drop `write-stories`' module mocks with `sb.mock`, which conflict with those rules, and name this repository's commands and paths.
 
 To update them, compare each with `npx storybook skills <id>` from the newer `storybook` version. Carry over what changed, keep the edits, run `npm run format`, and change the version above.
 

@@ -1,0 +1,32 @@
+# Feedback and states
+
+When a screen interrupts a person, which states it shows, and which controls it offers in each. [_Calm_](design-principles.md#1-calm-move-only-what-the-person-moved), [_honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs) are the principles behind it.
+
+## Interrupting
+
+- **Offer undo after a change, rather than asking to confirm it first.**
+- **Ask to confirm only a change that can't be undone, or one that affects everyone,** such as ending a room for the whole table.
+- **Interrupt with a dialog only for a change that needs confirming.** Tell the person about anything else where they'll look, without moving focus.
+
+## States
+
+- **Design each of these states for every screen that can reach it:**
+  - empty, such as a receipt with no items yet;
+  - full, such as a room that turns a phone away;
+  - offline;
+  - an error.
+- **Show a state a person can reach, however rare,** with the least that's still true, and no workaround.
+- **Say in an empty state what's missing, and the first step to fill it.**
+- **Say in the offline state what still works, and when the rest will,** such as that changes will sync when the phone reconnects.
+- **Word a full or error state's message** as [Wording](wording.md#messages) says.
+- **Show who's in the room, and the result of a change,** as [Sync and collaboration](sync-and-collaboration.md) says.
+
+## Controls
+
+- **Leave out a control for a feature that isn't built,** including a menu item that would do nothing.
+- **Show a control that's unavailable for now, and will work later, disabled,** with a short reason beside it, such as "Needs a connection".
+- **Offer "Try again" only when trying again can work.** Leave it out when only something outside the phone can change the result.
+
+## Changing this document
+
+The reasons for these rules and the decisions behind them are in [feedback-and-states.meta.md](feedback-and-states.meta.md). Read it only when changing or questioning a rule here.

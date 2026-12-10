@@ -1,0 +1,26 @@
+# User experience
+
+What a person sees, hears and taps in SplitSmart, and how it behaves: the design principles, and the rules for each topic. Each document is listed below with when to read it.
+
+[`AGENTS.md`](../../AGENTS.md) points here rather than to each document. Read this index, then each document whose "Read when" matches.
+
+How a design is made, from job stories to approved stories, is [Discovery](../discovery/README.md). How code is written, including names in code, is [Engineering](../engineering/README.md).
+
+## Index
+
+| Document                                            | Read when                                                                                                                                             |
+| :-------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Design principles](design-principles.md)           | Before designing, changing or reviewing anything a person sees, hears or taps                                                                         |
+| [Layout and motion](layout-and-motion.md)           | Before changing what moves on a screen, or when; adding an animation or transition; or fitting a screen to a narrow phone                             |
+| [Accessibility](accessibility.md)                   | Before adding or changing a control, its accessible name, a status message, colour that carries meaning, a target's size, or where focus goes         |
+| [Wording](wording.md)                               | Before writing or changing any words on screen: a label, heading, message or accessible name                                                          |
+| [Feedback and states](feedback-and-states.md)       | Before adding a dialog, a confirmation or undo; designing an empty, full, offline or error state; or deciding whether a control is hidden or disabled |
+| [Sync and collaboration](sync-and-collaboration.md) | Before designing how a person's change, another person's change, presence, or anything that waits on the network shows on screen                      |
+
+## Adding a document
+
+Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the engineering index, with three differences. Write the document as `docs/user-experience/<topic>.md`, and add its row to the index above. Link it from the principle it serves in [Design principles](design-principles.md).
+
+## Changing this document
+
+The reasons for this folder and its layout are in [README.meta.md](README.meta.md). Read it only when changing or questioning it.

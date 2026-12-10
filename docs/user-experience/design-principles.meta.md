@@ -1,0 +1,128 @@
+# User-experience design principles: reasons and sources
+
+Where the [user-experience design principles](design-principles.md) come from, why they're written the way they are, and the decisions behind them. Read this only when changing or questioning a principle. Following them needs nothing from this file.
+
+Sentences marked **(opinion)** or **(house choice)** are judgments this repository made, not findings of a source.
+
+## The document
+
+The owner settled the content in a Claude Code session on 2026-12-10, after research in that session. The owner's decisions:
+
+- **The principles sit at the altitude of the [code design principles](../engineering/code-design-principles.md):** a few named ways of deciding, each with how to decide and why. The detailed rules live in linked topic documents. So the reasons the code principles give for that shape, in [How the document is written](../engineering/code-design-principles.meta.md#how-the-document-is-written), hold here too.
+- **A new folder, `docs/user-experience/`,** as [the index's sidecar](README.meta.md) says.
+- **Eight principles: seven from the research, plus _accessibility_ as its own principle.** The owner chose that over folding accessibility into the others.
+- **Money is _honest interface_'s main case, not a principle of its own:** the shares always add up, visibly, with rounding shown.
+- **The Share button's accessible name becomes just "Share",** with the room's status announced once, when it changes, through a status message. That's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344), not this document's pull request. The rule is in [Accessibility](accessibility.md#names).
+- **Sync is described as it is, not as optimistic updates.** The owner's direction, given the same day while this document was written, is in [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction).
+
+`AGENTS.md`'s "Product guidance" paragraph moved into the introduction, reworded and with its meaning kept. It read: "Use a mobile-first design language consistent with the existing interface: prioritize clear hierarchy, compact layouts, touch-friendly controls, and important status information that remains easy to find on small screens." "Consistent with the existing interface" now covers the visual language only, since the introduction also says existing screens don't all follow the principles. **(house choice)**
+
+## Where each principle comes from
+
+Each principle's sources, and the decisions on [#316](https://github.com/DetweilerRyan/split/issues/316) and after that it generalises. Every decision listed was the owner's, on 2026-12-10.
+
+### 1. Calm
+
+- **Sources:**
+  - [Calm Technology](https://calmtech.com): technology should use the periphery, respect social norms, and use the minimum needed.
+  - W3C's [Making Content Usable for People with Cognitive and Learning Disabilities](https://www.w3.org/TR/coga-usable/): controls and content don't move unexpectedly, the user controls when content changes, and interruptions are limited.
+  - web.dev's [Cumulative Layout Shift](https://web.dev/articles/cls): a shift within 500 ms of the user's input doesn't count against the page. That's where [Layout and motion](layout-and-motion.md#what-may-move)'s 500 ms comes from.
+  - Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/): overused confirmations get dismissed without reading, so undo serves better.
+- **It folds in forgiveness,** undo over confirm, **and social norms,** never singling anyone out. Neither became a principle of its own. **(house choice)**
+- **Decisions it came from:**
+  - the invite card stays static, with a Hide control, so only the person's own tap changes its height ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591351925));
+  - the offline texture fades in and out ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066));
+  - deleting a receipt for everyone opens a confirm sheet, since it affects everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451), built in [#334](https://github.com/DetweilerRyan/split/issues/334)).
+- **Disagreement:** Nielsen's first heuristic, visibility of system status ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)), favours showing others' changes. _Calm_ still shows them, in place and in reserved space, rather than hiding them. Where to draw that line is **(opinion)**.
+
+### 2. Honest interface
+
+- **Sources:**
+  - Nielsen's heuristics 1, visibility of system status, and 9, helping users recover from errors ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/));
+  - [deceptive.design](https://www.deceptive.design/)'s catalogue of interfaces that mislead;
+  - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/), whose "the network is optional" is why offline is a state to design, not an error.
+- **The name mirrors _honest types_** in the code principles. **(house choice)**
+- **Decisions it came from:**
+  - offline, the faces show who "were here", not who is ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830));
+  - no Delete item in the menu until [#334](https://github.com/DetweilerRyan/split/issues/334) builds it ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451));
+  - a full room says so, with no "Try again" and no workaround ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059), built in [#341](https://github.com/DetweilerRyan/split/pull/341));
+  - the offline message says changes "will sync when you reconnect".
+- **Limit:** an explained disabled control may serve better than a missing one for an action that's only unavailable for now. "No item that does nothing" is for features that aren't built. [Feedback and states](feedback-and-states.md#controls) draws that line. **(opinion)**
+
+### 3. Plain words
+
+- **Sources:**
+  - [plainlanguage.gov's guidelines](https://www.plainlanguage.gov/guidelines/) and the [GOV.UK style guide](https://www.gov.uk/guidance/style-guide);
+  - Nielsen's heuristics 2, match between the system and the real world, and 4, consistency, read as one term per concept ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/));
+  - WCAG 2.5.3, [Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html), for "the same to eyes, ears and fingers".
+- **"Table talk"** is this repository's phrase for the words friends at the meal use. **(house choice)**
+- **Decisions it came from:**
+  - the room's states named for the person, such as "were here" ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830)), which became [Naming](../engineering/naming.md#a-domain-states-name)'s domain-state rule;
+  - "phones" and "This room is full" ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059), [#341](https://github.com/DetweilerRyan/split/pull/341)).
+
+### 4. Just in time
+
+- **Sources:** Nielsen Norman Group on [progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/), and Nielsen's heuristic 6, recognition rather than recall.
+- **Decisions it came from:**
+  - the invite card shows while the person is alone, when inviting is the job ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575795112));
+  - the card, the bar's Share and the menu all open one share dialog ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591706602));
+  - the rarer actions moved into a ⋮ menu ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575021367));
+  - a newcomer sees what they're joining before committing ([#339](https://github.com/DetweilerRyan/split/issues/339#issuecomment-7594429056)).
+- **Disagreement:** Nielsen Norman Group generally counts several entry points to one feature as poor. The three ways into sharing are justified only while sharing is the job at its peak. **(opinion)**
+
+### 5. Any phone, across the table
+
+- **Sources:**
+  - Luke Wroblewski, [Mobile First](https://www.lukew.com/ff/entry.asp?933);
+  - WCAG 1.4.10, [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html), for 320 CSS pixels;
+  - WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), for 24 pixels, with Apple's 44pt and Material's 48dp guidelines for the aim of 44;
+  - Steven Hoober, [How Do Users Really Hold Mobile Devices?](https://www.uxmatters.com/mt/archives/2013/02/how-do-users-really-hold-mobile-devices.php): 49% held the phone in one hand, and grips change as people use it.
+- **"Any grip, either hand", not a "thumb zone".** Hoober later disavowed the thumb-reach diagrams drawn from his study, so no rule here places controls by reach.
+- **"Across the table" is a house idea, with no source.** It comes from how the app is used: a phone passed round, or held up for a code to be scanned. **(house choice)**
+- **Decisions it came from:**
+  - the receipt's heading moved out of the bar into the page ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7574427367));
+  - the invite card's link is cut short at 320px, accepted ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7592629149));
+  - the QR code is shown large in the share dialog, since the card's is too small to scan across a table ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591706602)).
+
+### 6. Earned features
+
+- **Sources:** the [government design principles](https://www.gov.uk/guidance/government-design-principles), "Do less" and "Do the hard work to make it simple", and Nielsen's heuristic 8, aesthetic and minimalist design.
+- **It mirrors _earned complexity_** in the code principles, for what a person sees. **(house choice)**
+- **Limit:** simple to use can mean more work behind one screen, as GOV.UK's "do the hard work" says, so this isn't a case against building.
+- **Decisions it came from:**
+  - "keep this simple" for a full room ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)), with the WebRTC options for more phones set aside;
+  - side-by-side phone widths in Storybook deferred to [#335](https://github.com/DetweilerRyan/split/issues/335).
+
+### 7. One shared table
+
+- **Sources:**
+  - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/): "no spinners", and "the network is optional";
+  - Figma's [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), on showing who changed what;
+  - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms, from a 1982 study. It's kept as a guide, not a limit.
+- **How a conflict shows is a design choice, not a property of the data.** **(opinion)**
+- **"Your own taps never wait" isn't called optimistic,** at the owner's direction. Nothing is waiting on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says.
+- **Decisions it came from:**
+  - presence shows only who's online, and freezes while your phone is offline ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590787413));
+  - nobody is in the room until they've said who they are ([#339](https://github.com/DetweilerRyan/split/issues/339#issuecomment-7594429056)).
+
+### 8. Accessibility
+
+- **The owner's choice,** as a principle of its own, like GOV.UK's "This is for everyone" in its [government design principles](https://www.gov.uk/guidance/government-design-principles).
+- **Sources:**
+  - [WCAG 2.2](https://www.w3.org/TR/WCAG22/), whose four principles, perceivable, operable, understandable and robust, give the test;
+  - Microsoft's [Inclusive Design](https://inclusive.microsoft.design/): "solve for one, extend to many".
+
+## When two principles pull apart
+
+- **Honest interface over earned features for a reachable state.** [#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)'s message is the model: minimal and honest, with no workaround.
+- **Calm bounds just in time,** so a timely action never arrives by moving the screen under the person.
+- **Calm bounds honest interface on delivery,** so telling the truth doesn't become an interruption.
+
+The three precedences came from the session's research and the owner settled them with the principles. The wording is the session's.
+
+## Limits of the research
+
+- **Most sources are guidelines and heuristics, not studies** of a bill split at a table. Applying them here is this document's reading. **(opinion)**
+- **The Doherty threshold rests on one 1982 study** of mainframe response times, so it's a guide.
+- **Hoober's grip figures are from 2013,** before today's larger phones. Only "grips change" is relied on.
+- **The research was done once, in one session,** and only the pages linked here were read.

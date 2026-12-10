@@ -1,0 +1,23 @@
+# Feedback and states: reasons and sources
+
+Why [Feedback and states](feedback-and-states.md)'s rules are as they are. Read this only when changing or questioning a rule there. Sentences marked **(opinion)** or **(house choice)** are judgments this repository made, not findings of a source.
+
+The rules serve [_calm_](design-principles.md#1-calm-move-only-what-the-person-moved), [_honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs), which the owner settled on 2026-12-10.
+
+## Interrupting
+
+- **Undo over confirm** follows Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/), and W3C's [cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/) on limiting interruptions.
+- **Confirm what can't be undone or affects everyone** generalises the confirm sheet the owner chose for deleting a receipt for everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451), [#334](https://github.com/DetweilerRyan/split/issues/334)).
+- **Telling the rest where the person will look** is Calm Technology's periphery ([calmtech.com](https://calmtech.com)).
+
+## States
+
+- **Empty, full, offline and error** are the states the room has needed so far: full from [#338](https://github.com/DetweilerRyan/split/issues/338), offline from [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066).
+- **The least that's still true, with no workaround,** is the owner's "keep this simple" for a full room ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)). It's how _honest interface_ wins over _earned features_ for a reachable state.
+- **The offline state says when the rest will work,** as the offline message's "will sync when you reconnect" does. That's true because the phone keeps its changes, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#what-was-checked) says.
+
+## Controls
+
+- **No control for an unbuilt feature:** the owner held the menu's Delete item back until [#334](https://github.com/DetweilerRyan/split/issues/334) builds it ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451)).
+- **A disabled control with its reason, for one that will work later,** is the research's limit on that rule. Hiding it would leave the person not knowing it exists. **(opinion)**
+- **No "Try again" that can't work** comes from [#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059) and [#341](https://github.com/DetweilerRyan/split/pull/341): a full room stays full until someone leaves, so retrying at once changes nothing.

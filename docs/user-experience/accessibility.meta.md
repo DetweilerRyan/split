@@ -1,0 +1,32 @@
+# Accessibility: reasons and sources
+
+Why [Accessibility](accessibility.md)'s rules are as they are. Read this only when changing or questioning a rule there. Sentences marked **(opinion)** or **(house choice)** are judgments this repository made, not findings of a source.
+
+The owner made [_accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) a principle of its own on 2026-12-10, as [the principles' sidecar](design-principles.meta.md#the-document) records. The rules follow [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
+
+## Rules and their criteria
+
+| Rule                                        | Source                                                                                                    |
+| :------------------------------------------ | :-------------------------------------------------------------------------------------------------------- |
+| Never colour alone                          | WCAG 1.4.1, [Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)                 |
+| A name starts with the visible text         | WCAG 2.5.3, [Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html)               |
+| Status in a status message, not a name      | WCAG 4.1.3, [Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)           |
+| At least 24 pixels                          | WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
+| Aim for 44 pixels                           | Apple's 44pt and Material's 48dp guidelines                                                               |
+| Focus moves only on the person's own action | _Calm_'s test, applied to focus                                                                           |
+
+- **"Starts with" is stricter than 2.5.3,** which asks that the name contain the visible text, and advises putting it first. Requiring it first is the session's call. **(house choice)**
+- **Aim for 44, not 48,** as the smaller of the two platforms' figures, which fits a compact layout. **(house choice)**
+- **Focus that moves on someone else's change** would take a screen-reader user somewhere they didn't go. Tying focus to _calm_ is the session's call. **(opinion)**
+- **A status region that stays on the page** is how a screen reader hears a change to it. The offline message already works this way, since [#337](https://github.com/DetweilerRyan/split/pull/337).
+
+## Share's name
+
+- **Share's accessible name carries the room's status today,** such as how many people are here. A screen reader then repeats the status each time focus lands on Share.
+- **The owner chose, on 2026-12-10, to name it just "Share",** and to announce the room's status once, when it changes, through a status message.
+- **It's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344),** apart from the pull request that wrote these documents, which changed no app code. Until #344 merges, the button is the known exception the document lists, and the exception goes with it.
+
+## Checking
+
+- **axe runs in every story,** as [Stories](../engineering/stories.md#running-them) says, so the check isn't restated here.
+- **axe catches only part of WCAG,** so the rules above still need a person's eye. **(opinion)**
