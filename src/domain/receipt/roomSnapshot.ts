@@ -199,6 +199,31 @@ export type RoomMeta = z.output<typeof roomMetaSchema>;
  */
 export type TipFallback = 'evenAmongClaimers' | 'unassigned';
 
+/** Someone in the room with you, as your phone knows them. */
+export type Person = {
+  readonly id: string;
+  readonly name: string;
+  /** The colour they chose to be shown in, when they gave one. */
+  readonly color?: string;
+};
+
+/**
+ * Who's in the room with you, as far as your phone can tell. `here` and `wereHere` are the other
+ * people, not you, in the order they arrived.
+ *
+ * - **`opening`:** the room hasn't reached anyone yet, so it can't tell.
+ * - **`online`:** the people here now.
+ * - **`reconnecting`:** the connection has dropped for a moment; the people who were here a moment
+ *   ago, as the room still counts them.
+ * - **`offline`:** the connection has been gone for a while. The people who were here when it went,
+ *   which no longer changes until the room is back online.
+ */
+export type WhoIsHere =
+  | { readonly status: 'opening' }
+  | { readonly status: 'online'; readonly here: readonly Person[] }
+  | { readonly status: 'reconnecting'; readonly here: readonly Person[] }
+  | { readonly status: 'offline'; readonly wereHere: readonly Person[] };
+
 /**
  * Everything a room shows: its details, participants and items, read from the room's document,
  * and the connection and peers, which the app tracks itself rather than storing.
