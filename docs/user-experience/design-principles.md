@@ -23,11 +23,13 @@ Refer to a principle by its name.
 
 The layout moves only for the person's own tap; values others change update in place, where they'll look. A screen that shifts under someone else's change makes a person lose their place, or tap the wrong thing.
 
-Decide by asking whether this person's own tap caused the change. [Layout and motion](layout-and-motion.md#what-may-move) says what follows when it didn't, and [Feedback and states](feedback-and-states.md#interrupting) when to interrupt.
+A change others cause may move or displace things when moving is how it's made visible. How much it moves must match how much it matters to the person. Faces arriving in Share are the example: they confirm that people really joined, and show that the room is live, so later updates from others don't surprise. Routine updates, such as a claim, a total or a name, change in place.
+
+Decide by asking whether this person's own tap caused the change. If not, ask whether how much it moves matches how much it matters. [Layout and motion](layout-and-motion.md#what-may-move) says what follows when it didn't, and [Feedback and states](feedback-and-states.md#interrupting) when to interrupt.
 
 Apply it by:
 
-- **Keeping the layout still for changes others cause,** as [Layout and motion](layout-and-motion.md#what-may-move) says.
+- **Keeping the layout still for routine changes others cause,** and moving it only in proportion for the rest, as [Layout and motion](layout-and-motion.md#what-may-move) says.
 - **Offering undo rather than asking to confirm,** as [Feedback and states](feedback-and-states.md#interrupting) says.
 - **Never singling anyone out in front of the table,** as [Wording](wording.md#people) says.
 
@@ -118,6 +120,7 @@ Apply it by:
 - **Honest interface wins over earned features for any state a person can reach,** as [Feedback and states](feedback-and-states.md#states) says.
 - **Calm bounds just in time:** a timely action still arrives as [Layout and motion](layout-and-motion.md#what-may-move) allows.
 - **Calm limits how honest interface speaks:** say what affects the person, quietly, where they'll look.
+- **Honest interface and one shared table can outweigh calm, in proportion.** A change others cause may move things when that movement is how the person sees it's true, or that the room is live. The more it moves, the more it must matter.
 
 ## Changing this document
 

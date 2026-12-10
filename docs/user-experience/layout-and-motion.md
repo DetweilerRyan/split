@@ -4,15 +4,19 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. [
 
 ## What may move
 
-- **Move or resize content only in answer to the person's own input,** within 500 ms of it.
-- **Keep the layout still when anything else changes the room,** such as another person, or the network. Change the values in place.
-- **Reserve space for what others' changes fill,** such as a face or a count, so it appears without pushing anything.
+- **Move or resize content in answer to the person's own input** within 500 ms of it.
+- **Change in place what others or the network change routinely,** such as a claim, a total or a name. Keep the layout still for it.
+- **Let a change others cause move things only when moving is how it's made visible,** and only as much as it matters to the person.
+  - **Allowed:** a brief, contained move in the sticky bar announcing who's here, such as a face arriving in Share.
+  - **Not allowed:** reflowing the list the person is reading, or moving a target under their finger.
+- **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let new content appear on the person's own action, or when the screen loads.** Never insert it above what the person is reading.
 
 ## Animation
 
 - **Animate a change the person caused,** over about 250 to 500 ms.
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
+- **A contained move this document allows may ease its own `width`** when it moves nothing outside its container, such as Share growing within the bar.
 - **Make every change instant when the person asks for reduced motion,** through `prefers-reduced-motion`.
 - **Let the person pause, stop or hide anything that moves for longer than five seconds** and starts on its own.
 
@@ -33,7 +37,6 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. [
 [#346](https://github.com/DetweilerRyan/split/issues/346) fixes each of these:
 
 - **The offline strip under the bar animates `grid-template-rows`** (`RoomBar.tsx`).
-- **Share's faces animate `width`** (`ShareButton.tsx`).
 - **The invite card's Hide animates `grid-template-rows`** (`InviteCard.tsx`).
 
 ## Changing this document
