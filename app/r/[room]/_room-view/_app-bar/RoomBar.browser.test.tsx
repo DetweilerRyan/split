@@ -1,0 +1,279 @@
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { commands, page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-react';
+import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
+import { RoomBar } from './RoomBar';
+
+const alexandria = {
+  id: participantIdSchema.parse('p-alexandria'),
+  name: 'Alexandria',
+  colorIdx: 0,
+} as const;
+
+const table = ['Bea', 'Carlo', 'Dana', 'Eli', 'Fran', 'Gio', 'Hana', 'Ivo', 'Jun'].map(
+  (name, index) => ({ id: String(index + 1), name }),
+);
+
+type Props = Parameters<typeof RoomBar>[0];
+
+function handlers() {
+  return { onIdentity: vi.fn(), onEdit: vi.fn(), onShare: vi.fn(), onDetails: vi.fn() };
+}
+
+async function renderBar(props: Partial<Props> = {}) {
+  const actions = handlers();
+  const all: Props = {
+    you: alexandria,
+    others: table.slice(0, 2),
+    connection: { status: 'connected' },
+    editing: false,
+    ...actions,
+    ...props,
+  };
+  const screen = await render(<RoomBar {...all} />);
+  return {
+    screen,
+    ...actions,
+    bar: screen.getByRole('banner'),
+    rerender: (next: Partial<Props>) => screen.rerender(<RoomBar {...all} {...next} />),
+  };
+}
+
+/** What the stack of faces in Share draws, left to right: each face's initial, then any +N. */
+function drawnCircles(screen: Awaited<ReturnType<typeof renderBar>>['screen']) {
+  return screen
+    .getByTestId('share-circle')
+    .elements()
+    .map((circle) => circle.getAttribute('data-label'));
+}
+
+/** Turns reduced motion on for this test, and off again after it. */
+async function reduceMotion() {
+  await commands.emulateReducedMotion(true);
+  onTestFinished(() => commands.emulateReducedMotion(false));
+}
+
+describe('RoomBar', () => {
+  it('shows your name, which opens who you are, or asks before you choose', async () => {
+    const { bar, onIdentity } = await renderBar();
+    await userEvent.click(bar.getByRole('button', { name: 'Alexandria', exact: true }));
+    expect(onIdentity).toHaveBeenCalledOnce();
+    const before = await renderBar({ you: null });
+    await expect.element(before.bar.getByRole('button', { name: 'Who are you?' })).toBeVisible();
+  });
+
+  describe('Share', () => {
+    it.each([
+      [0, 'Share. Invite the table. Connected, only you here'],
+      [2, 'Share. Connected, 3 people here'],
+      [9, 'Share. Connected, 10 people here'],
+    ])('with %i others here, is named %j', async (count, name) => {
+      const { bar, onShare } = await renderBar({ others: table.slice(0, count) });
+      await userEvent.click(bar.getByRole('button', { name, exact: true }));
+      expect(onShare).toHaveBeenCalledOnce();
+    });
+
+    it('says the room is offline or reconnecting in its name', async () => {
+      const { bar, rerender } = await renderBar({ connection: { status: 'disconnected' } });
+      await expect
+        .element(bar.getByRole('button', { name: /^Share\./ }))
+        .toHaveAccessibleName('Share. Offline, changes will sync later, 3 people here');
+      await rerender({ connection: { status: 'reconnecting' } });
+      await expect
+        .element(bar.getByRole('button', { name: /^Share\./ }))
+        .toHaveAccessibleName('Share. Reconnecting, 3 people here');
+    });
+
+    it('shows the word Invite, and no faces, while you are alone', async () => {
+      const { screen, bar } = await renderBar({ others: [] });
+      await expect.element(bar.getByText('Invite', { exact: true })).toBeVisible();
+      expect(drawnCircles(screen)).toStrictEqual([]);
+    });
+
+    it('shows up to three faces by their initials, in the order people arrived', async () => {
+      const { screen } = await renderBar({ others: table.slice(0, 3) });
+      expect(drawnCircles(screen)).toStrictEqual(['B', 'C', 'D']);
+    });
+
+    it('counts everyone past three faces in a +N bubble', async () => {
+      const { screen } = await renderBar({ others: table.slice(0, 9) });
+      expect(drawnCircles(screen)).toStrictEqual(['B', 'C', 'D', '+6']);
+    });
+
+    it('ends with the new face in its place once someone joins, and the bubble counting', async () => {
+      const { screen, rerender } = await renderBar({ others: table.slice(0, 3) });
+      await rerender({ others: table.slice(0, 5) });
+      await vi.waitFor(() => expect(drawnCircles(screen)).toStrictEqual(['B', 'C', 'D', '+2']));
+    });
+
+    it('takes a face away once its person has left, and the rest close the gap', async () => {
+      const { screen, rerender } = await renderBar({ others: table.slice(0, 3) });
+      await rerender({ others: table.slice(1, 3) });
+      await vi.waitFor(() => expect(drawnCircles(screen)).toStrictEqual(['C', 'D']));
+    });
+
+    it('with reduced motion, takes a face away at once and shows a new one without animating', async () => {
+      await reduceMotion();
+      const { screen, rerender } = await renderBar({ others: table.slice(0, 2) });
+      await rerender({ others: table.slice(1, 3) });
+      await vi.waitFor(() => expect(drawnCircles(screen)).toStrictEqual(['C', 'D']), {
+        timeout: 100,
+      });
+      const joined = screen.getByTestId('share-circle').last().element();
+      expect(getComputedStyle(joined).animationName).toBe('none');
+      expect(getComputedStyle(joined.parentElement ?? joined).transitionProperty).toBe('none');
+    });
+  });
+
+  it('puts a Done button in the bar while editing, which finishes', async () => {
+    const { bar, onEdit } = await renderBar({ editing: true });
+    await userEvent.click(bar.getByRole('button', { name: 'Done editing receipt' }));
+    expect(onEdit).toHaveBeenCalledOnce();
+  });
+
+  it('says under the bar, only while offline, that changes will sync later', async () => {
+    const { bar, rerender } = await renderBar();
+    await expect.element(bar.getByRole('status')).not.toBeInTheDocument();
+    await rerender({ connection: { status: 'disconnected' } });
+    await expect
+      .element(bar.getByRole('status'))
+      .toHaveTextContent('Offline. Your changes will sync when you reconnect.');
+  });
+
+  it('shows the offline message at once with reduced motion', async () => {
+    await reduceMotion();
+    const { bar } = await renderBar({ connection: { status: 'disconnected' } });
+    const message = bar.getByRole('status').element();
+    expect(
+      getComputedStyle(message.parentElement?.parentElement ?? message).transitionProperty,
+    ).toBe('none');
+  });
+
+  it.each([320, 390])(
+    'fits on a %ipx screen, with touch targets of 40px or more',
+    async (width) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(width, 700);
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      const name = 'Maximiliana Konstantinopoulou';
+      const { screen, bar } = await renderBar({
+        you: { ...alexandria, name },
+        editing: true,
+        others: table.slice(0, 9),
+      });
+      const targets = [
+        bar.getByRole('button', { name, exact: true }),
+        bar.getByRole('button', { name: 'Done editing receipt' }),
+        bar.getByRole('button', { name: /^Share\./ }),
+        bar.getByRole('button', { name: 'More actions' }),
+      ];
+      for (const target of targets) {
+        await expect.element(target).toBeVisible();
+        const box = target.element().getBoundingClientRect();
+        expect(box.height).toBeGreaterThanOrEqual(40);
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(width);
+      }
+      const root = screen.container.ownerDocument.documentElement;
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    },
+  );
+
+  describe('the ⋮ menu', () => {
+    async function openMenu(props: Partial<Props> = {}) {
+      const rendered = await renderBar(props);
+      const button = rendered.bar.getByRole('button', { name: 'More actions' });
+      await userEvent.click(button);
+      return { ...rendered, button, menu: rendered.screen.getByRole('menu') };
+    }
+
+    it('lists every action, in order, saying who you are', async () => {
+      const { menu, button } = await openMenu();
+      await expect.element(button).toHaveAttribute('aria-expanded', 'true');
+      expect(
+        menu
+          .getByRole('menuitem')
+          .elements()
+          .map((item) => item.textContent),
+      ).toStrictEqual([
+        'Edit receipt',
+        'Restaurant detailsAddress, phone and website',
+        'Share room link',
+        'Change who you areYou’re Alexandria',
+      ]);
+    });
+
+    it('focuses the first item, and moves with the arrows, Home and End, wrapping', async () => {
+      const { menu } = await openMenu();
+      const item = (name: RegExp) => menu.getByRole('menuitem', { name });
+      await expect.element(item(/^Edit receipt/)).toHaveFocus();
+      await userEvent.keyboard('{ArrowDown}');
+      await expect.element(item(/^Restaurant details/)).toHaveFocus();
+      await userEvent.keyboard('{End}');
+      await expect.element(item(/^Change who you are/)).toHaveFocus();
+      await userEvent.keyboard('{ArrowDown}');
+      await expect.element(item(/^Edit receipt/)).toHaveFocus();
+      await userEvent.keyboard('{ArrowUp}');
+      await expect.element(item(/^Change who you are/)).toHaveFocus();
+      await userEvent.keyboard('{Home}');
+      await expect.element(item(/^Edit receipt/)).toHaveFocus();
+    });
+
+    it('opens at the last item from the up arrow on its button', async () => {
+      const { bar, screen } = await renderBar();
+      bar.getByRole('button', { name: 'More actions' }).element().focus();
+      await userEvent.keyboard('{ArrowUp}');
+      await expect
+        .element(screen.getByRole('menuitem', { name: /^Change who you are/ }))
+        .toHaveFocus();
+    });
+
+    it('closes on Escape, giving focus back to its button', async () => {
+      const { screen, button } = await openMenu();
+      await userEvent.keyboard('{Escape}');
+      await expect.element(screen.getByRole('menu')).not.toBeInTheDocument();
+      await expect.element(button).toHaveFocus();
+      await expect.element(button).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('runs the chosen action, closes, and gives focus back to its button', async () => {
+      const { screen, button, onDetails } = await openMenu();
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      expect(onDetails).toHaveBeenCalledOnce();
+      await expect.element(screen.getByRole('menu')).not.toBeInTheDocument();
+      await expect.element(button).toHaveFocus();
+    });
+
+    it.each([
+      ['Edit receipt', 'onEdit'],
+      ['Share room link', 'onShare'],
+      ['Change who you are', 'onIdentity'],
+    ] as const)('runs %s', async (label, handler) => {
+      const rendered = await openMenu();
+      await userEvent.click(rendered.menu.getByRole('menuitem', { name: new RegExp(`^${label}`) }));
+      expect(rendered[handler]).toHaveBeenCalledOnce();
+    });
+
+    it('offers to finish editing while editing', async () => {
+      const { menu } = await openMenu({ editing: true });
+      await expect
+        .element(menu.getByRole('menuitem', { name: 'Done editing receipt' }))
+        .toBeVisible();
+    });
+
+    it('closes on Tab, and on a tap outside it', async () => {
+      const { screen, button, onIdentity } = await openMenu();
+      await userEvent.keyboard('{Tab}');
+      await expect.element(screen.getByRole('menu')).not.toBeInTheDocument();
+      await userEvent.click(button);
+      await expect.element(screen.getByRole('menu')).toBeVisible();
+      // A tap on your name, which the menu covers: it lands outside the menu, which only closes.
+      // `force` taps the spot without first waiting for the name to be uncovered.
+      await userEvent.click(screen.getByRole('button', { name: 'Alexandria', exact: true }), {
+        force: true,
+      });
+      await expect.element(screen.getByRole('menu')).not.toBeInTheDocument();
+      expect(onIdentity).not.toHaveBeenCalled();
+    });
+  });
+});

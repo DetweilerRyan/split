@@ -156,6 +156,13 @@ export default defineConfig({
             // as the person reads it, such as "2:05 PM", from a fixed instant.
             provider: playwright({ contextOptions: { locale: 'en-US', timezoneId: 'UTC' } }),
             instances: [{ browser: 'chromium' }],
+            // Lets a test turn the browser's reduced-motion setting on and off, to check what
+            // changes instantly under it. app/browser-commands.d.ts declares it for the tests.
+            commands: {
+              emulateReducedMotion: async ({ page }, reduce: boolean) => {
+                await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+              },
+            },
           },
         },
       },
