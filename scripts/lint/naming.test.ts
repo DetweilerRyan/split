@@ -13,7 +13,7 @@ const options = [
   {
     words: ['peer', 'awareness', 'presence', 'clientId', 'disconnected', 'liveblocks', 'yjs'],
   },
-] as const;
+];
 
 /** The rule's message for `name`, which holds `word`. */
 function message(name: string, word: string) {
