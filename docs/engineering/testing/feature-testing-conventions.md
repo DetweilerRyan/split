@@ -19,22 +19,50 @@ This document holds the rules those kinds share. [Testing conventions](testing-c
 - **Write scenarios in the words of the feature's user,** such as the people at the table, or a developer using a tool.
 - **Write a scenario only for what the whole system is needed to show.** Keep edge cases in the Vitest tests of the modules inside it.
 - **Leave a feature's layout to `npm run format`,** table alignment included, and fix what `npm run lint` reports in it. Each set of features has its rules in a `.gplintrc`.
-- **When a feature names how the system is built, reword it in its user's words.** A `.gplintrc`'s `no-restricted-patterns` list fails on such words. When a scenario uses a new one, add it to the list rather than to the scenario.
 - **Every other `.gplintrc` copies the root `.gplintrc`'s structural rules:** change a structural rule in each of them.
 - **Don't edit `.features-gen/`.** `bddgen` writes the Playwright tests there from the features, and git ignores it.
+
+### Phrasing a feature
+
+- **State the feature's jobs in its description, as job stories:** "When <situation>, I want to <motivation>, so I can <outcome>".
+  - **Make the situation concrete,** such as "When the waiter brings one bill for six".
+  - **Leave the interface out of "I want to".** Say what the user wants done, not the screen that does it.
+- **Put the scenarios for each business rule under a `Rule:`** that states the rule.
+- **Title a scenario with its outcome, in the present tense,** such as "Each guest pays for what they ordered".
+- **Give each scenario one When–Then pair:** one action, then its outcome. A `.gplintrc` fails on a second When.
+- **Keep a scenario to the steps its rule needs,** with real-looking data, and five steps or fewer where you can.
+- **Say what the user does and gets, never how the system does it.** Ask of each step: would its wording change if the implementation did? If so, reword it in its user's words.
+- **Ban a new word for how the system is built in the `.gplintrc`.** Its `no-restricted-patterns` list fails on such words. When a scenario uses a new one, add it to the list rather than to the scenario.
+- **Move setup that three or more scenarios repeat into a `Background:` of four steps or fewer.** When it needs more, write higher-level steps.
 
 ## Steps and the Screenplay
 
 Steps follow the Screenplay pattern: **actors** use **abilities** to perform **tasks** and answer **questions**. A screenplay holds its cast in `fixtures.ts`, its actor in `actor.ts`, and its tasks and questions.
 
-- **Name an actor in every step,** and get them with `actorCalled(name)`. The same name gives the same actor for the whole scenario. Each actor gets their abilities on first use.
-- **Keep step definitions thin.** A step calls `actor.attemptsTo(...)` with tasks, or asserts on `actor.answer(...)` with a question. What the actor does belongs in tasks, and what they read belongs in questions. When a step needs one that doesn't exist, add it to the screenplay rather than doing the work in the step.
+### Writing a step
+
+- **Name an actor in every step, Claude included,** and get them with `actorCalled(name)`. The same name gives the same actor for the whole scenario. Each actor gets their abilities on first use.
+- **Write steps in the third person.** Keep "I" for the job stories, never in a step.
+- **Use a pronoun only when the step itself shows who it means,** such as "Mia pays her share".
+- **Keep step definitions thin.** A step calls `actor.attemptsTo(...)` with tasks, or asserts on `actor.answer(...)` with a question. When a step needs one that doesn't exist, add it to the screenplay rather than doing the work in the step.
+  - **Touch the interface only in tasks and questions.** What the actor does belongs in tasks, and what they read belongs in questions. A step holds no locators and no Playwright calls.
+  - **Build and change test data in tasks,** not in steps.
+  - **Give a Then step one question and one assertion.** Put any further checks in the question.
+- **Give each closed set of domain words one custom parameter type,** such as `{course}` for starter, main or dessert. Check the word in the parameter type, not in the step.
 - **Every step definition is used by some feature, and steps don't call other steps.**
   - **What fails:** running the features fails on a step with no definition, or one that two definitions match. `npm run lint` fails on a definition no feature uses, through `scripts/check-unused-steps.ts`.
   - **Removing a scenario:** delete any definitions only it used.
   - **Sharing behaviour between steps:** put it in a task or question, not in a call from one step to another.
 - **Carry what an actor learns to a later step** with `remember` and `recall`, adding the key and its type to `Notes` in the screenplay's `actor.ts`.
 - **Import `test`, `Given`, `When` and `Then` from the screenplay's `fixtures.ts` only.** `createBdd` works only with the `test` that playwright-bdd exports.
+
+### Reusing steps
+
+- **Before adding a step, reuse an existing phrasing, or generalise one with a parameter.**
+- **Keep one question for each thing the user reads,** and reuse it in every step that reads it.
+- **Phrase a step to read as both a Given and a When.** The keyword plays no part in matching a step to its definition.
+- **Use alternation only for tense,** such as `{word} joins/joined the table`.
+- **Name a step file after a domain concept, never after a feature,** such as `reservations.steps.ts`.
 
 ## Feature contracts for deep modules
 
