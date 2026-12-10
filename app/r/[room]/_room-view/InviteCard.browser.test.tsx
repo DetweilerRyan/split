@@ -103,8 +103,8 @@ describe('InviteCard', () => {
     expect(link.element().scrollWidth).toBeGreaterThan(link.element().clientWidth);
   });
 
-  it.each([320, 390])(
-    'lines the code up with the title and sentence, runs them near the right edge, and keeps the × off the title, on a %ipx phone',
+  it.each([320, 390, 430])(
+    "lines the code's top up with the title, keeps the sentence close under it, runs them near the right edge, and keeps the × off the title, on a %ipx phone",
     async (phone) => {
       const screen = await render(
         <div style={{ width: phone, paddingInline: 16 }}>
@@ -115,13 +115,16 @@ describe('InviteCard', () => {
       const code = screen.getByTestId('invite-qr-box').element().getBoundingClientRect();
       const words = screen.getByTestId('invite-text').element().getBoundingClientRect();
       const titleTop = screen.getByTestId('invite-title').element().getBoundingClientRect().top;
-      const sentenceBottom = screen
-        .getByTestId('invite-sentence')
+      const titleBottom = screen
+        .getByTestId('invite-title')
         .element()
         .getBoundingClientRect().bottom;
-      // The code lines up with the title's top and the sentence's bottom, not the link below.
+      const sentenceBox = screen.getByTestId('invite-sentence').element().getBoundingClientRect();
+      // The code lines up with the title's top. The title and sentence stay together, never running
+      // below the code, and any space left falls under the sentence.
       expect(Math.abs(code.top - titleTop)).toBeLessThanOrEqual(2);
-      expect(Math.abs(code.bottom - sentenceBottom)).toBeLessThanOrEqual(2);
+      expect(sentenceBox.bottom).toBeLessThanOrEqual(code.bottom + 1);
+      expect(sentenceBox.top - titleBottom).toBeLessThanOrEqual(6);
       expect(code.width).toBe(code.height);
       // The words stop at the card's padding, at least 12px from its edge but no more than 16.
       expect(button.right - words.right).toBeGreaterThanOrEqual(12);
@@ -178,7 +181,8 @@ describe('InviteCard', () => {
 
   // The production link, shortened, needs about 210px in JetBrains Mono at 12px, measured in the
   // built Storybook: 20px more than the field has on a 320px phone, where it ends in the ellipsis,
-  // and from about 340px it fits. These tests run without the web fonts, so at 320px they check
+  // and from about 340px it fits. The owner accepted that cut on #316, on 2026-12-10, keeping the
+  // short link and its font size. These tests run without the web fonts, so at 320px they check
   // only that the field cuts rather than overflows.
   it('shows the whole production link on a 390px phone', async () => {
     const screen = await render(
