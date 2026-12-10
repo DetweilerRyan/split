@@ -14,12 +14,12 @@ Any peer in a room can write any value into its Yjs document, so the document is
 - **Give a key whose schema is `z.unknown()` `.optional()`,** before any `.transform()`. zod 4 otherwise makes the key required, and a map without it fails the whole parse.
 - **Parse an id on its own,** apart from the map's schema. Its fallback is the map's key, and a malformed one is left out with a warning, as #124 decided.
 - **Never write a repaired value back** into the document. A repair written back races the other peers under last-writer-wins, and can erase what they wrote. Repair it in the snapshot only.
-- **Change the document's shape by adding fields,** never by renaming or removing one. Peers on older versions, and copies kept in IndexedDB, still read and write the old keys.
+- **You may rename or remove a field, or change its encoding, without a migration.** Rooms and IndexedDB copies written before the change may then read as empty or reset. Assume every peer runs the latest deploy.
 
 ## Writing the document
 
 - **Write a field through the store's method for it,** passing its decoded type, such as `setMeta('cardTipEur', amount)`. The method encodes it as [Codecs](types-and-schemas.md#codecs) says.
-- **Write no value as `''` for text, and as 0 for a number whose 0 means none,** as the document always has. An older version of the app then reads it as none.
+- **Write no value as `''` for text, and as 0 for a number whose 0 means none.**
 - **Write no value as `''` for a number whose 0 is a value,** not none. Read it through `parsedFieldGenericSchema`, which reads `''` as empty.
 
 ## Changing this document

@@ -12,10 +12,16 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    gh pr create --draft --title "<title>" --body-file <file>
    ```
 
-3. **Wait for the CI run to finish after each push.** Don't end the session while a draft waits only on CI. The command below waits for the checks CI requires.
+3. **Wait for a CI run only when one runs.** [CI](../ci.md) runs on a pull request only while it has the `ci` label. You may add the label to have GitHub's runners check the change too:
 
    ```bash
-   gh pr checks <n> --watch --required
+   gh pr edit <n> --add-label ci
+   ```
+
+   While the label is on, wait for the run to finish after each push. Don't end the session while a draft waits only on that run.
+
+   ```bash
+   gh pr checks <n> --watch
    ```
 
    - **Give the command a timeout longer than a CI run,** about three minutes, or run it in the background.
@@ -23,8 +29,8 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    - **If a check fails,** follow [CI](../ci.md#when-a-run-fails), then wait again.
 
 4. **Mark it ready only when:**
-   - every check in [`AGENTS.md`'s definition of done](../../../AGENTS.md#definition-of-done) passes on the pushed branch;
-   - its [CI](../ci.md) run has passed;
+   - every check in [`AGENTS.md`'s definition of done](../../../AGENTS.md#definition-of-done) passed in your local run, on the commit you pushed;
+   - any [CI](../ci.md) run on that commit has passed;
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
    - every question for the owner has been answered.
 
@@ -70,16 +76,27 @@ git rebase origin/main
 git push --force-with-lease
 ```
 
+## Deciding or asking the owner
+
+- **Decide low-stakes product, UI and wording choices yourself.** List each under the description's "Decisions made". The owner can overrule one after the merge.
+- **Ask the owner, under "For the owner to confirm", before:**
+  - adding or changing a dependency, as [Choosing and adding dependencies](../dependencies.md) says;
+  - losing a person's data, beyond what [Sync](../sync.md) allows;
+  - a change that affects security;
+  - a large redesign.
+
 ## What the description carries
 
 The owner reads the description, not the diff, to decide what to look at.
 
 - **What to look at:** three points at most, the ones that need the owner's eye.
-- **Decisions made:** each choice the session made that the issue didn't settle, with the alternative and a one-line reason. The owner can overrule one here without it blocking the work.
+- **Decisions made:** the record of every decision the issue didn't settle. The owner can overrule one here without it blocking the work.
+  - **Each choice the session made,** with the alternative and a one-line reason.
+  - **Each decision the owner made outside the issue,** quoting the owner's words, with where and when they were given, as [Revising work](revising-work.md) says.
 - **For the owner to confirm:** only questions the session can't settle from the repository or the issue. Say "nothing" when there is nothing.
 - **Changed test expectations:** each assertion the pull request changes in an existing test, with the reason, which a [review](reviewing-work.md) checks. "Nothing" when there is nothing. Adding a test is not a change; editing or deleting what one expects is.
 - **Verification:** which checks you ran and their result, and what was not verified. A skipped step is said to be skipped.
-- **Links:** the issue it closes or relates to (`Closes #<n>` closes the issue on merge).
+- **Links:** each issue it closes or relates to (`Closes #<n>` closes the issue on merge). Give each closed issue its own `Closes #<n>`.
 
 ## Changing this document
 

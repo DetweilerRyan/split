@@ -1,6 +1,6 @@
 # Verifying work
 
-How to offer and run a check of a pull request on its Vercel preview, by hand. A preview check is an option: a pull request needs only the [definition-of-done checks](../../../AGENTS.md#definition-of-done) and CI, unless its description lists one.
+How to offer and run a check of a pull request on its Vercel preview, by hand. A preview check is an option: a pull request needs only the [definition-of-done checks](../../../AGENTS.md#definition-of-done), unless its description lists one.
 
 ## When to offer one
 
@@ -15,12 +15,26 @@ How to offer and run a check of a pull request on its Vercel preview, by hand. A
 - **Run a check when the owner asks for one, or when you judge it worth reaching the preview.**
 - **Once a check will run, list its scenarios in the description's Verification before running it.** Give each scenario the result it expects, so the check isn't fitted to what it finds.
 
+## Getting a preview
+
+Vercel deploys a preview only for a branch named `preview/<name>`, as [Deployment](../deployment.md#which-branches-deploy) says.
+
+- **Push the commit to check as `preview/<name>`,** naming it after the branch's topic:
+
+  ```bash
+  git push origin HEAD:preview/<name>
+  ```
+
+- **Or ask the owner to deploy the branch from Vercel's dashboard,** by redeploying or with Create Deployment.
+- **Push to `preview/<name>` again after each push you want the preview to follow.**
+- **Delete the `preview/` branch once its checks are done:** `git push origin --delete preview/<name>`.
+
 ## Reaching the preview
 
 Reach a preview only through the bypass secret the sandbox proxy adds, as [Sandbox secrets](../../sandbox/secrets.md#vercels-preview-bypass) says. Never ask for the secret, a Vercel token or a Vercel login.
 
 1. **Wait for Vercel to deploy the pushed commit.** `gh pr checks <n>` shows a passing `Vercel` check for it.
-2. **Find the preview's address** in Vercel's comment on the pull request. Use the branch's alias, which follows the branch's latest deploy.
+2. **Find the preview's address** in Vercel's comment on the pull request. Use the branch's alias, which follows the branch's latest deploy. If there is no comment, ask the owner for the `preview/` branch's alias, which Vercel's dashboard shows.
 3. **Ask the owner to point the bypass entry at that host.** Give them the exact host and the sandbox's name, `$SANDBOX_NAME`.
 4. **Ask the owner for the entry's placeholder** if you don't have it. It doesn't change when the entry is re-pointed, and it isn't secret.
 5. **Send the placeholder as the `x-vercel-protection-bypass` header to the preview's host only.**

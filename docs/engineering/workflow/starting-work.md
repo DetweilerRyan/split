@@ -4,6 +4,11 @@ A piece of work is one branch, checked out in its own git worktree under `.claud
 
 Keep the main checkout on `main`, so its working tree only ever changes when `main` is updated.
 
+## What a branch covers
+
+- **Deliver related small issues in one branch and pull request.** Close each one, as [What the description carries](submitting-work.md#what-the-description-carries) says.
+- **Start the next ready issue without asking when it conflicts with no open work.**
+
 ## Starting a branch
 
 For work whose branch already exists, follow [Resuming work](resuming-work.md) instead.

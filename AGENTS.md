@@ -8,6 +8,16 @@ Use a mobile-first design language consistent with the existing interface: prior
 
 For extracting receipt data and generating SplitSmart room links, follow the [receipt-generation skill](skills/receipt-generation/SKILL.md).
 
+## Project stage
+
+SplitSmart is in **alpha** ([#329](https://github.com/DetweilerRyan/split/issues/329)): the owner is its only user, and nothing promises to stay stable between releases. Read these for the rules it relaxes:
+
+- [Sync](docs/engineering/sync.md), before changing the room document's shape;
+- [the workflow procedures](docs/engineering/workflow/README.md), for reviews, decisions, batching and CI on a pull request;
+- [Deployment](docs/engineering/deployment.md), for which branches Vercel deploys.
+
+The quality bars stay: the definition of done below, and every testing rule.
+
 ## Where to read more
 
 | Document                                                                       | Read when                                                                                                                                                                      |
@@ -26,13 +36,13 @@ A document's `<name>.meta.md` sidecar holds its reasons and sources. Read a side
 - **Don't add a dependency without the owner's approval.** Follow [Choosing and adding dependencies](docs/engineering/dependencies.md) before proposing or adding one.
 - **Don't merge `main` into a feature branch.** Rebase onto `origin/main` and update the branch with `git push --force-with-lease`. Never force-push `main`.
 - **Don't open a pull request as ready, merge one, or push to `main`.** Open pull requests as drafts and follow [Submitting work](docs/engineering/workflow/submitting-work.md). The owner merges.
-- **Don't act on the owner's feedback on an open pull request until it's recorded there.** Any request in the session that changes an open pull request is feedback, including an approval or a choice between options you offered, even when it reads as a new task. Follow [Revising work](docs/engineering/workflow/revising-work.md).
+- **Don't act on the owner's feedback on an open pull request without recording it in the description's "Decisions made".** Any request in the session that changes an open pull request is feedback, including an approval or a choice between options you offered, even when it reads as a new task. Follow [Revising work](docs/engineering/workflow/revising-work.md).
 - **Don't keep project knowledge in agent memory.** Claude Code auto memory is off for this repository (`autoMemoryEnabled: false` in [`.claude/settings.json`](.claude/settings.json)). Anything worth keeping (conventions, environment quirks, deferred work) belongs in the repository or in a GitHub issue.
 - **Don't put a credential in the repository or the sandbox.** Follow [Sandbox secrets](docs/sandbox/secrets.md).
 
 ## Definition of done
 
-A change is not done until each of these exits with code 0, run from the repository root. [CI](docs/engineering/ci.md) runs the same checks on every pull request, but run them yourself before pushing: a change is done when they pass locally and in CI.
+A change is not done until each of these exits with code 0, run from the repository root. Run them yourself before pushing: a change is done when they pass locally. [CI](docs/engineering/ci.md) runs the same checks on `main`, and on a pull request only when asked; a pull request needs no CI run.
 
 | Check             | Command                       |
 | :---------------- | :---------------------------- |

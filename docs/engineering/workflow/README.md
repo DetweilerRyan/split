@@ -20,9 +20,9 @@ stateDiagram-v2
     [*] --> starting
     starting --> reviewing: work done
     reviewing --> draft: findings fixed
-    draft --> ready: checks and CI pass
+    draft --> ready: checks pass
     ready --> revising: owner's feedback
-    ready --> draft: main moves or CI fails
+    ready --> draft: main moves or a check fails
     revising --> reviewing: change made
     ready --> cleaning: owner merges
     cleaning --> [*]
@@ -32,15 +32,15 @@ A session that picks up work an earlier session left follows [resuming work](res
 
 ## Index
 
-| Procedure                                             | Read when                                                                                                                                                                           |
-| :---------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Starting work](starting-work.md)                     | Before starting work on a new branch                                                                                                                                                |
-| [Resuming work](resuming-work.md)                     | Before continuing work on a branch that an earlier session started, including after the session's context was cleared                                                               |
-| [Reviewing work](reviewing-work.md)                   | Before opening a pull request or pushing a revision, to review your own work; before reviewing someone else's pull request, or when asked to check one                              |
-| [Submitting work](submitting-work.md)                 | Before opening a pull request, writing its description, or marking it ready; before pushing to a branch that has had a pull request; when `main` moves while a pull request is open |
-| [Verifying work](verifying-work.md)                   | Before checking a pull request on its Vercel preview, or when a change depends on something only a deploy has, such as a third-party service's real settings or a Vercel setting    |
-| [Revising work](revising-work.md)                     | When the owner gives feedback on submitted work, in a review or in the session. Any request in the session that changes an open pull request is feedback, including an approval     |
-| [Cleaning up merged work](cleaning-up-merged-work.md) | A pull request you worked on has been merged, before deleting any branch                                                                                                            |
+| Procedure                                             | Read when                                                                                                                                                                                                                                                           |
+| :---------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Starting work](starting-work.md)                     | Before starting work on a new branch, or choosing which issues it covers                                                                                                                                                                                            |
+| [Resuming work](resuming-work.md)                     | Before continuing work on a branch that an earlier session started, including after the session's context was cleared                                                                                                                                               |
+| [Reviewing work](reviewing-work.md)                   | Before opening a pull request or pushing a revision, to review your own work; before reviewing someone else's pull request, or when asked to check one; before deciding whether a pull request needs another round of review                                        |
+| [Submitting work](submitting-work.md)                 | Before opening a pull request, writing its description, or marking it ready; before pushing to a branch that has had a pull request; when `main` moves while a pull request is open; before deciding a choice the issue didn't settle, or asking the owner about it |
+| [Verifying work](verifying-work.md)                   | Before getting a Vercel preview of a branch, or checking a pull request on one, or when a change depends on something only a deploy has, such as a third-party service's real settings or a Vercel setting                                                          |
+| [Revising work](revising-work.md)                     | When the owner gives feedback on submitted work, in a review or in the session. Any request in the session that changes an open pull request is feedback, including an approval                                                                                     |
+| [Cleaning up merged work](cleaning-up-merged-work.md) | A pull request you worked on has been merged, before deleting any branch                                                                                                                                                                                            |
 
 ## Adding a procedure
 

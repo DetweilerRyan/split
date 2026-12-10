@@ -22,6 +22,13 @@ Why [Verifying work](verifying-work.md) is as it is. Read this only when changin
 - **The earlier reasons below still apply** to a check that runs: how it reaches the preview, and how it's run and recorded.
 - **Reopen when** a change merged without a preview check breaks on a deploy in a way a check would have caught.
 
+## Getting a preview
+
+- **A preview needs a `preview/` branch,** since the owner chose on [#329](https://github.com/DetweilerRyan/split/issues/329), in a Claude Code session on 2026-12-10, to stop Vercel deploying every branch. [deployment.meta.md](../deployment.meta.md#which-branches-deploy) gives the reasons and the Vercel docs relied on. The issue's words: "push the branch as `preview/<name>`, or redeploy from Vercel's dashboard."
+- **Pushing `HEAD:preview/<name>`** leaves the pull request's own branch as it is. A pull request can't move to a branch of another name.
+- **Deleting the `preview/` branch afterwards** keeps the branch list to work in progress. Its deployments stay in Vercel.
+- **Asking the owner for the alias** when Vercel hasn't commented: Vercel comments on a pull request whose branch it deployed. A `preview/` branch with no pull request may get no comment, and Vercel's docs don't say how its alias writes the `/`.
+
 ## Reaching the preview
 
 - **Through the proxy, never with a credential in the sandbox,** as [Sandbox secrets](../../sandbox/secrets.md#why-the-proxy) and `AGENTS.md`'s boundaries say.
