@@ -9,15 +9,17 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Work in whole minor units,** such as cents, never in fractions of one.
 - **Allocate so the parts add up exactly to the whole.**
 - **Give a leftover minor unit by a rule that evens out over the bill.** Never give it to the same person every time, and never at random.
-- **Keep exact minor units on money everywhere.** Round only percentages.
+- **Keep exact minor units on money everywhere.**
+- **Round only percentages.**
 
 ## Tax, service and tip
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
 
 - **Split tax and service charge in proportion to what each person claimed,** as the tip is split. They aren't items to claim.
-- **Record the tip the table agreed.** Never suggest, preselect or rank tips.
-- **Never single out what one person tipped.** A person's proportional part of the tip, in their own breakdown, doesn't count.
+- **Record the tip the table agreed.**
+- **Never suggest, preselect or rank tips.**
+- **Never single out what one person tipped.** A person's proportional part of the tip, in that person's breakdown, doesn't count, whoever opens it.
 
 ## Showing the working
 

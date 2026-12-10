@@ -15,6 +15,8 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **Fade in place what others add or remove,** rather than sliding it in or out.
 - **Close the gap a removal leaves only while no part of it is on screen.**
 - **Keep a row that someone else's change takes out of the person's filter in place, marked,** until the person changes the filter or reloads.
+- **Fade in place a row another person's change brings into the filter,** when it lands below or out of view.
+- **Hold such a row that would land above what the person is reading** until they change the filter or reload.
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
 - **Fade in place the controls that come with what others add to the room,** such as a new item's claim chips.
@@ -30,7 +32,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Change a value in place by crossfading it,** never by counting through numbers that aren't true.
 - **Keep a changing number's width steady** with tabular figures, as [Wording](wording.md#money) says.
 - **Move things with a spatial spring only for the person's own tap,** or for a move [What may move](#what-may-move) allows.
-- **Fade and change colour with an effects spring.**
+- **Fade and change colour with an effects spring,** except a control tapped many times, as the next rules say.
 - **Keep motion functional.** Allow a more noticeable entrance only for a moment that happens once per person or room, such as a face arriving in Share. Still use the standard springs for it.
 - **Use the standard springs below, Material 3's values, with no visible bounce:**
 
@@ -45,6 +47,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Check that the spring you choose settles within 1% in under about 400 ms.**
 - **Never block a tap while something animates.** A new tap redirects the motion from where it is.
 - **Keep motion off a control tapped many times,** such as a claim.
+- **Change such a control's on and off colours at once, with no fade.**
 - **Show the press on such a control instead,** as [Feedback and states](feedback-and-states.md#pressing) says.
 - **Animate nothing in when the screen first loads.**
 - **Count entering the room after choosing a name as the screen loading.**
@@ -72,7 +75,8 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite).
 
 - **Fit every screen at 320px wide without scrolling sideways.** [Viewing them](../engineering/stories.md#viewing-them) says which widths to check in Storybook.
-- **When something doesn't fit, move content onto its own row first.** Truncate only after that, cutting the least important end, such as a link's tail.
+- **When something doesn't fit, move content onto its own row first.**
+- **Truncate only after that,** cutting the least important end, such as a link's tail.
 - **Design for any grip, in either hand.** Don't place a control by where a thumb is assumed to reach.
 
 [Accessibility](accessibility.md#targets) owns how big a target must be.

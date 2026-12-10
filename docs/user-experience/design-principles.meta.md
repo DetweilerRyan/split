@@ -102,7 +102,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 - **Sources:**
   - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/): "no spinners", and "the network is optional" **(opinion)**;
-  - Figma's [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), on showing who changed what. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says **(evidence)**;
+  - Figma showing who changed what, from the session's knowledge of the product. The linked post, [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), covers only the sync technology. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says **(evidence)**;
   - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms, from a 1982 study. It's kept as a guide, not a limit **(evidence)**.
 - **How a conflict shows is a design choice, not a property of the data.** **(opinion)**
 - **"Your own taps never wait" isn't called optimistic,** at the owner's direction. Nothing is waiting on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says. **(house choice)**
