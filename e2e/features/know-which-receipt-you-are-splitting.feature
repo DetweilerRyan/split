@@ -55,3 +55,12 @@ Feature: Know which receipt you're splitting, on any phone
     When Alice moves down to the last item
     Then Alice can still change who she is, edit the receipt and share the room
     And Alice can still see whether the room is connected and how many people are here
+
+  Scenario: Alone in the room, Alice can show the table a code to scan
+    Given Claude has read a receipt from "Trattoria Luigi del Porto Vecchio" for "Alice" and "Bob", totalling "12.00":
+      | item   | price |
+      | Burger | 12.00 |
+    And Claude has created a receipt room
+    And Alice uses a small phone
+    When Alice opens the room link Claude was given
+    Then Alice sees a code near the top of the room that the others at the table can scan to join
