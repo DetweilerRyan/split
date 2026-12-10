@@ -37,6 +37,7 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
   - _honest types_ writes the states as a union's cases, which is where the names end up;
   - _deep modules_ has the adapter hide what callers needn't carry: here, the library's states and quirks, such as the silent reset.
 - **What would reopen it:** a library whose states are the domain's own, such that translating them adds nothing but a copy of the same words.
+- **Comments are covered, and a lint rule checks names,** from [#336](https://github.com/DetweilerRyan/split/issues/336) on 2026-12-10. The owner asked for the rule over the domain's identifiers, and left open whether the naming rule covers comments. [The rule's sidecar](../../scripts/lint/naming.meta.md) has both.
 
 ## Older names
 

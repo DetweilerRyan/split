@@ -166,7 +166,7 @@ describe('roomMetaSchema', () => {
   });
 
   it('reads an amount stored within one currency as unreadable once the currency changes to one whose limit it passes', () => {
-    // A peer stored the tip in a JPY room, then someone chose KWD, whose limit is 10^10.
+    // A device stored the tip in a JPY room, then someone chose KWD, whose limit is 10^10.
     const stored = { currency: 'JPY', cardTipEur: 20_000_000_000 };
     expect(roomMetaSchema.parse(stored).cardTipEur).toStrictEqual({
       kind: 'valid',
@@ -253,7 +253,7 @@ describe('roomMetaSchema', () => {
       [true, { kind: 'invalid', raw: 'true' }],
       [{ eur: 5 }, { kind: 'invalid', raw: '{"eur":5}' }],
       [Number.NaN, { kind: 'invalid', raw: 'NaN' }],
-      // Past USD's limit, one cent and far past it: a peer may have stored either.
+      // Past USD's limit, one cent and far past it: a device may have stored either.
       [100_000_000_000.01, { kind: 'invalid', raw: '100000000000.01' }],
       [-1e308, { kind: 'invalid', raw: '-1e+308' }],
     ])('reads a card tip stored as %j as %j', (stored, tip) => {

@@ -258,8 +258,8 @@ describe('integer minor-unit splitting', () => {
     expect(people.reduce((s, p) => s + p.totalMinor, 0)).toBe(1001 + 2002 + 3003 + 501);
   });
 
-  it('counts amounts a peer stored past the limit as 0, and a rate past it as none', () => {
-    // A peer may store any number. Past the limit, each reads as text that doesn't decode.
+  it('counts amounts a device stored past the limit as 0, and a rate past it as none', () => {
+    // A device may store any number. Past the limit, each reads as text that doesn't decode.
     const snap = makeSnapshot('EUR', [1e308, 5], [['a'], ['b']], {
       cardTipEur: 1e308,
       cashTipEur: 2,
@@ -277,8 +277,8 @@ describe('integer minor-unit splitting', () => {
     expect(result.grandTotal).toBe(7);
   });
 
-  it('counts tips a peer stored below 0 as 0, past the limit too', () => {
-    // A peer may store any number. A tip below 0 reads as text that doesn't decode, as #304 decided.
+  it('counts tips a device stored below 0 as 0, past the limit too', () => {
+    // A device may store any number. A tip below 0 reads as text that doesn't decode, as #304 decided.
     const snap = makeSnapshot('EUR', [10, 5], [['a'], ['b']], {
       cardTipEur: -1e308,
       cashTipEur: '-3',
@@ -642,7 +642,7 @@ describe('splitting tips by gross charges', () => {
     expect(result.grandTotal).toBe(-MAX_MINOR / 10_000);
   });
 
-  it('leaves a card tip unassigned whole when a peer stored a cash tip that would cancel it out', () => {
+  it('leaves a card tip unassigned whole when a device stored a cash tip that would cancel it out', () => {
     // #304's case: with no one claiming anything, a card tip of 5 and a cash tip of -5 netted to
     // 0 unassigned, so the unclaimed chip showed nothing. The cash tip now reads as unreadable.
     const snap = makeSnapshot('EUR', [20], [[]], { cardTipEur: 5, cashTipEur: -5 });

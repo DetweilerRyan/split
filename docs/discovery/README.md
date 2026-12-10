@@ -1,6 +1,6 @@
 # Discovery
 
-How the project decides what to build, before any of it is delivered: the jobs a change serves, the states a person can be in, and the design the owner chooses. Each topic has one procedure file, listed below with when to read it.
+How the project decides what to build, before any of it is delivered. That covers the jobs a change serves, the states a person can be in, and the design the owner chooses. Each topic has one procedure file, listed below with when to read it.
 
 [`AGENTS.md`](../../AGENTS.md) points here rather than to each procedure. Read this index, then each procedure whose "Read when" matches.
 
@@ -14,7 +14,7 @@ Turning a decision into merged code is [Delivery](../delivery/README.md). How co
 
 ## Adding a procedure
 
-Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the engineering index, with two differences: write the procedure as `docs/discovery/<topic>.md`, and add its row to the index above instead of the engineering index.
+Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the engineering index, with two differences. Write the procedure as `docs/discovery/<topic>.md`, and add its row to the index above.
 
 ## Changing this document
 

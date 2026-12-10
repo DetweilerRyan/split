@@ -65,7 +65,7 @@ const UNORDERED = 999;
 
 /**
  * An item's fields besides its id and claims, in a room whose currency is `code`, read from what a
- * peer stored, each with its fallback, so reading never fails. Its price reads as `invalid` when it's
+ * device stored, each with its fallback, so reading never fails. Its price reads as `invalid` when it's
  * past `code`'s limit, as when the room's currency changes to one with more decimals. Its `order`
  * reads through `numberOrZeroSchema`, so numeric text reads as its number, and anything else as 0. A
  * missing or null one reads as 999, which sorts it last. Each call builds the schema afresh, so
@@ -94,7 +94,7 @@ export type ReceiptItem = z.output<ReturnType<typeof receiptItemFieldsSchema>> &
  */
 const colorIdxSchema = numberOrZeroSchema.pipe(z.number().int().min(0)).catch(0);
 
-/** A participant's fields besides its id, read from what a peer stored, each with its fallback. */
+/** A participant's fields besides its id, read from what a device stored, each with its fallback. */
 export const participantFieldsSchema = z
   .object({ name: storedTextSchema('Friend'), colorIdx: colorIdxSchema })
   .readonly();
@@ -120,17 +120,17 @@ export function bankChargeCurrency({
 }
 
 /**
- * An amount in `code`, read from what a peer stored as a `ParsedField`: `invalid`, keeping its text,
+ * An amount in `code`, read from what a device stored as a `ParsedField`: `invalid`, keeping its text,
  * when it's past `code`'s limit.
  */
 function storedAmountSchema(code: CurrencyCode) {
   return parsedFieldGenericSchema(amountSchema(code));
 }
 
-/** The receipt's currency, read from what a peer stored: USD when there's none, or it doesn't decode. */
+/** The receipt's currency, read from what a device stored: USD when there's none, or it doesn't decode. */
 const storedCurrencySchema = currencyCodeSchema.catch(defaultCurrencyCode);
 
-/** The display currency, read from what a peer stored: `null`, none, when it doesn't decode. */
+/** The display currency, read from what a device stored: `null`, none, when it doesn't decode. */
 const storedDisplayCurrencySchema = currencyCodeSchema.nullable().catch(null);
 
 /**
@@ -162,7 +162,7 @@ function roomMetaInSchema(code: CurrencyCode) {
 }
 
 /**
- * The room's details, read from what a peer stored in its `meta` map. Reading never fails, and
+ * The room's details, read from what a device stored in its `meta` map. Reading never fails, and
  * keys the app doesn't know are left out:
  *
  * - **Free text with rules,** such as the website or an amount, reads as a `ParsedField`, which

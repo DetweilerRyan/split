@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
 // A browser's anonymous id, `urn:split:user:session:<uuid>`, made once and kept on the device. It
-// names the user a Liveblocks token is for, so Liveblocks counts each device as one user. Nobody
-// signs in, so the server can't check it and nothing trusts it. The owner chose the form on #237.
+// names the user the sync service's token is for, so the service counts each device as one user.
+// Nobody signs in, so the server can't check it and nothing trusts it. The owner chose the form on
+// #237.
 const sessionUserIdPattern =
   /^urn:split:user:session:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

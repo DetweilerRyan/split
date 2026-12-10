@@ -4,8 +4,8 @@ Why [designing-ui.md](designing-ui.md)'s steps are as they are. Read it only whe
 
 ## The case
 
-- **The steps are the path [#316](https://github.com/DetweilerRyan/split/issues/316) took,** as the owner asked on [#336](https://github.com/DetweilerRyan/split/issues/336) on 2026-12-10: job stories, a feature file the owner reviewed before any code, a [Claude Design canvas](https://claude.ai/artifact/VvA1GUTihnZ9YX8vbQXaJn) of options, decisions recorded on the issue, then Storybook stories the owner approved before the wiring.
-- **#316 found library words in the domain partway through.** The room snapshot held Liveblocks' `connection` status and the Yjs awareness's `peers`, and the offline cues keyed to `disconnected`, which a phone without signal never reaches. [naming.meta.md](../engineering/naming.meta.md#a-domain-states-name) has the details.
+- **The steps are the path [#316](https://github.com/DetweilerRyan/split/issues/316) took,** as the owner asked on [#336](https://github.com/DetweilerRyan/split/issues/336) on 2026-12-10. It went through job stories, a feature file the owner reviewed before any code, a [Claude Design canvas](https://claude.ai/artifact/VvA1GUTihnZ9YX8vbQXaJn) of options, decisions recorded on the issue, then Storybook stories the owner approved before the wiring.
+- **#316 found library words in the domain partway through.** The room snapshot held Liveblocks' `connection` status and the Yjs awareness's `peers`. Its offline cues keyed to `disconnected`, which a phone without signal never reaches. [naming.meta.md](../engineering/naming.meta.md#a-domain-states-name) has the details.
 
 ## Listing the states first
 

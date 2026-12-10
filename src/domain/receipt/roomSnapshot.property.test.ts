@@ -268,7 +268,7 @@ describe('createItemId', () => {
 const finite = fc.double({ noNaN: true, noDefaultInfinity: true }).map((n) => (n === 0 ? 0 : n));
 
 /**
- * Anything a peer could store: a value of any kind, a number of any kind, text that holds a
+ * Anything a device could store: a value of any kind, a number of any kind, text that holds a
  * number, and text that doesn't.
  */
 const stored = fc.oneof(
@@ -343,7 +343,7 @@ describe("a participant's colour", () => {
 const KNOWN = new Set(iso4217.known);
 
 /**
- * Three ASCII letters as a peer might store them for a currency: a known code in upper or lower
+ * Three ASCII letters as a device might store them for a currency: a known code in upper or lower
  * case, such as `EUR` or `dem`, or any three letters, mostly no ISO 4217 code, such as `XYZ`.
  */
 const storedCode = fc.oneof(
@@ -370,7 +370,7 @@ describe("a room's currencies", () => {
     );
   });
 
-  it('reads anything a peer stores as a known currency', () => {
+  it('reads anything a device stores as a known currency', () => {
     fc.assert(
       fc.property(fc.oneof(storedCode, fc.jsonValue()), (currency) => {
         expect(KNOWN.has(roomMetaSchema.parse({ currency }).currency)).toBe(true);
@@ -387,7 +387,7 @@ const anyCurrency = fc
 /** Which of the room's tips a value is stored in. */
 const tipField = fc.constantFrom('cardTipEur', 'cashTipEur');
 
-/** A number as a peer may store it: itself, or its text. */
+/** A number as a device may store it: itself, or its text. */
 function storedTip(number: number) {
   return fc.constantFrom(number, String(number));
 }

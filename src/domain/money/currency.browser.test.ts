@@ -3,7 +3,7 @@ import { currencyCodeSchema, currencyExponent, formatMoney, fromMinor, toMinor }
 import { testLocale } from '@/domain/locale/locale.testing';
 
 // Chromium's Intl gives RSD 0 decimals where Node's gives 2 (#258), so these run in Chromium too,
-// beside the unit tests in Node: every peer must count a currency's decimals alike.
+// beside the unit tests in Node: every device must count a currency's decimals alike.
 describe('minor units in Chromium', () => {
   const rsd = currencyCodeSchema.decode('RSD');
 

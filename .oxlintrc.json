@@ -10,7 +10,8 @@
     "./scripts/lint/property.ts",
     "./scripts/lint/render.ts",
     "./scripts/lint/vi.ts",
-    "./scripts/lint/intl.ts"
+    "./scripts/lint/intl.ts",
+    "./scripts/lint/naming.ts"
   ],
   // The owner's decision (#120): type-aware linting, with tsrs as its backend. oxlint uses tsrs
   // because it's the only backend installed; don't also install oxlint-tsgolint.
@@ -577,7 +578,23 @@
             ]
           }
         ],
-        "react/jsx-filename-extension": ["error", { "extensions": [] }]
+        "react/jsx-filename-extension": ["error", { "extensions": [] }],
+        // #336: the domain names its states in a person's words, not a sync library's
+        // (docs/engineering/naming.md). The words are the owner's list.
+        "naming/no-library-words": [
+          "error",
+          {
+            "words": [
+              "peer",
+              "awareness",
+              "presence",
+              "clientId",
+              "disconnected",
+              "liveblocks",
+              "yjs"
+            ]
+          }
+        ]
       }
     },
     {

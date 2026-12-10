@@ -99,7 +99,7 @@ const receipt = fc.record({
 });
 
 /**
- * A tip as a peer might store it that doesn't decode: words, a comma for the decimal point, text
+ * A tip as a device might store it that doesn't decode: words, a comma for the decimal point, text
  * that isn't a finite number, a tip below 0, or one past the largest amount in any currency.
  */
 const unreadableTip = fc.oneof(
@@ -109,7 +109,7 @@ const unreadableTip = fc.oneof(
 );
 
 /**
- * How a peer wrote a tip: as the receipt's amount; blank, as nothing, spaces or a missing value,
+ * How a device wrote a tip: as the receipt's amount; blank, as nothing, spaces or a missing value,
  * which reads as no tip; or as text that doesn't decode.
  */
 const writtenTip = fc.oneof(
@@ -672,7 +672,7 @@ describe('computeReceiptMath', () => {
         function minorOf(tip: WrittenTip, amountMinor: number) {
           return tip.kind === 'amount' ? amountMinor : 0;
         }
-        /** The tip as the peer stored it. */
+        /** The tip as the device stored it. */
         function storedAs(tip: WrittenTip, amountMinor: number) {
           return tip.kind === 'amount' ? major(amountMinor, r.currency.exponent) : tip.written;
         }
