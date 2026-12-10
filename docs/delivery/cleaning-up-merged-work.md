@@ -48,7 +48,7 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
    git pull --ff-only origin main
    ```
 
-6. **Refresh the mutation baseline if the pull request changed oxCrap** (`scripts/oxcrap/`). Run a full run in the main checkout, as [mutation testing practices](../testing/mutation-testing-practices.md#running-it) says.
+6. **Refresh the mutation baseline if the pull request changed oxCrap** (`scripts/oxcrap/`). Run a full run in the main checkout, as [mutation testing practices](../engineering/testing/mutation-testing-practices.md#running-it) says.
 
    ```bash
    npm run test:mutation
@@ -60,7 +60,7 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
    gh run list --workflow ci.yml --branch main --limit 1
    ```
 
-8. **Verify.** `git branch -a` shows none of the pull request's branches, `git worktree list` doesn't show its worktree, and the [definition-of-done checks](../../../AGENTS.md#definition-of-done) pass on `main`.
+8. **Verify.** `git branch -a` shows none of the pull request's branches, `git worktree list` doesn't show its worktree, and the [definition-of-done checks](../../AGENTS.md#definition-of-done) pass on `main`.
 
 ## Never
 
@@ -70,7 +70,7 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
 
 ## Clone-mode sandboxes
 
-In a [clone-mode sandbox](../../../.sbx-kits/splitsmart/README.md#clone-mode-and-vs-code) the branches above live in the sandbox's clone, and the same steps apply there. Removing the sandbox deletes the clone, including unpushed commits and untracked files.
+In a [clone-mode sandbox](../../.sbx-kits/splitsmart/README.md#clone-mode-and-vs-code) the branches above live in the sandbox's clone, and the same steps apply there. Removing the sandbox deletes the clone, including unpushed commits and untracked files.
 
 ## Changing this document
 

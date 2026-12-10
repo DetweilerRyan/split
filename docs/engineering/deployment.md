@@ -12,7 +12,7 @@ Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](..
 
 ## Which branches deploy
 
-[`vercel.json`](../../vercel.json)'s `git.deploymentEnabled` deploys `main` to production, and each branch named `preview/<name>` as a preview. No other branch deploys. [Verifying work](workflow/verifying-work.md#getting-a-preview) says how to get a preview.
+[`vercel.json`](../../vercel.json)'s `git.deploymentEnabled` deploys `main` to production, and each branch named `preview/<name>` as a preview. No other branch deploys. [Verifying work](../delivery/verifying-work.md#getting-a-preview) says how to get a preview.
 
 - **Keep `main` deploying when you change the patterns.** A branch deploys when any pattern that matches it is `true`.
 

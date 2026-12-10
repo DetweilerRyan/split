@@ -1,10 +1,10 @@
-# Workflow
+# Delivery
 
-The procedures for a piece of work, in the order it moves through them. A piece of work is one branch, checked out in its own worktree and delivered as one pull request; [starting work](starting-work.md) says how it is set up.
+How a decision becomes merged code: the procedures for a piece of work, in the order it moves through them. A piece of work is one branch, checked out in its own worktree and delivered as one pull request; [starting work](starting-work.md) says how it is set up.
 
-These procedures are for agents, and they run in a [Docker Sandbox](../../../.sbx-kits/splitsmart/README.md). They never run in the [dev container](../../../.devcontainer/README.md), which is for the owner's editing.
+These procedures are for agents, and they run in a [Docker Sandbox](../../.sbx-kits/splitsmart/README.md). They never run in the [dev container](../../.devcontainer/README.md), which is for the owner's editing.
 
-The [engineering index](../README.md) points here rather than to each procedure. Read this index, then each procedure whose "Read when" matches.
+[`AGENTS.md`](../../AGENTS.md) points here rather than to each procedure. Read this index, then each procedure whose "Read when" matches.
 
 ## How work moves
 
@@ -44,7 +44,7 @@ A session that picks up work an earlier session left follows [resuming work](res
 
 ## Adding a procedure
 
-Follow [Adding a procedure](../README.md#adding-a-procedure) in the engineering index, with two differences: write the procedure as `docs/engineering/workflow/<verb>-work.md`, named for the stage of the work it covers, and add its row to the index above instead of the engineering index.
+Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the engineering index, with two differences: write the procedure as `docs/delivery/<verb>-work.md`, named for the stage of the work it covers, and add its row to the index above instead of the engineering index.
 
 ## Changing this document
 

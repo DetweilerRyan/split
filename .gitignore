@@ -10,7 +10,7 @@ next-env.d.ts
 coverage/
 # The tooling's coverage report, which scripts/oxcrap/.oxcraprc.json scores
 coverage-tooling/
-# Branch worktrees (docs/engineering/workflow/starting-work.md)
+# Branch worktrees (docs/delivery/starting-work.md)
 .claude/worktrees/
 # Storybook's static build, which `npm run build-storybook` writes (docs/engineering/stories.md)
 storybook-static/

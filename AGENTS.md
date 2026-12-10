@@ -12,22 +12,23 @@ For extracting receipt data and generating SplitSmart room links, follow the [re
 
 SplitSmart is in **alpha** ([#329](https://github.com/DetweilerRyan/split/issues/329)): the owner is its only user, and nothing promises to stay stable between releases. Read these for the rules it relaxes:
 
+- [the delivery procedures](docs/delivery/README.md), for reviews, decisions, batching and CI on a pull request;
 - [Sync](docs/engineering/sync.md), before changing the room document's shape;
-- [the workflow procedures](docs/engineering/workflow/README.md), for reviews, decisions, batching and CI on a pull request;
 - [Deployment](docs/engineering/deployment.md), for which branches Vercel deploys.
 
 The quality bars stay: the definition of done below, and every testing rule.
 
 ## Where to read more
 
-| Document                                                                       | Read when                                                                                                                                                                      |
-| :----------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`docs/engineering/`](docs/engineering/README.md)                              | Before writing or changing code or tests, adding a dependency, or any branch, pull request, or post-merge task. Read the index, then each procedure whose "Read when" matches. |
-| [`docs/prose/single-source-of-truth.md`](docs/prose/single-source-of-truth.md) | Before writing, moving, or reviewing documentation, skill files, config comments, or issue and pull request text.                                                              |
-| [`docs/prose/clarity-and-brevity.md`](docs/prose/clarity-and-brevity.md)       | Before writing or rewriting instructions an agent will follow, or when asked to review a document for clarity or brevity.                                                      |
-| [`docs/sandbox/secrets.md`](docs/sandbox/secrets.md)                           | When a task needs a credential for a service, or an authenticated request is refused in a sandbox.                                                                             |
-| [Sandbox kit README](.sbx-kits/splitsmart/README.md)                           | Before starting, changing, or troubleshooting the Docker Sandbox.                                                                                                              |
-| [Dev container README](.devcontainer/README.md)                                | Before opening, changing, or troubleshooting the VS Code dev container.                                                                                                        |
+| Document                                                                       | Read when                                                                                                                        |
+| :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
+| [`docs/delivery/`](docs/delivery/README.md)                                    | Before any branch, worktree, pull request, or post-merge task. Read the index, then each procedure whose "Read when" matches.    |
+| [`docs/engineering/`](docs/engineering/README.md)                              | Before writing or changing code or tests, or adding a dependency. Read the index, then each procedure whose "Read when" matches. |
+| [`docs/prose/single-source-of-truth.md`](docs/prose/single-source-of-truth.md) | Before writing, moving, or reviewing documentation, skill files, config comments, or issue and pull request text.                |
+| [`docs/prose/clarity-and-brevity.md`](docs/prose/clarity-and-brevity.md)       | Before writing or rewriting instructions an agent will follow, or when asked to review a document for clarity or brevity.        |
+| [`docs/sandbox/secrets.md`](docs/sandbox/secrets.md)                           | When a task needs a credential for a service, or an authenticated request is refused in a sandbox.                               |
+| [Sandbox kit README](.sbx-kits/splitsmart/README.md)                           | Before starting, changing, or troubleshooting the Docker Sandbox.                                                                |
+| [Dev container README](.devcontainer/README.md)                                | Before opening, changing, or troubleshooting the VS Code dev container.                                                          |
 
 A document's `<name>.meta.md` sidecar holds its reasons and sources. Read a sidecar only when changing or questioning that document's rules, never to follow them.
 
@@ -35,8 +36,8 @@ A document's `<name>.meta.md` sidecar holds its reasons and sources. Read a side
 
 - **Don't add a dependency without the owner's approval.** Follow [Choosing and adding dependencies](docs/engineering/dependencies.md) before proposing or adding one.
 - **Don't merge `main` into a feature branch.** Rebase onto `origin/main` and update the branch with `git push --force-with-lease`. Never force-push `main`.
-- **Don't open a pull request as ready, merge one, or push to `main`.** Open pull requests as drafts and follow [Submitting work](docs/engineering/workflow/submitting-work.md). The owner merges.
-- **Don't act on the owner's feedback given in the session on an open pull request without recording it in the description's "Decisions made".** Any request in the session that changes an open pull request is feedback, including an approval or a choice between options you offered, even when it reads as a new task. Follow [Revising work](docs/engineering/workflow/revising-work.md).
+- **Don't open a pull request as ready, merge one, or push to `main`.** Open pull requests as drafts and follow [Submitting work](docs/delivery/submitting-work.md). The owner merges.
+- **Don't act on the owner's feedback given in the session on an open pull request without recording it in the description's "Decisions made".** Any request in the session that changes an open pull request is feedback, including an approval or a choice between options you offered, even when it reads as a new task. Follow [Revising work](docs/delivery/revising-work.md).
 - **Don't keep project knowledge in agent memory.** Claude Code auto memory is off for this repository (`autoMemoryEnabled: false` in [`.claude/settings.json`](.claude/settings.json)). Anything worth keeping (conventions, environment quirks, deferred work) belongs in the repository or in a GitHub issue.
 - **Don't put a credential in the repository or the sandbox.** Follow [Sandbox secrets](docs/sandbox/secrets.md).
 

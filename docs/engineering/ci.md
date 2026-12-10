@@ -8,7 +8,7 @@
 - **When run by hand,** from the Actions tab or with `gh workflow run ci.yml --ref <branch>`.
 - **On a pull request only while it has the `ci` label,** "Run CI on this pull request". Adding the label starts a run, and each push while it's on starts another. Without it, the run skips every job.
 - **A failing run doesn't block merging.** The `guard on main` ruleset requires no status checks. It requires a pull request, linear history and a rebase merge, and blocks force-pushes and deletion.
-- **A pull request needs no CI run.** [Submitting work](workflow/submitting-work.md#draft-until-done) says when to wait for one.
+- **A pull request needs no CI run.** [Submitting work](../delivery/submitting-work.md#draft-until-done) says when to wait for one.
 
 ## The Firewall workflow
 
@@ -50,7 +50,7 @@
    ```
 
 2. **Reproduce it locally** with the same `npm run` command, fix it, and push. Don't re-run a failed job hoping it passes; if a check fails in CI and passes locally, find out why.
-3. **Put a ready pull request back to draft** while CI fails, as [Submitting work](workflow/submitting-work.md#draft-until-done) says.
+3. **Put a ready pull request back to draft** while CI fails, as [Submitting work](../delivery/submitting-work.md#draft-until-done) says.
 
 ## Updating what CI runs
 

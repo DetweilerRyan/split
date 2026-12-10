@@ -25,7 +25,7 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 
 ## Mutants only a property kills
 
-- **A pointer, not the rule:** on #254 and #256, mutants only a property killed got no example test until the owner asked. So the review names it as a finding, and [property testing](../testing/property-testing.md) owns the rule. Its reasons are in [property testing's sidecar](../testing/property-testing.meta.md#where-the-rules-came-from).
+- **A pointer, not the rule:** on #254 and #256, mutants only a property killed got no example test until the owner asked. So the review names it as a finding, and [property testing](../engineering/testing/property-testing.md) owns the rule. Its reasons are in [property testing's sidecar](../engineering/testing/property-testing.meta.md#where-the-rules-came-from).
 
 ## Review rounds
 

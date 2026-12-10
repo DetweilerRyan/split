@@ -13,7 +13,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 const ignored = [
   ...configDefaults.exclude,
   '**/.next/**',
-  // Branch worktrees live inside the checkout (docs/engineering/workflow/starting-work.md).
+  // Branch worktrees live inside the checkout (docs/delivery/starting-work.md).
   '**/.claude/worktrees/**',
   // Stryker's sandbox is a copy of the repository while a mutation run is going.
   '**/.stryker-tmp/**',
