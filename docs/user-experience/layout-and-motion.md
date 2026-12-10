@@ -33,7 +33,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
   - **A sheet enters from its edge.**
 - **Crossfade a value that changes in place.**
 - **Keep every changing number's width steady with tabular figures.**
-- **Move things with a spatial spring only for the person's own input,** or for a move [What may move](#what-may-move) allows.
+- **Prefer moving things with a spatial spring only for the person's own input,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**
 - **Keep motion functional, saving a more noticeable entrance for a person's first arrival in this room,** such as their face on the others' phones.
 - **Let that entrance travel farther or scale from smaller, still with the standard springs.**
@@ -46,7 +46,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
   | Slow    | The whole screen   | 0.9, 300                    | 1, 800                      |
 
 - **Give a flick a damping of 0.8 at the stiffness of its size's row in the table above,** when scrolling doesn't drive it.
-- **Keep a damping of 0.9 for every other movement.**
+- **Keep a damping of 0.9 for every other movement the app animates.**
 - **Move a sheet taller than half the screen at the slow speed,** the whole screen's.
 - **Check that the spring you choose settles within 1% in under about 400 ms.**
 - **Let a new tap redirect the motion from where it is.**
@@ -57,9 +57,8 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Count what arrives while this phone is opening the room as the screen loading.**
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **A contained move this document allows may ease its own `width`.**
-- **Let such a move shift the bar's other controls within the bar.**
-- **Never shift a control the person is pressing,** [an invariant](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
-- **Avoid shifting anything outside the bar.**
+- **Let such a move shift a sticky bar's other controls within that bar.**
+- **Avoid shifting anything outside a sticky bar.**
 - **With reduced motion, make the movement the app adds instant.**
   - A scroll-snapped sheet's own scroll still follows the finger.
 - **With reduced motion, play fades and colour changes with the fast effects spring,** 150 ms at most.
