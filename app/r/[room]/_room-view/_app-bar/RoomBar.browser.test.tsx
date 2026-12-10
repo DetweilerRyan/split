@@ -33,18 +33,16 @@ async function renderBar(props: Partial<Props> = {}) {
   const screen = await render(<RoomBar {...all} />);
   return {
     screen,
+    /** What the stack of faces in Share draws, left to right: each initial, then any +N. */
+    circles: () =>
+      screen
+        .getByTestId('share-circle')
+        .elements()
+        .map((circle) => circle.getAttribute('data-label')),
     ...actions,
     bar: screen.getByRole('banner'),
     rerender: (next: Partial<Props>) => screen.rerender(<RoomBar {...all} {...next} />),
   };
-}
-
-/** What the stack of faces in Share draws, left to right: each face's initial, then any +N. */
-function drawnCircles(screen: Awaited<ReturnType<typeof renderBar>>['screen']) {
-  return screen
-    .getByTestId('share-circle')
-    .elements()
-    .map((circle) => circle.getAttribute('data-label'));
 }
 
 /** Turns reduced motion on for this test, and off again after it. */
@@ -85,38 +83,38 @@ describe('RoomBar', () => {
     });
 
     it('shows the word Invite, and no faces, while you are alone', async () => {
-      const { screen, bar } = await renderBar({ others: [] });
+      const { bar, circles } = await renderBar({ others: [] });
       await expect.element(bar.getByText('Invite', { exact: true })).toBeVisible();
-      expect(drawnCircles(screen)).toStrictEqual([]);
+      expect(circles()).toStrictEqual([]);
     });
 
     it('shows up to three faces by their initials, in the order people arrived', async () => {
-      const { screen } = await renderBar({ others: table.slice(0, 3) });
-      expect(drawnCircles(screen)).toStrictEqual(['B', 'C', 'D']);
+      const { circles } = await renderBar({ others: table.slice(0, 3) });
+      expect(circles()).toStrictEqual(['B', 'C', 'D']);
     });
 
     it('counts everyone past three faces in a +N bubble', async () => {
-      const { screen } = await renderBar({ others: table.slice(0, 9) });
-      expect(drawnCircles(screen)).toStrictEqual(['B', 'C', 'D', '+6']);
+      const { circles } = await renderBar({ others: table.slice(0, 9) });
+      expect(circles()).toStrictEqual(['B', 'C', 'D', '+6']);
     });
 
     it('ends with the new face in its place once someone joins, and the bubble counting', async () => {
-      const { screen, rerender } = await renderBar({ others: table.slice(0, 3) });
+      const { circles, rerender } = await renderBar({ others: table.slice(0, 3) });
       await rerender({ others: table.slice(0, 5) });
-      await vi.waitFor(() => expect(drawnCircles(screen)).toStrictEqual(['B', 'C', 'D', '+2']));
+      await vi.waitFor(() => expect(circles()).toStrictEqual(['B', 'C', 'D', '+2']));
     });
 
     it('takes a face away once its person has left, and the rest close the gap', async () => {
-      const { screen, rerender } = await renderBar({ others: table.slice(0, 3) });
+      const { circles, rerender } = await renderBar({ others: table.slice(0, 3) });
       await rerender({ others: table.slice(1, 3) });
-      await vi.waitFor(() => expect(drawnCircles(screen)).toStrictEqual(['C', 'D']));
+      await vi.waitFor(() => expect(circles()).toStrictEqual(['C', 'D']));
     });
 
     it('with reduced motion, takes a face away at once and shows a new one without animating', async () => {
       await reduceMotion();
-      const { screen, rerender } = await renderBar({ others: table.slice(0, 2) });
+      const { screen, circles, rerender } = await renderBar({ others: table.slice(0, 2) });
       await rerender({ others: table.slice(1, 3) });
-      await vi.waitFor(() => expect(drawnCircles(screen)).toStrictEqual(['C', 'D']), {
+      await vi.waitFor(() => expect(circles()).toStrictEqual(['C', 'D']), {
         timeout: 100,
       });
       const joined = screen.getByTestId('share-circle').last().element();
@@ -205,18 +203,20 @@ describe('RoomBar', () => {
 
     it('focuses the first item, and moves with the arrows, Home and End, wrapping', async () => {
       const { menu } = await openMenu();
-      const item = (name: RegExp) => menu.getByRole('menuitem', { name });
-      await expect.element(item(/^Edit receipt/)).toHaveFocus();
+      function item(label: string) {
+        return menu.getByRole('menuitem', { name: new RegExp(`^${label}`) });
+      }
+      await expect.element(item('Edit receipt')).toHaveFocus();
       await userEvent.keyboard('{ArrowDown}');
-      await expect.element(item(/^Restaurant details/)).toHaveFocus();
+      await expect.element(item('Restaurant details')).toHaveFocus();
       await userEvent.keyboard('{End}');
-      await expect.element(item(/^Change who you are/)).toHaveFocus();
+      await expect.element(item('Change who you are')).toHaveFocus();
       await userEvent.keyboard('{ArrowDown}');
-      await expect.element(item(/^Edit receipt/)).toHaveFocus();
+      await expect.element(item('Edit receipt')).toHaveFocus();
       await userEvent.keyboard('{ArrowUp}');
-      await expect.element(item(/^Change who you are/)).toHaveFocus();
+      await expect.element(item('Change who you are')).toHaveFocus();
       await userEvent.keyboard('{Home}');
-      await expect.element(item(/^Edit receipt/)).toHaveFocus();
+      await expect.element(item('Edit receipt')).toHaveFocus();
     });
 
     it('opens at the last item from the up arrow on its button', async () => {
