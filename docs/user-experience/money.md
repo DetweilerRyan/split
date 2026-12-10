@@ -1,13 +1,13 @@
 # Money
 
-How the room works out, shows and explains what each person owes, so the table can trust it. Each section applies the [design principles](design-principles.md) it names. How an amount is written, such as its currency and its digits, is in [Wording](wording.md#money).
+How the room works out, shows and explains what each person owes, so the table can trust it. Each section applies the [design principles](design-principles.md) it names. How an amount is written, such as its currency and its digits, is in [Wording](wording.md#money). Item, discount, tax, bill and rounding mean what [Wording's glossary](wording.md#terms) says.
 
 ## Exact amounts
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [its invariant](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
 - **Work in whole minor units of the amount's currency.**
-- **Round to a whole minor unit only where a split or a conversion makes a fraction,** and allocate it as below.
+- **Round to a whole minor unit only where a split or a conversion makes a fraction.**
 - **Allocate so the parts add up exactly to the whole.**
 - **Give a leftover minor unit by a rule that evens out over the bill, not to the same person every time.**
 - **Never allocate a leftover minor unit at random.**
@@ -18,7 +18,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works), [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and [its invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) on tips and singling out.
 
 - **Split tax, service charge and tip in proportion to the amount each person claimed, counting only items priced above zero.**
-- **Count them in the unclaimed figure only while nobody has claimed an item priced above zero.**
+- **Don't split again tax already included in item prices.**
+- **Count tax, service charge and tip in the unclaimed figure only while nobody has claimed an item priced above zero.**
 - **Record the tip that was paid, as an amount.**
 - **Offer no preset tip buttons,** such as percentages to pick from.
 
@@ -35,7 +36,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
     - the rate;
   - **for the table,** the reconciliation [below](#adding-up).
 - **Show rounding in a person's breakdown,** as the minor unit it moved, such as "+€0.01 rounding".
-- **Prefer keeping it off the at-a-glance figure.**
+- **Prefer leaving the rounding line off the at-a-glance figure.**
 - **Write a rounding line in the currency of the amount it adjusts.**
 
 ## Adding up

@@ -63,6 +63,8 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **Transitions, the noticeable entrance, loading and the bar's outside are now "avoid" or "keep for".** "Never block a tap" is an invariant, so the rule keeps only the redirect. Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 - **"Keep motion functional" and the noticeable entrance are one rule,** and the entrance plays on the others' phones, from the twelfth review of #353, on 2026-12-10. Reconnecting isn't an arrival, so it gets none. **(house choice)**
 - **The flick's stiffness is its size's row in the springs table,** worded in the twelfth review of #353, on 2026-12-10. **(house choice)**
+- **A scroll-snapped sheet opened or closed by a button or Escape scrolls smoothly,** so the browser's own timing moves it, as a drag does. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
+- **A removed thing with nowhere to go fades out, and what follows slides into its gap,** so the removal shows where it went. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
 
 ## Gestures
 
@@ -71,7 +73,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **The section also serves _accessibility_,** since a gesture is a shortcut for a visible control. Added in the first review of #353, on 2026-12-10. **(house choice)**
 - **Building a drag on the page's scrolling** keeps the browser's own momentum, rubber-banding and accessibility. Writing it by hand is more code, and often feels worse. **(opinion)**
 - **A gesture as a shortcut for a visible control** keeps every action reachable without one: by a screen reader, a switch or a mouse. **(house choice)**, from _accessibility_.
-- **Pointer-tracking code is now "prefer scrolling".** A gesture stays a shortcut, never the only way, since WCAG 2.5.1 requires a single-pointer alternative. Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
+- **Pointer-tracking code is now "prefer scrolling".** A gesture stays a shortcut, never the only way, since WCAG 2.5.1, [Pointer Gestures](https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html), requires a single-pointer alternative **(evidence)**. Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 
 ## Fitting a narrow phone
 

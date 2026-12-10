@@ -17,6 +17,7 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 - **A discount is an item with a negative amount,** so the rules for items cover it, from the fourteenth review of #353, on 2026-12-10. **(house choice)**
 - **The key-word example is "Tip: €8.00", not a percentage,** since Money records the tip as an amount. Changed in the fourteenth review of #353, on 2026-12-10. **(house choice)**
 - **A receipt's cash-rounding line is an item, not rounding,** since the receipt prints it, from the thirteenth review of #353, on 2026-12-10. **(house choice)**
+- **The tax row is a definition only,** and Money states the rule against splitting included tax again. "Amount" left the receipt total's "Not" column, since amounts are a general word. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
 
 ## Style
 
@@ -35,7 +36,7 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 ## Money
 
 - **Currency codes when more than one currency shows** are from Shopify Polaris's [Formatting localized currency](https://polaris.shopify.com/foundations/formatting-localized-currency). That page now redirects, so the rule came from search results' snippets of it. **(evidence)**, unverified: read only in snippets; applying it here is a **(house choice)**.
-- **The sign's place is left to `Intl.NumberFormat`,** which puts it where the viewer's locale does, such as -$4.20 in en-US. The first rule, from Polaris, put the minus before the symbol, which describes only en-US. The app formatted in the viewer's locale when checked in the code on 2026-12-10, so the post-merge review of 2026-12-10 replaced it. **(house choice)**
+- **The sign's place was left to `Intl.NumberFormat`,** which puts it where the viewer's locale does, such as -$4.20 in en-US. The first rule, from Polaris, put the minus before the symbol, which describes only en-US. The app formatted in the viewer's locale when checked in the code on 2026-12-10, so the post-merge review of 2026-12-10 replaced it. **(house choice)**
 
 - **The money rules added on 2026-12-10,** with [Money](money.md): all minor digits, right-aligned tabular figures, one way to write a rate, "estimated" spelled out, and naming what an amount is. They came from the owner's research request on Stripe, Monzo and Shopify, as [Money's sidecar](money.meta.md#the-document) records. Stripe's [currencies](https://docs.stripe.com/currencies) backs the minor digits; Shopify's price display guidelines don't cover them. **(evidence)** The rest are house rules. **(house choice)**
 - **The glossary's money rows** are the coordinating session's. **(house choice)**

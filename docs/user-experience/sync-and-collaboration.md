@@ -22,14 +22,15 @@ Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-see
 Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
 - **Show in presence only the people online right now,** in the order they arrived.
-- **Freeze presence as it was while this phone is reconnecting or offline,** and dim it to mark it.
+- **Freeze presence as it was while this phone is reconnecting or offline.**
+- **Dim frozen presence.**
 - **Say in words that frozen presence is as of when this phone lost touch.**
-- **Keep a newcomer out of presence too, until they've said who they are.**
+- **Keep a newcomer out of presence until they've said who they are.**
 - **Show a newcomer which receipt they're joining on the joining screen.**
 
 ## Waiting
 
-Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
 - **Aim to show what a wait produces within about 400 ms.**
 - **Wait about 400 ms before showing progress.**

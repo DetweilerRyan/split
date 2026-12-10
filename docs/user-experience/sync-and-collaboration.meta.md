@@ -25,7 +25,7 @@ Later decisions, the same day, narrowed and settled parts of it:
 
 - **(evidence)** checked in the code on 2026-12-10: a change applied to this phone's copy at once, Liveblocks relayed updates without approving them, and offline changes persisted locally.
 - **Every copy converges.** Yjs is a CRDT: "As long as all changes eventually arrive, the documents will sync", and "The order in which document updates are applied doesn't matter" ([Yjs docs](https://docs.yjs.dev/)). This is strong eventual consistency. **(evidence)**
-- **Offline changes stay on the phone.** y-indexeddb's page says it "Makes offline editing possible" ([y-indexeddb](https://docs.yjs.dev/ecosystem/database-provider/y-indexeddb)). **(evidence)** On reconnecting, Liveblocks' Yjs provider sends the updates the other copies lack; that step is from the provider's documented role, not read in its code, so it's unverified. That's why the offline message can say changes "will sync when you reconnect".
+- **Offline changes stay on the phone.** y-indexeddb's page says it "Makes offline editing possible" ([y-indexeddb](https://docs.yjs.dev/ecosystem/database-provider/y-indexeddb)). **(evidence)** On reconnecting, Liveblocks' Yjs provider sends the updates the other copies lack; that step is from the provider's documented role, not read in its code, so it's unverified. **(evidence)** checked in the code on 2026-12-10: the offline message said changes "will sync when you reconnect", which this supports.
 - **Changes at the same time merge with no conflict to resolve.** Yjs's shared types "automatically merge without merge conflicts" ([Yjs docs](https://docs.yjs.dev/)). **(evidence)**
 - **Two changes to the same key keep one value, the same on every copy.** Sync calls it last-writer-wins, in its rule against writing a repair back. Yjs's FAQ says "The ClientID is used for conflict resolution" ([FAQ](https://docs.yjs.dev/api/faq)). **(evidence)** The docs read didn't say which write wins, so the document says only that one does, the same everywhere.
 - **Two people's claims on one item both count.** **(evidence)** checked in the code on 2026-12-10: each claim had its own key, so both survived.
@@ -40,12 +40,14 @@ Later decisions, the same day, narrowed and settled parts of it:
 - **Online people only, frozen and dimmed while offline:** the owner's decisions on [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590787413), after [the decisions on who's in the room](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830). **(house choice)**
 - **Nobody in the room until they've said who they are,** with the receipt they're joining shown first: the owner's decisions on [#339](https://github.com/DetweilerRyan/split/issues/339#issuecomment-7594429056). **(house choice)**
 - **Whose claim each one is** is what the room stores, so it's what the screen can show truthfully. Figma shows who is changing what, from the session's knowledge of the product, not [the linked post](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), which covers only the sync technology **(anecdote)**, unverified. The room has no record of who tapped, so it doesn't. Showing that, rather than a conflict dialog, is a design choice. **(opinion)**
+- **Freezing and dimming are separate rules,** one instruction each. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
 
 ## Waiting
 
 - **About 400 ms** is the [Doherty threshold](https://lawsofux.com/doherty-threshold/), which the linked page says is a 1982 paper by Doherty and Thadani in the IBM Systems Journal. **(evidence)**, unverified: the original wasn't read. It's kept as a guide, not a limit.
 - **Opening a room waits** for storage, not only the network. **(evidence)** checked in the code on 2026-12-10: the room loaded its stored copy, then connected.
 - **"No spinners"** for edits is Ink & Switch's local-first ideal ([local-first software](https://www.inkandswitch.com/essay/local-first/)), which the room meets for its own changes. **(opinion)**, as an essay's ideal.
+- **Waiting serves _honest interface_,** since it's about showing what's true while something loads. _One shared table_ no longer fit it. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
 
 ## Splitting a claimed item
 
