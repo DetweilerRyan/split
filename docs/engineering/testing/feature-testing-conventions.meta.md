@@ -70,6 +70,14 @@ Researched on 2026-12-10. The owner approved, in the session that day:
 - writing the conventions now, and refactoring the existing steps to match later;
 - deferring the checker for duplicated step wording, as [Linting and formatting features](#linting-and-formatting-features) records.
 
+Later that day, on [#343](https://github.com/DetweilerRyan/split/pull/343), the owner answered four open points:
+
+- the interaction exception for an `And` after a `When`, with no new lint;
+- avoiding possessive pronouns in steps;
+- accepting the rules reworded or added in review, adjusting three: one question per thing read, the `Background:` rule, and the interaction exception.
+
+Quotes marked "summarised" were summarised by a research agent. Check them against the source before quoting them exactly.
+
 ### Phrasing a feature
 
 - **Job stories in the feature's description.** [Designing a UI](../../discovery/designing-ui.md) owns how a job story is written, and its sidecar says why job stories.
@@ -77,17 +85,24 @@ Researched on 2026-12-10. The owner approved, in the session that day:
   - **Why "I" is fine there but not in steps:** the job story is the user's voice; a step names who acts.
 - **A `Rule:` per business rule.** `Rule:` groups the scenarios that illustrate one business rule ([Gherkin reference](https://cucumber.io/docs/gherkin/reference/); [Nagy and Rose, ch. 8](https://www.manning.com/preview/effective-behavior-driven-development/chapter-8)). Example Mapping lays a story out as rules, examples and questions, and many rules mean the story should be sliced ([Example Mapping](https://cucumber.io/blog/bdd/example-mapping-introduction/)). So the jobs live in the description, and rules group the scenarios under them. playwright-bdd 9.2.1 and gplint 2.6.1 both accept `Rule:`, checked locally.
 - **Outcome titles in the present tense,** as in Cucumber's own examples, such as "Free subscribers see only the free articles".
-- **One When–Then pair per scenario** ([SmartBear, best practices](https://support.smartbear.com/cucumberstudio/docs/tests/best-practices.html)).
-- **Avoid an `And` after a `When`.** It is a second action, so it breaks the one When–Then pair as much as a second `When` does.
-- **Strong defaults, not bans.** One When–Then pair, no `And` after `When`, and five steps were softened to "prefer" or "avoid" on 2026-12-10. That follows [design principles](../../user-experience/design-principles.md)' stance that "never" is kept for invariants, hard technical facts and definitions. It was the session's call on [#343](https://github.com/DetweilerRyan/split/pull/343).
-- **Steps the rule needs, real-looking data, five or fewer where possible:** from BRIEF. It asks for business language, real data, intention-revealing, essential, focused and brief scenarios, ideally five steps or fewer ([Nagy and Rose, ch. 7](https://www.manning.com/preview/effective-behavior-driven-development/chapter-7)).
+- **One When–Then pair per scenario** ([SmartBear, best practices](https://support.smartbear.com/cucumberstudio/docs/tests/best-practices.html); [Automation Panda, writing good Gherkin](https://automationpanda.com/2017/01/30/bdd-101-writing-good-gherkin/), an opinion).
+- **Avoid an `And` after a `When`, except for an interaction.** An `And` after a `When` is a second action. When another person's action is the behaviour under test, the owner allowed it on 2026-12-10.
+  - **Liz Keogh:** "Sometimes – very occasionally – we need more than one when". In her comments, she calls two Whens in an interaction "valid BDD" (summarised; [On multiple Givens, Whens and Thens](https://lizkeogh.com/2019/05/06/on-multiple-givens-whens-and-thens/)).
+  - **Serenity BDD** shows scenarios where several actors act in turn ([advanced patterns](https://serenity-bdd.github.io/docs/cucumber/advanced-patterns)).
+  - **SmartBear** allows two or three `And` steps (summarised; [best practices](https://support.smartbear.com/cucumberstudio/docs/tests/best-practices.html)).
+  - **One `Then` for each person who sees an outcome,** so an interaction's scenario says who sees what.
+  - **Why a default, not a lint:** checked in gplint 2.6.1 on 2026-12-10, it has no inline or per-file disable, only `.gplintignore`. A strict lint couldn't give interactions an exception.
+- **Strong defaults, not bans.** One When–Then pair and five steps were softened to "prefer" on 2026-12-10, as the session's call on #343. That follows [design principles](../../user-experience/design-principles.md)' stance that "never" is kept for invariants, hard technical facts and definitions.
+- **Steps the rule needs, real-looking data, five or fewer where possible:** from BRIEF ([Rose, Keep your scenarios BRIEF](https://cucumber.io/blog/bdd/keep-your-scenarios-brief/); [Nagy, clean up bad BDD scenarios](https://gasparnagy.com/2019/05/clean-up-bad-bdd-scenarios/)). It asks for business language, real data, intention-revealing, essential, focused and brief scenarios, ideally five steps or fewer ([Nagy and Rose, ch. 7](https://www.manning.com/preview/effective-behavior-driven-development/chapter-7)).
 - **What, not how.** Cucumber's test for a declarative step is "Will this wording need to change if the implementation does?" ([Writing better Gherkin](https://cucumber.io/docs/bdd/better-gherkin/)). It merged with the existing rule "When a feature names how the system is built, reword it in its user's words", rather than becoming a second rule.
-- **A `Background:` of four lines or fewer.** Cucumber suggests higher-level steps for a background longer than four lines ([Gherkin reference](https://cucumber.io/docs/gherkin/reference/)). The owner approved "four lines" and the threshold of three scenarios. A `Background:` runs before every scenario in its feature, so it holds only setup they all repeat.
+- **A `Background:` of four lines or fewer.** Cucumber suggests higher-level steps for a background longer than four lines ([Gherkin reference](https://cucumber.io/docs/gherkin/reference/)). A `Background:` runs before every scenario in its feature, so it holds only setup they all repeat.
+  - **No threshold of three scenarios.** The approved list had one; the owner dropped it on 2026-12-10, to follow Cucumber's reference.
 
 ### Writing a step
 
 - **Third person, an actor named in every step, pronouns only when unambiguous** ([Nagy and Rose, ch. 9](https://www.manning.com/preview/effective-behavior-driven-development/chapter-9)). Never mix "I" with the third person ([SmartBear, best practices](https://support.smartbear.com/cucumberstudio/docs/tests/best-practices.html)). It tightened the existing rule to name an actor in every step, Claude included. Checked in the features on 2026-12-10: some steps had Claude act without an actor.
-- **Data, the interface and assertions stay out of steps.** In the Screenplay, tasks are "the primary component of code reuse", and the advice is to "Model the expected process, not the existing implementation" ([Serenity/JS, Screenplay pattern](https://serenity-js.org/handbook/design/screenplay-pattern/); [InfoQ, Beyond Page Objects](https://www.infoq.com/articles/Beyond-Page-Objects-Test-Automation-Serenity-Screenplay/)). A step that builds data, uses locators or makes several assertions can't be reused by a step phrased differently. These tightened the existing rule to keep step definitions thin.
+  - **No possessive pronouns:** a possessive changes with the actor, so `{word} pays her share` is wrong for Bob. Alternation could cover it, but alternation stays for tense. The owner chose this on 2026-12-10.
+- **Data, the interface and assertions stay out of steps.** In the Screenplay, tasks are "the primary component of code reuse", and the advice is to "Model the expected process, not the existing implementation" ([Serenity/JS, Screenplay pattern](https://serenity-js.org/handbook/design/screenplay-pattern/); [InfoQ, Beyond Page Objects](https://www.infoq.com/articles/Beyond-Page-Objects-Test-Automation-Serenity-Screenplay/)). A step that builds data, uses locators or makes several assertions can't be reused by a step phrased differently. These tightened the existing rule to keep step definitions thin, with the work in rich tasks.
 - **A second check in its own `And` step.** The owner's approved list said "extra checks go in the question". Review on #343 moved a second check to its own step. Checked in the code on 2026-12-10: an end-to-end question returns a `Locator`, which holds no checks.
 - **Custom parameter types for closed sets of domain words** ([Cucumber expressions](https://cucumber.io/docs/cucumber/cucumber-expressions/)). Checking the word once in the type takes the check out of every step that uses it.
   - **Not an `{actor}` type:** checked in playwright-bdd 9.2.1's types on 2026-12-10, a parameter type's transformer gets only the matched strings. So it can't return the scenario's actor, and steps keep `actorCalled(name)`.
@@ -96,7 +111,7 @@ Researched on 2026-12-10. The owner approved, in the session that day:
 
 - **Phrase for Given and When alike.** Cucumber and playwright-bdd don't use the keyword to match a step ([Gherkin reference](https://cucumber.io/docs/gherkin/reference/); [playwright-bdd, keywords matching](https://github.com/vitalets/playwright-bdd/blob/main/docs/writing-steps/keywords-matching.md)). Alternation such as `joins/joined` covers tense; it needs no spaces around the slash ([Cucumber expressions](https://cucumber.io/docs/cucumber/cucumber-expressions/)).
 - **Step files by domain concept.** Cucumber lists feature-coupled step definitions, and conjunction steps, as anti-patterns, and groups steps by domain concept ([anti-patterns](https://cucumber.io/docs/guides/anti-patterns/); [step organization](https://cucumber.io/docs/gherkin/step-organization/)). End-to-end testing's file table changed from `<journey>.steps.ts` to `<concept>.steps.ts` to match.
-- **Reuse or generalise before adding, one question per thing read.** The audit below found most steps used once, and near-duplicates reading the same thing through two questions.
+- **Reuse or generalise before adding, one question per thing read.** The second is a preference, as the owner asked on 2026-12-10. The audit below found most steps used once, and near-duplicates reading the same thing through two questions.
 
 ### The audit
 
