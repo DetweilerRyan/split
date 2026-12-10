@@ -9,8 +9,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Work in whole minor units of the amount's currency.**
 - **Round to a whole minor unit only where a split or a conversion makes a fraction,** and allocate it as below.
 - **Allocate so the parts add up exactly to the whole.**
-- **Give a leftover minor unit by a rule that evens out over the bill.**
-- **Avoid giving a leftover minor unit to the same person every time.**
+- **Give a leftover minor unit by a rule that evens out over the bill, not to the same person every time.**
 - **Never allocate a leftover minor unit at random.**
 - **Round a percentage for display.**
 
@@ -19,7 +18,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works), [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and [its invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) on tips and singling out.
 
 - **Split tax, service charge and tip in proportion to the amount each person claimed, counting only items priced above zero.**
-- **Count them in the unclaimed figure only while nobody has claimed anything.**
+- **Count them in the unclaimed figure only while nobody has claimed an item priced above zero.**
 - **Record the tip that was paid, as an amount.**
 - **Offer no preset tip buttons,** such as percentages to pick from.
 
@@ -36,7 +35,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
     - the rate;
   - **for the table,** the reconciliation [below](#adding-up).
 - **Show rounding in a person's breakdown,** as the minor unit it moved, such as "+€0.01 rounding".
-- **Prefer keeping it off the headline total.**
+- **Prefer keeping it off the at-a-glance figure.**
 - **Write a rounding line in the currency of the amount it adjusts.**
 
 ## Adding up
@@ -45,7 +44,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **Reconcile in one visible line,** such as "Everyone owes €84.00 + unclaimed €6.50 = bill €90.50".
 - **Flag the line when the items, tax and service charge don't add up to the printed receipt total, or an amount can't be read.**
-- **When the receipt's figures disagree, show the items' sum and the printed total.**
+- **When the receipt's figures disagree, show the sum of the items, tax and service charge beside the printed total.**
 - **Make any summary a person copies or shares match the line.**
 
 ## States

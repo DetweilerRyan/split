@@ -42,5 +42,5 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 
 ## Checking
 
-- **axe runs in every story,** as [Stories](../engineering/stories.md#running-them) says, so the check isn't restated here. **(evidence)**
+- **axe runs in every story,** as [Stories](../engineering/stories.md#running-them) says, so the check isn't restated here. **(house choice)**
 - **axe catches only part of WCAG,** so the rules above still need a person's eye. **(opinion)**

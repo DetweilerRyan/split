@@ -6,7 +6,8 @@ When a screen interrupts a person, which states it shows, and which controls it 
 
 Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 
-- **Offer undo in a snackbar at the bottom of the screen, over the page.**
+- **Offer undo for a change that removes or overwrites something the person can't simply redo with the same control.**
+- **Show undo in a snackbar at the bottom of the screen, over the page.**
 - **While a dialog or sheet is open, show the snackbar at the bottom of its layer,** in front of it.
 - **Show one snackbar or toast at a time.**
 - **Keep an undo snackbar until the person's next tap or keypress anywhere but Undo,** not on a timer.
@@ -47,7 +48,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 
 - **Start showing every press on touch-down,** as a tint that fades in with the fast effects spring.
 - **Draw the tint over the control, without changing the layout.**
-- **Act on release, never on `pointerdown`,** [an invariant](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
+- **Act on release, never on touch-down,** [an invariant](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 - **Cancel the tap when the finger moves off the control, or starts a scroll.**
 
 ## Controls
@@ -65,6 +66,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
   - a close button when there's nothing to apply.
 - **Let a swipe, a tap outside and Escape all close a sheet.**
 - **Ask before discarding typed text whichever way it closes,** as [Interrupting](#interrupting) says. [React](../engineering/react.md#layout) says how it's built.
+- **If the person keeps their text, the sheet returns to open.**
 - **Show one sheet at a time.**
 
 ## Changing this document

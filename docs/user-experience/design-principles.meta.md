@@ -99,7 +99,7 @@ Each principle's sources, and the decisions on #316 and after that it generalise
 - **It mirrors _earned complexity_** in the code principles, for what a person sees. **(house choice)**
 - **Limit:** simple to use can mean more work behind one screen, as GOV.UK's "do the hard work" says, so this isn't a case against building. **(opinion)**
 - **Decisions it came from:**
-  - "keep this simple" for a full room, in the same comment, with the WebRTC options for more phones set aside **(house choice)**;
+  - "keep this simple" for a full room, in the same #338 comment, with the WebRTC options for more phones set aside **(house choice)**;
   - side-by-side phone widths in Storybook deferred. **(house choice)**
 
 ### 7. One shared table
@@ -133,12 +133,12 @@ Each principle's sources, and the decisions on #316 and after that it generalise
   - Material Design 1's [introduction](https://webarchive.library.unt.edu/web/20160706101945mp_/http://www.google.com/design/spec/material-design/introduction.html) (archived), whose "material as metaphor" is the owner's starting point **(evidence)**;
   - Material 1's [material motion](https://m1.material.io/motion/material-motion.html) and [duration and easing](https://m1.material.io/motion/duration-easing.html) pages **(evidence)**;
   - Material 3's springs, from Google's [Motion.md](https://raw.githubusercontent.com/material-components/material-components-android/master/docs/theming/Motion.md) in its Android components repository. The m3.material.io pages render only with JavaScript, so the values were read there instead **(evidence)**;
-  - Apple's [Human Interface Guidelines on motion](https://developer.apple.com/design/human-interface-guidelines/motion), and [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) from WWDC 2018 **(evidence)**.
+  - Apple's [Human Interface Guidelines on motion](https://developer.apple.com/design/human-interface-guidelines/motion), and [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) from WWDC 2018 **(evidence)**; the talk is unverified, since it wasn't rechecked.
 - **The statement and the decide-by question are the coordinating session's wording,** from those sources. That a change with no visible path makes a person rebuild the screen is the principle's reason, not a measured finding. **(opinion)**
 - **No visible bounce** is the owner's choice over Material 3's bouncier expressive motion, so motion stays quiet beside _calm_. **(house choice)**
 - **Motion.md labels its springs only by speed and kind,** never "standard" or "expressive". Calling the springs used "standard" is this repository's name, and that Material 3 has expressive motion is the session's knowledge of Material, not from Motion.md. **(house choice)**
-- **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying to have the motion follow that gesture". **(evidence)** The survey's other ideas are listed [below](#the-survey-of-other-guidelines).
-- **Following the finger, and carrying on at its speed,** are from the same talk. **(evidence)**
+- **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying to have the motion follow that gesture". **(evidence)**, checked against the talk's transcript in the second review of #353, on 2026-12-10. The survey's other ideas are listed [below](#the-survey-of-other-guidelines).
+- **Following the finger, and carrying on at its speed,** are from the same talk. **(evidence)**, unverified: the talk wasn't rechecked.
 - **The overshoot example is a flicked card,** since a sheet uses scrolling's own momentum. Changed in the tenth review of #353, on 2026-12-10. **(house choice)**
 - **Superseded: "After the screen loads, nothing pops in, vanishes or jumps"** replaced "Nothing appears" over the two reviews of #353, on 2026-12-10, so the principle agrees with the rule that nothing animates in on load. **(house choice)** Softened later, as [Defaults and invariants](#defaults-and-invariants) says.
 

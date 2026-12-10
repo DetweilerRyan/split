@@ -48,6 +48,7 @@ How motion is written. [Layout and motion](../user-experience/layout-and-motion.
 - **Use the `linear()` tokens for motion that doesn't start from a drag.**
 - **Animate a thrown element that scrolling doesn't drive with a small per-frame spring,** or Web Animations keyframes generated on release. Use no library for it.
 - **Make that spring's movement instant under reduced motion.**
+- **Write pointer-tracking code only for a drag scrolling can't drive.**
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **Let a contained move that Layout and motion allows ease its own `width`.**
 
