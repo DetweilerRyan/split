@@ -42,7 +42,8 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 
 - **One reconciliation line** follows Polaris's DataTable, whose summary row totals the columns ([DataTable README, 4.6.1](https://unpkg.com/@shopify/polaris@4.6.1/docs/components/DataTable/README.md)). **(evidence)**
 - **Polaris's live pages redirect,** so they were read from that package mirror. Shopify's [price display guidelines](https://shopify.dev/themes/pricing-payments/price-display-ux-guidelines) add that "Cart and checkout totals should always use explicit currency formatting". **(evidence)**
-- **The line in the receipt's currency, with the converted total beside it,** is the coordinating session's call in the third review of #353, on 2026-12-10, so the line adds up in the currency the receipt was paid in. **(house choice)**
+- **The reconciliation line's currency moved to [#349](https://github.com/DetweilerRyan/split/issues/349).** The third review of #353 had set it in the receipt's currency, with the converted total beside it. The owner decided in the fifth review of #353, on 2026-12-10 to prune feature-level edge cases from these documents into the issues they serve, for each feature's own design. **(house choice)**
+- **The copied summary's gap was checked in `exportText.ts` in the fifth review of #353, on 2026-12-10:** it lists each person's lines and items, and the total, but no unclaimed money.
 - **The copied summary matching the line** keeps one truth in and out of the app, as _one shared table_ asks. **(house choice)**
 
 ## States

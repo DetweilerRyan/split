@@ -32,22 +32,18 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 ## Vibration
 
-Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
 - **Don't use vibration.**
 
 ## Focus
 
-Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress).
 
-- **Move focus only on the person's own action,** such as opening or closing a dialog, or when the focused control is deleted.
-- **When anyone deletes the focused control, move focus to the same control in the next row.**
-  - **If it was the last row,** move focus to the same control in the previous row.
-  - **If the list is now empty,** move focus to the list's heading.
+- **Move focus only on the person's own action,** such as opening or closing a dialog, or when the focused control goes away.
+- **When the focused control goes away, move focus to a sensible nearby control,** never to the page.
 - **Never move focus for any other change someone else makes.**
-- **Put an undo snackbar's Undo next in tab order after wherever focus is when it appears.** That includes where a deletion just moved focus.
-- **Leave focus where it is when the snackbar appears.**
-- **After Undo, move focus to the same control in the restored row.**
+- **Make an undo snackbar's Undo reachable by keyboard and screen reader** without moving focus to it.
 
 ## Checking
 

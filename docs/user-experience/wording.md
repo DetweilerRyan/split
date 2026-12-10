@@ -65,14 +65,14 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 ## People
 
-Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).
+Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress).
 
 - **Never single anyone out in front of the table,** such as "Priya hasn't paid". Say what the table has left to do instead, such as "3 drinks still to settle".
 
 ## Known exceptions
 
 - **The identity dialog's name field has the accessible name "Participant name"** (`IdentityModal.tsx`), not a word from the glossary. [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
-- **A refused name shows its message in a toast, not beside the field, and says "participant"** (`useIdentity.ts`). The field also clears what was typed (`IdentityModal.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) moves the message beside the field, keeps the text and drops the word.
+- **A refused name shows its message in a toast, not beside the field** (`useIdentity.ts`). The field also clears what was typed (`IdentityModal.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) moves the message beside the field and keeps the text.
 - **An empty per-person list announces "No participants yet."** (`ParticipantCards.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) rewords it.
 - **Share's accessible name says "Connecting" or "Connected"** (`whoIsHereDisplay.ts`), not "opening" or "online". [#344](https://github.com/DetweilerRyan/split/issues/344) rewords them.
 - **The identity dialog's eyebrow reads "Live P2P session"** (`IdentityModal.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) rewords it.
