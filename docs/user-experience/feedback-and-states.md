@@ -12,6 +12,7 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **Show one snackbar or toast at a time.**
 - **Keep an undo snackbar until the person's next tap or keypress anywhere but Undo,** not on a timer.
 - **When it goes, let any new snackbar or toast take its place.**
+- **Hold a toast the person didn't cause until the undo goes,** such as "Exchange rate unavailable offline". Nothing replaces an undo before the person's next tap or keypress.
 - **Make Undo reachable by keyboard and screen reader** as [Accessibility](accessibility.md#focus) says.
 - **You may let a status toast, such as "Room link copied.", time out.**
 - **Announce a snackbar or toast as a status message,** as [Accessibility](accessibility.md#names) says.
