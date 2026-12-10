@@ -8,6 +8,12 @@ import { InviteCard } from './InviteCard';
 
 const url = 'https://split.example/r/trattoria-luigi-7f3k';
 
+/** The card's name, as one button: its words. */
+const card = 'Splitting with the table? Tap for a bigger code to scan, or the link to send.';
+
+/** The slim row's name, once the card is hidden: its words. */
+const rowName = 'Invite the table Show QR';
+
 async function renderCard() {
   const onShare = vi.fn();
   const screen = await render(<InviteCard url={url} onShare={onShare} />);
@@ -35,19 +41,45 @@ function roomTop(count: number, card: ReactNode) {
 }
 
 describe('InviteCard', () => {
-  it("shows the room's code and shares the link", async () => {
-    const { screen, onShare } = await renderCard();
+  it('is one button, besides its ×, that says what it opens', async () => {
+    const { screen } = await renderCard();
     await expect
-      .element(screen.getByRole('img', { name: 'QR code for the room link' }))
-      .toBeVisible();
-    await expect.element(screen.getByText('Splitting with the table?')).toBeVisible();
-    await expect.element(screen.getByText('They scan this, or you send the link.')).toBeVisible();
+      .element(screen.getByRole('button', { name: card, exact: true }))
+      .toHaveTextContent(
+        'Splitting with the table?Tap for a bigger code to scan, or the link to send.',
+      );
     await expect.element(screen.getByRole('button', { name: 'Hide invite' })).toBeVisible();
+    await expect.element(screen.getByTestId('invite-qr')).toBeVisible();
     await expect
-      .element(screen.getByRole('button', { name: 'Show the invite' }))
+      .element(screen.getByRole('button', { name: 'Share link' }))
       .not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Share link' }));
+    await expect
+      .element(screen.getByRole('button', { name: rowName, exact: true }))
+      .not.toBeInTheDocument();
+    const hide = screen.getByRole('button', { name: 'Hide invite' }).element();
+    expect(screen.getByRole('button', { name: card, exact: true }).element().contains(hide)).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ['its words', 'Splitting with the table?'],
+    ['its code', null],
+  ] as const)('opens sharing when you tap %s', async (_part, text) => {
+    const { screen, onShare } = await renderCard();
+    await userEvent.click(text === null ? screen.getByTestId('invite-qr') : screen.getByText(text));
     expect(onShare).toHaveBeenCalledOnce();
+  });
+
+  it('opens sharing with Enter or Space, and reaches the × with Tab', async () => {
+    const { screen, onShare } = await renderCard();
+    await userEvent.keyboard('{Tab}');
+    await expect.element(screen.getByRole('button', { name: card, exact: true })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    expect(onShare).toHaveBeenCalledTimes(2);
+    await userEvent.keyboard('{Tab}');
+    await expect.element(screen.getByRole('button', { name: 'Hide invite' })).toHaveFocus();
   });
 
   it('gives the × a touch target of at least 32px', async () => {
@@ -63,18 +95,16 @@ describe('InviteCard', () => {
   it('shrinks to a row with the ×, focusing the row, and opens again from it, focusing the ×', async () => {
     const { screen, onShare } = await renderCard();
     await userEvent.click(screen.getByRole('button', { name: 'Hide invite' }));
-    const row = screen.getByRole('button', { name: 'Show the invite' });
+    const row = screen.getByRole('button', { name: rowName, exact: true });
     await expect.element(row).toHaveFocus();
     await expect.element(screen.getByText('Invite the table')).toBeVisible();
     await expect
-      .element(screen.getByRole('img', { name: 'QR code for the room link' }))
+      .element(screen.getByRole('button', { name: card, exact: true }))
       .not.toBeInTheDocument();
 
     await userEvent.click(row);
     await expect.element(screen.getByRole('button', { name: 'Hide invite' })).toHaveFocus();
-    await expect
-      .element(screen.getByRole('img', { name: 'QR code for the room link' }))
-      .toBeVisible();
+    await expect.element(screen.getByRole('button', { name: card, exact: true })).toBeVisible();
     expect(onShare).not.toHaveBeenCalled();
   });
 
