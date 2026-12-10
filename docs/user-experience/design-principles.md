@@ -36,7 +36,7 @@ Apply it by:
 
 - **Keeping the layout still for routine changes others cause.**
 - **Avoiding moving what the person is reading or about to tap,** and keeping their place still when it can't be helped.
-- **Offering undo for a change that removes or overwrites something,** rather than asking to confirm.
+- **Offering undo for a change that removes or overwrites something the person can't simply redo with the same control,** rather than asking to confirm.
 - **Interrupting rarely, for what ends the room or can't be undone.**
 - **Telling the person about the rest where they'll look,** without taking their focus.
 

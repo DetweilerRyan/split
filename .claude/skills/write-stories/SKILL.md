@@ -22,18 +22,18 @@ Follow [Stories](../../../docs/engineering/stories.md) for where a story lives a
 ```tsx
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
-import { TipCard } from './TipCard';
+import { SeatCounter } from './SeatCounter';
 
 const meta = {
-  component: TipCard,
-  args: { percent: 10, onChange: fn() },
-} satisfies Meta<typeof TipCard>;
+  component: SeatCounter,
+  args: { seats: 4, onChange: fn() },
+} satisfies Meta<typeof SeatCounter>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** No tip chosen yet. */
-export const NoTip: Story = { args: { percent: 0 } };
+/** No seats chosen yet. */
+export const NoSeats: Story = { args: { seats: 0 } };
 ```
 
 - **Import `Meta` and `StoryObj` from `@storybook/nextjs-vite`,** and `fn` and `expect` from `storybook/test`.

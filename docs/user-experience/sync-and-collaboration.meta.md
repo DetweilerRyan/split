@@ -16,7 +16,7 @@ So the document says what the room does, and its rules follow from that:
 
 Later decisions, the same day, narrowed and settled parts of it:
 
-- **Claims show whose claim each one is, not who tapped it** (the owner's). The room stores only whose claim it is, under the item's and the person's ids, and anyone can tap another person's chip. So no rule asks to show who changed a value, and _one shared table_ no longer promises credit for who changed what. **(house choice)**
+- **Claims show whose claim each one is, not who tapped it** (the owner's). **(evidence)** checked in the code on 2026-12-10: the room stored only whose claim it was, and anyone could tap another person's chip. So no rule asks to show who changed a value, and _one shared table_ no longer promises credit for who changed what. **(house choice)**
 - **Progress waits about 400 ms** (the coordinating session's call, from the owner's brief to keep Doherty as a guide). **(house choice)**
 - **"Joining screen" replaced "the screen before joining"** in the fourth review of #353, on 2026-12-10, the glossary's one name for it. **(house choice)**
 - **Which Yjs value wins stays unstated,** since no rule depends on it (the same session's call). **(house choice)**

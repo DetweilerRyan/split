@@ -229,6 +229,8 @@ At `main`'s 4e3585a, after #283, `git grep` found these in `app/` and `src/`, ou
 - **Stiffness and damping in a comment** keep the generated points checkable, and let a later session regenerate them. **(house choice)**
 - **One `@media` block** keeps reduced motion in one place. **(house choice)**
 - **A thrown element needs its own spring, not a `linear()` token,** because a token's curve is fixed when it's written, while a throw starts at the finger's velocity, known only on release. Added with the gesture rules on 2026-12-10 ([Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/)). No library, since a small spring is a few lines and [dependencies](../engineering/dependencies.md) need the owner's approval. **(house choice)**
+- **`transform` and `opacity`** animate without moving the layout, so they cause no layout shift. **(opinion)**, from the session's knowledge of how browsers render, not a page read. Moved from Layout and motion's sidecar on 2026-12-10.
+- **Easing `width` is allowed for a contained move,** because Layout and motion sanctions the move, and `transform` can't grow a box without scaling its contents. **(house choice)**
 
 ## What would reopen this
 

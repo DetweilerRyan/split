@@ -9,7 +9,7 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
 
 ## Writing one
 
-- **Write a story for each state a person can see:** each variant, and empty, long text, a value that didn't decode, and an error.
+- **Write a story for each state a person can see:** each variant, long text, and each state [Feedback and states](../user-experience/feedback-and-states.md#states) lists.
 - **Give each story realistic data,** in the app's words, as [Wording](../user-experience/wording.md#terms) says.
 - **Name a story after the state it shows,** such as `RefreshFailed`. Never export one under a global's name, such as `Error`.
 - **Give the component everything its composition root would, as fakes.** A story isn't a root, so it builds what the component needs without naming a global:

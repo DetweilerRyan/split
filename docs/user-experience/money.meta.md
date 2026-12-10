@@ -39,7 +39,7 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 ## Showing the working
 
 - **Three depths** are a house rule. **(house choice)** Stripe's [invoices](https://docs.stripe.com/invoicing) and dashboards, which show amounts in column tables with the working beside them, suggest that people check money this way. **(opinion)**
-- **Rounding in the breakdown, preferably off the headline,** keeps the headline plain, and the explanation where a person looks for one. **(house choice)**
+- **Rounding in the breakdown, preferably off the at-a-glance figure,** keeps that figure plain, and the explanation where a person looks for one. **(house choice)**
 - **Any fraction for a shared item** was added in the first review of #353, on 2026-12-10, since an item can be split three ways. **(house choice)**
 - **A rounding line in the currency of the amount it adjusts** is the coordinating session's call in the second review of #353, on 2026-12-10, replacing "the breakdown's currency": a converted breakdown holds amounts in both currencies. **(house choice)**
 

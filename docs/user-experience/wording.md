@@ -21,6 +21,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 | discount       | A receipt line that lowers the bill; an item with a negative amount                                         |                                  |
 | tax            | What the receipt adds on top of its items; tax already in item prices isn't split again                     |                                  |
 | tip            | The card and cash tips together                                                                             | gratuity                         |
+| breakdown      | One person's items, their part of tax, service charge and tip, any rounding and the rate                    | details, itemisation             |
 | claim          | Marking an item as one you had                                                                              | select, assign                   |
 | owes           | What one person pays for their items, tax, service charge and tip                                           | share, portion                   |
 | Share (verb)   | Send the room link                                                                                          |                                  |
@@ -58,7 +59,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers).
 
 - **Show the currency code beside an amount whenever the room shows more than one currency,** such as "EUR 84.00".
-- **Place the sign where the viewer's locale puts it.**
+- **Place the minus sign where the viewer's locale puts it.**
 - **Show every amount with all of its currency's minor digits:** none for JPY, two for EUR, three for KWD.
 - **Right-align amounts,** in the tabular figures [Layout and motion](layout-and-motion.md#animation) asks for.
 - **Write a rate one way,** such as "1 EUR = 1.0832 USD".

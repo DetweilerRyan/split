@@ -20,7 +20,7 @@ Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-t
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
 - **Avoid inserting what others or the network add above what the person is reading.**
-- **Mark such an insertion without sliding it in.**
+- **When such an insertion can't be avoided, mark it without sliding it in.**
 - **Let the person's own input, such as Undo, put content there.**
 - **When moving what the person is reading can't be helped, keep their place still on screen,** such as by anchoring the scroll position to it.
 
@@ -68,8 +68,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 
 Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) and [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
-- **Build a drag on the page's own scrolling,** such as a sheet that scrolls away with scroll snap.
-- **Prefer scrolling to pointer-tracking code,** and write that code for what scrolling can't do.
+- **Prefer building a drag on the page's own scrolling,** such as a sheet that scrolls away with scroll snap.
 - **Track the finger one to one** from where it touched.
 - **Show the result continuously while the finger drags.**
 - **Make every gesture a shortcut for a visible control,** not the only way.

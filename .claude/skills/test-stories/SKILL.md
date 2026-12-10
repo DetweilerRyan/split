@@ -15,7 +15,7 @@ Run the stories from the repository root:
 
 ```sh
 npx vitest run --project storybook --coverage.enabled=false                      # every story
-npx vitest run --project storybook --coverage.enabled=false TipCard.stories.tsx  # the story files whose path contains this
+npx vitest run --project storybook --coverage.enabled=false SeatCounter.stories.tsx  # the story files whose path contains this
 ```
 
 `npm test` runs them too, with the other projects. While `npm run storybook` runs, the MCP server's `test-run` tool runs them as well.
