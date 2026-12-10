@@ -168,6 +168,14 @@ describe("a new room's details", () => {
     });
   });
 
+  it('stores the tax and service charge, which the room splits by claims, and leaves out none', () => {
+    const meta = roomFrom({ ...written, total: 7.1, tax: 0.6, serviceCharge: 1.5 }).getMap('meta');
+    expect([meta.get('tax'), meta.get('serviceCharge')]).toStrictEqual([0.6, 1.5]);
+    const untaxed = roomFrom(written).getMap('meta');
+    expect([untaxed.has('tax'), untaxed.has('serviceCharge')]).toStrictEqual([false, false]);
+    expect(storeOver(roomFrom(written)).getSnapshot().tax).toStrictEqual({ kind: 'empty' });
+  });
+
   it('trims each detail, and leaves out one that is blank', () => {
     const meta = roomFrom({ ...written, address: '  1 Main St  ', phone: '   ' }).getMap('meta');
 

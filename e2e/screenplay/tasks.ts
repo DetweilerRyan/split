@@ -62,12 +62,22 @@ export function ReadLongReceipt(count: number, people: readonly string[]): Task 
 }
 
 /** The details an assistant reads off a receipt one at a time, in the words of a scenario. */
-export const receiptDetails = ['total', 'website', 'address', 'meal', 'time'] as const;
+export const receiptDetails = [
+  'total',
+  'tax',
+  'service charge',
+  'website',
+  'address',
+  'meal',
+  'time',
+] as const;
 export type ReceiptDetail = (typeof receiptDetails)[number];
 
 /** How each detail, as printed on the receipt, is written into the receipt the assistant sends. */
 const writing: Readonly<Record<ReceiptDetail, (printed: string) => Partial<Notes['receipt']>>> = {
   total: (printed) => ({ total: Number(printed) }),
+  tax: (printed) => ({ tax: Number(printed) }),
+  'service charge': (printed) => ({ serviceCharge: Number(printed) }),
   website: (printed) => ({ website: printed }),
   address: (printed) => ({ address: printed }),
   meal: (printed) => ({ mealType: printed }),

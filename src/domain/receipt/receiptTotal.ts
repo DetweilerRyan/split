@@ -38,3 +38,34 @@ export function totalMismatch(
     short,
   };
 }
+
+/** A receipt's lines that add up to its printed total, each as an amount. */
+export type PrintedLines = {
+  readonly items: readonly Amount[];
+  readonly tax: Amount;
+  readonly serviceCharge: Amount;
+};
+
+/**
+ * The amounts `totalMismatch` checks against a receipt's printed total: each item's, then the tax
+ * and the service charge, which the receipt adds on top of its items. Tax already in the items'
+ * prices isn't among them, since counting it would charge it twice.
+ */
+export function amountsAgainstTotal({
+  items,
+  tax,
+  serviceCharge,
+}: PrintedLines): readonly Amount[] {
+  return [...items, tax, serviceCharge];
+}
+
+/**
+ * Whether a receipt adds tax or a service charge on top of its items, so a sum names them. One
+ * that rounds to 0 minor units of `currency` adds nothing, as the sum counts it.
+ */
+export function addsTaxOrService(
+  { tax, serviceCharge }: Omit<PrintedLines, 'items'>,
+  currency: CurrencyCode,
+): boolean {
+  return toMinor(tax, currency) !== 0 || toMinor(serviceCharge, currency) !== 0;
+}

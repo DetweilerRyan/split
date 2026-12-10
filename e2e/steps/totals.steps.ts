@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { Then } from '../screenplay/fixtures';
-import { TotalMismatchNotice, TotalsFor } from '../screenplay/questions';
+import { ClaimedProgress, TotalMismatchNotice, TotalsFor } from '../screenplay/questions';
 
 Then(
   '{word} sees that {word} owes {string}',
@@ -17,3 +17,9 @@ Then(
     );
   },
 );
+
+Then('{word} sees {string} unclaimed', async ({ actorCalled }, person: string, figure: string) => {
+  await expect(actorCalled(person).answer(ClaimedProgress)).toHaveAccessibleDescription(
+    `${figure} unclaimed`,
+  );
+});

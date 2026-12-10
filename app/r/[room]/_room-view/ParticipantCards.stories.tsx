@@ -64,6 +64,24 @@ export const UnreadableTips: Story = {
   args: { snapshot: dinnerWith({ cardTipEur: 'three euros', cashTipEur: '10,00' }) },
 };
 
+/**
+ * The receipt adds €13.70 tax and a €2.74 service charge: each person pays a part of each, in
+ * proportion to what they ate.
+ */
+export const TaxAndServiceCharge: Story = {
+  args: { snapshot: dinnerWith({ tax: 13.7, serviceCharge: 2.74 }) },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('Items €100.00 · tax €10.00 · service charge €2.00 · tips €9.49'),
+    ).toBeVisible();
+  },
+};
+
+/** A tax a peer stored that doesn't decode: each card counts it as 0, and says so. */
+export const UnreadableTax: Story = {
+  args: { snapshot: dinnerWith({ tax: 'ten euros', serviceCharge: 2.74 }) },
+};
+
 const table = [
   participantNamed('Maximiliana Konstantinopoulou-Papadimitriou', 0),
   participantNamed('Jean-Baptiste Emmanuel Zorg', 1),

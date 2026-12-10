@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { amountSchema, maxAmount } from '../money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
-import { totalMismatch } from './receiptTotal';
+import { addsTaxOrService, amountsAgainstTotal, totalMismatch } from './receiptTotal';
 
 const EUR = currencyCodeSchema.decode('EUR');
 const JPY = currencyCodeSchema.decode('JPY');
@@ -117,6 +117,33 @@ describe('totalMismatch', () => {
         difference: -limit,
         short: false,
       });
+    },
+  );
+});
+
+describe('amountsAgainstTotal', () => {
+  it('checks the items, the tax and the service charge against the printed total', () => {
+    const lines = { items: amounts(12, 4), tax: amount(1.6), serviceCharge: amount(2) };
+    expect(amountsAgainstTotal(lines)).toStrictEqual(amounts(12, 4, 1.6, 2));
+    expect(totalMismatch(amountsAgainstTotal(lines), amount(19.6), EUR)).toBeNull();
+  });
+});
+
+describe('addsTaxOrService', () => {
+  it.each([
+    [0, 0, false],
+    [1.6, 0, true],
+    [0, 2, true],
+    [-0.5, 0, true],
+    [0.004, 0, false],
+    [0, -0.004, false],
+    [0.005, 0, true],
+  ])(
+    'says whether a tax of %s or a service charge of %s EUR is added: %s',
+    (tax, serviceCharge, adds) => {
+      expect(
+        addsTaxOrService({ tax: amount(tax), serviceCharge: amount(serviceCharge) }, EUR),
+      ).toBe(adds);
     },
   );
 });

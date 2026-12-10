@@ -22,8 +22,9 @@ export function seedUpdate(seed: ReceiptSeed): Uint8Array {
 
 /**
  * Stores the seed's details of the room in its `meta` map: its title, address and the rest, total,
- * tips and currencies. A blank address, phone, website, time or meal type is left out. A missing
- * currency is stored as USD. The display currency, rate and rate date are stored only when the
+ * tax, service charge, tips and currencies. A tax or service charge the seed leaves out is left
+ * out, which the room reads as none. A blank address, phone, website, time or meal type is left
+ * out. A missing currency is stored as USD. The display currency, rate and rate date are stored only when the
  * seed has a display currency, with a missing rate as 0 and a missing date as `''`.
  */
 function addDetails(meta: Y.Map<unknown>, seed: StoredSeed): void {
@@ -35,6 +36,8 @@ function addDetails(meta: Y.Map<unknown>, seed: StoredSeed): void {
         .filter(([, value]) => value !== ''),
     ),
     total: seed.total,
+    ...(seed.tax !== undefined ? { tax: seed.tax } : {}),
+    ...(seed.serviceCharge !== undefined ? { serviceCharge: seed.serviceCharge } : {}),
     cardTipEur: seed.cardTipEur,
     cashTipEur: seed.cashTipEur,
     bankUsd: seed.bankUsd,

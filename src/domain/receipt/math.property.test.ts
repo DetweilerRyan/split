@@ -10,6 +10,7 @@ import {
   roomMetaSchema,
 } from './roomSnapshot';
 import {
+  type PersonTotal,
   allocateMinor,
   claimedPercent,
   claimProgress,
@@ -91,6 +92,10 @@ const receipt = fc.record({
   currency: receiptCurrency,
   participantCount: fc.integer({ min: 0, max: ids.length }),
   items: fc.array(fc.record({ minor, claims, offset }), { maxLength: 6 }),
+  // A tax or service charge as a receipt adds one: none, or an amount. A negative one, which the
+  // room reads as any amount, is in `receiptWithinLimit`.
+  taxMinor: fc.oneof(fc.constant(0), minor),
+  serviceChargeMinor: fc.oneof(fc.constant(0), minor),
   cardTipMinor: fc.oneof(fc.constant(0), minor),
   cashTipMinor: fc.oneof(fc.constant(0), minor),
   display: displayCurrency,
@@ -120,7 +125,42 @@ const writtenTip = fc.oneof(
 
 type WrittenTip = typeof writtenTip extends fc.Arbitrary<infer T> ? T : never;
 
-type Receipt = DeepReadonly<typeof receipt extends fc.Arbitrary<infer R> ? R : never>;
+/**
+ * How a device wrote a tax or service charge: as the receipt's amount; blank, which reads as none;
+ * or as text that doesn't decode, or a number past the largest amount in any currency. Unlike a
+ * tip, a negative one decodes.
+ */
+const writtenAddOn = fc.oneof(
+  fc.constant({ kind: 'amount' } as const),
+  fc.constantFrom('', '   ', undefined).map((written) => ({ kind: 'blank', written }) as const),
+  fc
+    .oneof(
+      fc.constantFrom('1.60 tax', '1,60', '€1.60', 'NaN', 'Infinity'),
+      fc.double({ min: 1e14, max: Number.MAX_VALUE, noNaN: true }),
+    )
+    .map((written) => ({ kind: 'unreadable', written }) as const),
+);
+
+type WrittenAddOn = typeof writtenAddOn extends fc.Arbitrary<infer T> ? T : never;
+
+type GeneratedReceipt = DeepReadonly<typeof receipt extends fc.Arbitrary<infer R> ? R : never>;
+
+/**
+ * A receipt the properties check. Its tax and service charge are optional, so a receipt a property
+ * shrank to before the room had them reads as having none.
+ */
+type Receipt = Omit<GeneratedReceipt, 'taxMinor' | 'serviceChargeMinor'> &
+  Partial<Pick<GeneratedReceipt, 'taxMinor' | 'serviceChargeMinor'>>;
+
+/** The receipt's tax, in minor units: 0 when it has none. */
+function taxOf(r: Receipt) {
+  return r.taxMinor ?? 0;
+}
+
+/** The receipt's service charge, in minor units: 0 when it has none. */
+function serviceChargeOf(r: Receipt) {
+  return r.serviceChargeMinor ?? 0;
+}
 
 function major(amountMinor: number, exponent: number) {
   return amountMinor / 10 ** exponent;
@@ -137,6 +177,8 @@ function snapshotOf(r: Receipt): RoomSnapshot {
     website: '',
     purchasedAt: '',
     mealType: '',
+    tax: major(taxOf(r), r.currency.exponent),
+    serviceCharge: major(serviceChargeOf(r), r.currency.exponent),
     cardTipEur: major(r.cardTipMinor, r.currency.exponent),
     cashTipEur: major(r.cashTipMinor, r.currency.exponent),
     bankUsd: r.bankUsd,
@@ -193,8 +235,9 @@ const price = fc.oneof(
 const tipFallback = fc.constantFrom<TipFallback>('evenAmongClaimers', 'unassigned');
 
 /**
- * Whether a receipt's tips are left unassigned under `fallback`: no participant claims an item priced
- * above zero, and either the fallback leaves the tips unassigned or no participant claims anything.
+ * Whether a receipt's tax, service charge and tips are left unassigned under `fallback`: no
+ * participant claims an item priced above zero, and either the fallback leaves them unassigned or no
+ * participant claims anything.
  */
 function tipUnassigned(r: Receipt, fallback: TipFallback) {
   const claimed = r.items.filter((item) => claimantsOf(r, item).length > 0);
@@ -642,7 +685,7 @@ describe('computeReceiptMath', () => {
     );
   });
 
-  it('shares add up exactly to the claimed items and both tips', () => {
+  it('shares add up exactly to the claimed items, the tax, the service charge and both tips', () => {
     fc.assert(
       fc.property(receipt, (r) => {
         const result = computeReceiptMath(snapshotOf(r));
@@ -655,9 +698,17 @@ describe('computeReceiptMath', () => {
         expect(sum(people.map((p) => p.itemsSubtotalMinor))).toBe(claimedMinor);
         expect(sum(people.map((p) => p.cardTipShareMinor))).toBe(anyoneClaims ? r.cardTipMinor : 0);
         expect(sum(people.map((p) => p.cashTipShareMinor))).toBe(anyoneClaims ? r.cashTipMinor : 0);
+        expect(sum(people.map((p) => p.taxShareMinor))).toBe(anyoneClaims ? taxOf(r) : 0);
+        expect(sum(people.map((p) => p.serviceChargeShareMinor))).toBe(
+          anyoneClaims ? serviceChargeOf(r) : 0,
+        );
         people.forEach((p) => {
           expect(p.totalMinor).toBe(
-            p.itemsSubtotalMinor + p.cardTipShareMinor + p.cashTipShareMinor,
+            p.itemsSubtotalMinor +
+              p.taxShareMinor +
+              p.serviceChargeShareMinor +
+              p.cardTipShareMinor +
+              p.cashTipShareMinor,
           );
         });
         expect(Object.keys(result.perPerson)).toEqual(ids.slice(0, r.participantCount).map(idOf));
@@ -702,6 +753,36 @@ describe('computeReceiptMath', () => {
     );
   });
 
+  it("counts a blank tax or service charge, or one it can't read, as 0", () => {
+    fc.assert(
+      fc.property(receipt, writtenAddOn, writtenAddOn, (r, tax, serviceCharge) => {
+        /** The amount as the device stored it, else written as `amountMinor` minor units. */
+        function storedAs(written: WrittenAddOn, amountMinor: number) {
+          return written.kind === 'amount'
+            ? major(amountMinor, r.currency.exponent)
+            : written.written;
+        }
+        const amountsOnly = snapshotOf({
+          ...r,
+          taxMinor: tax.kind === 'amount' ? taxOf(r) : 0,
+          serviceChargeMinor: serviceCharge.kind === 'amount' ? serviceChargeOf(r) : 0,
+        });
+        const stored = roomMetaSchema.parse({
+          currency: r.currency.written,
+          tax: storedAs(tax, taxOf(r)),
+          serviceCharge: storedAs(serviceCharge, serviceChargeOf(r)),
+        });
+        expect(
+          computeReceiptMath({
+            ...amountsOnly,
+            tax: stored.tax,
+            serviceCharge: stored.serviceCharge,
+          }),
+        ).toStrictEqual(computeReceiptMath(amountsOnly));
+      }),
+    );
+  });
+
   it("counts as unclaimed the charges no participant claims, a stranger's claim and discounts aside", () => {
     fc.assert(
       fc.property(pricedReceipt, (r) => {
@@ -721,7 +802,7 @@ describe('computeReceiptMath', () => {
     );
   });
 
-  it("splits each tip by each person's gross charges, else as the fallback says", () => {
+  it("splits the tax, the service charge and each tip by each person's gross charges, else as the fallback says", () => {
     fc.assert(
       fc.property(pricedReceipt, tipFallback, (r, fallback) => {
         const snapshot = snapshotOf(r);
@@ -744,11 +825,19 @@ describe('computeReceiptMath', () => {
         expect(result.unassignedTip).toBe(
           unassigned ? major(r.cardTipMinor + r.cashTipMinor, r.currency.exponent) : 0,
         );
+        expect(result.unassignedTax).toBe(unassigned ? major(taxOf(r), r.currency.exponent) : 0);
+        expect(result.unassignedServiceCharge).toBe(
+          unassigned ? major(serviceChargeOf(r), r.currency.exponent) : 0,
+        );
         people.forEach((p) => {
           const portion = tipPortion(unassigned, grossOf(p.participant.id), totalGross, {
             claims: claimers.has(p.participant.id),
             claimers: claimers.size,
           });
+          expect(Math.abs(p.taxShareMinor - taxOf(r) * portion)).toBeLessThan(1);
+          expect(Math.abs(p.serviceChargeShareMinor - serviceChargeOf(r) * portion)).toBeLessThan(
+            1,
+          );
           expect(Math.abs(p.cardTipShareMinor - r.cardTipMinor * portion)).toBeLessThan(1);
           expect(Math.abs(p.cashTipShareMinor - r.cashTipMinor * portion)).toBeLessThan(1);
         });
@@ -773,7 +862,8 @@ describe('computeReceiptMath', () => {
           typeof r.display === 'string' || r.display.code === r.currency.code ? null : r.display;
         const display = chosen?.code ?? (r.bankUsd > 0 ? 'USD' : null);
         const displayExponent = chosen?.exponent ?? 2;
-        const cardTotalMinor = sum(r.items.map((item) => item.minor)) + r.cardTipMinor;
+        const cardTotalMinor =
+          sum(r.items.map((item) => item.minor)) + taxOf(r) + serviceChargeOf(r) + r.cardTipMinor;
         const bankApplies = r.bankUsd > 0 && cardTotalMinor > 0;
         const converts =
           display !== null && display !== r.currency.code && (bankApplies || r.rate > 0);
@@ -831,8 +921,8 @@ const bankLimit = maxAmount(currencyCodeSchema.decode('KWD'));
 
 /**
  * Any receipt the schema accepts: up to `MAX_ITEMS` items, any of them claimed, each amount within
- * its currency's limit, `MAX_MINOR` minor units, free items and discounts included, tips of 0 or
- * more, and any conversion. Every amount is whole minor units, as the split counts it.
+ * its currency's limit, `MAX_MINOR` minor units, free items and discounts included, a tax and a
+ * service charge of either sign, tips of 0 or more, and any conversion. Every amount is whole minor units, as the split counts it.
  */
 const receiptWithinLimit = anyDecimals.chain((currency) =>
   fc.record({
@@ -852,6 +942,8 @@ const receiptWithinLimit = anyDecimals.chain((currency) =>
         { minLength: MAX_ITEMS, maxLength: MAX_ITEMS },
       ),
     ),
+    taxMinor: minorWithinLimit,
+    serviceChargeMinor: minorWithinLimit,
     cardTipMinor: tipMinorWithinLimit,
     cashTipMinor: tipMinorWithinLimit,
     display: displayCurrency,
@@ -897,7 +989,7 @@ describe('computeReceiptMath within the amount limit', () => {
     );
   });
 
-  it('splits tips into safe integers between 0 and the tip, adding up to it, or to 0 when unassigned', () => {
+  it('splits the tax, service charge and tips into safe integers between 0 and each, adding up to each, or to 0 when unassigned', () => {
     fc.assert(
       fc.property(receiptWithinLimit, tipFallback, (r, fallback) => {
         const result = computeReceiptMath(snapshotOf(r), fallback);
@@ -906,38 +998,56 @@ describe('computeReceiptMath within the amount limit', () => {
           r.items.filter((item) => claimantsOf(r, item).length > 0).map((item) => item.minor),
         );
         const unassigned = tipUnassigned(r, fallback);
-        const cardTip = unassigned ? 0 : r.cardTipMinor;
-        const cashTip = unassigned ? 0 : r.cashTipMinor;
+        // Each amount split on top of the items, with each person's part of it.
+        const splits = [
+          { amount: taxOf(r), part: (p: PersonTotal) => p.taxShareMinor },
+          { amount: serviceChargeOf(r), part: (p: PersonTotal) => p.serviceChargeShareMinor },
+          { amount: r.cardTipMinor, part: (p: PersonTotal) => p.cardTipShareMinor },
+          { amount: r.cashTipMinor, part: (p: PersonTotal) => p.cashTipShareMinor },
+        ];
         people.forEach((p) => {
           expect(
-            [p.itemsSubtotalMinor, p.cardTipShareMinor, p.cashTipShareMinor, p.totalMinor].every(
+            [p.itemsSubtotalMinor, ...splits.map(({ part }) => part(p)), p.totalMinor].every(
               Number.isSafeInteger,
             ),
           ).toBe(true);
-          expect(p.cardTipShareMinor).toBeGreaterThanOrEqual(0);
-          expect(p.cardTipShareMinor).toBeLessThanOrEqual(r.cardTipMinor);
-          expect(p.cashTipShareMinor).toBeGreaterThanOrEqual(0);
-          expect(p.cashTipShareMinor).toBeLessThanOrEqual(r.cashTipMinor);
+          splits.forEach(({ amount, part }) => {
+            // A part has the amount's sign, and is no larger than it: a negative tax is a credit.
+            expect(part(p)).toBeGreaterThanOrEqual(Math.min(0, amount));
+            expect(part(p)).toBeLessThanOrEqual(Math.max(0, amount));
+          });
         });
-        expect(exactSum(people.map((p) => p.cardTipShareMinor))).toBe(BigInt(cardTip));
-        expect(exactSum(people.map((p) => p.cashTipShareMinor))).toBe(BigInt(cashTip));
+        splits.forEach(({ amount, part }) => {
+          expect(exactSum(people.map(part))).toBe(BigInt(unassigned ? 0 : amount));
+        });
+        const addedMinor = exactSum(splits.map(({ amount }) => amount));
         expect(exactSum(people.map((p) => p.totalMinor))).toBe(
-          claimedMinor + BigInt(cardTip) + BigInt(cashTip),
+          claimedMinor + (unassigned ? BigInt(0) : addedMinor),
         );
         expect(result.unassignedTip).toBe(
           unassigned ? major(r.cardTipMinor + r.cashTipMinor, r.currency.exponent) : 0,
         );
-        // The grand total balances: what each person pays, the tips no one is charged, and the
-        // items no one claims, discounts included, add up to it.
+        expect(result.unassignedTax).toBe(unassigned ? major(taxOf(r), r.currency.exponent) : 0);
+        expect(result.unassignedServiceCharge).toBe(
+          unassigned ? major(serviceChargeOf(r), r.currency.exponent) : 0,
+        );
+        // The bill balances: what each person pays, the tax, service charge and tips no one is
+        // charged, and the items no one claims, discounts included, add up to the grand total,
+        // which is every item, the tax, the service charge and the tips.
         const scale = 10 ** r.currency.exponent;
         const unclaimedMinor = exactSum(
           r.items.filter((item) => claimantsOf(r, item).length === 0).map((item) => item.minor),
         );
+        const unassignedMinor = [
+          result.unassignedTip,
+          result.unassignedTax,
+          result.unassignedServiceCharge,
+        ].reduce((total, amount) => total + BigInt(Math.round(amount * scale)), BigInt(0));
         const balance =
-          exactSum(people.map((p) => p.totalMinor)) +
-          BigInt(Math.round(result.unassignedTip * scale)) +
-          unclaimedMinor;
-        expect(result.grandTotal).toBe(Number(balance) / scale);
+          exactSum(people.map((p) => p.totalMinor)) + unassignedMinor + unclaimedMinor;
+        const bill = exactSum(r.items.map((item) => item.minor)) + addedMinor;
+        expect(balance).toBe(bill);
+        expect(result.grandTotal).toBe(Number(bill) / scale);
       }),
       {
         // Found by a local run on #303.

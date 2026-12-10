@@ -173,6 +173,11 @@ export function UnclaimedLines(rows: readonly TableRow[]): readonly RegExp[] {
   });
 }
 
+/** How much of the receipt is claimed, described by what's still unclaimed. */
+export function ClaimedProgress({ page }: Actor): Locator {
+  return page.getByRole('progressbar', { name: 'Claimed', exact: true });
+}
+
 /** One person's card under "Per-person totals". */
 export function TotalsFor(person: string): Question<Locator> {
   return ({ page }) =>

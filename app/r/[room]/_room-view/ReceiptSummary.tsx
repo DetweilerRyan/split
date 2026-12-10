@@ -2,7 +2,11 @@ import { Info } from 'lucide-react';
 import { amountOrZero, formatRate } from '@/domain/money/amount';
 import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
 import { computeReceiptMath } from '@/domain/receipt/math';
-import { totalMismatch } from '@/domain/receipt/receiptTotal';
+import {
+  addsTaxOrService,
+  amountsAgainstTotal,
+  totalMismatch,
+} from '@/domain/receipt/receiptTotal';
 import { rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { AmountText } from './AmountText';
@@ -40,6 +44,32 @@ function TotalRow({
 }
 
 /**
+ * The receipt's tax or service charge, when it has one: its amount, or its text, marked, when it
+ * didn't decode. A receipt with none shows nothing.
+ */
+function AddedChargeRow({
+  term,
+  amount,
+  currency,
+  locale,
+}: {
+  readonly term: string;
+  readonly amount: RoomSnapshot['tax'];
+  readonly currency: CurrencyCode;
+  readonly locale: Locale;
+}) {
+  if (amount.kind !== 'invalid' && amountOrZero(amount) === 0) return null;
+  return (
+    <div className="flex justify-between gap-3">
+      <dt>{term}</dt>
+      <dd className="text-right font-mono break-all">
+        <AmountText amount={amount} format={(value) => formatMoney(value, currency, locale)} />
+      </dd>
+    </div>
+  );
+}
+
+/**
  * A tip that didn't decode, as written, with a note, since the totals count it as 0. A tip that
  * decoded shows nothing here: the card total holds the card tip.
  */
@@ -63,25 +93,28 @@ function UnreadableTipRow({
 }
 
 type TotalNoticeProps = {
-  readonly total: RoomSnapshot['total'];
-  readonly items: RoomSnapshot['items'];
+  readonly snapshot: Pick<RoomSnapshot, 'total' | 'items' | 'tax' | 'serviceCharge'>;
   readonly currency: CurrencyCode;
   readonly locale: Locale;
 };
 
 /**
  * A live region, always there, so a screen reader announces the notice when an edit makes the
- * items stop adding up to the printed total. It's empty while they add up, or there's no total.
+ * items, tax and service charge stop adding up to the printed total. It's empty while they add up,
+ * or there's no total. It names tax and service charge only when the receipt has either.
  */
-function TotalNotice({ total, items, currency, locale }: TotalNoticeProps) {
+function TotalNotice({ snapshot, currency, locale }: TotalNoticeProps) {
+  const { total } = snapshot;
+  const lines = {
+    items: snapshot.items.map((item) => amountOrZero(item.eur)),
+    tax: amountOrZero(snapshot.tax),
+    serviceCharge: amountOrZero(snapshot.serviceCharge),
+  };
   const mismatch =
     total.kind === 'valid'
-      ? totalMismatch(
-          items.map((item) => amountOrZero(item.eur)),
-          total.value,
-          currency,
-        )
+      ? totalMismatch(amountsAgainstTotal(lines), total.value, currency)
       : null;
+  const summed = addsTaxOrService(lines, currency) ? 'Items, tax and service charge' : 'Items';
   return (
     <output
       aria-live="polite"
@@ -91,7 +124,7 @@ function TotalNotice({ total, items, currency, locale }: TotalNoticeProps) {
       {mismatch !== null && (
         <>
           <Info size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
-          {`Items add up to ${formatMoney(mismatch.itemsSum, currency, locale)}; receipt total is ${formatMoney(mismatch.total, currency, locale)}.`}
+          {`${summed} add up to ${formatMoney(mismatch.itemsSum, currency, locale)}; receipt total is ${formatMoney(mismatch.total, currency, locale)}.`}
         </>
       )}
     </output>
@@ -127,6 +160,18 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
               {formatMoney(math.itemsSubtotal, math.currency, locale)}
             </dd>
           </div>
+          <AddedChargeRow
+            term="Tax"
+            amount={snapshot.tax}
+            currency={math.currency}
+            locale={locale}
+          />
+          <AddedChargeRow
+            term="Service charge"
+            amount={snapshot.serviceCharge}
+            currency={math.currency}
+            locale={locale}
+          />
           <TotalRow total={snapshot.total} currency={math.currency} locale={locale} />
           <UnreadableTipRow term="Card tip" tip={snapshot.cardTipEur} />
           <div className="flex justify-between">
@@ -175,12 +220,7 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
             </>
           )}
         </dl>
-        <TotalNotice
-          total={snapshot.total}
-          items={snapshot.items}
-          currency={math.currency}
-          locale={locale}
-        />
+        <TotalNotice snapshot={snapshot} currency={math.currency} locale={locale} />
       </div>
     </section>
   );

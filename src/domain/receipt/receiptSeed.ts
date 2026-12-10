@@ -12,6 +12,7 @@ import {
   tipRefusal,
   tipSchema,
   withinLimit,
+  zeroAmount,
 } from '../money/amount';
 import {
   type CurrencyCode,
@@ -22,7 +23,12 @@ import {
 } from '../money/currency';
 import { rateDateSchema } from '../money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
-import { type TotalMismatch, totalMismatch } from './receiptTotal';
+import {
+  type TotalMismatch,
+  addsTaxOrService,
+  amountsAgainstTotal,
+  totalMismatch,
+} from './receiptTotal';
 import { phoneSchema, websiteSchema } from './restaurantLinks';
 import { MAX_ITEM_ID, bankChargeCurrency, itemIdSchema } from './roomSnapshot';
 
@@ -127,7 +133,7 @@ const writtenItems = immutable(
     .min(1, { error: 'must have at least one entry, since a room needs an item to split' })
     .max(MAX_ITEMS, { error: `must have at most ${MAX_ITEMS} entries` })
     .describe(
-      "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. When the unit price doesn't divide the line's printed amount evenly, put the leftover on its last entry, so each line's entries add up to its printed amount. Enter each tax, service charge, discount, deposit and cash-rounding line as an item, with a negative eur for one that takes money off. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur must equal total.",
+      "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. When the unit price doesn't divide the line's printed amount evenly, put the leftover on its last entry, so each line's entries add up to its printed amount. Enter each discount, deposit and cash-rounding line as an item, with a negative eur for one that takes money off. Never enter tax or a service charge as an item: they go in tax and serviceCharge. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur, plus tax and serviceCharge, must equal total.",
     )
     // `when` keeps this running alongside per-item type errors, as the old validator did.
     .check(
@@ -209,11 +215,19 @@ function moneyText(amount: number, currency: CurrencyCode): string {
 
 /** What an agent does when the items add up to less than the total: a line is missing. */
 const ITEMS_SHORT =
-  'find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item';
+  'find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item';
 
 /** What an agent does when the items add up to more than the total: a line is extra. */
 const ITEMS_OVER =
   'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
+
+/**
+ * What a seed's sum is of, in its refusal: the items, and its tax and service charge when it has
+ * either.
+ */
+function sumOf(hasTaxOrService: boolean): string {
+  return hasTaxOrService ? 'the items, tax and service charge' : 'the items';
+}
 
 /**
  * Why a seed's total is refused, saying by how much its items miss it, and what to change, by
@@ -222,25 +236,31 @@ const ITEMS_OVER =
 function totalMismatchMessage(
   { itemsSum, total, difference, short }: TotalMismatch,
   currency: CurrencyCode,
+  hasTaxOrService: boolean,
 ): string {
   const gap = `${moneyText(Math.abs(difference), currency)} ${short ? 'less' : 'more'}`;
-  return `is ${moneyText(total, currency)}, but the items add up to ${moneyText(itemsSum, currency)}, ${gap}; ${short ? ITEMS_SHORT : ITEMS_OVER}`;
+  return `is ${moneyText(total, currency)}, but ${sumOf(hasTaxOrService)} add up to ${moneyText(itemsSum, currency)}, ${gap}; ${short ? ITEMS_SHORT : ITEMS_OVER}`;
 }
 
 /**
- * Why a seed is refused when its items don't add up to its total, as `totalMismatch` decides, or
- * `null` when they do.
+ * Why a seed is refused when its items, tax and service charge don't add up to its total, as
+ * `totalMismatch` decides, or `null` when they do.
  */
 function totalProblem(
-  seed: Pick<ReturnType<typeof withAmounts>, 'currency' | 'items' | 'total'>,
+  seed: Pick<
+    ReturnType<typeof withAmounts>,
+    'currency' | 'items' | 'tax' | 'serviceCharge' | 'total'
+  >,
 ): string | null {
   const currency = seed.currency ?? defaultCurrencyCode;
-  const mismatch = totalMismatch(
-    seed.items.map(({ eur }) => eur),
-    seed.total,
-    currency,
-  );
-  return mismatch === null ? null : totalMismatchMessage(mismatch, currency);
+  const lines = {
+    items: seed.items.map(({ eur }) => eur),
+    tax: seed.tax ?? zeroAmount,
+    serviceCharge: seed.serviceCharge ?? zeroAmount,
+  };
+  const mismatch = totalMismatch(amountsAgainstTotal(lines), seed.total, currency);
+  if (mismatch === null) return null;
+  return totalMismatchMessage(mismatch, currency, addsTaxOrService(lines, currency));
 }
 
 /** A currency a seed names, decoded, USD when it names none, or `undefined` when it doesn't decode. */
@@ -282,7 +302,12 @@ function seedAmounts(seed: Readonly<Record<string, unknown>>): readonly SeedAmou
   const items: unknown = seed.items;
   return [
     ...bank,
-    { value: seed.total, path: ['total'], currency, kind: 'amount' },
+    ...(['total', 'tax', 'serviceCharge'] as const).map((field): SeedAmount => ({
+      value: seed[field],
+      path: [field],
+      currency,
+      kind: 'amount',
+    })),
     ...(['cardTipEur', 'cashTipEur'] as const).map((field): SeedAmount => ({
       value: seed[field],
       path: [field],
@@ -353,8 +378,18 @@ const writtenSeed = immutable(
         'Short agent-inferred label for the occasion, e.g. "Dinner", "Birthday dinner", "Thanksgiving lunch". Omit when there is no basis for a guess.',
       ),
     total: amount.describe(
-      "The grand total printed on the receipt, before any tip, in the receipt currency: the amount the receipt's own lines add up to, any cash rounding included. Enter tax, service charges, discounts, deposits and rounding lines as items, so the items add up to it.",
+      "The grand total printed on the receipt, before any tip, in the receipt currency: the amount the receipt's own lines add up to, any cash rounding included. Enter discounts, deposits and rounding lines as items, so the items, tax and serviceCharge add up to it.",
     ),
+    tax: amount
+      .optional()
+      .describe(
+        'Tax the receipt adds on top of the item prices, in the receipt currency, all tax lines added together. It is split in proportion to what each person claims. Omit it, or use 0, when the prices include tax, such as VAT already in European prices, or when none is printed.',
+      ),
+    serviceCharge: amount
+      .optional()
+      .describe(
+        'Service charge the receipt adds, such as a printed gratuity or service line, in the receipt currency, all such lines added together. It is split in proportion to what each person claims. Never put a tip the diners added here: use cardTipEur or cashTipEur. Omit it, or use 0, when none is printed.',
+      ),
     cardTipEur: tip.describe(
       'Tip paid by card, in the receipt currency, never negative. Use 0 when unknown.',
     ),
@@ -418,9 +453,13 @@ function withAmounts(seed: z.output<typeof writtenSeed>) {
     currency,
     displayCurrency: seed.displayCurrency ?? null,
   });
+  const { tax, serviceCharge, ...rest } = seed;
   return Object.freeze({
-    ...seed,
+    ...rest,
     total: amount.decode(seed.total),
+    // A seed without tax or a service charge decodes without them, so it encodes back to itself.
+    ...(tax === undefined ? {} : { tax: amount.decode(tax) }),
+    ...(serviceCharge === undefined ? {} : { serviceCharge: amount.decode(serviceCharge) }),
     cardTipEur: tipIn.decode(seed.cardTipEur),
     cashTipEur: tipIn.decode(seed.cashTipEur),
     bankUsd: amountSchema(bankCurrency).decode(seed.bankUsd),
@@ -436,8 +475,8 @@ function withAmounts(seed: z.output<typeof writtenSeed>) {
  * with, and refuses a seed holding one that doesn't decode. It encodes a seed for the room's
  * document, through `seedUpdate`. A display currency equal to the receipt currency decodes as none,
  * as the owner decided on #262, and encoding refuses a seed holding one, which wouldn't decode back
- * to itself. It refuses a seed whose items don't add up to its total, or that has no items, as
- * #235 decided. It refuses an amount past its currency's limit, `maxAmount`, naming the field, and
+ * to itself. It refuses a seed whose items, tax and service charge don't add up to its total, or
+ * that has no items, as #235 decided, with tax and service charge apart from the items since #352. It refuses an amount past its currency's limit, `maxAmount`, naming the field, and
  * a negative tip, as #304 decided.
  */
 export const receiptSeedSchema = z.codec(

@@ -104,6 +104,24 @@ describe('ReceiptSummary: the printed total', () => {
       .toHaveTextContent('Items add up to €15.50; receipt total is €17.00.');
   });
 
+  it('counts the tax and service charge toward the total, with no notice, when they add up to it', async () => {
+    const { screen, expectRow } = await renderSummary(
+      receiptWith({ total: 19, tax: 1.5, serviceCharge: 2 }),
+    );
+    await expectRow('Tax', '€1.50');
+    await expectRow('Service charge', '€2.00');
+    await expect.element(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('says what the items, tax and service charge add up to when they miss the total', async () => {
+    const { screen } = await renderSummary(receiptWith({ total: 20, tax: 1.5 }));
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent(
+        'Items, tax and service charge add up to €17.00; receipt total is €20.00.',
+      );
+  });
+
   it('announces the notice in a region that is there before the items stop adding up', async () => {
     const screen = await render(
       <ReceiptSummary snapshot={receiptWith({ total: 15.5 })} onCopySummary={vi.fn()} />,
@@ -239,6 +257,25 @@ describe('ReceiptSummary', () => {
       );
     },
   );
+
+  it('gives no tax or service charge for a receipt that has none', async () => {
+    const { screen } = await renderSummary(receiptWith({ tax: 0 }));
+    await expect.element(screen.getByText('Tax', { exact: true })).not.toBeInTheDocument();
+    await expect.element(screen.getByText('Service charge')).not.toBeInTheDocument();
+  });
+
+  it("gives a tax it can't read as written, and says so, leaving it out of the card total", async () => {
+    const { screen, expectRow } = await renderSummary(receiptWith({ tax: '1,50' }));
+    await expect
+      .element(screen.getByRole('definition').and(screen.getByText(/^1,50/)))
+      .toHaveTextContent("1,50 Can't read this amount");
+    await expectRow('Card total', '€17.50');
+  });
+
+  it('counts the tax and service charge in the card total', async () => {
+    const { expectRow } = await renderSummary(receiptWith({ tax: 1.5, serviceCharge: 2 }));
+    await expectRow('Card total', '€21.00');
+  });
 
   it('gives no tip of its own when both tips are amounts', async () => {
     const { screen } = await renderSummary(receiptWith({ cashTipEur: 4 }));

@@ -653,6 +653,138 @@ describe('splitting tips by gross charges', () => {
   });
 });
 
+describe('splitting tax and service charge by claims', () => {
+  /** Each person's tax and service charge parts, in minor units, in the order a, b, c. */
+  function addedPartsOf(result: ReturnType<typeof computeReceiptMath>) {
+    return Object.values(result.perPerson).map((p) => [p.taxShareMinor, p.serviceChargeShareMinor]);
+  }
+
+  it('splits tax and service charge in proportion to what each person claimed', () => {
+    // a claims $12.00 and b $4.00 of $16.00, so a pays three quarters of each.
+    const snap = makeSnapshot('USD', [12, 4], [['a'], ['b']], { tax: 1.6, serviceCharge: 2 });
+    const result = computeReceiptMath(snap);
+    expect(addedPartsOf(result)).toStrictEqual([
+      [120, 150],
+      [40, 50],
+      [0, 0],
+    ]);
+    expect(Object.values(result.perPerson).map((p) => p.totalMinor)).toStrictEqual([1470, 490, 0]);
+    expect(result.perPerson[id('a')]?.taxShare).toBe(1.2);
+    expect(result.perPerson[id('a')]?.serviceChargeShare).toBe(1.5);
+    expect(result.tax).toBe(1.6);
+    expect(result.serviceCharge).toBe(2);
+    expect(result.unassignedTax).toBe(0);
+    expect(result.unassignedServiceCharge).toBe(0);
+  });
+
+  it('counts tax and service charge in what went on the card and in the grand total', () => {
+    const snap = makeSnapshot('USD', [12, 4], [['a'], ['b']], {
+      tax: 1.6,
+      serviceCharge: 2,
+      cardTipEur: 3,
+      cashTipEur: 1,
+    });
+    const result = computeReceiptMath(snap);
+    expect(result.cardTotal).toBe(22.6);
+    expect(result.grandTotal).toBe(23.6);
+  });
+
+  it('converts at a bank rate worked out over a card total holding the tax and service charge', () => {
+    // €16.00 of items, €1.60 tax and €2.40 service charge make €20.00 on the card, charged $22.00.
+    const snap = makeSnapshot('EUR', [16], [['a']], {
+      tax: 1.6,
+      serviceCharge: 2.4,
+      displayCurrency: 'USD',
+      bankUsd: 22,
+    });
+    const result = computeReceiptMath(snap);
+    expect(result.effectiveRate).toBe(1.1);
+    expect(result.perPerson[id('a')]?.converted).toBe(22);
+  });
+
+  it('weighs only items priced above zero, so a discount takes nothing off a part', () => {
+    // a claims $30.00; b claims $10.00 and a $10.00 coupon, so b's charges are $10.00 of $40.00.
+    const snap = makeSnapshot('USD', [30, 10, -10], [['a'], ['b'], ['b']], { tax: 4 });
+    expect(addedPartsOf(computeReceiptMath(snap))).toStrictEqual([
+      [300, 0],
+      [100, 0],
+      [0, 0],
+    ]);
+  });
+
+  it('gives a leftover cent to the largest remainder', () => {
+    // a claims $2.00 and b $1.00, so $0.10 of tax splits 6.67 and 3.33 cents.
+    const snap = makeSnapshot('USD', [2, 1], [['a'], ['b']], { tax: 0.1 });
+    expect(addedPartsOf(computeReceiptMath(snap))).toStrictEqual([
+      [7, 0],
+      [3, 0],
+      [0, 0],
+    ]);
+  });
+
+  it('leaves tax and service charge unclaimed while nobody has claimed an item', () => {
+    const snap = makeSnapshot('USD', [12, 4], [[], []], { tax: 1.6, serviceCharge: 2 });
+    const result = computeReceiptMath(snap);
+    expect(addedPartsOf(result)).toStrictEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(result.unassignedTax).toBe(1.6);
+    expect(result.unassignedServiceCharge).toBe(2);
+    expect(result.grandTotal).toBe(19.6);
+  });
+
+  it('splits them evenly among claimers when nobody claims an item priced above zero', () => {
+    // a claims a discount and b a free item; the $8.00 item is unclaimed.
+    const snap = makeSnapshot('USD', [-5, 0, 8], [['a'], ['b'], []], {
+      tax: 1,
+      serviceCharge: 0.01,
+    });
+    const result = computeReceiptMath(snap);
+    expect(addedPartsOf(result)).toStrictEqual([
+      [50, 1],
+      [50, 0],
+      [0, 0],
+    ]);
+    expect(result.unassignedTax).toBe(0);
+  });
+
+  it('leaves them unassigned when nobody claims an item priced above zero, under the unassigned fallback', () => {
+    const snap = makeSnapshot('USD', [-5, 8], [['a'], []], { tax: 1, serviceCharge: 2 });
+    const result = computeReceiptMath(snap, 'unassigned');
+    expect(addedPartsOf(result)).toStrictEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(result.unassignedTax).toBe(1);
+    expect(result.unassignedServiceCharge).toBe(2);
+  });
+
+  it("counts tax and a service charge it can't read as 0", () => {
+    const snap = makeSnapshot('USD', [12], [['a']], { tax: '1,60', serviceCharge: 'two dollars' });
+    const result = computeReceiptMath(snap);
+    expect(addedPartsOf(result)).toStrictEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(result.tax).toBe(0);
+    expect(result.serviceCharge).toBe(0);
+    expect(result.cardTotal).toBe(12);
+  });
+
+  it('gives a negative tax out as credits, in proportion to the claims', () => {
+    const snap = makeSnapshot('USD', [12, 4], [['a'], ['b']], { tax: -1.6 });
+    expect(addedPartsOf(computeReceiptMath(snap))).toStrictEqual([
+      [-120, 0],
+      [-40, 0],
+      [0, 0],
+    ]);
+  });
+});
+
 describe('choosing the display currency and rate', () => {
   it('shows a bank charge in USD at the bank rate when no display currency is set', () => {
     const snap = makeSnapshot('EUR', [100], [['a']], { bankUsd: 110, rate: 1.05 });

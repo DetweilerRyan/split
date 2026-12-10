@@ -113,6 +113,8 @@ type MetaWrites = {
   readonly title: string;
   /** The printed total before tip, or none, which is stored as `''` since 0 is a total. */
   readonly total: Amount | null;
+  readonly tax: Amount;
+  readonly serviceCharge: Amount;
   readonly cardTipEur: Amount;
   readonly cashTipEur: Amount;
   readonly bankUsd: Amount;
@@ -125,6 +127,8 @@ const META_ENCODERS: {
 } = {
   title: (title) => title,
   total: (amount) => (amount === null ? '' : encodeAmount(amount)),
+  tax: (amount) => encodeAmount(amount),
+  serviceCharge: (amount) => encodeAmount(amount),
   cardTipEur: (amount) => encodeAmount(amount),
   cashTipEur: (amount) => encodeAmount(amount),
   bankUsd: (amount) => encodeAmount(amount),

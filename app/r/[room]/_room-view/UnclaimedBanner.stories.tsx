@@ -10,11 +10,15 @@ const sam = participantNamed('Sam', 1);
 
 /**
  * The banner's props for a euro receipt holding `items`, which Ryan and Sam split, with a card tip
- * of `tip` euros.
+ * of `tip` euros, and `added`, its tax and service charge, as the room stores them.
  */
-function bannerFor(items: readonly StoredItem[], tip = 0) {
+function bannerFor(
+  items: readonly StoredItem[],
+  tip = 0,
+  added: { readonly tax?: number; readonly serviceCharge?: number } = {},
+) {
   const room = roomSnapshotOf({
-    meta: { currency: 'EUR', cardTipEur: tip },
+    meta: { currency: 'EUR', cardTipEur: tip, ...added },
     participants: [ryan, sam],
     items,
   });
@@ -22,7 +26,7 @@ function bannerFor(items: readonly StoredItem[], tip = 0) {
     items: room.items,
     participants: room.participants,
     currency: room.currency,
-    unassignedTip: computeReceiptMath(room).unassignedTip,
+    unassigned: computeReceiptMath(room),
   };
 }
 
@@ -97,6 +101,44 @@ export const UnassignedTip: Story = {
   args: bannerFor([], 5),
   play: async ({ canvas }) => {
     await expect(canvas.getByText('€5.00 tip unclaimed')).toBeVisible();
+  },
+};
+
+/**
+ * Nobody has claimed an item yet, so the receipt's tax, service charge and tip are unclaimed too,
+ * each named after the items' money.
+ */
+export const UnclaimedTaxAndServiceCharge: Story = {
+  args: bannerFor(
+    [
+      { name: 'Margherita', eur: 12, claimedBy: [] },
+      { name: 'Tiramisu', eur: 7.5, claimedBy: [] },
+    ],
+    3,
+    { tax: 1.95, serviceCharge: 2.4 },
+  ),
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('€19.50 + €1.95 tax + €2.40 service charge + €3.00 tip unclaimed'),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * Someone has claimed an item, so the tax and service charge are split by claims, and only the
+ * items' money is unclaimed.
+ */
+export const TaxAndServiceChargeSplit: Story = {
+  args: bannerFor(
+    [
+      { name: 'Margherita', eur: 12, claimedBy: [ryan] },
+      { name: 'Tiramisu', eur: 7.5, claimedBy: [] },
+    ],
+    0,
+    { tax: 1.95, serviceCharge: 2.4 },
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('€7.50 unclaimed')).toBeVisible();
   },
 };
 

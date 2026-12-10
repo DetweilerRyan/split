@@ -135,11 +135,14 @@ describe("writing the room's details", () => {
     expect(doc.getMap('meta').get('cardTipEur')).toBe(2.5);
   });
 
-  it.each(['cashTipEur', 'bankUsd'] as const)('stores %s as its number', (key) => {
-    const doc = new Y.Doc();
-    storeOver(doc).setMeta(key, amountSchema(defaultCurrencyCode).decode('7.25'));
-    expect(doc.getMap('meta').get(key)).toBe(7.25);
-  });
+  it.each(['cashTipEur', 'bankUsd', 'tax', 'serviceCharge'] as const)(
+    'stores %s as its number',
+    (key) => {
+      const doc = new Y.Doc();
+      storeOver(doc).setMeta(key, amountSchema(defaultCurrencyCode).decode('7.25'));
+      expect(doc.getMap('meta').get(key)).toBe(7.25);
+    },
+  );
 
   it('stores a total of 0 as 0, and no total as empty text, which reads back as none', () => {
     const doc = new Y.Doc();
