@@ -146,9 +146,11 @@ A static mutant is one in code that runs when its module loads, such as a module
   - **37 static survivors were left,** not 41. A test in `receiptStore.test.ts` kills `roomSnapshot.ts`'s `'Friend'`.
   - **Three of `currency.ts`'s showed as timeouts,** only when the property tests ran, so as property-only. The restructure below removed them.
   - **Afterwards** none of the 37 survived, and no mutant of those modules was killed only by a property test.
-- **Texts got a rule,** in [the practices](mutation-testing-practices.md#when-oxcraps-code-changes): test a text something relies on, and delete a message nothing reads.
+- **Texts got a rule,** in [the practices](mutation-testing-practices.md#a-surviving-mutant-of-a-text): test a text something relies on, and delete a message nothing reads, or one that tells no more than zod's default.
+  - **Its own section, not under oxCrap's steps:** every survivor it was written for is in the app. The owner had #333's review findings applied, among them this move and wording (relayed in a Claude Code session, 2026-12-10).
+  - **A developer counts as a reader only when several checks could refuse,** as with the purchase time's two encode rules: the message says which one did. With one check, as with the participant id's pattern, zod's default says as much.
   - **Tested:** the seed's errors an agent reads, the tool's `roomUrl` description, the purchase time's encode refusals, and names kept on devices or served by a route: `splitsmart-session-user-id`, `splitsmart-rates` and its `rates` store, and `/api/liveblocks-auth`.
-  - **Deleted:** the participant id's message, since callers read only whether an id parses; and the rate's `positive` message, which zod already takes from `z.number`'s.
+  - **Deleted:** the participant id's message, since callers read only whether an id parses, and its one check tells no more than zod's default; and the rate's `positive` message, which zod already takes from `z.number`'s.
   - **Why not pin every text:** a message no one reads has no requirement to take its expected value from.
 - **Equivalents were removed by restructuring, not marked,** as "Delete dead code first" asks:
   - `currency.ts`'s output side checks membership of the known list, which holds only upper-case codes, in place of a regex and a refine that accepted the same strings;

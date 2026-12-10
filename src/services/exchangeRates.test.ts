@@ -292,27 +292,40 @@ describe('rateSources', () => {
 
   // The names are kept on devices: under others, a rate an earlier visit cached would be lost, and
   // an offline visit would have none to fall back on.
-  it('reads rates from the database and store earlier visits kept them in', async () => {
-    const opened: unknown[] = [];
-    const stores: unknown[] = [];
-    const db = {
-      transaction: (store: string) => {
-        stores.push(store);
-        throw new DOMException('The database connection is closing.', 'InvalidStateError');
-      },
-    };
+  it('reads a rate an earlier visit kept in the splitsmart-rates database’s rates store', async () => {
+    /** A request that succeeds with `result` once its caller has set its handler. */
+    function succeeding(result: unknown) {
+      const request: { result: unknown; onsuccess?: () => void } = { result };
+      queueMicrotask(() => request.onsuccess?.());
+      return request;
+    }
+    /** A database whose stores hold `stores`; opening a store it lacks throws, as IndexedDB does. */
+    function database(stores: Readonly<Record<string, Readonly<Record<string, unknown>>>>) {
+      return {
+        transaction: (name: string) => {
+          const store = stores[name];
+          if (store === undefined) {
+            throw new DOMException(`No object store named ${name}.`, 'NotFoundError');
+          }
+          return { objectStore: () => ({ get: (key: string) => succeeding(store[key]) }) };
+        },
+      };
+    }
+    // An earlier visit's database, at version 1; any other name or version opens an empty one.
     const indexedDB = {
-      open: (name: string, version?: number) => {
-        opened.push([name, version]);
-        const request: { result: unknown; onsuccess?: () => void } = { result: db };
-        queueMicrotask(() => request.onsuccess?.());
-        return request as unknown as IDBOpenDBRequest;
-      },
+      open: (name: string, version?: number) =>
+        succeeding(
+          database(
+            name === 'splitsmart-rates' && version === 1
+              ? { rates: { 'EUR:USD': cachedRate } }
+              : {},
+          ),
+        ) as unknown as IDBOpenDBRequest,
     };
+
     const { cache } = rateSources({ indexedDB, fetch: fakeFetch(online) });
-    await expect(cache.read('EUR:USD')).resolves.toBeNull();
-    expect(opened).toStrictEqual([['splitsmart-rates', 1]]);
-    expect(stores).toStrictEqual(['rates']);
+
+    await expect(cache.read('EUR:USD')).resolves.toStrictEqual(cachedRate);
   });
 
   it('reads nothing when IndexedDB refuses to open, as a private window can', async () => {
