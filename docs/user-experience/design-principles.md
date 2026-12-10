@@ -6,24 +6,24 @@ Design mobile first, in the existing interface's visual language. Use a clear hi
 
 Apply the principles to what your task designs or changes. Don't redesign other screens to fit them unless the task asks. Not all existing screens follow them yet, so follow the principle, not the nearest screen.
 
-| #   | Name                                                                                                              | Principle                                                             |
-| :-- | :---------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
-| 1   | [Calm](#1-calm-move-only-what-the-person-moved)                                                                   | Move only what the person moved                                       |
-| 2   | [Honest interface](#2-honest-interface-show-whats-true-and-offer-what-works)                                      | Show what's true, and offer what works                                |
-| 3   | [Plain words](#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers)                                 | One meaning, in table talk, for eyes, ears and fingers                |
-| 4   | [Just in time](#4-just-in-time-put-each-action-where-and-when-the-job-needs-it)                                   | Put each action where and when the job needs it                       |
-| 5   | [Any phone, across the table](#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite) | Design for 320px in any grip, and for the person opposite             |
-| 6   | [Earned features](#6-earned-features-add-only-what-a-current-job-needs)                                           | Add a screen, control or state only when a current job needs it       |
-| 7   | [One shared table](#7-one-shared-table-everyone-sees-the-same-room)                                               | Everyone sees the same room, and your own taps never wait or get lost |
-| 8   | [Accessibility](#8-accessibility-everything-works-by-any-sense-and-input)                                         | Everything works for everyone, by any sense and input                 |
+| #   | Name                                                                                                              | Principle                                                                                                |
+| :-- | :---------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
+| 1   | [Calm](#1-calm-the-layout-moves-only-for-the-persons-own-tap)                                                     | The layout moves only for the person's own tap; values others change update in place, where they'll look |
+| 2   | [Honest interface](#2-honest-interface-show-whats-true-and-offer-what-works)                                      | Show what's true, and offer what works                                                                   |
+| 3   | [Plain words](#3-plain-words-one-meaning-in-table-talk-for-eyes-ears-and-fingers)                                 | One meaning, in table talk, for eyes, ears and fingers                                                   |
+| 4   | [Just in time](#4-just-in-time-put-each-action-where-and-when-the-job-needs-it)                                   | Put each action where and when the job needs it                                                          |
+| 5   | [Any phone, across the table](#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite) | Design for 320px in any grip, and for the person opposite                                                |
+| 6   | [Earned features](#6-earned-features-add-only-what-a-current-job-needs)                                           | Add a screen, control or state only when a current job needs it                                          |
+| 7   | [One shared table](#7-one-shared-table-everyone-sees-the-same-room)                                               | Everyone sees the same room, and your own taps never wait or get lost                                    |
+| 8   | [Accessibility](#8-accessibility-everything-works-by-any-sense-and-input)                                         | Everything works for everyone, by any sense and input                                                    |
 
 Refer to a principle by its name.
 
-## 1. Calm: move only what the person moved
+## 1. Calm: the layout moves only for the person's own tap
 
-Move only what the person moved, and tell them about the rest where they'll look. A screen that shifts under someone else's change makes a person lose their place, or tap the wrong thing.
+The layout moves only for the person's own tap; values others change update in place, where they'll look. A screen that shifts under someone else's change makes a person lose their place, or tap the wrong thing.
 
-Decide by asking whether this person's own tap caused the change. If not, change values in place and keep the layout still. Interrupt only for what can't be undone or affects everyone.
+Decide by asking whether this person's own tap caused the change. [Layout and motion](layout-and-motion.md#what-may-move) says what follows when it didn't, and [Feedback and states](feedback-and-states.md#interrupting) when to interrupt.
 
 Apply it by:
 
@@ -35,7 +35,7 @@ Apply it by:
 
 Show what's true, including the money, and offer what works or will work, saying when. A person acts on what the screen shows, so a state, cue or control that isn't true costs them a wrong move.
 
-Decide by asking whether every visible state, cue and control would survive the person acting on it. The money is the main case: the shares always add up, where the person can see it, with any rounding shown.
+Decide by asking whether every visible state, cue and control would survive the person acting on it. The money is the main case: what everyone owes always adds up to the bill, where the person can see it, with any rounding shown.
 
 Apply it by:
 
@@ -76,7 +76,7 @@ Apply it by:
 
 - **Fitting a narrow phone,** as [Layout and motion](layout-and-motion.md#fitting-a-narrow-phone) says, at the widths [Viewing them](../engineering/stories.md#viewing-them) names.
 - **Sizing every target,** as [Accessibility](accessibility.md#targets) says.
-- **Making what another person reads or scans large,** such as a code to scan, in a view of its own the person opens.
+- **Designing for the person opposite,** as [Layout and motion](layout-and-motion.md#across-the-table) says.
 
 ## 6. Earned features: add only what a current job needs
 
@@ -91,19 +91,19 @@ Apply it by:
 
 ## 7. One shared table: everyone sees the same room
 
-Everyone sees the same room, and can tell who changed it. Your own taps never wait and never get lost. The room is the table's shared record, so it has to agree on every phone.
+Everyone sees the same room. Your own taps never wait and never get lost. The room is the table's shared record, so it has to agree on every phone.
 
-Decide by asking whether two people acting at once, or one offline, end up seeing the same truth, with credit for who changed what.
+Decide by asking whether two people acting at once, or one offline, end up seeing the same truth.
 
 Apply it by:
 
-- **Showing a person's own change at once,** with no pending or saving state, as [Sync and collaboration](sync-and-collaboration.md#your-own-changes) says.
-- **Showing who changed what where edits at the same time could surprise,** as [Sync and collaboration](sync-and-collaboration.md#other-peoples-changes) says.
+- **Showing a person's own change at once,** as [Sync and collaboration](sync-and-collaboration.md#your-own-changes) says.
+- **Showing whose claim each one is,** as [Sync and collaboration](sync-and-collaboration.md#other-peoples-changes) says.
 - **Keeping a newcomer out of the room until they've said who they are,** as [Sync and collaboration](sync-and-collaboration.md#presence) says.
 
 ## 8. Accessibility: everything works by any sense and input
 
-Everything works for everyone, by any sense and any input. A person who can't see colour, hear, tap precisely or bear motion splits the bill too.
+Everything works for everyone, by any sense and any input. A person who can't see colour, hear or tap precisely, or who is made ill by motion, splits the bill too.
 
 Decide by asking whether it can be perceived, operated and understood without sight, colour, a precise touch or motion.
 
@@ -115,9 +115,9 @@ Apply it by:
 
 ## When two principles pull apart
 
-- **Honest interface wins over earned features for any state a person can reach.** Show it with the least that's true, and add no workaround.
-- **Calm bounds just in time.** New things appear on the person's own action or on load. Others' changes fill space already reserved for them.
-- **Calm bounds honest interface on delivery.** Say what affects the person, quietly, where they'll look.
+- **Honest interface wins over earned features for any state a person can reach,** as [Feedback and states](feedback-and-states.md#states) says.
+- **Calm bounds just in time:** a timely action still arrives as [Layout and motion](layout-and-motion.md#what-may-move) allows.
+- **Calm limits how honest interface speaks:** say what affects the person, quietly, where they'll look.
 
 ## Changing this document
 

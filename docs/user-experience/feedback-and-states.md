@@ -1,11 +1,11 @@
 # Feedback and states
 
-When a screen interrupts a person, which states it shows, and which controls it offers in each. [_Calm_](design-principles.md#1-calm-move-only-what-the-person-moved), [_honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs) are the principles behind it.
+When a screen interrupts a person, which states it shows, and which controls it offers in each. [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap), [_honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_earned features_](design-principles.md#6-earned-features-add-only-what-a-current-job-needs) are the principles behind it.
 
 ## Interrupting
 
 - **Offer undo after a change, rather than asking to confirm it first.**
-- **Ask to confirm only a change that can't be undone, or one that affects everyone,** such as ending a room for the whole table.
+- **Ask to confirm only a change that can't be undone, or one that deletes or ends something for the whole table,** such as ending a room for everyone.
 - **Interrupt with a dialog only for a change that needs confirming.** Tell the person about anything else where they'll look, without moving focus.
 
 ## States
@@ -26,6 +26,11 @@ When a screen interrupts a person, which states it shows, and which controls it 
 - **Leave out a control for a feature that isn't built,** including a menu item that would do nothing.
 - **Show a control that's unavailable for now, and will work later, disabled,** with a short reason beside it, such as "Needs a connection".
 - **Offer "Try again" only when trying again can work.** Leave it out when only something outside the phone can change the result.
+
+## Known exceptions
+
+- **Deleting an item or removing a person has no undo.** [#346](https://github.com/DetweilerRyan/split/issues/346) adds it.
+- **An item's claim chip is disabled with no reason shown before the person has chosen a name** (`ItemRow.tsx`). [#339](https://github.com/DetweilerRyan/split/issues/339) removes that state, since a newcomer then chooses a name before entering.
 
 ## Changing this document
 

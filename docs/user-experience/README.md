@@ -15,11 +15,14 @@ How a design is made, from job stories to approved stories, is [Discovery](../di
 | [Accessibility](accessibility.md)                   | Before adding or changing a control, its accessible name, a status message, colour that carries meaning, a target's size, or where focus goes         |
 | [Wording](wording.md)                               | Before writing or changing any words on screen: a label, heading, message or accessible name                                                          |
 | [Feedback and states](feedback-and-states.md)       | Before adding a dialog, a confirmation or undo; designing an empty, full, offline or error state; or deciding whether a control is hidden or disabled |
-| [Sync and collaboration](sync-and-collaboration.md) | Before designing how a person's change, another person's change, presence, or anything that waits on the network shows on screen                      |
+| [Sync and collaboration](sync-and-collaboration.md) | Before designing how a person's change, another person's change, presence, or anything that waits on storage or the network shows on screen           |
 
 ## Adding a document
 
-Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the engineering index, with three differences. Write the document as `docs/user-experience/<topic>.md`, and add its row to the index above. Link it from the principle it serves in [Design principles](design-principles.md).
+Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the engineering index, with two differences:
+
+- **Write the document as `docs/user-experience/<topic>.md`,** with its row in the index above.
+- **Link it from the principle it serves** in [Design principles](design-principles.md).
 
 ## Changing this document
 

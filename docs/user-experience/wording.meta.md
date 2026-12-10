@@ -9,8 +9,10 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 - **One term per concept** is Nielsen's heuristic 4, consistency and standards ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)).
 - **The glossary's entries are the session's,** drawn from the words the app already shows, such as "receipt", "claimed", "phones" and "offline". Its "Not" column lists the words a library or another app would use. **(house choice)**
 - **"Phone", not "device",** follows the full-room message the owner chose on [#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059).
+- **The known exceptions** are the owner's choice on 2026-12-10: list where the app breaks a rule, linking the issue that fixes it. [#344](https://github.com/DetweilerRyan/split/issues/344) is to be widened to cover "Participant name".
 - **"Online" and "offline"** are the person's words that [Naming](../engineering/naming.md#a-domain-states-name) gives the domain's states, from [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830). Naming owns names in code; this document owns the words on screen. The two agree because both use the person's words.
-- **"Share" is both a noun and the button's verb.** The glossary keeps the noun for what one person owes. The button shares the room link, a verb the glossary doesn't list. Whether that's a clash worth renaming is open.
+- **"Share" is only the verb for sending the room link,** never what someone owes. The first draft kept the noun for what one person owes, which clashed with the Share button. The coordinating session decided it on 2026-12-10, settling the question the draft left open.
+- **What someone owes has no glossary term yet.** The "Convert shares to" label still uses the noun, and the document lists it as a known exception.
 
 ## Style
 

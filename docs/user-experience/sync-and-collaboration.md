@@ -4,7 +4,7 @@ How a screen shows a room that several phones change at once, online or offline.
 
 ## Your own changes
 
-A change a person makes is applied to this phone's copy of the room at once, and it stays. No server approves it, so it can't be refused or rolled back. Offline, the phone keeps the change and sends it on reconnecting.
+A change a person makes is applied to this phone's copy of the room at once. No server approves it, so nothing refuses or rolls it back. Someone else's change to the same value can still replace it. Offline, the phone keeps the change and sends it on reconnecting.
 
 - **Show the result of a person's change at once.**
 - **Design no pending, saving or failed-to-save state for a change to the room,** and no spinner or "Saving…" for one.
@@ -12,12 +12,11 @@ A change a person makes is applied to this phone's copy of the room at once, and
 
 ## Other people's changes
 
-Every phone ends up with the same room once it has the same changes. Changes made at the same time merge on their own, with no conflict to resolve.
+Every phone ends up with the same room, and changes made at the same time merge on their own.
 
 - **Design no conflict dialog.**
-- **Show who changed a value where two people could change it at the same time.** Only one change to the same value survives, and it's the same one on every phone.
-- **Show two people claiming the same item as splitting it.** Each person's claim is kept apart, so both count.
-- **Credit each claim to the person who made it,** where the table can see it.
+- **Show two people claiming the same item as splitting it.**
+- **Show whose claim each one is,** where the table can see it.
 
 ## Presence
 
@@ -27,10 +26,14 @@ Every phone ends up with the same room once it has the same changes. Changes mad
 
 ## Waiting
 
-Only what needs the network or another phone waits, such as opening a room, or the screen before joining.
+Only what needs storage, the network or another phone waits, such as opening a room, or the screen before joining.
 
 - **Aim to answer within about 400 ms,** as a guide, not a limit.
-- **Show progress when something waits longer.**
+- **Show progress only after about 400 ms.**
+
+## Known exceptions
+
+- **A newcomer enters the room before saying who they are.** [#339](https://github.com/DetweilerRyan/split/issues/339) builds the screen before joining.
 
 ## Changing this document
 

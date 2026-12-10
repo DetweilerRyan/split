@@ -12,8 +12,14 @@ So the document says what the room does, and its rules follow from that:
 
 - show a change's result at once;
 - design no pending or failed-to-save state for an edit;
-- show who changed what where edits at the same time can surprise;
+- make attribution visible where edits at the same time can surprise;
 - keep the Doherty threshold as a guide for what does wait, such as opening a room or the screen before joining.
+
+Two later decisions, the same day, narrowed and settled parts of it:
+
+- **Claims show whose claim each one is, not who tapped it** (the owner's). The room stores only whose claim it is, under the item's and the person's ids, and anyone can tap another person's chip. So no rule asks to show who changed a value, and _one shared table_ no longer promises credit for who changed what.
+- **Progress shows only after about 400 ms** (the coordinating session's call, from the owner's brief to keep Doherty as a guide).
+- **Which Yjs value wins stays unstated,** since no rule depends on it (the same session's call).
 
 ## What was checked
 
@@ -31,10 +37,18 @@ Checked on 2026-12-10, against `src/sync/yjsProvider.ts` and `src/sync/receiptSt
 
 - **Online people only, frozen and dimmed while offline:** the owner's decisions on [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590787413), after [the decisions on who's in the room](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830).
 - **Nobody in the room until they've said who they are,** with the receipt they're joining shown first: the owner's decisions on [#339](https://github.com/DetweilerRyan/split/issues/339#issuecomment-7594429056), not built yet.
-- **Credit for a claim** follows Figma's practice of showing who is changing what ([How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)). Showing who changed a contested value, rather than a conflict dialog, is a design choice. **(opinion)**
+- **Whose claim each one is** is what the room stores, so it's what the screen can show truthfully. Figma shows who is changing what ([How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)); the room has no record of who tapped, so it doesn't. Showing that, rather than a conflict dialog, is a design choice. **(opinion)**
 
 ## Waiting
 
 - **About 400 ms** is the [Doherty threshold](https://lawsofux.com/doherty-threshold/), from a 1982 study of mainframe response times. It's kept as a guide, not a limit.
-- **Opening a room waits** for the IndexedDB copy to load, then connects in the background. The screen before joining is [#339](https://github.com/DetweilerRyan/split/issues/339)'s.
+- **Opening a room waits** for the IndexedDB copy to load, then connects in the background. So the document says storage, not only the network, can make something wait. The screen before joining is [#339](https://github.com/DetweilerRyan/split/issues/339)'s.
 - **"No spinners"** for edits is Ink & Switch's local-first ideal ([local-first software](https://www.inkandswitch.com/essay/local-first/)), which the room meets for its own changes.
+
+## Splitting a claimed item
+
+- **The document's rule to show two claims on one item as a split** rests on the data layout above: each claim is its own key, so both survive and both count. The layout belongs to [Sync](../engineering/sync.md) and `src/sync/receiptStore.ts`, so the document leaves it out.
+
+## Known exceptions
+
+- **The screen before joining isn't built,** so a newcomer enters before saying who they are, until [#339](https://github.com/DetweilerRyan/split/issues/339) merges. The owner asked for it to be listed in the document, not only here.

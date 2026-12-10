@@ -6,19 +6,20 @@ The words a person reads or hears on screen: labels, headings, messages and acce
 
 - **Use one term for each concept,** the one in this glossary, on every screen and in every accessible name.
 - **Add a concept's term here before using it on screen,** when the glossary has none.
+- **Never use "share" for what someone owes.** Use "Share" only as the verb for sending the room link.
 
-| Term      | Means                                               | Not                        |
-| :-------- | :-------------------------------------------------- | :------------------------- |
-| room      | The shared page a room link opens                   | session, lobby, document   |
-| receipt   | The bill the table is splitting                     | order, invoice             |
-| item      | One line on the receipt                             | entry, product             |
-| claim     | Marking an item as one you had                      | select, assign             |
-| share     | What one person owes                                | portion, split amount      |
-| person    | Someone at the table, named in the room             | user, participant, member  |
-| the table | Everyone splitting the receipt                      | group, party               |
-| phone     | A device that has the room open                     | device, client, peer       |
-| online    | This phone is in touch with the room                | connected                  |
-| offline   | This phone isn't, and keeps its changes until it is | disconnected, reconnecting |
+| Term         | Means                                               | Not                        |
+| :----------- | :-------------------------------------------------- | :------------------------- |
+| room         | The shared page a room link opens                   | session, lobby, document   |
+| receipt      | The bill the table is splitting                     | order, invoice             |
+| item         | One line on the receipt                             | entry, product             |
+| claim        | Marking an item as one you had                      | select, assign             |
+| Share (verb) | Send the room link                                  |                            |
+| person       | Someone at the table, named in the room             | user, participant, member  |
+| the table    | Everyone splitting the receipt                      | group, party               |
+| phone        | A device that has the room open                     | device, client, peer       |
+| online       | This phone is in touch with the room                | connected                  |
+| offline      | This phone isn't, and keeps its changes until it is | disconnected, reconnecting |
 
 ## Style
 
@@ -33,6 +34,11 @@ The words a person reads or hears on screen: labels, headings, messages and acce
 ## People
 
 - **Never single anyone out in front of the table,** such as "Priya hasn't paid". Say what the table has left to do instead, such as "3 drinks still to settle".
+
+## Known exceptions
+
+- **The identity picker's name field has the accessible name "Participant name"** (`IdentityModal.tsx`), not a word from the glossary. [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
+- **The receipt editor's "Convert shares to" label uses "share" for what people owe** (`EditReceiptDrawer.tsx`). No issue covers it yet.
 
 ## Changing this document
 
