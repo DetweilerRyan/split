@@ -5,7 +5,7 @@ How to design a screen, or a change to one, from the jobs it serves to stories t
 ## Before you start
 
 - **Work on a branch, as [Starting work](../delivery/starting-work.md) says.** The feature file, the stories and the owner's decisions all land on it.
-- **Follow the [product guidance](../../AGENTS.md#product-guidance)** in every option: mobile-first, and important status easy to find on a small phone.
+- **Follow `AGENTS.md`'s [product guidance](../../AGENTS.md#product-guidance)** in every option.
 
 ## Steps
 
@@ -17,7 +17,7 @@ How to design a screen, or a change to one, from the jobs it serves to stories t
 3. **Write the feature file first,** as [Feature testing conventions](../engineering/testing/feature-testing-conventions.md) says. Ask the owner to review it before any code.
 4. **Sketch options on a Claude Design canvas,** one artboard for each option.
    - **Draw every state from the union** in each option.
-   - **Draw each option at 320px as well as 390px,** a small phone and the stories' default.
+   - **Draw each option at each phone width [Viewing them](../engineering/stories.md#viewing-them) names.**
    - **Judge each option against the job stories,** and say which jobs it serves worse.
 5. **Narrow the options with the owner.** Offer two or three, with what each gives up, and let the owner choose.
    - **Record each decision as a comment on the issue,** with its date and a link to the artboard it chose.

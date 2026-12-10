@@ -15,7 +15,7 @@ Why [designing-ui.md](designing-ui.md)'s steps are as they are. Read it only whe
 ## The other steps
 
 - **Feature file and stories link to their owners,** feature testing conventions and Stories, which Delivery owns, rather than repeating them.
-- **320px and 390px:** #316 started from a bar unreadable at 320px, and Storybook opens stories at 390px ([Stories](../engineering/stories.md#viewing-them)).
+- **The phone widths Stories names:** #316 started from a bar unreadable at 320px. The canvas uses the widths the stories open at, so a sketch and its story compare directly.
 - **Two or three options, each with what it gives up:** the owner chose among options A and B on #316's canvas, and among artboards for the invite card.
 - **Decisions on the issue, the session's calls beside them:** every one of #316's decisions was a dated issue comment, most listing "the session's calls, which the owner can overrule".
 - **One story for each case of the union:** the `write-stories` skill starts from the same union, so the designed states and the stories come from one list, as #336 asked.

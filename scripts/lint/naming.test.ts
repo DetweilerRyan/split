@@ -40,6 +40,14 @@ tester.run('no-library-words', noLibraryWords, {
     { code: "const note = 'what a peer stored';", options },
     // Comments aren't names.
     { code: '// What a peer stored.\nconst stored = 1;', options },
+    // A number or boolean literal type isn't a name.
+    { code: 'type N = 1 | true;', options },
+    // A computed key, and strings that aren't a union's case: an array not `as const`, a call that
+    // isn't z.enum or z.literal, and a value assigned with `as const` alone.
+    { code: "const byWho = { ['peers']: 1 };", options },
+    { code: "const statuses = ['online', 'disconnected'];", options },
+    { code: "log('disconnected'); z.string('peer');", options },
+    { code: "const said = 'disconnected' as const;", options },
     // With no words listed, nothing is reported.
     { code: 'const peers = [];', options: [{ words: [] }] },
   ],
@@ -81,6 +89,58 @@ tester.run('no-library-words', noLibraryWords, {
       errors: [
         { message: message('LiveblocksStatus', 'liveblocks'), line: 1 },
         { message: message('yjs', 'yjs'), line: 2 },
+      ],
+    },
+    // An acronym in capitals, split from the word after it.
+    {
+      code: 'const YJSDoc = 1;\nconst PEERList = 2;',
+      options,
+      errors: [
+        { message: message('YJSDoc', 'yjs'), line: 1 },
+        { message: message('PEERList', 'peer'), line: 2 },
+      ],
+    },
+    // A digit ends a word, and a listed word of several words counts run together.
+    {
+      code: 'const peer2 = 1;\nconst clientid = 2;',
+      options,
+      errors: [
+        { message: message('peer2', 'peer'), line: 1 },
+        { message: message('clientid', 'clientId'), line: 2 },
+      ],
+    },
+    // A private name, and a quoted key in a type, an object and a class.
+    {
+      code: [
+        'function make() {',
+        '  return class Room {',
+        '    #peers = 0;',
+        "    'awareness' = 1;",
+        '  };',
+        '}',
+        "type Seen = { 'presence': number };",
+        "const seen = { 'liveblocks': 1 };",
+      ].join('\n'),
+      options,
+      errors: [
+        { message: message('peers', 'peer'), line: 3 },
+        { message: message('awareness', 'awareness'), line: 4 },
+        { message: message('presence', 'presence'), line: 7 },
+        { message: message('liveblocks', 'liveblocks'), line: 8 },
+      ],
+    },
+    // A union's cases written as values: z.enum, z.literal and an `as const` array.
+    {
+      code: [
+        "const status = z.enum(['online', 'disconnected']);",
+        "const gone = z.literal('disconnected');",
+        "const statuses = ['online', 'disconnected'] as const;",
+      ].join('\n'),
+      options,
+      errors: [
+        { message: message('disconnected', 'disconnected'), line: 1 },
+        { message: message('disconnected', 'disconnected'), line: 2 },
+        { message: message('disconnected', 'disconnected'), line: 3 },
       ],
     },
     // A literal type: the cases of a union, where a state's name lives.
