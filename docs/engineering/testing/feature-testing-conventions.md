@@ -28,16 +28,17 @@ This document holds the rules those kinds share. [Testing conventions](testing-c
 - **Put the scenarios for each business rule under a `Rule:`** that states the rule.
 - **Title a scenario with its outcome, in the present tense,** such as "Each guest pays for what they ordered".
 - **Prefer one When–Then pair per scenario:** one action, then its outcome. A `.gplintrc` fails on a second `When` keyword.
-- **Avoid an `And` after a `When`,** since it is a second action too.
-  - **Make an action that only sets the scene a `Given`.**
+- **Avoid an `And` after a `When`, except when another person's action is the behaviour under test.**
+  - **Make an action that only sets the scene a `Given`,** another person's included.
   - **Split a scenario whose actions each have an outcome worth checking.**
-  - **Keep the `And` only when neither fits.**
+- **Write one `Then` for each person who sees an outcome, naming who sees it,** such as "Then Alice sees Bob's claim on the fries".
 - **Keep a scenario to the steps its rule needs.**
 - **Use real-looking data,** such as a burger at $12.00 rather than "item 1".
 - **Prefer five steps or fewer.** When a scenario needs more, write higher-level steps.
 - **Say what the user does and gets, not how the system does it.** Ask of each step: would its wording change if the implementation did? If so, reword it in its user's words.
 - **Ban a new word for how the system is built in the `.gplintrc`.** Its `no-restricted-patterns` list fails on such words. When a scenario uses a new one, add it to the list rather than to the scenario.
-- **Move setup that every scenario in the feature repeats, when there are three or more scenarios, into a `Background:` of four lines or fewer.** When it needs more, write higher-level steps.
+- **Move setup that every scenario in the feature repeats into a `Background:`.**
+- **Keep a `Background:` to four lines or fewer.** When it needs more, write higher-level steps.
 
 ## Steps and the Screenplay
 
@@ -47,7 +48,8 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
 
 - **Name an actor in every step, Claude included,** and get them with `actorCalled(name)`. The same name gives the same actor for the whole scenario. Each actor gets their abilities on first use.
 - **Write steps in the third person.** Keep "I" for the job stories, never in a step.
-- **Use a pronoun only when the step itself shows who it means,** such as "Mia pays her share".
+- **Use a pronoun only when the step itself shows who it means.**
+- **Avoid possessive pronouns in steps,** such as "Mia settles up" rather than "Mia pays her share".
 - **Keep step definitions thin.** A step calls `actor.attemptsTo(...)` with tasks, or asserts on `actor.answer(...)` with a question. When a step needs one that doesn't exist, add it to the screenplay rather than doing the work in the step.
   - **Touch the interface only in tasks and questions.** What the actor does belongs in tasks, and what they read belongs in questions. A step holds no locators and no Playwright calls.
   - **Build and change test data in tasks,** not in steps.
@@ -63,7 +65,7 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
 ### Reusing steps
 
 - **Before adding a step, reuse an existing phrasing, or generalise one with a parameter.**
-- **Keep one question for each thing the user reads,** and reuse it in every step that reads it.
+- **Prefer one question for each thing the user reads,** and reuse it in every step that reads it.
 - **Phrase a Given or When step so it reads as either.** The keyword plays no part in matching a step to its definition.
 - **Use alternation only for tense,** such as `{word} joins/joined the table`.
 - **Name a step file after a domain concept, never after a feature,** such as `reservations.steps.ts`.
