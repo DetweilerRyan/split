@@ -31,8 +31,8 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Move things with a spatial spring only for the person's own input,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**
 - **Keep motion functional.**
-- **Allow a more noticeable entrance only for a moment that happens once per person or room,** such as a face arriving in Share.
-- **Use the standard springs for that entrance too.**
+- **Allow a more noticeable entrance only on a person's first arrival in this room,** such as their face arriving in Share, never on reconnecting.
+- **Let that entrance travel farther or scale from smaller, still with the standard springs.**
 - **Use the standard springs below, Material 3's values, with no visible bounce:**
 
   | Speed   | Use it for         | Spatial: damping, stiffness | Effects: damping, stiffness |

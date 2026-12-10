@@ -41,7 +41,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
 - **Reconcile in one visible line,** such as "Everyone owes €84.00 + unclaimed €6.50 = bill €90.50".
-- **Flag the line when it doesn't add up.**
+- **Flag the line when the receipt's items don't add up to its printed total, or an amount can't be read.**
 - **Make the copied summary match the line.**
 
 ## States

@@ -8,7 +8,7 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 
 - **Offer undo after a change, rather than asking to confirm it first.**
 - **Offer undo in a snackbar at the bottom of the screen, over the page.**
-- **While a dialog is open, show the snackbar at the bottom of the dialog's layer,** above the dialog.
+- **While a dialog or sheet is open, show the snackbar at the bottom of its layer,** above it.
 - **Show one snackbar or toast at a time.**
 - **Keep an undo snackbar until the person's next tap or keypress anywhere but Undo,** not on a timer.
 - **Don't count moving focus as that next action,** whether by Tab, Shift+Tab or a screen reader's navigation.
@@ -20,8 +20,7 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
   - ends the room;
   - deletes what undo can't restore;
   - discards typed text that would take long to enter again.
-- **Offer undo, not a confirmation, for deleting an item or removing a person.**
-- **Open a dialog the person didn't ask for only to confirm a change.**
+- **Open a dialog the person didn't ask for only to confirm a change.** The joining screen is a screen, not such a dialog.
 - **Tell the person about anything else where they'll look.**
 
 ## States
@@ -48,8 +47,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
-- **Show every press at once,** as a tint over the control that doesn't change the layout.
-- **Tint the control on touch-down, fading the tint in with the fast effects spring.**
+- **Start showing every press on touch-down,** as a tint over the control that fades in with the fast effects spring.
+- **Never let the tint change the layout.**
 - **Act on release, never on `pointerdown`.**
 - **Cancel the tap when the finger moves off the control, or starts a scroll.**
 
@@ -60,11 +59,13 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Leave out a control for a feature that isn't built,** including a menu item that would do nothing.
 - **Show a control that's unavailable for now, and will work later, disabled,** with the reason beside it, such as "Needs a connection".
 - **Offer "Try again" only when trying again can work.** Leave it out when only something outside the phone can change the result.
-- **Give a sheet or a dialog whose changes apply at once a single "Done".**
 - **Offer "Cancel" only where nothing has been applied yet.**
-- **Give every sheet a visible close:** "Done" when its changes apply, or a close button when there's nothing to apply.
+- **Give every sheet or dialog a visible close that fits what it applies:**
+  - a single "Done" when its changes apply at once;
+  - "Save" and "Cancel" when they apply only on Save;
+  - a close button when there's nothing to apply.
 - **Close a sheet by a swipe, a tap outside or Escape through one path.**
-- **Ask on that path before losing typed text that would take long to enter again.** [React](../engineering/react.md#layout) says how it's built.
+- **Confirm on that path before discarding typed text,** as [Interrupting](#interrupting) says. [React](../engineering/react.md#layout) says how it's built.
 - **Show one sheet at a time.**
 
 ## Known exceptions

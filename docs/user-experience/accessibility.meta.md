@@ -20,10 +20,11 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 - **"Starts with" is stricter than 2.5.3,** which asks that the name contain the visible text, and advises putting it first. Requiring it first follows the owner's brief for the principles. **(house choice)**
 - **44, not 48,** as the smaller of the two platforms' figures, which fits a compact layout. **(house choice)**
 - **44 became the floor on 2026-12-10,** with _continuity_'s additions, replacing "at least 24, aim for 44". WCAG 2.5.8's 24 is a minimum; padding lets a control look small and still meet 44. **(house choice)**
-- **The bar's 40-pixel controls** are a known exception that #346 fixes, widened by the coordinating session.
-- **The claim chips, the filter chips, the invite card's Hide and the details link** are also under 44. The post-merge review of 2026-12-10 found them in their classes: `py-1` with `text-xs` for the chips, `size-8` for Hide and `min-h-8` for the link. #346 was widened for them.
-- **The buttons, the identity dialog's buttons and the claim chips' colour-only state** were found in the first review of #353, on 2026-12-10, and #346 was widened for them. `button-primary` and `button-secondary` are `py-2` with `text-xs`, about 32 pixels. The identity dialog's name button is `p-1` with `text-sm`, and its Remove button `p-2` round a 14-pixel icon. A claimed chip differs from an unclaimed one only in its border, background and text colours.
-- **The close buttons, the `input` fields, the claim button and Share's colour-only ring** were found in the third review of #353, on 2026-12-10, and #346 or #344 was widened for them. The close buttons are `p-2` round an 18-pixel icon; `input` is `py-2` with `text-sm` and a border; the claim button is as tall as its text, about 20 pixels for a one-line item; Share's ring is amber or green from `whoIsHereDisplay.ts`.
+- **The bar's 40-pixel controls** are a known exception that #346 fixes, widened by the coordinating session. **(house choice)**
+- **The claim chips, the filter chips, the invite card's Hide and the details link** are also under 44. The post-merge review of 2026-12-10 found them in their classes: `py-1` with `text-xs` for the chips, `size-8` for Hide and `min-h-8` for the link. #346 was widened for them. **(evidence)**
+- **The buttons, the identity dialog's buttons and the claim chips' colour-only state** were found in the first review of #353, on 2026-12-10, and #346 was widened for them. `button-primary` and `button-secondary` are `py-2` with `text-xs`, about 32 pixels. The identity dialog's name button is `p-1` with `text-sm`, and its Remove button `p-2` round a 14-pixel icon. A claimed chip differs from an unclaimed one only in its border, background and text colours. **(evidence)**
+- **The close buttons, the `input` fields, the claim button and Share's colour-only ring** were found in the third review of #353, on 2026-12-10, and #346 or #344 was widened for them. The close buttons are `p-2` round an 18-pixel icon; `input` is `py-2` with `text-sm` and a border; the claim button is as tall as its text, about 20 pixels for a one-line item; Share's ring is amber or green from `whoIsHereDisplay.ts`. **(evidence)**
+- **The colour and motion rules say only how to pair a cue,** since the principle already says never to carry meaning by either alone. Trimmed in the seventh review of #353, on 2026-12-10. **(house choice)**
 - **Never meaning by motion alone** extends _never colour alone_ to motion, which reduced motion can remove. **(house choice)**
 - **Where focus goes after a deletion, and after Undo, moved to [#346](https://github.com/DetweilerRyan/split/issues/346).** The first to fourth reviews of #353 had added rules for each: Undo next in tab order after wherever focus is, the next or previous row or the list's heading after a deletion, and the restored row after Undo. The owner decided in the fifth review of #353, on 2026-12-10 to prune feature-level edge cases from these documents into the issues they serve, for each feature's own design. **(house choice)**
 - **"A sensible nearby control, never the page"** is the general rule the documents keep, so a deletion never drops focus. Undo stays reachable by keyboard and screen reader without focus moving to it. **(house choice)**
@@ -38,11 +39,11 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 
 ## Share's name
 
-- **Share's accessible name carries the room's status today,** such as how many people are here. A screen reader then repeats the status each time focus lands on Share.
-- **The owner chose, on 2026-12-10, to name it just "Share",** and to announce the room's status once, when it changes, through a status message.
-- **It's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344),** apart from the pull request that wrote these documents, which changed no app code. Until #344 merges, the button is the known exception the document lists, and the exception goes with it.
+- **Share's accessible name carries the room's status today,** such as how many people are here. A screen reader then repeats the status each time focus lands on Share. **(evidence)**
+- **The owner chose, on 2026-12-10, to name it just "Share",** and to announce the room's status once, when it changes, through a status message. **(house choice)**
+- **It's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344),** apart from the pull request that wrote these documents, which changed no app code. Until #344 merges, the button is the known exception the document lists, and the exception goes with it. **(house choice)**
 
 ## Checking
 
-- **axe runs in every story,** as [Stories](../engineering/stories.md#running-them) says, so the check isn't restated here.
+- **axe runs in every story,** as [Stories](../engineering/stories.md#running-them) says, so the check isn't restated here. **(evidence)**
 - **axe catches only part of WCAG,** so the rules above still need a person's eye. **(opinion)**
