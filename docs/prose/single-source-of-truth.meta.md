@@ -13,7 +13,12 @@ The reasons for [Single source of truth](single-source-of-truth.md)'s rules. The
   - **Why:** on #243 itself, `naming.md`'s examples named code the same pull request renamed twice. Each rename meant editing the rule as well as the code.
   - **Why made-up names:** a snippet about something the app doesn't have is under the document's control. No rename, move or deletion makes it stale, and no reader takes it for a list of where the rule applies.
 - **Concepts aren't code.** A list such as the services a test must never call names no file, and it sets a rule's scope, so it stays.
-- **Tool documentation and sidecars are exempt.** A script's README is about that script's code. A sidecar's history records the code of its time, and rewriting it would falsify the record.
+- **Tool documentation is exempt.** A script's README is about that script's code.
+- **No description of the code's current state, and gaps in issues,** as the owner decided on 2026-12-10, in the session behind [#353](https://github.com/DetweilerRyan/split/pull/353): "making these claims about whats in the code too often results in a very large driftable surface area in teh docs. i don't want the docs to have to be updated every time we make routine changes to the code." **(house choice)**
+  - **Why issues:** an issue closes when the gap does, so the document needs no edit when the code catches up.
+  - **Sidecars changed too.** They had been exempt, since their history recorded the code of its time. Paths and class names in them drift the same way, so a code check now keeps only its date and what was found.
+  - **Merged with "referencing code",** since both stop a document copying what the code holds. The module a procedure uses, such as a script to run, still counts as the point.
+- **Few issue links,** as the owner asked on 2026-12-10, in the same session: "i'd also avoid linking to issues too often from the docs in the repo". **(house choice)** Issues close, and a number says nothing on its own. A link stays where it's a decision's source, so a reader can find the discussion.
 - **What the sweep on #171 kept as generic rules:** facts a removed example had carried. Examples are the `readOnly` hazard of a served JSON Schema, and the "within one module" condition on keeping a `switch`. An independent comparison found each of these when it was first cut.
 - **Reopen when:** a rule can't be followed without naming more code, or a catalogue comes back because readers needed it.
 

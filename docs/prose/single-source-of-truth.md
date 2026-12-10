@@ -10,7 +10,7 @@ Every fact in this repository is written in one place, its **owner**, and everyt
 4. **Prefer owners that code reads.** When code depends on a fact, the code or its schema is the owner, and documents link to it. The receipt seed's extraction rules, for example, are the field descriptions in `src/domain/receipt/receiptSeed.ts`.
 5. **Moving a fact is one change.** Delete the old copy in the same commit, and check that the fact still exists at its owner.
 6. **A document holds instructions; its sidecar holds the reasons.** See [Reasons live in a `.meta.md` sidecar](#reasons-live-in-a-metamd-sidecar).
-7. **A rule doesn't catalogue the code that follows it.** See [Referencing code](#referencing-code).
+7. **A document states rules and decisions, not the code's current state.** See [Referencing code](#referencing-code).
 
 | Kind of fact                                                                                                          | Owner                                                                            |
 | :-------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
@@ -37,13 +37,16 @@ Every fact in this repository is written in one place, its **owner**, and everyt
 
 Code changes far more often than the rules it follows. A document that names the code applying each rule has to change whenever that code does. Over time, a document should change less often, not more.
 
-- **Write a rule in terms of what to do,** not of where the code already does it. Don't list the files, components or functions that follow a rule.
+- **Write a rule in terms of what to do,** not of whether the app follows it yet. Don't describe what the code does today, or where it breaks a rule.
+- **Name no file, line, component, function or class that follows or breaks a rule.**
+- **Put a gap between a rule and the code in an issue,** not in the document.
 - **Name code only where the name is the point:**
-  - the file the reader opens or changes, such as the config file a rule is about, or the script a procedure runs;
+  - the file or module the reader opens or changes, such as a rule's config file, a procedure's module, or its script;
   - a fact the code owns, as [rule 4](#rules) says.
 - **Make up an example's names, and never take an example from the codebase.** Write it about something the app doesn't have, so no code change makes it stale.
 - **A tool's own documentation describes the tool's code.** A script's README names its files and options, since they're what it documents.
-- **A sidecar records cases as they were.** Its history names the code of the time; leave that as it is.
+- **A sidecar records a check of the code as one dated line, naming no file, line or class.** For example: "checked in the code on 2026-12-10: the toast hides after five seconds".
+- **Avoid linking an issue or pull request from a document.** A sidecar links one only where it's a decision's source, once per decision. To point at open gaps, link a label's issues.
 
 ## Reasons live in a `.meta.md` sidecar
 

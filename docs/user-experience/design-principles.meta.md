@@ -10,13 +10,12 @@ The owner settled the content in a Claude Code session on 2026-12-10, after rese
 - **A new folder, `docs/user-experience/`,** as [the index's sidecar](README.meta.md) says. **(house choice)**
 - **Eight principles: seven from the research, plus _accessibility_ as its own principle.** The owner chose that over folding accessibility into the others. _Continuity_ became the ninth later the same day, as [9. Continuity](#9-continuity) says. **(house choice)**
 - **Money is _honest interface_'s main case, not a principle of its own:** the shares always add up, visibly, with rounding shown. **(house choice)**
-- **The Share button's accessible name becomes just "Share",** with the room's status announced once, when it changes, through a status message. That's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344), not this document's pull request. The rule is in [Accessibility](accessibility.md#names). **(house choice)**
+- **The Share button's accessible name becomes just "Share",** with the room's status announced once, when it changes, through a status message. That's an app change, not this document's pull request. The rule is in [Accessibility](accessibility.md#names). **(house choice)**
 - **"Own tap" became "own input (a tap, keypress or gesture)"** over the fifth and sixth reviews of #353, on 2026-12-10. It clarifies the owner's wording rather than changing it: gestures and the keyboard were always meant. The heading's anchor changed with it. **(house choice)**
 - **_Honest interface_'s money sentence adds "plus what's unclaimed"** in the fifth review of #353, on 2026-12-10, since what everyone owes adds up to the bill only once nothing is unclaimed. **(house choice)**
 - **_Continuity_ opens a thing "from what opened it, or from the edge it belongs to",** in the fifth review of #353, on 2026-12-10, so a sheet entering from its edge fits the principle. **(house choice)**
 - **_Calm_'s first wording was the owner's:** "the layout moves only for the person's own tap; values others change update in place, where they'll look". The first draft, "move only what the person moved", read as narrower than the owner meant. **(house choice)** Softened later, as [Defaults and invariants](#defaults-and-invariants) says.
 - **Claims show whose claim each one is, not who tapped it,** so _one shared table_ promises no credit for who changed what. **(house choice)**
-- **Where the app breaks a rule today, the topic document lists it as a known exception,** linking the issue that fixes it. [#346](https://github.com/DetweilerRyan/split/issues/346) covers most of them, such as the motion, the small targets, the loading screen and the missing undo. Each topic document names the issue for each of its exceptions. **(house choice)**
 - **Movement others cause may be in proportion to how much it matters,** so Share's growing faces aren't an exception to _calm_, as [Movement others cause](#movement-others-cause) says. **(house choice)**
 - **Sync is described as it is, not as optimistic updates.** The owner's direction, given the same day while this document was written, is in [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction). **(house choice)**
 
@@ -37,7 +36,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Decisions it came from:**
   - the invite card stays static, with a Hide control, so only the person's own tap changes its height ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591351925)) **(house choice)**;
   - the offline texture fades in and out ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066)) **(house choice)**;
-  - deleting a receipt for everyone opens a confirm sheet, since it affects everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451), built in [#334](https://github.com/DetweilerRyan/split/issues/334)). **(house choice)**
+  - deleting a receipt for everyone opens a confirm sheet, since it affects everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451)). **(house choice)**
 - **Disagreement:** Nielsen's first heuristic, visibility of system status ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)), favours showing others' changes. _Calm_ still shows them, in place and in reserved space, rather than hiding them. Where to draw that line is **(opinion)**.
 - **_Calm_ avoids moving what the person is reading or about to tap, and keeps their place still when it can't be helped.** The owner chose on 2026-12-10 to soften "never moving" to match Layout and motion's insertion rule. **(house choice)**
 - **Moving a control the person is pressing stays forbidden outright** in the topic documents, since a target moving under a finger causes mis-taps. The coordinating session's call the same day. **(house choice)**
@@ -53,8 +52,8 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **The name mirrors _honest types_** in the code principles. **(house choice)**
 - **Decisions it came from:**
   - offline, the faces show who "were here", not who is ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830)) **(house choice)**;
-  - no Delete item in the menu until [#334](https://github.com/DetweilerRyan/split/issues/334) builds it ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451)) **(house choice)**;
-  - a full room says so, with no "Try again" and no workaround ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059), built in [#341](https://github.com/DetweilerRyan/split/pull/341)) **(house choice)**;
+  - no Delete item in the menu until it's built ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451)) **(house choice)**;
+  - a full room says so, with no "Try again" and no workaround ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)) **(house choice)**;
   - the offline message says changes "will sync when you reconnect". **(house choice)**
 - **Limit:** an explained disabled control may serve better than a missing one for an action that's only unavailable for now. "No item that does nothing" is for features that aren't built. [Feedback and states](feedback-and-states.md#controls) draws that line. **(opinion)**
 
@@ -67,7 +66,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **"Table talk"** is this repository's phrase for the words friends at the meal use. **(house choice)**
 - **Decisions it came from:**
   - the room's states named for the person, such as "were here" ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830)), which became [Naming](../engineering/naming.md#a-domain-states-name)'s domain-state rule **(house choice)**;
-  - "phones" and "This room is full" ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059), [#341](https://github.com/DetweilerRyan/split/pull/341)). **(house choice)**
+  - "phones" and "This room is full" ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)). **(house choice)**
 
 ### 4. Just in time
 
@@ -101,7 +100,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Limit:** simple to use can mean more work behind one screen, as GOV.UK's "do the hard work" says, so this isn't a case against building. **(opinion)**
 - **Decisions it came from:**
   - "keep this simple" for a full room ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)), with the WebRTC options for more phones set aside **(house choice)**;
-  - side-by-side phone widths in Storybook deferred to [#335](https://github.com/DetweilerRyan/split/issues/335). **(house choice)**
+  - side-by-side phone widths in Storybook deferred. **(house choice)**
 
 ### 7. One shared table
 
@@ -139,7 +138,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **No visible bounce** is the owner's choice over Material 3's bouncier expressive motion, so motion stays quiet beside _calm_. **(house choice)**
 - **Motion.md labels its springs only by speed and kind,** never "standard" or "expressive". Calling the springs used "standard" is this repository's name, and that Material 3 has expressive motion is the session's knowledge of Material, not from Motion.md. **(house choice)**
 - **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying to have the motion follow that gesture". **(evidence)** The survey's other ideas are listed [below](#the-survey-of-other-guidelines).
-- **Following the finger, and carrying on at its speed,** are from the same talk. **(evidence)** Swipe-to-dismiss sheets are [#348](https://github.com/DetweilerRyan/split/issues/348).
+- **Following the finger, and carrying on at its speed,** are from the same talk. **(evidence)**
 - **The overshoot example is a flicked card,** since a sheet uses scrolling's own momentum. Changed in the tenth review of #353, on 2026-12-10. **(house choice)**
 - **Superseded: "After the screen loads, nothing pops in, vanishes or jumps"** replaced "Nothing appears" over the two reviews of #353, on 2026-12-10, so the principle agrees with the rule that nothing animates in on load. **(house choice)** Softened later, as [Defaults and invariants](#defaults-and-invariants) says.
 
@@ -199,7 +198,7 @@ The owner's inline comment on [#345](https://github.com/DetweilerRyan/split/pull
 - **So the principles document links to no other but this sidecar.** Each principle, its "apply it by" bullets and the precedences are stated in their own words, at the principle's altitude. **(house choice)**
 - **The topic documents link up instead:** each section names the principle or principles it serves. A bullet that only delegated, such as "as Layout and motion says", became the idea in a few words, and its specific rule stayed in its topic document. **(house choice)**
 - **_Earned features_ no longer points to _earned complexity_** in the code principles. It still mirrors it, as [6. Earned features](#6-earned-features) says. **(house choice)**
-- **The code principles get the same treatment in [#347](https://github.com/DetweilerRyan/split/issues/347),** not in this pull request. **(house choice)**
+- **The code principles get the same treatment separately,** not in this pull request. **(house choice)**
 - **The first draft followed the code principles' shape,** whose "apply it by" bullets link down to the documents holding the rules. The owner chose the axiom form for this document first. **(house choice)**
 
 ## Defaults and invariants

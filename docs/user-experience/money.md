@@ -62,16 +62,6 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Say that a rate from a bank charge includes the bank's fees.**
 - **Show the difference from the ECB rate as the bank's fee,** when it's known.
 
-## Known exceptions
-
-- **When remainders tie, the tip's leftover cents go to the people listed first.** [#349](https://github.com/DetweilerRyan/split/issues/349) makes them even out.
-- **Tax and service charge are items to claim today.** [#352](https://github.com/DetweilerRyan/split/issues/352) splits them in proportion to claims.
-- **A person's breakdown doesn't show their items, their parts of tax and service charge, rounding or the rate.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it. The tax and service charge part comes after [#352](https://github.com/DetweilerRyan/split/issues/352).
-- **There's no reconciliation line.** [#349](https://github.com/DetweilerRyan/split/issues/349) adds it.
-- **The copied summary lists each person's items and the total, but leaves out the unclaimed money** (`exportText.ts`). [#349](https://github.com/DetweilerRyan/split/issues/349) adds it.
-- **The unclaimed figure leaves out an unclaimed discount, and an unreadable item isn't marked in each claimer's total.** [#349](https://github.com/DetweilerRyan/split/issues/349) fixes both.
-- **A stored rate shows its date but not its source; a bank-charge rate shows neither its date nor the bank's fee.** [#351](https://github.com/DetweilerRyan/split/issues/351) adds them.
-
 ## Changing this document
 
 The reasons for these rules, their sources and the decisions behind them are in [money.meta.md](money.meta.md). Read it only when changing or questioning a rule here.

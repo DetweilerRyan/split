@@ -71,22 +71,6 @@ Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-t
 
 - **Say what the table has left to do, not who hasn't done it,** such as "3 drinks still to settle", not "Priya hasn't paid".
 
-## Known exceptions
-
-- **The identity dialog's name field has the accessible name "Participant name"** (`IdentityModal.tsx`), not a word from the glossary. [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
-- **A refused name shows its message in a toast, not beside the field** (`useIdentity.ts`). The field also clears what was typed (`IdentityModal.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) moves the message beside the field and keeps the text.
-- **An empty per-person list announces "No participants yet."** (`ParticipantCards.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) rewords it.
-- **Share's accessible name says "Connecting" or "Connected"** (`whoIsHereDisplay.ts`), not "opening" or "online". [#344](https://github.com/DetweilerRyan/split/issues/344) rewords them.
-- **The identity dialog's eyebrow reads "Live P2P session"** (`IdentityModal.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) rewords it.
-- **The page title reads "SplitSmart P2P — Live Euro & USD Receipt Splitter"** (`app/layout.tsx`), jargon not in sentence case. [#344](https://github.com/DetweilerRyan/split/issues/344) rewords it.
-- **The summary says "Items subtotal" and "Exchange rate"** (`ReceiptSummary.tsx`), and the item list "line items" (`ItemList.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) rewords them.
-- **Two close buttons are named "Close identity picker" and "Close share dialog"** (`IdentityModal.tsx`, `ShareModal.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) renames them in table talk.
-- **The receipt editor's "Convert shares to" label uses "share" for what people owe** (`EditReceiptDrawer.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
-- **Amounts show only the locale's symbol, even when two currencies show** (`ParticipantCards.tsx`, `ReceiptSummary.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) adds the codes.
-- **The per-person heading reads "Per-person totals"** (`ParticipantCards.tsx`). [#350](https://github.com/DetweilerRyan/split/issues/350) renames it.
-- **An estimated converted total reads "est."** (`ParticipantCards.tsx`). [#351](https://github.com/DetweilerRyan/split/issues/351) spells it out.
-- **The rate is written two ways.** It reads "1 EUR = 1.0832 USD" under the totals (`ParticipantCards.tsx`). The summary reads "1.0832 USD / EUR" (`ReceiptSummary.tsx`). [#351](https://github.com/DetweilerRyan/split/issues/351) makes them one.
-
 ## Changing this document
 
 The reasons for these rules and the decisions behind them are in [wording.meta.md](wording.meta.md). Read it only when changing or questioning a rule here.

@@ -67,14 +67,6 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Confirm on that path before discarding typed text,** as [Interrupting](#interrupting) says. [React](../engineering/react.md#layout) says how it's built.
 - **Show one sheet at a time.**
 
-## Known exceptions
-
-- **Deleting an item or removing a person has no undo.** [#346](https://github.com/DetweilerRyan/split/issues/346) adds it.
-- **The item's claim button is disabled, with no reason shown, while the room has no people yet** (`ItemRow.tsx`). [#339](https://github.com/DetweilerRyan/split/issues/339) removes that state.
-- **Press styles are barely built:** the app has one `active:` style. [#346](https://github.com/DetweilerRyan/split/issues/346) adds them.
-- **A breakdown doesn't show what changed your total.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it. Its design decides the breakdown's form, and how a person learns their total changed.
-- **No sheet closes by a swipe yet.** [#348](https://github.com/DetweilerRyan/split/issues/348) turns the room's dialogs into bottom sheets that do.
-
 ## Changing this document
 
 The reasons for these rules and the decisions behind them are in [feedback-and-states.meta.md](feedback-and-states.meta.md). Read it only when changing or questioning a rule here.

@@ -33,12 +33,6 @@ Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-see
 - **Aim to show what a wait produces within about 400 ms.**
 - **Wait about 400 ms before showing progress.**
 
-## Known exceptions
-
-- **While this phone is reconnecting, presence is frozen but not dimmed,** marked only by Share's amber ring (`whoIsHereDisplay.ts`). [#344](https://github.com/DetweilerRyan/split/issues/344) adds a second cue.
-- **A newcomer enters the room before saying who they are.** [#339](https://github.com/DetweilerRyan/split/issues/339) builds the joining screen. Its design decides whether that screen reuses the identity dialog's content.
-- **The room's loading screen shows progress at once** (`app/r/[room]/loading.tsx`), not after about 400 ms. [#346](https://github.com/DetweilerRyan/split/issues/346) fixes it.
-
 ## Changing this document
 
 The reasons for these rules, their sources, and what was checked in the code are in [sync-and-collaboration.meta.md](sync-and-collaboration.meta.md). Read it only when changing or questioning a rule here.

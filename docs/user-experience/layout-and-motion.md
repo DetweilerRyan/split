@@ -97,25 +97,6 @@ Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-t
 - **Show what another person reads or scans in a view of its own the person opens,** such as a code to scan.
 - **Make it as wide as the screen allows.**
 
-## Known exceptions
-
-[#346](https://github.com/DetweilerRyan/split/issues/346) fixes each of these:
-
-- **How an addition that needs space waits, or where it lands, is still open.**
-- **The offline strip under the bar animates `grid-template-rows`** (`RoomBar.tsx`).
-- **The invite card's Hide animates `grid-template-rows`** (`InviteCard.tsx`).
-- **Today's motion uses CSS keyword and Tailwind default easings, and durations up to 450 ms,** rather than the springs above.
-- **The unclaimed progress bar uses `transition-all`, with no reduced-motion override** (`UnclaimedBanner.tsx`).
-- **The +N bubble in Share pops to 125% when its number changes** (`--animate-pop` in `app/index.css`), a visible bounce.
-- **The ⋮ menu opens with no entrance transition** (`MoreMenu.tsx`), rather than growing from its button.
-- **Reduced motion removes fades entirely,** rather than playing them with the fast effects spring (`motion-reduce:transition-none` in `RoomBackground.tsx`, `ShareButton.tsx`, `InviteCard.tsx` and `RoomBar.tsx`).
-- **The toast has no entrance or exit transition** (`Toast.tsx`).
-- **Item rows and claim chips appear and vanish instantly** (`ItemRow.tsx`).
-- **A filtered list drops a row at once when someone else's change takes it out of the filter** (`ItemList.tsx`).
-- **The +N bubble pops when it first mounts,** not only when its number changes (`ShareButton.tsx`).
-
-The room's dialogs open with no entrance transition either (`ModalDialog.tsx`). [#348](https://github.com/DetweilerRyan/split/issues/348) turns them into bottom sheets.
-
 ## Changing this document
 
 The reasons for these rules and their sources are in [layout-and-motion.meta.md](layout-and-motion.meta.md). Read it only when changing or questioning a rule here.

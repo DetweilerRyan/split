@@ -52,27 +52,6 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 - **Let axe check every story,** and fix what it finds as [Stories](../engineering/stories.md#running-them) says.
 
-## Known exceptions
-
-- **The Share button's accessible name carries the room's status today.** [#344](https://github.com/DetweilerRyan/split/issues/344) names it just "Share" and announces the status through a status message. Don't copy the current name's pattern.
-
-- **The room bar's controls are 40 pixels tall** (`min-h-10` in `RoomBar.tsx`, `h-10` in `ShareButton.tsx` and `size-10` in `MoreMenu.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) enlarges them.
-
-- **These controls are also under 44 pixels,** and [#346](https://github.com/DetweilerRyan/split/issues/346) enlarges them too:
-  - the claim chips (`ItemRow.tsx`);
-  - the filter chips (`UnclaimedBanner.tsx`);
-  - the invite card's Hide button, 32 pixels (`InviteCard.tsx`);
-  - the "Phone, website and directions" button, 32 pixels (`ReceiptHeading.tsx`);
-  - the `button-primary` and `button-secondary` buttons, about 32 pixels (`app/index.css`);
-  - the identity dialog's name and Remove buttons, about 28 and 30 pixels (`IdentityModal.tsx`);
-  - the dialogs' close buttons, about 34 pixels (`IdentityModal.tsx`, `ShareModal.tsx`, `RestaurantModal.tsx`);
-  - the `input` utility's fields, about 38 pixels (`app/index.css`);
-  - the item's claim button, about 20 pixels tall for a one-line item (`ItemRow.tsx`).
-
-- **The claim chips show who has claimed an item by colour alone** (`ItemRow.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) adds a second cue.
-
-- **Share's ring shows the connection's status by colour alone,** amber or green (`whoIsHereDisplay.ts`, `ShareButton.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) adds a second cue.
-
 ## Changing this document
 
 The reasons for these rules, their sources and the decisions behind them are in [accessibility.meta.md](accessibility.meta.md). Read it only when changing or questioning a rule here.
