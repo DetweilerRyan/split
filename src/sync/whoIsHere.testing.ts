@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Person, WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import { type Person, type WhoIsHere, peopleHeldBy } from '@/domain/receipt/roomSnapshot';
 import { nextWhoIsHere } from './whoIsHere';
 
 /** The people at the table, in the order they arrive. */
@@ -35,19 +35,6 @@ function moved(table: Table, room: readonly Person[], arrived = table.arrived): 
   };
 }
 
-/** The others `whoIsHere` holds, which the simulation takes to be in the room as it starts. */
-function heldBy(whoIsHere: WhoIsHere): readonly Person[] {
-  switch (whoIsHere.status) {
-    case 'opening':
-      return [];
-    case 'online':
-    case 'reconnecting':
-      return whoIsHere.here;
-    case 'offline':
-      return whoIsHere.wereHere;
-  }
-}
-
 /**
  * A table people join and leave, and a connection a story can drop and bring back, for a story to
  * watch the faces and the offline state change. It starts as `start`, whose people should be the
@@ -57,8 +44,8 @@ function heldBy(whoIsHere: WhoIsHere): readonly Person[] {
  */
 export function useSimulatedTable(start: WhoIsHere) {
   const [table, setTable] = useState<Table>(() => ({
-    arrived: heldBy(start).length,
-    room: heldBy(start),
+    arrived: peopleHeldBy(start).length,
+    room: peopleHeldBy(start),
     whoIsHere: start,
   }));
   const offline = table.whoIsHere.status === 'offline';

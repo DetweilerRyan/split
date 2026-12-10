@@ -25,9 +25,10 @@ function fold(shown: boolean) {
 /**
  * Asks you to bring the table in: the whole card is one button that opens the share dialog, with
  * the code bigger and the link to send. It shows the link shortened in a small field, from the same
- * `url` the code holds, and a separate × hides it. It's the same whoever is here, so nothing the room does moves the list under it. Only you change its
- * size: its × shrinks it to one slim row, and the row opens it again, each animating over about
- * 300ms, or at once with reduced motion. Which it shows isn't remembered across reloads.
+ * `url` the code holds, and a separate × hides it. It's the same whoever is here, so nothing the
+ * room does moves the list under it. Only you change its size: its × shrinks it to one slim row,
+ * and the row opens it again, each animating over about 300ms, or at once with reduced motion.
+ * Which it shows isn't remembered across reloads.
  */
 // The card and the row are named by their words, so the name a speech user reads off the screen
 // works (WCAG 2.5.3, label in name), and axe's check of it passes.
