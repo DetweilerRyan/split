@@ -84,11 +84,14 @@ const details = {
   cardTipEur: 3,
 };
 
-/** Who's online besides you. */
-const peers = [
-  { id: 'peer-1', name: 'Ryan' },
-  { id: 'peer-2', name: 'Jo' },
-];
+/** Online, with Ryan and Jo in the room besides you. */
+const whoIsHere = {
+  status: 'online',
+  here: [
+    { id: 'peer-1', name: 'Ryan' },
+    { id: 'peer-2', name: 'Jo' },
+  ],
+} as const;
 
 /** The dinner holding `items`, which Ryan, Sam and Jo split. `meta` adds to or changes its details. */
 function dinnerOf(
@@ -99,7 +102,7 @@ function dinnerOf(
     meta: { ...details, ...meta },
     participants: [ryan, sam, jo],
     items,
-    peers,
+    whoIsHere,
   };
 }
 
@@ -125,7 +128,7 @@ const fullyClaimed: readonly StoredItem[] = [
 const newRoom: StoredRoom = {
   meta: details,
   items: partlyClaimed.map((item) => ({ ...item, claimedBy: [] })),
-  peers,
+  whoIsHere,
 };
 
 /** The dinner shown in dollars, at a rate looked up the day before. */
@@ -261,14 +264,16 @@ export const RateRefreshFailed: Story = {
   },
 };
 
-/** Offline, with no one else online. */
+/** Offline, having been alone in the room. */
 export const Offline: Story = {
-  args: { room: { ...dinnerOf(partlyClaimed), connection: { status: 'disconnected' }, peers: [] } },
+  args: { room: { ...dinnerOf(partlyClaimed), whoIsHere: { status: 'offline', wereHere: [] } } },
 };
 
-/** Reconnecting after the connection dropped. */
+/** Reconnecting after the connection dropped, still counting who was here. */
 export const Reconnecting: Story = {
-  args: { room: { ...dinnerOf(partlyClaimed), connection: { status: 'reconnecting' } } },
+  args: {
+    room: { ...dinnerOf(partlyClaimed), whoIsHere: { ...whoIsHere, status: 'reconnecting' } },
+  },
 };
 
 /**

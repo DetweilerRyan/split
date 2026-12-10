@@ -226,19 +226,12 @@ export type WhoIsHere =
 
 /**
  * Everything a room shows: its details, participants and items, read from the room's document,
- * and the connection and peers, which the app tracks itself rather than storing.
+ * and who's in the room with you, which the app tracks itself rather than storing.
  */
 export type RoomSnapshot = RoomMeta & {
   readonly participants: readonly Participant[];
   readonly items: readonly ReceiptItem[];
-  readonly connection: {
-    readonly status: 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
-  };
-  readonly peers: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly color?: string;
-  }[];
+  readonly whoIsHere: WhoIsHere;
 };
 
 /**

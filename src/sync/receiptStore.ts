@@ -151,8 +151,7 @@ export const EMPTY_SNAPSHOT: RoomSnapshot = {
   ...roomMetaSchema.parse({ title: 'Loading receipt…' }),
   participants: [],
   items: [],
-  connection: { status: 'connecting' },
-  peers: [],
+  whoIsHere: { status: 'opening' },
 };
 
 // oxlint-disable-next-line functional/no-classes -- it wraps Yjs's own stateful types (a Y.Doc and its Y.Maps) for useSyncExternalStore, as the owner decided on #83.
@@ -163,8 +162,7 @@ export class ReceiptStore {
   private readonly items: Y.Map<unknown>;
   private readonly claims: Y.Map<unknown>;
   private listeners = new Set<() => void>();
-  private connection: RoomSnapshot['connection'] = { status: 'connecting' };
-  private peers: RoomSnapshot['peers'] = [];
+  private whoIsHere: RoomSnapshot['whoIsHere'] = { status: 'opening' };
   private snapshot: RoomSnapshot;
   /** The room's details as last read, kept while what's stored is unchanged. */
   private storedMeta:
@@ -196,13 +194,9 @@ export class ReceiptStore {
 
   readonly getSnapshot = (): RoomSnapshot => this.snapshot;
 
-  setPeers(peers: RoomSnapshot['peers']): void {
-    this.peers = peers;
-    this.publish();
-  }
-
-  setConnection(connection: RoomSnapshot['connection']): void {
-    this.connection = connection;
+  /** Who's in the room with you now, which the room's provider works out from Liveblocks. */
+  setWhoIsHere(whoIsHere: RoomSnapshot['whoIsHere']): void {
+    this.whoIsHere = whoIsHere;
     this.publish();
   }
 
@@ -350,8 +344,7 @@ export class ReceiptStore {
       ...meta,
       participants,
       items,
-      connection: this.connection,
-      peers: this.peers,
+      whoIsHere: this.whoIsHere,
     };
   }
 }

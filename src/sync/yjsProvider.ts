@@ -7,7 +7,13 @@ import type { liveblocksAuthEndpoint } from './liveblocksAuth';
 import type { RoomId } from '../domain/room/roomId';
 import { storedTextSchema } from '@/utils/schemas/storedText';
 import { ReceiptStore } from './receiptStore';
-import type { ItemId, ParticipantId, RoomSnapshot } from '../domain/receipt/roomSnapshot';
+import type { ItemId, ParticipantId, Person } from '../domain/receipt/roomSnapshot';
+import {
+  type LiveblocksStatus,
+  type LostConnectionEvent,
+  type RoomSignal,
+  nextWhoIsHere,
+} from './whoIsHere';
 
 export type RoomProvider = {
   readonly doc: Y.Doc;
@@ -86,37 +92,6 @@ function enterLiveblocksRoom(roomId: RoomId, platform: RoomPlatform) {
   return { room, yjs: getYjsProviderForRoom(room) };
 }
 
-/**
- * Shows the Liveblocks room's connection status in the store, now and as it changes, and returns
- * the awareness peers share their states through.
- */
-function followLiveblocks(
-  liveblocks: {
-    readonly room: {
-      readonly getStatus: () => string;
-      readonly subscribe: (event: 'status', listener: (status: string) => void) => unknown;
-    };
-    readonly yjs: { readonly awareness: PeerAwareness };
-  },
-  store: Pick<ReceiptStore, 'setConnection'>,
-): PeerAwareness {
-  function updateStatus(status: string) {
-    store.setConnection({
-      status:
-        status === 'connected'
-          ? 'connected'
-          : status === 'reconnecting'
-            ? 'reconnecting'
-            : status === 'disconnected'
-              ? 'disconnected'
-              : 'connecting',
-    });
-  }
-  updateStatus(liveblocks.room.getStatus());
-  liveblocks.room.subscribe('status', updateStatus);
-  return liveblocks.yjs.awareness;
-}
-
 /** What the room reads and sets of Liveblocks' awareness. */
 type PeerAwareness = {
   readonly getStates: () => ReadonlyMap<number, unknown>;
@@ -129,23 +104,52 @@ type SharedUser = NonNullable<Parameters<RoomProvider['setIdentity']>[0]> & {
   readonly color: (typeof participantColors)[number] | undefined;
 };
 
-/** Keeps the store's list of peers in step with the states they share through `awareness`. */
-function showPeers(awareness: PeerAwareness, store: Pick<ReceiptStore, 'setPeers'>) {
-  function updatePeers() {
-    const peers: RoomSnapshot['peers'] = Array.from(awareness.getStates().entries()).map(
-      ([clientId, state]) => {
-        const { user } = peerState.parse(state);
-        return {
-          id: String(clientId),
-          name: storedTextSchema('Guest').parse(user?.name),
-          ...(user?.color !== undefined && user.color !== '' ? { color: user.color } : {}),
-        };
-      },
-    );
-    store.setPeers(peers);
+/** What the room reads of the Liveblocks room: its status, and when it loses its connection. */
+type LiveblocksRoom = {
+  readonly getStatus: () => LiveblocksStatus;
+  readonly subscribe: {
+    (event: 'status', listener: (status: LiveblocksStatus) => void): unknown;
+    (event: 'lost-connection', listener: (event: LostConnectionEvent) => void): unknown;
+  };
+};
+
+/**
+ * The other people in the room, as their awareness states read now, leaving out this phone's own,
+ * the state `selfId`, the document's client id, is shared under. A state that doesn't fit shows as
+ * a guest.
+ */
+function othersIn(awareness: PeerAwareness, selfId: number): readonly Person[] {
+  return Array.from(awareness.getStates().entries())
+    .filter(([clientId]) => clientId !== selfId)
+    .map(([clientId, state]) => {
+      const { user } = peerState.parse(state);
+      return {
+        id: String(clientId),
+        name: storedTextSchema('Guest').parse(user?.name),
+        ...(user?.color !== undefined && user.color !== '' ? { color: user.color } : {}),
+      };
+    });
+}
+
+/**
+ * Keeps the store's `whoIsHere` in step with Liveblocks: its status, its `lost-connection` events
+ * and the awareness, now and as each changes. It reads the awareness afresh on each, since the
+ * awareness says nothing when Liveblocks forgets the others on losing the connection.
+ */
+function followWhoIsHere(
+  room: LiveblocksRoom,
+  awareness: PeerAwareness,
+  selfId: number,
+  store: Pick<ReceiptStore, 'getSnapshot' | 'setWhoIsHere'>,
+) {
+  function update(signal: RoomSignal) {
+    const others = othersIn(awareness, selfId);
+    store.setWhoIsHere(nextWhoIsHere(store.getSnapshot().whoIsHere, signal, others));
   }
-  awareness.on('change', updatePeers);
-  updatePeers();
+  update({ kind: 'status', status: room.getStatus() });
+  room.subscribe('status', (status) => update({ kind: 'status', status }));
+  room.subscribe('lost-connection', (event) => update({ kind: 'lostConnection', event }));
+  awareness.on('change', () => update({ kind: 'awarenessChanged' }));
 }
 
 async function createProvider(roomId: RoomId, platform: RoomPlatform): Promise<RoomProvider> {
@@ -155,8 +159,8 @@ async function createProvider(roomId: RoomId, platform: RoomPlatform): Promise<R
   await persistence.whenSynced;
 
   const store = new ReceiptStore(doc, platform.newItemId);
-  const awareness = followLiveblocks(liveblocks, store);
-  showPeers(awareness, store);
+  const { awareness } = liveblocks.yjs;
+  followWhoIsHere(liveblocks.room, awareness, doc.clientID, store);
   liveblocks.room.connect();
 
   return {

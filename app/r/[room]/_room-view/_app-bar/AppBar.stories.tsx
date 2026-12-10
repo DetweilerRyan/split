@@ -27,8 +27,7 @@ const meta = {
     title: 'Trattoria Da Enzo',
     purchasedAt: purchasedAt('2026-03-06T19:30'),
     mealType: 'Dinner',
-    connection: { status: 'connected' },
-    peers: [{ id: 'peer-1', name: 'Alex' }],
+    whoIsHere: { status: 'online', here: [] },
     you: null,
     editing: false,
     onDetails: fn(),
@@ -56,11 +55,13 @@ export const Editing: Story = {
   args: {
     you: participantNamed('Alex', 0),
     editing: true,
-    peers: [
-      { id: 'peer-1', name: 'Alex' },
-      { id: 'peer-2', name: 'Sam' },
-      { id: 'peer-3', name: 'Jo' },
-    ],
+    whoIsHere: {
+      status: 'online',
+      here: [
+        { id: 'peer-2', name: 'Sam' },
+        { id: 'peer-3', name: 'Jo' },
+      ],
+    },
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Done editing receipt' })).toBeVisible();
@@ -94,8 +95,7 @@ export const NotChosenSmallPhone: Story = {
 /** Offline, from a receipt with no date or meal on it. */
 export const Offline: Story = {
   args: {
-    connection: { status: 'disconnected' },
-    peers: [],
+    whoIsHere: { status: 'offline', wereHere: [] },
     purchasedAt: purchasedAt(''),
     mealType: '',
   },
@@ -108,7 +108,7 @@ export const Offline: Story = {
 /** Reconnecting, with a purchase time that isn't a date, which shows as written. */
 export const Reconnecting: Story = {
   args: {
-    connection: { status: 'reconnecting' },
+    whoIsHere: { status: 'reconnecting', here: [] },
     purchasedAt: purchasedAt('last Friday'),
   },
 };

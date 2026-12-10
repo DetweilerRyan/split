@@ -44,8 +44,7 @@ function receipt(
       rateDate: '',
       ...details,
     }),
-    connection: { status: 'connected' },
-    peers: [],
+    whoIsHere: { status: 'online', here: [] },
     participants: names.map((name, colorIdx) => ({ id: idOf(name), name, colorIdx })),
     items: amounts.map((eur, order) => ({
       id: itemIdSchema.parse(`item-${order}`),
