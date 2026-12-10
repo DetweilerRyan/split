@@ -4,8 +4,6 @@ How AI coding agents work on SplitSmart. Keep this file a map: rules that apply 
 
 ## Product guidance
 
-Use a mobile-first design language consistent with the existing interface: prioritize clear hierarchy, compact layouts, touch-friendly controls, and important status information that remains easy to find on small screens.
-
 Before designing or redesigning a screen, mocking one up, sketching options, starting a design canvas, or iterating on a screen's design, follow [Designing a UI](docs/discovery/designing-ui.md).
 
 For extracting receipt data and generating SplitSmart room links, follow the [receipt-generation skill](skills/receipt-generation/SKILL.md).
@@ -26,6 +24,7 @@ The quality bars stay: the definition of done below, and every testing rule.
 | :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`docs/discovery/`](docs/discovery/README.md)                                  | Before designing or redesigning a screen, mocking one up, sketching options, starting a design canvas, or iterating on a screen's design. Read the index, then each procedure whose "Read when" matches. |
 | [`docs/delivery/`](docs/delivery/README.md)                                    | Before any branch, worktree, pull request, or post-merge task. Read the index, then each procedure whose "Read when" matches.                                                                            |
+| [`docs/user-experience/`](docs/user-experience/README.md)                      | Before designing or changing anything a person sees, hears or taps. Read the index, then each document whose "Read when" matches.                                                                        |
 | [`docs/engineering/`](docs/engineering/README.md)                              | Before writing or changing code or tests, or adding a dependency. Read the index, then each procedure whose "Read when" matches.                                                                         |
 | [`docs/prose/single-source-of-truth.md`](docs/prose/single-source-of-truth.md) | Before writing, moving, or reviewing documentation, skill files, config comments, or issue and pull request text.                                                                                        |
 | [`docs/prose/clarity-and-brevity.md`](docs/prose/clarity-and-brevity.md)       | Before writing or rewriting instructions an agent will follow, or when asked to review a document for clarity or brevity.                                                                                |

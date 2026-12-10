@@ -1,0 +1,10 @@
+# User-experience index: reasons
+
+Why the [user-experience index](README.md) exists and is laid out as it is. Read this only when changing or questioning it.
+
+- **A folder of its own, `docs/user-experience/`.** The owner chose it in a Claude Code session on 2026-12-10, while settling the [design principles](design-principles.meta.md#the-document).
+  - **The axes:** [Engineering](../engineering/README.md) is a craft, how code is written. [Discovery](../discovery/README.md) and [Delivery](../delivery/README.md) are process, deciding and shipping. User experience is a second craft, what a person meets on screen, which both processes use.
+  - **Not in `docs/discovery/`,** because Discovery's procedure says how a design is made, while these documents say what a good one is. A review or a change to one control needs the rules without the design process.
+- **One principles document and five topic documents,** so the principles stay at the altitude of the [code design principles](../engineering/code-design-principles.md), and the detailed rules load only when their trigger fires. The topics are the ones the owner settled, from the session's research.
+- **`AGENTS.md` points here,** replacing its "Product guidance" paragraph, which moved into the principles' introduction. The trigger, "before designing or changing anything a person sees, hears or taps", is the wording the owner asked for.
+- **"Adding a document" borrows the engineering index's steps,** as the discovery index does, so the steps have one owner. Linking a new topic from its principle is this folder's own addition, so no topic document is reachable only from the index. That is the session's call.

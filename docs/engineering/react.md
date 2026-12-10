@@ -116,7 +116,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - **Remove a component that only forwards its props** to another, so callers use the one it wraps.
   - **A container wires, and a component presents.** Split a component when two people would ask to change it for different reasons, such as the receipt's rules and the screen's design.
   - **A fake in a slot keeps the contract the container relies on,** such as calling the handler it's given.
-  - **A message the user sees says what went wrong and what to do about it.**
+  - **Word a message the user sees as [Wording](../user-experience/wording.md#messages) says.**
 - **[Honest types](code-design-principles.md#6-honest-types-let-the-types-rule-out-states-that-cant-happen):**
   - **Write a component's states as a discriminated union prop,** not booleans and optional props that could contradict each other.
   - **Don't make a caller choose what a component does with a literal `true` or `false`.** Take a variant named by a union member, or write two components. A boolean passed through from data is fine.

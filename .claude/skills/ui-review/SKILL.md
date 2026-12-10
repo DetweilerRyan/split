@@ -42,6 +42,7 @@ npx storybook tools review create --input '{
 }'
 ```
 
+- **Check the stories against the [user-experience design principles](../../../docs/user-experience/design-principles.md) first.** Name in the `description` any principle a story doesn't meet.
 - **Group the stories into two to five collections,** from the changed component up to where it shows. One is enough for a single component.
 - **Include every story you created,** and list every file you changed in `changedFiles`, stories included.
 - **When you only show existing stories,** pass `"changedFiles": []`.
