@@ -1,6 +1,6 @@
-import { expect, type Locator } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Actor, Task } from './actor';
-import { ConnectionStatus, ItemRow, RoomLinkFrom } from './questions';
+import { ConnectionStatus, ItemRow, ReceiptHeading, RoomLinkFrom } from './questions';
 
 /** Calls the MCP server's create_receipt_room tool with the receipt the actor remembers. */
 export async function CreateReceiptRoom(actor: Actor): Promise<void> {
@@ -76,8 +76,12 @@ export function JoinRoomOf(host: Actor): Task {
   return async (actor) => {
     const page = await actor.browseTheWeb();
     await page.goto(host.page.url());
-    await expect(actor.answer(ConnectionStatus)).toHaveAccessibleName(/connected, 2 connections/);
-    await expect(host.answer(ConnectionStatus)).toHaveAccessibleName(/connected, 2 connections/);
+    await expect(actor.answer(ConnectionStatus)).toHaveAccessibleName(
+      'Share. Connected, 2 people here',
+    );
+    await expect(host.answer(ConnectionStatus)).toHaveAccessibleName(
+      'Share. Connected, 2 people here',
+    );
   };
 }
 
@@ -88,29 +92,34 @@ export function isRoomWindow(name: string): name is RoomWindow {
   return name === 'share' || name === 'restaurant details' || name === "who's at the table";
 }
 
-/** The control that opens a window for `actor`, and the window's name once it's open. */
-function controls(
+/** Chooses `item` from the ⋮ menu in the room's bar. */
+async function chooseFromMenu(actor: Actor, item: string): Promise<void> {
+  await actor.page.getByRole('banner').getByRole('button', { name: 'More actions' }).click();
+  await actor.page.getByRole('menu').getByRole('menuitem', { name: item }).click();
+}
+
+/** Opens `window` the way `actor` reaches it from the room's bar, and the window's name. */
+function opening(
   window: RoomWindow,
   actor: Actor,
-): { readonly opener: Locator; readonly title: RegExp } {
-  const header = actor.page.getByRole('banner');
+): { readonly open: Task; readonly title: RegExp } {
+  const bar = actor.page.getByRole('banner');
   switch (window) {
     case 'share':
       return {
-        opener: header.getByRole('button', { name: 'Share', exact: true }),
+        open: async () => bar.getByRole('button', { name: /^Share\./ }).click(),
         title: /^Share this room$/,
       };
     case 'restaurant details':
       return {
-        opener: header.getByRole('button', { name: /\(restaurant details\)$/ }),
+        open: (it) => chooseFromMenu(it, 'Restaurant details Address, phone and website'),
         title: /.+/,
       };
     case "who's at the table":
-      // The header names whoever the room knows you as, or asks who you are.
+      // The bar names whoever the room knows you as, or asks who you are.
       return {
-        opener: header.getByRole('button', {
-          name: new RegExp(`^(${actor.name}|Who are you\\?)$`),
-        }),
+        open: async () =>
+          bar.getByRole('button', { name: new RegExp(`^(${actor.name}|Who are you\\?)$`) }).click(),
         title: /^Who are you on this bill\?$/,
       };
     default: {
@@ -123,8 +132,8 @@ function controls(
 /** Opens one of the room's windows, and waits until it's showing. */
 export function OpenWindow(window: RoomWindow): Task {
   return async (actor) => {
-    const { opener, title } = controls(window, actor);
-    await opener.click();
+    const { open, title } = opening(window, actor);
+    await open(actor);
     await expect(actor.page.getByRole('dialog', { name: title })).toBeVisible();
   };
 }
@@ -139,15 +148,53 @@ export function Claim(item: string): Task {
   };
 }
 
-/** Opens the receipt's restaurant details from the app bar. */
+/** Opens the receipt's restaurant details from the ⋮ menu in the room's bar. */
 export async function OpenReceiptDetails(actor: Actor): Promise<void> {
-  await actor.page.getByRole('button', { name: /\(restaurant details\)$/ }).click();
+  await chooseFromMenu(actor, 'Restaurant details Address, phone and website');
+}
+
+/** Opens the restaurant's details from the top of the room, under its title. */
+export async function OpenDetailsFromTheHeading(actor: Actor): Promise<void> {
+  await actor
+    .answer(ReceiptHeading)
+    .getByRole('button', { name: 'Phone, website and directions' })
+    .click();
+}
+
+/** A phone by its size, in the words of the people at the table. */
+export type Phone = 'small phone' | 'typical phone';
+
+export function isPhone(name: string): name is Phone {
+  return name === 'small phone' || name === 'typical phone';
+}
+
+/** Each phone's screen: an iPhone SE's first size, and an iPhone 14's. */
+const screens: Readonly<Record<Phone, { readonly width: number; readonly height: number }>> = {
+  'small phone': { width: 320, height: 568 },
+  'typical phone': { width: 390, height: 844 },
+};
+
+/** Browses on `phone` from now on. */
+export function UsePhone(phone: Phone): Task {
+  return async (actor) => {
+    const page = await actor.browseTheWeb();
+    await page.setViewportSize(screens[phone]);
+  };
+}
+
+/** Scrolls the room down to the receipt's last item. */
+export async function MoveToLastItem(actor: Actor): Promise<void> {
+  await actor.page
+    .getByRole('region', { name: 'Receipt items' })
+    .getByRole('article')
+    .last()
+    .scrollIntoViewIfNeeded();
 }
 
 /** Edits the receipt, and deletes the item called `item` from it. */
 export function RemoveItem(item: string): Task {
   return async (actor) => {
-    await actor.page.getByRole('banner').getByRole('button', { name: 'Edit receipt' }).click();
+    await chooseFromMenu(actor, 'Edit receipt');
     await actor.page.getByRole('button', { name: `Delete ${item}`, exact: true }).click();
   };
 }
