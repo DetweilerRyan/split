@@ -268,7 +268,10 @@ export const Reconnecting: Story = {
   args: { room: { ...dinnerOf(partlyClaimed), connection: { status: 'reconnecting' } } },
 };
 
-/** Values a peer stored that don't decode: an item's price, the tip, the total and the rate's day. */
+/**
+ * Values a peer stored that don't decode: an item's price, both tips, the total and the rate's day.
+ * The totals count each as 0, and the summary and every person's card say so.
+ */
 export const UnreadableValues: Story = {
   args: {
     room: dinnerOf(
@@ -276,7 +279,13 @@ export const UnreadableValues: Story = {
         ...partlyClaimed,
         { name: 'Coperto', en: 'Cover charge', eur: 'two euros fifty per person', claimedBy: [] },
       ],
-      { ...inDollars, cardTipEur: 'three euros', total: 'about fifty', rateDate: 'last week' },
+      {
+        ...inDollars,
+        cardTipEur: 'three euros',
+        cashTipEur: 'a few coins',
+        total: 'about fifty',
+        rateDate: 'last week',
+      },
     ),
   },
 };

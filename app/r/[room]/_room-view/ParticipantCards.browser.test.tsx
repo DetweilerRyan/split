@@ -166,6 +166,39 @@ describe('ParticipantCards', () => {
     await expect.element(region.getByText("Can't read this date")).not.toBeInTheDocument();
   });
 
+  it('says on each card that it can’t read the card tip, which the tips count as 0', async () => {
+    const { card } = await renderCards(dinnerWith({ cardTipEur: 'three euros' }));
+    const ryansTips = card('Ryan').getByText(/^Items/);
+    await expect
+      .element(ryansTips)
+      .toHaveTextContent("Items €100.00 · tips €7.30 Can't read this card tip");
+    await expect.element(ryansTips.getByText("Can't read this card tip")).toBeVisible();
+    await expect
+      .element(card('Jameson').getByText(/^Items/))
+      .toHaveTextContent("Items €37.00 · tips €2.70 Can't read this card tip");
+  });
+
+  it('says on each card that it can’t read the cash tip', async () => {
+    const { card } = await renderCards(dinnerWith({ cashTipEur: '10,00' }));
+    await expect
+      .element(card('Ryan').getByText(/^Items/))
+      .toHaveTextContent("Items €100.00 · tips €2.19 Can't read this cash tip");
+  });
+
+  it('says it can’t read either tip when both are unreadable, card first', async () => {
+    const { card } = await renderCards(dinnerWith({ cardTipEur: 'three', cashTipEur: '-10' }));
+    await expect
+      .element(card('Ryan').getByText(/^Items/))
+      .toHaveTextContent(
+        "Items €100.00 · tips €0.00 Can't read this card tip Can't read this cash tip",
+      );
+  });
+
+  it('says nothing is unreadable of tips that are amounts', async () => {
+    const { region } = await renderCards(dinner);
+    await expect.element(region.getByText(/Can't read/)).not.toBeInTheDocument();
+  });
+
   it('shows totals in the receipt’s currency only, and no rate, when there is nothing to convert to', async () => {
     const { region, card } = await renderCards(dinnerWith({ bankUsd: 0, displayCurrency: '' }));
     await expectLines(card('Ryan'), ['Items €100.00 · tips €9.49', '€109.49']);

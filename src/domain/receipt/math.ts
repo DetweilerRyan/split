@@ -30,6 +30,9 @@ export type PersonTotal = {
   readonly converted: number | null;
 };
 
+/** Which of a receipt's tips didn't decode: the card tip or the cash tip. */
+export type UnreadableTip = 'card' | 'cash';
+
 /** A receipt's totals, as computeReceiptMath works them out from a snapshot. */
 export type ReceiptMath = {
   readonly currency: CurrencyCode;
@@ -45,6 +48,11 @@ export type ReceiptMath = {
    * split leaves them unassigned, else 0. The grand total still counts them.
    */
   readonly unassignedTip: number;
+  /**
+   * The tips that didn't decode, card first: the totals and each share of them count each as 0, so
+   * the room can say beside them that it couldn't read the tip.
+   */
+  readonly unreadableTips: readonly UnreadableTip[];
   /** Each participant's totals, by participant id. */
   readonly perPerson: Readonly<Record<ParticipantId, PersonTotal>>;
 };
@@ -320,8 +328,19 @@ export function computeReceiptMath(
     effectiveRate: conversion.kind === 'converting' ? conversion.effectiveRate : null,
     isEstimatedRate: conversion.kind === 'converting' ? conversion.isEstimatedRate : true,
     unassignedTip: weights === null ? fromMinor(cardTipMinor + cashTipMinor, currency) : 0,
+    unreadableTips: unreadableTipsOf(snapshot),
     perPerson,
   };
+}
+
+/** Which of the snapshot's tips didn't decode, card first, as ReceiptMath's `unreadableTips`. */
+function unreadableTipsOf(
+  snapshot: Pick<RoomSnapshot, 'cardTipEur' | 'cashTipEur'>,
+): readonly UnreadableTip[] {
+  return [
+    ...(snapshot.cardTipEur.kind === 'invalid' ? (['card'] as const) : []),
+    ...(snapshot.cashTipEur.kind === 'invalid' ? (['cash'] as const) : []),
+  ];
 }
 
 /** The items' amounts added up in minor units of `currency`, each rounded to a minor unit first. */

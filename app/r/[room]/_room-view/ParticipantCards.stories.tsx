@@ -59,6 +59,11 @@ export const ConvertedByEstimatedRate: Story = {
   },
 };
 
+/** Both tips a peer stored that don't decode: each card counts them as 0, and says so. */
+export const UnreadableTips: Story = {
+  args: { snapshot: dinnerWith({ cardTipEur: 'three euros', cashTipEur: '10,00' }) },
+};
+
 const table = [
   participantNamed('Maximiliana Konstantinopoulou-Papadimitriou', 0),
   participantNamed('Jean-Baptiste Emmanuel Zorg', 1),

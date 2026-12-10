@@ -750,6 +750,23 @@ describe("amounts that don't decode", () => {
     });
   });
 
+  it.each([
+    ['a card tip', { cardTipEur: '3,00', cashTipEur: 1 }, ['card']],
+    ['a cash tip', { cardTipEur: 1, cashTipEur: 'three euros' }, ['cash']],
+    ['both tips, card first', { cashTipEur: '-5', cardTipEur: 'about 3' }, ['card', 'cash']],
+  ] as const)('names %s it cannot read', (_, details, unreadable) => {
+    const result = computeReceiptMath(makeSnapshot('EUR', [10], [['a']], details));
+    expect(result.unreadableTips).toStrictEqual(unreadable);
+  });
+
+  it.each([
+    ['readable', { cardTipEur: 3, cashTipEur: 0 }],
+    ['blank', { cardTipEur: '', cashTipEur: '' }],
+  ] as const)('names no tip as unreadable when both are %s', (_, details) => {
+    const result = computeReceiptMath(makeSnapshot('EUR', [10], [['a']], details));
+    expect(result.unreadableTips).toStrictEqual([]);
+  });
+
   it('counts an item price it cannot read as 0 in the totals', () => {
     const snap = makeSnapshot('EUR', [10, '4,50'], [['a'], ['b']], { cardTipEur: 1 });
     expect(totalsOf(snap)).toStrictEqual({

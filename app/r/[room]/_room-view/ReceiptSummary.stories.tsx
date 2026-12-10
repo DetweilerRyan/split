@@ -67,10 +67,15 @@ export const TotalMismatch: Story = {
   },
 };
 
-/** A bank charge and a rate date a peer stored that don't decode, shown as written with a note. */
+/**
+ * Both tips, a bank charge and a rate date a peer stored that don't decode, shown as written with a
+ * note. The card total counts the card tip as 0.
+ */
 export const UnreadableValues: Story = {
   args: {
     snapshot: dinnerWith({
+      cardTipEur: 'three euros',
+      cashTipEur: '5,00',
       displayCurrency: 'USD',
       bankUsd: 'about 150 dollars',
       rate: 1.0842,

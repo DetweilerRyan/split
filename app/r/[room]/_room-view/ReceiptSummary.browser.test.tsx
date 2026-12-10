@@ -204,6 +204,46 @@ describe('ReceiptSummary', () => {
       .toHaveTextContent('Items add up to 15,50 €; receipt total is 17,00 €.');
   });
 
+  it.each([
+    [
+      'card',
+      { cardTipEur: 'two euros' },
+      [
+        ['Currency', 'EUR'],
+        ['Items subtotal', '€15.50'],
+        ['Card tip', "two euros Can't read this amount"],
+        ['Card total', '€15.50'],
+      ],
+    ],
+    [
+      'cash',
+      { cashTipEur: '2,00' },
+      [
+        ['Currency', 'EUR'],
+        ['Items subtotal', '€15.50'],
+        ['Card total', '€17.50'],
+        ['Cash tip', "2,00 Can't read this amount"],
+      ],
+    ],
+  ] as const)(
+    "gives a %s tip as written, says it can't be read, and counts it as 0 in the card total",
+    async (_, details, rows) => {
+      const { screen } = await renderSummary(receiptWith(details));
+      await expect.element(screen.getByText("Can't read this amount")).toBeVisible();
+      const terms = screen.getByRole('term').elements();
+      const definitions = screen.getByRole('definition').elements();
+      expect(terms.map((term, row) => [term.textContent, definitions[row]?.textContent])).toEqual(
+        rows,
+      );
+    },
+  );
+
+  it('gives no tip of its own when both tips are amounts', async () => {
+    const { screen } = await renderSummary(receiptWith({ cashTipEur: 4 }));
+    await expect.element(screen.getByText('Card tip')).not.toBeInTheDocument();
+    await expect.element(screen.getByText('Cash tip')).not.toBeInTheDocument();
+  });
+
   it("gives a fetched rate's date as written, and says it can't be read, when it isn't a date", async () => {
     const { screen } = await renderSummary(
       receiptWith({ displayCurrency: 'USD', rate: 1.08, rateDate: '20th of November' }),

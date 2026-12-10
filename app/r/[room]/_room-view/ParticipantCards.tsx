@@ -49,6 +49,9 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
                   <p className="text-xs text-slate-500">
                     Items {fmt(totals.itemsSubtotal)} · tips{' '}
                     {fmt(totals.cardTipShare + totals.cashTipShare)}
+                    {math.unreadableTips.map((tip) => (
+                      <UnreadableNote key={tip} what={`${tip} tip`} />
+                    ))}
                   </p>
                 </div>
                 <div className="text-right font-mono">
