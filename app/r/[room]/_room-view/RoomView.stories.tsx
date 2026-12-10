@@ -44,21 +44,22 @@ type RoomProps = {
 
 /**
  * The room as its root binds it, over a store holding `room` and fakes of what the root binds to the
- * browser: the clipboard, the toast's scheduler, which stands still, and the device's storage, which
- * holds `saved`. Its slots are the root's own `roomSlots`, with the editor's rates from
+ * browser: the clipboard, the scheduler that times the toast and the bar's status, which stands
+ * still, and the device's storage, which holds `saved`. Its slots are the root's own `roomSlots`, with the editor's rates from
  * `rateFetcher`. Each story starts from a room of its own, so a play starts afresh.
  */
 function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
   const [bound] = useState(() => {
     const store = storeHolding(room);
     const device = fakeDevice(saved === null ? {} : { [savedIdentityKey(roomId)]: saved.id });
+    const scheduler = fakeScheduler();
     const services: RoomServices = {
       clipboard: { writeText: () => Promise.resolve() },
       origin: 'https://split.example',
-      scheduler: fakeScheduler(),
+      scheduler,
       savedIdentity: createSavedIdentity(device),
     };
-    const slots = roomSlots(roomId, store, { rateFetcher, now });
+    const slots = roomSlots(roomId, store, { rateFetcher, now }, scheduler);
     return { provider: { store, setIdentity: tellPeers }, services, slots };
   });
   return (

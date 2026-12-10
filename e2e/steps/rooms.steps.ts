@@ -1,11 +1,11 @@
 import { expect } from '@playwright/test';
 import { Given, Then, When } from '../screenplay/fixtures';
 import {
-  ConnectionStatus,
   ControlsOutOfReach,
   MenuItem,
   PaidAt,
   RoomFullNotice,
+  RoomStatus,
   RoomTitle,
   WhatRunsOffTheScreen,
 } from '../screenplay/questions';
@@ -107,14 +107,9 @@ Then(
   },
 );
 
-Then(
-  '{word} can still see whether the room is connected and how many people are here',
-  async ({ actorCalled }, person: string) => {
-    await expect(actorCalled(person).answer(ConnectionStatus)).toHaveAccessibleName(
-      /^Share\. .*Connected, (only you|\d+ people) here$/,
-    );
-  },
-);
+Then('{word} hears that no one else is here', async ({ actorCalled }, person: string) => {
+  await expect(actorCalled(person).answer(RoomStatus)).toHaveText('Only you here');
+});
 
 When("{word} opens the room's menu", async ({ actorCalled }, person: string) => {
   await actorCalled(person).attemptsTo(OpenTheMenu);

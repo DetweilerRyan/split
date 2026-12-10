@@ -10,6 +10,7 @@ import { fakePageHide } from './pageHide.testing';
 import { ReceiptHeading } from './ReceiptHeading';
 import { RoomBackground } from './RoomBackground';
 import { RoomItems } from './RoomItems';
+import { fakeScheduler } from './scheduler.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 const alexandria = participantNamed('Alexandria', 0);
@@ -49,10 +50,12 @@ type RoomTopProps = {
  * heading, the invite card and the items. Buttons at the foot bring people in and take the room
  * offline and back, to watch the texture, the faces and the card change. Nobody can join or leave
  * while offline; while you're away, the first to arrive leaves and someone new sits down, which
- * reconnecting catches up.
+ * reconnecting catches up. Time stands still for the status a screen reader hears, so it stays as
+ * the story opened.
  */
 function RoomTop({ start }: RoomTopProps) {
   const [store] = useState(() => storeHolding(dinner));
+  const [scheduler] = useState(fakeScheduler);
   const snapshot = store.getSnapshot();
   const table = useSimulatedTable(start);
   const { whoIsHere } = table;
@@ -66,6 +69,7 @@ function RoomTop({ start }: RoomTopProps) {
         whoIsHere={whoIsHere}
         editing={false}
         {...actions}
+        scheduler={scheduler}
       />
       <RoomBackground whoIsHere={whoIsHere} className="min-h-screen pb-4">
         <ReceiptHeading
@@ -157,9 +161,9 @@ export const Offline: Story = {
   args: { start: { status: 'offline', wereHere: theTable.slice(0, 2) } },
   globals: smallPhone,
   play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Offline, 3 people were here' }),
-    ).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Offline. Your changes will sync when you reconnect.',
+    );
     await expect(canvas.getByRole('button', { name: 'Someone joins' })).toBeDisabled();
   },
 };
@@ -172,16 +176,8 @@ export const Offline: Story = {
 export const GoOfflineAndReconnect: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Go offline' }));
-    await expect(await canvas.findByRole('status')).toHaveTextContent(
-      'Offline. Your changes will sync when you reconnect.',
-    );
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Offline, 3 people were here' }),
-    ).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId('offline-strip')).toBeVisible());
     await userEvent.click(canvas.getByRole('button', { name: 'Reconnect' }));
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Connected, 3 people here' }),
-    ).toBeVisible();
     await waitFor(() =>
       expect(
         canvas.getAllByTestId('share-circle').map((circle) => circle.dataset.label),
@@ -211,9 +207,11 @@ export const PeopleJoinWithoutMovingTheCard: Story = {
     await userEvent.click(join);
     await userEvent.click(join);
     await userEvent.click(join);
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Connected, 4 people here' }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        canvas.getAllByTestId('share-circle').map((circle) => circle.dataset.label),
+      ).toStrictEqual(['B', 'C', 'D']),
+    );
     const after = card.getBoundingClientRect();
     await expect({ top: after.top, height: after.height }).toStrictEqual({
       top: before.top,

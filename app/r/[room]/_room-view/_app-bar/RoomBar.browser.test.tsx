@@ -2,7 +2,9 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
+import { fakeScheduler } from '../scheduler.testing';
 import { RoomBar } from './RoomBar';
+import { STATUS_SETTLES_MS } from './useSettledStatus';
 
 const alexandria = {
   id: participantIdSchema.parse('p-alexandria'),
@@ -35,11 +37,14 @@ function handlers() {
 
 async function renderBar(props: Partial<Props> = {}) {
   const actions = handlers();
+  // It stands still until a test advances it, so a status is announced only when a test says.
+  const scheduler = fakeScheduler();
   const all: Props = {
     you: alexandria,
     whoIsHere: online(2),
     editing: false,
     ...actions,
+    scheduler,
     ...props,
   };
   const screen = await render(<RoomBar {...all} />);
@@ -53,7 +58,13 @@ async function renderBar(props: Partial<Props> = {}) {
         .map((circle) => circle.getAttribute('data-label')),
     ...actions,
     bar: screen.getByRole('banner'),
+    /** The status a screen reader hears. */
+    status: screen.getByRole('banner').getByRole('status'),
     rerender: (next: Partial<Props>) => screen.rerender(<RoomBar {...all} {...next} />),
+    /** Lets `ms` pass on the scheduler that times the status. */
+    wait: (ms: number) => {
+      scheduler.advance(ms);
+    },
   };
 }
 
@@ -74,26 +85,24 @@ describe('RoomBar', () => {
 
   describe('Share', () => {
     it.each([
-      [0, 'Share. Invite the table. Connected, only you here'],
-      [2, 'Share. Connected, 3 people here'],
-      [9, 'Share. Connected, 10 people here'],
-    ])('with %i others here, is named %j', async (count, name) => {
+      [0, 'Invite'],
+      [2, 'Share'],
+      [9, 'Share'],
+    ])('with %i others here, is named %j, the word it shows or just Share', async (count, name) => {
       const { bar, onShare } = await renderBar({ whoIsHere: online(count) });
       await userEvent.click(bar.getByRole('button', { name, exact: true }));
       expect(onShare).toHaveBeenCalledOnce();
     });
 
-    it('says the room is offline or reconnecting in its name', async () => {
-      const { bar, rerender } = await renderBar({
-        whoIsHere: { status: 'offline', wereHere: table.slice(0, 2) },
-      });
+    it.each([
+      ['opening', { status: 'opening' }],
+      ['reconnecting', { status: 'reconnecting', here: table.slice(0, 2) }],
+      ['offline', { status: 'offline', wereHere: table.slice(0, 2) }],
+    ] as const)('is named just Share while the room is %s', async (_, whoIsHere) => {
+      const { bar } = await renderBar({ whoIsHere });
       await expect
-        .element(bar.getByRole('button', { name: /^Share\./ }))
-        .toHaveAccessibleName('Share. Offline, 3 people were here');
-      await rerender({ whoIsHere: { status: 'reconnecting', here: table.slice(0, 2) } });
-      await expect
-        .element(bar.getByRole('button', { name: /^Share\./ }))
-        .toHaveAccessibleName('Share. Reconnecting, 3 people here');
+        .element(bar.getByRole('button', { name: /share/i }))
+        .toHaveAccessibleName('Share');
     });
 
     it('shows the word Invite, and no faces, while you are alone', async () => {
@@ -104,9 +113,7 @@ describe('RoomBar', () => {
 
     it('shows neither faces nor Invite while the room opens, saying it is connecting', async () => {
       const { bar, circles } = await renderBar({ whoIsHere: { status: 'opening' } });
-      await expect
-        .element(bar.getByRole('button', { name: 'Share. Connecting', exact: true }))
-        .toBeVisible();
+      await expect.element(bar.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
       await expect.element(bar.getByText('Invite', { exact: true })).not.toBeInTheDocument();
       expect(circles()).toStrictEqual([]);
     });
@@ -117,7 +124,9 @@ describe('RoomBar', () => {
       });
       expect(circles()).toStrictEqual(['B', 'C', 'D', '+1']);
       // The stack of faces is Share's first child, hidden from screen readers.
-      const faces = bar.getByRole('button', { name: /^Share\./ }).element().firstElementChild;
+      const faces = bar
+        .getByRole('button', { name: 'Share', exact: true })
+        .element().firstElementChild;
       if (faces === null) throw new Error('Share drew no faces.');
       await vi.waitFor(() => expect(getComputedStyle(faces).opacity).toBe('0.45'));
     });
@@ -163,19 +172,83 @@ describe('RoomBar', () => {
     expect(onEdit).toHaveBeenCalledOnce();
   });
 
-  it('announces going offline in a status that stays, emptied once the connection is back', async () => {
-    const { bar, rerender } = await renderBar();
-    const status = bar.getByRole('status');
-    await expect.element(status).toHaveTextContent('');
-    const region = status.element();
-    await rerender({ whoIsHere: { status: 'offline', wereHere: table.slice(0, 2) } });
-    await expect
-      .element(status)
-      .toHaveTextContent('Offline. Your changes will sync when you reconnect.');
-    expect(status.element()).toBe(region);
-    await rerender({ whoIsHere: online(2) });
-    await expect.element(status).toHaveTextContent('');
-    expect(status.element()).toBe(region);
+  describe("the room's status", () => {
+    it.each([
+      [0, 'Only you here'],
+      [2, '3 people here'],
+    ])(
+      'with %i others here, holds %j from the start, which a screen reader does not read out',
+      async (count, message) => {
+        const { status } = await renderBar({ whoIsHere: online(count) });
+        await expect.element(status).toHaveTextContent(message);
+      },
+    );
+
+    it('says nothing while the room opens, then how many are here once that has settled', async () => {
+      const { status, rerender, wait } = await renderBar({ whoIsHere: { status: 'opening' } });
+      await expect.element(status).toBeEmptyDOMElement();
+      await rerender({ whoIsHere: online(0) });
+      wait(STATUS_SETTLES_MS - 1);
+      await expect.element(status).toBeEmptyDOMElement();
+      wait(1);
+      await expect.element(status).toHaveTextContent('Only you here');
+    });
+
+    it('announces a new count once, after it has stayed the same for a while', async () => {
+      const { status, rerender, wait } = await renderBar({ whoIsHere: online(2) });
+      await rerender({ whoIsHere: online(3) });
+      wait(STATUS_SETTLES_MS / 2);
+      // Someone else arrives before the count settles: the wait starts again.
+      await rerender({ whoIsHere: online(4) });
+      wait(STATUS_SETTLES_MS / 2);
+      await expect.element(status).toHaveTextContent('3 people here');
+      wait(STATUS_SETTLES_MS / 2);
+      await expect.element(status).toHaveTextContent('5 people here');
+    });
+
+    it('says nothing when a face leaves and comes back before the count settles', async () => {
+      const { status, rerender, wait } = await renderBar({ whoIsHere: online(2) });
+      await rerender({ whoIsHere: online(1) });
+      wait(STATUS_SETTLES_MS / 2);
+      await expect.element(status).toHaveTextContent('3 people here');
+      await rerender({ whoIsHere: online(2) });
+      wait(STATUS_SETTLES_MS * 2);
+      await expect.element(status).toHaveTextContent('3 people here');
+    });
+
+    it('says nothing when the connection drops for a moment and comes back', async () => {
+      const { status, rerender, wait } = await renderBar({ whoIsHere: online(2) });
+      await rerender({ whoIsHere: { status: 'reconnecting', here: table.slice(0, 2) } });
+      wait(STATUS_SETTLES_MS / 2);
+      await expect.element(status).toHaveTextContent('3 people here');
+      await rerender({ whoIsHere: online(2) });
+      wait(STATUS_SETTLES_MS * 2);
+      await expect.element(status).toHaveTextContent('3 people here');
+    });
+
+    it('announces reconnecting, going offline and coming back, in a region that stays', async () => {
+      const { status, rerender, wait } = await renderBar({ whoIsHere: online(2) });
+      const region = status.element();
+      await rerender({ whoIsHere: { status: 'reconnecting', here: table.slice(0, 2) } });
+      wait(STATUS_SETTLES_MS);
+      await expect.element(status).toHaveTextContent('Reconnecting');
+      await rerender({ whoIsHere: { status: 'offline', wereHere: table.slice(0, 2) } });
+      wait(STATUS_SETTLES_MS);
+      await expect
+        .element(status)
+        .toHaveTextContent('Offline. Your changes will sync when you reconnect.');
+      await rerender({ whoIsHere: online(1) });
+      wait(STATUS_SETTLES_MS);
+      await expect.element(status).toHaveTextContent('2 people here');
+      expect(status.element()).toBe(region);
+    });
+
+    it('stays out of Share, and of every name in the bar', async () => {
+      const { bar } = await renderBar({ whoIsHere: online(2) });
+      await expect
+        .element(bar.getByRole('button', { name: /people here/ }))
+        .not.toBeInTheDocument();
+    });
   });
 
   it('shows the offline message under the bar only while offline', async () => {
@@ -219,7 +292,7 @@ describe('RoomBar', () => {
       const targets = [
         bar.getByRole('button', { name, exact: true }),
         bar.getByRole('button', { name: 'Done editing receipt' }),
-        bar.getByRole('button', { name: /^Share\./ }),
+        bar.getByRole('button', { name: 'Share', exact: true }),
         bar.getByRole('button', { name: 'More actions' }),
       ];
       for (const target of targets) {
@@ -315,7 +388,13 @@ describe('RoomBar', () => {
       const actions = handlers();
       const screen = await render(
         <>
-          <RoomBar you={alexandria} whoIsHere={online(0)} editing={false} {...actions} />
+          <RoomBar
+            you={alexandria}
+            whoIsHere={online(0)}
+            editing={false}
+            {...actions}
+            scheduler={fakeScheduler()}
+          />
           <p className="h-96">The receipt's items</p>
         </>,
       );

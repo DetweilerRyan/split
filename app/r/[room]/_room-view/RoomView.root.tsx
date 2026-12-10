@@ -101,7 +101,7 @@ function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
         <RoomView
           roomId={roomId}
           provider={provider}
-          slots={roomSlots(roomId, provider.store, services.editor)}
+          slots={roomSlots(roomId, provider.store, services.editor, services.room.scheduler)}
           services={services.room}
         />
       </ViewerLocaleContext>

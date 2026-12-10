@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import type { Actor, Notes, Task } from './actor';
 import { liveblocksDevServerUrl } from '../liveblocksDevServer';
 import { parseRoomPath } from '../../src/domain/room/roomPath';
-import { ConnectionStatus, ItemRow, ReceiptHeading, RoomLinkFrom } from './questions';
+import { ItemRow, ReceiptHeading, RoomLinkFrom, RoomStatus, ShareInTheBar } from './questions';
 import { readPrintedTime } from './receipts';
 import { cell, type TableRow } from './tables';
 
@@ -179,12 +179,8 @@ export function JoinRoomOf(host: Actor): Task {
   return async (actor) => {
     const page = await actor.browseTheWeb();
     await page.goto(host.page.url());
-    await expect(actor.answer(ConnectionStatus)).toHaveAccessibleName(
-      'Share. Connected, 2 people here',
-    );
-    await expect(host.answer(ConnectionStatus)).toHaveAccessibleName(
-      'Share. Connected, 2 people here',
-    );
+    await expect(actor.answer(RoomStatus)).toHaveText('2 people here');
+    await expect(host.answer(RoomStatus)).toHaveText('2 people here');
   };
 }
 
@@ -237,7 +233,7 @@ function opening(
   switch (window) {
     case 'share':
       return {
-        open: async () => bar.getByRole('button', { name: /^Share\./ }).click(),
+        open: async () => actor.answer(ShareInTheBar).click(),
         title: /^Share this room$/,
       };
     case 'restaurant details':

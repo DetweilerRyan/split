@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useState } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
 import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
+import { fakeScheduler } from '../scheduler.testing';
 import { RoomBar } from './RoomBar';
+import { STATUS_SETTLES_MS } from './useSettledStatus';
 
 /** Online, with the first `count` of the table here, then guests once the table is full. */
 function online(count: number): WhoIsHereLetIn {
@@ -24,6 +27,8 @@ const meta = {
     onEdit: fn(),
     onShare: fn(),
     onDetails: fn(),
+    // It stands still, so each story's status is the one it opens with.
+    scheduler: fakeScheduler(),
   },
   // The bar spans the page, so it renders without Storybook's padding.
   parameters: { layout: 'fullscreen' },
@@ -40,13 +45,12 @@ export const ThreePeople: Story = {};
 /** Three people here, on a 320px phone. */
 export const ThreePeopleSmallPhone: Story = { globals: smallPhone };
 
-/** Just you: Share says "Invite" in place of faces. */
+/** Just you: Share says "Invite" in place of faces, and is named for it. */
 export const JustYou: Story = {
   args: { whoIsHere: online(0) },
   play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Invite the table. Connected, only you here' }),
-    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Invite' })).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent('Only you here');
   },
 };
 
@@ -54,9 +58,8 @@ export const JustYou: Story = {
 export const TenPeople: Story = {
   args: { whoIsHere: online(9) },
   play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Connected, 10 people here' }),
-    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent('10 people here');
     await expect(canvas.getAllByTestId('share-circle').at(-1)).toHaveAttribute('data-label', '+6');
   },
 };
@@ -69,9 +72,8 @@ export const TwentyPeople: Story = {
   args: { whoIsHere: online(19) },
   globals: smallPhone,
   play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Connected, 20 people here' }),
-    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent('20 people here');
     await expect(canvas.getAllByTestId('share-circle').at(-1)).toHaveAttribute('data-label', '+16');
   },
 };
@@ -81,9 +83,8 @@ export const HundredPeopleSmallPhone: Story = {
   args: { whoIsHere: online(99) },
   globals: smallPhone,
   play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Connected, 100 people here' }),
-    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent('100 people here');
     await expect(canvas.getAllByTestId('share-circle').at(-1)).toHaveAttribute('data-label', '+96');
   },
 };
@@ -121,17 +122,19 @@ export const Offline: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent(
       'Offline. Your changes will sync when you reconnect.',
     );
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Offline, 5 people were here' }),
-    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
   },
 };
 
-/** Opening the room, before it can tell who's here: Share shows neither faces nor Invite. */
+/**
+ * Opening the room, before it can tell who's here: Share shows neither faces nor Invite, and the
+ * status says nothing yet.
+ */
 export const Opening: Story = {
   args: { whoIsHere: { status: 'opening' } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Share. Connecting' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
   },
 };
 
@@ -139,9 +142,8 @@ export const Opening: Story = {
 export const Reconnecting: Story = {
   args: { whoIsHere: { status: 'reconnecting', here: theTable.slice(0, 2) } },
   play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Reconnecting, 3 people here' }),
-    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent('Reconnecting');
   },
 };
 
@@ -168,9 +170,11 @@ const barActions = { onIdentity: fn(), onEdit: fn(), onShare: fn(), onDetails: f
  * The bar with buttons, under it, that bring people in, send them away, and take the room offline
  * and back, so the faces' animations can be watched. Nobody can join or leave while offline; while
  * you're away, the first to arrive leaves and someone new sits down, which reconnecting catches up.
+ * Time stands still for the status a screen reader hears, until a button lets it settle.
  */
 function PeopleComeAndGo() {
   const table = useSimulatedTable(online(2));
+  const [scheduler] = useState(fakeScheduler);
   const control =
     'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50';
   return (
@@ -180,6 +184,7 @@ function PeopleComeAndGo() {
         whoIsHere={table.whoIsHere}
         editing={false}
         {...barActions}
+        scheduler={scheduler}
       />
       <section aria-label="Story controls" className="flex flex-wrap gap-2 p-4">
         <button type="button" className={control} disabled={!table.canJoin} onClick={table.join}>
@@ -208,6 +213,13 @@ function PeopleComeAndGo() {
         >
           {table.offline ? 'Reconnect' : 'Go offline'}
         </button>
+        <button
+          type="button"
+          className={control}
+          onClick={() => scheduler.advance(STATUS_SETTLES_MS)}
+        >
+          Let the status settle
+        </button>
       </section>
     </>
   );
@@ -221,25 +233,28 @@ export const PeopleJoinAndLeave: Story = {
   render: () => <PeopleComeAndGo />,
   play: async ({ canvas, userEvent }) => {
     const join = canvas.getByRole('button', { name: 'Someone joins' });
+    const settle = canvas.getByRole('button', { name: 'Let the status settle' });
+    const status = canvas.getByRole('status');
     await userEvent.click(join);
     await userEvent.click(join);
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Connected, 5 people here' }),
-    ).toBeVisible();
+    // Two people joined, but the count hasn't settled yet, so it's still what it was.
+    await expect(status).toHaveTextContent('3 people here');
+    await userEvent.click(settle);
+    await waitFor(() => expect(status).toHaveTextContent('5 people here'));
     await waitFor(() =>
       expect(canvas.getAllByTestId('share-circle').at(-1)).toHaveAttribute('data-label', '+1'),
     );
     await userEvent.click(canvas.getByRole('button', { name: 'The first to come leaves' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Go offline' }));
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Offline, 4 people were here' }),
-    ).toBeVisible();
+    await userEvent.click(settle);
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Offline. Your changes will sync when you reconnect.'),
+    );
     await expect(canvas.getByRole('button', { name: 'Someone joins' })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: 'Reconnect' }));
+    await userEvent.click(settle);
     // Carlo left and Fran arrived while you were away: Dana, Eli and Fran are here now.
-    await expect(
-      canvas.getByRole('button', { name: 'Share. Connected, 4 people here' }),
-    ).toBeVisible();
+    await waitFor(() => expect(status).toHaveTextContent('4 people here'));
     await waitFor(() =>
       expect(
         canvas.getAllByTestId('share-circle').map((circle) => circle.dataset.label),

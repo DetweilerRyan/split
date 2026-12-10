@@ -54,7 +54,6 @@ Feature: Know which receipt you're splitting, on any phone
     Scenario: Who you are and sharing stay in reach at the end of a long receipt
       When Alice moves down to the last item
       Then Alice can still reach who's at the table, the room's menu and Share
-      And Alice can still see whether the room is connected and how many people are here
 
     Scenario: Editing stays in the room's menu at the end of a long receipt
       Given Alice moved down to the last item
@@ -72,4 +71,4 @@ Feature: Know which receipt you're splitting, on any phone
       Then Alice sees a code near the top of the room that the others at the table can scan to join
       And Alice sees the code drawn
       And Alice reads "Splitting with the table?" near the top of the room, offering a bigger code to scan
-      And Alice sees Share invite the table, as no one else is here
+      And Alice hears that no one else is here

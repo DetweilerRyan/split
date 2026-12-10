@@ -1,9 +1,11 @@
 import { Pencil, Share2, Store, UserRound } from 'lucide-react';
 import type { Participant, WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
+import type { Scheduler } from '../scheduler';
 import { MoreMenu } from './MoreMenu';
 import { ShareButton } from './ShareButton';
-import { whoIsHereDisplay } from './whoIsHereDisplay';
+import { useSettledStatus } from './useSettledStatus';
+import { OFFLINE_MESSAGE, whoIsHereDisplay } from './whoIsHereDisplay';
 
 type RoomBarProps = {
   /** Who you are in the room, or `null` before you choose. */
@@ -14,17 +16,19 @@ type RoomBarProps = {
   readonly onEdit: () => void;
   readonly onShare: () => void;
   readonly onDetails: () => void;
+  /** What times the wait before the room's status is announced. Pass the same one every render. */
+  readonly scheduler: Scheduler;
   /** Where the caller places it, such as `sticky top-0`; merged with its own classes. */
   readonly className?: string | undefined;
 };
 
-const OFFLINE_MESSAGE = 'Offline. Your changes will sync when you reconnect.';
-
 /**
  * The room's slim bar, which stays in reach as the page scrolls: your name, Done while editing,
  * Share with the others' faces, and the ⋮ menu of every action. Under it, while the room is
- * offline, a message says changes will sync later. It has no backdrop filter, which would make it
- * the containing block of the menu's tap-catcher, so a tap below the bar wouldn't close the menu.
+ * offline, a message says changes will sync later. A screen reader hears the room's status, such as
+ * how many people are here, once it has settled after a change. It has no backdrop filter, which
+ * would make it the containing block of the menu's tap-catcher, so a tap below the bar wouldn't
+ * close the menu.
  */
 export function RoomBar({
   you,
@@ -34,9 +38,11 @@ export function RoomBar({
   onEdit,
   onShare,
   onDetails,
+  scheduler,
   className,
 }: RoomBarProps) {
-  const { offline } = whoIsHereDisplay(whoIsHere);
+  const { offline, status } = whoIsHereDisplay(whoIsHere);
+  const announced = useSettledStatus(status, scheduler);
   const actions = [
     {
       key: 'edit',
@@ -92,12 +98,12 @@ export function RoomBar({
       </div>
       {/*
         The strip you see stays drawn as it folds away on reconnecting, so it's hidden from screen
-        readers. They hear the status instead: always there, so the message is heard as it's
-        inserted on going offline, and empty again once the connection is back.
+        readers. They hear the room's status instead, in a region that's always there, so each
+        status is heard as it replaces the last: how many are here, reconnecting, or offline.
       */}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is the connection's state. */}
-      <p role="status" className="sr-only">
-        {offline && OFFLINE_MESSAGE}
+      <p role="status" aria-atomic="true" className="sr-only">
+        {announced}
       </p>
       <div
         aria-hidden
