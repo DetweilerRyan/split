@@ -21,7 +21,7 @@
   "no-unused-variables": "error",
   "keywords-in-logical-order": "error",
   "use-and": "error",
-  // One action per scenario: a second When means a second scenario. `And` after `When` doesn't
+  // One When per scenario: a second When means a second scenario. `And` after `When` doesn't
   // count, matching gherkin-lint's only-one-when.
   "max-keywords": ["error", { "when": 1, "ignoreConjunctions": true }],
   "scenario-size": "error",
