@@ -108,6 +108,18 @@ const unreadableTip = fc.oneof(
   fc.double({ min: 1e14, max: Number.MAX_VALUE, noNaN: true }),
 );
 
+/**
+ * How a peer wrote a tip: as the receipt's amount; blank, as nothing, spaces or a missing value,
+ * which reads as no tip; or as text that doesn't decode.
+ */
+const writtenTip = fc.oneof(
+  fc.constant({ kind: 'amount' } as const),
+  fc.constantFrom('', '   ', undefined).map((written) => ({ kind: 'blank', written }) as const),
+  unreadableTip.map((written) => ({ kind: 'unreadable', written }) as const),
+);
+
+type WrittenTip = typeof writtenTip extends fc.Arbitrary<infer T> ? T : never;
+
 type Receipt = DeepReadonly<typeof receipt extends fc.Arbitrary<infer R> ? R : never>;
 
 function major(amountMinor: number, exponent: number) {
@@ -654,38 +666,40 @@ describe('computeReceiptMath', () => {
     );
   });
 
-  it("counts a tip it can't read as 0, and names it, card first", () => {
+  it("counts a blank tip or one it can't read as 0, and names only one it can't read, card first", () => {
     fc.assert(
-      fc.property(
-        receipt,
-        fc.option(unreadableTip),
-        fc.option(unreadableTip),
-        (r, cardWritten, cashWritten) => {
-          // The same receipt with each tip a peer wrote unreadably at 0 instead.
-          const readable = snapshotOf({
-            ...r,
-            cardTipMinor: cardWritten === null ? r.cardTipMinor : 0,
-            cashTipMinor: cashWritten === null ? r.cashTipMinor : 0,
-          });
-          const tips = roomMetaSchema.parse({
-            currency: r.currency.written,
-            cardTipEur: cardWritten ?? major(r.cardTipMinor, r.currency.exponent),
-            cashTipEur: cashWritten ?? major(r.cashTipMinor, r.currency.exponent),
-          });
-          const result = computeReceiptMath({
-            ...readable,
-            cardTipEur: tips.cardTipEur,
-            cashTipEur: tips.cashTipEur,
-          });
-          expect(result).toStrictEqual({
-            ...computeReceiptMath(readable),
-            unreadableTips: [
-              ...(cardWritten === null ? [] : ['card']),
-              ...(cashWritten === null ? [] : ['cash']),
-            ],
-          });
-        },
-      ),
+      fc.property(receipt, writtenTip, writtenTip, (r, card, cash) => {
+        /** The tip's minor units in the same receipt with only amounts written: 0 unless it's one. */
+        function minorOf(tip: WrittenTip, amountMinor: number) {
+          return tip.kind === 'amount' ? amountMinor : 0;
+        }
+        /** The tip as the peer stored it. */
+        function storedAs(tip: WrittenTip, amountMinor: number) {
+          return tip.kind === 'amount' ? major(amountMinor, r.currency.exponent) : tip.written;
+        }
+        const amountsOnly = snapshotOf({
+          ...r,
+          cardTipMinor: minorOf(card, r.cardTipMinor),
+          cashTipMinor: minorOf(cash, r.cashTipMinor),
+        });
+        const tips = roomMetaSchema.parse({
+          currency: r.currency.written,
+          cardTipEur: storedAs(card, r.cardTipMinor),
+          cashTipEur: storedAs(cash, r.cashTipMinor),
+        });
+        const result = computeReceiptMath({
+          ...amountsOnly,
+          cardTipEur: tips.cardTipEur,
+          cashTipEur: tips.cashTipEur,
+        });
+        expect(result).toStrictEqual({
+          ...computeReceiptMath(amountsOnly),
+          unreadableTips: [
+            ...(card.kind === 'unreadable' ? ['card'] : []),
+            ...(cash.kind === 'unreadable' ? ['cash'] : []),
+          ],
+        });
+      }),
     );
   });
 

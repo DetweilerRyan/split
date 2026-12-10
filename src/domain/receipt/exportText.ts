@@ -38,6 +38,11 @@ export function buildExportText(snapshot: RoomSnapshot, locale: Locale): string 
     );
     if (bank !== null) lines.push(`💳 Bank charged: ${bank}`);
   }
+  // A readable card tip is in each person's total already, so only one that didn't decode is written.
+  const { cardTipEur } = snapshot;
+  if (cardTipEur.kind === 'invalid') {
+    lines.push(`💳 Card tip: ${cardTipEur.raw} (can't read this amount)`);
+  }
   const cashTip = amountText(snapshot.cashTipEur, fmt);
   if (cashTip !== null) lines.push(`💶 Cash tip: ${cashTip}`);
 
