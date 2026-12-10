@@ -1,6 +1,14 @@
 # CI
 
-[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs the [definition-of-done checks](../../AGENTS.md#definition-of-done) on every pull request and every push to `main`, in three GitHub Actions jobs. `Tooling tests` runs `npm run test:tooling`, then `npm run oxcrap:tooling`: on a pull request only when a path the tests it runs depend on changed, and on `main` always. `Workflow security` runs `npm run lint:workflows` in Docker: [zizmor](https://docs.zizmor.sh/)'s security audit of the workflows, then [actionlint](https://github.com/rhysd/actionlint)'s check of their syntax, expressions and shell scripts. `Definition of done` runs every other check, with `npm run oxcrap:app` for the CRAP score. A failing run blocks merging. The `guard on main` ruleset requires the `Definition of done`, `Tooling tests` and `Workflow security` checks, a branch up to date with `main`, a pull request, and a rebase merge. When `main` moves, rebase as [Submitting work](workflow/submitting-work.md#when-main-moves) says, and CI runs again.
+[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs the [definition-of-done checks](../../AGENTS.md#definition-of-done) in three GitHub Actions jobs. `Tooling tests` runs `npm run test:tooling`, then `npm run oxcrap:tooling`: on a pull request only when a path the tests it runs depend on changed, and otherwise always. `Workflow security` runs `npm run lint:workflows` in Docker: [zizmor](https://docs.zizmor.sh/)'s security audit of the workflows, then [actionlint](https://github.com/rhysd/actionlint)'s check of their syntax, expressions and shell scripts. `Definition of done` runs every other check, with `npm run oxcrap:app` for the CRAP score.
+
+## When it runs
+
+- **On every push to `main`.**
+- **When run by hand,** from the Actions tab or with `gh workflow run ci.yml --ref <branch>`.
+- **On a pull request only while it has the `ci` label,** "Run CI on this pull request". Adding the label starts a run, and each push while it's on starts another. Without it, the run skips every job.
+- **A failing run doesn't block merging.** The `guard on main` ruleset requires no status checks. It requires a pull request, linear history and a rebase merge, and blocks force-pushes and deletion.
+- **A pull request needs no CI run.** [Submitting work](workflow/submitting-work.md#draft-until-done) says when to wait for one.
 
 ## The Firewall workflow
 
@@ -60,7 +68,8 @@ Follow [GitHub workflows](github-workflows.md) for any workflow change. These ru
 - **Run every tooling test, and oxCrap's score of itself, in the `Tooling tests` job only.** Keep the other checks in the `Definition of done` job.
   - **The exception is a tooling test that needs the browser.** It runs under `npm run test:e2e`, in the `Definition of done` job.
 - **Split another check into its own job only when a measured run shows it holding the others up, or slowed by them.** Say which in the pull request.
-- **Keep `Tooling tests`' path filter whole.** When a tooling test the job runs starts reading a file outside `PATHS`, add the file to `PATHS`. Add each path the stop hook's `TOOLING` list gains, too. Do both in the same pull request. Filter with a job step, not with the workflow's `paths:`, which leaves a required check pending when it skips.
+- **Keep `Tooling tests`' path filter whole.** When a tooling test the job runs starts reading a file outside `PATHS`, add the file to `PATHS`. Add each path the stop hook's `TOOLING` list gains, too. Do both in the same pull request. Filter with a job step, not with the workflow's `paths:`, which leaves a check pending when it skips.
+- **Give each job the `ci` label's `if`.** A job without it runs on every pull request.
 - **Report the run time** in the pull request that changes `ci.yml`: the total, and the steps that changed.
 
 ## Changing this document

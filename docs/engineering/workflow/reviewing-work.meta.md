@@ -26,3 +26,9 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 ## Mutants only a property kills
 
 - **A pointer, not the rule:** on #254 and #256, mutants only a property killed got no example test until the owner asked. So the review names it as a finding, and [property testing](../testing/property-testing.md) owns the rule. Its reasons are in [property testing's sidecar](../testing/property-testing.meta.md#where-the-rules-came-from).
+
+## Review rounds
+
+- **One round, and a second only for a correctness or security problem,** since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). Before, a pull request could go through several rounds of independent review, each finding smaller things, and each round slowed the owner's cadence. The session fixes and checks the other findings itself.
+- **A round means an independent review.** The author's own reviews, before submitting and before pushing a revision, stay as they were. They cost no extra round trip.
+- **What would reopen it:** a merged pull request whose bug a second round would have caught, of a kind other than correctness or security.

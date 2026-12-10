@@ -7,6 +7,14 @@ A review checks work against what it says it is for. It happens in two places:
 
 The checks are the same in both.
 
+## Review rounds
+
+A round is one review of a pull request by someone other than its author, such as a subagent asked to check it. Your own reviews before submitting and revising aren't rounds.
+
+- **Give a pull request one round.**
+- **Run a second round only when the first found a correctness or security problem.** Have it check the fixes for those findings.
+- **Fix the first round's other findings yourself, and check each fix,** with no second round.
+
 ## What to read
 
 For your own work, read the whole diff of the branch against `main`, not only your last change:

@@ -15,6 +15,20 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
   - **Source:** an independent review of [#212](https://github.com/DetweilerRyan/split/pull/212) found these three; the owner [asked for the fixes](https://github.com/DetweilerRyan/split/pull/212#issuecomment-7318399392).
 - **Recheck after `main` moves, even on a clean rebase.** A change on `main` can break a pull request's tests without touching its lines. market-research's procedure records the case: a pull request marked ready, then `main` marked a platform not supported, and the pull request merged without a second run. Two of its tests named that platform, so `main` failed until a fix merged.
 
+- **CI is optional, and the local run is what makes a pull request ready,** since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). CI runs on a pull request only with the `ci` label, as [ci.meta.md](../ci.meta.md#decisions) records. The wait for CI above still applies when a run happens. Agents still run all twelve definition-of-done checks locally before marking a pull request ready.
+  - **`--required` was dropped** from the wait, since the `guard on main` ruleset no longer requires a check, so it would wait for nothing. Vercel's check now appears only on a `preview/` branch's commit, as [deployment.meta.md](../deployment.meta.md#which-branches-deploy) records.
+  - **The earlier reasons above still apply** to a run that happens: the session waits for it and fixes a failure itself.
+
+## Deciding or asking the owner
+
+- **The session decides low-stakes product, UI and wording choices,** and lists them under "Decisions made", since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). The owner can overrule one after the merge. Before, such choices often became questions that held a pull request as a draft.
+- **Still asked:** dependencies, data loss, security and large redesigns, as #329 lists them. Data loss excludes what [Sync](../sync.md) allows, since #329 also decided stored room data may break.
+- **What would reopen it:** a merged choice the owner had to undo that a question would have caught, or users other than the owner.
+
+## What the description carries
+
+- **"Decisions made" records the owner's decisions too,** since [#329](https://github.com/DetweilerRyan/split/issues/329). Feedback given in a session used to be posted as a separate pull request comment before acting, as [revising-work.meta.md](revising-work.meta.md) records. Each closed issue gets its own `Closes` line because small related issues now share a pull request.
+
 ## Before pushing
 
 - **Fetch first.** On 2026-11-20, GitHub Copilot pushed `8e5f8cc` to the branch of [#31](https://github.com/DetweilerRyan/split/pull/31) while a Claude session had local commits on it. Rebasing onto the remote branch kept both. A plain push would have been rejected, and a force-push would have discarded Copilot's commit.

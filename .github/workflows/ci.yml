@@ -2,10 +2,13 @@
 # docs/engineering/ci.meta.md.
 name: CI
 
+# On a pull request, each job runs only while it has the `ci` label, as #329 decided.
 on:
   pull_request:
+    types: [opened, reopened, synchronize, labeled]
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -22,6 +25,7 @@ env:
 jobs:
   checks:
     name: Definition of done
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     container:
@@ -81,6 +85,7 @@ jobs:
     # The Tooling tests check, then oxCrap's score of its own code. On a pull request they run only
     # when a path the tests they run depend on changed; on main they always run.
     name: Tooling tests
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -130,6 +135,7 @@ jobs:
     # expressions and shell scripts. Both run their images in Docker, which the Definition of done
     # job's container doesn't have.
     name: Workflow security
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
