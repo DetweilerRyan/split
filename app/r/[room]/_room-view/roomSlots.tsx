@@ -12,6 +12,7 @@ import { ReceiptSummary } from './ReceiptSummary';
 import { RestaurantModal } from './RestaurantModal';
 import { RoomBackground } from './RoomBackground';
 import { RoomFull } from './RoomFull';
+import type { Scheduler } from './scheduler';
 import { type ItemsStore, RoomItems } from './RoomItems';
 import type { RoomSlots } from './RoomView';
 import { ShareModal } from './ShareModal';
@@ -28,16 +29,17 @@ export type EditorServices = {
  * Renders the real components into `RoomView`'s slots. TypeScript checks here that each
  * component accepts what its slot passes; contract tests check it uses them. What a component
  * needs that the room doesn't compute is added here, so `RoomView` never sees it: the
- * restaurant dialog's `roomId`, the store the items and the editor read and change, and the
- * editor's rate fetcher and clock.
+ * restaurant dialog's `roomId`, the store the items and the editor read and change, the
+ * editor's rate fetcher and clock, and the scheduler that times the bar's status announcement.
  */
 export function roomSlots(
   roomId: RoomId,
   store: ItemsStore & Parameters<typeof ReceiptEditor>[0]['store'],
   editor: EditorServices,
+  scheduler: Scheduler,
 ): RoomSlots {
   return {
-    bar: (props) => <RoomBar {...props} />,
+    bar: (props) => <RoomBar {...props} scheduler={scheduler} />,
     background: (props) => <RoomBackground {...props} />,
     heading: (props) => <ReceiptHeading {...props} />,
     invite: (props) => <InviteCard {...props} />,

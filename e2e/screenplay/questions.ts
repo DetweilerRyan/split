@@ -31,14 +31,14 @@ export function RoomLinkFrom(assistant: Actor): Question<string> {
   };
 }
 
-/** Share in the room's bar, whose name says how the room is connected and how many are here. */
-export function ConnectionStatus({ page }: Actor): Locator {
-  return page.getByRole('banner').getByRole('button', { name: /^Share\./ });
+/** Share in the room's bar. */
+export function ShareInTheBar({ page }: Actor): Locator {
+  return page.getByRole('banner').getByRole('button', { name: 'Share', exact: true });
 }
 
-/** Share, when the actor is alone in the room, so it invites the table rather than showing faces. */
-export function ShareInvitingTheTable(actor: Actor): Locator {
-  return actor.answer(ConnectionStatus).filter({ hasText: 'Invite' });
+/** What a screen reader hears of the room's status, such as how many people are here. */
+export function RoomStatus({ page }: Actor): Locator {
+  return page.getByRole('banner').getByRole('status');
 }
 
 /** Whether any part of `control` shows on the screen, as Playwright's `toBeInViewport` decides. */
@@ -68,7 +68,7 @@ export async function ControlsOutOfReach(actor: Actor): Promise<readonly string[
       bar.getByRole('button', { name: new RegExp(`^(${actor.name}|Who are you\\?)$`) }),
     ],
     ["the room's menu", bar.getByRole('button', { name: 'More actions', exact: true })],
-    ['Share', actor.answer(ConnectionStatus)],
+    ['Share', actor.answer(ShareInTheBar)],
   ];
   const outOfReach: string[] = [];
   for (const [name, control] of controls) {

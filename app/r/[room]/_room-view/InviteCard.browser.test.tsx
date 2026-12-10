@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { RoomBar } from './_app-bar/RoomBar';
 import { InviteCard } from './InviteCard';
+import { fakeScheduler } from './scheduler.testing';
 
 const url = 'https://split.example/r/trattoria-luigi-7f3k';
 
@@ -35,6 +36,7 @@ function roomTop(count: number, card: ReactNode) {
         onEdit={vi.fn()}
         onShare={vi.fn()}
         onDetails={vi.fn()}
+        scheduler={fakeScheduler()}
       />
       {card}
     </>

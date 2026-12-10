@@ -50,11 +50,12 @@ function phaseAnimation(phase: StackEntry['phase']) {
  * Share, showing the other people in the room as overlapping faces ringed in the connection's
  * colour, with a `+N` bubble past three, or the word "Invite" while you're alone. Faces animate in
  * and out as people join and leave. Offline, it shows who were here when the room went offline,
- * frozen and dimmed, with a badge. Its accessible name says the connection and how many are or were
- * here; the faces are hidden from screen readers.
+ * frozen and dimmed, with a badge. Its accessible name is the word it shows, "Invite", or else
+ * "Share": the room's status is announced apart from it, so a screen reader doesn't repeat it each
+ * time Share is focused. The faces are hidden from screen readers.
  */
 export function ShareButton({ whoIsHere, onShare }: ShareButtonProps) {
-  const { offline, people, known, ringColor, shareName } = whoIsHereDisplay(whoIsHere);
+  const { offline, people, known, ringColor } = whoIsHereDisplay(whoIsHere);
   const spots = stackSpots(people);
   // The stack redraws only when the circles it should show change, which the signature tells.
   const signature = spots.map((spot) => `${spot.key}=${spot.label}`).join('\n');
@@ -76,7 +77,6 @@ export function ShareButton({ whoIsHere, onShare }: ShareButtonProps) {
   return (
     <button
       type="button"
-      aria-label={shareName}
       className="relative inline-flex h-10 shrink-0 items-center rounded-xl bg-indigo-600 pr-2.5 pl-1.5 text-xs font-extrabold text-white transition-colors hover:bg-indigo-700"
       onClick={onShare}
     >
@@ -101,9 +101,9 @@ export function ShareButton({ whoIsHere, onShare }: ShareButtonProps) {
                   : 'min-w-6 bg-indigo-900 px-0.5 text-[10px] text-white'
               } ${phaseAnimation(entry.phase)}`}
             >
-              {/* The letters are generated content, which isn't text: Share's name says who's
-                  here, so a checker shouldn't expect it to repeat them. The bubble's is keyed,
-                  so a new number pops in rather than jumping. */}
+              {/* The letters are generated content, which isn't text: the room's status says how
+                  many are here, so a checker shouldn't expect Share's name to repeat them. The
+                  bubble's is keyed, so a new number pops in rather than jumping. */}
               <span
                 key={entry.label}
                 data-label={entry.label}
@@ -114,7 +114,9 @@ export function ShareButton({ whoIsHere, onShare }: ShareButtonProps) {
         ))}
       </span>
       <Share2 size={16} aria-hidden="true" />
-      {alone && <span className="ml-1.5">Invite</span>}
+      {/* Its name is "Invite" while it shows that word, so a screen reader hears what's seen
+          (WCAG 2.5.3), and "Share" otherwise. */}
+      {alone ? <span className="ml-1.5">Invite</span> : <span className="sr-only">Share</span>}
       <span
         aria-hidden="true"
         className={`absolute -top-1.75 -right-1.75 grid size-5 place-items-center rounded-full border-2 border-white bg-slate-600 transition-opacity duration-450 motion-reduce:transition-none ${offline ? 'opacity-100' : 'opacity-0'}`}
