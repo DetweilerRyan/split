@@ -39,7 +39,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Fade the changed figure** as [Layout and motion](layout-and-motion.md#animation) says.
 - **Say in the offline state what still works, and when the rest will,** such as "You can keep claiming. It'll sync when you're back online."
 - **Word a full or error state's message** as [Wording](wording.md#messages) says.
-- **Show who's in the room, and the result of a change,** as [Sync and collaboration](sync-and-collaboration.md) says.
+- **Show who's in the room** as [Sync and collaboration](sync-and-collaboration.md#presence) says.
 
 ## Pressing
 
@@ -57,7 +57,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Leave out a control for a feature that isn't built,** including a menu item that would do nothing.
 - **Show a control that's unavailable for now, and will work later, disabled,** with the reason beside it, such as "Needs a connection".
 - **Offer "Try again" only when trying again can work.**
-- **Leave it out when only something outside the phone can change the result.**
+- **Leave it out when retrying now can't change the result,** such as a limit only someone else can lift.
 - **Offer "Cancel" only where nothing has been applied yet.**
 - **Give every sheet or dialog a visible close that fits what it applies:**
   - a single "Done" when its changes apply at once;

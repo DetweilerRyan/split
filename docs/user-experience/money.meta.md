@@ -31,6 +31,7 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 - **A person's proportional part of the tip isn't singling out, wherever it shows.** It follows from the split, so it shows nothing the table chose about one person. The coordinating session exempted the person's own breakdown in the third review of #353, on 2026-12-10. The ninth review widened it to wherever it shows. **(house choice)**
 - **"Never show a tip as one person's choice"** applies the singling-out invariant to tips, from the eleventh review of #353, on 2026-12-10. A person's proportional part is the split's, not their choice, so it shows wherever it belongs. **(house choice)**
 - **A leftover unit is never allocated at random,** since every phone must compute the same split. Giving it to the same person is now "avoid". Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
+- **Both tip rules now live in _calm_'s singling-out invariant,** which says the split's own figures aren't singling out. The section links to it instead, from the thirteenth review of #353, on 2026-12-10. **(house choice)**
 
 ## Showing the working
 
