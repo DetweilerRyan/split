@@ -18,18 +18,20 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 - **The code already does this,** checked on 2026-12-10: `src/domain/receipt/math.ts` works in minor units and allocates with the largest-remainder method, so the parts always sum to the whole.
 - **A leftover that evens out** follows complaints on Monzo's community about uneven splits in shared tabs ([thread](https://community.monzo.com/t/uneven-splits-in-shared-tabs/147411)). **(anecdote)**
   - **The code's item split rotates** who gets a leftover cent, starting one further along for each item, so identical items even out.
-  - **Its proportional split gives a tie's leftover to the lowest index,** so the tip's leftover cents always favour the people listed first. That's the known exception #349 fixes.
+  - **Its proportional split gives a tie's leftover to the lowest index,** so when remainders tie, the tip's leftover cents favour the people listed first. That's the known exception #349 fixes. The post-merge review of 2026-12-10 added "when remainders tie", checked against `allocate` in `math.ts`, which the tip's split calls.
 - **Exact minor units everywhere, percentages rounded** keeps every figure a person sees a real amount. **(house choice)**
 
 ## Tax, service and tip
 
-- **Tax and service in proportion to claims** is how Splitwise's itemize and Tab split them, as press coverage describes. **(opinion)**, since it's from the press, not the products' documentation. The owner chose it on 2026-12-10, as #352.
-- **Recording the agreed tip, never suggesting one,** follows Haggag and Paci's [study of default tips](https://www.aeaweb.org/articles?id=10.1257/app.6.3.1) (2014), on taxi riders' tips: higher suggested tips raised the average tip, and also the share of riders who tipped nothing. **(evidence)**, summarised from memory of the paper, not from the page. A Capterra survey on tipping fatigue points the same way. **(marketing)**, as a vendor's survey.
-- **Never singling out a tip** is _calm_'s social norm, as [Wording](wording.md#people) applies it to people.
+- **Tax and service in proportion to claims** is how Splitwise's Itemize splits them, as [Digital Trends](https://www.digitaltrends.com/phones/splitwise-now-lets-you-calculate-everyones-share-of-a-restaurant-bill-including-tax-and-tip/) reports: it "can divide tax and tip proportionally". **(opinion)**, since it's from the press, not the product's documentation. Tab is said to split them the same way, but no source was found for it: unverified. The owner chose it on 2026-12-10, as #352.
+- **Recording the agreed tip** follows Haggag and Paci's [study of default tips](https://www.aeaweb.org/articles?id=10.1257/app.6.3.1) (2014), on New York taxi rides. Its abstract: "a higher proportion of customers opt to leave no credit card tip when presented with the higher suggested amounts". **(evidence)**
+- **Never suggesting a tip at all** goes further than the study, which compared higher and lower suggestions. **(house choice)**
+- **A Capterra survey on [tipping fatigue](https://www.capterra.com/resources/tip-fatigue/)** points the same way. **(marketing)**, as a vendor's survey. The page refused automated fetches on 2026-12-10, so it wasn't read again.
+- **Never singling out a tip** is _calm_'s social norm, as [Wording](wording.md#people) applies it to people. **(house choice)**
 
 ## Showing the working
 
-- **Three depths** are a house rule. **(house choice)** Stripe's invoices and dashboards, which show amounts in column tables with the working beside them, are evidence that people check money this way. **(opinion)**
+- **Three depths** are a house rule. **(house choice)** Stripe's invoices and dashboards, which show amounts in column tables with the working beside them, suggest that people check money this way. **(opinion)**
 - **Rounding only in the breakdown** keeps the headline a plain amount, and the explanation where a person looks for one. **(house choice)**
 
 ## Adding up
@@ -38,7 +40,13 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 - **Polaris's live pages redirect,** so they were read from that package mirror. Shopify's [price display guidelines](https://shopify.dev/themes/pricing-payments/price-display-ux-guidelines) add that "Cart and checkout totals should always use explicit currency formatting". **(evidence)**
 - **The copied summary matching the line** keeps one truth in and out of the app, as _one shared table_ asks. **(house choice)**
 
+## States
+
+- **Unclaimed counting everything, unreadable amounts marked in every total, and estimated until a bank charge** came with this document on 2026-12-10, from the owner's research request on money. Their gaps are [#349](https://github.com/DetweilerRyan/split/issues/349) and [#351](https://github.com/DetweilerRyan/split/issues/351), which the owner filed. **(house choice)**
+- **They moved here from [Feedback and states](feedback-and-states.md#states)** in the post-merge review of 2026-12-10, so each money rule has one owner. Wording keeps only how "estimated" is written. **(house choice)**
+
 ## Exchange rates
 
 - **A rate's source and date, and a bank's fee shown as the difference from the ECB rate,** follow Monzo, which explains the rate it charges and compares it with the ECB's ([ECB rates](https://monzo.com/ecb-rates), [Monzo's exchange rate](https://monzo.com/blog/2018/06/05/monzo-exchange-rate/)). **(evidence)** for what Monzo shows; how far it builds trust is Monzo's claim.
 - **Wise's [hidden fees campaign](https://wise.com/gb/blog/hidden-fees-update)** argues that a fee hidden in a rate misleads. **(marketing)**
+- **The rate's known gap was checked in `ParticipantCards.tsx` on 2026-12-10:** a stored rate reads "rate of" and its date, with no source, and a bank-charge rate reads "based on bank charge", with no date or fee.

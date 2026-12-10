@@ -6,9 +6,9 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. E
 
 Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
-- **Move or resize content in answer to the person's own input** within 500 ms of it.
+- **Move or resize content in answer to the person's own input,** starting within 500 ms of it.
 - **Change in place what others or the network change routinely,** such as a claim, a total or a name. Keep the layout still for it.
-- **Let a change others cause move things only when moving is how it's made visible,** and only as much as it matters to the person.
+- **Let a change others cause move things only when moving is how it's made visible.** Move it only as much as it matters to the person.
   - **Allowed:** a brief, contained move in the sticky bar announcing who's here, such as a face arriving in Share.
   - **Not allowed:** reflowing the list the person is reading, or moving a target under their finger.
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
@@ -21,12 +21,13 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Give nothing an appearance or a disappearance without a transition from or to where it comes from.**
   - **A dialog or a menu grows from the control that opened it.**
   - **A sheet enters from its edge.**
-- **Change a value in place by crossfading it,** never by counting through numbers that aren't true. Set numbers in tabular figures, so the width holds.
+- **Change a value in place by crossfading it,** never by counting through numbers that aren't true.
+- **Keep a changing number's width steady** with tabular figures, as [Wording](wording.md#money) says.
 - **Show others' routine changes with a fade or a colour change only,** never by moving, scaling or bouncing.
 - **Move things with a spatial spring only for the person's own tap,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**
-- **Make motion productive by default.** Use expressive motion only for a moment that happens once per person or room, such as a face arriving in Share.
-- **Use Material's standard springs, with no visible bounce:**
+- **Keep motion functional.** Allow a more noticeable entrance only for a moment that happens once per person or room, such as a face arriving in Share. Still use the standard springs for it.
+- **Use the standard springs below, Material 3's values, with no visible bounce:**
 
   | Speed   | Use it for         | Spatial: damping, stiffness | Effects: damping, stiffness |
   | :------ | :----------------- | :-------------------------- | :-------------------------- |
@@ -34,15 +35,15 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
   | Default | Part of the screen | 0.9, 700                    | 1, 1600                     |
   | Slow    | The whole screen   | 0.9, 300                    | 1, 800                      |
 
-- **Give a flick, a gesture released with momentum, a damping of about 0.8,** so it overshoots slightly. Keep 0.9 for every other movement.
-
-- **Keep each transition under about 400 ms.** Enter in about 225 ms, and leave faster than you entered.
+- **Give a flick, a gesture released with momentum, a damping of about 0.8,** so it overshoots slightly.
+- **Keep a damping of 0.9 for every other movement.**
+- **Check that the spring you choose settles in under about 400 ms.**
 - **Never block a tap while something animates.** A new tap redirects the motion from where it is.
 - **Keep motion off a control tapped many times,** such as a claim. Show the press, as [Feedback and states](feedback-and-states.md#pressing) says, not a movement.
 - **Animate nothing in when the screen first loads.**
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
-- **A contained move this document allows may ease its own `width`** when it moves nothing outside its container, such as Share growing within the bar.
-- **When the person asks for reduced motion, make movement instant.** Keep fades and colour changes of 150 ms or less.
+- **A contained move this document allows may ease its own `width`** when it moves nothing outside its container. Share growing within the bar is an example.
+- **With reduced motion, make movement instant, and play fades and colour changes with the fast effects spring,** 150 ms at most.
 - **Write motion in code as [React](../engineering/react.md#motion) says.**
 - **Let the person pause, stop or hide anything that moves for longer than five seconds** and starts on its own.
 
@@ -53,7 +54,8 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Build a drag on the page's own scrolling,** such as a sheet that scrolls away with scroll snap. Write pointer-tracking code only for what scrolling can't do.
 - **Track the finger one to one** from where it touched, and show the result continuously while it drags.
 - **Make every gesture a shortcut for a visible control,** never the only way.
-- **When a drag ends, start the spring at the finger's velocity.** Use the fixed curves only for motion a tap starts.
+- **Use the `linear()` tokens for motion that doesn't start from a drag.**
+- **Start a released drag's spring at the finger's velocity.**
 
 ## Fitting a narrow phone
 
@@ -77,9 +79,12 @@ Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-t
 
 - **The offline strip under the bar animates `grid-template-rows`** (`RoomBar.tsx`).
 - **The invite card's Hide animates `grid-template-rows`** (`InviteCard.tsx`).
-- **Today's motion uses Tailwind's default easing, and durations up to 450 ms,** rather than the springs above.
+- **Today's motion uses CSS keyword and Tailwind default easings, and durations up to 450 ms,** rather than the springs above.
 - **The unclaimed progress bar uses `transition-all`, with no reduced-motion override** (`UnclaimedBanner.tsx`).
 - **The +N bubble in Share pops to 125% when its number changes** (`--animate-pop` in `app/index.css`), a visible bounce.
+- **The ⋮ menu opens with no entrance transition** (`MoreMenu.tsx`), rather than growing from its button.
+
+The room's dialogs open with no entrance transition either (`ModalDialog.tsx`). [#348](https://github.com/DetweilerRyan/split/issues/348) turns them into bottom sheets.
 
 ## Changing this document
 

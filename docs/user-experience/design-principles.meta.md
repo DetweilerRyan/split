@@ -2,7 +2,7 @@
 
 Where the [user-experience design principles](design-principles.md) come from, why they're written the way they are, and the decisions behind them. Read this only when changing or questioning a principle. Following them needs nothing from this file.
 
-Sentences marked **(opinion)** or **(house choice)** are judgments this repository made, not findings of a source.
+Each source is marked by kind: **(evidence)** for documentation or a study, **(anecdote)**, **(marketing)**, **(opinion)** or **(house choice)**. A decision of the owner's or a session's is a house choice.
 
 ## The document
 
@@ -15,7 +15,7 @@ The owner settled the content in a Claude Code session on 2026-12-10, after rese
 - **The Share button's accessible name becomes just "Share",** with the room's status announced once, when it changes, through a status message. That's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344), not this document's pull request. The rule is in [Accessibility](accessibility.md#names).
 - **_Calm_'s wording is the owner's:** "the layout moves only for the person's own tap; values others change update in place, where they'll look". The first draft, "move only what the person moved", read as narrower than the owner meant.
 - **Claims show whose claim each one is, not who tapped it,** so _one shared table_ promises no credit for who changed what.
-- **Where the app breaks a rule today, the topic document lists it as a known exception,** linking the issue that fixes it. [#346](https://github.com/DetweilerRyan/split/issues/346) covers two layout animations and the missing undo.
+- **Where the app breaks a rule today, the topic document lists it as a known exception,** linking the issue that fixes it. [#346](https://github.com/DetweilerRyan/split/issues/346) covers most of them, such as the motion, the small targets, the loading screen and the missing undo. Each topic document names the issue for each of its exceptions.
 - **Movement others cause may be in proportion to how much it matters,** so Share's growing faces aren't an exception to _calm_, as [Movement others cause](#movement-others-cause) says.
 - **Sync is described as it is, not as optimistic updates.** The owner's direction, given the same day while this document was written, is in [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction).
 
@@ -28,10 +28,10 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 ### 1. Calm
 
 - **Sources:**
-  - [Calm Technology](https://calmtech.com): technology should use the periphery, respect social norms, and use the minimum needed.
-  - W3C's [Making Content Usable for People with Cognitive and Learning Disabilities](https://www.w3.org/TR/coga-usable/): controls and content don't move unexpectedly, the user controls when content changes, and interruptions are limited.
-  - web.dev's [Cumulative Layout Shift](https://web.dev/articles/cls): a shift within 500 ms of the user's input doesn't count against the page. That's where [Layout and motion](layout-and-motion.md#what-may-move)'s 500 ms comes from.
-  - Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/): overused confirmations get dismissed without reading, so undo serves better.
+  - [Calm Technology](https://calmtech.com): technology should use the periphery, respect social norms, and use the minimum needed **(opinion)**.
+  - W3C's [Making Content Usable for People with Cognitive and Learning Disabilities](https://www.w3.org/TR/coga-usable/): controls and content don't move unexpectedly, the user controls when content changes, and interruptions are limited **(evidence)**.
+  - web.dev's [Cumulative Layout Shift](https://web.dev/articles/cls): a shift within 500 ms of the user's input doesn't count against the page. That's where [Layout and motion](layout-and-motion.md#what-may-move)'s 500 ms comes from **(evidence)**.
+  - Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/): overused confirmations get dismissed without reading, so undo serves better **(evidence)**.
 - **It folds in forgiveness,** undo over confirm, **and social norms,** never singling anyone out. Neither became a principle of its own. **(house choice)**
 - **Decisions it came from:**
   - the invite card stays static, with a Hide control, so only the person's own tap changes its height ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591351925));
@@ -42,9 +42,9 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 ### 2. Honest interface
 
 - **Sources:**
-  - Nielsen's heuristics 1, visibility of system status, and 9, helping users recover from errors ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/));
-  - [deceptive.design](https://www.deceptive.design/)'s catalogue of interfaces that mislead;
-  - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/), whose "the network is optional" is why offline is a state to design, not an error.
+  - Nielsen's heuristics 1, visibility of system status, and 9, helping users recover from errors ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)) **(evidence)**;
+  - [deceptive.design](https://www.deceptive.design/)'s catalogue of interfaces that mislead **(evidence)**;
+  - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/), whose "the network is optional" is why offline is a state to design, not an error **(opinion)**.
 - **The name mirrors _honest types_** in the code principles. **(house choice)**
 - **Decisions it came from:**
   - offline, the faces show who "were here", not who is ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830));
@@ -56,9 +56,9 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 ### 3. Plain words
 
 - **Sources:**
-  - [plainlanguage.gov's guidelines](https://www.plainlanguage.gov/guidelines/) and the [GOV.UK style guide](https://www.gov.uk/guidance/style-guide);
-  - Nielsen's heuristics 2, match between the system and the real world, and 4, consistency, read as one term per concept ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/));
-  - WCAG 2.5.3, [Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html), for "the same to eyes, ears and fingers".
+  - [plainlanguage.gov's guidelines](https://www.plainlanguage.gov/guidelines/) and the [GOV.UK style guide](https://www.gov.uk/guidance/style-guide) **(evidence)**;
+  - Nielsen's heuristics 2, match between the system and the real world, and 4, consistency, read as one term per concept ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)) **(evidence)**;
+  - WCAG 2.5.3, [Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html), for "the same to eyes, ears and fingers" **(evidence)**.
 - **"Table talk"** is this repository's phrase for the words friends at the meal use. **(house choice)**
 - **Decisions it came from:**
   - the room's states named for the person, such as "were here" ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830)), which became [Naming](../engineering/naming.md#a-domain-states-name)'s domain-state rule;
@@ -66,7 +66,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 ### 4. Just in time
 
-- **Sources:** Nielsen Norman Group on [progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/), and Nielsen's heuristic 6, recognition rather than recall.
+- **Sources:** Nielsen Norman Group on [progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/), and Nielsen's heuristic 6, recognition rather than recall **(evidence)**.
 - **Decisions it came from:**
   - the invite card shows while the person is alone, when inviting is the job ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575795112));
   - the card, the bar's Share and the menu all open one share dialog ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7591706602));
@@ -77,10 +77,10 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 ### 5. Any phone, across the table
 
 - **Sources:**
-  - Luke Wroblewski, [Mobile First](https://www.lukew.com/ff/entry.asp?933);
-  - WCAG 1.4.10, [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html), for 320 CSS pixels;
-  - WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), for 24 pixels, with Apple's 44pt and Material's 48dp guidelines for the aim of 44;
-  - Steven Hoober, [How Do Users Really Hold Mobile Devices?](https://www.uxmatters.com/mt/archives/2013/02/how-do-users-really-hold-mobile-devices.php): 49% held the phone in one hand, and grips change as people use it.
+  - Luke Wroblewski, [Mobile First](https://www.lukew.com/ff/entry.asp?933) **(opinion)**;
+  - WCAG 1.4.10, [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html), for 320 CSS pixels **(evidence)**;
+  - WCAG 2.5.8, [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), for its 24-pixel minimum, with Apple's 44pt and Material's 48dp guidelines behind [Accessibility](accessibility.md#targets)'s 44-pixel floor;
+  - Steven Hoober, [How Do Users Really Hold Mobile Devices?](https://www.uxmatters.com/mt/archives/2013/02/how-do-users-really-hold-mobile-devices.php): 49% held the phone in one hand, and grips change as people use it **(evidence)**.
 - **"Any grip, either hand", not a "thumb zone".** Hoober later disavowed the thumb-reach diagrams drawn from his study, so no rule here places controls by reach.
 - **"Across the table" is a house idea, with no source.** It comes from how the app is used: a phone passed round, or held up for a code to be scanned. **(house choice)**
 - **Decisions it came from:**
@@ -90,7 +90,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 ### 6. Earned features
 
-- **Sources:** the [government design principles](https://www.gov.uk/guidance/government-design-principles), "Do less" and "Do the hard work to make it simple", and Nielsen's heuristic 8, aesthetic and minimalist design.
+- **Sources:** the [government design principles](https://www.gov.uk/guidance/government-design-principles), "Do less" and "Do the hard work to make it simple", and Nielsen's heuristic 8, aesthetic and minimalist design **(evidence)**.
 - **It mirrors _earned complexity_** in the code principles, for what a person sees. **(house choice)**
 - **Limit:** simple to use can mean more work behind one screen, as GOV.UK's "do the hard work" says, so this isn't a case against building.
 - **Decisions it came from:**
@@ -100,9 +100,9 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 ### 7. One shared table
 
 - **Sources:**
-  - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/): "no spinners", and "the network is optional";
-  - Figma's [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), on showing who changed what. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says;
-  - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms, from a 1982 study. It's kept as a guide, not a limit.
+  - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/): "no spinners", and "the network is optional" **(opinion)**;
+  - Figma's [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), on showing who changed what. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says **(evidence)**;
+  - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms, from a 1982 study. It's kept as a guide, not a limit **(evidence)**.
 - **How a conflict shows is a design choice, not a property of the data.** **(opinion)**
 - **"Your own taps never wait" isn't called optimistic,** at the owner's direction. Nothing is waiting on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says.
 - **Decisions it came from:**
@@ -113,24 +113,25 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 
 - **The owner's choice,** as a principle of its own, like GOV.UK's "This is for everyone" in its [government design principles](https://www.gov.uk/guidance/government-design-principles).
 - **Sources:**
-  - [WCAG 2.2](https://www.w3.org/TR/WCAG22/), whose four principles, perceivable, operable, understandable and robust, give the test;
-  - Microsoft's [Inclusive Design](https://inclusive.microsoft.design/): "solve for one, extend to many".
+  - [WCAG 2.2](https://www.w3.org/TR/WCAG22/), whose four principles, perceivable, operable, understandable and robust, give the test **(evidence)**;
+  - Microsoft's [Inclusive Design](https://inclusive.microsoft.design/): "solve for one, extend to many" **(evidence)**.
 
 ### 9. Continuity
 
 - **The owner asked for Material Design's motion guidance** on 2026-12-10: "i'm fond of the material as metaphor concept … nothing in the real world simply appears in front of us and therefore fluid physics/spring based motion when things change in a ui is very important". The owner's four decisions:
   1. **_Continuity_ is a ninth principle,** not a line in _calm_.
-  2. **Material's standard springs, with no visible bounce:** damping 0.9 for movement, and 1 for fades and colour. Material's expressive overshoot isn't used.
+  2. **Material 3's springs, with no visible bounce:** damping 0.9 for movement, and 1 for fades and colour. Material's expressive overshoot isn't used.
   3. **Reduced motion makes movement instant, and keeps fades of 150 ms or less.** This replaced "every change instant".
   4. **These additions go in [#345](https://github.com/DetweilerRyan/split/pull/345).**
 - **Sources:**
-  - Material Design 1's [introduction](https://webarchive.library.unt.edu/web/20160706101945mp_/http://www.google.com/design/spec/material-design/introduction.html) (archived), whose "material as metaphor" is the owner's starting point;
-  - Material 1's [material motion](https://m1.material.io/motion/material-motion.html) and [duration and easing](https://m1.material.io/motion/duration-easing.html) pages;
-  - Material 3's springs, from Google's [Motion.md](https://raw.githubusercontent.com/material-components/material-components-android/master/docs/theming/Motion.md) in its Android components repository. The m3.material.io pages render only with JavaScript, so the values were read there instead;
-  - Apple's [Human Interface Guidelines on motion](https://developer.apple.com/design/human-interface-guidelines/motion), and [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) from WWDC 2018.
+  - Material Design 1's [introduction](https://webarchive.library.unt.edu/web/20160706101945mp_/http://www.google.com/design/spec/material-design/introduction.html) (archived), whose "material as metaphor" is the owner's starting point **(evidence)**;
+  - Material 1's [material motion](https://m1.material.io/motion/material-motion.html) and [duration and easing](https://m1.material.io/motion/duration-easing.html) pages **(evidence)**;
+  - Material 3's springs, from Google's [Motion.md](https://raw.githubusercontent.com/material-components/material-components-android/master/docs/theming/Motion.md) in its Android components repository. The m3.material.io pages render only with JavaScript, so the values were read there instead **(evidence)**;
+  - Apple's [Human Interface Guidelines on motion](https://developer.apple.com/design/human-interface-guidelines/motion), and [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) from WWDC 2018 **(evidence)**.
 - **The statement and the decide-by question are the coordinating session's wording,** from those sources. That a change with no visible path makes a person rebuild the screen is the principle's reason, not a measured finding. **(opinion)**
-- **No visible bounce** is the owner's choice over Material 3's expressive springs, so motion stays quiet beside _calm_. **(house choice)**
-- **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken". The survey's other ideas went into the topic documents, which their sidecars record.
+- **No visible bounce** is the owner's choice over Material 3's bouncier expressive motion, so motion stays quiet beside _calm_. **(house choice)**
+- **Motion.md labels its springs only by speed and kind,** never "standard" or "expressive". Calling the springs used "standard" is this repository's name, and that Material 3 has expressive motion is the session's knowledge of Material, not from Motion.md.
+- **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying". **(evidence)** The survey's other ideas went into the topic documents, which their sidecars record.
 - **Following the finger, and carrying on at its speed,** are from the same talk. Swipe-to-dismiss sheets are [#348](https://github.com/DetweilerRyan/split/issues/348).
 
 ## When two principles pull apart
@@ -160,7 +161,7 @@ The owner's decision on 2026-12-10, after review round 1 listed Share's growing 
 - **So _calm_ keeps its default,** that the layout moves only for the person's own tap, and adds a test of proportion for changes others cause.
 - **_Honest interface_ and _one shared table_ give the justification:** the move shows what's true, that people joined, and that the room is live.
 - **Sources that support it:**
-  - Nielsen's first heuristic, visibility of system status ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)), which _calm_'s sources were already in tension with;
+  - Nielsen's first heuristic, visibility of system status ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)), which _calm_'s sources were already in tension with **(evidence)**;
   - presence indicators in multiplayer tools, such as the avatars Figma shows of who's in a file ([How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)). That Figma's avatars appear in its toolbar is the session's knowledge of the product, not something that page was read for.
 - **The proportionality test is a house rule.** No source states it; it's how this repository resolves the tension between _calm_ and visibility of status. **(house choice)**
 - **That an early visible update makes later ones less jarring is the owner's reasoning,** not a finding of a study. **(opinion)**
