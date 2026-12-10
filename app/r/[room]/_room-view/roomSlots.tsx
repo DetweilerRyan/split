@@ -1,13 +1,16 @@
 // The real components the room renders in its slots, bound to its store and the editor's services.
 // Only `RoomView.root.tsx` and the room's stories import it, so it names no global and imports
 // nothing that connects to the room or the network (docs/engineering/react.md).
-import { AppBar } from './_app-bar/AppBar';
+import { RoomBar } from './_app-bar/RoomBar';
 import type { Clock, RateFetcher } from './exchangeRateState';
 import { IdentityModal } from './IdentityModal';
+import { InviteCard } from './InviteCard';
 import { ParticipantCards } from './ParticipantCards';
 import { ReceiptEditor } from './ReceiptEditor';
+import { ReceiptHeading } from './ReceiptHeading';
 import { ReceiptSummary } from './ReceiptSummary';
 import { RestaurantModal } from './RestaurantModal';
+import { RoomBackground } from './RoomBackground';
 import { type ItemsStore, RoomItems } from './RoomItems';
 import type { RoomSlots } from './RoomView';
 import { ShareModal } from './ShareModal';
@@ -33,7 +36,10 @@ export function roomSlots(
   editor: EditorServices,
 ): RoomSlots {
   return {
-    appBar: (props) => <AppBar {...props} />,
+    bar: (props) => <RoomBar {...props} />,
+    background: (props) => <RoomBackground {...props} />,
+    heading: (props) => <ReceiptHeading {...props} />,
+    invite: (props) => <InviteCard {...props} />,
     items: (props) => <RoomItems {...props} store={store} />,
     editor: (props) => <ReceiptEditor {...props} store={store} {...editor} />,
     summary: (props) => <ReceiptSummary {...props} />,

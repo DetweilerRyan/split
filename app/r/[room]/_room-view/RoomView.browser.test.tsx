@@ -26,10 +26,10 @@ type PropsOf<Slot extends keyof RoomSlots> = RoomSlots[Slot] extends (props: inf
 
 const roomId = roomIdSchema.parse('split-r1');
 
-function FakeAppBar(props: PropsOf<'appBar'>) {
+function FakeBar(props: PropsOf<'bar'>) {
   return (
     <header className={props.className}>
-      <h1>{props.title}</h1>
+      <p>Bar sees {props.whoIsHere.status}</p>
       <p>You are {props.you?.id ?? 'nobody'}</p>
       <p>{props.editing ? 'Editing' : 'Not editing'}</p>
       <button onClick={props.onIdentity}>Who am I</button>
@@ -38,6 +38,28 @@ function FakeAppBar(props: PropsOf<'appBar'>) {
       <button onClick={props.onDetails}>Details</button>
     </header>
   );
+}
+
+function FakeBackground(props: PropsOf<'background'>) {
+  return (
+    <div className={props.className}>
+      <p>Background sees {props.whoIsHere.status}</p>
+      {props.children}
+    </div>
+  );
+}
+
+function FakeHeading(props: PropsOf<'heading'>) {
+  return (
+    <section aria-label="Heading">
+      <h1>{props.title}</h1>
+      <button onClick={props.onDetails}>Heading details</button>
+    </section>
+  );
+}
+
+function FakeInvite(props: PropsOf<'invite'>) {
+  return <button onClick={props.onShare}>Invite with {props.url}</button>;
 }
 
 function FakeItems(props: PropsOf<'items'>) {
@@ -120,7 +142,10 @@ function FakeToast() {
 }
 
 const fakeSlots: RoomSlots = {
-  appBar: (props) => <FakeAppBar {...props} />,
+  bar: (props) => <FakeBar {...props} />,
+  background: (props) => <FakeBackground {...props} />,
+  heading: (props) => <FakeHeading {...props} />,
+  invite: (props) => <FakeInvite {...props} />,
   items: (props) => <FakeItems {...props} />,
   editor: (props) => <FakeEditor {...props} />,
   summary: (props) => <FakeSummary {...props} />,
@@ -180,26 +205,26 @@ describe('RoomView', () => {
     await expect.element(screen.getByText('Cards for 2 people')).toBeVisible();
   });
 
-  it('gives the app bar and the items nobody while there are no participants', async () => {
+  it('gives the bar and the items nobody while there are no participants', async () => {
     const { screen } = await renderRoom([]);
     await expect.element(screen.getByText('You are nobody')).toBeVisible();
     await expect.element(screen.getByText('Items for nobody, not editing')).toBeVisible();
   });
 
-  it('gives the app bar and the items who you are', async () => {
+  it('gives the bar and the items who you are', async () => {
     const { screen } = await renderRoom();
     await expect.element(screen.getByText('You are p-alex')).toBeVisible();
     await expect.element(screen.getByText('Items for p-alex, not editing')).toBeVisible();
   });
 
-  it('sticks the app bar to the top of the page, above the content', async () => {
+  it('sticks the bar to the top of the page, above the content', async () => {
     const { screen } = await renderRoom();
     await expect
       .element(screen.getByRole('banner'))
       .toHaveStyle({ position: 'sticky', top: '0px', zIndex: '20' });
   });
 
-  it('opens the identity picker from the app bar, and gives the app bar and the items who you pick', async () => {
+  it('opens the identity picker from the bar, and gives the bar and the items who you pick', async () => {
     const { screen, button, dialog } = await renderRoom();
     await button('Who am I');
     await expect.element(dialog('Identity').getByText('Picking among 2 people')).toBeVisible();
@@ -230,15 +255,33 @@ describe('RoomView', () => {
     await expect.element(dialog('Identity').getByRole('textbox', { name: 'Name' })).toHaveValue('');
   });
 
-  it("opens the restaurant's details from the app bar, and closes them", async () => {
+  it.each(['Details', 'Heading details'])(
+    "opens the restaurant's details from the bar's menu or the heading (%s), and closes them",
+    async (opener) => {
+      const { button, dialog } = await renderRoom();
+      await button(opener);
+      await expect
+        .element(dialog('Details').getByText('Details of Trattoria Da Enzo'))
+        .toBeVisible();
+      await button('Close details');
+      await expect.element(dialog('Details')).not.toBeInTheDocument();
+    },
+  );
+
+  it("opens the same share dialog from the invite card, which shows the room's link", async () => {
     const { button, dialog } = await renderRoom();
-    await button('Details');
-    await expect.element(dialog('Details').getByText('Details of Trattoria Da Enzo')).toBeVisible();
-    await button('Close details');
-    await expect.element(dialog('Details')).not.toBeInTheDocument();
+    const link = 'https://split.example/r/split-r1';
+    await button(`Invite with ${link}`);
+    await expect.element(dialog('Share').getByText(`Link ${link}`)).toBeVisible();
   });
 
-  it("opens the share dialog from the app bar with the room's link, copies it, and closes", async () => {
+  it("gives the bar and the background who's here", async () => {
+    const { screen } = await renderRoom();
+    await expect.element(screen.getByText('Bar sees opening')).toBeVisible();
+    await expect.element(screen.getByText('Background sees opening')).toBeVisible();
+  });
+
+  it("opens the share dialog from the bar with the room's link, copies it, and closes", async () => {
     const { button, dialog, clipboard } = await renderRoom();
     const link = 'https://split.example/r/split-r1';
     await button('Share');
@@ -260,7 +303,7 @@ describe('RoomView', () => {
     expect(copied).not.toContain('/r/split-r1');
   });
 
-  it('shows the editor, and gives the items editing, while editing from the app bar', async () => {
+  it('shows the editor, and gives the items editing, while editing from the bar', async () => {
     const { screen, button } = await renderRoom();
     const editor = screen.getByRole('region', { name: 'Edit receipt' });
     await expect.element(editor).not.toBeInTheDocument();

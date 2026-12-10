@@ -21,13 +21,13 @@ type DialogProps = { readonly onClose: () => void };
  * them, adding any props of its own; a test renders fakes, to check only how the room wires them.
  */
 export type RoomSlots = {
-  /** The bar: the receipt, who you are, and the details, identity, edit and share actions. */
-  readonly appBar: (props: {
+  /**
+   * The slim bar that stays in reach as the page scrolls: who you are, Done while editing, Share
+   * with who's here, and the menu of the room's actions.
+   */
+  readonly bar: (props: {
     /** Where the bar sits: it sticks to the top of the page. */
     readonly className: string;
-    readonly title: string;
-    readonly purchasedAt: RoomSnapshot['purchasedAt'];
-    readonly mealType: string;
     readonly whoIsHere: RoomSnapshot['whoIsHere'];
     readonly you: Participant | null;
     readonly editing: boolean;
@@ -36,6 +36,22 @@ export type RoomSlots = {
     readonly onEdit: () => void;
     readonly onShare: () => void;
   }) => ReactNode;
+  /** The page behind everything under the bar, which shows when the room is offline. */
+  readonly background: (props: {
+    readonly className: string;
+    readonly whoIsHere: RoomSnapshot['whoIsHere'];
+    readonly children: ReactNode;
+  }) => ReactNode;
+  /** The top of the page, which scrolls away: the meal, the restaurant, when and where. */
+  readonly heading: (props: {
+    readonly title: string;
+    readonly mealType: string;
+    readonly purchasedAt: RoomSnapshot['purchasedAt'];
+    readonly address: string;
+    readonly onDetails: () => void;
+  }) => ReactNode;
+  /** The card that invites the table in with the room's code and link. */
+  readonly invite: (props: { readonly url: string; readonly onShare: () => void }) => ReactNode;
   /** The receipt's items: how much is unclaimed, and the items to claim, or to edit while editing. */
   readonly items: (props: {
     readonly you: Participant | null;
@@ -126,8 +142,9 @@ type RoomViewProps = {
 };
 
 /**
- * A receipt room: its bar, items and totals, and the dialogs they open. It lays its slots out, and
- * holds what crosses them: who you are, whether you're editing, which dialog is open, and the toast.
+ * A receipt room: its bar, then on its background the receipt's heading, the invite card, the items
+ * and totals, and the dialogs they open. It lays its slots out, and holds what crosses them: who
+ * you are, whether you're editing, which dialog is open, and the toast.
  */
 export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
   const [editing, setEditing] = useState(false);
@@ -152,11 +169,8 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
   const dialogOpen = [identity.pickerOpen, detailsOpen, sharing.open].some(Boolean);
 
   return (
-    <div className="min-h-screen pb-12">
-      {slots.appBar({
-        title: snapshot.title,
-        purchasedAt: snapshot.purchasedAt,
-        mealType: snapshot.mealType,
+    <div className="min-h-screen">
+      {slots.bar({
         whoIsHere: snapshot.whoIsHere,
         you: identity.you,
         editing,
@@ -166,18 +180,36 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
         onShare: sharing.openDialog,
         className: 'sticky top-0 z-20',
       })}
-      <main className="page-column mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
-        {slots.items({
-          you: identity.you,
-          mode: editing
-            ? { kind: 'editing', editor: slots.editor({ notify: toast.showToast }) }
-            : { kind: 'claiming' },
-        })}
-        <aside className="space-y-4">
-          {slots.summary({ snapshot, onCopySummary: sharing.copySummary })}
-          {slots.people({ snapshot })}
-        </aside>
-      </main>
+      {slots.background({
+        whoIsHere: snapshot.whoIsHere,
+        className: 'min-h-screen pb-12',
+        children: (
+          <>
+            {slots.heading({
+              title: snapshot.title,
+              mealType: snapshot.mealType,
+              purchasedAt: snapshot.purchasedAt,
+              address: snapshot.address,
+              onDetails: () => setDetailsOpen(true),
+            })}
+            <div className="page-column mb-2">
+              {slots.invite({ url: sharing.url, onShare: sharing.openDialog })}
+            </div>
+            <main className="page-column mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
+              {slots.items({
+                you: identity.you,
+                mode: editing
+                  ? { kind: 'editing', editor: slots.editor({ notify: toast.showToast }) }
+                  : { kind: 'claiming' },
+              })}
+              <aside className="space-y-4">
+                {slots.summary({ snapshot, onCopySummary: sharing.copySummary })}
+                {slots.people({ snapshot })}
+              </aside>
+            </main>
+          </>
+        ),
+      })}
       <ToastContext value={toast}>
         {identity.pickerOpen &&
           slots.identityModal({

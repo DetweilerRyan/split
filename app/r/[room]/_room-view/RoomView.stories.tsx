@@ -256,7 +256,8 @@ export const RateRefreshFailed: Story = {
     rateFetcher: fakeRateFetcher({ cached: { rate: 1.0842, date: '2026-03-06' }, fresh: null }),
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Edit receipt' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(canvas.getByRole('menuitem', { name: 'Edit receipt' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Refresh' }));
     await expect(
       await canvas.findByText("Couldn't refresh – showing the rate from 2026-03-06."),
@@ -317,7 +318,8 @@ export const LongReceiptSmallPhone: Story = { ...LongReceipt, globals: smallPhon
 /** Editing: the editor above the items, which show their fields. */
 export const Editing: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Edit receipt' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(canvas.getByRole('menuitem', { name: 'Edit receipt' }));
     await expect(
       canvas.getByRole('heading', { name: 'Edit receipt and bank reconciliation' }),
     ).toBeVisible();
