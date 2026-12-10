@@ -1,3 +1,4 @@
+import type { Liveblocks } from '@liveblocks/node';
 import { describe, expect, it, vi } from 'vitest';
 import {
   keepClientOnFirstUse,
@@ -64,5 +65,29 @@ describe('the seams over a client that throws', () => {
         createSessionUserId(() => crypto.randomUUID()),
       ),
     ).rejects.toBe(notSetUp);
+  });
+});
+
+describe('liveblocksRoomTokenIssuer', () => {
+  it('answers with the token Liveblocks issues for the user and the room', async () => {
+    const roomId = createRoomId(() => crypto.randomUUID());
+    const userId = createSessionUserId(() => crypto.randomUUID());
+    const asked: unknown[] = [];
+    // Liveblocks' client at the edge, answering as liveblocks.service.test.ts checks it does.
+    const client = {
+      prepareSession: (user: string) => ({
+        allow: (room: string, permissions: readonly string[]) => ({
+          authorize: () => {
+            asked.push({ user, room, permissions });
+            return Promise.resolve({ status: 200, body: JSON.stringify({ token: 'issued' }) });
+          },
+        }),
+      }),
+    } as unknown as Liveblocks;
+
+    await expect(liveblocksRoomTokenIssuer(() => client).issue(roomId, userId)).resolves.toBe(
+      'issued',
+    );
+    expect(asked).toStrictEqual([{ user: userId, room: roomId, permissions: ['room:write'] }]);
   });
 });

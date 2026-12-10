@@ -34,10 +34,10 @@ const ISO_4217 = 'must be an ISO 4217 currency code';
  */
 export const currencyCodeSchema = z.codec(
   z.string().refine(isValidCurrency, { error: ISO_4217 }),
+  // Only a known code as it's listed, in upper case, decodes back to itself, so only that encodes.
   z
     .string()
-    .regex(/^[A-Z]{3}$/, { error: ISO_4217 })
-    .refine(isValidCurrency, { error: ISO_4217 })
+    .refine((code) => KNOWN_CURRENCIES.has(code), { error: ISO_4217 })
     .brand<'CurrencyCode'>(),
   { decode: (code) => code.toUpperCase(), encode: (code) => code },
 );

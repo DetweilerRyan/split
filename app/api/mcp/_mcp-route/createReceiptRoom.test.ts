@@ -67,6 +67,20 @@ function fakeProvisioner(refusals: Refusals = {}) {
   return { docs, provisioner };
 }
 
+describe("the tool's output schema", () => {
+  // The agent reads the description to know what it may do with the link and who it may share it with.
+  it('tells the agent that anyone with the link can open and edit the room', () => {
+    expect(
+      receiptRoomOutputSchema['~standard'].jsonSchema.output({ target: 'draft-2020-12' }),
+    ).toMatchObject({
+      properties: {
+        roomUrl: { description: 'The new room. Anyone with this link can open and edit it.' },
+      },
+      required: ['roomUrl'],
+    });
+  });
+});
+
 describe('creating a receipt room', () => {
   it('creates a room holding the receipt, and answers with its link as text and as structured content', async () => {
     const { docs, provisioner } = fakeProvisioner();

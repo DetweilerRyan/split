@@ -103,6 +103,20 @@ describe('purchasedAtSchema', () => {
     expect(purchasedAtSchema.safeEncode({ kind: 'dateTime', dateTime }).success).toBe(false);
   });
 
+  it('says which rule a value it refuses to encode breaks', () => {
+    function messages(value: Parameters<typeof purchasedAtSchema.safeEncode>[0]) {
+      return purchasedAtSchema.safeEncode(value).error?.issues.map(({ message }) => message);
+    }
+    const offTheMinute = Temporal.PlainDateTime.from('2026-11-24T19:45:30');
+    expect(messages({ kind: 'dateTime', dateTime: offTheMinute })).toStrictEqual([
+      'must be on a whole minute',
+    ]);
+    const pastYear9999 = Temporal.PlainDate.from('+010000-01-01');
+    expect(messages({ kind: 'date', date: pastYear9999 })).toStrictEqual([
+      'must be an ISO date in a year from 0001 to 9999',
+    ]);
+  });
+
   it('keeps a purchase time that does not decode as it was written', () => {
     expect(parsedFieldGenericSchema(purchasedAtSchema).parse('24/11/2026')).toStrictEqual({
       kind: 'invalid',
