@@ -126,7 +126,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - _(client)_ **Decode what's typed with `amountFromField` or `rateFromField`.**
   - **Never parse a value while a component or hook renders.** Take the value already decoded, from a prop or the snapshot. [`render/no-parse`](../../scripts/lint/render.md) reports a parse call there.
   - **Show a value that didn't decode as its text, followed by [`UnreadableNote`](../../app/r/[room]/_room-view/UnreadableNote.tsx),** naming what it should have been, such as a website.
-    - **Where space is tight, as in the app bar, show the text alone.**
+    - **Where space is tight, as in the room's slim bar, show the text alone.**
   - **Don't link or format a value that didn't decode.**
   - **You may format a parsed value for display in a component,** such as with `Intl.DateTimeFormat`.
   - **Type an optional prop as [Optional properties](types-and-schemas.md#optional-properties) says.**
