@@ -88,6 +88,19 @@ export function RestaurantDetails({ page }: Actor): Locator {
   });
 }
 
+/**
+ * The room's code on the invite card. The card's button names it in words, so the drawing itself is
+ * hidden from the accessibility tree, and found by its test id.
+ */
+export function InviteCode(actor: Actor): Locator {
+  return actor.answer(InviteCard).getByTestId('invite-qr');
+}
+
+/** An item of the open ⋮ menu, by its name. */
+export function MenuItem(item: string): Question<Locator> {
+  return ({ page }) => page.getByRole('menu').getByRole('menuitem', { name: item, exact: true });
+}
+
 /** The card near the top of the room that invites the table in. */
 export function InviteCard({ page }: Actor): Locator {
   return page.getByRole('region', { name: 'Invite the table', exact: true });

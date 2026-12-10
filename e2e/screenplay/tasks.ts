@@ -92,9 +92,20 @@ export function isRoomWindow(name: string): name is RoomWindow {
   return name === 'share' || name === 'restaurant details' || name === "who's at the table";
 }
 
+/** Opens the ⋮ menu in the room's bar. */
+export async function OpenTheMenu(actor: Actor): Promise<void> {
+  await actor.page.getByRole('banner').getByRole('button', { name: 'More actions' }).click();
+}
+
+/** Closes the open ⋮ menu, as a keyboard user would. */
+export async function CloseTheMenu(actor: Actor): Promise<void> {
+  await actor.page.keyboard.press('Escape');
+  await expect(actor.page.getByRole('menu')).toBeHidden();
+}
+
 /** Chooses `item` from the ⋮ menu in the room's bar. */
 async function chooseFromMenu(actor: Actor, item: string): Promise<void> {
-  await actor.page.getByRole('banner').getByRole('button', { name: 'More actions' }).click();
+  await OpenTheMenu(actor);
   await actor.page.getByRole('menu').getByRole('menuitem', { name: item }).click();
 }
 

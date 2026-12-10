@@ -4,6 +4,8 @@ import {
   ConnectionStatus,
   ControlsInReach,
   InviteCard,
+  InviteCode,
+  MenuItem,
   PaidAt,
   RestaurantDetails,
   RoomTitle,
@@ -11,7 +13,14 @@ import {
   HowTheTitleIsCut,
 } from '../screenplay/questions';
 import { readPrintedTime } from '../screenplay/receipts';
-import { isPhone, MoveToLastItem, OpenDetailsFromTheHeading, UsePhone } from '../screenplay/tasks';
+import {
+  CloseTheMenu,
+  isPhone,
+  MoveToLastItem,
+  OpenDetailsFromTheHeading,
+  OpenTheMenu,
+  UsePhone,
+} from '../screenplay/tasks';
 
 Given(
   '{word} has read a receipt with {int} items for {string} and {string}',
@@ -107,9 +116,14 @@ Then(
 Then(
   /^(\w+) can still change who (?:she|he|they) (?:is|are), edit the receipt and share the room$/,
   async ({ actorCalled }, person: string) => {
-    for (const control of actorCalled(person).answer(ControlsInReach)) {
+    const actor = actorCalled(person);
+    for (const control of actor.answer(ControlsInReach)) {
       await expect(control).toBeInViewport();
     }
+    // Editing is in the ⋮ menu, so the menu must hold it here too; it's closed again after.
+    await actor.attemptsTo(OpenTheMenu);
+    await expect(actor.answer(MenuItem('Edit receipt'))).toBeInViewport();
+    await actor.attemptsTo(CloseTheMenu);
   },
 );
 
@@ -125,10 +139,17 @@ Then(
 Then(
   '{word} sees a code near the top of the room that the others at the table can scan to join',
   async ({ actorCalled }, person: string) => {
-    const card = actorCalled(person).answer(InviteCard);
+    const actor = actorCalled(person);
+    // Alone: Share invites the table rather than showing anyone's face.
+    const share = actor.answer(ConnectionStatus);
+    await expect(share).toHaveAccessibleName('Share. Invite the table. Connected, only you here');
+    await expect(share).toContainText('Invite');
+    const card = actor.answer(InviteCard);
     await expect(card).toBeInViewport();
     await expect(card.getByRole('button', { name: /bigger code to scan/ })).toContainText(
       'Splitting with the table?',
     );
+    await expect(actor.answer(InviteCode)).toBeInViewport();
+    await expect(actor.answer(InviteCode).locator('path')).toHaveAttribute('d', /\S/);
   },
 );
