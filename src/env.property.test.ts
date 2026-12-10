@@ -37,7 +37,7 @@ describe('serverEnv', () => {
   /** A character a key may hold, other than the `s` a key starts with. */
   const keyCharacter = fc.constantFrom(...'aZ09_-');
 
-  it('refuses a secret key with anything before sk_', () => {
+  it('refuses a secret key with a word before sk_', () => {
     fc.assert(
       fc.property(
         fc.string({ unit: keyCharacter, minLength: 1 }),
