@@ -14,6 +14,7 @@ The words a person reads or hears on screen: labels, headings, messages and acce
 | receipt      | The bill the table is splitting                     | order, invoice             |
 | item         | One line on the receipt                             | entry, product             |
 | claim        | Marking an item as one you had                      | select, assign             |
+| owes         | What one person pays for their items, tax and tip   | share, portion             |
 | Share (verb) | Send the room link                                  |                            |
 | person       | Someone at the table, named in the room             | user, participant, member  |
 | the table    | Everyone splitting the receipt                      | group, party               |
@@ -38,7 +39,7 @@ The words a person reads or hears on screen: labels, headings, messages and acce
 ## Known exceptions
 
 - **The identity picker's name field has the accessible name "Participant name"** (`IdentityModal.tsx`), not a word from the glossary. [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
-- **The receipt editor's "Convert shares to" label uses "share" for what people owe** (`EditReceiptDrawer.tsx`). No issue covers it yet.
+- **The receipt editor's "Convert shares to" label uses "share" for what people owe** (`EditReceiptDrawer.tsx`). [#344](https://github.com/DetweilerRyan/split/issues/344) renames it.
 
 ## Changing this document
 

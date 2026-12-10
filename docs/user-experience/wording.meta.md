@@ -12,7 +12,8 @@ The rules serve [_plain words_](design-principles.md#3-plain-words-one-meaning-i
 - **The known exceptions** are the owner's choice on 2026-12-10: list where the app breaks a rule, linking the issue that fixes it. [#344](https://github.com/DetweilerRyan/split/issues/344) is to be widened to cover "Participant name".
 - **"Online" and "offline"** are the person's words that [Naming](../engineering/naming.md#a-domain-states-name) gives the domain's states, from [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830). Naming owns names in code; this document owns the words on screen. The two agree because both use the person's words.
 - **"Share" is only the verb for sending the room link,** never what someone owes. The first draft kept the noun for what one person owes, which clashed with the Share button. The coordinating session decided it on 2026-12-10, settling the question the draft left open.
-- **What someone owes has no glossary term yet.** The "Convert shares to" label still uses the noun, and the document lists it as a known exception.
+- **"Owes" is what one person pays for their items, tax and tip,** the coordinating session's call on 2026-12-10. The app showed no word for it on screen; "Card total" and "Receipt total" are totals of the bill.
+- **The "Convert shares to" label still uses the noun,** so the document lists it as a known exception. [#344](https://github.com/DetweilerRyan/split/issues/344) was widened to rename it.
 
 ## Style
 
