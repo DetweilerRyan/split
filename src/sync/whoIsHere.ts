@@ -18,8 +18,8 @@
 //   `@idle.failed`, the status `disconnected` (line 1490), and never retries by itself: only an
 //   explicit `connect` or `reconnect` leaves it (lines 1628 to 1640);
 // - on the way, it sends the room's `error` event, a `ROOM_CONNECTION_ERROR` with code 4005
-//   (lines 12138 to 12140), before the status changes, since a transition's effects run before
-//   its new state is entered (line 1376);
+//   (lines 12138 to 12140), before its `status` event, since a transition's effects run before
+//   its new state is entered and announced (line 1376);
 // - `lost-connection` follows only if the connection had already been lost for
 //   `lostConnectionTimeout`, as `failed` (line 12106); a first connection refused sends none.
 import { type Person, type WhoIsHere, peopleHeldBy } from '@/domain/receipt/roomSnapshot';

@@ -147,8 +147,9 @@ function othersIn(awareness: PeerAwareness, selfId: number): readonly Person[] {
 
 /**
  * Keeps the store's `whoIsHere` in step with Liveblocks: its status, its `lost-connection` events,
- * its connection's errors and the awareness, now and as each changes. It reads the awareness afresh on each, since the
- * awareness says nothing when Liveblocks forgets the others on losing the connection.
+ * its connection's errors and the awareness, now and as each changes. It reads the awareness
+ * afresh on each, since the awareness says nothing when Liveblocks forgets the others on losing
+ * the connection.
  */
 function followWhoIsHere(
   room: LiveblocksRoom,

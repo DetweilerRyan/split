@@ -49,6 +49,6 @@ export function roomSlots(
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast />,
-    full: <RoomFull />,
+    full: <RoomFull className="mx-auto max-w-xl" />,
   };
 }
