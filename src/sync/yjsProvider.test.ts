@@ -267,8 +267,8 @@ describe('room sync provider selection', () => {
     });
     const provider = await getRoomProvider(roomIdSchema.parse('split-full'), roomPlatform());
 
-    // A comment's error, with no code, which says nothing about the connection.
-    listeners.get('error')?.({ context: { type: 'CREATE_THREAD_ERROR', roomId: 'split-full' } });
+    // Another kind of error, even with a full room's code, says nothing about the connection.
+    listeners.get('error')?.({ context: { type: 'AI_CONNECTION_ERROR', code: 4005 } });
     expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'opening' });
 
     // As Liveblocks 3.25.1 sends it: the error first, then the status it gives up in.
