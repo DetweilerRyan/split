@@ -36,6 +36,15 @@ Who decides where a component sits, and who decides how it looks. A component th
 - **Line a full-width component's content up with the page through the `page-column` class.** It sets the page's content width, centring and side padding in one place. The component's border and background still span the page.
 - **A container places the slots it renders.** It places each with its own wrapper's spacing, or with a `className` it passes where a wrapper can't, such as making a slot sticky. [Containers](#containers) says how a container's slots work.
 
+### Motion
+
+How motion is written. [Layout and motion](../user-experience/layout-and-motion.md#animation) says which motion to use.
+
+- **Write each spring as a `--ease-spring-<speed>-<kind>` token in `app/index.css`'s `@theme`,** holding a CSS `linear()` curve, such as `--ease-spring-fast-spatial`.
+- **Give each spring a matching duration token,** such as `--duration-spring-fast-spatial`.
+- **Generate each curve from its spring's stiffness and damping,** and write those two values in a comment beside the token.
+- **Zero the movement tokens' durations in one `@media (prefers-reduced-motion: reduce)` block.** Leave the fades of 150 ms or less as they are.
+
 ### Containers
 
 A container is a component whose job is wiring: it renders components a caller passes in. A client container may also call hooks; a server one only places element slots. So [Collaboration testing conventions](testing/collaboration-testing-conventions.md) say when it earns a collaboration test and how to invert its dependencies. These rules are those conventions for React.

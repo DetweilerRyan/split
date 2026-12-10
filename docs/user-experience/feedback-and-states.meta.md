@@ -8,6 +8,9 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 
 - **Undo over confirm** follows Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/), and W3C's [cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/) on limiting interruptions.
 - **Confirm what can't be undone, or deletes or ends something for the whole table,** generalises the confirm sheet the owner chose for deleting a receipt for everyone ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575867451), [#334](https://github.com/DetweilerRyan/split/issues/334)). The first draft said "affects everyone", which a review found too broad: almost any change to the room affects everyone. The narrower wording is the review's fix, made on 2026-12-10.
+- **Undo in a snackbar at the bottom, over the page,** is Material's pattern, added with _continuity_ on 2026-12-10. Over the page, it moves nothing, as _calm_ asks.
+- **No timer** is WCAG 2.2.1, [Timing Adjustable](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html): a person who reads or reaches slowly still gets to undo.
+- **One at a time, announced as a status message,** keeps a screen-reader user hearing each one. **(opinion)**
 - **Telling the rest where the person will look** is Calm Technology's periphery ([calmtech.com](https://calmtech.com)).
 
 ## States
@@ -15,6 +18,11 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 - **Empty, full, offline and error** are the states the room has needed so far: full from [#338](https://github.com/DetweilerRyan/split/issues/338), offline from [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066).
 - **The least that's still true, with no workaround,** is the owner's "keep this simple" for a full room ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)). It's how _honest interface_ wins over _earned features_ for a reachable state.
 - **The offline state says when the rest will work,** as the offline message's "will sync when you reconnect" does. That's true because the phone keeps its changes, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#what-was-checked) says.
+
+## Pressing
+
+- **A tint over the pressed control** is Material's state layer: the press shows at once, and the layout doesn't change, as _calm_ asks. Added with _continuity_ on 2026-12-10.
+- **No elevation system,** unlike Material's. The interface's cards and dialogs need none so far. **(house choice)**
 
 ## Controls
 

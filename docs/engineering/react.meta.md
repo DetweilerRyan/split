@@ -222,6 +222,13 @@ At `main`'s 4e3585a, after #283, `git grep` found these in `app/` and `src/`, ou
 - **The Containers line about adapters** now calls a browser API the container uses or hands on a service, bound by its root. The context the root provides isn't a service prop.
 - **The real components may be rendered in a module only the root and stories import,** which names no global, the owner's decision in review round 1 on #322 ([recorded](https://github.com/DetweilerRyan/split/pull/322#issuecomment-7572546572)). The room's stories then render the same slots as its root, from `roomSlots.tsx`, without importing the root, which imports the Liveblocks provider and binds the browser.
 
+## Motion
+
+- **Springs as `linear()` tokens** came with the user-experience principle _continuity_, on [#345](https://github.com/DetweilerRyan/split/pull/345), 2026-12-10. [Layout and motion's sidecar](../user-experience/layout-and-motion.meta.md#animation) has the springs' sources.
+- **`linear()`** draws any curve, a spring's included, from points, as Chrome's [article](https://developer.chrome.com/docs/css-ui/css-linear-easing-function) shows, so CSS can play a spring without JavaScript.
+- **Stiffness and damping in a comment** keep the generated points checkable, and let a later session regenerate them. **(house choice)**
+- **One `@media` block** keeps reduced motion in one place. **(house choice)**
+
 ## What would reopen this
 
 - **Tailwind gains outer-only display utilities,** or a caller keeps needing to change a component's outer type.

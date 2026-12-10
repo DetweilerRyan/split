@@ -12,10 +12,21 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 
 ## Animation
 
-- **About 250 to 500 ms** is the session's range for a change the person caused: long enough to follow, and within the 500 ms window. **(opinion)**
+- **The section serves _continuity_,** the owner's ninth principle of 2026-12-10, as [the principles' sidecar](design-principles.meta.md#9-continuity) records.
+- **Springs, spatial for movement and effects for fades and colour,** are Material 3's, with the damping and stiffness values from Google's [Motion.md](https://raw.githubusercontent.com/material-components/material-components-android/master/docs/theming/Motion.md): "Spatial springs are used for animations that move something on screen", and "Effects springs are used to animate properties such as color or opacity".
+- **No visible bounce** is the owner's choice: damping 0.9 overshoots too little to see, and Material's expressive springs aren't used. **(house choice)**
+- **Under about 400 ms, entering in about 225 ms and leaving faster** are Material 1's: "Elements entering the screen occur over 225ms", "Elements leaving the screen occur over 195ms", and "Transitions that exceed 400ms may feel too slow" ([duration and easing](https://m1.material.io/motion/duration-easing.html)). They replaced the first draft's 250 to 500 ms.
+- **Sizing motion by distance** follows the same page: "Use longer durations when objects need to travel large distances". Mapping fast, default and slow to a control, part of the screen and the whole screen is the coordinating session's. **(house choice)**
+- **Growing from the opening control, and entering from an edge,** follow Material 1's [material motion](https://m1.material.io/motion/material-motion.html) and Apple's [motion guidelines](https://developer.apple.com/design/human-interface-guidelines/motion).
+- **Never blocking a tap, and redirecting from where the motion is,** follow Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/), on interruptible motion.
+- **Crossfading a value, not counting through untrue numbers,** follows _honest interface_: an intermediate number was never the amount. Tabular figures keep the width, so nothing beside it moves. **(house choice)**
+- **No motion on a control tapped many times, and nothing animating in on load,** are the coordinating session's rules, so motion marks a change rather than decorating. **(opinion)**
 - **`transform` and `opacity`** animate without moving the layout, so they cause no layout shift. **(opinion)**, from the session's knowledge of how browsers render, not a page read.
-- **Reduced motion** is WCAG 2.3.3, [Animation from Interactions](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html). Making every change instant, rather than shorter, is the session's call. **(house choice)**
+- **Reduced motion** is WCAG 2.3.3, [Animation from Interactions](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html), which concerns motion, not changes of opacity or colour. So the owner's decision keeps fades of 150 ms or less and makes movement instant. The 150 ms limit is the owner's. **(house choice)**
 - **Pause, stop or hide after five seconds** is WCAG 2.2.2, [Pause, Stop, Hide](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html).
+
+- **How motion is written in code** belongs to [React](../engineering/react.md#motion), since it's code. Chrome's [`linear()` article](https://developer.chrome.com/docs/css-ui/css-linear-easing-function) shows how a spring becomes a CSS curve.
+- **The new known exceptions,** Tailwind's default easing, `transition-all` on the progress bar, and the +N bubble's pop, are #346's, widened by the coordinating session.
 
 ## Fitting a narrow phone
 
