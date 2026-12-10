@@ -258,6 +258,28 @@ describe('room sync provider selection', () => {
     doc.destroy();
   });
 
+  it("shows the room full once Liveblocks turns the phone away as full, and not for the room's other errors", async () => {
+    const doc = new Y.Doc();
+    const room = mockLiveblocks(doc, fakeAwareness(), 'connecting');
+    const listeners = new Map<string, (value: unknown) => void>();
+    room.subscribe.mockImplementation((event: string, listener: (value: unknown) => void) => {
+      listeners.set(event, listener);
+    });
+    const provider = await getRoomProvider(roomIdSchema.parse('split-full'), roomPlatform());
+
+    // A comment's error, with no code, which says nothing about the connection.
+    listeners.get('error')?.({ context: { type: 'CREATE_THREAD_ERROR', roomId: 'split-full' } });
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'opening' });
+
+    // As Liveblocks 3.25.1 sends it: the error first, then the status it gives up in.
+    listeners.get('error')?.({
+      context: { type: 'ROOM_CONNECTION_ERROR', code: 4005, roomId: 'split-full' },
+    });
+    listeners.get('status')?.('disconnected');
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'full' });
+    doc.destroy();
+  });
+
   it('connects Liveblocks through the configured server, such as the local dev server', async () => {
     mockLiveblocks();
 

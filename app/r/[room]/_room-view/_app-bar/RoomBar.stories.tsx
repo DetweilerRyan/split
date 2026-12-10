@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, waitFor } from 'storybook/test';
-import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
 import { RoomBar } from './RoomBar';
 
 /** Online, with the first `count` of the table here, then guests once the table is full. */
-function online(count: number): WhoIsHere {
+function online(count: number): WhoIsHereLetIn {
   const guests = Array.from({ length: Math.max(0, count - theTable.length) }, (_, index) => ({
     id: `guest-${index + 1}`,
     name: `Guest ${index + 1}`,

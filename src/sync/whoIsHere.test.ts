@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
-import { type LiveblocksStatus, nextWhoIsHere } from './whoIsHere';
+import { type LiveblocksStatus, type RoomSignal, nextWhoIsHere } from './whoIsHere';
 
 const bea = { id: '1', name: 'Bea' };
 const carlo = { id: '2', name: 'Carlo' };
@@ -9,6 +9,10 @@ const dana = { id: '3', name: 'Dana' };
 const opening: WhoIsHere = { status: 'opening' };
 const online: WhoIsHere = { status: 'online', here: [bea, carlo] };
 const offline: WhoIsHere = { status: 'offline', wereHere: [bea, carlo] };
+const full: WhoIsHere = { status: 'full' };
+
+/** The error Liveblocks sends when a full room turns a phone away. */
+const roomIsFull: RoomSignal = { kind: 'connectionError', code: 4005 };
 
 describe('nextWhoIsHere', () => {
   it.each(['initial', 'connecting'] as const)('is opening while Liveblocks is %s', (status) => {
@@ -87,4 +91,44 @@ describe('nextWhoIsHere', () => {
       wereHere: [],
     });
   });
+
+  it.each([
+    ['opening', opening],
+    ['online', online],
+    ['reconnecting', { status: 'reconnecting', here: [bea] } as const],
+    ['offline', offline],
+  ] as const)('is full once a full room turns the phone away while %s', (_case, before) => {
+    expect(nextWhoIsHere(before, roomIsFull, [dana])).toStrictEqual(full);
+  });
+
+  it.each([
+    ['disconnected', { kind: 'status', status: 'disconnected' }],
+    ['connecting', { kind: 'status', status: 'connecting' }],
+    ['reconnecting', { kind: 'status', status: 'reconnecting' }],
+    ['lost', { kind: 'lostConnection', event: 'lost' }],
+    ['failed', { kind: 'lostConnection', event: 'failed' }],
+    ['awareness changing', { kind: 'awarenessChanged' }],
+    ['another error', { kind: 'connectionError', code: 4001 }],
+  ] as const)('stays full after Liveblocks says %s', (_case, signal) => {
+    expect(nextWhoIsHere(full, signal, [dana])).toStrictEqual(full);
+  });
+
+  it('is online again once the connection is back after the room was full', () => {
+    expect(nextWhoIsHere(full, { kind: 'status', status: 'connected' }, [dana])).toStrictEqual({
+      status: 'online',
+      here: [dana],
+    });
+    expect(
+      nextWhoIsHere(full, { kind: 'lostConnection', event: 'restored' }, [dana]),
+    ).toStrictEqual({ status: 'online', here: [dana] });
+  });
+
+  it.each([-1, 4001, 4006, 4999])(
+    "changes nothing for a connection error that isn't a full room's, code %i",
+    (code) => {
+      expect(nextWhoIsHere(online, { kind: 'connectionError', code }, [dana])).toStrictEqual(
+        online,
+      );
+    },
+  );
 });

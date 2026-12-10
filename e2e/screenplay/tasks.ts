@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import type { Actor, Task } from './actor';
+import { liveblocksDevServerUrl } from '../liveblocksDevServer';
 import { ConnectionStatus, ItemRow, ReceiptHeading, RoomLinkFrom } from './questions';
 
 /** Calls the MCP server's create_receipt_room tool with the receipt the actor remembers. */
@@ -82,6 +83,31 @@ export function JoinRoomOf(host: Actor): Task {
     await expect(host.answer(ConnectionStatus)).toHaveAccessibleName(
       'Share. Connected, 2 people here',
     );
+  };
+}
+
+/**
+ * The code a room's server closes a phone's connection with when the room already holds as many
+ * as it can: `MAX_NUMBER_OF_CONCURRENT_CONNECTIONS_PER_ROOM` in `@liveblocks/core` 3.25.1
+ * (dist/index.js, line 1455), whose message is "Room is already full". Written out here, not
+ * imported from the app, so a wrong code in the app fails this test.
+ */
+const ROOM_IS_FULL = 4005;
+
+/**
+ * Opens the room another actor is in, while it's full. The dev server lets any number of phones
+ * in, so the room's server is replaced at the edge for this actor only: every connection to it is
+ * closed as a full room closes one.
+ */
+export function JoinFullRoomOf(host: Actor): Task {
+  return async (actor) => {
+    const page = await actor.browseTheWeb();
+    const roomServer = new URL(liveblocksDevServerUrl).host;
+    await page.context().routeWebSocket(
+      (url) => url.host === roomServer,
+      (socket) => socket.close({ code: ROOM_IS_FULL, reason: 'Room is already full' }),
+    );
+    await page.goto(host.page.url());
   };
 }
 

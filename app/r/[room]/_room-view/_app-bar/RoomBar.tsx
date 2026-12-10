@@ -1,5 +1,5 @@
 import { Pencil, Share2, Store, UserRound } from 'lucide-react';
-import type { Participant, WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import type { Participant, WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
 import { MoreMenu } from './MoreMenu';
 import { ShareButton } from './ShareButton';
@@ -8,7 +8,7 @@ import { whoIsHereDisplay } from './whoIsHereDisplay';
 type RoomBarProps = {
   /** Who you are in the room, or `null` before you choose. */
   readonly you: Participant | null;
-  readonly whoIsHere: WhoIsHere;
+  readonly whoIsHere: WhoIsHereLetIn;
   readonly editing: boolean;
   readonly onIdentity: () => void;
   readonly onEdit: () => void;

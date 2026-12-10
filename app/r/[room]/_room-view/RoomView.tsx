@@ -4,7 +4,12 @@ import { useIdentity } from './useIdentity';
 import { type CopyTarget, useSharing } from './useSharing';
 import type { Scheduler } from './scheduler';
 import { useToast } from './useToast';
-import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type {
+  Participant,
+  ParticipantId,
+  RoomSnapshot,
+  WhoIsHereLetIn,
+} from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import type { SavedIdentity } from '@/sync/savedIdentity';
 import { useReceiptStore } from '@/sync/useReceiptStore';
@@ -28,7 +33,7 @@ export type RoomSlots = {
   readonly bar: (props: {
     /** Where the bar sits: it sticks to the top of the page. */
     readonly className: string;
-    readonly whoIsHere: RoomSnapshot['whoIsHere'];
+    readonly whoIsHere: WhoIsHereLetIn;
     readonly you: Participant | null;
     readonly editing: boolean;
     readonly onDetails: () => void;
@@ -39,7 +44,7 @@ export type RoomSlots = {
   /** The page behind everything under the bar, which shows when the room is offline. */
   readonly background: (props: {
     readonly className: string;
-    readonly whoIsHere: RoomSnapshot['whoIsHere'];
+    readonly whoIsHere: WhoIsHereLetIn;
     readonly children: ReactNode;
   }) => ReactNode;
   /** The top of the page, which scrolls away: the meal, the restaurant, when and where. */
@@ -96,6 +101,8 @@ export type RoomSlots = {
   ) => ReactNode;
   /** Shows the message in `ToastContext`, which the room provides, while no dialog is open. */
   readonly toast: ReactNode;
+  /** What the room shows in place of everything else once a full room has turned your phone away. */
+  readonly full: ReactNode;
 };
 
 /** The receipt store the room reads, and what its hooks need of it, in its own terms. */
@@ -144,7 +151,9 @@ type RoomViewProps = {
 /**
  * A receipt room: its bar, then on its background the receipt's heading, the invite card, the items
  * and totals, and the dialogs they open. It lays its slots out, and holds what crosses them: who
- * you are, whether you're editing, which dialog is open, and the toast.
+ * you are, whether you're editing, which dialog is open, and the toast. Once a full room has turned
+ * your phone away, it shows only that: your phone can't tell whether the receipt it holds is the
+ * table's, or reach the table with a claim.
  */
 export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
   const [editing, setEditing] = useState(false);
@@ -167,11 +176,13 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
     services.origin,
   );
   const dialogOpen = [identity.pickerOpen, detailsOpen, sharing.open].some(Boolean);
+  const { whoIsHere } = snapshot;
+  if (whoIsHere.status === 'full') return slots.full;
 
   return (
     <div className="min-h-screen">
       {slots.bar({
-        whoIsHere: snapshot.whoIsHere,
+        whoIsHere,
         you: identity.you,
         editing,
         onDetails: () => setDetailsOpen(true),
@@ -181,7 +192,7 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
         className: 'sticky top-0 z-20',
       })}
       {slots.background({
-        whoIsHere: snapshot.whoIsHere,
+        whoIsHere,
         className: 'min-h-screen pb-12',
         children: (
           <>

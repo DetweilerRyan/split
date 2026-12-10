@@ -11,6 +11,7 @@ import { ReceiptHeading } from './ReceiptHeading';
 import { ReceiptSummary } from './ReceiptSummary';
 import { RestaurantModal } from './RestaurantModal';
 import { RoomBackground } from './RoomBackground';
+import { RoomFull } from './RoomFull';
 import { type ItemsStore, RoomItems } from './RoomItems';
 import type { RoomSlots } from './RoomView';
 import { ShareModal } from './ShareModal';
@@ -48,5 +49,6 @@ export function roomSlots(
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast />,
+    full: <RoomFull />,
   };
 }

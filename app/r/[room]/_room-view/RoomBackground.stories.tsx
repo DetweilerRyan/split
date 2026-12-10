@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
-import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
 import { RoomBar } from './_app-bar/RoomBar';
@@ -41,7 +41,7 @@ const actions = { onIdentity: fn(), onEdit: fn(), onShare: fn(), onDetails: fn()
 
 type RoomTopProps = {
   /** Who's in the room as the story opens. */
-  readonly start: WhoIsHere;
+  readonly start: WhoIsHereLetIn;
 };
 
 /**

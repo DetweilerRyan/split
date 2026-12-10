@@ -1,6 +1,11 @@
 import { useState } from 'react';
-import { type Person, type WhoIsHere, peopleHeldBy } from '@/domain/receipt/roomSnapshot';
-import { nextWhoIsHere } from './whoIsHere';
+import {
+  type Person,
+  type WhoIsHere,
+  type WhoIsHereLetIn,
+  peopleHeldBy,
+} from '@/domain/receipt/roomSnapshot';
+import { type RoomSignal, nextWhoIsHere } from './whoIsHere';
 
 /** The people at the table, in the order they arrive. */
 export const theTable: readonly Person[] = [
@@ -23,15 +28,29 @@ type Table = {
   readonly arrived: number;
   /** The others really in the room, whether or not your phone can tell. */
   readonly room: readonly Person[];
-  readonly whoIsHere: WhoIsHere;
+  readonly whoIsHere: WhoIsHereLetIn;
 };
+
+/**
+ * Who's here once Liveblocks sends `signal`, by the room's own rules. The table never fills, since
+ * it sends no connection error, so a full room means the rules changed under it.
+ */
+function nextAtTheTable(
+  whoIsHere: WhoIsHere,
+  signal: RoomSignal,
+  others: readonly Person[],
+): WhoIsHereLetIn {
+  const after = nextWhoIsHere(whoIsHere, signal, others);
+  if (after.status === 'full') throw new Error('The simulated table never fills up.');
+  return after;
+}
 
 /** The table once `room` changes, which your phone follows only while it's online. */
 function moved(table: Table, room: readonly Person[], arrived = table.arrived): Table {
   return {
     arrived,
     room,
-    whoIsHere: nextWhoIsHere(table.whoIsHere, { kind: 'awarenessChanged' }, room),
+    whoIsHere: nextAtTheTable(table.whoIsHere, { kind: 'awarenessChanged' }, room),
   };
 }
 
@@ -42,7 +61,7 @@ function moved(table: Table, room: readonly Person[], arrived = table.arrived): 
  * Liveblocks would send. While offline, someone leaves and someone arrives, so reconnecting shows
  * the list catching up.
  */
-export function useSimulatedTable(start: WhoIsHere) {
+export function useSimulatedTable(start: WhoIsHereLetIn) {
   const [table, setTable] = useState<Table>(() => ({
     arrived: peopleHeldBy(start).length,
     room: peopleHeldBy(start),
@@ -68,12 +87,12 @@ export function useSimulatedTable(start: WhoIsHere) {
     leaveLast: () => setTable((now) => moved(now, now.room.slice(0, -1))),
     goOffline: () =>
       setTable((now) => {
-        const dropped = nextWhoIsHere(
+        const dropped = nextAtTheTable(
           now.whoIsHere,
           { kind: 'status', status: 'reconnecting' },
           [],
         );
-        const lost = nextWhoIsHere(dropped, { kind: 'lostConnection', event: 'lost' }, []);
+        const lost = nextAtTheTable(dropped, { kind: 'lostConnection', event: 'lost' }, []);
         // While you're away, the first to arrive leaves, and someone new sits down.
         const newcomer = theTable[now.arrived];
         const room = [...now.room.slice(1), ...(newcomer === undefined ? [] : [newcomer])];
@@ -82,12 +101,12 @@ export function useSimulatedTable(start: WhoIsHere) {
       }),
     reconnect: () =>
       setTable((now) => {
-        const connected = nextWhoIsHere(
+        const connected = nextAtTheTable(
           now.whoIsHere,
           { kind: 'status', status: 'connected' },
           now.room,
         );
-        const restored = nextWhoIsHere(
+        const restored = nextAtTheTable(
           connected,
           { kind: 'lostConnection', event: 'restored' },
           now.room,

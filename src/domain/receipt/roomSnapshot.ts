@@ -217,17 +217,27 @@ export type Person = {
  *   here a moment ago, as the room still counts them.
  * - **`offline`:** your phone has been out of touch for a while. The people who were here when it
  *   went offline, which no longer changes until it's back online.
+ * - **`full`:** the room already has as many phones in it as it can hold, so it turned yours away.
+ *   Your phone isn't in the room, so it can't tell who is.
  */
 export type WhoIsHere =
   | { readonly status: 'opening' }
   | { readonly status: 'online'; readonly here: readonly Person[] }
   | { readonly status: 'reconnecting'; readonly here: readonly Person[] }
-  | { readonly status: 'offline'; readonly wereHere: readonly Person[] };
+  | { readonly status: 'offline'; readonly wereHere: readonly Person[] }
+  | { readonly status: 'full' };
 
-/** The people `whoIsHere` holds: here now, here a moment ago, or here when the room went offline. */
+/** Who's in the room with you once the room has let your phone in: any state but `full`. */
+export type WhoIsHereLetIn = Exclude<WhoIsHere, { readonly status: 'full' }>;
+
+/**
+ * The people `whoIsHere` holds: here now, here a moment ago, or here when the room went offline.
+ * Nobody while the room is opening or full, since your phone can't tell.
+ */
 export function peopleHeldBy(whoIsHere: WhoIsHere): readonly Person[] {
   switch (whoIsHere.status) {
     case 'opening':
+    case 'full':
       return [];
     case 'online':
     case 'reconnecting':
