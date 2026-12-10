@@ -39,11 +39,11 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 ## Focus
 
-Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 
-- **Move focus only on the person's own action,** such as opening or closing a dialog, or when the focused control goes away.
-- **When the focused control goes away, move focus to a sensible nearby control,** never to the page.
-- **Never move focus for any other change someone else makes.**
+- **Move focus on the person's own action,** such as opening or closing a dialog, or when the focused control goes away.
+- **When the focused control goes away, move focus to a sensible nearby control,** not to the page.
+- **Avoid moving focus for any other change someone else makes.**
 - **Make an undo snackbar's Undo reachable by keyboard and screen reader** without moving focus to it.
 
 ## Checking

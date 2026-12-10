@@ -31,7 +31,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Sources:**
   - [Calm Technology](https://calmtech.com): technology should use the periphery, respect social norms, and use the minimum needed **(opinion)**.
   - W3C's [Making Content Usable for People with Cognitive and Learning Disabilities](https://www.w3.org/TR/coga-usable/): controls and content don't move unexpectedly, the user controls when content changes, and interruptions are limited **(evidence)**.
-  - web.dev's [Cumulative Layout Shift](https://web.dev/articles/cls): a shift within 500 ms of the user's input doesn't count against the page. That's where [Layout and motion](layout-and-motion.md#what-may-move)'s 500 ms comes from **(evidence)**.
+  - web.dev's [Cumulative Layout Shift](https://web.dev/articles/cls): a shift within 500 ms of the user's input doesn't count against the page. That's where [Layout and motion](layout-and-motion.md#what-may-move)'s 500 ms comes from **(evidence)**. web.dev counts only discrete input, such as a tap or keypress. Extending the window to gestures is a **(house choice)**.
   - Nielsen Norman Group on [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/): overused confirmations get dismissed without reading, and undo complements a confirmation rather than replacing it **(evidence)**.
 - **It folds in forgiveness,** undo over confirm, **and social norms,** never singling anyone out. Neither became a principle of its own. **(house choice)** Calm Technology's "respect social norms" is about introducing technology gradually, so the rule is a house choice inspired by it, not its finding.
 - **Decisions it came from:**
@@ -41,9 +41,8 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Disagreement:** Nielsen's first heuristic, visibility of system status ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)), favours showing others' changes. _Calm_ still shows them, in place and in reserved space, rather than hiding them. Where to draw that line is **(opinion)**.
 - **_Calm_ avoids moving what the person is reading or about to tap, and keeps their place still when it can't be helped.** The owner chose on 2026-12-10 to soften "never moving" to match Layout and motion's insertion rule. **(house choice)**
 - **Moving a control the person is pressing stays forbidden outright** in the topic documents, since a target moving under a finger causes mis-taps. The coordinating session's call the same day. **(house choice)**
-- **_Calm_'s interrupt example is "a long typed entry",** narrowed in the tenth review of #353, on 2026-12-10, the coordinating session's call. Feedback and states' confirm list says "deletes something else", so its typed-text case owns that one. **(house choice)**
-- **The overshoot example is a flicked card,** since a sheet uses scrolling's own momentum. Changed in the tenth review of #353, on 2026-12-10. **(house choice)**
-- **_Calm_'s undo bullet is scoped to a change that removes or overwrites something,** and its interrupt bullet adds "such as typed text". Both are the coordinating session's calls in the eighth review of #353, on 2026-12-10. **(house choice)**
+- **Superseded: _Calm_'s interrupt example was "a long typed entry",** narrowed in the tenth review of #353, on 2026-12-10, the coordinating session's call. Feedback and states' confirm list says "deletes something else", so its typed-text case owns that one. **(house choice)**
+- **_Calm_'s undo bullet is scoped to a change that removes or overwrites something,** and its interrupt bullet added "such as typed text". Both are the coordinating session's calls in the eighth review of #353, on 2026-12-10. **(house choice)** The example later became "a long typed entry", and then gave way to "interrupting rarely". **(house choice)**
 
 ### 2. Honest interface
 
@@ -141,6 +140,7 @@ Each principle's sources, and the decisions on [#316](https://github.com/Detweil
 - **Motion.md labels its springs only by speed and kind,** never "standard" or "expressive". Calling the springs used "standard" is this repository's name, and that Material 3 has expressive motion is the session's knowledge of Material, not from Motion.md. **(house choice)**
 - **A slight overshoot for a flicked gesture only** is the owner's decision of 2026-12-10, after a survey of other guidelines. Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/): "if a gesture has momentum, and there isn't any overshoot, it can often feel broken or unsatisfying to have the motion follow that gesture". **(evidence)** The survey's other ideas are listed [below](#the-survey-of-other-guidelines).
 - **Following the finger, and carrying on at its speed,** are from the same talk. **(evidence)** Swipe-to-dismiss sheets are [#348](https://github.com/DetweilerRyan/split/issues/348).
+- **The overshoot example is a flicked card,** since a sheet uses scrolling's own momentum. Changed in the tenth review of #353, on 2026-12-10. **(house choice)**
 - **"After the screen loads, nothing pops in, vanishes or jumps"** replaced "Nothing appears" over the two reviews of #353, on 2026-12-10, so the principle agrees with the rule that nothing animates in on load. **(house choice)**
 
 ## When two principles pull apart
@@ -201,3 +201,17 @@ The owner's inline comment on [#345](https://github.com/DetweilerRyan/split/pull
 - **_Earned features_ no longer points to _earned complexity_** in the code principles. It still mirrors it, as [6. Earned features](#6-earned-features) says. **(house choice)**
 - **The code principles get the same treatment in [#347](https://github.com/DetweilerRyan/split/issues/347),** not in this pull request. **(house choice)**
 - **The first draft followed the code principles' shape,** whose "apply it by" bullets link down to the documents holding the rules. The owner chose the axiom form for this document first. **(house choice)**
+
+## Defaults and invariants
+
+The owner's decisions of 2026-12-10, answering how many review findings came from absolutes, and which deserve nuance. **(house choice)**
+
+- **Why:** in the fifth to tenth reviews of #353, about half the important findings came from an absolute rule meeting a settled case. Examples are Share's faces, an Undo above the reader, and an insertion that can't wait. **(house choice)**
+- **The principles are strong defaults,** weighed against each other as "When two principles pull apart" says. **(house choice)**
+- **A short, named list of invariants is absolute.** Each guards against harm no other principle outweighs: a lost cue, a mis-tap, a blocked tap, a person singled out, a nudged tip, or money that doesn't add up. **(house choice)**
+- **Each invariant is stated once,** in its own section. The principles that held it as a bullet now leave it to that section, and _honest interface_ points to it for the money's total. **(house choice)**
+- **_Calm_'s headline became "Mostly the person's own input moves the layout; others' changes move it only as much as they matter".** The old "moves only for the person's own input" was the owner's wording. **(house choice)**
+- **_Continuity_ became "Avoid things popping in or vanishing; show where they came from",** replacing "nothing pops in, vanishes or jumps". **(house choice)**
+- **_Calm_ interrupts "rarely, for what ends the room or can't be undone",** replacing a closed "only for…" list. Feedback and states' confirm list now gives the common cases. **(house choice)**
+- **Topic documents say "never" only for an invariant or a hard technical fact.** Elsewhere they say "avoid" or "prefer", with what to do when it can't be helped. The 44px target and 320px rules stay as stated. **(house choice)**
+- **"Your own taps never wait and never get lost" in _one shared table_ stays,** since it states what the room's local-first design guarantees. **(house choice)**

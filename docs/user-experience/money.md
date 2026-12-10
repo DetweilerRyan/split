@@ -10,18 +10,18 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Round to a whole minor unit only where a split or a conversion makes a fraction,** and allocate it as below.
 - **Allocate so the parts add up exactly to the whole.**
 - **Give a leftover minor unit by a rule that evens out over the bill.**
-- **Never give a leftover minor unit to the same person every time, or at random.**
+- **Avoid giving a leftover minor unit to the same person every time.**
+- **Never allocate a leftover minor unit at random,** since every phone must compute the same split.
 - **Round a percentage for display.**
 
-## Tax, service and tip
+## Tax, service charge and tip
 
-Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works), [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and the [invariants](design-principles.md#invariants) on tips.
 
 - **Split tax and service charge in proportion to what each person claimed,** as the tip is split. They aren't items to claim.
 - **Record the tip the table agreed.**
-- **Never suggest, preselect or rank tips.**
-- **Never single out what one person tipped.**
-- **Never count a person's proportional part of the tip as singling out,** wherever it shows.
+- **Never show a tip as one person's choice.**
+- **Show a person's proportional part of the tip wherever it belongs,** since it's the split's, not their choice.
 
 ## Showing the working
 
@@ -31,7 +31,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
   - **at a glance,** what each person owes;
   - **one tap on a person,** their breakdown:
     - their items, with the fraction for a shared one, such as ½ or ⅓;
-    - their part of tax, service and tip, and how it was worked out;
+    - their part of tax, service charge and tip, and how it was worked out;
     - any rounding;
     - the rate;
   - **for the table,** the reconciliation [below](#adding-up).
@@ -44,7 +44,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **Reconcile in one visible line,** such as "Everyone owes €84.00 + unclaimed €6.50 = bill €90.50".
 - **Flag the line when the items, tax and service charge don't add up to the printed receipt total, or an amount can't be read.**
-- **Show both figures on a flagged line.**
+- **When the receipt's figures disagree, show both.**
 - **Make the copied summary match the line.**
 
 ## States
@@ -67,7 +67,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **When remainders tie, the tip's leftover cents go to the people listed first.** [#349](https://github.com/DetweilerRyan/split/issues/349) makes them even out.
 - **Tax and service charge are items to claim today.** [#352](https://github.com/DetweilerRyan/split/issues/352) splits them in proportion to claims.
-- **A person's breakdown doesn't show their items, their parts of tax and service, rounding or the rate.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it. The tax and service part comes after [#352](https://github.com/DetweilerRyan/split/issues/352).
+- **A person's breakdown doesn't show their items, their parts of tax and service charge, rounding or the rate.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it. The tax and service charge part comes after [#352](https://github.com/DetweilerRyan/split/issues/352).
 - **There's no reconciliation line.** [#349](https://github.com/DetweilerRyan/split/issues/349) adds it.
 - **The copied summary lists each person's items and the total, but leaves out the unclaimed money** (`exportText.ts`). [#349](https://github.com/DetweilerRyan/split/issues/349) adds it.
 - **The unclaimed figure leaves out an unclaimed discount, and an unreadable item isn't marked in each claimer's total.** [#349](https://github.com/DetweilerRyan/split/issues/349) fixes both.

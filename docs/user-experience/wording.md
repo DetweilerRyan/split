@@ -19,7 +19,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 | bill           | Everything the table pays: the receipt's items, tax and service charge, plus tips           | check, tab                       |
 | item           | A line on the receipt a person can claim; tax and service charge aren't items               | entry, product                   |
 | claim          | Marking an item as one you had                                                              | select, assign                   |
-| owes           | What one person pays for their items, tax, service and tip                                  | share, portion                   |
+| owes           | What one person pays for their items, tax, service charge and tip                           | share, portion                   |
 | Share (verb)   | Send the room link                                                                          |                                  |
 | person         | Someone at the table, named in the room                                                     | user, participant, member        |
 | the table      | Everyone splitting the bill                                                                 | group, party                     |
@@ -66,7 +66,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 ## People
 
-Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
+Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 
 - **Say what the table has left to do, not who hasn't done it,** such as "3 drinks still to settle", not "Priya hasn't paid".
 

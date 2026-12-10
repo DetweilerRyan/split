@@ -4,31 +4,30 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. E
 
 ## What may move
 
-Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
+Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
 - **Move or resize content in answer to the person's own input.**
 - **Count a change as the person's own only when it starts within 500 ms of their input.**
 - **Change in place what others or the network change routinely,** such as a claim, a total or a name.
-- **Keep the layout still for those routine changes.**
-- **Let a change others cause move things only when moving is how it's made visible.**
-- **Move it only as much as it matters to the person.**
+- **Prefer showing a change others cause without moving things,** unless moving is how it's made visible.
+- **Match how much it moves to how much it matters to the person:**
   - **Allowed:** a contained move in a sticky bar announcing who's here, such as a new face arriving.
   - **Avoid:** reflowing the list the person is reading.
   - **Never:** moving a control the person is pressing.
 - **Otherwise, fade in place what others add or remove,** rather than sliding it in or out.
 - **Outside a move allowed above, avoid letting an addition that needs space push content that's on screen.**
-- **Close the gap another person's removal leaves only while no part of it is on screen.**
+- **Prefer closing the gap another person's removal leaves while no part of it is on screen.**
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
 - **Avoid inserting what others or the network add above what the person is reading.** The person's own input, such as Undo, may put content there.
-- **Make such an insertion noticeable without moving it.**
+- **Mark such an insertion without sliding it in.**
 - **When moving what the person is reading can't be helped, keep their place still on screen,** such as by anchoring the scroll position to it.
 
 ## Animation
 
-Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from), [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input) and [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
+Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from), [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout) and [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
-- **Give nothing an appearance or a disappearance without a transition from or to where it comes from.**
+- **Avoid an appearance or a disappearance without a transition from or to where it comes from.**
   - **A dialog or a menu grows from the control that opened it.**
   - **A sheet enters from its edge.**
 - **Crossfade a value that changes in place.**
@@ -36,7 +35,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Move things with a spatial spring only for the person's own input,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**
 - **Keep motion functional.**
-- **Allow a more noticeable entrance only on a person's first arrival in this room,** such as their face arriving among who's here, never on reconnecting.
+- **Keep a more noticeable entrance for a person's first arrival in this room,** such as their face arriving among who's here, not for reconnecting.
 - **Let that entrance travel farther or scale from smaller, still with the standard springs.**
 - **Use the standard springs below, Material 3's values, with no visible bounce:**
 
@@ -46,19 +45,19 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
   | Default | Part of the screen | 0.9, 700                    | 1, 1600                     |
   | Slow    | The whole screen   | 0.9, 300                    | 1, 800                      |
 
-- **Give a flick a damping of 0.8 and the fast stiffness, 1400,** when it's a drag that scrolling doesn't drive.
+- **Give a flick a damping of 0.8, at the stiffness its size's speed gives,** when it's a drag that scrolling doesn't drive.
 - **Keep a damping of 0.9 for every other movement.**
 - **Move a sheet taller than half the screen at the slow speed,** the whole screen's.
 - **Check that the spring you choose settles within 1% in under about 400 ms.**
-- **Never block a tap while something animates.** A new tap redirects the motion from where it is.
+- **Let a new tap redirect the motion from where it is.**
 - **Keep movement off a control tapped many times,** such as a claim. Its colour still fades like any other.
 - **Show the press on such a control instead,** as [Feedback and states](feedback-and-states.md#pressing) says.
-- **Animate nothing in when the screen first loads.**
+- **Avoid animating anything in when the screen first loads.**
 - **Count entering the room after choosing a name as the screen loading.**
 - **Count what arrives while this phone is opening the room as the screen loading.**
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **A contained move this document allows may ease its own `width`.**
-- **Let such a move shift the bar's other controls within the bar,** never a control the person is pressing, and never anything outside it.
+- **Let such a move shift the bar's other controls within the bar,** never a control the person is pressing, and avoid shifting anything outside it.
 - **With reduced motion, make the movement the app adds instant.**
   - A scroll-snapped sheet's own scroll still follows the finger.
 - **With reduced motion, play fades and colour changes with the fast effects spring,** 150 ms at most.
@@ -70,7 +69,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) and [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
 - **Build a drag on the page's own scrolling,** such as a sheet that scrolls away with scroll snap.
-- **Write pointer-tracking code only for what scrolling can't do.**
+- **Prefer scrolling to pointer-tracking code,** and write that code for what scrolling can't do.
 - **Track the finger one to one** from where it touched.
 - **Show the result continuously while the finger drags.**
 - **Make every gesture a shortcut for a visible control,** never the only way.
@@ -81,7 +80,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 
 Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite).
 
-- **Fit every screen at 320px wide without scrolling sideways.** [Viewing them](../engineering/stories.md#viewing-them) says which widths to check in Storybook.
+- **Treat 320px as the narrowest phone to fit.** [Viewing them](../engineering/stories.md#viewing-them) says which widths to check in Storybook.
 - **When something doesn't fit, move content onto its own row first.**
 - **Truncate only after that,** cutting the least important end, such as the middle of a long file name.
 - **Design for any grip, in either hand.** Don't place a control by where a thumb is assumed to reach.

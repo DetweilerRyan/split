@@ -21,7 +21,7 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
   - **Its proportional split gives a tie's leftover to the lowest index,** so when remainders tie, the tip's leftover cents favour the people listed first. That's the known exception #349 fixes. The post-merge review of 2026-12-10 added "when remainders tie", checked against `allocate` in `math.ts`, which the tip's split calls. **(evidence)**
 - **Whole minor units of the amount's currency, rounding only where a split or a conversion makes a fraction, and percentages rounded for display** replaced "keep exact minor units everywhere; round only percentages" in the sixth review of #353, on 2026-12-10. A conversion makes fractions too, which the old wording didn't allow for. The coordinating session's call in the sixth review of #353, on 2026-12-10. **(house choice)**
 
-## Tax, service and tip
+## Tax, service charge and tip
 
 - **Tax and service in proportion to claims** is how Splitwise's Itemize splits them, as [Digital Trends](https://www.digitaltrends.com/phones/splitwise-now-lets-you-calculate-everyones-share-of-a-restaurant-bill-including-tax-and-tip/) reports: it "can divide tax and tip proportionally". **(opinion)**, since it's from the press, not the product's documentation. The article covers tax and tip; splitting service the same way is a **(house choice)**. Tab is said to split them the same way, but no source was found for it: unverified. The owner chose it on 2026-12-10, as #352.
 - **Recording the agreed tip** follows Haggag and Paci's [study of default tips](https://www.aeaweb.org/articles?id=10.1257/app.6.3.1) (2014), on New York City taxi rides. Its main finding is that default tip suggestions raise tips: they "have a large impact on tip amounts". It also warns of a cost of setting them too high: "a higher proportion of customers opt to leave no credit card tip when presented with the higher suggested amounts". **(evidence)**
@@ -29,6 +29,8 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 - **A Capterra survey on [tipping fatigue](https://www.capterra.com/resources/tip-fatigue/)** points the same way. **(marketing)**, as a vendor's survey. The page refused automated fetches on 2026-12-10, so it wasn't read again.
 - **Never singling out a tip** is _calm_'s social norm, as [Wording](wording.md#people) applies it to people. **(house choice)**
 - **A person's proportional part of the tip isn't singling out, wherever it shows.** It follows from the split, so it shows nothing the table chose about one person. The coordinating session exempted the person's own breakdown in the third review of #353, on 2026-12-10. The ninth review widened it to wherever it shows. **(house choice)**
+- **"Never show a tip as one person's choice"** applies the singling-out invariant to tips, from the eleventh review of #353, on 2026-12-10. A person's proportional part is the split's, not their choice, so it shows wherever it belongs. **(house choice)**
+- **A leftover unit is never allocated at random,** since every phone must compute the same split. Giving it to the same person is now "avoid". Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 
 ## Showing the working
 
