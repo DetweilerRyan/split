@@ -28,6 +28,17 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **How motion is written in code** belongs to [React](../engineering/react.md#motion), since it's code. Chrome's [`linear()` article](https://developer.chrome.com/docs/css-ui/css-linear-easing-function) shows how a spring becomes a CSS curve.
 - **The new known exceptions,** Tailwind's default easing, `transition-all` on the progress bar, and the +N bubble's pop, are #346's, widened by the coordinating session.
 
+- **About 0.8 for a flick** is the owner's decision of 2026-12-10. Apple's Music uses 80% damping for swipe-to-dismiss, as [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/) says. "If a gesture has momentum, and there isn't any overshoot, it can often feel broken."
+- **Productive by default, expressive only once per person or room,** is IBM Carbon's split of [productive and expressive motion](https://carbondesignsystem.com/elements/motion/overview/). Applying it to a face arriving in Share is the coordinating session's. **(house choice)**
+
+## Gestures
+
+- The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+- **Following the finger one to one, carrying its velocity into the spring, and interrupting from where the motion is** are from Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/).
+- **Building a drag on the page's scrolling** keeps the browser's own momentum, rubber-banding and accessibility. Writing it by hand is more code, and often feels worse. **(opinion)**
+- **A gesture as a shortcut for a visible control** keeps every action reachable without one: by a screen reader, a switch or a mouse. **(house choice)**, from _accessibility_.
+- **Swipe-to-dismiss bottom sheets** are [#348](https://github.com/DetweilerRyan/split/issues/348), which the owner filed with these rules.
+
 ## Fitting a narrow phone
 
 - **320px** is WCAG 1.4.10, [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html). The widths a story is checked at belong to [Stories](../engineering/stories.md#viewing-them), so they're linked, not repeated.

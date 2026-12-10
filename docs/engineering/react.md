@@ -44,6 +44,8 @@ How motion is written. [Layout and motion](../user-experience/layout-and-motion.
 - **Give each spring a matching duration token,** such as `--duration-spring-fast-spatial`.
 - **Generate each curve from its spring's stiffness and damping,** and write those two values in a comment beside the token.
 - **Zero the movement tokens' durations in one `@media (prefers-reduced-motion: reduce)` block.** Leave the fades of 150 ms or less as they are.
+- **Use the `linear()` tokens only for motion a tap starts.**
+- **Animate a thrown element that scrolling doesn't drive with a small per-frame spring,** or Web Animations keyframes generated on release. It starts at the finger's velocity. Use no library for it.
 
 ### Containers
 

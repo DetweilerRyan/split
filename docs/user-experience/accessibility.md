@@ -29,6 +29,12 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 - **Never carry meaning by motion alone.** Pair it with text, an icon or a lasting change of state.
 
+## Vibration
+
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
+
+- **Don't use vibration.**
+
 ## Focus
 
 Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap).

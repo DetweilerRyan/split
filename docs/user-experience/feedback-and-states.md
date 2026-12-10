@@ -25,6 +25,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
   - an error.
 - **Show a state a person can reach, however rare,** with the least that's still true, and no workaround.
 - **Say in an empty state what's missing, and the first step to fill it.**
+- **Design the finished state too.** When nothing is left to claim, say so and give the next step, once, briefly.
 - **Say in the offline state what still works, and when the rest will,** such as that changes will sync when the phone reconnects.
 - **Word a full or error state's message** as [Wording](wording.md#messages) says.
 - **Show who's in the room, and the result of a change,** as [Sync and collaboration](sync-and-collaboration.md) says.
@@ -34,6 +35,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
 - **Show every press at once,** as a tint over the control that doesn't change the layout.
+- **Show the press on touch-down, and act on release.** Never act on `pointerdown`.
+- **Cancel the tap when the finger moves off the control, or starts a scroll.**
 
 ## Controls
 
@@ -42,11 +45,16 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Leave out a control for a feature that isn't built,** including a menu item that would do nothing.
 - **Show a control that's unavailable for now, and will work later, disabled,** with a short reason beside it, such as "Needs a connection".
 - **Offer "Try again" only when trying again can work.** Leave it out when only something outside the phone can change the result.
+- **Give a sheet or a dialog whose changes apply at once a single "Done".** Offer "Cancel" only where nothing has been applied yet.
+- **Close a sheet by a swipe, a tap outside or Escape through one path,** which asks before losing typed text.
+- **Show one sheet at a time.**
 
 ## Known exceptions
 
 - **Deleting an item or removing a person has no undo.** [#346](https://github.com/DetweilerRyan/split/issues/346) adds it.
 - **An item's claim chip is disabled with no reason shown before the person has chosen a name** (`ItemRow.tsx`). [#339](https://github.com/DetweilerRyan/split/issues/339) removes that state, since a newcomer then chooses a name before entering.
+- **Press styles are barely built:** the app has one `active:` style. [#346](https://github.com/DetweilerRyan/split/issues/346) adds them.
+- **No sheet closes by a swipe yet.** [#348](https://github.com/DetweilerRyan/split/issues/348) turns the room's dialogs into bottom sheets that do.
 
 ## Changing this document
 

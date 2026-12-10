@@ -19,10 +19,15 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 - **The least that's still true, with no workaround,** is the owner's "keep this simple" for a full room ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)). It's how _honest interface_ wins over _earned features_ for a reachable state.
 - **The offline state says when the rest will work,** as the offline message's "will sync when you reconnect" does. That's true because the phone keeps its changes, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#what-was-checked) says.
 
+- **The finished state** follows Atlassian's guidance on [empty states](https://atlassian.design/foundations/content/designing-messages/empty-state), applied to a receipt with nothing left to claim. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+
 ## Pressing
 
 - **A tint over the pressed control** is Material's state layer: the press shows at once, and the layout doesn't change, as _calm_ asks. Added with _continuity_ on 2026-12-10.
 - **No elevation system,** unlike Material's. The interface's cards and dialogs need none so far. **(house choice)**
+
+- **Touch-down to show, release to act, cancel on moving off or scrolling** is how platform buttons behave, so a person who starts a scroll on a button doesn't trigger it. **(opinion)**, from the session's knowledge of the platforms. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+- **Press styles barely built** is the coordinating session's count: one `active:` style in the app on 2026-12-10. #346 was widened for it.
 
 ## Controls
 
@@ -35,3 +40,10 @@ The rules serve [_calm_](design-principles.md#1-calm-the-layout-moves-only-for-t
 - **Listing them is the owner's choice on 2026-12-10,** each with the issue that fixes it.
 - **No undo for deleting an item or removing a person** is [#346](https://github.com/DetweilerRyan/split/issues/346)'s.
 - **The claim chip's unexplained disabled state** goes with [#339](https://github.com/DetweilerRyan/split/issues/339): once a newcomer names themselves before entering, nobody in the room can lack a name.
+
+## Sheets
+
+- **One "Done" for changes applied at once, "Cancel" only where nothing has applied,** follows _honest interface_: a Cancel that can't undo what already synced would lie. The owner adopted all nine ideas from a survey of other design guidelines on 2026-12-10, in the coordinating session.
+- **One closing path for swipe, tap outside and Escape** keeps one place to ask before losing typed text. **(house choice)**
+- **One sheet at a time** keeps _continuity_'s path to each sheet readable. **(opinion)**
+- **No swipe yet** is [#348](https://github.com/DetweilerRyan/split/issues/348).
