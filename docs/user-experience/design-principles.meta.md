@@ -15,7 +15,8 @@ The owner settled the content in a Claude Code session on 2026-12-10, after rese
 - **The Share button's accessible name becomes just "Share",** with the room's status announced once, when it changes, through a status message. That's an app change, so it's [#344](https://github.com/DetweilerRyan/split/issues/344), not this document's pull request. The rule is in [Accessibility](accessibility.md#names).
 - **_Calm_'s wording is the owner's:** "the layout moves only for the person's own tap; values others change update in place, where they'll look". The first draft, "move only what the person moved", read as narrower than the owner meant.
 - **Claims show whose claim each one is, not who tapped it,** so _one shared table_ promises no credit for who changed what.
-- **Where the app breaks a rule today, the topic document lists it as a known exception,** linking the issue that fixes it. [#346](https://github.com/DetweilerRyan/split/issues/346) covers the layout animations and the missing undo.
+- **Where the app breaks a rule today, the topic document lists it as a known exception,** linking the issue that fixes it. [#346](https://github.com/DetweilerRyan/split/issues/346) covers two layout animations and the missing undo.
+- **Movement others cause may be in proportion to how much it matters,** so Share's growing faces aren't an exception to _calm_, as [Movement others cause](#movement-others-cause) says.
 - **Sync is described as it is, not as optimistic updates.** The owner's direction, given the same day while this document was written, is in [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction).
 
 `AGENTS.md`'s "Product guidance" paragraph moved into the introduction, reworded and with its meaning kept. It read: "Use a mobile-first design language consistent with the existing interface: prioritize clear hierarchy, compact layouts, touch-friendly controls, and important status information that remains easy to find on small screens." "Consistent with the existing interface" now covers the visual language only, since the introduction also says existing screens don't all follow the principles. **(house choice)**
@@ -129,3 +130,17 @@ The three precedences came from the session's research and the owner settled the
 - **The Doherty threshold rests on one 1982 study** of mainframe response times, so it's a guide.
 - **Hoober's grip figures are from 2013,** before today's larger phones. Only "grips change" is relied on.
 - **The research was done once, in one session,** and only the pages linked here were read.
+
+## Movement others cause
+
+The owner's decision on 2026-12-10, after review round 1 listed Share's growing faces as an exception to _calm_. The owner asked to:
+
+> "add some nuance that allows for the honest interface (or a different more relevant principle) to justify un-initiated movement and or displacement that is obtrusive in proportion to the relevance and importance of the visual change/update is to the end user. ie. animating in the faces in the share button provides visual confirmation that others have actually joined the receipt room. it being this prominent also reinforces in the user the fact that this page is actually live and real time so when others add their claims, it's not as jarring when the ui updates because their expectations have been set that the ui may update because of other people's input."
+
+- **So _calm_ keeps its default,** that the layout moves only for the person's own tap, and adds a test of proportion for changes others cause.
+- **_Honest interface_ and _one shared table_ give the justification:** the move shows what's true, that people joined, and that the room is live.
+- **Sources that support it:**
+  - Nielsen's first heuristic, visibility of system status ([ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)), which _calm_'s sources were already in tension with;
+  - presence indicators in multiplayer tools, such as the avatars Figma shows of who's in a file ([How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)). That Figma's avatars appear in its toolbar is the session's knowledge of the product, not something that page was read for.
+- **The proportionality test is a house rule.** No source states it; it's how this repository resolves the tension between _calm_ and visibility of status. **(house choice)**
+- **That an early visible update makes later ones less jarring is the owner's reasoning,** not a finding of a study. **(opinion)**
