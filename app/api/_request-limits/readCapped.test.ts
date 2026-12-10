@@ -62,6 +62,12 @@ describe('readCapped', () => {
     expect(await readCapped(post(null), 6)).toBe('');
   });
 
+  it('reads a body whose declared length is exactly the cap', async () => {
+    expect(await readCapped(post(streamed(['abc', 'def']), { 'content-length': '6' }), 6)).toBe(
+      'abcdef',
+    );
+  });
+
   it('refuses a body whose declared length is over the cap, before reading it', async () => {
     expect(await readCapped(post('short', { 'content-length': '7' }), 6)).toBeNull();
   });

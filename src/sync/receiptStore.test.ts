@@ -7,7 +7,7 @@ import { computeReceiptMath } from '../domain/receipt/math';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { itemIdSchema, participantIdSchema } from '../domain/receipt/roomSnapshot';
 import { seedUpdate } from './seedCodec';
-import { type ClaimKey, ReceiptStore, claimKey } from './receiptStore';
+import { type ClaimKey, EMPTY_SNAPSHOT, ReceiptStore, claimKey } from './receiptStore';
 import { storeOver } from './receiptStore.testing';
 
 const alex = participantIdSchema.parse('p-alex');
@@ -135,6 +135,12 @@ describe("writing the room's details", () => {
     expect(doc.getMap('meta').get('cardTipEur')).toBe(2.5);
   });
 
+  it.each(['cashTipEur', 'bankUsd'] as const)('stores %s as its number', (key) => {
+    const doc = new Y.Doc();
+    storeOver(doc).setMeta(key, amountSchema(defaultCurrencyCode).decode('7.25'));
+    expect(doc.getMap('meta').get(key)).toBe(7.25);
+  });
+
   it('stores a total of 0 as 0, and no total as empty text, which reads back as none', () => {
     const doc = new Y.Doc();
     const store = storeOver(doc);
@@ -218,6 +224,20 @@ describe('writing an item', () => {
     expect(doc.getMap<Y.Map<unknown>>('items').get(soup.id)?.get('eur')).toBe(12.5);
   });
 
+  it("stores an item's name and English name as written", () => {
+    const doc = new Y.Doc();
+    const store = storeOver(doc);
+    store.addItem('Soup', '', amount(4));
+    const [soup] = store.getSnapshot().items;
+    assert(soup !== undefined, 'the room has an item');
+
+    store.updateItem(soup.id, 'name', 'Sopa');
+    store.updateItem(soup.id, 'en', 'Soup');
+
+    const stored = doc.getMap<Y.Map<unknown>>('items').get(soup.id);
+    expect([stored?.get('name'), stored?.get('en')]).toStrictEqual(['Sopa', 'Soup']);
+  });
+
   it("stores an added item's price as its number", () => {
     const doc = new Y.Doc();
     storeOver(doc).addItem('Soup', 'Soup', amountSchema(defaultCurrencyCode).decode('4.25'));
@@ -251,6 +271,15 @@ describe('writing an item', () => {
       'item-1764000000000-00ms4',
       'item-1764000000000-di',
     ]);
+  });
+});
+
+describe('the snapshot shown before a room has a store', () => {
+  it('shows an empty room, connecting, titled Loading receipt…', () => {
+    expect(EMPTY_SNAPSHOT).toStrictEqual({
+      ...storeOver(new Y.Doc()).getSnapshot(),
+      title: 'Loading receipt…',
+    });
   });
 });
 

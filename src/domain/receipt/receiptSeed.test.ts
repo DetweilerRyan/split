@@ -460,6 +460,24 @@ describe('receiptSeedSchema', () => {
     expect(problems({ ...seed, rate: 0 })).toEqual(['rate must be a positive number']);
   });
 
+  it('refuses a rate written as text, saying it must be a positive number', () => {
+    expect(problems({ ...seed, rate: '1.08' })).toEqual(['rate must be a positive number']);
+  });
+
+  it('refuses items that are not an array, or an item that is not an object, saying so', () => {
+    expect(problems({ ...seed, items: 'Taco' })).toEqual(['items must be an array']);
+    expect(problems({ ...seed, items: ['Taco'] })).toEqual(['items[0] must be an object']);
+  });
+
+  it('refuses a roster that is not an array of names, or one past 50 names, naming the limit', () => {
+    expect(problems({ ...seed, roster: 'Ana, Ben' })).toEqual([
+      'roster must be an array of strings',
+    ]);
+    expect(problems({ ...seed, roster: Array.from({ length: 51 }, () => 'Ana') })).toEqual([
+      'roster must have at most 50 entries',
+    ]);
+  });
+
   it('decodes each value with rules through its codec', () => {
     const decoded = receiptSeedSchema.parse({
       ...seed,

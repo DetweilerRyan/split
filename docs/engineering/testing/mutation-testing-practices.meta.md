@@ -138,6 +138,25 @@ A static mutant is one in code that runs when its module loads, such as a module
   - **Four more `roomSnapshot.ts` mutants listed as property-only** were killed by the example tests, checked by hand with `npm run test:examples`. Each breaks a fixture the example test file builds when it loads, which Stryker reports as a runtime error, not a kill.
   - **41 static survivors were deferred to [#328](https://github.com/DetweilerRyan/split/issues/328),** with `readCapped.ts:7`'s property-only mutant, which isn't static. The owner decided this on 2026-12-10 ([decision](https://github.com/DetweilerRyan/split/pull/323#issuecomment-7572591752)). Most are error texts no test asserts, in `receiptSeed.ts`, `purchasedAt.ts`, `currency.ts` and `roomSnapshot.ts`. The rest are `receiptStore.ts`'s encoder tables and empty snapshot, and constants such as storage names that only browser or service tests reach.
 
+## The app's static survivors (#328)
+
+[#328](https://github.com/DetweilerRyan/split/issues/328) took the survivors #320 deferred, in alpha ([#329](https://github.com/DetweilerRyan/split/issues/329)), where the session decides small calls itself and lists them in the pull request.
+
+- **The measurement,** on `main` at 1d82cf1, 2026-12-10: one Stryker run over the 12 modules #328 names, with `math.ts` and `exportText.ts`, which #330 had changed. It ran every app unit test, with and without the property tests.
+  - **37 static survivors were left,** not 41. A test in `receiptStore.test.ts` kills `roomSnapshot.ts`'s `'Friend'`.
+  - **Three of `currency.ts`'s showed as timeouts,** only when the property tests ran, so as property-only. The restructure below removed them.
+  - **Afterwards** none of the 37 survived, and no mutant of those modules was killed only by a property test.
+- **Texts got a rule,** in [the practices](mutation-testing-practices.md#when-oxcraps-code-changes): test a text something relies on, and delete a message nothing reads.
+  - **Tested:** the seed's errors an agent reads, the tool's `roomUrl` description, the purchase time's encode refusals, and names kept on devices or served by a route: `splitsmart-session-user-id`, `splitsmart-rates` and its `rates` store, and `/api/liveblocks-auth`.
+  - **Deleted:** the participant id's message, since callers read only whether an id parses; and the rate's `positive` message, which zod already takes from `z.number`'s.
+  - **Why not pin every text:** a message no one reads has no requirement to take its expected value from.
+- **Equivalents were removed by restructuring, not marked,** as "Delete dead code first" asks:
+  - `currency.ts`'s output side checks membership of the known list, which holds only upper-case codes, in place of a regex and a refine that accepted the same strings;
+  - `roomPath.ts` reads a parameter that isn't text as no room with `typeof`, in place of `.catch('')`.
+  - **A fresh-context subagent confirmed** each of these, and the two deleted messages, as unable to change what a person, an agent or stored data sees.
+- **Mutants only service tests reached got unit tests:** `liveblocks.ts`'s `issuedToken` through a fake Liveblocks client, and `mcpGuard.ts`'s `toolCall` through a listing that the limit doesn't count.
+- **`readCapped.ts`'s `>` → `>=`** got an example test of a declared length equal to the cap.
+
 ## Where it lives
 
 - **In `docs/engineering/testing/`, moved from `docs/engineering/` on [#154](https://github.com/DetweilerRyan/split/pull/154).** The session advised that `crap.md` stay in engineering, since a CRAP finding is a check on the code that is often fixed by refactoring or a `@crap-allow`, and that mutation testing was the stronger candidate, since it checks how strong the tests are and [property testing](property-testing.md) relies on it to show a property can fail. The owner said: "move mutation testing in this pr" ([recorded](https://github.com/DetweilerRyan/split/pull/154#issuecomment-7175415375)). `crap.md` later moved here too, as `crap-testing-practices.md`, which [testing conventions' sidecar](testing-conventions.meta.md#split-into-documents) records.

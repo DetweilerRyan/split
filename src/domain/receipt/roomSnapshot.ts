@@ -22,9 +22,8 @@ const participantIdPattern = /^p-[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*$/u;
 
 export const participantIdSchema = z
   .string()
-  .regex(participantIdPattern, {
-    message: 'Participant ids are p- and words of letters, marks and digits joined by -.',
-  })
+  // No message of its own: the app reads only whether an id parses, never why it doesn't.
+  .regex(participantIdPattern)
   .brand<'ParticipantId'>();
 
 /** A participant id that has been checked. Only parsing, or `participantId`, produces one. */

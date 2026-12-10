@@ -62,8 +62,9 @@ const tip = amount.min(MIN_TIP, { error: TIP_NEGATIVE });
 /** An exchange rate, which an agent sends as a number above 0, decoded to a `Rate`. */
 const rate = z.codec(
   z
+    // A schema's error is also its checks' unless they give their own, so it covers `positive`.
     .number({ error: 'must be a positive number' })
-    .positive({ error: 'must be a positive number' })
+    .positive()
     .max(MAX_RATE, { error: RATE_PAST_LIMIT }),
   rateSchema.out,
   { decode: (number) => rateSchema.decode(number), encode: (decoded) => decoded },

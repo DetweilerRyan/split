@@ -290,6 +290,31 @@ describe('rateSources', () => {
     await expect(cache.read('EUR:USD')).resolves.toBeNull();
   });
 
+  // The names are kept on devices: under others, a rate an earlier visit cached would be lost, and
+  // an offline visit would have none to fall back on.
+  it('reads rates from the database and store earlier visits kept them in', async () => {
+    const opened: unknown[] = [];
+    const stores: unknown[] = [];
+    const db = {
+      transaction: (store: string) => {
+        stores.push(store);
+        throw new DOMException('The database connection is closing.', 'InvalidStateError');
+      },
+    };
+    const indexedDB = {
+      open: (name: string, version?: number) => {
+        opened.push([name, version]);
+        const request: { result: unknown; onsuccess?: () => void } = { result: db };
+        queueMicrotask(() => request.onsuccess?.());
+        return request as unknown as IDBOpenDBRequest;
+      },
+    };
+    const { cache } = rateSources({ indexedDB, fetch: fakeFetch(online) });
+    await expect(cache.read('EUR:USD')).resolves.toBeNull();
+    expect(opened).toStrictEqual([['splitsmart-rates', 1]]);
+    expect(stores).toStrictEqual(['rates']);
+  });
+
   it('reads nothing when IndexedDB refuses to open, as a private window can', async () => {
     const indexedDB = {
       open: () => {

@@ -40,4 +40,14 @@ describe('guardMcp', () => {
     expect(jsonRpcError.parse(await limited.json()).error.message).toBe('Rate limit exceeded');
     expect((await guardMcp(ok, clockAt(61_000))(post(call, '9.9.9.8'))).status).toBe(200);
   });
+
+  it("doesn't count a message that calls no tool, such as a listing, towards an IP's limit", async () => {
+    const list = '{"method":"tools/list"}';
+    for (let i = 0; i < 30; i++) await guardMcp(ok, clockAt(1000))(post(list, '9.9.9.7'));
+
+    expect((await guardMcp(ok, clockAt(1000))(post(list, '9.9.9.7'))).status).toBe(200);
+    expect(
+      (await guardMcp(ok, clockAt(1000))(post('{"method":"tools/call"}', '9.9.9.7'))).status,
+    ).toBe(200);
+  });
 });

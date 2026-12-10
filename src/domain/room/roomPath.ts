@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { type RoomId, isUuidRoomId, parseRoomId } from './roomId';
 
 // A room's URL: `/r/<segment>`, where the segment is the room id, base64url-encoded when it's a
@@ -39,15 +38,12 @@ export function decodeRoomSegment(segment: string): RoomId | null {
 }
 
 /**
- * A route's `room` parameter as text. Next gives a parameter as a list for a catch-all segment, and
- * leaves it out on a route without one, so anything but one string reads as `''`, which names no
- * room.
+ * The room id a route's `room` parameter names, as `decodeRoomSegment` reads it; `null` for none.
+ * Next gives a parameter as a list for a catch-all segment, and leaves it out on a route without
+ * one, so anything but one string names no room.
  */
-const roomParamSchema = z.string().catch('');
-
-/** The room id a route's `room` parameter names, as `decodeRoomSegment` reads it; `null` for none. */
 export function decodeRoomParam(param: unknown): RoomId | null {
-  return decodeRoomSegment(roomParamSchema.parse(param));
+  return typeof param === 'string' ? decodeRoomSegment(param) : null;
 }
 
 export function parseRoomPath(pathname: string): RoomId | null {

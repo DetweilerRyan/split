@@ -32,6 +32,14 @@ function fakeStorage(kept: Readonly<Record<string, string>> = {}, full = false) 
 }
 
 describe('sessionUserId', () => {
+  // The key is kept on devices: under another, a device that already has an id would make a new
+  // one, and Liveblocks would count it as another user.
+  it('reads the id an earlier visit kept under splitsmart-session-user-id', () => {
+    expect(
+      sessionUserId(() => fakeStorage({ 'splitsmart-session-user-id': keptId }), randomUUID),
+    ).toBe(keptId);
+  });
+
   it('reads the id kept on this device, making none', () => {
     const neverCalled = vi.fn(randomUUID);
     expect(sessionUserId(() => fakeStorage({ [SESSION_USER_ID_KEY]: keptId }), neverCalled)).toBe(
@@ -112,6 +120,17 @@ describe('liveblocksAuthEndpoint', () => {
         },
       },
     ]);
+  });
+
+  // Next serves app/api/liveblocks-auth/route.ts at this path, from the folder's name.
+  it('asks the route the app serves at /api/liveblocks-auth', async () => {
+    const { fetcher, requests } = tokenRoute(() => Response.json({ token: 'the token' }));
+
+    await liveblocksAuthEndpoint({ fetch: fetcher, storage: () => fakeStorage(), randomUUID })(
+      roomId,
+    );
+
+    expect(requests.map(({ url }) => url)).toStrictEqual(['/api/liveblocks-auth']);
   });
 
   it.each([400, 403, 404, 405, 413])(

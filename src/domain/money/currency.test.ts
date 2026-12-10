@@ -59,6 +59,15 @@ describe('currencyCodeSchema', () => {
     expect(currencyCodeSchema.encode(currencyCodeSchema.decode('kwd'))).toBe('KWD');
   });
 
+  it.each(['usd', 'USDX', 'XUSD', 'XYZ'])(
+    'encodes only a code that decodes back to itself, refusing %s',
+    (code) => {
+      expect(
+        currencyCodeSchema.out.safeParse(code).error?.issues.map(({ message }) => message),
+      ).toStrictEqual(['must be an ISO 4217 currency code']);
+    },
+  );
+
   it('refuses a bad stored code as a zod issue, so .catch on the codec can fall back', () => {
     const stored = currencyCodeSchema.catch(currencyCodeSchema.decode('USD'));
     expect(stored.parse('not a code')).toBe('USD');
