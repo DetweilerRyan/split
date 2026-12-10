@@ -65,11 +65,10 @@ export function InviteCard({ url, onShare, className }: InviteCardProps) {
           >
             <span className="flex items-stretch gap-3">
               {/*
-                The code's top lines up with the title's, and its bottom with the sentence's: the
-                words spread to its height. A square can't take its size from a sibling's height in
-                CSS, since a bigger code narrows the words and makes them taller, so it's the 84px
-                floor at every width: measured in Chromium with the app's fonts, the words take
-                78.5px on the narrowest phones, then 60px, then 42px, never more.
+                The code's top lines up with the title's, and the title and sentence stay together
+                under it, with any space left falling below the sentence. The code is 84px at every
+                width: measured in Chromium with the app's fonts, the words take 78.5px on the
+                narrowest phones, then 60px, then 42px, so they never run below it.
               */}
               <span data-testid="invite-qr-box" className="relative size-21 shrink-0 self-start">
                 <svg
@@ -86,10 +85,7 @@ export function InviteCard({ url, onShare, className }: InviteCardProps) {
                   <Maximize2 size={12} strokeWidth={2.5} aria-hidden="true" />
                 </span>
               </span>
-              <span
-                data-testid="invite-text"
-                className="flex min-w-0 flex-1 flex-col justify-between gap-1.5"
-              >
+              <span data-testid="invite-text" className="flex min-w-0 flex-1 flex-col gap-1.5">
                 {/* The title alone keeps room on its right for the × over the card's corner. */}
                 <span
                   data-testid="invite-title"
