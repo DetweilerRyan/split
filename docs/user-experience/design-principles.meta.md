@@ -6,7 +6,7 @@ Sentences marked **(opinion)** or **(house choice)** are judgments this reposito
 
 ## The document
 
-The owner settled the content in a Claude Code session on 2026-12-10, after research in that session. The owner's decisions:
+The owner settled the content in a Claude Code session on 2026-12-10, after research in that session. [#345](https://github.com/DetweilerRyan/split/pull/345)'s description records them. The owner's decisions:
 
 - **The principles sit at the altitude of the [code design principles](../engineering/code-design-principles.md):** a few named ways of deciding, each with how to decide and why. The detailed rules live in linked topic documents. So the reasons the code principles give for that shape, in [How the document is written](../engineering/code-design-principles.meta.md#how-the-document-is-written), hold here too.
 - **A new folder, `docs/user-experience/`,** as [the index's sidecar](README.meta.md) says.
