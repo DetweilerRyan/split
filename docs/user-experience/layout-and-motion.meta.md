@@ -71,6 +71,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 
 - **Following the finger one to one, carrying its velocity into the spring, and interrupting from where the motion is** are from Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/). **(evidence)**, unverified: the talk wasn't rechecked.
 - **The `linear()` tokens for any motion that doesn't start from a drag** replaced "only for motion a tap starts" in the post-merge review of 2026-12-10. The old wording left no curve for motion others cause, such as a fade. The rule is about code, so the first review of #353, on 2026-12-10 left it only in [React](../engineering/react.md#motion). **(house choice)**
+  - The nineteenth review of #353, on 2026-12-10, reworded it to motion "neither a drag nor the page's scrolling drives". A scroll-snapped sheet keeps the browser's scrolling. **(house choice)**
 - **The section also serves _accessibility_,** since a gesture is a shortcut for a visible control. Added in the first review of #353, on 2026-12-10. **(house choice)**
 - **Building a drag on the page's scrolling** keeps the browser's own momentum, rubber-banding and accessibility. Writing it by hand is more code, and often feels worse. **(opinion)**
 - **A gesture as a shortcut for a visible control** keeps every action reachable without one: by a screen reader, a switch or a mouse. **(house choice)**, from _accessibility_.

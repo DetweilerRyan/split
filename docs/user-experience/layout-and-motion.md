@@ -31,7 +31,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Avoid an appearance or a disappearance without a transition from or to where it comes from.**
   - **A dialog or a menu grows from the control that opened it.**
   - **A sheet enters from its edge.**
-- **When a button or Escape opens or closes a scroll-snapped sheet, scroll it smoothly to open or closed.** The browser sets that timing.
+- **When a button or Escape opens or closes a scroll-snapped sheet, scroll it to open or closed.** Scroll smoothly, at the browser's timing, or instantly under reduced motion.
 - **Fade out a removed thing that has nowhere to go.**
 - **Slide what follows into its gap,** where [What may move](#what-may-move) allows it.
 - **Crossfade a value that changes in place.**
