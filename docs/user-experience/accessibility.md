@@ -4,7 +4,7 @@ How a screen works for a person by any sense and any input. Each section applies
 
 ## Colour
 
-Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and the [invariants](design-principles.md#invariants).
 
 - **Pair colour that carries meaning with text, an icon or a shape,** such as a tick beside a green row.
 
@@ -27,7 +27,7 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 ## Motion
 
-Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from).
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input), [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and the [invariants](design-principles.md#invariants).
 
 - **Pair motion that carries meaning with text, an icon or a lasting change of state.**
 
@@ -35,7 +35,7 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
-- **Don't use vibration.**
+- **Avoid vibration.**
 
 ## Focus
 

@@ -138,10 +138,10 @@ Apply it by:
 
 ## Invariants
 
-These hold without exception. A topic document says "never" only for one of these, or for a hard technical fact.
+These hold without exception. A topic document says "never" only for one of these, a hard technical fact, or a definition.
 
 - **Never carry meaning by colour alone, or by motion alone** (_Accessibility_).
-- **Never move a control while it's being pressed, and act on release** (_Calm_).
+- **Never move a control while it's being pressed, and act on release.** A press ends when its tap is cancelled (_Calm_).
 - **Never block a tap while something animates** (_Continuity_).
 - **Never single anyone out in front of the table,** such as who hasn't paid (_Calm_).
 - **Never suggest, preselect or rank tips** (_Calm_).

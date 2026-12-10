@@ -43,11 +43,11 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 ## Pressing
 
-Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
+Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and the [invariants](design-principles.md#invariants).
 
 - **Start showing every press on touch-down,** as a tint over the control that fades in with the fast effects spring.
 - **Draw the tint over the control, without changing the layout.**
-- **Act on release, never on `pointerdown`.**
+- **Act on release, never on `pointerdown`,** an [invariant](design-principles.md#invariants).
 - **Cancel the tap when the finger moves off the control, or starts a scroll.**
 
 ## Controls
@@ -56,7 +56,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **Leave out a control for a feature that isn't built,** including a menu item that would do nothing.
 - **Show a control that's unavailable for now, and will work later, disabled,** with the reason beside it, such as "Needs a connection".
-- **Offer "Try again" only when trying again can work.** Leave it out when only something outside the phone can change the result.
+- **Offer "Try again" only when trying again can work.**
+- **Leave it out when only something outside the phone can change the result.**
 - **Offer "Cancel" only where nothing has been applied yet.**
 - **Give every sheet or dialog a visible close that fits what it applies:**
   - a single "Done" when its changes apply at once;

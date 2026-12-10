@@ -13,13 +13,14 @@ Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-t
 - **Match how much it moves to how much it matters to the person:**
   - **Allowed:** a contained move in a sticky bar announcing who's here, such as a new face arriving.
   - **Avoid:** reflowing the list the person is reading.
-  - **Never:** moving a control the person is pressing.
+  - **Never:** moving a control the person is pressing, an [invariant](design-principles.md#invariants).
 - **Otherwise, fade in place what others add or remove,** rather than sliding it in or out.
 - **Outside a move allowed above, avoid letting an addition that needs space push content that's on screen.**
 - **Prefer closing the gap another person's removal leaves while no part of it is on screen.**
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
-- **Avoid inserting what others or the network add above what the person is reading.** The person's own input, such as Undo, may put content there.
+- **Avoid inserting what others or the network add above what the person is reading.**
+- **Let the person's own input, such as Undo, put content there.**
 - **Mark such an insertion without sliding it in.**
 - **When moving what the person is reading can't be helped, keep their place still on screen,** such as by anchoring the scroll position to it.
 
@@ -34,8 +35,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Keep every changing number's width steady with tabular figures.**
 - **Move things with a spatial spring only for the person's own input,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**
-- **Keep motion functional.**
-- **Keep a more noticeable entrance for a person's first arrival in this room,** such as their face arriving among who's here, not for reconnecting.
+- **Keep motion functional, saving a more noticeable entrance for a person's first arrival in this room,** such as their face on the others' phones.
 - **Let that entrance travel farther or scale from smaller, still with the standard springs.**
 - **Use the standard springs below, Material 3's values, with no visible bounce:**
 
@@ -45,7 +45,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
   | Default | Part of the screen | 0.9, 700                    | 1, 1600                     |
   | Slow    | The whole screen   | 0.9, 300                    | 1, 800                      |
 
-- **Give a flick a damping of 0.8, at the stiffness its size's speed gives,** when it's a drag that scrolling doesn't drive.
+- **Give a flick a damping of 0.8 at the stiffness of its size's row in the table above,** when scrolling doesn't drive it.
 - **Keep a damping of 0.9 for every other movement.**
 - **Move a sheet taller than half the screen at the slow speed,** the whole screen's.
 - **Check that the spring you choose settles within 1% in under about 400 ms.**
@@ -57,7 +57,9 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Count what arrives while this phone is opening the room as the screen loading.**
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **A contained move this document allows may ease its own `width`.**
-- **Let such a move shift the bar's other controls within the bar,** never a control the person is pressing, and avoid shifting anything outside it.
+- **Let such a move shift the bar's other controls within the bar.**
+- **Never shift a control the person is pressing,** an [invariant](design-principles.md#invariants).
+- **Avoid shifting anything outside the bar.**
 - **With reduced motion, make the movement the app adds instant.**
   - A scroll-snapped sheet's own scroll still follows the finger.
 - **With reduced motion, play fades and colour changes with the fast effects spring,** 150 ms at most.
@@ -83,7 +85,8 @@ Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-t
 - **Treat 320px as the narrowest phone to fit.** [Viewing them](../engineering/stories.md#viewing-them) says which widths to check in Storybook.
 - **When something doesn't fit, move content onto its own row first.**
 - **Truncate only after that,** cutting the least important end, such as the middle of a long file name.
-- **Design for any grip, in either hand.** Don't place a control by where a thumb is assumed to reach.
+- **Design for any grip, in either hand.**
+- **Avoid placing a control by where a thumb is assumed to reach.**
 
 [Accessibility](accessibility.md#targets) owns how big a target must be.
 

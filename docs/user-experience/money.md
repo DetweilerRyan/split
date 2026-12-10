@@ -35,7 +35,8 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
     - any rounding;
     - the rate;
   - **for the table,** the reconciliation [below](#adding-up).
-- **Show rounding only in a person's breakdown,** as the minor unit it moved, such as "+€0.01 rounding". Keep it off the headline total.
+- **Show rounding in a person's breakdown,** as the minor unit it moved, such as "+€0.01 rounding".
+- **Prefer keeping it off the headline total.**
 - **Write a rounding line in the currency of the amount it adjusts.**
 
 ## Adding up

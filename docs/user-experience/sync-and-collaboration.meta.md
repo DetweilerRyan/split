@@ -14,10 +14,10 @@ So the document says what the room does, and its rules follow from that:
 - design no pending or failed-to-save state for an edit **(house choice)**;
 - keep the Doherty threshold as a guide for what does wait, such as opening a room or the screen before joining. **(house choice)**
 
-Two later decisions, the same day, narrowed and settled parts of it:
+Later decisions, the same day, narrowed and settled parts of it:
 
 - **Claims show whose claim each one is, not who tapped it** (the owner's). The room stores only whose claim it is, under the item's and the person's ids, and anyone can tap another person's chip. So no rule asks to show who changed a value, and _one shared table_ no longer promises credit for who changed what. **(house choice)**
-- **Progress shows only after about 400 ms** (the coordinating session's call, from the owner's brief to keep Doherty as a guide). **(house choice)**
+- **Progress waits about 400 ms** (the coordinating session's call, from the owner's brief to keep Doherty as a guide). **(house choice)**
 - **"Joining screen" replaced "the screen before joining"** in the fourth review of #353, on 2026-12-10, the glossary's one name for it. **(house choice)**
 - **Which Yjs value wins stays unstated,** since no rule depends on it (the same session's call). **(house choice)**
 
@@ -56,4 +56,4 @@ Checked on 2026-12-10, against `src/sync/yjsProvider.ts` and `src/sync/receiptSt
 ## Known exceptions
 
 - **The screen before joining isn't built,** so a newcomer enters before saying who they are, until [#339](https://github.com/DetweilerRyan/split/issues/339) merges. The owner asked for it to be listed in the document, not only here. Whether that screen reuses the identity dialog's content is left to #339's design, the coordinating session's call in the second review of #353, on 2026-12-10. **(evidence)**
-- **The loading screen shows "Restoring this room…" at once** (`app/r/[room]/loading.tsx`), where the rule shows progress only after about 400 ms. The post-merge review of 2026-12-10 found it, and #346 was widened for it. **(evidence)**
+- **The loading screen shows "Restoring this room…" at once** (`app/r/[room]/loading.tsx`), where the rule waits about 400 ms. The post-merge review of 2026-12-10 found it, and #346 was widened for it. **(evidence)**
