@@ -993,3 +993,46 @@ describe('render/no-parse, from scripts/lint/render.ts', () => {
     ]);
   });
 });
+
+describe('naming/no-library-words, from scripts/lint/naming.ts', () => {
+  /** The owner's words, each in a name or a union's case, one file each, under `folder`. */
+  function libraryWordsIn(folder: string) {
+    return {
+      [`${folder}/a.ts`]: 'export const peers: readonly string[] = [];\n',
+      [`${folder}/b.ts`]: 'export type Awareness = string;\n',
+      [`${folder}/c.ts`]: 'export const presence = 1;\n',
+      [`${folder}/d.ts`]: 'export const clientId = 1;\n',
+      [`${folder}/e.ts`]: "export type Status = 'online' | 'disconnected';\n",
+      [`${folder}/f.ts`]: 'export const liveblocksRoom = 1;\n',
+      [`${folder}/g.ts`]: 'export const yjsDoc = 1;\n',
+    };
+  }
+
+  /** The naming plugin's problems among `files`' problems. */
+  function namingProblems(files: Readonly<Record<string, string>>) {
+    return lint(files).problems.filter((problem) => problem.includes('[naming('));
+  }
+
+  it('reports each of the owner’s words in src/domain/, its tests included', () => {
+    expect(
+      namingProblems({
+        ...libraryWordsIn('src/domain/room'),
+        'src/domain/room/a.test.ts': 'export const peers: readonly string[] = [];\n',
+      }),
+    ).toEqual(
+      ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'a.test']
+        .map((name) => `src/domain/room/${name}.ts:1 [naming(no-library-words)]`)
+        .toSorted(),
+    );
+  });
+
+  it('leaves the adapters and the app free to use a library’s words', () => {
+    expect(
+      namingProblems({
+        ...libraryWordsIn('src/sync'),
+        ...libraryWordsIn('src/services'),
+        ...libraryWordsIn('app/r'),
+      }),
+    ).toEqual([]);
+  });
+});

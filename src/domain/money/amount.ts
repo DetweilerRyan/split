@@ -29,7 +29,7 @@ function textToNumber(text: string): number {
  *   of them, add up at most those 202 amounts: 202 × 10^13 = 2.02 × 10^15 minor units.
  * - That's under `Number.MAX_SAFE_INTEGER`, about 9.007 × 10^15, with room to spare: 4.4 times.
  *
- * A room can grow past a seed's 200 items, as people and peers add them. Its sums stay finite, but
+ * A room can grow past a seed's 200 items, as people add them. Its sums stay finite, but
  * aren't exact past roughly 900 amounts at the limit, in any currency.
  *
  * A total converted to the display currency isn't bounded by this. A test in `receiptSeed.test.ts`

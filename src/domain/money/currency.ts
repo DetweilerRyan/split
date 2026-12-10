@@ -13,7 +13,7 @@ const KNOWN_CURRENCIES: ReadonlySet<string> = new Set(iso4217.known);
  * Whether `code` is ASCII letters, in any case, naming a current or historic ISO 4217 code: the
  * check `currencyCodeSchema` decodes with. It makes no `CurrencyCode`; only decoding does.
  * `Intl.NumberFormat` alone isn't enough: it accepts any three letters, such as `XYZ`. The list is
- * the app's own, not the runtime's, so every peer decodes the same codes.
+ * the app's own, not the runtime's, so every device decodes the same codes.
  */
 export function isValidCurrency(code: unknown): boolean {
   return (
@@ -70,7 +70,7 @@ const MINOR_UNITS: ReadonlyMap<string, number> = new Map(Object.entries(iso4217.
 /**
  * The number of decimals a currency's amounts have, its minor units, such as JPY 0, USD 2 and KWD
  * 3. It comes from ISO 4217, through the generated list, not from `Intl`, whose answer differs
- * between runtimes, so every peer rounds and splits a room alike.
+ * between runtimes, so every device rounds and splits a room alike.
  */
 export function currencyExponent(code: CurrencyCode): number {
   const exponent = MINOR_UNITS.get(code);
