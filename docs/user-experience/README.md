@@ -25,9 +25,9 @@ Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the 
 - **Write the document as `docs/user-experience/<topic>.md`,** with its row in the index above.
 - **Start each rules section with a line linking up to the principle it serves** in [Design principles](design-principles.md). Never link a principle down to the document. A section may also link the principle whose invariant it applies.
 
-## Known exceptions
+## Where the app falls short
 
-Each topic document ends with its known exceptions. Known exceptions list the breaks found so far, each against an issue. An unlisted break is still a break: follow the rule, and add the exception when you find one.
+Where the app doesn't yet follow these rules is tracked in [issues labelled `user-experience`](https://github.com/DetweilerRyan/split/issues?q=is%3Aissue+is%3Aopen+label%3Auser-experience).
 
 ## Changing this document
 
