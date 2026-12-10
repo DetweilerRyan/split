@@ -152,7 +152,16 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
                   Exchange rate
                   {math.isEstimatedRate && rateDate !== null && (
                     <>
-                      {` (${rateDate})`}
+                      {' '}
+                      {/* A date stays on one line. Text that didn't decode can be any length, so
+                          it wraps as other text does. */}
+                      <span
+                        className={
+                          snapshot.rateDate.kind === 'invalid' ? undefined : 'whitespace-nowrap'
+                        }
+                      >
+                        {`(${rateDate})`}
+                      </span>
                       {snapshot.rateDate.kind === 'invalid' && <UnreadableNote what="date" />}
                     </>
                   )}

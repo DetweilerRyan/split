@@ -132,6 +132,7 @@ function ItemClaimer({
       <div className="flex items-start justify-between gap-3">
         <button
           className="flex min-w-0 flex-1 items-start gap-3 text-left"
+          aria-pressed={claimedByMe}
           onClick={() => {
             if (activeId !== null) onClaim(item.id, activeId);
           }}
@@ -153,8 +154,11 @@ function ItemClaimer({
         <span
           className={mergeClasses(
             'font-mono text-sm font-bold',
-            // Text that didn't decode can be any length, so it wraps rather than widening the row.
-            item.eur.kind === 'invalid' ? 'max-w-[45%] min-w-0 text-right break-all' : 'shrink-0',
+            // Text that didn't decode can be any length, so it wraps rather than widening the row:
+            // between words where it can, and inside a word only when the word can't fit.
+            item.eur.kind === 'invalid'
+              ? 'max-w-[45%] min-w-0 text-right wrap-anywhere'
+              : 'shrink-0',
           )}
         >
           <AmountText

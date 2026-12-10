@@ -1,6 +1,6 @@
 import { fakePageHide } from '../pageHide.testing';
-import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { amountSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
@@ -28,6 +28,33 @@ const tortilla: ReceiptItem = {
   order: 0,
   claims: {},
 };
+
+/**
+ * How many lines `text` spans where `locator`'s element shows it: 1 when it isn't broken. It
+ * measures the line boxes of the text node that holds it.
+ */
+function linesSpannedBy(locator: Locator, text: string): number {
+  const walker = document.createTreeWalker(locator.element(), NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const start = node.textContent?.indexOf(text) ?? -1;
+    if (start === -1) continue;
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + text.length);
+    const tops = [...range.getClientRects()]
+      .filter(({ width }) => width > 0)
+      .map(({ top }) => Math.round(top));
+    return new Set(tops).size;
+  }
+  throw new Error(`No text node holds "${text}"`);
+}
+
+/** Shows the page on a screen `width` pixels wide until the test finishes. */
+async function viewAt(width: number) {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(width, 700);
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+}
 
 async function renderRow(props: Partial<Parameters<typeof ItemRow>[0]> = {}) {
   const handlers = { onClaim: vi.fn(), onClaimAll: vi.fn(), onUpdate: vi.fn(), onDelete: vi.fn() };
@@ -65,6 +92,35 @@ describe('ItemRow', () => {
       await expect.element(written.getByText("Can't read this amount")).toBeVisible();
     });
 
+    it.each([320, 390])(
+      'wraps a price that isn’t an amount between its words on a %ipx screen',
+      async (width) => {
+        await viewAt(width);
+        const written = 'two euros fifty per person';
+        const { screen } = await renderRow({ item: { ...tortilla, eur: price(written) } });
+        const shown = screen.getByText(/^two euros/);
+        await expect.element(shown).toBeVisible();
+        for (const word of [...written.split(' '), "Can't", 'read', 'this', 'amount']) {
+          expect(linesSpannedBy(shown, word), word).toBe(1);
+        }
+      },
+    );
+
+    it.each([320, 390])(
+      'keeps a long unbroken price that isn’t an amount inside a %ipx screen',
+      async (width) => {
+        await viewAt(width);
+        const { screen } = await renderRow({
+          item: { ...tortilla, eur: price('€12,50-per-person-including-the-service-charge') },
+        });
+        const shown = screen.getByText(/^€12,50-per-person/);
+        await expect.element(shown).toBeVisible();
+        const root = screen.container.ownerDocument.documentElement;
+        expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+        expect(shown.element().getBoundingClientRect().right).toBeLessThanOrEqual(width);
+      },
+    );
+
     it('shows the English name under the item’s own', async () => {
       const { screen } = await renderRow({ item: { ...tortilla, en: 'Potato omelette' } });
       await expect
@@ -76,6 +132,30 @@ describe('ItemRow', () => {
       const { screen, onClaim } = await renderRow({ activeId: sam.id });
       await userEvent.click(screen.getByRole('button', { name: 'Tortilla', exact: true }));
       expect(onClaim).toHaveBeenCalledExactlyOnceWith('item-0', 'p-sam');
+    });
+
+    it('shows the item as pressed while you have a share of it', async () => {
+      const { screen } = await renderRow({ shares: [{ participant: alex, minor: 1200 }] });
+      await expect
+        .element(screen.getByRole('button', { name: 'Tortilla', exact: true, pressed: true }))
+        .toBeVisible();
+    });
+
+    it('shows the item as not pressed while only others have a share of it', async () => {
+      const { screen } = await renderRow({ shares: [{ participant: sam, minor: 1200 }] });
+      await expect
+        .element(screen.getByRole('button', { name: 'Tortilla', exact: true, pressed: false }))
+        .toBeVisible();
+    });
+
+    it('shows the item as not pressed before you choose who you are', async () => {
+      const { screen } = await renderRow({
+        activeId: null,
+        shares: [{ participant: sam, minor: 1200 }],
+      });
+      await expect
+        .element(screen.getByRole('button', { name: 'Tortilla', exact: true, pressed: false }))
+        .toBeVisible();
     });
 
     it('claims nothing when you tap the item before choosing who you are', async () => {
