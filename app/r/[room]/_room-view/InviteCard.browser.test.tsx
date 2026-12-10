@@ -104,7 +104,7 @@ describe('InviteCard', () => {
   });
 
   it.each([320, 390])(
-    'lines the code up with the words, runs them near the right edge, and keeps the × off the title, on a %ipx phone',
+    'lines the code up with the title and sentence, runs them near the right edge, and keeps the × off the title, on a %ipx phone',
     async (phone) => {
       const screen = await render(
         <div style={{ width: phone, paddingInline: 16 }}>
@@ -114,8 +114,14 @@ describe('InviteCard', () => {
       const button = screen.getByRole('button', { name: card }).element().getBoundingClientRect();
       const code = screen.getByTestId('invite-qr-box').element().getBoundingClientRect();
       const words = screen.getByTestId('invite-text').element().getBoundingClientRect();
-      expect(Math.abs(code.top - words.top)).toBeLessThanOrEqual(2);
-      expect(Math.abs(code.bottom - words.bottom)).toBeLessThanOrEqual(2);
+      const titleTop = screen.getByTestId('invite-title').element().getBoundingClientRect().top;
+      const sentenceBottom = screen
+        .getByTestId('invite-sentence')
+        .element()
+        .getBoundingClientRect().bottom;
+      // The code lines up with the title's top and the sentence's bottom, not the link below.
+      expect(Math.abs(code.top - titleTop)).toBeLessThanOrEqual(2);
+      expect(Math.abs(code.bottom - sentenceBottom)).toBeLessThanOrEqual(2);
       expect(code.width).toBe(code.height);
       // The words stop at the card's padding, at least 12px from its edge but no more than 16.
       expect(button.right - words.right).toBeGreaterThanOrEqual(12);
@@ -137,6 +143,64 @@ describe('InviteCard', () => {
       expect(words.right).toBeGreaterThan(close.left);
     },
   );
+
+  it.each([320, 390])(
+    'runs the link across the card, with the chevron at its end and nothing overflowing, on a %ipx phone',
+    async (phone) => {
+      const screen = await render(
+        <div style={{ width: phone, paddingInline: 16 }}>
+          <InviteCard url={url} onShare={vi.fn()} />
+        </div>,
+      );
+      const button = screen.getByRole('button', { name: card }).element();
+      const content = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const left =
+        content.left +
+        Number.parseFloat(style.borderLeftWidth) +
+        Number.parseFloat(style.paddingLeft);
+      const right =
+        content.right -
+        Number.parseFloat(style.borderRightWidth) -
+        Number.parseFloat(style.paddingRight);
+      const row = screen.getByTestId('invite-link-row').element().getBoundingClientRect();
+      const field = screen.getByTestId('invite-link').element().getBoundingClientRect();
+      const chevron = screen.getByTestId('invite-chevron').element().getBoundingClientRect();
+      expect(row.left).toBeCloseTo(left, 0);
+      expect(row.right).toBeCloseTo(right, 0);
+      expect(field.left).toBeCloseTo(left, 0);
+      expect(chevron.right).toBeCloseTo(right, 0);
+      expect(chevron.left).toBeGreaterThan(field.right);
+      expect(button.scrollWidth).toBe(button.clientWidth);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    },
+  );
+
+  // The production link, shortened, needs about 210px in JetBrains Mono at 12px, measured in the
+  // built Storybook: 20px more than the field has on a 320px phone, where it ends in the ellipsis,
+  // and from about 340px it fits. These tests run without the web fonts, so at 320px they check
+  // only that the field cuts rather than overflows.
+  it('shows the whole production link on a 390px phone', async () => {
+    const screen = await render(
+      <div style={{ width: 390, paddingInline: 16 }}>
+        <InviteCard url="https://split.detweiler.me/r/3f9c2a1e7b6d4c0a9e8f" onShare={vi.fn()} />
+      </div>,
+    );
+    const link = screen.getByText('split.detweiler.me/r/3f9c2a1e…').element();
+    expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth);
+  });
+
+  it('cuts the production link with an ellipsis rather than overflow, on a 320px phone', async () => {
+    const screen = await render(
+      <div style={{ width: 320, paddingInline: 16 }}>
+        <InviteCard url="https://split.detweiler.me/r/3f9c2a1e7b6d4c0a9e8f" onShare={vi.fn()} />
+      </div>,
+    );
+    const link = screen.getByText('split.detweiler.me/r/3f9c2a1e…').element();
+    const field = screen.getByTestId('invite-link').element().getBoundingClientRect();
+    expect(getComputedStyle(link).textOverflow).toBe('ellipsis');
+    expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(field.right);
+  });
 
   it('gives the × a touch target of at least 32px', async () => {
     const { screen } = await renderCard();
