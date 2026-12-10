@@ -77,7 +77,6 @@ function RoomTop({ start }: RoomTopProps) {
         />
         <div className="page-column mb-2">
           <InviteCard
-            whoIsHere={whoIsHere}
             url="https://split.example/r/trattoria-luigi-7f3k"
             onShare={actions.onShare}
           />
@@ -138,13 +137,13 @@ type Story = StoryObj<typeof meta>;
 
 const smallPhone = { viewport: { value: 'smallPhone', isRotated: false } } as const;
 
-/** Connected, with three people here: the plain page, and the invite card folded to a row. */
+/** Connected, with three people here: the plain page, under it the invite card. */
 export const Connected: Story = {};
 
 /** Connected, on a 320px phone. */
 export const ConnectedSmallPhone: Story = { globals: smallPhone };
 
-/** Just you, on a 320px phone: the invite card shows the code to scan. */
+/** Just you, on a 320px phone: the same invite card as when others are here. */
 export const JustYouSmallPhone: Story = {
   args: { start: { status: 'online', here: [] } },
   globals: smallPhone,
@@ -196,5 +195,29 @@ export const Reconnecting: Story = {
   args: { start: { status: 'reconnecting', here: theTable.slice(0, 2) } },
 };
 
-/** Opening the room, before it can tell who's here: the invite card waits folded. */
+/** Opening the room, before it can tell who's here: Share shows no faces yet. */
 export const Opening: Story = { args: { start: { status: 'opening' } } };
+
+/**
+ * People join, and the invite card and the list under it stay where they are: only your own tap on
+ * the card's × changes its size.
+ */
+export const PeopleJoinWithoutMovingTheCard: Story = {
+  args: { start: { status: 'online', here: [] } },
+  play: async ({ canvas, userEvent }) => {
+    const card = canvas.getByRole('region', { name: 'Invite the table' });
+    const before = card.getBoundingClientRect();
+    const join = canvas.getByRole('button', { name: 'Someone joins' });
+    await userEvent.click(join);
+    await userEvent.click(join);
+    await userEvent.click(join);
+    await expect(
+      canvas.getByRole('button', { name: 'Share. Connected, 4 people here' }),
+    ).toBeVisible();
+    const after = card.getBoundingClientRect();
+    await expect({ top: after.top, height: after.height }).toStrictEqual({
+      top: before.top,
+      height: before.height,
+    });
+  },
+};
