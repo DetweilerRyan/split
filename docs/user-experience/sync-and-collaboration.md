@@ -21,7 +21,7 @@ Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-see
 
 Serves [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
-- **Show in presence only the people online right now,** in the order they arrived.
+- **Show in presence only the people whose phones are online right now,** in the order they arrived.
 - **Freeze presence as it was while this phone is reconnecting or offline.**
 - **Dim frozen presence.**
 - **Say in words that frozen presence is as of when this phone lost touch.**

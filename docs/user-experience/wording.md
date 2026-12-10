@@ -24,7 +24,7 @@ Serves [_Plain words_](design-principles.md#3-plain-words-one-meaning-in-table-t
 | tip            | The card and cash tips together                                                                                       | gratuity                         |
 | breakdown      | One person's items, their part of tax, service charge and tip, any rounding and the rate, when an amount is converted | details, itemisation             |
 | claim          | Marking an item as one you had                                                                                        | select, assign                   |
-| owes           | What one person pays for their items, tax, service charge and tip                                                     | share, portion                   |
+| owes           | What one person pays for their items, tax, service charge and tip, with any rounding                                  | share, portion                   |
 | Share (verb)   | Send the room link                                                                                                    |                                  |
 | person         | Someone at the table, named in the room                                                                               | user, participant, member        |
 | the table      | Everyone splitting the bill                                                                                           | group, party                     |

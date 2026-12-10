@@ -45,7 +45,8 @@ The rules serve [_calm_](design-principles.md#1-calm-mostly-the-persons-own-inpu
 - **The breakdown's form, and how a person learns their total changed,** are left to the breakdown's design, not a rule. The coordinating session's call in the second review of #353, on 2026-12-10. **(house choice)**
 - **Others' changes to your total show in your breakdown, not a snackbar,** because a snackbar is for undoing your own change, and _calm_ keeps others' routine changes quiet. The fade is [Layout and motion](layout-and-motion.md#animation)'s, so the post-merge review left only a link here. **(house choice)**
 - **"Show a state a person can reach, however rare" was removed** in the eighth review of #353, on 2026-12-10. It copied _earned features_' bullet, and the precedence between principles already says "no workaround". **(house choice)**
-- **The offline example is made up,** "You can keep claiming. It'll sync when you're back online.", so it doesn't copy the app. Changed in the eleventh review of #353, on 2026-12-10. **(house choice)**
+- **The offline example is made up,** so it doesn't copy the app. Changed in the eleventh review of #353, on 2026-12-10, to "You can keep claiming. It'll sync when you're back online." **(house choice)**
+  - The nineteenth review of #353, on 2026-12-10, changed its second sentence to "Your changes reach the others when you're back online." **(house choice)**
 
 ## Pressing
 

@@ -61,7 +61,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
-- **Show a rate with its source and its date,** such as "ECB rate, 30 Nov", "from your bank charge" or "set by hand".
+- **Show a rate with its source and date,** like "ECB rate, 30 Nov", "from your bank charge, 2 Dec" or "set by hand, 1 Dec".
 - **Say that a rate from a bank charge includes the bank's fees.**
 - **Show the difference from the ECB rate as the bank's fee,** when it's known.
 
