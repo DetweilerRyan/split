@@ -30,8 +30,8 @@ Researched on 2026-11-22. The owner approved `@cucumber/gherkin-utils` 12.0.2 an
   - **Not taken:** `prettier-plugin-gherkin`, `gol`'s choice. It would add Prettier as a second formatter beside oxfmt, and `gol`'s own move to oxfmt still kept Prettier for this reason.
 - **Linter: `gplint`,** with `gol`'s rules and a list of banned implementation words. Why gplint, where each rule comes from, and the research behind the word list are in [`.gplintrc.meta.md`](../../../.gplintrc.meta.md).
 - **Not taken: a checker for duplicated step wording** like `gol`'s. Two features didn't have enough steps to drift.
-  - **Deferred again on 2026-12-10,** by the owner, when the [reuse rules](feature-testing-conventions.md#reusing-steps) were added. gplint 2.6.1 has no duplicate-step rule, and playwright-bdd fails only on missing or ambiguous steps, not near-duplicates.
-  - **Reopen when:** near-duplicate steps keep appearing after [#342](https://github.com/DetweilerRyan/split/issues/342) refactors the existing steps.
+  - **Deferred again on 2026-12-10,** by the owner, when the [reuse rules](feature-testing-conventions.md#reusing-steps) were added. gplint 2.6.1 has no duplicate-step rule. playwright-bdd fails only on missing or ambiguous steps, not near-duplicates.
+  - **Reopen when:** near-duplicate steps keep appearing after the existing steps are refactored to the reuse rules.
 
 ## Shared `.gplintrc` rules
 
@@ -67,29 +67,30 @@ Researched on 2026-12-10. The owner approved, in the session that day:
 
 - adopting the phrasing conventions;
 - the nine reuse rules;
-- writing the conventions now, and refactoring the existing steps to match in [#342](https://github.com/DetweilerRyan/split/issues/342);
+- writing the conventions now, and refactoring the existing steps to match later;
 - deferring the checker for duplicated step wording, as [Linting and formatting features](#linting-and-formatting-features) records.
 
 ### Phrasing a feature
 
-- **Job stories in the feature's description.** A job story is `When <situation>, I want to <motivation>, so I can <outcome>`. User stories "describe functionality to be built, rather than motivations"; a job story keeps the situation concrete and leaves the solution out ([Intercom, job stories](https://www.intercom.com/_md/blog/accidentally-invented-job-stories.md); [Klement, using job stories](https://www.intercom.com/blog/using-job-stories-design-features-ui-ux/)).
+- **Job stories in the feature's description.** [Designing a UI](../../discovery/designing-ui.md) owns how a job story is written, and its sidecar says why job stories.
   - **Why the description:** Cucumber ignores a feature's description at runtime, so it can hold free text ([Gherkin reference](https://cucumber.io/docs/gherkin/reference/)).
   - **Why "I" is fine there but not in steps:** the job story is the user's voice; a step names who acts.
 - **A `Rule:` per business rule.** `Rule:` groups the scenarios that illustrate one business rule ([Gherkin reference](https://cucumber.io/docs/gherkin/reference/); [Nagy and Rose, ch. 8](https://www.manning.com/preview/effective-behavior-driven-development/chapter-8)). Example Mapping lays a story out as rules, examples and questions, and many rules mean the story should be sliced ([Example Mapping](https://cucumber.io/blog/bdd/example-mapping-introduction/)). So the jobs live in the description, and rules group the scenarios under them. playwright-bdd 9.2.1 and gplint 2.6.1 both accept `Rule:`, checked locally.
 - **Outcome titles in the present tense,** as in Cucumber's own examples, such as "Free subscribers see only the free articles".
-- **One When–Then pair per scenario** ([SmartBear, best practices](https://support.smartbear.com/cucumberstudio/docs/tests/best-practices.html)). gplint's `max-keywords` already enforced one When.
-- **No `And` after a `When`.** gplint's `max-keywords` ignores conjunctions, as `.gplintrc` sets it, so it catches only a second `When` keyword.
-- **Steps the rule needs, five or fewer where possible:** from BRIEF, which asks for business language, real data, intention-revealing, essential, focused and brief scenarios, ideally five steps or fewer ([Nagy and Rose, ch. 7](https://www.manning.com/preview/effective-behavior-driven-development/chapter-7)).
+- **One When–Then pair per scenario** ([SmartBear, best practices](https://support.smartbear.com/cucumberstudio/docs/tests/best-practices.html)).
+- **Avoid an `And` after a `When`.** It is a second action, so it breaks the one When–Then pair as much as a second `When` does.
+- **Strong defaults, not bans.** One When–Then pair, no `And` after `When`, and five steps were softened to "prefer" or "avoid" on 2026-12-10. That follows [design principles](../../user-experience/design-principles.md)' stance that "never" is kept for invariants, hard technical facts and definitions. It was the session's call on [#343](https://github.com/DetweilerRyan/split/pull/343).
+- **Steps the rule needs, real-looking data, five or fewer where possible:** from BRIEF. It asks for business language, real data, intention-revealing, essential, focused and brief scenarios, ideally five steps or fewer ([Nagy and Rose, ch. 7](https://www.manning.com/preview/effective-behavior-driven-development/chapter-7)).
 - **What, not how.** Cucumber's test for a declarative step is "Will this wording need to change if the implementation does?" ([Writing better Gherkin](https://cucumber.io/docs/bdd/better-gherkin/)). It merged with the existing rule "When a feature names how the system is built, reword it in its user's words", rather than becoming a second rule.
 - **A `Background:` of four lines or fewer.** Cucumber suggests higher-level steps for a background longer than four lines ([Gherkin reference](https://cucumber.io/docs/gherkin/reference/)). The owner approved "four lines" and the threshold of three scenarios. A `Background:` runs before every scenario in its feature, so it holds only setup they all repeat.
 
 ### Writing a step
 
-- **Third person, an actor named in every step, pronouns only when unambiguous** ([Nagy and Rose, ch. 9](https://www.manning.com/preview/effective-behavior-driven-development/chapter-9)). Never mix "I" with the third person ([SmartBear, best practices](https://support.smartbear.com/cucumberstudio/docs/tests/best-practices.html)). It tightened the existing rule to name an actor in every step: Claude counts too, since steps naming Claude without an actor were found.
+- **Third person, an actor named in every step, pronouns only when unambiguous** ([Nagy and Rose, ch. 9](https://www.manning.com/preview/effective-behavior-driven-development/chapter-9)). Never mix "I" with the third person ([SmartBear, best practices](https://support.smartbear.com/cucumberstudio/docs/tests/best-practices.html)). It tightened the existing rule to name an actor in every step, Claude included. Checked in the features on 2026-12-10: some steps had Claude act without an actor.
 - **Data, the interface and assertions stay out of steps.** In the Screenplay, tasks are "the primary component of code reuse", and the advice is to "Model the expected process, not the existing implementation" ([Serenity/JS, Screenplay pattern](https://serenity-js.org/handbook/design/screenplay-pattern/); [InfoQ, Beyond Page Objects](https://www.infoq.com/articles/Beyond-Page-Objects-Test-Automation-Serenity-Screenplay/)). A step that builds data, uses locators or makes several assertions can't be reused by a step phrased differently. These tightened the existing rule to keep step definitions thin.
-- **A second check in its own `And` step.** The owner's approved list said "extra checks go in the question". An end-to-end question returns a `Locator`, which holds no checks, so review on #343 moved a second check to its own step.
+- **A second check in its own `And` step.** The owner's approved list said "extra checks go in the question". Review on #343 moved a second check to its own step. Checked in the code on 2026-12-10: an end-to-end question returns a `Locator`, which holds no checks.
 - **Custom parameter types for closed sets of domain words** ([Cucumber expressions](https://cucumber.io/docs/cucumber/cucumber-expressions/)). Checking the word once in the type takes the check out of every step that uses it.
-  - **Not an `{actor}` type:** in playwright-bdd 9.2.1 a parameter type's transformer gets only the matched strings (`node_modules/playwright-bdd/dist/steps/parameterTypes.d.ts`), so it can't return the scenario's actor. Steps keep `actorCalled(name)`.
+  - **Not an `{actor}` type:** checked in playwright-bdd 9.2.1's types on 2026-12-10, a parameter type's transformer gets only the matched strings. So it can't return the scenario's actor, and steps keep `actorCalled(name)`.
 
 ### Reusing steps
 
@@ -97,10 +98,6 @@ Researched on 2026-12-10. The owner approved, in the session that day:
 - **Step files by domain concept.** Cucumber lists feature-coupled step definitions, and conjunction steps, as anti-patterns, and groups steps by domain concept ([anti-patterns](https://cucumber.io/docs/guides/anti-patterns/); [step organization](https://cucumber.io/docs/gherkin/step-organization/)). End-to-end testing's file table changed from `<journey>.steps.ts` to `<concept>.steps.ts` to match.
 - **Reuse or generalise before adding, one question per thing read.** The audit below found most steps used once, and near-duplicates reading the same thing through two questions.
 
-### The audit, and current exceptions
+### The audit
 
-- **Measured on 2026-12-10, at `6b7733f`:**
-  - 29 of 43 end-to-end step definitions (67%) are used by one scenario;
-  - for oxCrap, 6 of 22 (27%);
-  - neither defines a custom parameter type.
-- **Known current exceptions:** existing steps that break these rules, such as feature-named step files, steps that build data, locators in a step, and Then steps with several assertions. [#342](https://github.com/DetweilerRyan/split/issues/342) lists each one and refactors them. This change refactored no steps.
+- **Checked in the step definitions on 2026-12-10:** one scenario uses 29 of 43 end-to-end definitions (67%), and 6 of 22 for oxCrap (27%). Neither defines a custom parameter type.

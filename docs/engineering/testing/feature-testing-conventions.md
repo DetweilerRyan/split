@@ -24,15 +24,18 @@ This document holds the rules those kinds share. [Testing conventions](testing-c
 
 ### Phrasing a feature
 
-- **State the feature's jobs in its description, as job stories:** `When <situation>, I want to <motivation>, so I can <outcome>`.
-  - **Make the situation concrete,** such as "When the waiter brings one bill for six".
-  - **Leave the interface out of "I want to".** Say what the user wants done, not the screen that does it.
+- **State the feature's jobs in its description, as job stories.** Write them as [Designing a UI](../../discovery/designing-ui.md#steps) says.
 - **Put the scenarios for each business rule under a `Rule:`** that states the rule.
 - **Title a scenario with its outcome, in the present tense,** such as "Each guest pays for what they ordered".
-- **Give each scenario one When–Then pair:** one action, then its outcome. A `.gplintrc` fails on a second `When` keyword.
-- **Write no `And` after a `When`.** It is a second action too, though the `.gplintrc` doesn't catch it.
-- **Keep a scenario to the steps its rule needs,** with real-looking data, and five steps or fewer where you can.
-- **Say what the user does and gets, never how the system does it.** Ask of each step: would its wording change if the implementation did? If so, reword it in its user's words.
+- **Prefer one When–Then pair per scenario:** one action, then its outcome. A `.gplintrc` fails on a second `When` keyword.
+- **Avoid an `And` after a `When`,** since it is a second action too.
+  - **Make an action that only sets the scene a `Given`.**
+  - **Split a scenario whose actions each have an outcome worth checking.**
+  - **Keep the `And` only when neither fits.**
+- **Keep a scenario to the steps its rule needs.**
+- **Use real-looking data,** such as a burger at $12.00 rather than "item 1".
+- **Prefer five steps or fewer.** When a scenario needs more, write higher-level steps.
+- **Say what the user does and gets, not how the system does it.** Ask of each step: would its wording change if the implementation did? If so, reword it in its user's words.
 - **Ban a new word for how the system is built in the `.gplintrc`.** Its `no-restricted-patterns` list fails on such words. When a scenario uses a new one, add it to the list rather than to the scenario.
 - **Move setup that every scenario in the feature repeats, when there are three or more scenarios, into a `Background:` of four lines or fewer.** When it needs more, write higher-level steps.
 
@@ -64,7 +67,6 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
 - **Phrase a Given or When step so it reads as either.** The keyword plays no part in matching a step to its definition.
 - **Use alternation only for tense,** such as `{word} joins/joined the table`.
 - **Name a step file after a domain concept, never after a feature,** such as `reservations.steps.ts`.
-- **Don't reuse a step [#342](https://github.com/DetweilerRyan/split/issues/342) lists.** Fix it, or write one that follows these rules.
 
 ## Feature contracts for deep modules
 
