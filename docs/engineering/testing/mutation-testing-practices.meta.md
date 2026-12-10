@@ -122,21 +122,21 @@ A static mutant is one in code that runs when its module loads, such as a module
 - **The 18 survivors, and what #320 did with each:**
   - **12 real gaps, killed by example tests:**
     - `allow.ts`'s `FORMAT`: its `^` and `$` anchors, and `\d` made `\D` in a decimal score, which no test used;
-    - `functions.ts`'s `'ExportNamedDeclaration'` in `SIMPLE_STATEMENTS`. A comment above `export const x = call(…)` still matches without it, since the declaration inside starts on the same line, so a test of `parse`'s statements kills it;
+    - `functions.ts`'s `'ExportNamedDeclaration'` in `SIMPLE_STATEMENTS`. A comment above `export const x = call(…)` still matches without it, since the declaration inside starts on the same line. A comment above `export` on a line of its own, with the declaration below it, would fail to match, but the formatter never writes that. So a test of `parse`'s statements kills it;
     - `run.ts`'s `IMPORT_ENDINGS`: `.tsx`, `.mts`, `.js`, `.mjs` and `/index.tsx`;
     - `src/env.ts`'s `/^https?$/` without `^` or `$`, and `/^sk_\S+$/` without `^`. Two property tests of those dodges were added beside the examples.
   - **4 fixture survivors,** in `complexity.ts`'s `COUNT_SEPARATELY`, which only tests use: the whole object, `switchCases`, `logicalOperators` and `labelledJumps`. Tests now pin its counting of a switch, a run of logical operators and a labelled jump.
     - **Why tests, not a move to `complexity.testing.ts`:** the object documents the counting before #74, which tests can pin. A move would also need `mutate`, `mutation.ts`'s scope and oxCrap's own config to leave `.testing.ts` files out.
   - **2 mutants marked with disable comments,** each confirmed by a fresh-context reviewer subagent:
     - **`COUNT_SEPARATELY`'s `nestedFunctions: 'own'` made `''` is equivalent:** oxCrap only compares the field with `'enclosing'`.
-    - **`run.ts`'s `USAGE` made `''` isn't equivalent,** since it changes what oxCrap prints. The feature contract owns the text and checks it, but Stryker doesn't run it. The unit test builds its expected text from `USAGE`, so only a test restating the text, against [single source of truth](../../prose/single-source-of-truth.md), could kill it. The reviewer judged the disable comment the better call, and asked that its reason say it isn't equivalent.
+    - **`run.ts`'s `USAGE` made `''` isn't equivalent,** since it changes what oxCrap prints. The feature contract owns the text and checks it, but Stryker doesn't run it. The unit test builds its expected text from `USAGE`, so only a test restating the text, against [single source of truth](../../prose/single-source-of-truth.md), could kill it. The reviewer judged the disable comment the better call, and asked that its reason say it isn't equivalent. The owner accepted it on 2026-12-10 ([decision](https://github.com/DetweilerRyan/split/pull/323#issuecomment-7572591752)): "the mutant isn't equivalent, but the feature contract covers it."
 
 - **Outside the measurement, in the app,** #320 ran `npm run test:mutation:property-only` with `ignoreStatic` off on every module under `src/` and `app/` that has a property test, 22 of them. It also ran Stryker once on the 9 modules with module-level schemas, regexes or tables, unit tests and no property test.
   - **Killed with example tests:**
     - static mutants only a property killed, in `roomId.ts`, `sessionUserId.ts`, `roomSnapshot.ts`'s participant id pattern and `receiptSeed.ts`'s text limit;
     - survivors of both runs that change what a person or an agent gets: `amount.ts`'s typed number with no digit before its point, and `purchasedAt.ts`'s minutes written with one digit.
   - **Four more `roomSnapshot.ts` mutants listed as property-only** were killed by the example tests, checked by hand with `npm run test:examples`. Each breaks a fixture the example test file builds when it loads, which Stryker reports as a runtime error, not a kill.
-  - **Left for the owner to decide, 41 static survivors,** listed in #320's pull request. Most are error texts no test asserts, in `receiptSeed.ts`, `purchasedAt.ts`, `currency.ts` and `roomSnapshot.ts`. The rest are `receiptStore.ts`'s encoder tables and empty snapshot, and constants such as storage names that only browser or service tests reach.
+  - **41 static survivors were deferred to [#328](https://github.com/DetweilerRyan/split/issues/328),** with `readCapped.ts:7`'s property-only mutant, which isn't static. The owner decided this on 2026-12-10 ([decision](https://github.com/DetweilerRyan/split/pull/323#issuecomment-7572591752)). Most are error texts no test asserts, in `receiptSeed.ts`, `purchasedAt.ts`, `currency.ts` and `roomSnapshot.ts`. The rest are `receiptStore.ts`'s encoder tables and empty snapshot, and constants such as storage names that only browser or service tests reach.
 
 ## Where it lives
 
