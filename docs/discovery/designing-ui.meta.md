@@ -7,6 +7,11 @@ Why [designing-ui.md](designing-ui.md)'s steps are as they are. Read it only whe
 - **The steps are the path [#316](https://github.com/DetweilerRyan/split/issues/316) took,** as the owner asked on [#336](https://github.com/DetweilerRyan/split/issues/336) on 2026-12-10. It went through job stories, a feature file the owner reviewed before any code, a [Claude Design canvas](https://claude.ai/artifact/VvA1GUTihnZ9YX8vbQXaJn) of options, decisions recorded on the issue, then Storybook stories the owner approved before the wiring.
 - **#316 found library words in the domain partway through.** The room snapshot held Liveblocks' `connection` status and the Yjs awareness's `peers`. Its offline cues keyed to `disconnected`, which a phone without signal never reaches. [naming.meta.md](../engineering/naming.meta.md#a-domain-states-name) has the details.
 
+## Job stories
+
+- **Job stories, not user stories.** User stories "describe functionality to be built, rather than motivations". A job story keeps the situation concrete and leaves the solution out ([Intercom, job stories](https://www.intercom.com/_md/blog/accidentally-invented-job-stories.md); [Klement, using job stories](https://www.intercom.com/blog/using-job-stories-design-features-ui-ux/)).
+- **A concrete situation, and no interface in "I want to":** the owner approved both with the phrasing conventions, in a session on 2026-12-10. They live here rather than in feature testing conventions, so the job-story form has one owner.
+
 ## Listing the states first
 
 - **The owner called it the key step,** on #336: list the states a person can be in, as one union in their words, before drawing anything. By the time a component is named, the mock-ups have already fixed its states, and the engineering index's naming trigger fires too late.
