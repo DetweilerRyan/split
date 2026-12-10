@@ -73,13 +73,13 @@ These apply to tooling tests:
 
 This subsection holds the layout and wiring of a deep module whose interface is a program. How its features apply feature testing conventions is under [How the conventions apply](#how-the-conventions-apply).
 
-| Path                                            | Holds                                                 |
-| :---------------------------------------------- | :---------------------------------------------------- |
-| `scripts/<tool>/features/<topic>.feature`       | Scenarios, in the words of a developer using the tool |
-| `scripts/<tool>/features/steps/<tool>.steps.ts` | Step definitions                                      |
-| `scripts/<tool>/features/screenplay/`           | The tool's own cast, actor, tasks and questions       |
-| `scripts/<tool>/features/playwright.config.ts`  | Its playwright-bdd config, with no browser            |
-| `scripts/<tool>/features/.gplintrc`             | Its gplint rules                                      |
+| Path                                               | Holds                                                 |
+| :------------------------------------------------- | :---------------------------------------------------- |
+| `scripts/<tool>/features/<topic>.feature`          | Scenarios, in the words of a developer using the tool |
+| `scripts/<tool>/features/steps/<concept>.steps.ts` | Step definitions                                      |
+| `scripts/<tool>/features/screenplay/`              | The tool's own cast, actor, tasks and questions       |
+| `scripts/<tool>/features/playwright.config.ts`     | Its playwright-bdd config, with no browser            |
+| `scripts/<tool>/features/.gplintrc`                | Its gplint rules                                      |
 
 - **Wire a new tool's features into `package.json`:**
   - its config, in `test:tooling`;
