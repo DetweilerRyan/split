@@ -25,7 +25,11 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 - **Show the working at three depths:**
   - **at a glance,** what each person owes;
-  - **one tap on a person,** their items, with "½" for a shared one, their part of tax, service and tip and how it was worked out, any rounding, and the rate;
+  - **one tap on a person,** their breakdown:
+    - their items, with "½" for a shared one;
+    - their part of tax, service and tip, and how it was worked out;
+    - any rounding;
+    - the rate;
   - **for the table,** the reconciliation [below](#adding-up).
 - **Show rounding only in a person's breakdown,** as the minor unit it moved, such as "+0.01 rounding". Keep it off the headline total.
 
@@ -37,6 +41,14 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Flag the line when it doesn't add up.**
 - **Make the copied summary match the line.**
 
+## States
+
+Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
+
+- **Count in the unclaimed figure every amount that isn't in anyone's total,** discounts and an unassigned tip included.
+- **Mark an amount that can't be read wherever it feeds a total,** each claimer's total included.
+- **Mark a converted total as estimated until a bank charge fixes the rate.**
+
 ## Exchange rates
 
 Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
@@ -47,11 +59,12 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 
 ## Known exceptions
 
-- **The tip's leftover cents always go to the people listed first.** [#349](https://github.com/DetweilerRyan/split/issues/349) makes them even out.
+- **When remainders tie, the tip's leftover cents go to the people listed first.** [#349](https://github.com/DetweilerRyan/split/issues/349) makes them even out.
 - **Tax and service charge are items to claim today.** [#352](https://github.com/DetweilerRyan/split/issues/352) splits them in proportion to claims.
 - **A person's breakdown doesn't show their items, their parts of tax and service, rounding or the rate.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it.
 - **There's no reconciliation line, and the copied summary gives only a total.** [#349](https://github.com/DetweilerRyan/split/issues/349) adds them.
-- **A rate shows its date, but not its source or the bank's fee.** [#351](https://github.com/DetweilerRyan/split/issues/351) adds them.
+- **The unclaimed figure leaves out an unclaimed discount, and an unreadable item isn't marked in each claimer's total.** [#349](https://github.com/DetweilerRyan/split/issues/349) fixes both.
+- **A stored rate shows its date but not its source; a bank-charge rate shows neither its date nor the bank's fee.** [#351](https://github.com/DetweilerRyan/split/issues/351) adds them.
 
 ## Changing this document
 

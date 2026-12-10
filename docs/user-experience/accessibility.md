@@ -53,6 +53,12 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 - **The room bar's controls are 40 pixels tall** (`h-10` and `size-10` in `RoomBar.tsx`, `ShareButton.tsx` and `MoreMenu.tsx`). [#346](https://github.com/DetweilerRyan/split/issues/346) enlarges them.
 
+- **These controls are also under 44 pixels,** and [#346](https://github.com/DetweilerRyan/split/issues/346) enlarges them too:
+  - the claim chips (`ItemRow.tsx`);
+  - the filter chips (`UnclaimedBanner.tsx`);
+  - the invite card's Hide button, 32 pixels (`InviteCard.tsx`);
+  - the "Phone, website and directions" link, 32 pixels (`ReceiptHeading.tsx`).
+
 ## Changing this document
 
 The reasons for these rules, their sources and the decisions behind them are in [accessibility.meta.md](accessibility.meta.md). Read it only when changing or questioning a rule here.
