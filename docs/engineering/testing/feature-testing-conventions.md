@@ -25,20 +25,24 @@ This document holds the rules those kinds share. [Testing conventions](testing-c
 ### Phrasing a feature
 
 - **State the feature's jobs in its description, as job stories.** Write them as [Designing a UI](../../discovery/designing-ui.md#steps) says.
+  - **Read the "I" as the feature's user:** a person, an assistant or a developer.
 - **Put the scenarios for each business rule under a `Rule:`** that states the rule.
 - **Title a scenario with its outcome, in the present tense,** such as "Each guest pays for what they ordered".
 - **Prefer one When–Then pair per scenario:** one action, then its outcome. A `.gplintrc` fails on a second `When` keyword.
-- **Avoid an `And` after a `When`, except when another person's action is the behaviour under test.**
-  - **Make an action that only sets the scene a `Given`,** another person's included.
+- **Avoid an `And` after a `When`, except when another actor's action, Claude's included, is the behaviour under test.**
+  - **Make an action that only sets the scene a `Given`,** another actor's included.
   - **Split a scenario whose actions each have an outcome worth checking.**
-- **Write one `Then` for each person who sees an outcome, naming who sees it,** such as "Then Alice sees Bob's claim on the fries".
+  - **When one actor's action is under test and another only looks at the result, make the looking part of the outcome.** For example: `When Claude creates a receipt room`, then `Then Alice sees the receipt on opening the room link`.
+- **Treat each `And` after a `Then` as a Then step** in the rules on Then steps.
+- **Name who sees the outcome in every Then step, one step for each person who sees it.** For example: `Then Alice sees Bob's claim on the fries`, then `And Bob sees Alice's claim on the fries`.
 - **Keep a scenario to the steps its rule needs.**
 - **Use real-looking data,** such as a burger at $12.00 rather than "item 1".
 - **Prefer five steps or fewer.** When a scenario needs more, write higher-level steps.
-- **Say what the user does and gets, not how the system does it.** Ask of each step: would its wording change if the implementation did? If so, reword it in its user's words.
+- **Say what the user does and gets, not how the system does it.**
+- **Reword a step in its user's words if its wording would change with the implementation.**
 - **Ban a new word for how the system is built in the `.gplintrc`.** Its `no-restricted-patterns` list fails on such words. When a scenario uses a new one, add it to the list rather than to the scenario.
 - **Move setup that every scenario in the feature repeats into a `Background:`.**
-- **Keep a `Background:` to four lines or fewer.** When it needs more, write higher-level steps.
+- **Keep a `Background:` to four steps or fewer.** When it needs more, write higher-level steps.
 
 ## Steps and the Screenplay
 
@@ -65,8 +69,9 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
 ### Reusing steps
 
 - **Before adding a step, reuse an existing phrasing, or generalise one with a parameter.**
-- **Prefer one question for each thing the user reads,** and reuse it in every step that reads it.
-- **Phrase a Given or When step so it reads as either.** The keyword plays no part in matching a step to its definition.
+- **Prefer one question for each thing the user reads.**
+- **Reuse a thing's question in every step that reads it.**
+- **Phrase a Given or When step so it reads as either,** such as a past tense that serves both, like "Bob joined the table". The keyword plays no part in matching a step to its definition.
 - **Use alternation only for tense,** such as `{word} joins/joined the table`.
 - **Name a step file after a domain concept, never after a feature,** such as `reservations.steps.ts`.
 

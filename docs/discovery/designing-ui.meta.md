@@ -9,7 +9,7 @@ Why [designing-ui.md](designing-ui.md)'s steps are as they are. Read it only whe
 
 ## Job stories
 
-- **Job stories, not user stories.** User stories "describe functionality to be built, rather than motivations". A job story keeps the situation concrete and leaves the solution out ([Intercom, job stories](https://www.intercom.com/_md/blog/accidentally-invented-job-stories.md); [Klement, using job stories](https://www.intercom.com/blog/using-job-stories-design-features-ui-ux/)).
+- **Job stories, not user stories.** User stories "describe functionality to be built, rather than motivations". A job story keeps the situation concrete and leaves the solution out ([Intercom, job stories](https://www.intercom.com/blog/accidentally-invented-job-stories); [Klement, using job stories](https://www.intercom.com/blog/using-job-stories-design-features-ui-ux/)).
 - **A concrete situation, and no interface in "I want to":** the owner approved both with the phrasing conventions, in a session on 2026-12-10. They live here rather than in feature testing conventions, so the job-story form has one owner.
 
 ## Listing the states first
