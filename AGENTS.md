@@ -6,6 +6,8 @@ How AI coding agents work on SplitSmart. Keep this file a map: rules that apply 
 
 Use a mobile-first design language consistent with the existing interface: prioritize clear hierarchy, compact layouts, touch-friendly controls, and important status information that remains easy to find on small screens.
 
+Before designing or redesigning a screen, follow [Designing a UI](docs/discovery/designing-ui.md).
+
 For extracting receipt data and generating SplitSmart room links, follow the [receipt-generation skill](skills/receipt-generation/SKILL.md).
 
 ## Project stage
@@ -20,15 +22,16 @@ The quality bars stay: the definition of done below, and every testing rule.
 
 ## Where to read more
 
-| Document                                                                       | Read when                                                                                                                        |
-| :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
-| [`docs/delivery/`](docs/delivery/README.md)                                    | Before any branch, worktree, pull request, or post-merge task. Read the index, then each procedure whose "Read when" matches.    |
-| [`docs/engineering/`](docs/engineering/README.md)                              | Before writing or changing code or tests, or adding a dependency. Read the index, then each procedure whose "Read when" matches. |
-| [`docs/prose/single-source-of-truth.md`](docs/prose/single-source-of-truth.md) | Before writing, moving, or reviewing documentation, skill files, config comments, or issue and pull request text.                |
-| [`docs/prose/clarity-and-brevity.md`](docs/prose/clarity-and-brevity.md)       | Before writing or rewriting instructions an agent will follow, or when asked to review a document for clarity or brevity.        |
-| [`docs/sandbox/secrets.md`](docs/sandbox/secrets.md)                           | When a task needs a credential for a service, or an authenticated request is refused in a sandbox.                               |
-| [Sandbox kit README](.sbx-kits/splitsmart/README.md)                           | Before starting, changing, or troubleshooting the Docker Sandbox.                                                                |
-| [Dev container README](.devcontainer/README.md)                                | Before opening, changing, or troubleshooting the VS Code dev container.                                                          |
+| Document                                                                       | Read when                                                                                                                                                |
+| :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`docs/discovery/`](docs/discovery/README.md)                                  | Before designing or redesigning a screen, sketching options, or starting a design canvas. Read the index, then each procedure whose "Read when" matches. |
+| [`docs/delivery/`](docs/delivery/README.md)                                    | Before any branch, worktree, pull request, or post-merge task. Read the index, then each procedure whose "Read when" matches.                            |
+| [`docs/engineering/`](docs/engineering/README.md)                              | Before writing or changing code or tests, or adding a dependency. Read the index, then each procedure whose "Read when" matches.                         |
+| [`docs/prose/single-source-of-truth.md`](docs/prose/single-source-of-truth.md) | Before writing, moving, or reviewing documentation, skill files, config comments, or issue and pull request text.                                        |
+| [`docs/prose/clarity-and-brevity.md`](docs/prose/clarity-and-brevity.md)       | Before writing or rewriting instructions an agent will follow, or when asked to review a document for clarity or brevity.                                |
+| [`docs/sandbox/secrets.md`](docs/sandbox/secrets.md)                           | When a task needs a credential for a service, or an authenticated request is refused in a sandbox.                                                       |
+| [Sandbox kit README](.sbx-kits/splitsmart/README.md)                           | Before starting, changing, or troubleshooting the Docker Sandbox.                                                                                        |
+| [Dev container README](.devcontainer/README.md)                                | Before opening, changing, or troubleshooting the VS Code dev container.                                                                                  |
 
 A document's `<name>.meta.md` sidecar holds its reasons and sources. Read a sidecar only when changing or questioning that document's rules, never to follow them.
 

@@ -29,6 +29,14 @@ The edits keep only what's specific to Storybook, and link to [Stories](../../do
 
 To update them, compare each with `npx storybook skills <id>` from the newer `storybook` version. Carry over what changed, keep the edits, run `npm run format`, and change the version above.
 
+## This repository's own skills
+
+| Skill       | Run it to                                                                                     |
+| :---------- | :-------------------------------------------------------------------------------------------- |
+| `design-ui` | Design or redesign a screen, following [Designing a UI](../../docs/discovery/designing-ui.md) |
+
+A skill of this repository's own only points to the document that owns its rules.
+
 ## Changing this document
 
 The reasons for these choices are in [README.meta.md](README.meta.md). Read it only when changing or questioning them.
