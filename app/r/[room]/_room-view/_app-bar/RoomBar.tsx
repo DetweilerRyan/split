@@ -18,6 +18,8 @@ type RoomBarProps = {
   readonly className?: string | undefined;
 };
 
+const OFFLINE_MESSAGE = 'Offline. Your changes will sync when you reconnect.';
+
 /**
  * The room's slim bar, which stays in reach as the page scrolls: your name, Done while editing,
  * Share with the others' faces, and the ⋮ menu of every action. Under it, while the room is
@@ -88,15 +90,24 @@ export function RoomBar({
         <ShareButton whoIsHere={whoIsHere} onShare={onShare} />
         <MoreMenu actions={actions} />
       </div>
-      {/* Present while online too, though hidden, so a screen reader hears the message arrive. */}
+      {/*
+        The strip you see stays drawn as it folds away on reconnecting, so it's hidden from screen
+        readers. They hear the status instead: always there, so the message is heard as it's
+        inserted on going offline, and empty again once the connection is back.
+      */}
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is the connection's state. */}
+      <p role="status" className="sr-only">
+        {offline && OFFLINE_MESSAGE}
+      </p>
       <div
-        className={`grid transition-[grid-template-rows,opacity,visibility] duration-450 motion-reduce:transition-none ${offline ? 'visible grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0'}`}
+        aria-hidden
+        data-testid="offline-strip"
+        className={`grid transition-[grid-template-rows,opacity] duration-450 motion-reduce:transition-none ${offline ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
       >
         <div className="overflow-hidden">
-          {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is the connection's state. */}
-          <p role="status" className="border-t border-slate-200 bg-slate-50">
+          <p className="border-t border-slate-200 bg-slate-50">
             <span className="page-column block py-2 text-xs font-semibold text-slate-700">
-              Offline. Your changes will sync when you reconnect.
+              {OFFLINE_MESSAGE}
             </span>
           </p>
         </div>

@@ -14,7 +14,6 @@ const table = ['Bea', 'Carlo', 'Dana', 'Eli', 'Fran', 'Gio', 'Hana', 'Ivo', 'Jun
   (name, index) => ({ id: String(index + 1), name }),
 );
 
-/** Online, with the first `count` of the table here. */
 /** `count` people besides you, the first of them the table's. */
 function crowd(count: number) {
   return Array.from({ length: count }, (_, index) => ({
@@ -23,6 +22,7 @@ function crowd(count: number) {
   }));
 }
 
+/** Online, with the first `count` of the table here. */
 function online(count: number) {
   return { status: 'online', here: table.slice(0, count) } as const;
 }
@@ -163,22 +163,38 @@ describe('RoomBar', () => {
     expect(onEdit).toHaveBeenCalledOnce();
   });
 
-  it('says under the bar, only while offline, that changes will sync later', async () => {
+  it('announces going offline in a status that stays, emptied once the connection is back', async () => {
     const { bar, rerender } = await renderBar();
-    await expect.element(bar.getByRole('status')).not.toBeInTheDocument();
+    const status = bar.getByRole('status');
+    await expect.element(status).toHaveTextContent('');
+    const region = status.element();
     await rerender({ whoIsHere: { status: 'offline', wereHere: table.slice(0, 2) } });
     await expect
-      .element(bar.getByRole('status'))
+      .element(status)
+      .toHaveTextContent('Offline. Your changes will sync when you reconnect.');
+    expect(status.element()).toBe(region);
+    await rerender({ whoIsHere: online(2) });
+    await expect.element(status).toHaveTextContent('');
+    expect(status.element()).toBe(region);
+  });
+
+  it('shows the offline message under the bar only while offline', async () => {
+    const { bar, rerender } = await renderBar();
+    const strip = bar.getByTestId('offline-strip');
+    await expect.element(strip).not.toBeVisible();
+    await rerender({ whoIsHere: { status: 'offline', wereHere: [] } });
+    await expect.element(strip).toBeVisible();
+    await expect
+      .element(strip)
       .toHaveTextContent('Offline. Your changes will sync when you reconnect.');
   });
 
   it('shows the offline message at once with reduced motion', async () => {
     await reduceMotion();
     const { bar } = await renderBar({ whoIsHere: { status: 'offline', wereHere: [] } });
-    const message = bar.getByRole('status').element();
-    expect(
-      getComputedStyle(message.parentElement?.parentElement ?? message).transitionProperty,
-    ).toBe('none');
+    expect(getComputedStyle(bar.getByTestId('offline-strip').element()).transitionProperty).toBe(
+      'none',
+    );
   });
 
   it.each([
