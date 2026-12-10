@@ -19,7 +19,7 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 - **A leftover that evens out** follows complaints on Monzo's community about uneven splits in shared tabs ([thread](https://community.monzo.com/t/uneven-splits-in-shared-tabs/147411)). **(anecdote)**
   - **The code's item split rotates** who gets a leftover cent, starting one further along for each item, so identical items even out.
   - **Its proportional split gives a tie's leftover to the lowest index,** so when remainders tie, the tip's leftover cents favour the people listed first. That's the known exception #349 fixes. The post-merge review of 2026-12-10 added "when remainders tie", checked against `allocate` in `math.ts`, which the tip's split calls.
-- **Exact minor units everywhere, percentages rounded** keeps every figure a person sees a real amount. **(house choice)**
+- **Whole minor units of the amount's currency, rounding only where a split or a conversion makes a fraction, and percentages rounded for display** replaced "keep exact minor units everywhere; round only percentages" in the sixth review of #353, on 2026-12-10. A conversion makes fractions too, which the old wording didn't allow for. The coordinating session's call in the sixth review of #353, on 2026-12-10. **(house choice)**
 
 ## Tax, service and tip
 

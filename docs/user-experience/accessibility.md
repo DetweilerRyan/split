@@ -38,7 +38,7 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 ## Focus
 
-Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress).
+Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
 
 - **Move focus only on the person's own action,** such as opening or closing a dialog, or when the focused control goes away.
 - **When the focused control goes away, move focus to a sensible nearby control,** never to the page.
@@ -61,7 +61,7 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
   - the claim chips (`ItemRow.tsx`);
   - the filter chips (`UnclaimedBanner.tsx`);
   - the invite card's Hide button, 32 pixels (`InviteCard.tsx`);
-  - the "Phone, website and directions" link, 32 pixels (`ReceiptHeading.tsx`);
+  - the "Phone, website and directions" button, 32 pixels (`ReceiptHeading.tsx`);
   - the `button-primary` and `button-secondary` buttons, about 32 pixels (`app/index.css`);
   - the identity dialog's name and Remove buttons, about 28 and 30 pixels (`IdentityModal.tsx`);
   - the dialogs' close buttons, about 34 pixels (`IdentityModal.tsx`, `ShareModal.tsx`, `RestaurantModal.tsx`);

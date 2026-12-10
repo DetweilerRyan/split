@@ -4,7 +4,7 @@ When a screen interrupts a person, which states it shows, and which controls it 
 
 ## Interrupting
 
-Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress).
+Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
 
 - **Offer undo after a change, rather than asking to confirm it first.**
 - **Offer undo in a snackbar at the bottom of the screen, over the page.**
@@ -16,7 +16,10 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **Make Undo reachable by keyboard and screen reader** as [Accessibility](accessibility.md#focus) says.
 - **You may let a status toast, such as "Table plan copied.", time out.**
 - **Announce a snackbar or toast as a status message,** as [Accessibility](accessibility.md#names) says.
-- **Ask to confirm only a change that ends the room, or deletes what undo can't restore.**
+- **Ask to confirm only a change that:**
+  - ends the room;
+  - deletes what undo can't restore;
+  - discards typed text that would take long to enter again.
 - **Offer undo, not a confirmation, for deleting an item or removing a person.**
 - **Open a dialog the person didn't ask for only to confirm a change.**
 - **Tell the person about anything else where they'll look.**
@@ -46,7 +49,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works).
 
 - **Show every press at once,** as a tint over the control that doesn't change the layout.
-- **Show the press on touch-down.**
+- **Tint the control on touch-down, fading the tint in with the fast effects spring.**
 - **Act on release, never on `pointerdown`.**
 - **Cancel the tap when the finger moves off the control, or starts a scroll.**
 
@@ -59,6 +62,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 - **Offer "Try again" only when trying again can work.** Leave it out when only something outside the phone can change the result.
 - **Give a sheet or a dialog whose changes apply at once a single "Done".**
 - **Offer "Cancel" only where nothing has been applied yet.**
+- **Give every sheet a visible close:** "Done" when its changes apply, or a close button when there's nothing to apply.
 - **Close a sheet by a swipe, a tap outside or Escape through one path.**
 - **Ask on that path before losing typed text that would take long to enter again.** [React](../engineering/react.md#layout) says how it's built.
 - **Show one sheet at a time.**
@@ -66,7 +70,7 @@ Serves [_Honest interface_](design-principles.md#2-honest-interface-show-whats-t
 ## Known exceptions
 
 - **Deleting an item or removing a person has no undo.** [#346](https://github.com/DetweilerRyan/split/issues/346) adds it.
-- **The item's claim button is disabled, with no reason shown, while the room has no people yet** (`ItemRow.tsx`). [#339](https://github.com/DetweilerRyan/split/issues/339) removes that state, since a newcomer will then name themselves before entering.
+- **The item's claim button is disabled, with no reason shown, while the room has no people yet** (`ItemRow.tsx`). [#339](https://github.com/DetweilerRyan/split/issues/339) removes that state.
 - **Press styles are barely built:** the app has one `active:` style. [#346](https://github.com/DetweilerRyan/split/issues/346) adds them.
 - **A breakdown doesn't show what changed your total.** [#350](https://github.com/DetweilerRyan/split/issues/350) adds it. Its design decides the breakdown's form, and how a person learns their total changed.
 - **No sheet closes by a swipe yet.** [#348](https://github.com/DetweilerRyan/split/issues/348) turns the room's dialogs into bottom sheets that do.

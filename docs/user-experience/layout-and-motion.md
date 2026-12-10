@@ -4,7 +4,7 @@ What may move on a screen, how it moves, and how a screen fits a narrow phone. E
 
 ## What may move
 
-Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
+Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input), [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it), [_Honest interface_](design-principles.md#2-honest-interface-show-whats-true-and-offer-what-works) and [_One shared table_](design-principles.md#7-one-shared-table-everyone-sees-the-same-room).
 
 - **Move or resize content in answer to the person's own input,** starting within 500 ms of it.
 - **Change in place what others or the network change routinely,** such as a claim, a total or a name. Keep the layout still for it.
@@ -12,7 +12,8 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 - **Move it only as much as it matters to the person.**
   - **Allowed:** a contained move in the sticky bar announcing who's here, such as a face arriving in Share.
   - **Not allowed:** reflowing the list the person is reading, or moving a target under their finger.
-- **Fade in place what others add or remove,** rather than sliding it in or out.
+- **Otherwise, fade in place what others add or remove,** rather than sliding it in or out.
+- **Never let an addition that needs space push content that's on screen.**
 - **Close the gap another person's removal leaves only while no part of it is on screen.**
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
@@ -20,14 +21,14 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
 
 ## Animation
 
-Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-tap-or-keypress).
+Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-persons-own-input).
 
 - **Give nothing an appearance or a disappearance without a transition from or to where it comes from.**
   - **A dialog or a menu grows from the control that opened it.**
   - **A sheet enters from its edge.**
 - **Change a value in place by crossfading it,** never by counting through numbers that aren't true.
 - **Keep a changing number's width steady** with tabular figures, as [Wording](wording.md#money) says.
-- **Move things with a spatial spring only for the person's own tap or keypress,** or for a move [What may move](#what-may-move) allows.
+- **Move things with a spatial spring only for the person's own input,** or for a move [What may move](#what-may-move) allows.
 - **Fade and change colour with an effects spring.**
 - **Keep motion functional.**
 - **Allow a more noticeable entrance only for a moment that happens once per person or room,** such as a face arriving in Share.
@@ -42,6 +43,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 
 - **Give a flick a damping of 0.8 and the fast stiffness, 1400,** when it's a drag that scrolling doesn't drive.
 - **Keep a damping of 0.9 for every other movement.**
+- **Move a sheet taller than half the screen at the slow speed,** the whole screen's.
 - **Check that the spring you choose settles within 1% in under about 400 ms.**
 - **Never block a tap while something animates.** A new tap redirects the motion from where it is.
 - **Keep movement off a control tapped many times,** such as a claim. Its colour still fades like any other.
@@ -52,6 +54,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **A contained move this document allows may ease its own `width`,** such as Share widening.
 - **Let such a move shift the bar's other controls within the bar,** never anything outside it.
 - **With reduced motion, make movement instant.**
+- **Let a scroll-snapped sheet's own scroll still follow the finger under reduced motion.** Make only the animation the app adds instant.
 - **With reduced motion, play fades and colour changes with the fast effects spring,** 150 ms at most.
 - **Write motion in code as [React](../engineering/react.md#motion) says.**
 - **Let the person pause, stop or hide anything that moves for longer than five seconds** and starts on its own.
@@ -90,6 +93,7 @@ Serves [_Any phone, across the table_](design-principles.md#5-any-phone-across-t
 
 [#346](https://github.com/DetweilerRyan/split/issues/346) fixes each of these:
 
+- **How an addition that needs space waits, or where it lands, is still open.**
 - **The offline strip under the bar animates `grid-template-rows`** (`RoomBar.tsx`).
 - **The invite card's Hide animates `grid-template-rows`** (`InviteCard.tsx`).
 - **Today's motion uses CSS keyword and Tailwind default easings, and durations up to 450 ms,** rather than the springs above.
