@@ -239,6 +239,27 @@ describe('buildExportText', () => {
     );
   });
 
+  it("writes a card tip it can't read as written, and says so, leaving it out of the totals", () => {
+    expect(
+      buildExportText(
+        receipt('EUR', [10], [['Ana']], { cardTipEur: 'three euros', cashTipEur: 2 }),
+        locale,
+      ),
+    ).toBe(
+      [
+        '🧾 Lunch',
+        '💱 Currency: EUR',
+        "💳 Card tip: three euros (can't read this amount)",
+        `💶 Cash tip: ${eur(2)}`,
+        `Ana: ${eur(12)}`,
+        `  • Dish 1: ${eur(10)}`,
+        `Ben: ${eur(0)}`,
+        `Cy: ${eur(0)}`,
+        `Total: ${eur(12)}`,
+      ].join('\n'),
+    );
+  });
+
   it('counts only the claimants of an item when splitting it', () => {
     // KWD 1.001 two ways is 0.500 each and 0.001 over, which the first claimant, Ben, pays.
     expect(buildExportText(receipt('KWD', [1.001], [['Ben', 'Cy']]), locale)).toBe(
