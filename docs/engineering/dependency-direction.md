@@ -16,7 +16,7 @@ Some code in this repository may import only from certain places. [rev-dep](http
 
 **Only Vitest tests (`.test.` files), [stories](stories.md) (`.stories.tsx` files) and other `.testing` files may import a [test helper](testing/testing-conventions.md#which-project-a-test-belongs-in),** a file whose name holds `.testing.`, so test-only code can't reach the app. The same detection checks it.
 
-The `src/` rules are the layers in [Code layout](code-layout.md). For `src/domain/` and `src/services/`, an override in [`.oxlintrc.json`](../../.oxlintrc.json) keeps out the npm packages those layers may not use, which rev-dep can't check. The `src/domain/` override also refuses JSX, since JSX imports React without an import statement. oxlint reports a breach as `eslint(no-restricted-imports)` or `react(jsx-filename-extension)`. A last `src/domain/` override refuses every global only a composition root may name, in its tests and test helpers too, for [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it). Each error says what to do instead.
+The `src/` rules are the layers in [Code layout](code-layout.md). For `src/domain/` and `src/services/`, an override in [`.oxlintrc.json`](../../.oxlintrc.json) keeps out the npm packages those layers may not use, which rev-dep can't check. Another keeps Yjs and Liveblocks out of `app/`, except `app/api/` and tests, so only `src/sync/` names them. The `src/domain/` override also refuses JSX, since JSX imports React without an import statement. oxlint reports a breach as `eslint(no-restricted-imports)` or `react(jsx-filename-extension)`. A last `src/domain/` override refuses every global only a composition root may name, in its tests and test helpers too, for [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it). Each error says what to do instead.
 
 Every import in the repository must also resolve. An import rev-dep can't resolve fails, because no rule could check it. That includes an absolute path, a `file://` URL, an import through a symlinked folder, `import(variable)`, and an npm package `package.json` doesn't declare.
 
@@ -37,6 +37,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **`Restricted Direct Importers Issues` naming a `.testing` file:** a file that isn't a Vitest test, a story or another helper imports a test helper. Move what the code needs into the module, or into a module of its own.
 - **`Module Boundary Issues` with `(NOT ALLOWED)`:** a file imports from outside what its rule allows. Change the import: move the code it needs inside the folder, or pass it in as a parameter. Changing what the rule allows changes the rule, so follow [Adding or changing a rule](#adding-or-changing-a-rule).
 - **`eslint(no-restricted-imports)` in `src/domain/` or `src/services/`:** the file imports a package its layer keeps out. Move the code that needs the package to a layer that may use it, as [Code layout](code-layout.md) says.
+- **`eslint(no-restricted-imports)` in `app/`:** the file imports Yjs or Liveblocks. Take what it needs from `src/sync/`, in the domain's words, as [Naming](naming.md#a-domain-states-name) says. Add to `src/sync/` when it has nothing to give.
 - **`react(jsx-filename-extension)` in `src/domain/`:** the file holds JSX, which is UI. Move it beside the component that renders it.
 - **`Unresolved Imports`:** fix the import so it resolves. Use a relative path or a declared package, not an absolute path or a computed `import()`.
 - **`Config lint` errors:** a rule's pattern matches no files, usually after a folder moved. Update the pattern in `.rev-dep.config.jsonc`.
@@ -47,7 +48,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **A JSON or other asset import.** rev-dep doesn't check where an asset import lands, so `import p from '../../package.json' with { type: 'json' }` passes a rule it breaks.
 - **A file read with `new URL('../…', import.meta.url)`,** `import.meta.resolve()` or a `/// <reference path>`, none of which is an import it follows.
 - **A symlink to a single file,** which counts as inside the folder it sits in.
-- **Which npm packages a folder uses,** as long as `package.json` declares them. Only the `.oxlintrc.json` override above checks that, for `src/domain/` and `src/services/`.
+- **Which npm packages a folder uses,** as long as `package.json` declares them. Only the `.oxlintrc.json` overrides above check that, for `src/domain/`, `src/services/` and `app/`.
 
 ## Adding or changing a rule
 
@@ -56,7 +57,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 3. **Add the rule to the table above,** and its reasons to the sidecar.
 4. **Run `npm run lint`** on the repository, so the rule's pattern matches real files.
 
-To change which packages `src/domain/` or `src/services/` keeps out, edit that folder's `regex` in `.oxlintrc.json`'s `overrides`. Add each package to the lists in [`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts), which runs the real oxlint with the real config on throwaway files, and a look-alike name it must still allow when the pattern could catch one.
+To change which packages `src/domain/`, `src/services/` or `app/` keeps out, edit that folder's `regex` in `.oxlintrc.json`'s `overrides`. Add each package to the lists in [`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts), which runs the real oxlint with the real config on throwaway files, and a look-alike name it must still allow when the pattern could catch one.
 
 ## Changing this document
 

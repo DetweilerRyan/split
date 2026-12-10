@@ -14,11 +14,11 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'jsonc-parser';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-// The package bans in .oxlintrc.json's overrides for src/domain/ and src/services/, from #94, which
-// docs/engineering/dependency-direction.md describes, the code design principles' checks from #116
-// and #292, and the composition-root checks from #299, which code-design-principles.meta.md lists.
-// An override's globs match paths relative to the config, so this copies
-// the real config into a throwaway project, links in the repository's own lint plugin, and runs the
+// The package bans in .oxlintrc.json's overrides for src/domain/ and src/services/, from #94, and for
+// app/, from #336, which docs/engineering/dependency-direction.md describes, the code design
+// principles' checks from #116 and #292, and the composition-root checks from #299, which
+// code-design-principles.meta.md lists. An override's globs match paths relative to the config, so
+// this copies the real config into a throwaway project, links in the repository's own lint plugin, and runs the
 // real oxlint on files laid out like the repository.
 const config = fileURLToPath(new URL('./.oxlintrc.json', import.meta.url));
 const plugins = fileURLToPath(new URL('./scripts/lint', import.meta.url));
@@ -172,6 +172,48 @@ describe('.oxlintrc.json’s package bans', () => {
     const allowed = [...storage, ...server.filter((name) => name !== 'next/server'), ...lookalikes];
 
     expect(lint(importsOf('src/services', allowed))).toEqual({ status: 0, problems: [] });
+  });
+
+  it('refuses sync packages in app/, at any depth, however it’s imported', () => {
+    const { status, problems } = lint({
+      ...importsOf('app/r/[room]', sync),
+      'app/page.tsx': [
+        "import type { Doc } from 'yjs';",
+        "export { useRoom } from '@liveblocks/react';",
+        'export function load() {',
+        "  return import('y-indexeddb');",
+        '}',
+        'export type D = Doc;',
+        '',
+      ].join('\n'),
+    });
+
+    expect({ status, problems }).toEqual({
+      status: 1,
+      problems: [
+        ...refusals('app/r/[room]', sync),
+        ...[1, 2, 4].map((line) => `app/page.tsx:${line} [eslint(no-restricted-imports)]`),
+      ].toSorted(),
+    });
+  });
+
+  it('lets app/ import UI, storage and server packages and look-alike names', () => {
+    const allowed = [...ui, ...storage, ...server, ...lookalikes];
+
+    expect(lint(importsOf('app/r', allowed))).toEqual({ status: 0, problems: [] });
+  });
+
+  it('lets app/api/ and the app’s tests import sync packages', () => {
+    const tests = Object.fromEntries(
+      ['app/r/view.test.ts', 'app/r/view.browser.test.tsx', 'app/r/view.service.test.ts'].map(
+        (path) => [path, "import * as Y from 'yjs';\nexport { Y };\n"],
+      ),
+    );
+
+    expect(lint({ ...importsOf('app/api/rooms', sync), ...tests })).toEqual({
+      status: 0,
+      problems: [],
+    });
   });
 
   it('leaves the other folders free to import any package', () => {

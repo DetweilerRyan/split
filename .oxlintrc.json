@@ -599,6 +599,25 @@
       }
     },
     {
+      // #336: the app reaches Yjs and Liveblocks only through src/sync/, so their words stay in the
+      // adapter (docs/engineering/naming.md). app/api/ is the server's adapter, and tests build docs.
+      "files": ["app/**"],
+      "excludeFiles": ["app/api/**", "**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(yjs|y-[^/]+|@liveblocks/[^/]+)(/.*)?$",
+                "message": "app/ reaches Yjs and Liveblocks only through src/sync/, which translates them into the domain's words (docs/engineering/code-layout.md)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Core and shell (#299, #116): src/domain/ keeps the full ban, its tests and helpers included,
       // as #296 decided. It comes last, so the exemptions above don't free them. Its names copy the
       // app/** and src/** override's, and oxlintrc.real.test.ts fails when they differ. Its messages
