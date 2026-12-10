@@ -71,6 +71,8 @@ type Story = StoryObj<typeof meta>;
 export const Claiming: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByText('Unclaimed')).toBeVisible();
+    // Only the wine is everyone's, so only its All shows as pressed.
+    await expect(canvas.getAllByRole('button', { name: 'All', pressed: true })).toHaveLength(1);
     await userEvent.click(canvas.getByRole('button', { name: 'Espresso' }));
     await expect(args.onClaim).toHaveBeenCalledWith('item-3', ryan.id);
   },

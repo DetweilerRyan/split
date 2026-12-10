@@ -154,10 +154,12 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
                     <>
                       {' '}
                       {/* A date stays on one line. Text that didn't decode can be any length, so
-                          it wraps as other text does. */}
+                          it wraps: between words where it can, and inside a word that can't fit. */}
                       <span
                         className={
-                          snapshot.rateDate.kind === 'invalid' ? undefined : 'whitespace-nowrap'
+                          snapshot.rateDate.kind === 'invalid'
+                            ? 'wrap-anywhere'
+                            : 'whitespace-nowrap'
                         }
                       >
                         {`(${rateDate})`}

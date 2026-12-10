@@ -38,7 +38,7 @@ export function UnreadableAmount({
 }) {
   if (amount.kind !== 'invalid') return null;
   return (
-    <span id={id} className="block text-xs font-normal break-all text-slate-600">
+    <span id={id} className="block text-xs font-normal wrap-anywhere text-slate-600">
       <span className="font-mono">{amount.raw}</span>
       <UnreadableNote what="amount" />
     </span>
