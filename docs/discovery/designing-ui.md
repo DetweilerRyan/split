@@ -21,7 +21,7 @@ How to design a screen, or a change to one, from the jobs it serves to stories t
    - **Judge each option against the job stories,** and say which jobs it serves worse.
 5. **Narrow the options with the owner.** Offer two or three, with what each gives up, and let the owner choose.
    - **Record each decision as a comment on the issue,** with its date and a link to the artboard it chose.
-   - **Decide low-stakes choices yourself, and list them in the same comment** as the session's calls, which the owner can overrule.
+   - **List the choices you made yourself in the same comment,** as the session's calls. [Deciding or asking the owner](../delivery/submitting-work.md#deciding-or-asking-the-owner) says which those are.
 6. **Build the chosen design as Storybook stories,** one for each state in the union, as [Stories](../engineering/stories.md) says. Show them with `/ui-review`, and record the owner's approval on the issue.
 7. **Hand off to Delivery for wiring.** Connect the components to the app's data, following the [delivery procedures](../delivery/README.md) from the stage the branch is at.
 
