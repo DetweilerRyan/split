@@ -70,6 +70,15 @@ describe('restack', () => {
     });
   });
 
+  it('draws the circles in slot order, with the last to come leaving after those who stay', () => {
+    const drawn = settledStack(stackSpots([ana, ben, cy]));
+    expect(restack(drawn, stackSpots([ana, ben])).map((entry) => entry.key)).toStrictEqual([
+      'face:1',
+      'face:2',
+      'face:3',
+    ]);
+  });
+
   it('lets someone who comes back while leaving join again', () => {
     const leaving = restack(settledStack(stackSpots([ana])), stackSpots([]));
     expect(restack(leaving, stackSpots([ana]))).toStrictEqual([
