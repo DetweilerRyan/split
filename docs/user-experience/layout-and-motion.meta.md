@@ -19,8 +19,9 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **Only a new action or control waits for the person's own action or a load.** What others add to the room isn't covered by that rule; it fades in place. The coordinating session's call in the second review of #353, on 2026-12-10, which scoped "new content" down. **(house choice)**
 - **The duplicate rule "Show others' routine changes with a fade or a colour change only"** was removed in the second review of #353, on 2026-12-10, since "change in place" and "fade in place" already say it. **(house choice)**
 - **The 500 ms window became its own rule,** "Count a change as the person's own only when it starts within 500 ms", in the eighth review of #353, on 2026-12-10. **(house choice)**
-- **"Never let an addition that needs space push content" now starts "Outside a move allowed above",** in the eighth review of #353, on 2026-12-10, so it doesn't forbid an allowed move. **(house choice)**
-- **"Never insert above what the person is reading" covers only what others or the network add,** the coordinating session's call in the tenth review of #353, on 2026-12-10. The person's own input, such as Undo, may restore content there. **(house choice)**
+- **"Never let an addition that needs space push content" now starts "Outside a move allowed above",** in the eighth review of #353, on 2026-12-10, so it doesn't forbid an allowed move. **(house choice)** It became "Outside the moves and insertions this section allows" later the same day, so it doesn't forbid an insertion that can't wait. **(house choice)**
+- **Inserting above what the person is reading is a strong default to avoid, not an absolute.** The owner's feedback on 2026-12-10: "never is a strong word. there should be room for nuance. it should be restated to strongly avoid it and take special care when doing so". Anchoring the scroll position is that special care. **(house choice)**
+- **Inserting above what the person is reading covers only what others or the network add.** The coordinating session's call in the tenth review of #353, on 2026-12-10. The person's own input, such as Undo, may restore content there. **(house choice)**
 
 ## Animation
 

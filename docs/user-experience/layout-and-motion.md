@@ -15,11 +15,13 @@ Serves [_Calm_](design-principles.md#1-calm-the-layout-moves-only-for-the-person
   - **Allowed:** a contained move in a sticky bar announcing who's here, such as a new face arriving.
   - **Not allowed:** reflowing the list the person is reading, or moving a target under their finger.
 - **Otherwise, fade in place what others add or remove,** rather than sliding it in or out.
-- **Outside a move allowed above, never let an addition that needs space push content that's on screen.**
+- **Outside the moves and insertions this section allows, never let an addition that needs space push content that's on screen.**
 - **Close the gap another person's removal leaves only while no part of it is on screen.**
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
-- **Never insert what others or the network add above what the person is reading.** The person's own input, such as Undo, may put content there.
+- **Avoid inserting what others or the network add above what the person is reading.** The person's own input, such as Undo, may put content there.
+- **When it can't wait, keep what they're reading still on screen,** such as by anchoring the scroll position to it.
+- **Make the insertion noticeable without moving it.**
 
 ## Animation
 
