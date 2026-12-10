@@ -3,21 +3,19 @@ import { z } from 'zod';
 import { type Scan, scanForBarriers } from './accessibility';
 import type { Actor, Question } from './actor';
 import { parseRoomPath } from '../../src/domain/room/roomPath';
+import { cell, type TableRow } from './tables';
 
 /** What the create_receipt_room tool gives back besides its text, as the tool declares it. */
 const roomOutput = z.object({ roomUrl: z.url() });
 
-/** The text an MCP tool call returned to an actor. */
-export function ToolResultText(assistant: Actor): Question<string> {
-  return () => {
-    const { content } = assistant.recall('toolResult');
-    return content.map((part) => (part.type === 'text' ? part.text : '')).join('\n');
-  };
-}
-
-/** Whether the server reported the actor's last tool call as failed. */
-export function ToolCallFailed(assistant: Actor): Question<boolean> {
-  return () => assistant.recall('toolResult').isError === true;
+/**
+ * Why the MCP server refused the receipt room the actor last asked for, as the text it returned:
+ * `null` when it made the room.
+ */
+export function RefusalReason(actor: Actor): string | null {
+  const { content, isError } = actor.recall('toolResult');
+  if (isError !== true) return null;
+  return content.map((part) => (part.type === 'text' ? part.text : '')).join('\n');
 }
 
 /** The room link in an actor's tool result, from its structured content. */
@@ -38,15 +36,45 @@ export function ConnectionStatus({ page }: Actor): Locator {
   return page.getByRole('banner').getByRole('button', { name: /^Share\./ });
 }
 
-/** The controls the room's bar keeps in reach: who you are, the menu of actions, and Share. */
-export function ControlsInReach(actor: Actor): readonly Locator[] {
+/** Share, when the actor is alone in the room, so it invites the table rather than showing faces. */
+export function ShareInvitingTheTable(actor: Actor): Locator {
+  return actor.answer(ConnectionStatus).filter({ hasText: 'Invite' });
+}
+
+/** Whether any part of `control` shows on the screen, as Playwright's `toBeInViewport` decides. */
+function isOnScreen(control: Locator): Promise<boolean> {
+  return control.evaluate(
+    (element) =>
+      new Promise<boolean>((resolve) => {
+        const observer = new IntersectionObserver(([entry]) => {
+          observer.disconnect();
+          resolve((entry?.intersectionRatio ?? 0) > 0);
+        });
+        observer.observe(element);
+      }),
+  );
+}
+
+/**
+ * Which of the controls the room's bar keeps in reach are off the screen: who's at the table, the
+ * room's menu, and Share. Empty when all of them show.
+ */
+export async function ControlsOutOfReach(actor: Actor): Promise<readonly string[]> {
   const bar = actor.page.getByRole('banner');
-  return [
+  const controls: readonly (readonly [string, Locator])[] = [
     // The bar names whoever the room knows you as, or asks who you are.
-    bar.getByRole('button', { name: new RegExp(`^(${actor.name}|Who are you\\?)$`) }),
-    bar.getByRole('button', { name: 'More actions', exact: true }),
-    actor.answer(ConnectionStatus),
+    [
+      "who's at the table",
+      bar.getByRole('button', { name: new RegExp(`^(${actor.name}|Who are you\\?)$`) }),
+    ],
+    ["the room's menu", bar.getByRole('button', { name: 'More actions', exact: true })],
+    ['Share', actor.answer(ConnectionStatus)],
   ];
+  const offScreen: string[] = [];
+  for (const [name, control] of controls) {
+    if (!(await isOnScreen(control))) offScreen.push(name);
+  }
+  return offScreen;
 }
 
 /** The top of the room: its title, when and where the meal was, and the restaurant's details. */
@@ -60,40 +88,48 @@ export function RoomTitle({ page }: Actor): Locator {
 }
 
 /**
- * How the room's title is cut short, if it is: whether its text is wider than its box, and whether
- * its box runs past either edge of the screen. Each is `false` when the title shows in full. It
- * wraps rather than clipping lines, so its height isn't checked.
+ * What runs off the actor's screen, so they would have to move the room sideways or miss part of
+ * its title: the title's text wider than its box, the title's box past either edge of the screen,
+ * or the page wider than the screen. Empty when it all fits. The title wraps rather than clipping
+ * lines, so its height isn't checked.
  */
-export function HowTheTitleIsCut(
-  actor: Actor,
-): Promise<{ readonly wider: boolean; readonly past: boolean }> {
-  return actor.answer(RoomTitle).evaluate((title) => {
-    const box = title.getBoundingClientRect();
+export async function WhatRunsOffTheScreen(actor: Actor): Promise<readonly string[]> {
+  const title = await actor.answer(RoomTitle).evaluate((heading) => {
+    const box = heading.getBoundingClientRect();
     return {
-      wider: title.scrollWidth > title.clientWidth,
+      wider: heading.scrollWidth > heading.clientWidth,
       past: box.left < 0 || box.right > window.innerWidth,
     };
   });
-}
-
-/** How far the room's page reaches past the screen's right edge, so it would move sideways. */
-export function SidewaysOverflow({ page }: Actor): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-}
-
-/** The restaurant's details dialog, whatever the receipt is titled. */
-export function RestaurantDetails({ page }: Actor): Locator {
-  return page.getByRole('dialog').filter({
-    has: page.getByRole('button', { name: 'Close restaurant details' }),
-  });
+  const overflow = await actor.page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  return [
+    ...(title.wider ? ["the title's text is wider than its box"] : []),
+    ...(title.past ? ["the title's box runs past the edge of the screen"] : []),
+    ...(overflow > 0 ? [`the page is ${overflow}px wider than the screen`] : []),
+  ];
 }
 
 /**
- * The room's code on the invite card. The card's button names it in words, so the drawing itself is
- * hidden from the accessibility tree, and found by its test id.
+ * The room's code on the invite card, once it's drawn. The card's button names it in words, so the
+ * drawing itself is hidden from the accessibility tree, and found by its test id.
  */
-export function InviteCode(actor: Actor): Locator {
-  return actor.answer(InviteCard).getByTestId('invite-qr');
+export function DrawnInviteCode(actor: Actor): Locator {
+  return actor
+    .answer(InviteCard)
+    .getByTestId('invite-qr')
+    .filter({ has: actor.page.locator('path[d]:not([d=""])') });
+}
+
+/** The invite card, when its button to show a bigger code to scan reads `text`. */
+export function InviteToScan(text: string): Question<Locator> {
+  return (actor) =>
+    actor.answer(InviteCard).filter({
+      has: actor.page
+        .getByRole('button', { name: /bigger code to scan/ })
+        .filter({ hasText: text }),
+    });
 }
 
 /** An item of the open ⋮ menu, by its name. */
@@ -106,13 +142,31 @@ export function InviteCard({ page }: Actor): Locator {
   return page.getByRole('region', { name: 'Invite the table', exact: true });
 }
 
+/** Every line of the receipt, in order. */
+export function ItemRows({ page }: Actor): Locator {
+  return page.getByRole('region', { name: 'Receipt items' }).getByRole('article');
+}
+
 /** One line of the receipt, by the item's name. */
 export function ItemRow(item: string): Question<Locator> {
-  return ({ page }) =>
-    page
-      .getByRole('region', { name: 'Receipt items' })
-      .getByRole('article')
-      .filter({ has: page.getByText(item, { exact: true }) });
+  return (actor) =>
+    actor.answer(ItemRows).filter({ has: actor.page.getByText(item, { exact: true }) });
+}
+
+/** `text` with each character a regular expression treats specially escaped. */
+function literally(text: string): string {
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+}
+
+/**
+ * The receipt's lines as they read when no one has claimed anything: each row's item, then its
+ * price, then "Unclaimed". Rows are a data table's, with "item" and "price" columns.
+ */
+export function UnclaimedLines(rows: readonly TableRow[]): readonly RegExp[] {
+  return rows.map((row) => {
+    const [item, price] = [cell(row, 'item', 'items'), cell(row, 'price', 'items')];
+    return new RegExp(`${literally(item)}.*${literally(price)}.*Unclaimed`);
+  });
 }
 
 /** One person's card under "Per-person totals". */
@@ -127,11 +181,6 @@ export function TotalsFor(person: string): Question<Locator> {
 /** The summary's notice that the receipt's items no longer add up to its printed total. */
 export function TotalMismatchNotice({ page }: Actor): Locator {
   return page.getByRole('status').filter({ hasText: /^Items add up to / });
-}
-
-/** The receipt's title, as the room's top-level heading shows it. */
-export function ReceiptTitle(title: string): Question<Locator> {
-  return ({ page }) => page.getByRole('heading', { level: 1, name: title, exact: true });
 }
 
 /** The home page's steps for starting a room, one item each. */
@@ -167,8 +216,8 @@ export function PaidAt(actor: Actor): Locator {
   return actor.answer(ReceiptHeading).getByRole('paragraph').first();
 }
 
-/** The restaurant details dialog for the receipt titled `title`. */
-export function ReceiptDetails(title: string): Question<Locator> {
+/** The restaurant details window for the receipt titled `title`, which it's named after. */
+export function RestaurantDetails(title: string): Question<Locator> {
   return ({ page }) => page.getByRole('dialog', { name: title, exact: true });
 }
 
