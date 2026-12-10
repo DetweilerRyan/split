@@ -32,7 +32,8 @@ Decide by asking whether this person's own input caused the change. If not, ask 
 
 Apply it by:
 
-- **Keeping the layout still for routine changes others cause,** and never moving what the person is reading or about to tap.
+- **Keeping the layout still for routine changes others cause.**
+- **Avoiding moving what the person is reading or about to tap,** and keeping their place still when it can't be helped.
 - **Offering undo for a change that removes or overwrites something,** rather than asking to confirm.
 - **Interrupting only for what ends the room, or deletes what undo can't restore,** such as a long typed entry.
 - **Telling the person about the rest where they'll look,** without taking their focus.

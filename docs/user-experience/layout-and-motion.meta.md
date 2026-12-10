@@ -20,6 +20,8 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **The duplicate rule "Show others' routine changes with a fade or a colour change only"** was removed in the second review of #353, on 2026-12-10, since "change in place" and "fade in place" already say it. **(house choice)**
 - **The 500 ms window became its own rule,** "Count a change as the person's own only when it starts within 500 ms", in the eighth review of #353, on 2026-12-10. **(house choice)**
 - **"Never let an addition that needs space push content" now starts "Outside a move allowed above",** in the eighth review of #353, on 2026-12-10, so it doesn't forbid an allowed move. **(house choice)** It became "Outside the moves and insertions this section allows" later the same day, so it doesn't forbid an insertion that can't wait. **(house choice)**
+- **"Not allowed" became "Avoid" for reflowing what the person reads, and "Never" for moving a pressed control.** It matches the softened _calm_ of 2026-12-10. **(house choice)**
+- **The additions rule says "avoid" too, and keeping the reader's place covers any move that can't be helped,** not only an insertion. **(house choice)**
 - **Inserting above what the person is reading is a strong default to avoid, not an absolute.** The owner's feedback on 2026-12-10: "never is a strong word. there should be room for nuance. it should be restated to strongly avoid it and take special care when doing so". Anchoring the scroll position is that special care. **(house choice)**
 - **Inserting above what the person is reading covers only what others or the network add.** The coordinating session's call in the tenth review of #353, on 2026-12-10. The person's own input, such as Undo, may restore content there. **(house choice)**
 
@@ -57,7 +59,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **The rule doesn't use Carbon's word "expressive",** since the same section says Material's expressive motion isn't used. The post-merge review renamed it on 2026-12-10, and kept the standard springs for the entrance. **(house choice)**
 - **The crossfade rule no longer repeats _continuity_'s "never counting through numbers",** trimmed in the eighth review of #353, on 2026-12-10. **(house choice)**
 - **What arrives while this phone is opening counts as the screen loading,** the coordinating session's call in the ninth review of #353, on 2026-12-10. **(house choice)**
-- **A move within the bar never shifts a control the person is pressing,** the coordinating session's call in the ninth review of #353, on 2026-12-10, so a press doesn't land on another control. **(house choice)**
+- **A move within the bar never shifts a control the person is pressing,** so a press doesn't land on another control. The coordinating session's call in the ninth review of #353, on 2026-12-10. **(house choice)**
 - **The section also serves _accessibility_,** for its reduced-motion rules, from the ninth review of #353, on 2026-12-10. **(house choice)**
 - **The reduced-motion rules became one bullet, with the scroll-snapped sheet under it,** in the tenth review of #353, on 2026-12-10. **(house choice)**
 
