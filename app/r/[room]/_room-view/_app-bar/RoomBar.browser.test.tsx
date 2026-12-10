@@ -15,6 +15,14 @@ const table = ['Bea', 'Carlo', 'Dana', 'Eli', 'Fran', 'Gio', 'Hana', 'Ivo', 'Jun
 );
 
 /** Online, with the first `count` of the table here. */
+/** `count` people besides you, the first of them the table's. */
+function crowd(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: String(index + 1),
+    name: table[index]?.name ?? `Guest ${index + 1}`,
+  }));
+}
+
 function online(count: number) {
   return { status: 'online', here: table.slice(0, count) } as const;
 }
@@ -173,9 +181,13 @@ describe('RoomBar', () => {
     ).toBe('none');
   });
 
-  it.each([320, 390])(
-    'fits on a %ipx screen, with touch targets of 40px or more',
-    async (width) => {
+  it.each([
+    [320, 9, '+6'],
+    [390, 9, '+6'],
+    [320, 119, '+116'],
+  ])(
+    'fits on a %ipx screen with %i others, showing %s, with touch targets of 40px or more',
+    async (width, others, more) => {
       const { innerWidth, innerHeight } = window;
       await page.viewport(width, 700);
       onTestFinished(() => page.viewport(innerWidth, innerHeight));
@@ -183,8 +195,11 @@ describe('RoomBar', () => {
       const { screen, bar } = await renderBar({
         you: { ...alexandria, name },
         editing: true,
-        whoIsHere: online(9),
+        whoIsHere: { status: 'online', here: crowd(others) },
       });
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('share-circle').elements().at(-1)?.dataset.label).toBe(more),
+      );
       const targets = [
         bar.getByRole('button', { name, exact: true }),
         bar.getByRole('button', { name: 'Done editing receipt' }),

@@ -5,9 +5,13 @@ import { participantNamed } from '@/sync/receiptStore.testing';
 import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
 import { RoomBar } from './RoomBar';
 
-/** Online, with the first `count` of the table here. */
+/** Online, with the first `count` of the table here, then guests once the table is full. */
 function online(count: number): WhoIsHere {
-  return { status: 'online', here: theTable.slice(0, count) };
+  const guests = Array.from({ length: Math.max(0, count - theTable.length) }, (_, index) => ({
+    id: `guest-${index + 1}`,
+    name: `Guest ${index + 1}`,
+  }));
+  return { status: 'online', here: [...theTable.slice(0, count), ...guests] };
 }
 
 const meta = {
@@ -59,6 +63,30 @@ export const TenPeople: Story = {
 
 /** Ten people here, on a 320px phone. */
 export const TenPeopleSmallPhone: Story = { ...TenPeople, globals: smallPhone };
+
+/** Twenty people here: three faces, then +16. */
+export const TwentyPeople: Story = {
+  args: { whoIsHere: online(19) },
+  globals: smallPhone,
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('button', { name: 'Share. Connected, 20 people here' }),
+    ).toBeVisible();
+    await expect(canvas.getAllByTestId('share-circle').at(-1)).toHaveAttribute('data-label', '+16');
+  },
+};
+
+/** A hundred people here, on a 320px phone: three faces, then +96, and the bar still fits. */
+export const HundredPeopleSmallPhone: Story = {
+  args: { whoIsHere: online(99) },
+  globals: smallPhone,
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('button', { name: 'Share. Connected, 100 people here' }),
+    ).toBeVisible();
+    await expect(canvas.getAllByTestId('share-circle').at(-1)).toHaveAttribute('data-label', '+96');
+  },
+};
 
 /** The ⋮ menu open, listing every action. */
 export const MenuOpen: Story = {
