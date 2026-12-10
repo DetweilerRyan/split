@@ -48,9 +48,13 @@ describe('nextWhoIsHere', () => {
       fc.property(fc.array(fc.tuple(signal, others), { maxLength: 30 }), (steps) => {
         let whoIsHere: WhoIsHere = { status: 'opening' };
         for (const [next, reading] of steps) {
+          const wasOnline = whoIsHere.status === 'online';
           const before: readonly Person[] | null =
             whoIsHere.status === 'reconnecting' ? whoIsHere.here : null;
           whoIsHere = nextWhoIsHere(whoIsHere, next, reading);
+          if (wasOnline && next.kind === 'awarenessChanged') {
+            expect(whoIsHere).toStrictEqual({ status: 'online', here: reading });
+          }
           if (reconnects(next)) {
             expect(whoIsHere).toStrictEqual({ status: 'online', here: reading });
           }
