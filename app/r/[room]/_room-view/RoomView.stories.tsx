@@ -243,6 +243,9 @@ export const Converted: Story = {
   args: { room: dinnerOf(partlyClaimed, inDollars) },
 };
 
+/** The same on a 320px phone, where the rate's date stays on one line. */
+export const ConvertedSmallPhone: Story = { ...Converted, globals: smallPhone };
+
 /** Refreshing the rate fails, as offline: the editor keeps the day-old rate, and says so. */
 export const RateRefreshFailed: Story = {
   args: {
@@ -289,6 +292,9 @@ export const UnreadableValues: Story = {
     ),
   },
 };
+
+/** The same on a 320px phone, where the unreadable price wraps between its words. */
+export const UnreadableValuesSmallPhone: Story = { ...UnreadableValues, globals: smallPhone };
 
 /** A big table's receipt: forty items with long names. */
 export const LongReceipt: Story = {

@@ -206,6 +206,17 @@ describe('UnclaimedBanner', () => {
     await expect.element(screen.getByRole('progressbar')).not.toBeInTheDocument();
   });
 
+  it.each(['all', 'unclaimed', 'mine'] as const)(
+    'shows the %s filter as the one pressed while it is chosen',
+    async (filter) => {
+      const { screen } = await renderBanner({ filter });
+      await expect
+        .element(screen.getByRole('button', { name: filter, exact: true, pressed: true }))
+        .toBeVisible();
+      await expect.element(screen.getByRole('button', { pressed: false })).toHaveLength(2);
+    },
+  );
+
   it('chooses each filter from its button', async () => {
     const { screen, onFilter } = await renderBanner();
     await userEvent.click(screen.getByRole('button', { name: 'unclaimed' }));

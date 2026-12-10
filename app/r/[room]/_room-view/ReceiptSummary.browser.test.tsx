@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { defaultCurrencyCode } from '@/domain/money/currency';
-import { userEvent } from 'vitest/browser';
+import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
   type RoomMeta,
@@ -256,5 +256,66 @@ describe('ReceiptSummary', () => {
     await expect
       .element(screen.getByRole('definition').and(screen.getByText('1.0800 USD / EUR')))
       .toBeVisible();
+  });
+});
+
+/**
+ * How many lines `text` spans where `locator`'s element shows it: 1 when it isn't broken. It
+ * measures the line boxes of the text node that holds it.
+ */
+function linesSpannedBy(locator: Locator, text: string): number {
+  const walker = document.createTreeWalker(locator.element(), NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const start = node.textContent?.indexOf(text) ?? -1;
+    if (start === -1) continue;
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + text.length);
+    const tops = [...range.getClientRects()]
+      .filter(({ width }) => width > 0)
+      .map(({ top }) => Math.round(top));
+    return new Set(tops).size;
+  }
+  throw new Error(`No text node holds "${text}"`);
+}
+
+describe('ReceiptSummary: on a phone', () => {
+  /**
+   * The summary of a dollar view of the receipt at a rate from `rateDate`, in the page's column
+   * as the room places it, on a screen `width` pixels wide. It gives the rate's term, and whether
+   * the page fits the screen's width.
+   */
+  async function renderOnPhone(width: number, rateDate: string) {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(width, 700);
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    const screen = await render(
+      <div className="page-column">
+        <ReceiptSummary
+          snapshot={receiptWith({ displayCurrency: 'USD', rate: 1.08, rateDate })}
+          onCopySummary={vi.fn()}
+        />
+      </div>,
+      { wrapper: fakeViewerLocale().wrapper },
+    );
+    const root = screen.container.ownerDocument.documentElement;
+    return {
+      term: screen.getByRole('term').filter({ hasText: 'Exchange rate' }),
+      fitsWidth: () => root.scrollWidth <= root.clientWidth,
+    };
+  }
+
+  it.each([320, 390])("keeps the rate's date on one line, on a %ipx screen", async (width) => {
+    const { term, fitsWidth } = await renderOnPhone(width, '2026-03-06');
+    await expect.element(term).toHaveTextContent('Exchange rate (2026-03-06)');
+    expect(linesSpannedBy(term, '(2026-03-06)')).toBe(1);
+    expect(fitsWidth()).toBe(true);
+  });
+
+  it("wraps a long rate's date that isn't a date inside a 320px screen", async () => {
+    const written = 'the Friday before last, just after the bank closed';
+    const { term, fitsWidth } = await renderOnPhone(320, written);
+    await expect.element(term).toHaveTextContent(`Exchange rate (${written}) Can't read this date`);
+    expect(fitsWidth()).toBe(true);
   });
 });

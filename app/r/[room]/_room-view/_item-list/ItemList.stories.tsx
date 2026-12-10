@@ -84,7 +84,10 @@ export const Editing: Story = {
   },
 };
 
-/** Long names, which wrap, and a price a peer stored that doesn't read as an amount. */
+/**
+ * Long names, which wrap, and a price a peer stored that doesn't read as an amount, which wraps
+ * between its words.
+ */
 export const LongTextAndUnreadablePrice: Story = {
   args: listFor([
     {
@@ -95,6 +98,12 @@ export const LongTextAndUnreadablePrice: Story = {
     },
     { name: 'Coperto', en: 'Cover charge', eur: 'two euros fifty per person', claimedBy: [] },
   ]),
+};
+
+/** The same on a 320px phone. */
+export const LongTextAndUnreadablePriceSmallPhone: Story = {
+  ...LongTextAndUnreadablePrice,
+  globals: { viewport: { value: 'smallPhone', isRotated: false } },
 };
 
 /** The same price that doesn't read, while editing: the field is blank, with a note. */

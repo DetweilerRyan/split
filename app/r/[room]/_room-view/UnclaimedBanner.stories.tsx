@@ -53,10 +53,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Some items claimed: the bar fills, and the chip says how much money is left. */
+/**
+ * Some items claimed: the bar fills, and the chip says how much money is left. The chosen filter
+ * shows as pressed.
+ */
 export const PartlyClaimed: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByText('€10.30 unclaimed')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'all', pressed: true })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'unclaimed' }));
     await expect(args.onFilter).toHaveBeenCalledWith('unclaimed');
   },
