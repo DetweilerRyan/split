@@ -123,6 +123,8 @@ describe('EditReceiptDrawer: the receipt', () => {
     const { screen } = await renderDrawer(inDollars);
     for (const name of [
       'Bank charge (display currency)',
+      'Tax (EUR)',
+      'Service charge (EUR)',
       'Card tip (EUR)',
       'Cash tip (EUR)',
       /^Rate/,
@@ -147,6 +149,37 @@ describe('EditReceiptDrawer: the receipt', () => {
     await userEvent.fill(cash, '3');
     await userEvent.tab();
     expect(onMeta).toHaveBeenLastCalledWith('cashTipEur', 3);
+  });
+
+  it('shows the tax and service charge, 0 when there are none, and sets each to the amount you type', async () => {
+    const { screen, onMeta } = await renderDrawer({ tax: 1.6 });
+    const tax = screen.getByRole('textbox', { name: 'Tax (EUR)' });
+    const service = screen.getByRole('textbox', { name: 'Service charge (EUR)' });
+    await expect.element(tax).toHaveValue('1.60');
+    await expect.element(service).toHaveValue('0.00');
+    await userEvent.fill(tax, '2,40');
+    await userEvent.tab();
+    expect(onMeta).toHaveBeenLastCalledWith('tax', 2.4);
+    await userEvent.fill(service, '3');
+    await userEvent.tab();
+    expect(onMeta).toHaveBeenLastCalledWith('serviceCharge', 3);
+  });
+
+  it("keeps a tax that isn't a number in its field, says so, and sets nothing", async () => {
+    const { screen, onMeta } = await renderDrawer();
+    const tax = screen.getByRole('textbox', { name: 'Tax (EUR)' });
+    await userEvent.fill(tax, 'ten');
+    await userEvent.tab();
+    await expect.element(tax).toHaveValue('ten');
+    await expect.element(tax).toHaveAccessibleDescription('Type a number, such as 12.50.');
+    expect(onMeta).not.toHaveBeenCalled();
+  });
+
+  it("leaves a service charge that isn't an amount out of its field, and shows it below, marked", async () => {
+    const { screen } = await renderDrawer({ serviceCharge: 'two euros' });
+    const service = screen.getByRole('textbox', { name: 'Service charge (EUR)', exact: true });
+    await expect.element(service).toHaveValue('');
+    await expect.element(service).toHaveAccessibleDescription("two euros Can't read this amount");
   });
 
   it('leaves the bank charge empty until there is one, and sets it to the amount you type', async () => {

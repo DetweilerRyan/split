@@ -29,6 +29,13 @@ function item(id: string, eur: number, claimed: boolean): ReceiptItem {
   };
 }
 
+/** What's left unassigned on top of the items: `amounts`, and 0 of the rest. */
+function unassignedOnly(
+  amounts: Partial<Parameters<typeof UnclaimedBanner>[0]['unassigned']>,
+): Parameters<typeof UnclaimedBanner>[0]['unassigned'] {
+  return { unassignedTax: 0, unassignedServiceCharge: 0, unassignedTip: 0, ...amounts };
+}
+
 async function renderBanner(props: Partial<Parameters<typeof UnclaimedBanner>[0]> = {}) {
   const onFilter = vi.fn();
   const items = [item('item-0', 10, true), item('item-1', 4, false)];
@@ -37,7 +44,7 @@ async function renderBanner(props: Partial<Parameters<typeof UnclaimedBanner>[0]
       items={items}
       participants={[alex]}
       currency={euro}
-      unassignedTip={0}
+      unassigned={unassignedOnly({})}
       filter="all"
       onFilter={onFilter}
       {...props}
@@ -182,7 +189,10 @@ describe('UnclaimedBanner', () => {
   });
 
   it('adds a tip no one is charged to the money unclaimed, describing the bar with both', async () => {
-    const { screen } = await renderBanner({ items: [item('item-0', 10, false)], unassignedTip: 6 });
+    const { screen } = await renderBanner({
+      items: [item('item-0', 10, false)],
+      unassigned: unassignedOnly({ unassignedTip: 6 }),
+    });
     await expect
       .element(screen.getByRole('progressbar', { name: 'Claimed' }))
       .toHaveAccessibleDescription('€10.00 + €6.00 tip unclaimed');
@@ -190,18 +200,41 @@ describe('UnclaimedBanner', () => {
 
   it('adds a tip no one is charged after the count of items unclaimed', async () => {
     const items = [item('item-0', 0, false), item('item-1', -3, false)];
-    const { screen } = await renderBanner({ items, unassignedTip: 6 });
+    const { screen } = await renderBanner({
+      items,
+      unassigned: unassignedOnly({ unassignedTip: 6 }),
+    });
     await expect.element(screen.getByText('2 items + €6.00 tip unclaimed')).toBeVisible();
   });
 
   it('shows a tip no one is charged, rather than all claimed, once every item is claimed', async () => {
-    const { screen } = await renderBanner({ items: [item('item-0', -3, true)], unassignedTip: 6 });
+    const { screen } = await renderBanner({
+      items: [item('item-0', -3, true)],
+      unassigned: unassignedOnly({ unassignedTip: 6 }),
+    });
     await expect.element(screen.getByText('€6.00 tip unclaimed')).toBeVisible();
     await expect.element(screen.getByText('All claimed')).not.toBeInTheDocument();
   });
 
+  it('adds tax, a service charge and a tip no one is charged, in that order, after the money unclaimed', async () => {
+    const { screen } = await renderBanner({
+      items: [item('item-0', 16, false)],
+      unassigned: unassignedOnly({
+        unassignedTax: 1.6,
+        unassignedServiceCharge: 2,
+        unassignedTip: 3,
+      }),
+    });
+    await expect
+      .element(screen.getByText('€16.00 + €1.60 tax + €2.00 service charge + €3.00 tip unclaimed'))
+      .toBeVisible();
+  });
+
   it('shows a tip no one is charged, without a bar, when the receipt has no items', async () => {
-    const { screen } = await renderBanner({ items: [], unassignedTip: 6 });
+    const { screen } = await renderBanner({
+      items: [],
+      unassigned: unassignedOnly({ unassignedTip: 6 }),
+    });
     await expect.element(screen.getByText('€6.00 tip unclaimed')).toBeVisible();
     await expect.element(screen.getByRole('progressbar')).not.toBeInTheDocument();
   });

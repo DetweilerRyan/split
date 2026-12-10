@@ -38,7 +38,13 @@ export function buildExportText(snapshot: RoomSnapshot, locale: Locale): string 
     );
     if (bank !== null) lines.push(`💳 Bank charged: ${bank}`);
   }
-  // A readable card tip is in each person's total already, so only one that didn't decode is written.
+  // A readable tax, service charge or card tip is in each person's total already, so only one that
+  // didn't decode is written here. Each person's part of tax and service charge is under their name.
+  ADDED_CHARGES.forEach(({ field, label }) => {
+    const charge = snapshot[field];
+    if (charge.kind === 'invalid')
+      lines.push(`➕ ${label}: ${charge.raw} (can't read this amount)`);
+  });
   const { cardTipEur } = snapshot;
   if (cardTipEur.kind === 'invalid') {
     lines.push(`💳 Card tip: ${cardTipEur.raw} (can't read this amount)`);
@@ -54,7 +60,16 @@ export function buildExportText(snapshot: RoomSnapshot, locale: Locale): string 
   return lines.join('\n');
 }
 
-/** A participant's line in the summary and a line for each item they share, or none without totals. */
+/** What the receipt adds on top of its items, each with its field and how the summary names it. */
+const ADDED_CHARGES = [
+  { field: 'tax', label: 'Tax', part: 'taxShare' },
+  { field: 'serviceCharge', label: 'Service charge', part: 'serviceChargeShare' },
+] as const;
+
+/**
+ * A participant's line in the summary, a line for each item they share, and one for their part of
+ * the tax and of the service charge, when it isn't 0. None without totals.
+ */
 function personLines(
   snapshot: RoomSnapshot,
   math: ReceiptMath,
@@ -80,6 +95,9 @@ function personLines(
         ? `${item.eur.raw} (can't read this amount)`
         : fmt(fromMinor(share.minor, math.currency));
     lines.push(`  • ${item.name}: ${amount}${shares.length > 1 ? ` (1/${shares.length})` : ''}`);
+  });
+  ADDED_CHARGES.forEach(({ label, part }) => {
+    if (total[part] !== 0) lines.push(`  • ${label}: ${fmt(total[part])}`);
   });
   return lines;
 }

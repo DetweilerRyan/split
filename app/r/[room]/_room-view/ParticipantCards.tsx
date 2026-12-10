@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import { formatRate } from '@/domain/money/amount';
+import { amountOrZero, formatRate } from '@/domain/money/amount';
 import { formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import { computeReceiptMath } from '@/domain/receipt/math';
@@ -17,6 +17,30 @@ function RateOf({ rateDate }: Pick<RoomSnapshot, 'rateDate'>) {
     <>
       {`rate of ${rateDateText(rateDate) ?? 'unknown date'}`}
       {rateDate.kind === 'invalid' && <UnreadableNote what="date" />}
+    </>
+  );
+}
+
+type AddedChargePartProps = {
+  /** What the receipt adds, as a person's part of it reads, such as "tax". */
+  readonly term: string;
+  /** The receipt's amount of it, as the room stores it. */
+  readonly amount: RoomSnapshot['tax'];
+  /** The person's part of it, in major units of the receipt's currency. */
+  readonly part: number;
+  readonly format: (amount: number) => string;
+};
+
+/**
+ * A person's part of the receipt's tax or service charge, after the items they claim, or nothing
+ * when the receipt has none. It's marked when the receipt's amount didn't decode, which counts as 0.
+ */
+function AddedChargePart({ term, amount, part, format }: AddedChargePartProps) {
+  if (amount.kind !== 'invalid' && amountOrZero(amount) === 0) return null;
+  return (
+    <>
+      {` · ${term} ${format(part)}`}
+      {amount.kind === 'invalid' && <UnreadableNote what={term} />}
     </>
   );
 }
@@ -47,8 +71,20 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
                 <div>
                   <h3 className="font-bold text-slate-900">{participant.name}</h3>
                   <p className="text-xs text-slate-500">
-                    Items {fmt(totals.itemsSubtotal)} · tips{' '}
-                    {fmt(totals.cardTipShare + totals.cashTipShare)}
+                    Items {fmt(totals.itemsSubtotal)}
+                    <AddedChargePart
+                      term="tax"
+                      amount={snapshot.tax}
+                      part={totals.taxShare}
+                      format={fmt}
+                    />
+                    <AddedChargePart
+                      term="service charge"
+                      amount={snapshot.serviceCharge}
+                      part={totals.serviceChargeShare}
+                      format={fmt}
+                    />{' '}
+                    · tips {fmt(totals.cardTipShare + totals.cashTipShare)}
                     {math.unreadableTips.map((tip) => (
                       <UnreadableNote key={tip} what={`${tip} tip`} />
                     ))}

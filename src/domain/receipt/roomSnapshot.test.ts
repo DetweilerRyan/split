@@ -207,6 +207,8 @@ describe('roomMetaSchema', () => {
       purchasedAt: { kind: 'empty' },
       mealType: '',
       total: { kind: 'empty' },
+      tax: { kind: 'empty' },
+      serviceCharge: { kind: 'empty' },
       cardTipEur: { kind: 'empty' },
       cashTipEur: { kind: 'empty' },
       bankUsd: { kind: 'empty' },

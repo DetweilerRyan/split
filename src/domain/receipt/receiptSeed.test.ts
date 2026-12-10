@@ -100,6 +100,8 @@ describe('receiptSeedSchema', () => {
         ...seed,
         currency,
         total: most,
+        tax: most,
+        serviceCharge: -most,
         cardTipEur: most,
         cashTipEur: most,
         bankUsd: 100_000_000_000,
@@ -117,6 +119,10 @@ describe('receiptSeedSchema', () => {
         `cashTipEur ${tipLimit(currency, digits)}`,
       ]);
       expect(problems({ ...atLimit, total: past })).toStrictEqual([`total ${limit}`]);
+      expect(problems({ ...atLimit, tax: past })).toStrictEqual([`tax ${limit}`]);
+      expect(problems({ ...atLimit, serviceCharge: -past })).toStrictEqual([
+        `serviceCharge ${limit}`,
+      ]);
       expect(problems({ ...atLimit, total: -past })).toStrictEqual([`total ${limit}`]);
       expect(
         problems({
@@ -247,10 +253,10 @@ describe('receiptSeedSchema', () => {
   });
 
   it("keeps a receipt's sums at the limit safe integers of minor units, in any currency", () => {
-    // MAX_MINOR's arithmetic: the most items a seed holds and its two tips, each at the limit,
-    // add up to a safe integer of minor units, with room to spare.
-    expect((MAX_ITEMS + 2) * MAX_MINOR).toBe(2.02e15);
-    expect((MAX_ITEMS + 2) * MAX_MINOR * 4).toBeLessThanOrEqual(Number.MAX_SAFE_INTEGER);
+    // MAX_MINOR's arithmetic: the most items a seed holds, its tax, service charge and two tips,
+    // each at the limit, add up to a safe integer of minor units, with room to spare.
+    expect((MAX_ITEMS + 4) * MAX_MINOR).toBe(2.04e15);
+    expect((MAX_ITEMS + 4) * MAX_MINOR * 4).toBeLessThanOrEqual(Number.MAX_SAFE_INTEGER);
     // Each currency's limit is MAX_MINOR minor units, whatever its decimals.
     for (const code of iso4217.known) {
       const currency = currencyCodeSchema.decode(code);
@@ -366,6 +372,38 @@ describe('receiptSeedSchema', () => {
     expect(problems({ ...seed, currency: 'EUR', total: 11.5, items })).toEqual([]);
   });
 
+  it('accepts items, tax and service charge that add up to the total, and decodes them', () => {
+    const items = [{ id: 'item-0', name: 'Burger', en: 'Burger', eur: 16 }];
+    const taxed = { ...seed, total: 19.6, tax: 1.6, serviceCharge: 2, items };
+    expect(problems(taxed)).toEqual([]);
+    const decoded = receiptSeedSchema.parse(taxed);
+    expect([decoded.tax, decoded.serviceCharge]).toStrictEqual([1.6, 2]);
+  });
+
+  it('decodes a seed with no tax or service charge without them, so it encodes back to itself', () => {
+    const decoded = receiptSeedSchema.parse(seed);
+    expect(decoded).not.toHaveProperty('tax');
+    expect(decoded).not.toHaveProperty('serviceCharge');
+    expect(receiptSeedSchema.encode(decoded)).toStrictEqual(seed);
+  });
+
+  it('names the tax and service charge in the sum when the receipt has either', () => {
+    const items = [{ id: 'item-0', name: 'Burger', en: 'Burger', eur: 16 }];
+    expect(problems({ ...seed, total: 20, tax: 1.6, items })).toEqual([
+      'total is 20.00 USD, but the items, tax and service charge add up to 17.60 USD, 2.40 USD less; find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item',
+    ]);
+    expect(problems({ ...seed, total: 16, serviceCharge: 2, items })).toEqual([
+      'total is 16.00 USD, but the items, tax and service charge add up to 18.00 USD, 2.00 USD more; remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
+    ]);
+  });
+
+  it('refuses a tax or service charge that is not a number', () => {
+    expect(problems({ ...seed, tax: '1.60', serviceCharge: null })).toEqual([
+      'tax must be a finite number',
+      'serviceCharge must be a finite number',
+    ]);
+  });
+
   it.each([
     ['EUR', 10.01, 10],
     ['EUR', 9.99, 10],
@@ -383,7 +421,7 @@ describe('receiptSeedSchema', () => {
       'EUR',
       10.02,
       10,
-      'total is 10.02 EUR, but the items add up to 10.00 EUR, 0.02 EUR less; find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item',
+      'total is 10.02 EUR, but the items add up to 10.00 EUR, 0.02 EUR less; find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item',
     ],
     [
       'JPY',
@@ -395,7 +433,7 @@ describe('receiptSeedSchema', () => {
       'KWD',
       10.002,
       10,
-      'total is 10.002 KWD, but the items add up to 10.000 KWD, 0.002 KWD less; find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item',
+      'total is 10.002 KWD, but the items add up to 10.000 KWD, 0.002 KWD less; find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item',
     ],
   ])(
     'refuses a %s total of %s for items of %s, giving the sum, the total and the difference',
@@ -426,13 +464,13 @@ describe('receiptSeedSchema', () => {
   it('says to find the missed line when the items add up to less than the total', () => {
     const items = [{ id: 'item-0', name: 'Pizza', en: 'Pizza', eur: 19 }];
     expect(problems({ ...seed, currency: 'EUR', total: 22.8, items })).toEqual([
-      'total is 22.80 EUR, but the items add up to 19.00 EUR, 3.80 EUR less; find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item',
+      'total is 22.80 EUR, but the items add up to 19.00 EUR, 3.80 EUR less; find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item',
     ]);
   });
 
   it('compares a seed that names no currency in USD', () => {
     expect(problems({ ...seed, total: 5.02 })).toEqual([
-      'total is 5.02 USD, but the items add up to 5.00 USD, 0.02 USD less; find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item',
+      'total is 5.02 USD, but the items add up to 5.00 USD, 0.02 USD less; find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item',
     ]);
   });
 
@@ -452,7 +490,7 @@ describe('receiptSeedSchema', () => {
       { code: 'custom', path: ['total'] },
     ]);
     expect(formatSeedIssues(encoded.error?.issues ?? [])).toStrictEqual([
-      'total is 6.00 USD, but the items add up to 5.00 USD, 1.00 USD less; find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item',
+      'total is 6.00 USD, but the items add up to 5.00 USD, 1.00 USD less; find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item',
     ]);
   });
 
@@ -580,137 +618,147 @@ describe('receiptSeedSchema', () => {
   // through the room's codecs (#183) changed only the website's description: an email is refused.
   // Reading a display currency equal to the receipt's as none (#262) changed the descriptions of
   // displayCurrency and bankUsd. The required total (#235) added `total`, and changed the items'
-  // description: tax, service charges and discounts are now items.
+  // description: tax, service charges and discounts are now items. Splitting tax and service charge
+  // by claims (#352) added `tax` and `serviceCharge`, and took them out of the items' and the
+  // total's descriptions.
   it('serves the MCP tool the input schema it served before it was readonly', () => {
     expect(receiptSeedSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' }))
       .toMatchInlineSnapshot(`
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "properties": {
-          "address": {
-            "description": "Restaurant street address as printed on the receipt. Omit when not printed.",
-            "maxLength": 200,
-            "type": "string",
-          },
-          "bankUsd": {
-            "description": "Bank/card charge in the display currency (USD when displayCurrency is omitted or equals currency). Overrides rate when set. Use 0 when unknown.",
-            "type": "number",
-          },
-          "cardTipEur": {
-            "description": "Tip paid by card, in the receipt currency, never negative. Use 0 when unknown.",
-            "minimum": 0,
-            "type": "number",
-          },
-          "cashTipEur": {
-            "description": "Tip paid in cash, in the receipt currency, never negative. Use 0 when unknown.",
-            "minimum": 0,
-            "type": "number",
-          },
-          "currency": {
-            "description": "ISO 4217 code printed on the receipt (EUR, JPY, KWD, ...). Omitted means USD. Ask the user if it cannot be determined.",
-            "type": "string",
-          },
-          "displayCurrency": {
-            "description": "ISO 4217 code that participant shares are converted to. Only set when the user supplies it. A code equal to currency is read as omitted.",
-            "type": "string",
-          },
-          "items": {
-            "description": "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. When the unit price doesn't divide the line's printed amount evenly, put the leftover on its last entry, so each line's entries add up to its printed amount. Enter each tax, service charge, discount, deposit and cash-rounding line as an item, with a negative eur for one that takes money off. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur must equal total.",
-            "items": {
-              "properties": {
-                "en": {
-                  "description": "English translation or concise explanation; repeat the name for English receipts.",
-                  "maxLength": 200,
-                  "type": "string",
-                },
-                "eur": {
-                  "description": "Price of a SINGLE unit in the receipt currency (field name is historical). Use numbers, not formatted strings.",
-                  "type": "number",
-                },
-                "id": {
-                  "description": "Sequential unique ID in printed order: item-0, item-1, ...",
-                  "maxLength": 64,
-                  "type": "string",
-                },
-                "name": {
-                  "description": "Item text as printed on the receipt. Multi-quantity items are suffixed "(1/2)", "(2/2)".",
-                  "maxLength": 200,
-                  "type": "string",
-                },
-              },
-              "required": [
-                "id",
-                "name",
-                "en",
-                "eur",
-              ],
-              "type": "object",
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "type": "array",
-          },
-          "mealType": {
-            "description": "Short agent-inferred label for the occasion, e.g. "Dinner", "Birthday dinner", "Thanksgiving lunch". Omit when there is no basis for a guess.",
-            "maxLength": 64,
-            "type": "string",
-          },
-          "phone": {
-            "description": "Restaurant phone number as printed, with at least one digit. Omit when not printed.",
-            "maxLength": 64,
-            "type": "string",
-          },
-          "purchasedAt": {
-            "description": "When the meal was paid, the local time printed on the receipt, converted from the printed form to YYYY-MM-DDTHH:MM (or YYYY-MM-DD if no time). Omit when not printed.",
-            "maxLength": 32,
-            "type": "string",
-          },
-          "rate": {
-            "description": "1 receipt-currency unit in the display currency. Never invent a rate; omit unless the user supplies one.",
-            "exclusiveMinimum": 0,
-            "maximum": 1000000000,
-            "type": "number",
-          },
-          "rateDate": {
-            "description": "Date of the rate, YYYY-MM-DD.",
-            "maxLength": 32,
-            "type": "string",
-          },
-          "roster": {
-            "description": "Participant names. Use [] when unknown.",
-            "items": {
+        {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "properties": {
+            "address": {
+              "description": "Restaurant street address as printed on the receipt. Omit when not printed.",
               "maxLength": 200,
               "type": "string",
             },
-            "maxItems": 50,
-            "type": "array",
+            "bankUsd": {
+              "description": "Bank/card charge in the display currency (USD when displayCurrency is omitted or equals currency). Overrides rate when set. Use 0 when unknown.",
+              "type": "number",
+            },
+            "cardTipEur": {
+              "description": "Tip paid by card, in the receipt currency, never negative. Use 0 when unknown.",
+              "minimum": 0,
+              "type": "number",
+            },
+            "cashTipEur": {
+              "description": "Tip paid in cash, in the receipt currency, never negative. Use 0 when unknown.",
+              "minimum": 0,
+              "type": "number",
+            },
+            "currency": {
+              "description": "ISO 4217 code printed on the receipt (EUR, JPY, KWD, ...). Omitted means USD. Ask the user if it cannot be determined.",
+              "type": "string",
+            },
+            "displayCurrency": {
+              "description": "ISO 4217 code that participant shares are converted to. Only set when the user supplies it. A code equal to currency is read as omitted.",
+              "type": "string",
+            },
+            "items": {
+              "description": "Receipt lines in printed order. CRITICAL: unroll quantities > 1 into separate 1x entries at the unit price. When the unit price doesn't divide the line's printed amount evenly, put the leftover on its last entry, so each line's entries add up to its printed amount. Enter each discount, deposit and cash-rounding line as an item, with a negative eur for one that takes money off. Never enter tax or a service charge as an item: they go in tax and serviceCharge. Never add a subtotal, or VAT already in the prices, as an item. The sum of eur, plus tax and serviceCharge, must equal total.",
+              "items": {
+                "properties": {
+                  "en": {
+                    "description": "English translation or concise explanation; repeat the name for English receipts.",
+                    "maxLength": 200,
+                    "type": "string",
+                  },
+                  "eur": {
+                    "description": "Price of a SINGLE unit in the receipt currency (field name is historical). Use numbers, not formatted strings.",
+                    "type": "number",
+                  },
+                  "id": {
+                    "description": "Sequential unique ID in printed order: item-0, item-1, ...",
+                    "maxLength": 64,
+                    "type": "string",
+                  },
+                  "name": {
+                    "description": "Item text as printed on the receipt. Multi-quantity items are suffixed "(1/2)", "(2/2)".",
+                    "maxLength": 200,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "en",
+                  "eur",
+                ],
+                "type": "object",
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "type": "array",
+            },
+            "mealType": {
+              "description": "Short agent-inferred label for the occasion, e.g. "Dinner", "Birthday dinner", "Thanksgiving lunch". Omit when there is no basis for a guess.",
+              "maxLength": 64,
+              "type": "string",
+            },
+            "phone": {
+              "description": "Restaurant phone number as printed, with at least one digit. Omit when not printed.",
+              "maxLength": 64,
+              "type": "string",
+            },
+            "purchasedAt": {
+              "description": "When the meal was paid, the local time printed on the receipt, converted from the printed form to YYYY-MM-DDTHH:MM (or YYYY-MM-DD if no time). Omit when not printed.",
+              "maxLength": 32,
+              "type": "string",
+            },
+            "rate": {
+              "description": "1 receipt-currency unit in the display currency. Never invent a rate; omit unless the user supplies one.",
+              "exclusiveMinimum": 0,
+              "maximum": 1000000000,
+              "type": "number",
+            },
+            "rateDate": {
+              "description": "Date of the rate, YYYY-MM-DD.",
+              "maxLength": 32,
+              "type": "string",
+            },
+            "roster": {
+              "description": "Participant names. Use [] when unknown.",
+              "items": {
+                "maxLength": 200,
+                "type": "string",
+              },
+              "maxItems": 50,
+              "type": "array",
+            },
+            "serviceCharge": {
+              "description": "Service charge the receipt adds, such as a printed gratuity or service line, in the receipt currency, all such lines added together. It is split in proportion to what each person claims. Never put a tip the diners added here: use cardTipEur or cashTipEur. Omit it, or use 0, when none is printed.",
+              "type": "number",
+            },
+            "tax": {
+              "description": "Tax the receipt adds on top of the item prices, in the receipt currency, all tax lines added together. It is split in proportion to what each person claims. Omit it, or use 0, when the prices include tax, such as VAT already in European prices, or when none is printed.",
+              "type": "number",
+            },
+            "title": {
+              "description": "Restaurant or receipt title. Use the merchant name, or "Receipt" if unknown.",
+              "maxLength": 200,
+              "type": "string",
+            },
+            "total": {
+              "description": "The grand total printed on the receipt, before any tip, in the receipt currency: the amount the receipt's own lines add up to, any cash rounding included. Enter discounts, deposits and rounding lines as items, so the items, tax and serviceCharge add up to it.",
+              "type": "number",
+            },
+            "website": {
+              "description": "Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when no website is printed, such as when only an email, a social handle, a phone number or an IP address is.",
+              "maxLength": 200,
+              "type": "string",
+            },
           },
-          "title": {
-            "description": "Restaurant or receipt title. Use the merchant name, or "Receipt" if unknown.",
-            "maxLength": 200,
-            "type": "string",
-          },
-          "total": {
-            "description": "The grand total printed on the receipt, before any tip, in the receipt currency: the amount the receipt's own lines add up to, any cash rounding included. Enter tax, service charges, discounts, deposits and rounding lines as items, so the items add up to it.",
-            "type": "number",
-          },
-          "website": {
-            "description": "Restaurant website as printed, such as daenzoal29.com or https://daenzoal29.com/menu. Omit when no website is printed, such as when only an email, a social handle, a phone number or an IP address is.",
-            "maxLength": 200,
-            "type": "string",
-          },
-        },
-        "required": [
-          "title",
-          "total",
-          "cardTipEur",
-          "cashTipEur",
-          "bankUsd",
-          "roster",
-          "items",
-        ],
-        "type": "object",
-      }
-    `);
+          "required": [
+            "title",
+            "total",
+            "cardTipEur",
+            "cashTipEur",
+            "bankUsd",
+            "roster",
+            "items",
+          ],
+          "type": "object",
+        }
+      `);
   });
 });

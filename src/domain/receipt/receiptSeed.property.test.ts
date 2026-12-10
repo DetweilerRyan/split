@@ -396,6 +396,26 @@ function items(
     );
 }
 
+/**
+ * A tax and a service charge, each left out or counting as whole minor units of a currency with
+ * `exponent` decimals, of either sign, up to an eighth of `limit`, the currency's, so both together
+ * leave the total room. `minor` is their sum.
+ */
+function addedCharges(exponent: number, limit: number, fractions: fc.Arbitrary<number>) {
+  const most = Math.min(1e12, Math.floor((limit * 10 ** exponent) / 8));
+  const charge = fc
+    .integer({ min: -most, max: most })
+    .chain((minor) => minorAmount(minor, exponent, fractions).map((pair) => ({ minor, pair })));
+  return fc.record({ tax: charge, serviceCharge: charge }, { requiredKeys: [] }).map((charges) => ({
+    minor: (charges.tax?.minor ?? 0) + (charges.serviceCharge?.minor ?? 0),
+    // A charge that counts as 0 minor units is none, so the refusal leaves it unnamed.
+    named: [charges.tax, charges.serviceCharge].some((charge) => (charge?.minor ?? 0) !== 0),
+    pairs: Object.fromEntries(
+      Object.entries(charges).map(([key, charge]) => [key, charge.pair]),
+    ) as { readonly tax?: Pair<number>; readonly serviceCharge?: Pair<number> },
+  }));
+}
+
 /** A fraction of a minor unit an amount may be written with, or none, minus zero included. */
 const subMinor = fc.oneof(fc.constantFrom(0, -0), fc.double({ min: -0.4, max: 0.4, noNaN: true }));
 
@@ -418,7 +438,8 @@ type SeedOptions = {
 
 /**
  * A seed within the limits as it's written, and as it's stored once decoded and encoded, with its
- * currency, as the total is compared in, and its items' sum and its total in minor units.
+ * currency, as the total is compared in, the sum of its items, tax and service charge and its total
+ * in minor units, and whether a refusal names its tax and service charge.
  */
 function seedWith({ minLength, maxLength, off = withinOneMinorUnit, whole = false }: SeedOptions) {
   return fc
@@ -457,14 +478,16 @@ function seedWith({ minLength, maxLength, off = withinOneMinorUnit, whole = fals
             cashTipEur: tip(limit),
             bankUsd: amount(bankLimit),
           }),
+          addedCharges(decimals, limit, fractions),
         )
-        .chain(([listed, by, charges]) =>
-          minorAmount(listed.minor + by, decimals, fractions).map((total) => ({
-            pairs: { ...pairs, ...charges, items: listed.pair, total },
+        .chain(([listed, by, charges, added]) =>
+          minorAmount(listed.minor + added.minor + by, decimals, fractions).map((total) => ({
+            pairs: { ...pairs, ...charges, ...added.pairs, items: listed.pair, total },
             code,
             exponent: decimals,
-            itemsMinor: listed.minor,
-            totalMinor: listed.minor + by,
+            linesMinor: listed.minor + added.minor,
+            namesTaxOrService: added.named,
+            totalMinor: listed.minor + added.minor + by,
           })),
         );
     })
@@ -807,7 +830,9 @@ describe('receiptSeedSchema', () => {
             },
             expected: `items[${index}].eur ${amountLimit}`,
           })),
-          pastAmount.map(withValue('total', amountLimit)),
+          ...['total', 'tax', 'serviceCharge'].map((field) =>
+            pastAmount.map(withValue(field, amountLimit)),
+          ),
           ...['cardTipEur', 'cashTipEur'].map((field) =>
             past(maxAmount(currency), [1]).map(withValue(field, tipPastLimit(currency))),
           ),
@@ -907,7 +932,7 @@ describe('receiptSeedSchema', () => {
     );
   });
 
-  it('refuses a seed whose items miss its total by two minor units or more, saying by how much', () => {
+  it('refuses a seed whose items, tax and service charge miss its total by two minor units or more, saying by how much', () => {
     const off = fc
       // Up to 1e12 minor units: with items up to half the limit, 10^13 minor units, the total
       // stays within it.
@@ -916,15 +941,15 @@ describe('receiptSeedSchema', () => {
     fc.assert(
       fc.property(
         seedWith({ minLength: 1, maxLength: MAX_ITEMS, off }),
-        ({ written, code, exponent, itemsMinor, totalMinor }) => {
-          const difference = totalMinor - itemsMinor;
+        ({ written, code, exponent, linesMinor, namesTaxOrService, totalMinor }) => {
+          const difference = totalMinor - linesMinor;
           const short = difference > 0;
           const gap = `${moneyText(Math.abs(difference), exponent, code)} ${short ? 'less' : 'more'}`;
           const advice = short
-            ? 'find the missed line or charge, such as a tax, a service charge or a rounding line, and enter it as an item'
+            ? 'find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item'
             : 'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
           expect(problems(written)).toStrictEqual([
-            `total is ${moneyText(totalMinor, exponent, code)}, but the items add up to ${moneyText(itemsMinor, exponent, code)}, ${gap}; ${advice}`,
+            `total is ${moneyText(totalMinor, exponent, code)}, but ${namesTaxOrService ? 'the items, tax and service charge' : 'the items'} add up to ${moneyText(linesMinor, exponent, code)}, ${gap}; ${advice}`,
           ]);
         },
       ),

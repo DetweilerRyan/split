@@ -34,10 +34,13 @@ import type { RefreshStatus } from './exchangeRateState';
 import { useViewerLocale } from './viewerLocale';
 import type { Locale, TimeZone } from '@/domain/locale/locale';
 
-/** A tip as its field shows it: its value, 0 when there's none, and blank when it didn't decode. */
-function tipValue(tip: ParsedField<Amount>): number | '' {
-  if (tip.kind === 'invalid') return '';
-  return amountOrZero(tip);
+/**
+ * A tip, tax or service charge as its field shows it: its value, 0 when there's none, and blank
+ * when it didn't decode.
+ */
+function amountValue(amount: ParsedField<Amount>): number | '' {
+  if (amount.kind === 'invalid') return '';
+  return amountOrZero(amount);
 }
 
 /**
@@ -454,9 +457,27 @@ export function EditReceiptDrawer({
           }
         />
         <AmountField
+          label={`Tax (${snapshot.currency})`}
+          amount={snapshot.tax}
+          value={amountValue(snapshot.tax)}
+          currency={snapshot.currency}
+          onCommit={(text) =>
+            commitAmount(text, snapshot.currency, (amount) => onMeta('tax', amount))
+          }
+        />
+        <AmountField
+          label={`Service charge (${snapshot.currency})`}
+          amount={snapshot.serviceCharge}
+          value={amountValue(snapshot.serviceCharge)}
+          currency={snapshot.currency}
+          onCommit={(text) =>
+            commitAmount(text, snapshot.currency, (amount) => onMeta('serviceCharge', amount))
+          }
+        />
+        <AmountField
           label={`Card tip (${snapshot.currency})`}
           amount={snapshot.cardTipEur}
-          value={tipValue(snapshot.cardTipEur)}
+          value={amountValue(snapshot.cardTipEur)}
           currency={snapshot.currency}
           onCommit={(text) =>
             commitTip(text, snapshot.currency, (tip) => onMeta('cardTipEur', tip))
@@ -465,7 +486,7 @@ export function EditReceiptDrawer({
         <AmountField
           label={`Cash tip (${snapshot.currency})`}
           amount={snapshot.cashTipEur}
-          value={tipValue(snapshot.cashTipEur)}
+          value={amountValue(snapshot.cashTipEur)}
           currency={snapshot.currency}
           onCommit={(text) =>
             commitTip(text, snapshot.currency, (tip) => onMeta('cashTipEur', tip))

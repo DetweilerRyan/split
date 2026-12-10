@@ -23,7 +23,9 @@ Read the receipt and produce a seed object with this shape:
   "displayCurrency": "USD",
   "rate": 1.085,
   "rateDate": "2026-01-02",
-  "total": 6.0,
+  "total": 6.6,
+  "tax": 0.6,
+  "serviceCharge": 0,
   "cardTipEur": 0,
   "cashTipEur": 0,
   "bankUsd": 0,
@@ -39,7 +41,7 @@ Read the receipt and produce a seed object with this shape:
 }
 ```
 
-The example's `address`, `phone`, `website`, `purchasedAt` and `mealType` are optional: omit each one the receipt doesn't give.
+The example's `address`, `phone`, `website`, `purchasedAt`, `mealType`, `tax` and `serviceCharge` are optional: omit each one the receipt doesn't give.
 
 - **Restaurant details:** Copy `address`, `phone` and `website` as printed, without a label such as `Tel:` or `Web:`. Omit any that are absent, and never invent them. The room header shows them.
 - **Website and phone:** Leave out a `website` that isn't a website, such as an email, a social handle, a phone number or an IP address. Leave out a `phone` with no digit.
@@ -53,14 +55,15 @@ The example's `address`, `phone`, `website`, `purchasedAt` and `mealType` are op
 - **Bilingual text:** Preserve the printed item name in `name`. Put an English translation or concise explanation in `en`; for an English receipt, repeat the item name.
 - **Currency:** Set `currency` to the ISO 4217 code printed on the receipt (`EUR`, `JPY`, `KWD`, ...). Omitting it means `USD`. The `eur` and `*TipEur` field names are historical: they hold amounts in the receipt `currency`. Use the currency's own precision (`JPY` 0 decimals, `USD`/`EUR` 2, `KWD` 3).
 - **Optional conversion:** `displayCurrency` (ISO 4217), `rate` (1 receipt-currency unit in display currency) and `rateDate` (`YYYY-MM-DD`) make every participant see the same converted shares. `bankUsd` is the bank/card charge in the display currency (USD when `displayCurrency` is omitted or equals `currency`); when set it overrides `rate`. A `displayCurrency` equal to `currency` is read as omitted. Do not invent a rate: leave these out unless the user supplies one.
-- **Numeric amounts:** Use numeric amounts, not formatted strings. Record item prices, `total` and both tip amounts in the receipt currency.
-- **Tips:** Give `cardTipEur` and `cashTipEur` as 0 or more. Enter a discount as an item, as **Tax, service charges, discounts, deposits and rounding** says.
+- **Numeric amounts:** Use numeric amounts, not formatted strings. Record item prices, `total`, `tax`, `serviceCharge` and both tip amounts in the receipt currency.
+- **Tips:** Give `cardTipEur` and `cashTipEur` as 0 or more. Enter a discount as an item, as **Discounts, deposits and rounding** says.
 - **Total:** Set `total` to the grand total printed on the receipt (`UKUPNO` / `TOTAL`), before any tip. It's the amount the receipt's own lines add up to, any cash rounding included.
-- **Tax, service charges, discounts, deposits and rounding:** Enter each line the receipt adds to or takes off the items as an item, so the items add up to `total`. Give a line that takes money off a negative `eur`. For example, `SEK` items of `123.45` and a cash-rounding line of `-0.45` add up to a `total` of `123.00`.
-- **VAT and subtotals:** European receipts include VAT and consumption taxes (PDV, IVA, TVA, MwSt) in the item prices. Never add VAT already in the prices, a tax breakdown or a subtotal as an item.
-- **Items that don't add up:** The app refuses a receipt whose items differ from `total` by more than one minor unit, such as 0.01 EUR or 1 JPY. Its error gives the items' sum, the total and the difference. When the items add up to less, find the missed line or charge. When they add up to more, remove a subtotal, VAT already in the prices or a line counted twice. Or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line. Then call again.
+- **Tax and service charges:** Put tax the receipt adds on top of the item prices in `tax`, and a printed service charge or gratuity line in `serviceCharge`, adding up the lines of each. Never enter them as items: the room splits them in proportion to what each person claims. A tip the diners add goes in `cardTipEur` or `cashTipEur`, not `serviceCharge`.
+- **Discounts, deposits and rounding:** Enter each other line the receipt adds to or takes off the items as an item, so the items, `tax` and `serviceCharge` add up to `total`. Give a line that takes money off a negative `eur`. For example, `SEK` items of `123.45` and a cash-rounding line of `-0.45` add up to a `total` of `123.00`.
+- **VAT and subtotals:** European receipts include VAT and consumption taxes (PDV, IVA, TVA, MwSt) in the item prices. Leave out `tax` for VAT already in the prices, and never add it, a tax breakdown or a subtotal as an item.
+- **Items that don't add up:** The app refuses a receipt whose items, `tax` and `serviceCharge` differ from `total` by more than one minor unit, such as 0.01 EUR or 1 JPY. Its error gives their sum, the total and the difference. When they add up to less, find the missed tax, service charge or line. When they add up to more, remove a subtotal, VAT already in the prices or a line counted twice. Or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line. Then call again.
 - **Missing metadata vs. uncertain receipt text:**
-  - Pause and ask if item text, quantities, prices or the total are illegible, if the sum of `items[].eur` still doesn't match the printed total after you've entered every tax, service charge, discount, deposit and rounding line, or if the currency cannot be determined (ask which currency it is; never silently assume one or invent a conversion).
+  - Pause and ask if item text, quantities, prices or the total are illegible, if the sum of `items[].eur`, `tax` and `serviceCharge` still doesn't match the printed total after you've entered every tax, service charge, discount, deposit and rounding line, or if the currency cannot be determined (ask which currency it is; never silently assume one or invent a conversion).
   - Do not pause for missing optional metadata (`cardTipEur`, `cashTipEur`, `bankUsd`, `displayCurrency`, `roster`, `title`). Immediately apply defaults (`0` for tips and `bankUsd`, `[]` for `roster`, the merchant name or `"Receipt"` for `title`), generate the link on the first turn, and list the applied defaults in the response.
 
 ## 2. Create the room

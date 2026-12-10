@@ -18,11 +18,15 @@ import {
 export type PersonTotal = {
   readonly participant: RoomSnapshot['participants'][number];
   readonly itemsSubtotalMinor: number;
+  readonly taxShareMinor: number;
+  readonly serviceChargeShareMinor: number;
   readonly cardTipShareMinor: number;
   readonly cashTipShareMinor: number;
   readonly totalMinor: number;
   /** Amounts in major units of the receipt currency. */
   readonly itemsSubtotal: number;
+  readonly taxShare: number;
+  readonly serviceChargeShare: number;
   readonly cardTipShare: number;
   readonly cashTipShare: number;
   readonly total: number;
@@ -39,6 +43,10 @@ export type ReceiptMath = {
   readonly exponent: number;
   readonly displayCurrency: CurrencyCode | null;
   readonly itemsSubtotal: number;
+  /** The receipt's tax and service charge, each 0 when there's none or it didn't decode. */
+  readonly tax: number;
+  readonly serviceCharge: number;
+  /** What went on the card: the items, tax, service charge and card tip. */
   readonly cardTotal: number;
   readonly grandTotal: number;
   readonly effectiveRate: number | null;
@@ -48,6 +56,9 @@ export type ReceiptMath = {
    * split leaves them unassigned, else 0. The grand total still counts them.
    */
   readonly unassignedTip: number;
+  /** The tax and the service charge no one is charged, as `unassignedTip` counts the tips. */
+  readonly unassignedTax: number;
+  readonly unassignedServiceCharge: number;
   /**
    * The tips that didn't decode, card first: the totals and each share of them count each as 0, so
    * the room can say beside them that it couldn't read the tip.
@@ -237,10 +248,10 @@ const DEFAULT_TIP_FALLBACK: TipFallback = 'evenAmongClaimers';
 
 /**
  * Works out a receipt's totals and each participant's share of them. Each participant pays their
- * shares of the items they claim, and a share of each tip, weighted by their gross charges: their
- * shares of the items priced above zero, before discounts. When no participant has charges,
- * `tipFallback` decides who the tips go to, as TipFallback says; the room uses
- * `evenAmongClaimers`.
+ * shares of the items they claim, and a share of the tax, the service charge and each tip, each
+ * weighted by their gross charges: their shares of the items priced above zero, before discounts.
+ * When no participant has charges, `tipFallback` decides who those go to, as TipFallback says; the
+ * room uses `evenAmongClaimers`.
  */
 export function computeReceiptMath(
   snapshot: RoomSnapshot,
@@ -258,10 +269,14 @@ export function computeReceiptMath(
     perPerson[participant.id] = {
       participant,
       itemsSubtotalMinor: sharesOf(itemShares, participant),
+      taxShareMinor: 0,
+      serviceChargeShareMinor: 0,
       cardTipShareMinor: 0,
       cashTipShareMinor: 0,
       totalMinor: 0,
       itemsSubtotal: 0,
+      taxShare: 0,
+      serviceChargeShare: 0,
       cardTipShare: 0,
       cashTipShare: 0,
       total: 0,
@@ -271,13 +286,22 @@ export function computeReceiptMath(
 
   const itemsSubtotalMinor = subtotalMinor(snapshot.items, currency);
   const people = Object.values(perPerson);
+  const taxMinor = toMinor(amountOrZero(snapshot.tax), currency);
+  const serviceChargeMinor = toMinor(amountOrZero(snapshot.serviceCharge), currency);
   const cardTipMinor = toMinor(amountOrZero(snapshot.cardTipEur), currency);
   const cashTipMinor = toMinor(amountOrZero(snapshot.cashTipEur), currency);
-  // With no weights, the tips are unassigned: every weight is 0, so allocate gives everyone 0.
-  const weights = tipWeights(shared, snapshot.participants, currency, tipFallback);
+  // With no weights, the tax, service charge and tips are unassigned: every weight is 0, so
+  // allocate gives everyone 0.
+  const weights = proportionalWeights(shared, snapshot.participants, currency, tipFallback);
   function weightOf(person: { readonly participant: Participant }) {
     return weights?.get(person.participant.id) ?? 0;
   }
+  allocate(taxMinor, people, weightOf).forEach(({ part: person, share }) => {
+    person.taxShareMinor = share;
+  });
+  allocate(serviceChargeMinor, people, weightOf).forEach(({ part: person, share }) => {
+    person.serviceChargeShareMinor = share;
+  });
   allocate(cardTipMinor, people, weightOf).forEach(({ part: person, share }) => {
     person.cardTipShareMinor = share;
   });
@@ -286,10 +310,14 @@ export function computeReceiptMath(
   });
   people.forEach((person) => {
     person.totalMinor =
-      person.itemsSubtotalMinor + person.cardTipShareMinor + person.cashTipShareMinor;
+      person.itemsSubtotalMinor +
+      person.taxShareMinor +
+      person.serviceChargeShareMinor +
+      person.cardTipShareMinor +
+      person.cashTipShareMinor;
   });
 
-  const cardTotalMinor = itemsSubtotalMinor + cardTipMinor;
+  const cardTotalMinor = itemsSubtotalMinor + taxMinor + serviceChargeMinor + cardTipMinor;
   const cardTotal = fromMinor(cardTotalMinor, currency);
 
   const conversion = conversionOf(snapshot, cardTotal);
@@ -313,6 +341,8 @@ export function computeReceiptMath(
 
   people.forEach((person) => {
     person.itemsSubtotal = fromMinor(person.itemsSubtotalMinor, currency);
+    person.taxShare = fromMinor(person.taxShareMinor, currency);
+    person.serviceChargeShare = fromMinor(person.serviceChargeShareMinor, currency);
     person.cardTipShare = fromMinor(person.cardTipShareMinor, currency);
     person.cashTipShare = fromMinor(person.cashTipShareMinor, currency);
     person.total = fromMinor(person.totalMinor, currency);
@@ -323,13 +353,40 @@ export function computeReceiptMath(
     exponent: exp,
     displayCurrency: conversion.kind === 'converting' ? conversion.displayCurrency : null,
     itemsSubtotal: fromMinor(itemsSubtotalMinor, currency),
+    tax: fromMinor(taxMinor, currency),
+    serviceCharge: fromMinor(serviceChargeMinor, currency),
     cardTotal,
     grandTotal: fromMinor(cardTotalMinor + cashTipMinor, currency),
     effectiveRate: conversion.kind === 'converting' ? conversion.effectiveRate : null,
     isEstimatedRate: conversion.kind === 'converting' ? conversion.isEstimatedRate : true,
-    unassignedTip: weights === null ? fromMinor(cardTipMinor + cashTipMinor, currency) : 0,
+    ...unassignedOf(
+      weights === null,
+      { taxMinor, serviceChargeMinor, tipMinor: cardTipMinor + cashTipMinor },
+      currency,
+    ),
     unreadableTips: unreadableTipsOf(snapshot),
     perPerson,
+  };
+}
+
+/**
+ * The tax, service charge and tips no one is charged, in major units of `currency`: each in full
+ * when the split leaves them unassigned, else 0.
+ */
+function unassignedOf(
+  unassigned: boolean,
+  {
+    taxMinor,
+    serviceChargeMinor,
+    tipMinor,
+  }: { readonly taxMinor: number; readonly serviceChargeMinor: number; readonly tipMinor: number },
+  currency: CurrencyCode,
+): Pick<ReceiptMath, 'unassignedTax' | 'unassignedServiceCharge' | 'unassignedTip'> {
+  if (!unassigned) return { unassignedTax: 0, unassignedServiceCharge: 0, unassignedTip: 0 };
+  return {
+    unassignedTax: fromMinor(taxMinor, currency),
+    unassignedServiceCharge: fromMinor(serviceChargeMinor, currency),
+    unassignedTip: fromMinor(tipMinor, currency),
   };
 }
 
@@ -372,12 +429,12 @@ function sharesOf(shares: readonly ItemShare[], participant: Participant) {
 }
 
 /**
- * Each participant's weight in a tip's split, by participant id, or null when the tip is left
- * unassigned. The weight is the participant's gross charges: their shares of the charges, as
- * isCharge decides, in `shared`. When no participant has charges, `fallback` decides, as
- * TipFallback says.
+ * Each participant's weight in the split of a tip, the tax or the service charge, by participant
+ * id, or null when it's left unassigned. The weight is the participant's gross charges: their
+ * shares of the charges, as isCharge decides, in `shared`. When no participant has charges,
+ * `fallback` decides, as TipFallback says.
  */
-function tipWeights(
+function proportionalWeights(
   shared: readonly SharedItem[],
   participants: readonly Participant[],
   currency: CurrencyCode,

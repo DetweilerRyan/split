@@ -100,6 +100,16 @@ export const UnreadableValues: Story = {
   },
 };
 
+/** The receipt adds tax and a service charge, which the room splits by what each person claimed. */
+export const TaxAndServiceCharge: Story = {
+  args: { snapshot: receiptWith({ tax: 13.7, serviceCharge: 6.85 }) },
+};
+
+/** A tax and a service charge a peer stored that don't decode: blank fields, each with a note. */
+export const UnreadableTaxAndServiceCharge: Story = {
+  args: { snapshot: receiptWith({ tax: '13,70', serviceCharge: 'about seven euros' }) },
+};
+
 /** A long title in its field. */
 export const LongTitle: Story = {
   args: {

@@ -79,6 +79,12 @@ Feature: Create a receipt room through the MCP server
       Then Claude is told the receipt is invalid because "the items add up to 16.00 USD, 1.00 USD less"
 
     @no-browser
+    Scenario: A receipt whose items, tax and service charge don't add up to its total is refused
+      Given Claude read the tax on the receipt as "1.60"
+      When Claude creates a receipt room
+      Then Claude is told the receipt is invalid because "the items, tax and service charge add up to 17.60 USD"
+
+    @no-browser
     Scenario: A receipt with no items is refused
       Given Claude found no items on the receipt
       And Claude read the total on the receipt as "0.00"

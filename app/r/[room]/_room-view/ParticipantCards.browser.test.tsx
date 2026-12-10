@@ -193,6 +193,31 @@ describe('ParticipantCards', () => {
       );
   });
 
+  it("shows each person's part of the tax and service charge, in proportion to what they ate", async () => {
+    // €13.70 tax and €2.74 service charge on €137 of food: Ryan ate 100/137 of it.
+    const { card } = await renderCards(dinnerWith({ tax: 13.7, serviceCharge: 2.74 }));
+    await expect
+      .element(card('Ryan').getByText(/^Items/))
+      .toHaveTextContent('Items €100.00 · tax €10.00 · service charge €2.00 · tips €9.49');
+    await expect
+      .element(card('Jameson').getByText(/^Items/))
+      .toHaveTextContent('Items €37.00 · tax €3.70 · service charge €0.74 · tips €3.51');
+  });
+
+  it('leaves out a part for a receipt with no tax or service charge', async () => {
+    const { card } = await renderCards(dinnerWith({ tax: 0 }));
+    await expect
+      .element(card('Ryan').getByText(/^Items/))
+      .toHaveTextContent('Items €100.00 · tips €9.49');
+  });
+
+  it('says on each card that it can’t read the tax, which counts as 0', async () => {
+    const { card } = await renderCards(dinnerWith({ tax: 'ten euros' }));
+    await expect
+      .element(card('Ryan').getByText(/^Items/))
+      .toHaveTextContent("Items €100.00 · tax €0.00 Can't read this tax · tips €9.49");
+  });
+
   it('says nothing is unreadable of tips that are amounts', async () => {
     const { region } = await renderCards(dinner);
     await expect.element(region.getByText(/Can't read/)).not.toBeInTheDocument();

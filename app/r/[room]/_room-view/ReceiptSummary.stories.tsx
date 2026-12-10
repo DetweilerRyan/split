@@ -84,6 +84,31 @@ export const UnreadableValues: Story = {
   },
 };
 
+/** The receipt adds tax and a service charge on top of its items, which add up to its total. */
+export const TaxAndServiceCharge: Story = {
+  args: { snapshot: dinnerWith({ total: 157.55, tax: 13.7, serviceCharge: 6.85 }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+  },
+};
+
+/** The items, tax and service charge don't add up to the total printed on the receipt. */
+export const TaxTotalMismatch: Story = {
+  args: { snapshot: dinnerWith({ total: 160, tax: 13.7, serviceCharge: 6.85 }) },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText(
+        'Items, tax and service charge add up to €157.55; receipt total is €160.00.',
+      ),
+    ).toBeVisible();
+  },
+};
+
+/** A tax and a service charge a peer stored that don't decode, shown as written with a note. */
+export const UnreadableTaxAndServiceCharge: Story = {
+  args: { snapshot: dinnerWith({ tax: '13,70', serviceCharge: 'about seven euros' }) },
+};
+
 /** A long restaurant name. */
 export const LongTitle: Story = {
   args: {

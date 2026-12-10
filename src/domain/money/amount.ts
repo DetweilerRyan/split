@@ -25,8 +25,9 @@ function textToNumber(text: string): number {
  * 100 billion EUR, 10 billion KWD, 1 billion CLF. Its minor units stay safe integers, with room for
  * a seed's sums. The arithmetic:
  *
- * - A seed holds at most 200 items, `MAX_ITEMS`, and two tips. Its totals, and each person's shares
- *   of them, add up at most those 202 amounts: 202 × 10^13 = 2.02 × 10^15 minor units.
+ * - A seed holds at most 200 items, `MAX_ITEMS`, a tax, a service charge and two tips. Its totals,
+ *   and each person's shares of them, add up at most those 204 amounts: 204 × 10^13 = 2.04 × 10^15
+ *   minor units.
  * - That's under `Number.MAX_SAFE_INTEGER`, about 9.007 × 10^15, with room to spare: 4.4 times.
  *
  * A room can grow past a seed's 200 items, as people add them. Its sums stay finite, but

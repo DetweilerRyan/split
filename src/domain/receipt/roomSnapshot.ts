@@ -151,6 +151,9 @@ function roomMetaInSchema(code: CurrencyCode) {
       mealType: storedTextSchema(''),
       // The printed total before tip. A room made before it was stored has none, read as `empty`.
       total: amount,
+      // What the receipt adds on top of its items, split by each person's claims, not claimed.
+      tax: amount,
+      serviceCharge: amount,
       cardTipEur: tip,
       cashTipEur: tip,
       currency: storedCurrencySchema,
@@ -168,9 +171,9 @@ function roomMetaInSchema(code: CurrencyCode) {
  * - **Free text with rules,** such as the website or an amount, reads as a `ParsedField`, which
  *   keeps text that doesn't decode, so the person can see and correct it.
  * - **An amount** is read against its currency, read first: the bank charge's is
- *   `bankChargeCurrency`, and the others' the receipt's. One past that currency's limit reads as
- *   `invalid`, as when the currency changes to one with more decimals. A negative tip reads as
- *   `invalid` too.
+ *   `bankChargeCurrency`, and the others' the receipt's, the tax and service charge included. One
+ *   past that currency's limit reads as `invalid`, as when the currency changes to one with more
+ *   decimals. A negative tip reads as `invalid` too.
  * - **A currency** falls back: to USD for the receipt's, to `null`, none, for the display one.
  * - **The rate** is `null` when there's none, or it doesn't decode.
  * - **Other text** falls back to its default.
@@ -188,14 +191,16 @@ export const roomMetaSchema = z
 export type RoomMeta = z.output<typeof roomMetaSchema>;
 
 /**
- * Who the tips go to when no participant claims an item priced above zero, so no one has charges
- * to split them by. The room has no setting for it yet, and splits evenly among claimers.
+ * Who the tax, service charge and tips go to when no participant claims an item priced above zero,
+ * so no one has charges to split them by. The room has no setting for it yet, and splits evenly
+ * among claimers.
  *
  * - **`evenAmongClaimers`:** evenly among the participants who claim any item, free items and
- *   discounts included. With no such participant, the tips are left unassigned.
- * - **`unassigned`:** the tips are left unassigned, and the room shows them as unclaimed.
+ *   discounts included. With no such participant, they're left unassigned.
+ * - **`unassigned`:** they're left unassigned, and the room shows them as unclaimed.
  *
- * The owner chose both, and the default, on #295, and may let a room choose between them later.
+ * The owner chose both, and the default, for tips on #295, and may let a room choose between them
+ * later. #352 split tax and service charge the same way.
  */
 export type TipFallback = 'evenAmongClaimers' | 'unassigned';
 
