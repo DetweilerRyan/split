@@ -24,3 +24,9 @@ Only Codex reads these files. Each `SKILL.md` header carries the same settings f
 
 - **Decision:** the owner approved Storybook's agent skills as reviewed copies on [#305](https://github.com/DetweilerRyan/split/issues/305#issuecomment-7561498517), with no automigration and no `AGENTS.md` block.
 - **Copied from the package, not the skills repository:** [stories.meta.md](../../docs/engineering/stories.meta.md#the-agent-skills) says why, and what the edits change.
+
+## `design-ui` as a pointer
+
+- **Decision:** the owner asked for a `design-ui` skill on [#336](https://github.com/DetweilerRyan/split/issues/336) on 2026-12-10, triggered by design, mock-up, redesign and iterate-on-a-screen requests. It points to [Designing a UI](../../docs/discovery/designing-ui.md) and holds no rules of its own.
+- **Reason:** a skill's description is what makes an agent load it, so it routes design requests that the `AGENTS.md` table's trigger might miss. The rules stay in one place, as [single source of truth](../../docs/prose/single-source-of-truth.md) asks.
+- **`write-stories` starts from the same union,** as #336 asked, so the designed states and the stories come from one list. It's an edit to Storybook's text, like the others the README lists.

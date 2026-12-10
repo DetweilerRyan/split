@@ -16,6 +16,7 @@ Every fact in this repository is written in one place, its **owner**, and everyt
 | :-------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
 | What the app is, how a person gets it running with agents, how to deploy it, the MCP server, currencies         | [`README.md`](../../README.md)                                                   |
 | Boundaries for every agent session, and the definition of done                                                  | [`AGENTS.md`](../../AGENTS.md)                                                   |
+| How the project decides what to build: jobs, states and designs                                                 | [`docs/discovery/`](../discovery/README.md)                                      |
 | How a decision becomes merged code: branches, reviews and pull requests                                         | [`docs/delivery/`](../delivery/README.md)                                        |
 | How code is written and tested                                                                                  | [`docs/engineering/`](../engineering/README.md)                                  |
 | How each kind of test is written, and how the tests are checked                                                 | [`docs/engineering/testing/`](../engineering/testing/README.md)                  |
