@@ -138,11 +138,14 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
 - **Don't build a module's interface from the interface of a module it uses,** such as a parent's props from the child it renders.
+  - **That covers any form, including one member by index.**
+  - **Apply it below a composition root.** A root may type what it passes by the types its receivers declare, since fitting implementations to them is its job.
   - **Shared domain types are fine.**
-  - **A wrapper may extend the props of the one element it renders,** host or component, when it forwards its remaining props to it.
-  - **A component that composes the child among other content declares its own props.**
+  - **A wrapper may extend or `Omit` from the props of the one element it forwards its remaining props to,** host or component.
+  - **A wrapper may render its own small parts around that element,** such as a label or an error message.
+  - **A component that composes the child among unrelated content declares its own props.**
   - **The vocabulary types and platform interfaces [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) lets code use as its own terms are fine too.**
-  - **A vocabulary type applied to our own child is still that child's interface,** such as `ComponentProps<typeof TripMap>`.
+  - **A vocabulary type applied to a component is still that component's interface,** ours or a library's, such as `ComponentProps<typeof TripMap>`.
   - **For a store, service or collaborator the code receives, _core and shell_ says which types it may use.** Props a parent passes on to a child it renders aren't one.
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
 
@@ -158,6 +161,7 @@ function roundFlightMinutes(minutes: number): number;
 type TripCardProps = Pick<TripMapProps, 'route' | 'zoom'>;
 type TripCardProps = TripMapProps & { readonly title: string };
 type TripCardProps = Pick<ComponentProps<typeof TripMap>, 'route' | 'zoom'>;
+type TripCardProps = { readonly route: TripMapProps['route']; readonly zoom: number };
 
 // Right: the card names what it takes, and the compiler checks it against the map it renders.
 type TripCardProps = { readonly title: string; readonly route: Route; readonly zoom: number };

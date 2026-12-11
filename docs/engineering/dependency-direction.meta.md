@@ -16,7 +16,11 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **The case:** on 2026-12-11, on [#363](https://github.com/DetweilerRyan/split/pull/363), a merge of similar code made the app's end-to-end actor import its notes from oxCrap's test folder. The owner [had it undone](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386), under _earned complexity_: two similar pieces of code are cheaper than the wrong shared one.
 - **Why:** oxCrap is meant to be lifted out into a project of its own, as the rule above says. An importer outside it would tie the two together, so lifting it out would break the importer.
 - **`restrictedDirectImportersDetection`, not a module boundary,** for the same reason as the `app/api/` rule below: it limits who imports a folder.
-- **Its tests, on 2026-12-11,** refused a root file, a parent path, type-only, a re-export, a dynamic `import()`, a path back up through a folder, a look-alike folder (`scripts/oxcrapx/`), `e2e/` with a test, `src/` and `app/`. The oxCrap test above allowed oxCrap importing itself across its folders.
+- **Its tests, on 2026-12-11,** refused an importer from each of these:
+  - a root file, a parent path, a path back up through a folder, and a look-alike folder (`scripts/oxcrapx/`);
+  - a type-only import, a re-export and a dynamic `import()`;
+  - `e2e/` with a test, `src/` and `app/`.
+- **The oxCrap test above allowed oxCrap importing itself** across its folders, on 2026-12-11.
 - **Checked on 2026-12-11:** the test that refuses outside importers fails against the config without the rule.
 - **The "wrong" example in the document is the case above,** with its names made up.
 

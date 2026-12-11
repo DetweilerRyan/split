@@ -11,6 +11,7 @@ The checks are the same in both.
 
 A round is one review of a pull request that the session runs or asks for, by someone other than its author, such as a subagent. Your own reviews before submitting and revising aren't rounds, and neither is the owner's review.
 
+- **Put the pull request back to draft when a round starts,** as [Draft until done](submitting-work.md#draft-until-done) says.
 - **Give a pull request one round.**
 - **Run a second round only when the first found a correctness or security problem.** Have it check the fixes for those findings.
 - **Fix the first round's other findings yourself, and check each fix,** with no second round.

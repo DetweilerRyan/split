@@ -90,8 +90,11 @@ git push --force-with-lease
   - losing a person's data, beyond what [Sync](../engineering/sync.md) allows;
   - a change that affects security;
   - a large redesign.
-- **When an issue's instruction conflicts with a [code design principle](../engineering/code-design-principles.md), the principle wins.** Leave the instruction out, and list it under "For the owner to confirm", naming the principle. Do this whether or not the owner is around. Wrong: following an issue's instruction to merge two functions that only read alike, while noting that the merge breaks _earned complexity_.
-- **Treat a design the owner decided, quoted in the issue, the same way.** If it conflicts with a principle, leave it out, and ask the owner under "For the owner to confirm".
+- **When an issue's instruction conflicts with a [code design principle](../engineering/code-design-principles.md), the principle wins.** Wrong: following an issue's instruction to merge two functions that only read alike, while noting that the merge breaks _earned complexity_.
+  - **Leave the instruction out.**
+  - **List it under "For the owner to confirm", naming the principle.**
+  - **Do this whether or not the owner is around.**
+  - **Treat a design the owner decided, quoted in the issue, the same way.**
 
 ## What the description carries
 
