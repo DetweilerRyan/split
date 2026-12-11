@@ -18,11 +18,10 @@ Why [Composition roots](composition-roots.md) says what it does. Read it only wh
 - **One value or one service may be a plain prop.** The owner softened both rules on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7631127091)): "sometimes if a function or component only recievies one dep or config value then following least power and earned complexity adives that we not wrap the single config value or single dep in objects though, this does not mean a deps or config object can never only contain a single member. though, if there ever is more than one dep or config value then then deps and config objects are needed."
   - That replaced the coordinator's earlier session call that a value goes in `config` even when it's the only one.
   - `RoomFull`'s one value, `mostPhones`, stayed in a `config` object on 2026-12-11, since a single-member object is still allowed. Changing it would have touched its stories and tests for no gain.
-- **A configuration value has no default.** The coordinator decided this in the session on 2026-12-11, in line with the owner's configuration decision. The owner's softening kept it: "configuration still comes from the root with no default".
+- **A configuration value has no default.** The coordinator decided this in the session on 2026-12-11, in line with the owner's configuration decision. The record of the owner's softening says it's unchanged: "configuration still comes from the root with no default".
 - **Slots invert; deps inject, and are inverted by owning their type.** The owner clarified this on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630777272)): "to be explict slots are dependency inversion and deps are dependency injection".
   - Asked whether `deps` are still declared in their own terms, the owner answered "yes, deps still declared in their own terms" ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630997960)).
   - The owner then added "slots are more of a react term. not every dependeny inversion must use it" ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630997960)). So `slots` are React's, and principle 1 defines inversion in general.
-- **Collaborators arrive as parameters.** The owner confirmed this on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7631301512)): when code receives a collaborator, it's a parameter the code declares in its own terms. For a React container that's `slots`. Code that needs no seam keeps calling its collaborator directly.
 
 ## Our own layers and libraries
 
@@ -50,7 +49,7 @@ Why [Composition roots](composition-roots.md) says what it does. Read it only wh
   - "Server-side service modules under `app/api/_<name>/` count as our own layers".
 - **A service module holds state or does I/O.** The owner decided that `app/api/_request-limits/` is one on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630346274)), since it holds the rate limiter's state and reads the clock. The definition by state or I/O, not by path, was the coordinator's session call after the review of 5516b9b.
 - **Pure functions move out of our own layers.** The owner decided this on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7631379838)): "go with option 1, move them out and also consider moving some to the utils folder. normailzeIp seems like a good candidate for the utils folder to me".
-  - What's left in those layers is effects, state, and what a root wires together. So the strict rule needs no exception, and no pure function is injected.
+  - The record sums it up: what's left in those layers is effects, state, and what a root wires together. So the strict rule needs no exception, and no pure function is injected.
   - It withdrew the coordinator's earlier session calls that pure functions come through `deps`.
 - **The document names no real library,** as [single source of truth](../prose/single-source-of-truth.md#referencing-code) asks. It says "a library that does I/O, storage, network, time or randomness".
 
@@ -80,10 +79,10 @@ Why [Composition roots](composition-roots.md) says what it does. Read it only wh
   - `TOAST_MS` in `useToast`, `REFUSAL_GAP_MS` in `IdentityModal`, and `STATUS_SETTLES_MS` in `useSettledStatus`;
   - the MCP guard's `LIMIT`, `WINDOW_MS` and `MAX_BODY_BYTES`, and the token guard's `LIMIT`, `WINDOW_MS` and `MAX_TOKEN_REQUEST_BYTES`;
   - `KEPT` in `shortRoomLink.ts`;
-  - for #373 to judge: `RATE_TTL_MS` in `src/services/`, `LIVEBLOCKS_CALL_TIMEOUT_MS`, the rate limiter's `MAX_KEYS`, and `MAX_ITEMS`, `MAX_ROSTER` and `MAX_TEXT`.
+  - for #373 to judge: `RATE_TTL_MS` in `src/services/`, `LIVEBLOCKS_CALL_TIMEOUT_MS`, the rate limiter's `MAX_KEYS`, and `MAX_ITEMS`, `MAX_ROSTER`, `MAX_TEXT`, `MAX_ITEM_ID`, `MAX_MINOR` and `MAX_RATE`.
 - **Services left outside `deps` on 2026-12-11,** for [#374](https://github.com/DetweilerRyan/split/issues/374). Under the one-versus-many rule, code with one may take it as a plain prop.
-  - `createReceiptRoom`'s and `issueRoomToken`'s services, passed as positional arguments;
-  - `useActiveIdentity`'s, and `useReceiptStore(store)`;
+  - `createReceiptRoom`'s services, passed as positional arguments;
+  - `useActiveIdentity`'s;
   - the room's components and hooks taking `store`, `scheduler`, `clipboard` or `now` as separate props or arguments;
   - `rateFetcher` in `ReceiptEditor`, `useExchangeRate` and `EditorServices`;
   - `useIdentity`'s `registrar` and `savedIdentity`;

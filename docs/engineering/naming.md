@@ -6,7 +6,7 @@ Apply them to the code your task writes or changes. Follow the rule, not the nea
 
 ## A dependency's type
 
-A dependency's type is the type a function takes for something it calls, such as a client, so a test can pass a fake. [_Core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks code below a composition root to take each dependency this way. A service passed in, as [Composition roots](composition-roots.md#services-deps) says, needs no justification under earned complexity. Only a [seam that swaps a whole collaborator](code-design-principles.md#when-two-principles-pull-apart) does.
+A dependency's type is the type a function takes for something it calls, such as a client, so a test can pass a fake. [_Core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks code below a composition root to take each dependency this way. [When two principles pull apart](code-design-principles.md#when-two-principles-pull-apart) says which of these earned complexity counts.
 
 - **Name the type for the role it plays for the code that takes it,** not for the service behind it. _Core and shell_ has that code declare the interface in its own terms.
 - **Name the type of a `deps` or `config` object `<Name>Deps` or `<Name>Config`,** after the component or function that declares it, such as `SeatPickerDeps`.

@@ -31,7 +31,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **A `Pick` of a type that implements the dependency, or one of its members by index, segregates without inverting.** Don't count it as inverted.
   - **Use a library's vocabulary types as the code's own terms.** They're its framework's or language's terms, such as an element, an event, a date or a schema's inferred type.
   - **Use a stable web-platform interface as the code's own terms too,** such as `Storage`, `Clipboard` or `Performance`, though it does I/O. A library's interface isn't exempt.
-- **Import nothing that implements a dependency the code receives.** [Composition roots](composition-roots.md#our-own-layers-and-libraries) says which layers and libraries that covers for an effect, store or service.
+- **For an effect, store or service, [Composition roots](composition-roots.md#our-own-layers-and-libraries) says which layers and libraries count as implementing it.**
 - **Below a composition root, receive what the code needs from the root,** as [Composition roots](composition-roots.md) says.
 - **For a collaborator the code receives, import no value or type that implements it, from any module.** A collaborator is another module the code hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
   - **Receive a collaborator as a parameter only where a [seam that swaps a whole collaborator](#when-two-principles-pull-apart) is earned.** Otherwise call it directly.
@@ -61,7 +61,8 @@ const { refundCents } = refundFor(booking, cancellationPolicy);
 Here a hook and a row each declare what they call of a store:
 
 ```ts
-// Wrong: the interfaces are the store's, so the hook and the row import the layer that implements them.
+// Wrong: the interfaces are the store's, so the hook and the row import the layer that
+// implements them.
 import type { BookingStore } from '@/sync/bookingStore';
 type UseRebookingDeps = { readonly store: Pick<BookingStore, 'moveBooking'> };
 function useRebooking(deps: UseRebookingDeps) {}
