@@ -260,6 +260,7 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - **Why it's there:** [#371's independent review](https://github.com/DetweilerRyan/split/pull/371) found that the knowledge test alone let a card share the map's type with `Pick`, since forwarded props change with the map.
   - **The first wording,** "Let each module state the interface it takes in its own terms, not through another module's type", was too broad. On 2026-12-11, `main` had three things it forbade that are fine: `roomSlots.tsx` fitting the root to `ReceiptEditor`'s declared type, which is inversion done right; `DecimalInput` extending `<input>`'s props; and shared domain types, such as the `Route` in the rule's own right example.
   - **Not in principle 1:** it would need the same narrowing there, and would stretch [#372](https://github.com/DetweilerRyan/split/pull/372)'s dependency-inversion rule beyond injected dependencies, into ordinary composition.
+  - **Vocabulary types and platform interfaces are exempt too,** added when #371 was rebased onto [#372](https://github.com/DetweilerRyan/split/pull/372) on 2026-12-11. _Core and shell_ lets code use a library's vocabulary types and a stable web-platform interface, such as a `Pick` of `Storage`, as its own terms. Without the clause, "the interface of a module it uses" could be read to forbid that, and the two principles would contradict each other. The clause links to _core and shell_ rather than restating its list.
 
 ### Clone detectors, tried and rejected
 

@@ -133,10 +133,10 @@ function reduce(state: State, action: Action): State {
 
 An abstraction is a bet on how its uses will change. When a use stops fitting, putting the duplication back costs less than bending the abstraction to fit.
 
-- **Add a layer, folder, option, parameter or injection point when a current use needs it:** a second caller that needs the same behaviour, not only similar code, or a test that can't run without it. Don't add one for a use you expect; refactoring code for a current use isn't one. One implementation behind a seam is a guess at one; two make it real, and a fake a test needs counts as one.
+- **Add a layer, folder, option, parameter or [seam that swaps a whole collaborator](#when-two-principles-pull-apart) when a current use needs it:** a second caller that needs the same behaviour, not only similar code, or a test that can't run without it. Don't add one for a use you expect; refactoring code for a current use isn't one. One implementation behind a seam is a guess at one; two make it real, and a fake a test needs counts as one.
 - **Keep code beside its one user.** [Code layout](code-layout.md) says where that is, and when the code moves. Two similar pieces of code are cheaper than the wrong shared one.
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
-- **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and the child it renders, repeating them costs little. Don't build a module's interface from the interface of a module it uses, such as a parent's props from the child it renders. Shared domain types are fine, and so is a wrapper that extends the element it wraps.
+- **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and the child it renders, repeating them costs little. Don't build a module's interface from the interface of a module it uses, such as a parent's props from the child it renders. Shared domain types are fine, and so is a wrapper that extends the element it wraps. So are the vocabulary types and platform interfaces [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) lets code use as its own terms.
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
 
 ```ts
@@ -193,7 +193,7 @@ type Rate =
 - **For a collaboration test, earned complexity gives way to core and shell's inversion of each collaborator.** It's a parameter even while it's passed in real, before it has tests of its own. The collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
 - **A store's or service's parameter is a seam that earned complexity doesn't count.** Passing one in, as [Composition roots](composition-roots.md#services-deps) says, needs no justification.
   - **The interface the code declares for it is a type the code owns.** Neither earned complexity nor deep modules counts that type as a seam, even with one implementation.
-- **Earned complexity counts only a seam that swaps a whole collaborator,** where it says "injection point". A container's slots for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) are one. So is a pure function inverted within a layer.
+- **Earned complexity counts only a seam that swaps a whole collaborator.** A container's slots for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) are one. So is a pure function inverted within a layer.
   - **Add one only when _earned complexity_'s test is met.** For a collaboration test, that's [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost).
 
 ## Changing this document
