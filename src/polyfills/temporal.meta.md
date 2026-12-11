@@ -2,9 +2,11 @@
 
 The reasons for [the Temporal polyfill](temporal.md).
 
+Each description of the polyfill's code below is as [#215](https://github.com/DetweilerRyan/split/pull/215), #183's second pull request, left it on 2026-12-01. On 2026-12-11, `package.json` still pinned `temporal-polyfill` 1.0.8.
+
 - **A document of its own,** as the owner asked on #202 ([comment](https://github.com/DetweilerRyan/split/pull/202#discussion_r4749110702)): "add a temporal.md readme document". The module's long doc comment moved into it.
 - **Moving to `Temporal`, and the polyfill,** are the owner's decisions on #183, which records the research behind them ([approved dependencies](https://github.com/DetweilerRyan/split/issues/183#approved-dependencies)).
-  - **The polyfill:** `temporal-polyfill` 1.0.8, about 19 kB gzipped. Not chosen: `@js-temporal/polyfill`, a 2025 alpha of 52 kB with no global install.
+  - **The polyfill:** `temporal-polyfill` 1.0.8, about 19 kB gzipped, as #183 records. Not chosen: `@js-temporal/polyfill`, a 2025 alpha of 52 kB with no global install.
   - **Safari:** stable Safari lacked `Temporal` when #183 was written; Chrome, Edge, Firefox and Node 26 had it ([delivering the polyfill](https://github.com/DetweilerRyan/split/issues/183#delivering-the-polyfill)).
 - **Loaded only where it's missing,** through `RoomApp`'s loaders, as the owner chose on #183 ([delivering the polyfill](https://github.com/DetweilerRyan/split/issues/183#delivering-the-polyfill)).
   - **Sources:** Next.js's own docs, in the installed `supported-browsers.md`, advise to "conditionally load the polyfill if needed". Philip Walton's "Loading Polyfills Only When Needed" is the same pattern.
@@ -17,4 +19,4 @@ The reasons for [the Temporal polyfill](temporal.md).
 - **No polyfill on the server:** the owner pinned Node 26 instead ([decision](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294551530)). Loading it there would have extended its approved role beyond the browser.
 - **Every edge stores strings** for a reason the polyfill makes worse, which [types and schemas' sidecar](../../docs/engineering/types-and-schemas.meta.md#codecs) gives: a polyfilled `Temporal` object clones to `{}`.
 - **The end-to-end run without `Temporal` checks that it ran on the polyfill.** Deleting `Temporal` fails without an error, so an independent review of #202 found the run could silently test Chromium twice.
-- **The `polyfill` Vitest project reruns `src/sync/` and `src/services/` too,** since #183's second pull request, as [planned on #183](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294754122). Once the snapshot holds decoded `Temporal` values, the iPhone-only risk lives in sync: `structuredClone` turning a polyfilled `Temporal` object into `{}`.
+- **From #215 on 2026-12-01, the `polyfill` Vitest project reran `src/sync/` and `src/services/` too,** as [planned on #183](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294754122). Once the snapshot holds decoded `Temporal` values, the iPhone-only risk lives in sync: `structuredClone` turning a polyfilled `Temporal` object into `{}`.

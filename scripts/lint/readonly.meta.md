@@ -2,6 +2,8 @@
 
 Why the [`readonly/types`](readonly.md) rule works the way it does, and what it doesn't do. Read this only when changing or questioning the rule. Using it needs nothing from this file.
 
+Each description of the rule below is as it stood on 2026-11-24, when it was documented beside its code.
+
 ## Design
 
 - **It checks syntax, level by level.** The rule sees the types written in a file, not what an imported type holds, and checks each level of a type on its own. That keeps it a JS plugin with no type information, fast and with no dependencies. A deep check, through imported types, needs a type-aware linter, such as oxlint's `typescript/prefer-readonly-parameter-types` with a type-aware backend. That rule checks only parameters, so the two divide the work: it covers what a parameter's imported types hold, and this rule every type a file writes out, at each level written.

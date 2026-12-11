@@ -46,8 +46,11 @@ Code changes far more often than the rules it follows. A document that names the
 - **Make up an example's names, and never take an example from the codebase,** except a fact the code owns, as [rule 4](#rules) says. Write it about something the app doesn't have, so no code change makes it stale.
 - **A tool's own documentation describes the tool's code.** A script's README names its files and options, since they're what it documents.
 - **The README describes what the app is and does,** as its row in the table above says.
-- **A sidecar records a check of the code as one dated line, naming no file, line or class.** For example: "checked in the code on 2026-01-15: the banner hides after a minute".
-- **Avoid linking an issue or pull request from a document.** A sidecar links one only where it's a decision's source, once per decision. To point at open gaps, link a label's issues.
+- **Describe the code in a sidecar only as a dated historical claim,** such as "On 2026-12-11, `ItemList` declared its own props". A dated claim records what was true then, so it can't drift.
+  - **Put the date in the sentence,** or on a heading or list the claim sits under.
+  - **Leave an undated description of the code out of a sidecar.**
+- **Avoid linking an issue or pull request from a rules document or a skill.** To point at open gaps, link a label's issues.
+- **Link an issue or pull request from a sidecar wherever it's evidence for the sidecar's reasons:** a decision, a finding, a measurement, a review or an option not taken.
 
 ## Reasons live in a `.meta.md` sidecar
 

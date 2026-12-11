@@ -35,7 +35,7 @@ The rules serve [_calm_](design-principles.md#1-calm-mostly-the-persons-own-inpu
 
 - **Empty, full, offline and error** are the states the room has needed so far: full from #338, offline from [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066). **(house choice)**
 - **The least that's still true, with no workaround,** is the owner's "keep this simple" for a full room ([#338](https://github.com/DetweilerRyan/split/issues/338#issuecomment-7593707059)). It's how _honest interface_ wins over _earned features_ for a reachable state. **(house choice)**
-- **The offline state says when the rest will work.** That's true because the phone keeps its changes, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#what-was-checked) says. **(house choice)**
+- **The offline state says when the rest will work.** When checked on 2026-12-10, that was true: the phone kept its changes, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#what-was-checked) records. **(house choice)**
 
 - **The finished state** follows Atlassian's guidance on [empty states](https://atlassian.design/foundations/content/designing-messages/empty-state), applied to a receipt with nothing left to claim. **(evidence)**
 

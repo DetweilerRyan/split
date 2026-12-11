@@ -2,6 +2,8 @@
 
 The reasons for [`render/no-parse`](render.md). Read this only when changing or questioning the rule.
 
+Each description of the rule and the app's code below is as [#215](https://github.com/DetweilerRyan/split/pull/215), #183's second pull request, left it on 2026-12-01.
+
 ## Design
 
 - **Asked for by the owner** on [#183](https://github.com/DetweilerRyan/split/issues/183#the-rule), after noticing that `RestaurantModal` parsed the purchase date at render. The owner decided ([decision](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294551530)): "A local oxlint rule bans only clear parse calls in the top level of components and hooks under `app/**`, not in handlers or callbacks. The calls are `JSON.parse`, `new URL(`, `Date.parse`, and zod's `parse`/`safeParse`."
@@ -15,7 +17,7 @@ The reasons for [`render/no-parse`](render.md). Read this only when changing or 
 
 ## What it skips, and why
 
-- **A parse call in a helper a component calls,** such as `detailRows` in `RestaurantModal` on `main`, isn't reported. Following calls into other functions is beyond a syntax-only rule. So the case that prompted #183 was out of its reach twice over. The parse was in a helper, and it called `parsePurchasedAt` and `parseWebsiteLink`, which aren't on the owner's list. The store now parses those values instead.
+- **A parse call in a helper a component calls,** such as `detailRows` in `RestaurantModal`, isn't reported. Following calls into other functions is beyond a syntax-only rule. So the case that prompted #183 was out of its reach twice over. The parse was in a helper, and it called `parsePurchasedAt` and `parseWebsiteLink`, which aren't on the owner's list. With #215, the store parsed those values instead.
 - **A parse call inside `useMemo`, `useState`'s initialiser, or another callback that runs during render** isn't reported, since its nearest function is the callback. Reporting it would mean knowing which callbacks React calls during render, beyond the owner's narrow rule.
 
 ## Options not taken

@@ -2,6 +2,8 @@
 
 The reasons for [`naming/no-library-words`](naming.md). Read this only when changing or questioning the rule.
 
+Each description of the rule and the domain's code below is as [#340](https://github.com/DetweilerRyan/split/pull/340) left it on 2026-12-10.
+
 ## Design
 
 - **Asked for by the owner** on [#336](https://github.com/DetweilerRyan/split/issues/336) on 2026-12-10. It asked for a lint rule over identifiers in `src/domain/` that refuses `peer`, `awareness`, `presence`, `clientId`, `disconnected`, `liveblocks` and `yjs`, working the way `.gplintrc` keeps implementation words out of feature files.
