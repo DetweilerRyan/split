@@ -3,6 +3,10 @@ Feature: Say who you are before joining a receipt
   I want to be sure it's our meal and say which of us I am before I touch anything,
   so I can claim my items as me, not as someone else.
 
+  When I'm about to join a receipt others already have open,
+  I want to know who everyone else in the room is,
+  so I know who I'm splitting with and that I've got the right table.
+
   When my name isn't on the receipt yet,
   I want to add it as I join,
   so I can claim my items too.
@@ -45,9 +49,9 @@ Feature: Say who you are before joining a receipt
       When Carol joins with a new name, "Carol"
       Then Alice sees "Carol" among the people on the receipt
 
-  Rule: A name someone is using now is marked, but can still be chosen
+  Rule: A newcomer sees who is in the room, and can still choose a name in use
 
-    Scenario: A name in use on another phone is marked as here now
+    Scenario: A newcomer sees who is already in the room
       Given Alice joined as "Alice"
       When Bob opens the room link Claude was given
       Then Bob sees "Alice" marked as here now
