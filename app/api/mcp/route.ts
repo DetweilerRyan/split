@@ -4,15 +4,17 @@ import path from 'node:path';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { guardMcp } from './_mcp-route/mcpGuard';
 import {
-  type RoomProvisioner,
+  type RoomHost,
   createReceiptRoom,
   receiptRoomOutputSchema,
 } from './_mcp-route/createReceiptRoom';
 import {
-  ServerNotSetUpError,
+  isServerNotSetUp,
   keepClientOnFirstUse,
   liveblocksRoomProvisioner,
 } from '../_liveblocks/liveblocks';
+import { isRateLimited, normalizeIp } from '../_request-limits/rateLimit';
+import { readCapped } from '../_request-limits/readCapped';
 import { serverEnv } from '@/env';
 import { seedUpdate } from '@/sync/seedCodec';
 
@@ -22,7 +24,7 @@ const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 // the environment on the first tool call, since `next build` runs without the secret. It names each
 // variable in full, so Next inlines the base URL at build time, as it does in the browser, and both
 // reach the same Liveblocks server.
-const provisioner: RoomProvisioner = {
+const provisioner: RoomHost = {
   ...liveblocksRoomProvisioner(
     keepClientOnFirstUse(() =>
       serverEnv({
@@ -31,7 +33,7 @@ const provisioner: RoomProvisioner = {
       }),
     ),
   ),
-  isNotSetUp: (error) => error instanceof ServerNotSetUpError,
+  isNotSetUp: isServerNotSetUp,
 };
 
 const handler = createMcpHandler(
@@ -75,7 +77,12 @@ const handler = createMcpHandler(
   { serverInfo: { name: 'splitsmart', version: '0.1.0' } },
 );
 
-const guarded = guardMcp(handler, performance);
+const guarded = guardMcp(handler, {
+  clock: performance,
+  readCapped,
+  normalizeIp,
+  isRateLimited,
+});
 
 export const maxDuration = 30;
 export { guarded as GET, guarded as POST, guarded as DELETE };

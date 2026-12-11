@@ -11,7 +11,7 @@ const tokenRequest = z.object({ room: roomIdSchema, userId: sessionUserIdSchema 
  * What the route needs to let a browser into a room: a token for it. `isNotSetUp` tells which
  * refusals mean the server isn't set up to reach the issuer.
  */
-export type RoomTokenIssuer = {
+export type RoomTokenGranter = {
   /** A token that lets `userId` read and write `roomId`, and no other room. */
   readonly issue: (roomId: RoomId, userId: SessionUserId) => Promise<string>;
   readonly isNotSetUp: (error: unknown) => boolean;
@@ -25,7 +25,7 @@ export type RoomTokenIssuer = {
  * issue a token (503). The browser stops asking after a 400 or 403, and retries after the others.
  */
 export async function issueRoomToken(
-  tokenIssuer: RoomTokenIssuer,
+  tokenIssuer: RoomTokenGranter,
   body: string,
 ): Promise<Response> {
   const request = tokenRequest.safeParse(parsedJson(body));

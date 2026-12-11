@@ -99,6 +99,7 @@ Choices #118 didn't settle, as the check stood on 2026-12-09:
 
 - **On 2026-12-08, `src/data/` and `src/polyfills/` had no layer.** #94's layers table didn't place them, and placing them wasn't decided. `src/data/presets.ts` imported a domain type.
 - **On 2026-11-24, the UI row had no rule.** UI may import anything above it, so there is nothing to refuse.
+- **Since 2026-12-11, UI below a composition root imports nothing from `src/sync/`, `src/services/` or `app/api/_<name>/`.** The owner decided it on [#372](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630346274), and [core and shell's sidecar](code-design-principles.meta.md#dependency-inversion-below-a-root-369) records why. On 2026-12-11 no layer rule checked it; [#370](https://github.com/DetweilerRyan/split/issues/370) was to add one.
 
 ## What would reopen this
 

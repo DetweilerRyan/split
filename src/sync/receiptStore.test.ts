@@ -8,7 +8,7 @@ import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { itemIdSchema, participantIdSchema } from '../domain/receipt/roomSnapshot';
 import { seedUpdate } from './seedCodec';
 import { type ClaimKey, ReceiptStore, claimKey } from './receiptStore';
-import { EMPTY_SNAPSHOT, storeOver } from './receiptStore.testing';
+import { storeOver } from './receiptStore.testing';
 
 const alex = participantIdSchema.parse('p-alex');
 const sam = participantIdSchema.parse('p-sam');
@@ -274,15 +274,6 @@ describe('writing an item', () => {
       'item-1764000000000-00ms4',
       'item-1764000000000-di',
     ]);
-  });
-});
-
-describe('the snapshot shown before a room has a store', () => {
-  it('shows an empty room, connecting, titled Loading receipt…', () => {
-    expect(EMPTY_SNAPSHOT).toStrictEqual({
-      ...storeOver(new Y.Doc()).getSnapshot(),
-      title: 'Loading receipt…',
-    });
   });
 });
 

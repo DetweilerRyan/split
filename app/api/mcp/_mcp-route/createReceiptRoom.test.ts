@@ -4,11 +4,7 @@ import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSee
 import type { RoomId } from '@/domain/room/roomId';
 import { parseRoomPath } from '@/domain/room/roomPath';
 import { seedUpdate } from '@/sync/seedCodec';
-import {
-  type RoomProvisioner,
-  createReceiptRoom,
-  receiptRoomOutputSchema,
-} from './createReceiptRoom';
+import { type RoomHost, createReceiptRoom, receiptRoomOutputSchema } from './createReceiptRoom';
 import { ServerNotSetUpError } from '../../_liveblocks/liveblocks';
 
 const origin = 'https://split.example';
@@ -48,7 +44,7 @@ function refused(refusal: Refusal): Promise<never> {
  */
 function fakeProvisioner(refusals: Refusals = {}) {
   const docs = new Map<RoomId, Y.Doc>();
-  const provisioner: RoomProvisioner = {
+  const provisioner: RoomHost = {
     create: (roomId) => {
       if (refusals.create !== undefined) return refused(refusals.create);
       if (docs.has(roomId)) return Promise.reject(new Error(`Room ${roomId} already exists`));
@@ -202,7 +198,7 @@ describe('creating a receipt room', () => {
 
   it('deletes the room, and answers with an error, when creating it times out after Liveblocks made it', async () => {
     const { docs, provisioner } = fakeProvisioner();
-    const timingOut: RoomProvisioner = {
+    const timingOut: RoomHost = {
       ...provisioner,
       create: (roomId: RoomId) =>
         provisioner

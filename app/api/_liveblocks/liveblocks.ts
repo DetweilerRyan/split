@@ -3,9 +3,9 @@
 // both use it. It holds the REST calls alone: what to write, and what to do when a call fails, are
 // their callers'. Its contract tests, in liveblocks.service.test.ts, run against Liveblocks' dev
 // server.
-// The routes depend on RoomProvisioner, RoomTokenIssuer and ServerNotSetUpError, which are named
-// for what each route needs, not for Liveblocks. Only the functions that build them name it. The
-// owner chose the names on #243.
+// RoomProvisioner, RoomTokenIssuer, ServerNotSetUpError and isServerNotSetUp are named for what
+// each route needs, not for Liveblocks. Only the functions that build them name it. The owner chose
+// the names on #243.
 // Each route keeps one client per function instance, made on first use, as the owner chose on
 // #243. Since #299, each route builds its own from the environment it reads, so the two routes no
 // longer share one; Vercel gives each route its own function anyway. The client opens no
@@ -46,6 +46,11 @@ export const LIVEBLOCKS_CALL_TIMEOUT_MS = 8_000;
  */
 export class ServerNotSetUpError extends Error {
   override readonly name = 'ServerNotSetUpError';
+}
+
+/** Whether `error` says the server isn't set up to reach the rooms' service. */
+export function isServerNotSetUp(error: unknown): boolean {
+  return error instanceof ServerNotSetUpError;
 }
 
 /**

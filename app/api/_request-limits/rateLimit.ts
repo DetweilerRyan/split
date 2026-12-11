@@ -6,12 +6,6 @@ const MAX_KEYS = 1000;
 // this instance serves counts toward its client's window, so the map outlives each request.
 const hits = new Map<string, readonly number[]>();
 
-/**
- * A monotonic clock, such as `performance`, which a route passes in. Its `now()` is in
- * milliseconds, and only measures how long passed.
- */
-export type MonotonicClock = Pick<Performance, 'now'>;
-
 /** Drops the keys with no hits in the window, and the oldest if every key still has some. */
 function makeRoom(windowMs: number, now: number) {
   for (const [k, times] of hits) {

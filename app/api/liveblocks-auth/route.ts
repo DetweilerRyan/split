@@ -1,11 +1,16 @@
-import { guardLiveblocksAuth } from './_liveblocks-auth-route/liveblocksAuthGuard';
 import {
-  ServerNotSetUpError,
+  type LiveblocksAuthGuardDeps,
+  guardLiveblocksAuth,
+} from './_liveblocks-auth-route/liveblocksAuthGuard';
+import {
+  isServerNotSetUp,
   keepClientOnFirstUse,
   liveblocksRoomTokenIssuer,
 } from '../_liveblocks/liveblocks';
-import { type RoomTokenIssuer, issueRoomToken } from './_liveblocks-auth-route/issueRoomToken';
+import { type RoomTokenGranter, issueRoomToken } from './_liveblocks-auth-route/issueRoomToken';
 import { serverEnv } from '@/env';
+import { isRateLimited, normalizeIp } from '../_request-limits/rateLimit';
+import { readCapped } from '../_request-limits/readCapped';
 
 // Issues the Liveblocks token a browser opens a room with, so the browser needs no Liveblocks key
 // of its own. The owner chose tokens over the public key on #237.
@@ -17,7 +22,7 @@ export const maxDuration = 15;
 // the environment on the first request, since `next build` runs without the secret. It names each
 // variable in full, so Next inlines the base URL at build time, as it does in the browser, and both
 // reach the same Liveblocks server.
-const tokenIssuer: RoomTokenIssuer = {
+const tokenIssuer: RoomTokenGranter = {
   ...liveblocksRoomTokenIssuer(
     keepClientOnFirstUse(() =>
       serverEnv({
@@ -26,11 +31,18 @@ const tokenIssuer: RoomTokenIssuer = {
       }),
     ),
   ),
-  isNotSetUp: (error) => error instanceof ServerNotSetUpError,
+  isNotSetUp: isServerNotSetUp,
+};
+
+const guardDeps: LiveblocksAuthGuardDeps = {
+  clock: performance,
+  readCapped,
+  normalizeIp,
+  isRateLimited,
 };
 
 export async function POST(request: Request): Promise<Response> {
-  const guarded = await guardLiveblocksAuth(request, performance);
+  const guarded = await guardLiveblocksAuth(request, guardDeps);
   if (guarded.status === 'refused') return guarded.response;
   return issueRoomToken(tokenIssuer, guarded.body);
 }
