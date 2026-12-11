@@ -1,4 +1,5 @@
 import { ipAddress } from '@vercel/functions';
+import { normalizeIp } from '@/utils/normalizeIp';
 import { z } from 'zod';
 
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -38,8 +39,6 @@ export type GuardMcpDeps = {
   readonly clock: { readonly now: () => number };
   /** The body as text, or `null` when it's longer than `maxBytes`. */
   readonly readCapped: (request: Request, maxBytes: number) => Promise<string | null>;
-  /** The key a client's IP address is counted by. */
-  readonly normalizeIp: (ip: string) => string;
   /** Whether `key` has had `limit` hits in the last `windowMs`, counting this one if not. */
   readonly isRateLimited: (key: string, limit: number, windowMs: number, now: number) => boolean;
 };
@@ -53,7 +52,7 @@ export function guardMcp(
   handler: (request: Request) => Promise<Response> | Response,
   deps: GuardMcpDeps,
 ) {
-  const { clock, readCapped, normalizeIp, isRateLimited } = deps;
+  const { clock, readCapped, isRateLimited } = deps;
   return async (request: Request): Promise<Response> => {
     if (request.method !== 'POST') return handler(request);
 

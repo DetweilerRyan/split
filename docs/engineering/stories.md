@@ -18,8 +18,8 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
   - **Pass a store or service as a plain fake,** as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says for a test.
   - **Provide each context the root provides through its fake's `wrapper`,** in a decorator.
   - **Provide a fixed locale and time zone with `fakeViewerLocale`'s `wrapper`,** in a decorator. It gives `'en-US'` and `'UTC'` unless told otherwise.
+- **Set a component's `config` in the story's args,** so a story can try other values. For a container's slot, set it where the story binds the slot.
 - **Bind a container in a component of the story file, as its root binds it,** and make that component the meta's `component`:
-  - **Set the component's `config` in the story's args,** so a story can try other values.
   - **Build its store and services in a `useState` initializer,** so each story starts from its own store, and a `play` starts afresh. Take a store over the room from `storeHolding`, in `src/sync/receiptStore.testing.ts`.
   - **Give it the room's data and fakes as args,** never the store or anything holding a `Y.Doc`.
   - **Fill the container's slots with the real components from the module its root takes them from,** never by importing the root.

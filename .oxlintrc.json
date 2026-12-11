@@ -616,8 +616,8 @@
       }
     },
     {
-      // #336: the app reaches Yjs and Liveblocks only through src/sync/, so their words stay in the
-      // adapter (docs/engineering/naming.md). app/api/ is the server's adapter, and tests build docs.
+      // #336: only src/sync/ and adapters name Yjs and Liveblocks, so their words stay there
+      // (docs/engineering/naming.md). app/api/ holds the server's adapter, and tests build docs.
       "files": ["app/**"],
       "excludeFiles": ["app/api/**", "**/*.test.*"],
       "rules": {
@@ -627,7 +627,7 @@
             "patterns": [
               {
                 "regex": "^(yjs|y-[^/]+|@liveblocks/[^/]+)(/.*)?$",
-                "message": "app/ reaches Yjs and Liveblocks only through src/sync/, which translates them into the domain's words (docs/engineering/code-layout.md)."
+                "message": "Below a composition root, the root passes in what this needs, from src/sync/ in the domain's words (docs/engineering/composition-roots.md)."
               }
             ]
           }

@@ -1,4 +1,5 @@
 import { ipAddress } from '@vercel/functions';
+import { normalizeIp } from '@/utils/normalizeIp';
 
 /** A token request names a room and a user, so a few hundred bytes are plenty. */
 export const MAX_TOKEN_REQUEST_BYTES = 1024;
@@ -16,8 +17,6 @@ export type GuardLiveblocksAuthDeps = {
   readonly clock: { readonly now: () => number };
   /** The body as text, or `null` when it's longer than `maxBytes`. */
   readonly readCapped: (request: Request, maxBytes: number) => Promise<string | null>;
-  /** The key a client's IP address is counted by. */
-  readonly normalizeIp: (ip: string) => string;
   /** Whether `key` has had `limit` hits in the last `windowMs`, counting this one if not. */
   readonly isRateLimited: (key: string, limit: number, windowMs: number, now: number) => boolean;
 };
@@ -31,7 +30,7 @@ export async function guardLiveblocksAuth(
   request: Request,
   deps: GuardLiveblocksAuthDeps,
 ): Promise<GuardedTokenRequest> {
-  const { clock, readCapped, normalizeIp, isRateLimited } = deps;
+  const { clock, readCapped, isRateLimited } = deps;
   const body = await readCapped(request, MAX_TOKEN_REQUEST_BYTES);
   if (body === null) {
     return { status: 'refused', response: new Response('Request body too large', { status: 413 }) };

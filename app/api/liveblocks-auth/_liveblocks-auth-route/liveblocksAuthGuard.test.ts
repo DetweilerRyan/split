@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isRateLimited, normalizeIp } from '../../_request-limits/rateLimit';
+import { isRateLimited } from '../../_request-limits/rateLimit';
 import { readCapped } from '../../_request-limits/readCapped';
 import { guardLiveblocksAuth, MAX_TOKEN_REQUEST_BYTES } from './liveblocksAuthGuard';
 
 /** The real limits, on a monotonic clock that reads `time`. */
 function depsAt(time: number) {
-  return { clock: { now: () => time }, readCapped, normalizeIp, isRateLimited };
+  return { clock: { now: () => time }, readCapped, isRateLimited };
 }
 
 /** The guard's refusal, or an answer holding the body it accepted, at `time` on the clock. */

@@ -9,7 +9,7 @@ import {
 } from '../_liveblocks/liveblocks';
 import { type RoomTokenGranter, issueRoomToken } from './_liveblocks-auth-route/issueRoomToken';
 import { serverEnv } from '@/env';
-import { isRateLimited, normalizeIp } from '../_request-limits/rateLimit';
+import { isRateLimited } from '../_request-limits/rateLimit';
 import { readCapped } from '../_request-limits/readCapped';
 
 // Issues the Liveblocks token a browser opens a room with, so the browser needs no Liveblocks key
@@ -37,7 +37,6 @@ const tokenIssuer: RoomTokenGranter = {
 const guardDeps: GuardLiveblocksAuthDeps = {
   clock: performance,
   readCapped,
-  normalizeIp,
   isRateLimited,
 };
 

@@ -20,8 +20,7 @@ Some code's job is wiring collaborators that have tests of their own. For exampl
 - **Invert every dependency the code can take as a parameter,** as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) defines it:
   - **Import no value or type that implements a dependency, where core and shell rules it out.**
   - **Import something else from that module only where core and shell allows it,** such as a function the code calls directly.
-  - **Take a store or service through the code's `deps` object,** as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says.
-  - **Take a collaborator as a parameter the code declares in its own terms.** Only for a React container is that its `slots`, as [React](../react.md#containers) says.
+  - **Take each store, service and collaborator as [Composition roots](../composition-roots.md#what-a-root-passes-down) says.**
   - **Give none of them a default.**
   - **Call the rest directly,** and let them run for real:
     - what the code can't take as a parameter, such as something its framework requires it to call directly rather than receive as a value;
@@ -60,7 +59,7 @@ The interfaces, parameters, composition root and fakes in [Collaboration and con
   - **Invert code when its test would start repeating its collaborators' tests,** not because it may grow into wiring code.
   - **In code no collaboration test has earned yet, don't give a collaborator a parameter** just so a test can fake it later.
 - **The collaboration test earns the parameters as a set.** Once you've earned it, make every collaborator a parameter, even one the test passes in real until it has tests. Then one composition root wires them all.
-- **A store or service in `deps` isn't a [seam that swaps a whole collaborator](../code-design-principles.md#when-two-principles-pull-apart),** so earned complexity doesn't count it. Keep its interface as small as any other.
+- **A store or service passed in isn't a [seam that swaps a whole collaborator](../code-design-principles.md#when-two-principles-pull-apart),** so earned complexity doesn't count it. Keep its interface as small as any other.
 - **Use the least powerful seam that works,** as _least power_ asks.
   - **Prefer taking a result the caller has already made,** which the code only places or passes on, without calling into it. The test passes its own results, and the code declares no other interface.
   - **Take a function, or an object whose methods it calls, only when the code calls it with values it computes.** Its composition root passes one that calls the real collaborator. It adds anything the code doesn't compute, so the code never sees it.
