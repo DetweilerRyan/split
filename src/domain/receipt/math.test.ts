@@ -392,15 +392,16 @@ describe('splitting tips by gross charges', () => {
 
   it('splits the tips evenly among claimers when no one claims a charge, by default', () => {
     // a claims a discount and b a free item; c claims nothing, and the 8.00 charge is unclaimed.
-    // The cash tip's leftover cent starts after the card tip's 100 cents among three, at b.
+    // The cash tip's leftover cent starts after the card tip's 100 cents, which go round a and b
+    // evenly, so it's back at a. c claims nothing, so takes no turn.
     const snap = makeSnapshot('EUR', [-5, 0, 8], [['a'], ['b'], []], {
       cardTipEur: 1,
       cashTipEur: 0.01,
     });
     const result = computeReceiptMath(snap);
     expect(tipSharesOf(result)).toStrictEqual([
-      [50, 0],
       [50, 1],
+      [50, 0],
       [0, 0],
     ]);
     expect(result.unassignedTip).toBe(0);
@@ -739,15 +740,15 @@ describe('splitting tax and service charge by claims', () => {
 
   it('splits them evenly among claimers when nobody claims an item priced above zero', () => {
     // a claims a discount and b a free item; the $8.00 item is unclaimed. The service charge's
-    // leftover cent starts after the tax's 100 cents among three, at b.
+    // leftover cent starts after the tax's 100 cents, which go round a and b evenly, so it's at a.
     const snap = makeSnapshot('USD', [-5, 0, 8], [['a'], ['b'], []], {
       tax: 1,
       serviceCharge: 0.01,
     });
     const result = computeReceiptMath(snap);
     expect(addedPartsOf(result)).toStrictEqual([
-      [50, 0],
       [50, 1],
+      [50, 0],
       [0, 0],
     ]);
     expect(result.unassignedTax).toBe(0);
@@ -787,6 +788,40 @@ describe('splitting tax and service charge by claims', () => {
       [0, 0],
     ]);
     expect(result.cardTotal).toBe(16);
+  });
+
+  it("gives a split's leftover cents in turn from where it starts, round to the first person", () => {
+    // a, b and c each claim $1.00. The tax's leftover cent goes to a, so the service charge's two
+    // start at b and go to b and c, not back to a.
+    const snap = makeSnapshot('USD', [1, 1, 1], [['a'], ['b'], ['c']], {
+      tax: 0.01,
+      serviceCharge: 0.02,
+    });
+    expect(addedPartsOf(computeReceiptMath(snap))).toStrictEqual([
+      [1, 0],
+      [0, 1],
+      [0, 1],
+    ]);
+  });
+
+  it('goes round only the people who claim, so one who claims nothing takes no turn', () => {
+    // a and c each claim 10.00 and b nothing. The tax's 4 cents split evenly; the service charge's
+    // leftover cent goes to a, and the card tip's to c, so a and c each pay 3 cents.
+    const snap = makeSnapshot('EUR', [10, 10], [['a'], ['c']], {
+      tax: 0.04,
+      serviceCharge: 0.01,
+      cardTipEur: 0.01,
+    });
+    const people = Object.values(computeReceiptMath(snap).perPerson).map((p) => [
+      p.taxShareMinor,
+      p.serviceChargeShareMinor,
+      p.cardTipShareMinor,
+    ]);
+    expect(people).toStrictEqual([
+      [2, 1, 0],
+      [0, 0, 0],
+      [2, 0, 1],
+    ]);
   });
 
   it("starts each split's leftover cents where the last one's ended, so equal claims even out", () => {

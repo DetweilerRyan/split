@@ -973,40 +973,83 @@ function exactSum(values: readonly number[]) {
 }
 
 /**
- * A receipt where everyone claims an item of one price alone, so each weighs the same in the split
- * of the tax, the service charge and the tips, which are any amounts of 0 or more.
+ * A receipt where each participant claims an item of one price alone, claims nothing, or claims
+ * only a free item, with a tax, a service charge and tips of any amounts of 0 or more. Everyone who
+ * claims the priced item weighs the same in their split; with no one claiming one, everyone who
+ * claims a free item does, as `evenAmongClaimers`, the room's fallback, splits them.
  */
 const equalClaims = fc
   .record({
     currency: receiptCurrency,
-    participantCount: fc.integer({ min: 1, max: ids.length }),
+    roles: fc.array(fc.constantFrom('pays', 'claimsNothing', 'claimsFree'), {
+      minLength: 1,
+      maxLength: ids.length,
+    }),
     price: fc.integer({ min: 1, max: 1_000_000 }),
     taxMinor: minor,
     serviceChargeMinor: minor,
     cardTipMinor: minor,
     cashTipMinor: minor,
   })
-  .map(({ price, ...r }): Receipt => ({
-    ...r,
-    items: ids
-      .slice(0, r.participantCount)
-      .map((id) => ({ minor: price, claims: { [id]: true }, offset: 0 })),
-    display: '',
-    bankUsd: 0,
-    rate: 0,
+  .map(({ price, roles, ...r }) => ({
+    roles,
+    receipt: {
+      ...r,
+      participantCount: roles.length,
+      items: roles.flatMap((role, index) => {
+        const id = ids[index] ?? 'a';
+        if (role === 'claimsNothing') return [];
+        return [{ minor: role === 'pays' ? price : 0, claims: { [id]: true }, offset: 0 }];
+      }),
+      display: '',
+      bankUsd: 0,
+      rate: 0,
+    } satisfies Receipt,
   }));
 
 describe('computeReceiptMath with equal claims', () => {
-  it('gives no one more than one minor unit more than anyone else across the tax, service charge and tips', () => {
+  it('gives no one sharing them more than one minor unit more than another across the tax, service charge and tips', () => {
     fc.assert(
-      fc.property(equalClaims, (r) => {
-        const parts = Object.values(computeReceiptMath(snapshotOf(r)).perPerson).map(
+      fc.property(equalClaims, ({ roles, receipt: r }) => {
+        const sharing = roles.includes('pays') ? 'pays' : 'claimsFree';
+        const people = Object.values(computeReceiptMath(snapshotOf(r)).perPerson);
+        const parts = people.map(
           (p) =>
             p.taxShareMinor + p.serviceChargeShareMinor + p.cardTipShareMinor + p.cashTipShareMinor,
         );
-        expect(Math.max(...parts) - Math.min(...parts)).toBeLessThanOrEqual(1);
-        expect(sum(parts)).toBe(taxOf(r) + serviceChargeOf(r) + r.cardTipMinor + r.cashTipMinor);
+        const shared = parts.filter((_, index) => roles[index] === sharing);
+        const others = parts.filter((_, index) => roles[index] !== sharing);
+        expect(others.every((part) => part === 0)).toBe(true);
+        if (shared.length === 0) return;
+        expect(Math.max(...shared) - Math.min(...shared)).toBeLessThanOrEqual(1);
+        expect(sum(shared)).toBe(taxOf(r) + serviceChargeOf(r) + r.cardTipMinor + r.cashTipMinor);
       }),
+      {
+        examples: [
+          // Found by a review of #357. A and C each claim an item and B claims nothing: leftover
+          // units that turned over everyone skipped B, so C paid 4 units and A 2.
+          [
+            {
+              roles: ['pays', 'claimsNothing', 'pays'],
+              receipt: {
+                currency: { written: 'EUR', code: 'EUR', exponent: 2 },
+                participantCount: 3,
+                items: [
+                  { minor: 1000, claims: { a: true }, offset: 0 },
+                  { minor: 1000, claims: { c: true }, offset: 0 },
+                ],
+                taxMinor: 4,
+                serviceChargeMinor: 1,
+                cardTipMinor: 1,
+                cashTipMinor: 0,
+                display: '',
+                bankUsd: 0,
+                rate: 0,
+              },
+            },
+          ],
+        ],
+      },
     );
   });
 });

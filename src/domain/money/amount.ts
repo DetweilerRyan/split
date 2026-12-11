@@ -92,7 +92,7 @@ export const TIP_NEGATIVE = `must be at least ${MIN_TIP}, since a tip can't be n
  * owner decided on #357 that neither is negative on a diner's receipt: a refund or reversal is an
  * item.
  */
-export const CHARGE_NEGATIVE = `must be at least ${MIN_TIP}, since a tax or service charge can't be negative; enter a refund or reversal as an item with a negative eur`;
+export const CHARGE_NEGATIVE = `must be ${MIN_TIP} or more. Enter a refund or reversal of it as an item with a negative eur`;
 
 /** Why a tip past `maxAmount(code)` is refused, and what to do, after the field's name. */
 export function tipPastLimit(code: CurrencyCode): string {
