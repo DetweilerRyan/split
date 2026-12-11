@@ -104,7 +104,7 @@ jobs:
           PATHS: >-
             scripts vitest.tooling.config.ts vitest.tooling-real.config.ts .oxlintrc.json
             .rev-dep.config.jsonc rev-dep.config.real.test.ts oxlintrc.real.test.ts
-            stryker.config.json package.json package-lock.json vitest.config.ts
+            stryker.config.json package.json package-lock.json vitest.config.ts vitest.config.real.test.ts
             e2e/thisMachine.ts e2e/thisMachine.test.ts .github/workflows/ci.yml
             e2e/liveblocksDevServer.ts
         # git diff exits 1 for a change and 128 for an error, so an error runs the tests too.

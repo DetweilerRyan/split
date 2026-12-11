@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Plugin } from 'vitest/config';
@@ -30,6 +30,12 @@ async function resolvedCacheDir(runs: string): Promise<string> {
   });
   await server.close();
   return server.config.cacheDir;
+}
+
+/** The pid of a process another user runs: the first of root's, as `ps` lists them. */
+function anotherUsersPid(): number {
+  const listed = spawnSync('ps', ['-u', 'root', '-o', 'pid='], { encoding: 'utf8' }).stdout;
+  return Number(listed.trim().split(/\s+/)[0]);
 }
 
 /** The pid of a process that has ended. */
@@ -71,4 +77,29 @@ describe('depsCachePerRun', () => {
     await resolvedCacheDir(runs);
     expect((await readdir(runs)).toSorted()).toStrictEqual(kept);
   });
+
+  it("keeps the folder of a run another user's process is going", async () => {
+    const runs = await runsFolder();
+    const going = `${hostname()}-${String(anotherUsersPid())}`;
+    await mkdir(path.join(runs, going), { recursive: true });
+    await resolvedCacheDir(runs);
+    expect(await readdir(runs)).toStrictEqual([going]);
+  });
+
+  // Root can delete anything, so the folder can't be made to stay.
+  it.skipIf(process.getuid?.() === 0)(
+    "still sets the cache when an ended run's folder can't be deleted",
+    async () => {
+      const runs = await runsFolder();
+      const stuck = `${hostname()}-${String(endedPid())}`;
+      await mkdir(path.join(runs, stuck, 'deps'), { recursive: true });
+      await chmod(path.join(runs, stuck), 0o555);
+      onTestFinished(async () => {
+        await chmod(path.join(runs, stuck), 0o755);
+      });
+      expect(await resolvedCacheDir(runs)).toBe(
+        path.join(runs, `${hostname()}-${String(process.pid)}`),
+      );
+    },
+  );
 });
