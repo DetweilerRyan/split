@@ -45,6 +45,8 @@ const refund = (booking.priceCents * booking.refundPercent) / 100;
 const { refundCents } = refundFor(booking, cancellationPolicy);
 ```
 
+A store that code below a root is passed, typed as dependency inversion asks:
+
 ```ts
 // Wrong: the interfaces are the store's, so the hook and the row import the layer that implements them.
 import type { BookingStore } from '@/sync/bookingStore';
