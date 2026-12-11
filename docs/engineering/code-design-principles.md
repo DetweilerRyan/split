@@ -25,13 +25,13 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Declare each dependency the code receives as an interface in its own terms** (dependency inversion), such as `{ readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }`. This holds for all code below a composition root, which the bullet on globals below defines.
   - **Write it in domain types.**
   - **Let the root pass in the implementation,** which fits through structural typing. Where it doesn't fit, write a small adapter in the root.
-  - **Hold only what the code uses** (interface segregation), whether the interface is your own or a platform's, such as `Pick<Clipboard, 'writeText'>`.
-  - **Don't count a `Pick` of an implementing type, or one of its members by index, as inverted.** It segregates without inverting.
-- **For an effect, store or service, import no value or type that implements it from our own layers or a library that implements an effect.**
-  - **Our own layers are `src/sync/` and `src/services/`.**
-  - **Such a library does I/O, storage, network, time or randomness.**
-  - **Leave a library's vocabulary types out of scope.** They're its framework's or language's own terms, such as an element, an event or a date.
-  - **A stable web-platform interface is exempt,** such as `Storage`, `Clipboard` or `Performance`, though it does I/O. A library's interface isn't exempt.
+  - **Hold only what the code uses** (interface segregation), such as `Pick<Clipboard, 'writeText'>` of a platform interface.
+  - **A `Pick` of a type the effect or collaborator bullets below rule out, or one of its members by index, segregates without inverting.** Don't count it as inverted.
+  - **Use a library's vocabulary types as the code's own terms.** They're its framework's or language's terms, such as an element, an event, a date or a schema's inferred type.
+  - **Use a stable web-platform interface as the code's own terms too,** such as `Storage`, `Clipboard` or `Performance`, though it does I/O. A library's interface isn't exempt.
+- **For an effect, store or service, import no value or type that implements it from our own layers,** `src/sync/` and `src/services/`.
+  - **Import none from a library that does I/O, storage, network, time or randomness either.**
+- **In `app/`, below a composition root, import nothing from our own layers, values included.** A constant or a hook reaches the code through the root, or moves to a layer the code may import, such as `src/domain/`.
 - **For a collaborator, import no value or type that implements it, from any module.** A collaborator is another module passed in for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests). Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
   - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
@@ -162,7 +162,7 @@ type Rate =
 
 - **Core and shell wins over earned complexity for a business rule,** which goes in `src/domain/` even with one user, as [Code layout](code-layout.md) says.
 - **Least power and deep modules split a set of cases by where it varies.** A closed set handled in one module is a union with a `switch`. When the same `switch` recurs across modules, or a second implementation of those cases lives outside the module, it's an interface. A registry comes after both, as _least power_ says.
-- **Earned complexity gives way to inversion, as core and shell defines it, for a collaborator of code inverted for a collaboration test:** it's a parameter even while it's passed in real, before it has tests of its own, because the collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
+- **Earned complexity gives way to inversion, as core and shell defines it, for a collaborator of code inverted for a collaboration test.** It's a parameter even while it's passed in real, before it has tests of its own. The collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
 - **A collaborator, store or service of code inverted for a collaboration test has no default,** even an effect such as a browser global, so earned complexity's "default each option" doesn't apply to it: its composition root passes it in, as [Collaboration and contract tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) says.
 - **An interface that code below a root declares to invert a dependency is a type the code owns.** Neither earned complexity nor deep modules counts it as a seam, even with one implementation behind it.
 - **Passing an effect, store or service in, as core and shell asks, needs no justification under earned complexity.** It isn't a parameter or an injection point that principle counts. An injection point lets a caller swap a whole collaborator, as a container's slots do for the [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) that collaboration testing conventions describe. Add one only when _earned complexity_'s test is met, which for a collaboration test is [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost).

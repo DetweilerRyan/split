@@ -1,4 +1,4 @@
-import { MOST_PHONES_IN_A_ROOM } from '@/sync/whoIsHere';
+import { MOST_PHONES_IN_A_ROOM } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
 
 type RoomFullProps = {

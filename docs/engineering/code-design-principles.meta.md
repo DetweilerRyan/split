@@ -367,7 +367,14 @@ On 2026-12-09, once #299's and #300's pull requests had merged, the checks misse
   - "Principle 1 covers every dependency the code receives."
   - For a collaborator, the code "imports no value or type that implements it, from any module. A collaborator's own type, such as `typeof X`, doesn't count as inverted."
   - "The scope 'our own layers, or a library that does I/O' applies only to effects, stores and services."
-- **The principle names no real library,** as [single source of truth](../prose/single-source-of-truth.md#referencing-code) asks: it says "a library that implements an effect", and describes vocabulary types by kind.
+- **Strict in `app/`.** The owner decided on #372 after its last review, on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7629558075)):
+  - "Code in `app/` below a composition root imports nothing from `src/sync/` or `src/services/`, values included."
+  - "Constants such as `MOST_PHONES_IN_A_ROOM` and subscription hooks such as `useReceiptStore` reach it through the root, or move to a layer the code may import, such as `src/domain/`."
+  - "The earlier allowance in this PR for 'a value that implements nothing' is withdrawn." [#370](https://github.com/DetweilerRyan/split/issues/370) is to enforce the strict rule.
+  - Whether the rule applies inside a layer, such as `src/sync/`'s code using its own layer's types, was still open on 2026-12-11.
+- **What moved, on 2026-12-11:** `useReceiptStore` moved from `src/sync/` into the room's view, taking a store it declares, with no `null` case, since no caller passed one. `MOST_PHONES_IN_A_ROOM` moved from `src/sync/whoIsHere.ts` beside `WhoIsHere` in `src/domain/`, since nothing in `src/sync/` used it. The MCP tool's `createReceiptRoom` took the encoded seed from its route, which imports `seedUpdate`.
+- **The vocabulary and platform carve-outs cover "in its own terms" and "domain types" too,** as #372's last review asked on 2026-12-11. Otherwise a `Pick<Clipboard, …>` or a slot typed `ReactNode` would break the rule to write the interface in domain types.
+- **The principle names no real library,** as [single source of truth](../prose/single-source-of-truth.md#referencing-code) asks: it says "a library that does I/O, storage, network, time or randomness", and describes vocabulary types by kind.
 - **Already enforced in part, on 2026-12-11:** `.oxlintrc.json`'s `no-restricted-imports` barred `app/` from importing Yjs and Liveblocks, which only `src/sync/` reaches.
 - **Brett L. Schuchert's [DIP in the Wild](https://www.martinfowler.com/articles/dipInTheWild.html)** (martinfowler.com, 2013) agrees on `String`: "When your system uses the String class, you probably do not invert that dependency."
   - **He argues that a general-purpose library's interfaces belong behind an interface of your own,** such as JDBC's and a logging API's: "using any of these interfaces is probably still a violation of the DIP".

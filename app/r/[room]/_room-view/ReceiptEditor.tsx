@@ -6,7 +6,7 @@ import type { Amount, Rate } from '@/domain/money/amount';
 import type { CurrencyCode } from '@/domain/money/currency';
 import type { RateDate } from '@/domain/money/rateDate';
 import type { RoomMetaFields, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import { useReceiptStore } from '@/sync/useReceiptStore';
+import { useReceiptStore } from './useReceiptStore';
 
 type ReceiptEditorProps = {
   /** The room's receipt, which it shows and changes. Pass the same one on every render. */

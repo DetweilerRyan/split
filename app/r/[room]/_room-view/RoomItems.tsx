@@ -9,7 +9,7 @@ import type {
   Participant,
   RoomSnapshot,
 } from '@/domain/receipt/roomSnapshot';
-import { useReceiptStore } from '@/sync/useReceiptStore';
+import { useReceiptStore } from './useReceiptStore';
 
 type ItemFilter = 'all' | 'unclaimed' | 'mine';
 

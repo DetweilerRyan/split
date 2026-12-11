@@ -237,6 +237,13 @@ export type Person = {
 };
 
 /**
+ * How many phones Liveblocks lets into one room at once on the app's plan: 10 on the Free and Pro
+ * plans, 50 on Team and 100 on Enterprise, as Liveblocks' pricing page
+ * (https://liveblocks.io/pricing) said when #338 was written. Change it with the plan.
+ */
+export const MOST_PHONES_IN_A_ROOM = 10;
+
+/**
  * Who's in the room with you, as far as your phone can tell. `here` and `wereHere` are the other
  * people, not you, in the order they arrived.
  *
