@@ -33,7 +33,7 @@ function hasToolCall(body: string): boolean {
 }
 
 /** What the guard calls to cap a body and count a client's calls, which the route passes in. */
-export type McpGuardDeps = {
+export type GuardMcpDeps = {
   /** A monotonic clock, whose `now()` is in milliseconds. */
   readonly clock: { readonly now: () => number };
   /** The body as text, or `null` when it's longer than `maxBytes`. */
@@ -51,7 +51,7 @@ export type McpGuardDeps = {
  */
 export function guardMcp(
   handler: (request: Request) => Promise<Response> | Response,
-  deps: McpGuardDeps,
+  deps: GuardMcpDeps,
 ) {
   const { clock, readCapped, normalizeIp, isRateLimited } = deps;
   return async (request: Request): Promise<Response> => {

@@ -1,5 +1,5 @@
 import {
-  type LiveblocksAuthGuardDeps,
+  type GuardLiveblocksAuthDeps,
   guardLiveblocksAuth,
 } from './_liveblocks-auth-route/liveblocksAuthGuard';
 import {
@@ -34,7 +34,7 @@ const tokenIssuer: RoomTokenGranter = {
   isNotSetUp: isServerNotSetUp,
 };
 
-const guardDeps: LiveblocksAuthGuardDeps = {
+const guardDeps: GuardLiveblocksAuthDeps = {
   clock: performance,
   readCapped,
   normalizeIp,

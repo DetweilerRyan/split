@@ -23,6 +23,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Keep effects in the shell, and decisions out of it where you can.** The shell reads and writes the outside world, and passes plain values to the code that decides. A decision that exists only because of the machinery, such as whether a dialog is open, stays out of `src/domain/`. If it's more than wiring, write it as a pure function beside the shell code that uses it.
 - **Pass effects into the code that decides as arguments.** Pure logic then needs no fakes. The rest fakes, with plain objects, only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow. [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says how.
 - **Declare each dependency the code receives as an interface in its own terms** (dependency inversion), such as `{ readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }`. This holds below a composition root, across the boundaries the bullets below name. The bullet on globals defines a root.
+  - **Invert every kind of dependency the code receives:** a service injected through `deps`, a collaborator passed as a parameter, or a component a React container renders.
   - **Write it in domain types.**
   - **Let the root pass in the implementation,** which fits through structural typing.
   - **Where it doesn't fit, write a small adapter in the root.**
@@ -42,7 +43,8 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store.
 - **Treat a deep module's internal layers as layers too,** once its internals grow complex enough to need them.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
-  - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
+  - **Everything below a root receives what it needs from the root,** through the objects that the bullet on passing down from the root names.
+  - **Use the framework's own way of passing values down only where its guide allows,** such as a React context, which [React](react.md#browser-apis) keeps for a platform capability.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
   - **Leaving out a locale or time zone reads the runtime's default,** as an `Intl` format or a `toLocale*` call given none does. Pass the root's.
   - **An adapter over a global is a factory.** The root calls it with the global, so the adapter names none.
@@ -52,6 +54,9 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **Test it by asking whether a test could pass a fake without replacing a global.**
   - **[React](react.md#containers) and [Next.js](nextjs.md#composition-roots) say which files are roots.**
 - **Pass down from the root what the code below it needs, in objects the code declares.**
+  - **`deps` are dependency injection of services:** the root passes them in. The code declares the `deps` type in its own terms, which inverts them.
+  - **`config` is injected configuration.**
+  - **In React, a container receives the components it renders through `slots`,** as [React](react.md#containers) says.
   - **A configuration value is a limit, size, duration or threshold that could be set differently.**
   - **Below a root, neither import a configuration value nor hard-code one,** even from `src/domain/` or in the module itself.
   - **Take configuration through a `config` object,** as a component's `config` prop or a function's `config` argument.

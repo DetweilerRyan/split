@@ -58,21 +58,20 @@ How motion is written. [Layout and motion](../user-experience/layout-and-motion.
 
 A container is a component whose job is wiring: it renders components a caller passes in. A client container may also call hooks; a server one only places element slots. So [Collaboration testing conventions](testing/collaboration-testing-conventions.md) say when it earns a collaboration test and how to invert its dependencies. These rules are those conventions for React.
 
-- **Take what the caller passes in through a `slots` prop,** as MUI names such a prop.
+- **Take what the caller passes in through a `slots` prop,** as MUI names such a prop. Slots invert the components a container renders, as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks of each dependency.
 - **Make a slot an element,** typed `ReactNode`, when the container only places what the caller rendered, or decides only whether to show it. It's the least powerful seam, as the conventions' [least power rule](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) asks.
 - _(client)_ **Make a slot a render function** only when the container renders the component with props it computes. Type it as a function of only those props, such as `(props: { readonly title: string; readonly onShare: () => void }) => ReactNode`.
 - _(client)_ **A render function only returns elements of components defined outside it, and calls no hooks.** The container may call it conditionally, and the React Compiler may skip a call, so a hook inside it breaks React's rules of hooks. A component created inside it would remount on every render, losing its state.
 - _(client)_ **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
-- **Import no value or type that implements the container's store and services,** from the layers and libraries [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) covers.
-- **Make each of those interfaces fit its hooks' own narrower ones,** whether the container calls them or hands them to its hooks.
+- **Make the interfaces in the container's `deps` fit its hooks' own narrower ones,** whether the container calls them or hands them to its hooks.
 - **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller.
 - **Render the real components in the composition root,** or in a module only the root and stories import, which names no global. Render them as element slots or, in client code, in render functions. Add there any props the container doesn't compute, so the container's slot types needn't list them.
 - _(client)_ **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} deps={nestedDeps} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
 - _(client)_ **A container may import a context that a slot's component reads,** to provide it. It may import it from the component's own module, since the context doesn't fill the slot.
-- _(client)_ **A browser API the container uses or hands to its hooks or slots is one of its services,** such as the clipboard. Its composition root binds it, or calls an adapter's factory with it, as [Browser APIs](#browser-apis) says. A capability the root provides through a context isn't a service prop.
+- _(client)_ **A browser API the container uses or hands to its hooks or slots is one of its services,** such as the clipboard. Its composition root binds it, or calls an adapter's factory with it, as [Browser APIs](#browser-apis) says. A capability the root provides through a context isn't in `deps`.
 - **Test the timing a configuration value sets with a fake scheduler,** such as how long a toast shows.
 
-A container's store, typed as the rule on its store and services asks:
+A container's store, typed as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks:
 
 ```tsx
 // Wrong: the container's store is typed by the sync layer's store, which it imports.
@@ -104,7 +103,7 @@ How a component or hook reaches the browser. Only a composition root names a bro
 - **Use `next/navigation` for the URL,** as [Next.js](nextjs.md#routing-and-the-url) says.
 - **Read browser state that changes outside React with `useSyncExternalStore`, never during render.** Give it a server snapshot, for the server's render and for hydration.
 - **Bind each other browser API in the composition root,** such as storage, the clipboard, page lifecycle events or a confirm dialog.
-- **Pass it down as a prop or a hook argument by default.**
+- **Pass it down in `deps` by default.**
 - **Provide it through a React context only when all three of these hold:**
   - it's a platform capability, not room state;
   - it would pass through two or more components that don't use it;
