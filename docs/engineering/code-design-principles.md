@@ -24,9 +24,11 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Pass effects into the code that decides as arguments.** Pure logic then needs no fakes. The rest fakes, with plain objects, only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow. [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says how.
 - **Declare each effect, store or service the code receives as an interface in its own terms** (dependency inversion), such as `{ readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }`. This holds for all code below a composition root, which the next bullet defines.
   - **Write it in domain types.**
-  - **Import no value or type that implements it from our own layers,** such as `src/sync/` or `src/services/`. The root passes the implementation, which fits through structural typing.
-  - **A stable web-platform interface is exempt from inversion,** such as `Storage`, `Clipboard` or `Performance`.
-  - **Hold only what the code uses** (interface segregation), whether the interface is your own or a platform's, such as `Pick<Clipboard, 'writeText'>`. A `Pick` of a type from our own layers, or one of its members by index, segregates without inverting, so it isn't enough.
+  - **Import no value or type that implements it from our own layers, or from a library that does I/O.** Our own layers are `src/sync/` and `src/services/`. I/O includes storage, the network, time and randomness.
+  - **Let the root pass in the implementation,** which fits through structural typing.
+  - **A library's vocabulary types are out of scope:** its framework's or language's own terms, such as an element, an event, a date or a schema's inferred type.
+  - **A stable web-platform interface is exempt from inversion,** such as `Storage`, `Clipboard` or `Performance`, though it does I/O. A library's interface isn't exempt.
+  - **Hold only what the code uses** (interface segregation), whether the interface is your own or a platform's, such as `Pick<Clipboard, 'writeText'>`. A `Pick` of a type from our own layers or a library that does I/O, or one of its members by index, segregates without inverting, so it isn't enough.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
   - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
