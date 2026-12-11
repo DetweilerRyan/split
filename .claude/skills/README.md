@@ -13,7 +13,7 @@ These folders are copied from [mattpocock/skills](https://github.com/mattpocock/
 
 The copies differ from upstream only in formatting, applied by `npm run format`, and in leaving out each skill's `agents/openai.yaml`, which only Codex reads.
 
-To update them, copy the same folders from a newer upstream commit, leave out `agents/`, run `npm run format`, and change the commit above.
+To update them, copy the same folders from a newer upstream commit, leave out `agents/`, run `npm run format`, and change the commit above. Before adding another skill from upstream, read the sidecar [below](#changing-this-document).
 
 ## Skills from Storybook
 

@@ -42,4 +42,4 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
 ## Older names
 
 - **Older types were renamed to the rule,** as the owner asked on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497612676), rather than left as they were.
-- **A type named for Yjs's provider kept its name.** "Provider" is Yjs's own word for what connects a document to its sync, and it names no service.
+- **A type named for Yjs's provider kept its name.** "Provider" is Yjs's own word for what connects a document to its sync, and it names no service, as [#244](https://github.com/DetweilerRyan/split/issues/244) decided.

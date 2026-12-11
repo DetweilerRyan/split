@@ -60,7 +60,7 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
   - **Global CSS went beside the root layout,** which imports it, as Next puts global CSS.
 - **Display code beside its UI** was already a rule, from the layers decision. This one generalises it, so it folds in.
 - **The `@/` alias from `app/` into `src/`** was a reversible default, chosen without the owner's input: the relative path from a route's private folder can be four folders up. tsconfig, Vitest and rev-dep already resolved it. Within a folder, imports stay relative, as everywhere else.
-- **Not enforced:** nothing stops code outside a private folder importing its parts. rev-dep's rules limit what a folder imports, not who imports from it, and an oxlint pattern would be string matching, which [dependency direction](dependency-direction.meta.md) turned down. Review holds it. The owner kept it so when choosing the shared-folders check, which checks only the other direction, [below](#shared-folders-are-checked).
+- **Not enforced:** nothing stops code outside a private folder importing its parts. rev-dep's rules limit what a folder imports, not who imports from it, and an oxlint pattern would be string matching, which [dependency direction](dependency-direction.meta.md) turned down. Review holds it until there's a second such folder. The owner kept it so when choosing the shared-folders check, which checks only the other direction, [below](#shared-folders-are-checked).
 
 ### Shared folders are checked
 
