@@ -36,7 +36,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 ## When it fails
 
 - **`Restricted Direct Importers Issues`:** a file outside `app/api/` imports one inside it. Move the code both need out of `app/api/`, into the layer [Code layout](code-layout.md) gives it.
-- **`Restricted Direct Importers Issues` naming a file in `scripts/oxcrap/`:** a file outside oxCrap imports it. Write what the code needs beside it, in its own terms, as [_earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) allows.
+- **`Restricted Direct Importers Issues` naming a file in `scripts/oxcrap/`:** a file outside oxCrap imports it. Write what the code needs beside it, as [_earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) allows.
 - **`Restricted Direct Importers Issues` naming a `.testing` file:** a file that isn't a Vitest test, a story or another helper imports a test helper. Move what the code needs into the module, or into a module of its own.
 - **`Module Boundary Issues` with `(NOT ALLOWED)`:** a file imports from outside what its rule allows. Change the import: move the code it needs inside the folder, or pass it in as a parameter. Changing what the rule allows changes the rule, so follow [Adding or changing a rule](#adding-or-changing-a-rule).
 - **`eslint(no-restricted-imports)` in `src/domain/` or `src/services/`:** the file imports a package its layer keeps out. Move the code that needs the package to a layer that may use it, as [Code layout](code-layout.md) says.
