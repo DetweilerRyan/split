@@ -18,11 +18,11 @@ export type RoomTokenGranter = {
 };
 
 /**
- * The answer to a browser's request for a Liveblocks token, `body`: the token, as `{ "token" }`,
- * for the room it names and no other. Anyone with a room's link may open it, so any room id the
- * app makes gets a token. The answer is an error, as text, when the body isn't a request (400),
- * the room isn't a SplitSmart room id (403), the server isn't set up (500), or Liveblocks can't
- * issue a token (503). The browser stops asking after a 400 or 403, and retries after the others.
+ * The answer to a browser's request for a room token, `body`: the token, as `{ "token" }`, for
+ * the room it names and no other. Anyone with a room's link may open it, so any room id the app
+ * makes gets a token. The answer is an error, as text, when the body isn't a request (400), the
+ * room isn't a SplitSmart room id (403), `tokenIssuer` isn't set up (500), or it can't issue a
+ * token (503). The browser stops asking after a 400 or 403, and retries after the others.
  */
 export async function issueRoomToken(
   tokenIssuer: RoomTokenGranter,
@@ -42,8 +42,8 @@ export async function issueRoomToken(
 }
 
 /**
- * The answer when the server's Liveblocks secret key is missing, malformed or refused. The browser
- * shows only that it can't connect, so the server's log says why.
+ * The answer when the token issuer isn't set up, such as when its secret key is missing, malformed
+ * or refused. The browser shows only that it can't connect, so the server's log says why.
  */
 function notSetUp(error: unknown): Response {
   console.error("SplitSmart's server isn't set up to issue Liveblocks tokens:", error);

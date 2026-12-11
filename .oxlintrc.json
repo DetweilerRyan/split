@@ -627,7 +627,7 @@
             "patterns": [
               {
                 "regex": "^(yjs|y-[^/]+|@liveblocks/[^/]+)(/.*)?$",
-                "message": "Below a composition root, take Yjs and Liveblocks types and values from the root; see docs/engineering/dependency-direction.md."
+                "message": "app/ names Yjs and Liveblocks only in adapters. Declare the interface in your own terms and let the root pass in what src/sync/ gives; see docs/engineering/dependency-direction.md."
               }
             ]
           }

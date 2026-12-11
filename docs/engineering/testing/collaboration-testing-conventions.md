@@ -16,12 +16,12 @@ Some code's job is wiring collaborators that have tests of their own. For exampl
 
 - **Its dependencies are of two sorts:**
   - **A _collaborator_** does work the code delegates to it, such as another module the code hands part of its job to. A component a React container renders is one, received through `slots`.
-  - **A _store or service_** is state the code reads and changes, such as a document's store. Or it's an effect the code reaches outside itself for, such as an exchange-rate fetcher, or the clipboard at the edge. It counts whether the code uses it or hands it on.
+  - **A _store or service_** is a service as [Composition roots](../composition-roots.md#services-deps) defines one. It counts whether the code uses it or hands it on.
 - **Invert every dependency the code can take as a parameter,** as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) defines it:
   - **Import no value or type that implements a dependency, where core and shell rules it out.**
   - **Import something else from that module only where core and shell allows it,** such as a function the code calls directly.
   - **Take each store, service and collaborator as [Composition roots](../composition-roots.md#what-a-root-passes-down) says.**
-  - **Give none of them a default.**
+  - **Give none of them a default,** as [Composition roots](../composition-roots.md#services-deps) says.
   - **Call the rest directly,** and let them run for real:
     - what the code can't take as a parameter, such as something its framework requires it to call directly rather than receive as a value;
     - pure functions from modules the [strict import rule](../composition-roots.md#the-strict-import-rule) lets the code import, such as `src/domain/`'s, which need no fake.
