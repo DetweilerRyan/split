@@ -255,7 +255,8 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
 - **Repetition the compiler checks counts toward keeping both copies,** the [owner's addition](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626584129) of 2026-12-11.
   - **The case:** on 2026-12-11, on #363, a list component typed its props through its row's type. The owner [had it declare its own props again](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
   - **Why:** the list composes the rows, so it states its own contract. A change to the row's props fails the list's typecheck, so the copies can't drift apart unnoticed.
-- **The two "wrong" examples are merges the owner rejected on #363,** with made-up names: [a mode option](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386) added only to merge two functions, and [props stated in another component's terms](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
+- **The `roundMinutes` and `TripCard` "wrong" examples are merges the owner rejected on #363,** with made-up names: [a mode option](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386) added only to merge two functions, and [props stated in another component's terms](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
+- **The `BookingPanel` "wrong" example comes from the owner's compose-first decision,** and the `FeeBadge` one from the function decision, both below.
 
 ### Not building on a used module's interface: the owner's decisions
 
@@ -272,7 +273,7 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
   - [A dev.to article](https://dev.to/haseeb1009/how-to-reuse-components-props-in-typescript-51m4) shows reusing a child's props type, which the owner judged couples the parent to the child.
   - The consumer owns the abstraction under dependency inversion ([Shilkov](https://mikhail.io/2016/05/dependency-inversion-implies-interfaces-are-owned-by-high-level-modules/)), so _earned complexity_ decides this. The proxy refused [Big Nerd Ranch](https://bignerdranch.com/blog/improving-your-object-design-with-dependency-inversion/ppp), so it wasn't checked.
 - **Plain data is allowed:** "accept the plain-data fix" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203)).
-- **Allow and ban by kind:** "is it possible to move to allowing and banning kinds instead of explicit references" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). The owner adopted two banned kinds, everything else allowed, and tests, stories and test helpers as roots.
+- **Allow and ban by kind:** "is it possible to move to allowing and banning kinds instead of explicit references" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). The owner adopted two banned kinds and allowed everything else. "Tests, stories and test helpers count as roots" is the same decision.
 - **Within a layer, the layer's types stand** ([same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). An adapter may hand the layer's types to its library. A deep module's internal layers count only once earned.
   - **Sources, checked on 2026-12-11:** [Manning](https://www.manning.com/preview/clean-applications-with-hexagonal-architecture/chapter-5), [arc42](https://quality.arc42.org/approaches/hexagonal-architecture) and [Netguru](https://www.netguru.com/blog/hexagonal-architecture-ports-adapters-guide) put the strict rule at the core's boundary, with library types in adapters.
   - [Noback](https://www.oreilly.com/library/view/principles-of-package/9781484241196/html/471891_1_En_10_Chapter.xhtml) says code that changes together may depend directly. O'Reilly returned 403, so it wasn't checked.
@@ -284,6 +285,14 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
   - The owner cited DDD's shared kernel: small, immutable value types shared by caller and callee. The [shared kernel page](https://ahmed-bhs.github.io/hexagonal-maker-bundle/advanced/shared-kernel.html) opened.
   - [Evans's DDD Reference](https://domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) opened, but the sandbox couldn't extract the PDF's text, so it wasn't checked.
 - **Kind 2 holds even when the code also calls the dependency** ([same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634922062)). The owner's earlier kind 2 was "a dependency's interface the code only passes on", one "the code hands on rather than calls" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). The owner then "confirmed the session's change". "Passing the dependency on is what counts, so the component declares its own type or composes." [Principle 4](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) states it once.
+
+- **Kind 2 covers any module in another file** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7635417213)): "a store, service or collaborator that the code passes on to any module in another file, whether a child, a hook or a plain function". This reversed the session's narrowing to "child or hook".
+  - "A helper in the same module is still the code's own."
+  - "Same-layer code stays exempt."
+  - "Values passed to functions stay allowed, as shared vocabulary."
+  - **Sources, checked on 2026-12-11:** an interface belongs to the code that calls the service, shaped by its role. [Fowler, Role Interface](https://www.martinfowler.com/bliki/RoleInterface.html): "A role interface is defined by looking at a specific interaction between suppliers and consumers."
+  - [Greer](https://lostechies.com/derekgreer/2008/12/28/examining-dependency-inversion) ties the interface to "the higher-level component's needs". [Shilkov](https://mikhail.io/2016/05/dependency-inversion-implies-interfaces-are-owned-by-high-level-modules/) is above.
+  - The owner's conclusion: "A component that only hands a service on isn't that caller, whatever receives it."
 
 ### Not building on a used module's interface: the session's calls
 
@@ -297,8 +306,13 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
   - **It covers a function that isn't a component or hook,** and a receiver's own interface still wins. So `IdentityMemory`, a hook's type, stays banned. So does `FieldCommit`, though a plain function also returns it, since `DecimalInput` declares it for what it receives.
   - **It applies where the ban on building from a child's interface does,** so roots, tests and same-layer code are exempt. On 2026-12-11, `purchasedAt.test.ts` derived a type with `Parameters<typeof …>`.
   - **It covers every form derived from a signature:** `Parameters`, `ReturnType` and an indexed member. Each would otherwise reopen the private interface the owner's rule closes.
-- **_Core and shell_ also leaves a deep module's earned internal layers to themselves,** linking _earned complexity_, which words the threshold once.
 - **A type written out in the code's own words is its own,** even when it matches the child's exactly. The compiler checks the fit, which is what the owner's compose-first decision asks.
+- **The function rule's scope,** after the review of fe5fd61:
+  - **It covers a function in another module.** A function in the code's own module, or in the same layer when that layer isn't UI, is exempt. On 2026-12-11, `amount.ts`, `roomSnapshot.ts` and `receiptSeed.ts` in `src/domain/` derived types from their own schemas and functions.
+  - **"Layer" is [code layout](code-layout.md#the-layers)'s, not "our own layers".** `src/domain/` is a layer there but not one of our own layers. `app/` is UI, so a UI layer gets no exemption, or the rule would cover nothing.
+  - **It covers a hook's signature too,** so `ReturnType<typeof useX>` can't type a child's prop below a root, outside a wrapper that forwards to the hook.
+  - **"A wrapper that forwards to it"** names the function-tracking wrapper, so it isn't confused with the is-a wrapper.
+- **A deep module's earned internal layers are each exempt the way one of our own layers is.** Principle 4 words the threshold once, and _core and shell_ points there.
 - **"Of ours" stays out of kind 1.** It would let a non-wrapper build its props from a library component's props.
 - **A private helper function is part of the component that passes the value on.**
 - **The slot-rendering module counts as the root,** named by its job. The owner's root decision named `roomSlots.tsx` as its example.
