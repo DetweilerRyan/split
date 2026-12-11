@@ -38,7 +38,7 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 
 - **The owner's decision on [#368](https://github.com/DetweilerRyan/split/issues/368),** after a retrospective on 2026-12-11.
 - **The case,** found in the retrospective on 2026-12-11: [#363](https://github.com/DetweilerRyan/split/pull/363)'s issue prescribed its code changes, and its "Done when" was a tool's count. The review checked the work against the issue, so it didn't question the merges the issue itself asked for. The owner had three undone, as [the principles' sidecar](../engineering/code-design-principles.meta.md#earned-complexitys-duplication-test) records.
-- **Why at review:** the author may follow an instruction it should have left out, and the review is the next chance to catch it. [Submitting work](submitting-work.md#deciding-or-asking-the-owner) has the rule for the author.
+- **Why at review:** the author may follow an instruction it should have left out. The review is the next chance to catch it. [Submitting work](submitting-work.md#deciding-or-asking-the-owner) has the rule for the author.
 - **The "wrong" example is the case above,** with its names made up.
 
 ## Rules that record an owner's decision
