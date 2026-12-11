@@ -6,7 +6,7 @@ Apply them to the code your task writes or changes. Follow the rule, not the nea
 
 ## A dependency's type
 
-A dependency's type is the type a function takes for something it calls, such as a client, so a test can pass a fake. [_Core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks code to take its effects this way. [_Earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says when a use needs one.
+A dependency's type is the type a function takes for something it calls, such as a client, so a test can pass a fake. [_Core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks code below a composition root to take each dependency this way. [_Earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says when a use needs a new injection point.
 
 - **Name the type for the role it plays for the code that takes it,** not for the service behind it. _Core and shell_ has that code declare the interface in its own terms.
 - **Name a type with one method by the agent noun of its verb,** such as `InvoiceSender` for `send`.

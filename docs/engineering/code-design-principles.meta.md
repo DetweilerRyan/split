@@ -340,27 +340,34 @@ On 2026-12-09, once #299's and #300's pull requests had merged, the checks misse
 - **The retrospective's root causes,** as the owner recorded them on #369:
   1. The rule required segregation but only described inversion, and its example showed a type that isn't inverted.
   2. #159's "true dependency inversion" lost force when it became the rule's wording.
-  3. No check can see it. [#370](https://github.com/DetweilerRyan/split/issues/370) is to add one.
+  3. No check can see it. On 2026-12-11, [#370](https://github.com/DetweilerRyan/split/issues/370) was open to add one.
   4. Reviews checked the work against the docs, and the pattern spread by copying.
   5. Indexing the store was easier than naming the domain types. So on 2026-12-11, #369 gave the store's signatures named domain types, `ItemFields` and `RoomMetaFields`, which the inverted form names as easily.
 - **It restores the owner's choice on #159:** "go with true inversion without RoomView's defaults so that it is true dependency inversion" ([recorded](https://github.com/DetweilerRyan/split/pull/159#issuecomment-7198387023)), and that a container's store be injected as an interface, as [Where two principles meet](#where-two-principles-meet) says.
 - **Sources:**
   - Robert C. Martin, [The Dependency Inversion Principle](https://cs.utexas.edu/~downing/papers/DIP-1996.pdf), _C++ Report_, 1996: "High level modules should not depend upon low level modules. Both should depend upon abstractions", and "High level modules simply should not depend upon low level modules in any way." The paper doesn't say which layer declares the interface; the next source does.
   - Mikhail Shilkov, [Dependency Inversion Implies Interfaces Are Owned by High-level Modules](https://mikhail.io/2016/05/dependency-inversion-implies-interfaces-are-owned-by-high-level-modules/), 2016: "Abstractions should be owned by higher-level modules and implemented by lower-level modules." An interface declared beside its implementation "is basically just extracted from it", and "the domain module now has to reference the infrastructure module just to use the interface". The issue credited him as Ulyanov; the page names him Shilkov. Both checked 2026-12-11.
-- **Our own layers only.** The owner decided this on #372 after its second review ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7628378559)):
+- **Our own layers only, superseded by the split by kind below.** The owner decided this on #372 after its second review ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7628378559)):
   - The rule covers types from `src/sync/` and `src/services/`, "which change with us".
   - "Standard web-platform interfaces are stable, so a `Pick` of one is still fine."
   - Segregation still applies to a platform type, so the principle asks for a `Pick` holding only what the code uses. That was #372's third review, on 2026-12-11.
-- **Martin makes the same exception for stable concrete types.** Ignacio Herrera's [Architect Handbook notes on DIP](https://herrera-ignacio.github.io/architect-handbook/legacy/principles/solid/dip), checked on 2026-12-11, attribute these words to him:
+- **Martin makes the same exception for stable concrete types.** Ignacio Herrera's [Architect Handbook notes on DIP](https://herrera-ignacio.github.io/architect-handbook/legacy/principles/solid/dip), checked on 2026-12-11, quote both of these sentences without crediting them:
   - "It is the _volatile_ concrete elements of our system that we want to avoid depending on".
   - "We tend to ignore the stable background of operating system and platform facilities when it comes to DIP".
-- **The book wasn't read, and Herrera's page names neither book nor chapter.** That the words are from _Clean Architecture_ (2017), chapter 11, is from a web search's excerpts on 2026-12-11. So is his example of Java's `String`, which is concrete but stable; Herrera's page doesn't give it. A reader's [Goodreads notes](https://www.goodreads.com/notes/36239393-clean-architecture/94952634-di-fan/56410331-6f76-46e5-bc72-310832915f56) were cited too, but the page returned nothing to check.
+- **The book wasn't read, and Herrera's page names neither book nor chapter.**
+  - A reader's [Goodreads highlight](https://www.goodreads.com/notes/36239393-clean-architecture/26162177-brian-cajes/44218008-72fc-4255-971f-f086b30e5bb4) of _Clean Architecture_ (2017) is cited for the first sentence. On 2026-12-11 the page returned nothing to an automated fetch, so it wasn't checked.
+  - That both are from the book's chapter 11 is from a web search's excerpts on 2026-12-11. So is Martin's example of Java's `String`, which is concrete but stable.
+  - Another reader's [Goodreads notes](https://www.goodreads.com/notes/36239393-clean-architecture/94952634-di-fan/56410331-6f76-46e5-bc72-310832915f56) returned nothing to check either.
 - **Then libraries, split by kind.** The owner decided this on #372 after its fourth review, on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7629136332)):
   - **In scope:** our own layers, plus "any third-party library that implements an effect: I/O, storage, network, time or randomness". The owner's examples were "Yjs, Liveblocks, an HTTP client, an IndexedDB wrapper or an analytics SDK".
   - **Out of scope:** "library vocabulary types, which are the framework's or language's own terms, such as `ReactNode`, React's event types, `ComponentProps`, `Temporal.PlainDate` and zod's types".
   - **Platform interfaces** "stay exempt even though they do I/O. A library's interfaces don't get that exemption."
 - **Why by kind:** dependency inversion is about volatile dependencies, Martin's "_volatile_ concrete elements" above. A library that does I/O changes with its service and its versions. Vocabulary types are the terms the code is written in, so they aren't volatile.
-- **The principle names no real library,** as [single source of truth](../prose/single-source-of-truth.md#referencing-code) asks: it says "a library that does I/O", and describes vocabulary types by kind.
+- **Collaborators keep #159's rule.** The final review of #372 found the scope had dropped them. The owner restored it on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7629311848)):
+  - "Principle 1 covers every dependency the code receives."
+  - For a collaborator, the code "imports no value or type that implements it, from any module. A collaborator's own type, such as `typeof X`, doesn't count as inverted."
+  - "The scope 'our own layers, or a library that does I/O' applies only to effects, stores and services."
+- **The principle names no real library,** as [single source of truth](../prose/single-source-of-truth.md#referencing-code) asks: it says "a library that implements an effect", and describes vocabulary types by kind.
 - **Already enforced in part, on 2026-12-11:** `.oxlintrc.json`'s `no-restricted-imports` barred `app/` from importing Yjs and Liveblocks, which only `src/sync/` reaches.
 - **Brett L. Schuchert's [DIP in the Wild](https://www.martinfowler.com/articles/dipInTheWild.html)** (martinfowler.com, 2013) agrees on `String`: "When your system uses the String class, you probably do not invert that dependency."
   - **He argues that a general-purpose library's interfaces belong behind an interface of your own,** such as JDBC's and a logging API's: "using any of these interfaces is probably still a violation of the DIP".

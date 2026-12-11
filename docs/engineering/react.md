@@ -77,6 +77,7 @@ A container's store, typed as the rule on its store and services asks:
 
 ```tsx
 // Wrong: the container's store is typed by the sync layer's store, which it imports.
+import type { LibraryStore } from '@/sync/libraryStore';
 type ShelfProps = { readonly store: Pick<LibraryStore, 'subscribe' | 'getSnapshot' | 'lendBook'> };
 
 // Right: the container declares the store it's passed, and its composition root passes the real one.
