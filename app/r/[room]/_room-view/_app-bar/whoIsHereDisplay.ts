@@ -58,12 +58,12 @@ function howManyHere(others: readonly Person[]) {
 }
 
 /**
- * What reconnecting says: that it's reconnecting, then how many were here a moment ago, as the
- * frozen faces show them. Alone, it leaves the count out.
+ * What reconnecting says: that it's reconnecting, then how many were here when it lost touch, as
+ * the frozen faces show them. Alone, it leaves the count out.
  */
 function reconnectingStatus(others: readonly Person[]) {
   if (others.length === 0) return 'Reconnecting';
-  return `Reconnecting. ${others.length + 1} people were here a moment ago.`;
+  return `Reconnecting. ${others.length + 1} people were here.`;
 }
 
 /**

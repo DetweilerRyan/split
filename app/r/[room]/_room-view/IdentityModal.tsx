@@ -12,7 +12,7 @@ type IdentityModalProps = {
   readonly onAdd: (name: string) => void;
   readonly onRemove: (id: ParticipantId) => void;
   /** What times the gap before a refusal is said again. Pass the same one on every render. */
-  readonly scheduler: Scheduler;
+  readonly scheduler: Pick<Scheduler, 'after'>;
 };
 
 /**

@@ -252,9 +252,7 @@ describe('RoomBar', () => {
       const region = status.element();
       await rerender({ whoIsHere: { status: 'reconnecting', here: table.slice(0, 2) } });
       wait(STATUS_SETTLES_MS);
-      await expect
-        .element(status)
-        .toHaveTextContent('Reconnecting. 3 people were here a moment ago.');
+      await expect.element(status).toHaveTextContent('Reconnecting. 3 people were here.');
       await rerender({ whoIsHere: { status: 'offline', wereHere: table.slice(0, 2) } });
       wait(STATUS_SETTLES_MS);
       await expect

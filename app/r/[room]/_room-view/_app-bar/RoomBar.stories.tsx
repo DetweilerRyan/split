@@ -146,9 +146,7 @@ export const Reconnecting: Story = {
   args: { whoIsHere: { status: 'reconnecting', here: theTable.slice(0, 2) } },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
-    await expect(canvas.getByRole('status')).toHaveTextContent(
-      'Reconnecting. 3 people were here a moment ago.',
-    );
+    await expect(canvas.getByRole('status')).toHaveTextContent('Reconnecting. 3 people were here.');
   },
 };
 

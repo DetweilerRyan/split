@@ -108,7 +108,7 @@ describe('ReceiptEditor', () => {
     );
     await expect
       .poll(() => notify.mock.calls)
-      .toStrictEqual([["Couldn't get a rate – type one, or refresh when you're online."]]);
+      .toStrictEqual([["Couldn't get a rate. Type one, or refresh when you're online."]]);
   });
 
   it('fetches the rate again for a new receipt currency, while converting', async () => {

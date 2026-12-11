@@ -547,7 +547,7 @@ describe('EditReceiptDrawer: converting shares', () => {
   it('asks for a rate when a refresh failed and there is none', async () => {
     const { screen } = await renderDrawer({ displayCurrency: 'USD' }, failed);
     await expect
-      .element(screen.getByText("Couldn't get a rate – type one, or refresh when you're online."))
+      .element(screen.getByText("Couldn't get a rate. Type one, or refresh when you're online."))
       .toBeVisible();
   });
 

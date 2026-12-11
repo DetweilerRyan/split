@@ -44,7 +44,7 @@ describe('Toast', () => {
     await browserPage.viewport(320, 568);
     try {
       const { status } = await renderToast(
-        "Couldn't get a rate – type one, or refresh when you're online.",
+        "Couldn't get a rate. Type one, or refresh when you're online.",
       );
       const message = status.getByText("Couldn't get a rate", { exact: false });
       const { left, right } = message.element().getBoundingClientRect();

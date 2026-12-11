@@ -7,13 +7,13 @@ import { type RateDate, rateDateSchema, rateDateText } from '@/domain/money/rate
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { TimeZone } from '@/domain/locale/locale';
 
+/** What the room says when it has no rate and couldn't get one: in the editor, and as a toast. */
+export const NO_RATE_MESSAGE = "Couldn't get a rate. Type one, or refresh when you're online.";
+
 /**
  * A rate the provider gave, decoded, and the day it's from, or `null` for the day when it named
  * none or it didn't decode. `null` when it gave none.
  */
-/** What the room says when it has no rate and couldn't get one: in the editor, and as a toast. */
-export const NO_RATE_MESSAGE = "Couldn't get a rate – type one, or refresh when you're online.";
-
 export type Reply = { readonly rate: Rate; readonly date: RateDate | null } | null;
 
 /** Gets the rate from `base` to `quote`, or null when none is available. */
