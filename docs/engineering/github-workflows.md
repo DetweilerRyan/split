@@ -13,8 +13,8 @@ Keep the YAML to orchestration, and put logic in scripts.
 - **Move a step with real logic into a script** in [`scripts/`](../../scripts/README.md), with its tests beside it. Real logic means branches beyond a status check, loops, or comparing data. Call the script from the step:
 
   ```yaml
-  - name: Check the live configuration matches the file
-    run: sh scripts/check-firewall-config.sh vercel/firewall.json applied.json
+  - name: Check the live vouchers match the file
+    run: sh scripts/check-vouchers.sh vouchers.json applied.json
   ```
 
 - **Keep a step that uses a production secret in the YAML.** The workflow's protections then guard it, and nobody can run it from their own machine.

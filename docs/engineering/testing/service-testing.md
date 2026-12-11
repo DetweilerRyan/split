@@ -5,7 +5,7 @@
 A test of a module that calls a third-party service from the app's server, run against a local copy of that service. Its file is `<module>.service.test.ts`, beside the module it covers. It runs in Vitest's `service` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) says.
 
 - **`npm run test:service` runs it, and `npm test` doesn't.** The copy runs in Docker, which the dev container lacks.
-- **The one service today is Liveblocks.** [`app/service-tests.global-setup.ts`](../../../app/service-tests.global-setup.ts) starts its [dev server](https://liveblocks.io/docs/tools/dev-server) before the tests and stops it after. CI runs the dev server as a service instead, and names it in `LIVEBLOCKS_DEV_SERVER_URL`.
+- **[`app/service-tests.global-setup.ts`](../../../app/service-tests.global-setup.ts) starts each service's local copy** before the tests and stops it after. Liveblocks' copy, for example, is its [dev server](https://liveblocks.io/docs/tools/dev-server). CI runs the copy as a service instead, and names it in an environment variable.
 
 ## How the conventions apply
 

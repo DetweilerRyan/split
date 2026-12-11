@@ -13,7 +13,7 @@ How to write TypeScript types and zod schemas: where each is defined, how codecs
 
 ## Where a type lives
 
-- **Define a domain type or schema in `src/domain/<subject>/`,** beside the rules about it, and export it from there. A domain type is the receipt's shape, or a value a business rule decides, such as which strings are room ids. The code that builds or holds its state, such as the sync layer in `src/sync/`, imports it.
+- **Define a domain type or schema in `src/domain/<subject>/`,** beside the rules about it, and export it from there. A domain type is the receipt's shape, or a value a business rule decides, such as which strings are room ids. The code that builds or holds its state, such as the code that syncs it, imports it.
 - **Define any other type or schema in the module that creates or holds the state it describes,** and export it from there.
 - **Don't create a file only to hold types or schemas,** and don't add a shared folder for the app's types. A domain module holds its types with the rules about them. The exception is a generic type helper that knows nothing about receipts, money or rooms. It has no rules to live beside, so it goes in `src/utils/types/`, one per file, indexed in [its README](../../src/utils/types/README.md).
 - **A type that many modules use still has the one home above.** Import it with `import type`, so the importer doesn't load the module's runtime code.
@@ -25,8 +25,8 @@ How to write TypeScript types and zod schemas: where each is defined, how codecs
 - **Export the inferred type from the schema's module,** so callers import the type instead of calling `z.infer` themselves:
 
   ```ts
-  export const roomIdSchema = z.string().refine(isRoomId).brand<'RoomId'>();
-  export type RoomId = z.infer<typeof roomIdSchema>;
+  export const voucherCodeSchema = z.string().refine(isVoucherCode).brand<'VoucherCode'>();
+  export type VoucherCode = z.infer<typeof voucherCodeSchema>;
   ```
 
 ## `type`, not `interface`
@@ -71,13 +71,13 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 
 - **Give an id's schema a zod brand,** so a plain string can't be passed where the id is meant. This holds for an id that enters from a URL, storage or a link.
   - **Where an id is minted, parse what the app builds,** so a new id has the brand without a cast.
-  - **A stored participant, item or saved identity whose id doesn't parse is left out** of what the app reads, with a `console.warn` naming it, and the stored data is left as it is. The warning is the shell's: it's logged in `src/sync/`, never in `src/domain/`.
+  - **A stored participant, item or saved identity whose id doesn't parse is left out** of what the app reads, with a `console.warn` naming it, and the stored data is left as it is. The warning is the shell's, so log it in the shell, never in `src/domain/`.
 - **Type a string built from a branded id as a template literal,** and build it with one function that returns that type. Define it beside the code that reads or writes the key.
 
   ```ts
-  type DraftKey = `draft:${RoomId}`;
-  function draftKey(room: RoomId): DraftKey {
-    return `draft:${room}`;
+  type DraftKey = `draft:${VoucherCode}`;
+  function draftKey(voucher: VoucherCode): DraftKey {
+    return `draft:${voucher}`;
   }
   ```
 
@@ -99,20 +99,20 @@ A codec is a zod schema that converts both ways between a value's stored form an
 
 ## Functions that make a schema
 
-A generic schema is a function that takes a schema and returns one built on it. `parsedFieldGenericSchema(codec)` is one: it reads a field through `codec`.
+A generic schema is a function that takes a schema and returns one built on it. A made-up `pagedGenericSchema(item)` would be one: it reads a page of results through `item`.
 
-- **Name a generic schema `<name>GenericSchema`,** such as `parsedFieldGenericSchema`. A call then reads as making a schema from another, not as a schema.
-- **Name any other function that returns a schema with a noun, as zod names its own,** such as `storedTextSchema(fallback)` beside `z.string()`.
+- **Name a generic schema `<name>GenericSchema`,** such as `pagedGenericSchema`. A call then reads as making a schema from another, not as a schema.
+- **Name any other function that returns a schema with a noun, as zod names its own,** such as `voucherCodeSchema(prefix)` beside `z.string()`.
 - **Constrain a generic schema's parameter with `T extends z.ZodType`, and leave the function's own return type unwritten,** so the schema it makes keeps the input's types.
-- **Write a generic schema's result type by hand, generic over the decoded value,** such as `ParsedField<V>`. Declare it as the transform's return type, so the compiler checks every value the transform returns.
-- **Put a generic schema in `src/utils/schemas/<name>Generic.ts`,** such as `parsedFieldGeneric.ts`, with its tests beside it.
+- **Write a generic schema's result type by hand, generic over the decoded value,** such as `Paged<V>`. Declare it as the transform's return type, so the compiler checks every value the transform returns.
+- **Put a generic schema in `src/utils/schemas/<name>Generic.ts`,** such as `pagedGeneric.ts`, with its tests beside it.
 
 ## Readonly by default
 
 `npm run lint` checks readonly types in `app/`, `src/`, `scripts/` and `e2e/`, tests included, with two rules that [`.oxlintrc.json`](../../.oxlintrc.json) turns on:
 
 - **`readonly/types`,** a local rule in [`scripts/lint/readonly.ts`](../../scripts/lint/readonly.ts), checks every type a file writes out, level by level: aliases, interfaces, return types and the rest. It doesn't see what an imported type holds.
-- **`typescript/prefer-readonly-parameter-types`** checks each parameter's type all the way down, through imported types, with type information. It doesn't check a type that isn't a parameter's. Its `allow` list names the library types a parameter may take as their library declares them, and `RoomCache`, which the room's providers fill in place.
+- **`typescript/prefer-readonly-parameter-types`** checks each parameter's type all the way down, through imported types, with type information. It doesn't check a type that isn't a parameter's. Its `allow` list names the types a parameter may take as they're declared.
 
 To meet both:
 
@@ -129,7 +129,7 @@ To meet both:
   type Calls = Call[];
   ```
 
-  Yjs types such as `Y.Map` and `Y.Doc` aren't checked by `readonly/types`, and are in `prefer-readonly-parameter-types`' `allow` list, so they need no disable. Add a library type to `allow`, with a comment saying why, only when it can't be made readonly where the code takes it.
+  A type on `prefer-readonly-parameter-types`' `allow` list needs no disable for that rule, and `readonly/types` doesn't check an imported type. Add a library type to `allow`, with a comment saying why, only when it can't be made readonly where the code takes it.
 
 ## Indexed reads and `!`
 
@@ -143,7 +143,7 @@ To meet both:
 
 ## Checked, not asserted
 
-`npm run lint` reports a type assertion, `x as T` or `<T>x`, outside tests, with oxlint's `typescript/consistent-type-assertions`. [`.oxlintrc.json`](../../.oxlintrc.json) turns it on, and exempts `*.test.*` files, `e2e/` and oxCrap's feature contract. `as const` is allowed.
+`npm run lint` reports a type assertion, `x as T` or `<T>x`, outside tests, with oxlint's `typescript/consistent-type-assertions`. [`.oxlintrc.json`](../../.oxlintrc.json) turns it on, and lists the test files it exempts. `as const` is allowed.
 
 - **Parse a value from outside the program with a zod schema,** as _honest types_ says: JSON, storage, a peer's state or a library's `any`. Check only what the code reads, so the parse refuses no more than the code did.
 - **Don't let a library's type argument claim what it returns,** as `useParams<T>()` and Yjs's `getMap<T>()` let a caller. Pass `unknown`, or type the result by what it can hold, and check each value where it's read.

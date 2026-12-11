@@ -10,7 +10,7 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
 
 ## A dependency's type
 
-- **The case:** #243's token route took a `LiveblocksTokens`, whose one method issues a token. The owner, on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497263985): "it is named like it is a collection of tokens not as a service for requesting tokens."
+- **The case:** the token route took a `LiveblocksTokens`, whose one method issues a token. The owner, on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497263985): "it is named like it is a collection of tokens not as a service for requesting tokens."
 - **The decision,** in the same comment: `RoomTokenIssuer`, `RoomProvisioner`, and a vendor-neutral error, which became `SecretKeyRefusedError`.
   - **Not chosen:** `LiveblocksTokenIssuer`, `LiveblocksTokenService`, `LiveblocksAuth` with `authorize`, `RoomGateway`, `RoomAdmin` and `RoomRegistry`.
   - **`RoomStore` was turned down:** "let's not overload "Store" since it's already a commonly used term for frontend react state managment."
@@ -21,17 +21,17 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
   - **The technology in the implementation's name:** [Xebia, How to name abstract types](https://xebia.com/blog/how-to-name-abstract-types/) and [OctoPerf, Impl classes are evil](https://blog.octoperf.com/impl-classes-are-evil/) name implementations after their technology, such as `MySqlPersonRepository`.
   - **"Issuer" over "Provider":** an issuer is who creates a token, as in JWT's `iss` claim. "Provider" often means an identity provider in auth.
   - **No consensus beyond these:** hexagonal-architecture writers disagree on port names. Some suggest `ForStoringRooms`, while others say such names are rarely used.
-- **The `open<Type>` rule was removed** on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7500069420). The owner asked why `openTokenIssuer` was a factory. The seams now read their client when called, so building one can't throw, and the routes pass them as plain objects. No code took a factory, so the rule had nothing to name.
+- **The `open<Type>` rule was removed** on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7500069420). The owner asked why the token issuer was built by a factory. Once the seams read their client when called, building one couldn't throw. No code took a factory, so the rule had nothing to name.
 - **`SecretKeyRefusedError` became `ServerNotSetUpError`** in the same change. One error now covers a missing, malformed or refused key, which both routes answer alike. The name still says what went wrong.
 - **What would reopen it:** a second service behind one of these types would confirm the rule. A type that only ever wraps one service, and gains nothing from a role name, would question it.
 
 ## A domain state's name
 
-- **The case:** #316's room snapshot held Liveblocks' connection status (`connecting`, `connected`, `reconnecting`, `disconnected`) and its awareness `peers`. The new bar keyed its offline cues to `disconnected`. Reading Liveblocks 3.25.1 showed that a phone that loses signal goes to `reconnecting` and stays there while it retries; `disconnected` is only `@idle.failed`, when Liveblocks gives up. So a phone without signal would never have shown as offline. The library's word had been taken to mean what a person means by it.
+- **The case:** the room's snapshot held Liveblocks' connection status (`connecting`, `connected`, `reconnecting`, `disconnected`) and its awareness `peers`. The new bar keyed its offline cues to `disconnected`. Reading Liveblocks 3.25.1 showed that a phone that loses signal goes to `reconnecting` and stays there while it retries; `disconnected` is only `@idle.failed`, when Liveblocks gives up. So a phone without signal would never have shown as offline. The library's word had been taken to mean what a person means by it.
 - **What else the reading found,** in `@liveblocks/core` and `@liveblocks/yjs`:
   - after `lostConnectionTimeout`, 5 s by default, Liveblocks sends `lost-connection` with `lost`, clears its list of the others and emits an others `reset`, and later sends `restored`, or `failed` when the status goes to `disconnected`;
   - the Yjs awareness emits no `change` on that `reset`, so a list built from its `change` events kept the old peers by accident.
-- **The decision:** the owner's, from a Claude Code session on 2026-12-10, recorded on [#316](https://github.com/DetweilerRyan/split/issues/316). The domain describes the room in a person's words, as `WhoIsHere`: `opening`, `online`, `reconnecting`, and `offline` with who were here. A pure function in `src/sync/whoIsHere.ts` maps Liveblocks' status, its `lost-connection` events and the awareness onto it, and the owner asked for this rule so the next state is named the same way.
+- **The decision:** the owner's, from a Claude Code session on 2026-12-10, recorded on [#316](https://github.com/DetweilerRyan/split/issues/316). The domain describes who is in the room in a person's words: `opening`, `online`, `reconnecting`, and `offline` with who were here. A pure function in the sync layer maps Liveblocks' status, its `lost-connection` events and the awareness onto it. The owner asked for this rule so the next state is named the same way.
 - **The principles it links,** and why each fits:
   - _core and shell_ says the domain is "named in the domain's own words", which this rule applies to states;
   - _honest types_ writes the states as a union's cases, which is where the names end up;
@@ -41,4 +41,5 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
 
 ## Older names
 
-- **Renames of older types** are [#244](https://github.com/DetweilerRyan/split/issues/244), as the owner asked. It lists `RateService` and `IdentityProvider`, and why `RoomProvider` keeps its name.
+- **Older types were renamed to the rule,** as the owner asked on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497612676), rather than left as they were.
+- **A type named for Yjs's provider kept its name.** "Provider" is Yjs's own word for what connects a document to its sync, and it names no service.

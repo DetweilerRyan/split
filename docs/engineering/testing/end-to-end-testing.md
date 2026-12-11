@@ -2,7 +2,7 @@
 
 ## What this kind of test is
 
-An end-to-end test checks a journey that a person or an assistant takes through the running app. One example is an assistant creating a room through `/api/mcp`, and two people splitting it live. It's a feature test. [`playwright.config.ts`](../../../playwright.config.ts) sets it up, and `npm run test:e2e` runs them all. Its files are under `e2e/`:
+An end-to-end test checks a journey that a person or an assistant takes through the running app. One example is an assistant creating a room through the MCP server, and two people splitting it live. It's a feature test. [`playwright.config.ts`](../../../playwright.config.ts) sets it up, and `npm run test:e2e` runs them all. Its files are under `e2e/`:
 
 | Path                             | Holds                                                                                                           |
 | :------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
@@ -22,14 +22,14 @@ An end-to-end test checks a journey that a person or an assistant takes through 
 - **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For an end-to-end step, what the person reads on the row:
 
   ```ts
-  // ✅ Specific: the share the person reads on the item
-  await expect(actorCalled(person).answer(ItemRow(item))).toContainText(share);
+  // ✅ Specific: the price the guest reads on the booking
+  await expect(actorCalled(guest).answer(BookingRow(booking))).toContainText(price);
 
   // ❌ Vague: the row is on the page
-  await expect(actorCalled(person).answer(ItemRow(item))).toBeVisible();
+  await expect(actorCalled(guest).answer(BookingRow(booking))).toBeVisible();
   ```
 
-- **End-to-end tests use servers on this machine only.** `playwright.config.ts` starts the app, and Liveblocks' dev server in Docker. It builds the app with Next.js's telemetry off. In CI, the dev server runs as a service container instead, at the host `LIVEBLOCKS_DEV_SERVER_URL` names.
+- **End-to-end tests use servers on this machine only:** the app, and Liveblocks' dev server in Docker. In CI, the dev server runs as a service container instead, at the host `LIVEBLOCKS_DEV_SERVER_URL` names.
 - **Every actor's browser may reach only the app and the dev server.** For any other server, by host and port, every actor's browser:
   - refuses every HTTP request and WebSocket, a worker's included;
   - registers no service worker;
@@ -53,7 +53,7 @@ An end-to-end test checks a journey that a person or an assistant takes through 
 
 ### Scanning for accessibility barriers
 
-- **Every passing scenario is scanned where each actor ends it.** `actorCalled` in `e2e/screenplay/fixtures.ts` scans each actor's page with axe's WCAG 2.0 to 2.2 A and AA rules, and fails the scenario on a barrier. Change the rules only in [`e2e/screenplay/accessibility.ts`](../../../e2e/screenplay/accessibility.ts), which holds the configuration.
+- **Every passing scenario is scanned where each actor ends it,** with axe's WCAG 2.0 to 2.2 A and AA rules. A barrier fails the scenario. Change the rules only in [`e2e/screenplay/accessibility.ts`](../../../e2e/screenplay/accessibility.ts), which holds the configuration.
 - **Scan a screen a journey passes through with `Then <actor> finds no accessibility barriers on the screen`,** after a task that waits for that screen, such as an open window. [`use-the-room-without-barriers.feature`](../../../e2e/features/use-the-room-without-barriers.feature) scans each of the room's windows. When the app gets a new window, add it to that feature's examples.
 - **Fix a barrier a scan finds, in the same change.** Don't `exclude()` an element or disable a rule to pass. If one can't be fixed there, ask the owner. The agreed way to record it is a snapshot of its rule and the elements it hit, as Playwright's guide shows. `disableRules()` is for a short time only, with an issue.
 - **Checks axe can't decide don't fail a scenario.** They're attached to its report as "accessibility checks to do by eye", such as contrast over a blurred background. Look at them when you change what they name.
