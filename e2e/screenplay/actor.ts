@@ -2,7 +2,6 @@ import { devices, type Browser, type Page } from '@playwright/test';
 import type { z } from 'zod';
 import type { receiptSeedSchema } from '../../src/domain/receipt/receiptSeed';
 import type { ReadonlyURL } from '../../src/utils/types/readonlyURL';
-import { createMemory, type Memory } from '../../scripts/oxcrap/features/screenplay/notes';
 import { allowedHosts, serversFor } from '../thisMachine';
 import { connectToMcpServer, type McpSession, type ToolResult } from './mcp';
 
@@ -28,7 +27,7 @@ const phone = { ...devices['Pixel 7'], locale: 'en-US' };
  * a browser of their own (a separate context, so separate storage and identity) and an MCP
  * client session.
  */
-export type Actor = Pick<Memory<Notes>, 'remember' | 'recall'> & {
+export type Actor = {
   readonly name: string;
   readonly attemptsTo: (...tasks: readonly Task[]) => Promise<void>;
   readonly answer: <T>(question: Question<T>) => T;
@@ -38,6 +37,8 @@ export type Actor = Pick<Memory<Notes>, 'remember' | 'recall'> & {
   /** Whether the actor has opened a browser page, so `page` won't throw. */
   readonly hasBrowsed: () => boolean;
   readonly useMcpServer: () => Promise<McpSession>;
+  readonly remember: <K extends keyof Notes>(key: K, value: Notes[K]) => void;
+  readonly recall: <K extends keyof Notes>(key: K) => Notes[K];
   readonly exit: () => Promise<void>;
 };
 
@@ -83,7 +84,7 @@ export function createActor(
   function isElsewhere(url: ReadonlyURL): boolean {
     return !servers.has(url.host);
   }
-  const { remember, recall } = createMemory<Notes>(name);
+  const notes = new Map<keyof Notes, Notes[keyof Notes]>();
 
   async function attemptsTo(...tasks: readonly Task[]): Promise<void> {
     for (const task of tasks) await task(actor);
@@ -120,6 +121,15 @@ export function createActor(
   async function useMcpServer(): Promise<McpSession> {
     mcp ??= await connectToMcpServer(new URL('/api/mcp', baseURL));
     return mcp;
+  }
+
+  function remember<K extends keyof Notes>(key: K, value: Notes[K]): void {
+    notes.set(key, value);
+  }
+
+  function recall<K extends keyof Notes>(key: K): Notes[K] {
+    if (!notes.has(key)) throw new Error(`${name} doesn't remember a ${key}.`);
+    return notes.get(key) as Notes[K];
   }
 
   async function exit(): Promise<void> {
