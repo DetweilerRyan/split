@@ -28,7 +28,7 @@ Replace `<n>` with the pull request number.
 
 5. **Record decisions a later session could undo** in the changed document's sidecar, as [Reasons live in a `.meta.md` sidecar](../prose/single-source-of-truth.md#reasons-live-in-a-metamd-sidecar) says.
    - **Give a rule that records an owner's decision a "wrong" example** of what the owner rejected, in the document, beside the rule.
-   - **Check the rule's wording rules that example out.** A wording that lets the rejected option through records a different decision. Wrong: the owner rejects props stated in a child's terms, and the rule reads "list each prop", which `Pick<ChildProps, 'a' | 'b'>` still does.
+   - **Check the rule's wording rules that example out.** A wording that lets the rejected option through records a different decision. Wrong: the owner rejects props built from a child's props, and the rule reads "list each prop", which `Pick<ChildProps, 'a' | 'b'>` still does.
 
 6. **Review your own work again** before pushing, as [Reviewing work](reviewing-work.md) says. Read the whole branch diff, not only the revision: a change made for one comment can break something elsewhere on the branch.
 

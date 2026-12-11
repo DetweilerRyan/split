@@ -138,8 +138,11 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
 - **Don't build a module's interface from the interface of a module it uses,** such as a parent's props from the child it renders.
-  - **Shared domain types are fine,** and so is a wrapper that extends the element it wraps.
-  - **So are the vocabulary types and platform interfaces [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) lets code use as its own terms.**
+  - **Shared domain types are fine.**
+  - **A wrapper may extend the props of the one element it renders,** host or component, when it forwards its remaining props to it.
+  - **A component that composes the child among other content declares its own props.**
+  - **The vocabulary types and platform interfaces [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) lets code use as its own terms are fine too.**
+  - **A vocabulary type applied to our own child is still that child's interface,** such as `ComponentProps<typeof TripMap>`.
   - **For a store, service or collaborator the code receives, _core and shell_ says which types it may use.** Props a parent passes on to a child it renders aren't one.
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
 
@@ -151,11 +154,16 @@ function roundMinutes(minutes: number, mode: 'walk' | 'flight'): number;
 function roundWalkMinutes(minutes: number): number;
 function roundFlightMinutes(minutes: number): number;
 
-// Wrong: the card states its props in the map's terms, to avoid repeating them.
+// Wrong: the card, which shows a title and a map, builds its props from the map's.
 type TripCardProps = Pick<TripMapProps, 'route' | 'zoom'>;
+type TripCardProps = TripMapProps & { readonly title: string };
+type TripCardProps = Pick<ComponentProps<typeof TripMap>, 'route' | 'zoom'>;
 
 // Right: the card names what it takes, and the compiler checks it against the map it renders.
-type TripCardProps = { readonly route: Route; readonly zoom: number };
+type TripCardProps = { readonly title: string; readonly route: Route; readonly zoom: number };
+
+// Right: the button renders one Button and forwards the rest of its props to it.
+type PrimaryButtonProps = ButtonProps & { readonly icon: IconName };
 ```
 
 ## 5. Deep modules: give each module a small interface over a lot of behaviour
