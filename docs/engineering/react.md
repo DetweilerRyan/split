@@ -63,7 +63,8 @@ A container is a component whose job is wiring: it renders components a caller p
 - _(client)_ **Make a slot a render function** only when the container renders the component with props it computes. Type it as a function of only those props, such as `(props: { readonly title: string; readonly onShare: () => void }) => ReactNode`.
 - _(client)_ **A render function only returns elements of components defined outside it, and calls no hooks.** The container may call it conditionally, and the React Compiler may skip a call, so a hook inside it breaks React's rules of hooks. A component created inside it would remount on every render, losing its state.
 - _(client)_ **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
-- **Take the container's store and services as props,** typed by interfaces the container declares in its own terms, as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. Import no type from `src/sync/` or `src/services/` for them.
+- **Take the container's store and services as props,** typed by interfaces the container declares in its own terms, as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says.
+- **Import no type from `src/sync/` or `src/services/` for the container's store and services.**
 - **Make each of those interfaces fit its hooks' own narrower ones,** whether the container calls them or hands them to its hooks.
 - **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller.
 - **Render the real components in the composition root,** or in a module only the root and stories import, which names no global. Render them as element slots or, in client code, in render functions. Add there any props the container doesn't compute, so the container's slot types needn't list them.
@@ -127,7 +128,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
 - **[Core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it):** a component is shell.
   - **Read a business result from the domain,** such as a share or a total, rather than computing it in the component.
   - _(client)_ **Keep a decision about the UI only,** such as whether a dialog is open, in the component or hook. If it's more than wiring, write it as a pure function beside them.
-  - **Take a store or service as a prop or hook argument,** typed by an interface the component or hook declares, holding only what it uses, rather than importing it. The exception is a platform capability a root provides through a context, as [Browser APIs](#browser-apis) says.
+  - **Take a store or service as a prop or hook argument,** typed by an interface the component or hook declares in its own terms, as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. The exception is a platform capability a root provides through a context, as [Browser APIs](#browser-apis) says.
 - **[Contained state](code-design-principles.md#2-contained-state-keep-state-minimal-immutable-and-contained):**
   - _(client)_ **Derive a value from props or the snapshot during render.** Don't copy it into `useState`, which then drifts from its source.
   - _(client)_ **Read the room's data through the store's snapshot,** never a copy held in the component.
