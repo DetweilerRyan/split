@@ -284,7 +284,7 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
 - **The module that renders the real components into a container's slots counts as the root for this rule.** The coordinator decided this in the session on 2026-12-11, applying the owner's decision, which named `roomSlots.tsx` as its example. The review of ae7be58 found that _core and shell_'s list of roots didn't include such a module.
   - **Named by its job,** after the review of 8eec1fe on 2026-12-11. The first wording, "a module only the root and stories import to render the real components", fitted any component a page imports, and any container.
   - **The owner then limited the allowance to these two,** in the decision below.
-- **The small parts must belong to the element,** with the owner's test, "is it that element, with extras?", after ae7be58's review on 2026-12-11. Without it, a card that forwards a map's props and adds a title could call itself the map's wrapper.
+- **The small parts must belong to the element,** tested by "is it that element, with extras?", after ae7be58's review on 2026-12-11. That question is the session's wording of the owner's is-a test, not the owner's words. Without it, a card that forwards a map's props and adds a title could call itself the map's wrapper.
 - **A component's props type isn't a vocabulary type,** however it's reached and whoever wrote it, after the same review. Otherwise a library's exported props type, such as a `ButtonProps`, could pass as the library's vocabulary.
 - **The "wrong" examples for the owner's latest two decisions,** after the same review, as [reviewing work](../delivery/reviewing-work.md#rules-that-record-an-owners-decision) asks: a container below the root typing its store by its child's props, and the card that isn't the map's wrapper.
 - **The sub-bullets are grouped as allowed, then still banned outside a wrapper,** so a reader sees every exception before what stays banned. "Outside a wrapper" came after the review of 8eec1fe on 2026-12-11. Without it, the banned list also caught a true wrapper's props, such as a `PrimaryButton` extending `ButtonProps`.
@@ -295,7 +295,7 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - **Only a composition root, and the module that renders the real components into a container's slots,** may use their receivers' declared types.
   - **"Props a parent passes on to a child it renders follow this rule instead"** settles a passed-on store under this rule. The review found it and _core and shell_'s deferral read as conflicting.
   - **A type a child or hook declares for what it receives stays banned under a name of its own,** such as an exported `BookingListStore`. The review found that route open.
-  - **On 2026-12-11, `ReceiptEditor` broke this rule:** it passed its `rateFetcher` and `now` props on to a hook, typed by the `RateFetcher` and `Clock` types the hook's module declared. [#374](https://github.com/DetweilerRyan/split/issues/374) is open to change it.
+  - **On 2026-12-11, `ReceiptEditor` broke this rule:** it passed its `rateFetcher` and `now` props on to `useExchangeRate`, typed by the `RateFetcher` and `Clock` types in `exchangeRateState.ts`, which `useExchangeRate.ts` imports. [#374](https://github.com/DetweilerRyan/split/issues/374) is open to change it.
   - **Sources the owner cited,** checked on 2026-12-11:
     - [LogRocket on prop drilling](https://blog.logrocket.com/mitigating-prop-drilling-with-react-and-typescript) presents passing children as a way to reduce prop drilling.
     - [paulund](https://paulund.co.uk/notebook/react/composition-over-prop-drilling-in-react): "If you are passing a prop you won't use at this level, pass a child instead."
@@ -305,8 +305,12 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - **The child comes in as an element or `children`, or through `slots` for a container.** The owner's decision names `slots` only for a React container, and [React](react.md#code-design-principles) makes slots earned.
   - **"Uses itself" means calling its members,** and the deferral names a hook the code calls. A store passed on to a hook could otherwise claim _core and shell_'s same-layer allowance.
   - **"Domain types from `src/domain/`",** not "shared domain types", so a module's own interface can't claim the exemption.
-  - **The slot module is the one "which only the root and stories import",** a test a reader can check.
-- **The `TripCard` comment says the title is the trip's, not the map's,** after the review of 8eec1fe. That's the owner's test, and it keeps an input's own error message inside the wrapper allowance.
+  - **The slot module gets a test a reader can check:** "Only the root and stories import it."
+- **Fixes from the review of 0d9a677, on 2026-12-11,** applying the decisions above:
+  - **"Even when it also calls their members"** stops a prop the component both calls and passes on from claiming _core and shell_'s allowance.
+  - **"Declares, or uses, … wherever it's declared"** closes a type kept in a third module, as `ReceiptEditor`'s was. The allowed list is marked exhaustive.
+  - **A hook can't be passed in,** so a component that passes a dependency to a hook declares its own type for it.
+- **The `TripCard` comment says the title is the trip's, not the map's,** after the review of 8eec1fe. That applies the owner's is-a test, and keeps an input's own error message inside the wrapper allowance.
 - **The `TripCard` wrong example shows all four forms** the reviews found: a `Pick`, an intersection, a `Pick` through `ComponentProps`, and an indexed member.
 
 ### Clone detectors, tried and rejected

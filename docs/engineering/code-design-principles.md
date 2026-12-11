@@ -139,19 +139,19 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
 - **Don't build a module's interface from the interface of a module it uses,** such as a parent's props from the child it renders.
   - **Apply it below a composition root.** A root may type what it passes by the types its receivers declare, since fitting implementations to them is its job.
-  - **So may the module that renders the real components into a container's slots for its root,** as [React](react.md#containers) says. Only the root and stories import it. No other module may.
-  - **Pass a child in rather than a dependency through.** When a component receives a store or service only to pass it on to a child or hook, take the child in instead. Take it as an element or `children`, as [React](react.md#code-design-principles) says, or through `slots` if it's a container.
-  - **If it must carry the dependency, declare its type in its own terms,** not by the type the child or hook declares. The compiler checks the fit.
-  - **For a store, service or collaborator the code uses itself, by calling its members, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says which types it may use.** Props a parent passes on to a child it renders, or a hook it calls, follow this rule instead.
-  - **Allowed:**
+  - **So may the module that renders the real components into a container's slots for its root,** as [React](react.md#containers) says. Only the root and stories import it. No other module may type by its receivers' types.
+  - **Pass a child in rather than a dependency through.** When a component receives a store or service only to pass it on to a child, take the child in instead. Take it as an element or `children`, as [React](react.md#code-design-principles) says, or through `slots` if it's a container.
+  - **If it must carry the dependency, declare its type in its own terms,** not by the type the child or hook declares. That includes one it passes to a hook, since a hook can't be passed in. The compiler checks the fit.
+  - **For a store, service or collaborator the code uses itself, by calling its members, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says which types it may use.** Props a parent passes on to a child it renders, or a hook it calls, follow this rule instead. That holds even when the parent also calls their members.
+  - **Allowed, and nothing else:**
     - **domain types from `src/domain/`;**
     - **the vocabulary types and platform interfaces _core and shell_ lets code use as its own terms;**
-    - **a wrapper's props, extended or `Omit`ted from the props of the one element it forwards its remaining props to,** host or component. A wrapper may render small parts that belong to that element, such as its label or its error message. Test it by asking: is it that element, with extras?
+    - **a wrapper's props, extended or `Omit`ted from the props of the one element it forwards its remaining props to,** host or component. A wrapper may render small parts that belong to that element, such as its label or its error message. Test it by asking whether it's that element, with extras.
   - **Still banned, outside a wrapper:**
-    - **any form of it, including one member by index;**
+    - **any form of the used module's interface, including one member by index;**
     - **a vocabulary type applied to a component,** ours or a library's, such as `ComponentProps<typeof TripMap>`, which is still that component's interface;
     - **a component's props type, however it's reached and whoever wrote it.** It's the component's interface, not a vocabulary type;
-    - **a type a child or hook declares for what it receives,** even when it's exported under a name of its own.
+    - **a type a child or hook declares, or uses, for what it receives,** wherever it's declared, even under a name of its own.
   - **A component that composes the child among unrelated content isn't a wrapper, and declares its own props.** A card that forwards a map's props and adds a title isn't the map's wrapper.
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
 
@@ -169,7 +169,8 @@ type TripCardProps = TripMapProps & { readonly title: string };
 type TripCardProps = Pick<ComponentProps<typeof TripMap>, 'route' | 'zoom'>;
 type TripCardProps = { readonly route: TripMapProps['route']; readonly zoom: number };
 
-// Right: the card names what it takes, and the compiler checks it against the map it renders.
+// Right: the card names what it takes, in domain types, and the compiler checks it against the map it renders.
+import type { Route } from '@/domain/trip/route';
 type TripCardProps = { readonly title: string; readonly route: Route; readonly zoom: number };
 
 // Right: the button renders one Button and forwards the rest of its props to it.
