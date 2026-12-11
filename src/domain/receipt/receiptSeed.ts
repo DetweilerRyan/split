@@ -225,9 +225,14 @@ function moneyText(amount: number, currency: CurrencyCode): string {
 const ITEMS_SHORT =
   'find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item';
 
-/** What an agent does when the items add up to more than the total: a line is extra. */
-const ITEMS_OVER =
-  'remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
+/**
+ * What an agent does when the items add up to more than the total: a line is extra. With a tax or
+ * service charge, the tax may be VAT already in the prices, so it says to set that to 0.
+ */
+function itemsOver(hasTaxOrService: boolean): string {
+  const tax = hasTaxOrService ? ', or set tax to 0 if it is that VAT' : '';
+  return `remove a subtotal, VAT already in the prices or a line counted twice${tax}, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line`;
+}
 
 /**
  * What a seed's sum is of, in its refusal: the items, and its tax and service charge when it has
@@ -247,7 +252,7 @@ function totalMismatchMessage(
   hasTaxOrService: boolean,
 ): string {
   const gap = `${moneyText(Math.abs(difference), currency)} ${short ? 'less' : 'more'}`;
-  return `is ${moneyText(total, currency)}, but ${sumOf(hasTaxOrService)} add up to ${moneyText(itemsSum, currency)}, ${gap}; ${short ? ITEMS_SHORT : ITEMS_OVER}`;
+  return `is ${moneyText(total, currency)}, but ${sumOf(hasTaxOrService)} add up to ${moneyText(itemsSum, currency)}, ${gap}; ${short ? ITEMS_SHORT : itemsOver(hasTaxOrService)}`;
 }
 
 /**

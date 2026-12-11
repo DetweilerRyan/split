@@ -176,12 +176,12 @@ describe('EditReceiptDrawer: the receipt', () => {
   });
 
   it.each([
-    ['Tax (EUR)', '-0,01'],
-    ['Service charge (EUR)', '-2'],
+    ['Tax (EUR)', '-0,01', 'Tax'],
+    ['Service charge (EUR)', '-2', 'Service charge'],
   ])(
     'keeps a negative amount in the %s field, %j, says it cannot be negative, and sets nothing',
-    async (name, text) => {
-      const message = "Type an amount of 0 or more; tax and service charge can't be negative.";
+    async (name, text, term) => {
+      const message = `${term} can't be negative. Enter a refund as an item with a minus sign.`;
       const { screen, onMeta } = await renderDrawer();
       const field = screen.getByRole('textbox', { name, exact: true });
       await userEvent.fill(field, text);

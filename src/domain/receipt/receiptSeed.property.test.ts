@@ -888,14 +888,20 @@ describe('receiptSeedSchema', () => {
       fc.double({ noNaN: true, noDefaultInfinity: true }),
     );
     const withAnyAmounts = fc
-      .tuple(seedWith({ minLength: 1, maxLength: MAX_ITEMS }), anyAmount, anyAmount, anyAmount)
-      .map(([{ written }, cardTipEur, cashTipEur, tax]) => ({
+      .tuple(
+        seedWith({ minLength: 1, maxLength: MAX_ITEMS }),
+        fc.tuple(anyAmount, anyAmount, anyAmount, anyAmount),
+      )
+      .map(([{ written }, [cardTipEur, cashTipEur, tax, serviceCharge]]) => ({
         ...written,
         cardTipEur,
         cashTipEur,
         tax,
-        // The total moves with the tax, so a seed with a tax of 0 or more decodes.
-        total: written.total + tax - (written.tax ?? 0),
+        serviceCharge,
+        // The total moves with the tax and service charge, so a seed with both of 0 or more
+        // decodes.
+        total:
+          written.total + tax + serviceCharge - (written.tax ?? 0) - (written.serviceCharge ?? 0),
       }));
     fc.assert(
       fc.property(withAnyAmounts, (given) => {
@@ -904,6 +910,7 @@ describe('receiptSeedSchema', () => {
           expect(decoded.data.cardTipEur).toBeGreaterThanOrEqual(0);
           expect(decoded.data.cashTipEur).toBeGreaterThanOrEqual(0);
           expect(decoded.data.tax).toBeGreaterThanOrEqual(0);
+          expect(decoded.data.serviceCharge).toBeGreaterThanOrEqual(0);
         }
       }),
     );
@@ -972,7 +979,7 @@ describe('receiptSeedSchema', () => {
           const gap = `${moneyText(Math.abs(difference), exponent, code)} ${short ? 'less' : 'more'}`;
           const advice = short
             ? 'find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item'
-            : 'remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
+            : `remove a subtotal, VAT already in the prices or a line counted twice${namesTaxOrService ? ', or set tax to 0 if it is that VAT' : ''}, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line`;
           expect(problems(written)).toStrictEqual([
             `total is ${moneyText(totalMinor, exponent, code)}, but ${namesTaxOrService ? 'the items, tax and service charge' : 'the items'} add up to ${moneyText(linesMinor, exponent, code)}, ${gap}; ${advice}`,
           ]);

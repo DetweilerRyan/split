@@ -8,23 +8,21 @@ Feature: Split tax and service charge by what each person claimed
   so I can see the whole bill is waiting on us.
 
   Background:
-    Given Claude has read a receipt from "Luigi's" for "Alice" and "Bob", totalling "19.60":
+    Given Claude has read a receipt from "Luigi's" for "Alice" and "Bob", adding "1.60" tax and "2.00" service charge:
       | item   | price |
       | Burger | 12.00 |
       | Fries  |  4.00 |
-    And Claude read the tax on the receipt as "1.60"
-    And Claude read the service charge on the receipt as "2.00"
     And Claude created a receipt room
 
   Rule: Tax and service charge are split in proportion to what was claimed
 
     Scenario: Tax and service charge follow what each person claimed
-      Given Alice opened the room link Claude was given
-      And Bob joined Alice's room
-      And Bob claimed "Fries"
-      When Alice claims "Burger"
-      Then Bob sees that Alice owes "$14.70"
-      And Alice sees that Bob owes "$4.90"
+      Given Bob claimed "Fries" in the room Claude created
+      When Alice claims "Burger" in the room Claude created
+      Then Alice sees what each person owes:
+        | person | owes   |
+        | Alice  | $14.70 |
+        | Bob    | $4.90  |
 
   Rule: Tax and service charge are unclaimed until an item is claimed
 
@@ -33,6 +31,5 @@ Feature: Split tax and service charge by what each person claimed
       Then Alice sees "$16.00 + $1.60 tax + $2.00 service charge" unclaimed
 
     Scenario: A claim takes tax and service charge out of what is unclaimed
-      Given Alice opened the room link Claude was given
-      When Alice claims "Burger"
+      When Alice claims "Burger" in the room Claude created
       Then Alice sees "$4.00" unclaimed

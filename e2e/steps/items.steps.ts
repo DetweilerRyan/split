@@ -2,11 +2,18 @@ import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
 import { Then, When } from '../screenplay/fixtures';
 import { ItemRow, ItemRows, UnclaimedLines } from '../screenplay/questions';
-import { Claim, RemoveItem } from '../screenplay/tasks';
+import { Claim, OpenRoomLinkFrom, RemoveItem } from '../screenplay/tasks';
 
 When('{word} claims/claimed {string}', async ({ actorCalled }, person: string, item: string) => {
   await actorCalled(person).attemptsTo(Claim(item));
 });
+
+When(
+  '{word} claims/claimed {string} in the room {word} created',
+  async ({ actorCalled }, person: string, item: string, assistant: string) => {
+    await actorCalled(person).attemptsTo(OpenRoomLinkFrom(actorCalled(assistant)), Claim(item));
+  },
+);
 
 When(
   '{word} removes {string} from the receipt',

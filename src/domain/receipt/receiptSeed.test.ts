@@ -396,13 +396,13 @@ describe('receiptSeedSchema', () => {
       'total is 20.00 USD, but the items, tax and service charge add up to 17.60 USD, 2.40 USD less; find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item',
     ]);
     expect(problems({ ...seed, total: 16, serviceCharge: 2, items })).toEqual([
-      'total is 16.00 USD, but the items, tax and service charge add up to 18.00 USD, 2.00 USD more; remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
+      'total is 16.00 USD, but the items, tax and service charge add up to 18.00 USD, 2.00 USD more; remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is that VAT, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
     ]);
   });
 
   it('refuses a negative tax or service charge, saying to enter a refund as an item', () => {
     const refusal =
-      "must be at least 0, since a tax or service charge can't be negative; enter a refund or reversal as an item with a negative eur";
+      'must be 0 or more. Enter a refund or reversal of it as an item with a negative eur';
     expect(problems({ ...seed, tax: -0.01, serviceCharge: -2 })).toEqual([
       `tax ${refusal}`,
       `serviceCharge ${refusal}`,
@@ -439,7 +439,7 @@ describe('receiptSeedSchema', () => {
       'JPY',
       998,
       1000,
-      'total is 998 JPY, but the items add up to 1000 JPY, 2 JPY more; remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
+      'total is 998 JPY, but the items add up to 1000 JPY, 2 JPY more; remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
     ],
     [
       'KWD',
@@ -462,14 +462,14 @@ describe('receiptSeedSchema', () => {
       { id: 'item-1', name: 'PDV 25%', en: 'VAT 25%', eur: 3.8 },
     ];
     expect(problems({ ...seed, currency: 'EUR', total: 19, items })).toEqual([
-      'total is 19.00 EUR, but the items add up to 22.80 EUR, 3.80 EUR more; remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
+      'total is 19.00 EUR, but the items add up to 22.80 EUR, 3.80 EUR more; remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
     ]);
   });
 
   it('says to add a missed line that takes money off, such as cash rounding', () => {
     const items = [{ id: 'item-0', name: 'Köttbullar', en: 'Meatballs', eur: 123.45 }];
     expect(problems({ ...seed, currency: 'SEK', total: 123, items })).toEqual([
-      'total is 123.00 SEK, but the items add up to 123.45 SEK, 0.45 SEK more; remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
+      'total is 123.00 SEK, but the items add up to 123.45 SEK, 0.45 SEK more; remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
     ]);
   });
 

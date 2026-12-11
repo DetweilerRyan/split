@@ -82,8 +82,9 @@ export function allocateMinor(total: number, weights: readonly number[]): readon
 
 /**
  * Each of `parts` with its share of `total`, split by `weightOf` as allocateMinor splits it, except
- * that of parts whose exact remainders are equal, the one at `start` gets a leftover unit first,
- * then the ones after it, counting round from the last part to the first.
+ * that of parts whose exact remainders are equal, the leftover units go round the parts with a
+ * weight other than 0, in order, starting at the one `start` places along, counted modulo how many
+ * there are. Only they can get one, so a part that weighs nothing takes no place in the turn.
  */
 function allocate<T>(
   total: number,
@@ -106,11 +107,14 @@ function allocate<T>(
   });
   const leftover = Number(BigInt(total) - exact.reduce((sum, { share }) => sum + share, BigInt(0)));
   // The `leftover` parts with the largest remainders get one more unit each, then go back in order.
-  // Of parts with equal remainders, the one fewest places on from `start` goes first.
-  const count = parts.length;
+  // Of parts with equal remainders, the one fewest places on from `start` among the parts with a
+  // weight goes first; a part that weighs nothing, which never gets a unit, goes after them all.
+  const turn = exact.filter(({ index }) => (weighted[index]?.weight ?? 0) !== 0);
+  const count = turn.length;
   const first = ((start % count) + count) % count;
+  const places = new Map(turn.map(({ index }, at) => [index, (at - first + count) % count]));
   function place(index: number) {
-    return (index - first + count) % count;
+    return places.get(index) ?? count + index;
   }
   return exact
     .sort((a, b) =>
@@ -311,22 +315,20 @@ export function computeReceiptMath(
   }
   // Each split's leftover units start where the last one's ended, so with equal weights no one gets
   // more than one unit more than anyone else across the four, as money.md asks. With equal weights
-  // a split's leftover is its amount modulo the number of people, so the earlier amounts' sum says
-  // where the next starts.
-  allocate(taxMinor, people, weightOf).forEach(({ part: person, share }) => {
-    person.taxShareMinor = share;
-  });
-  allocate(serviceChargeMinor, people, weightOf, taxMinor).forEach(({ part: person, share }) => {
-    person.serviceChargeShareMinor = share;
-  });
-  const cardTipStart = taxMinor + serviceChargeMinor;
-  allocate(cardTipMinor, people, weightOf, cardTipStart).forEach(({ part: person, share }) => {
-    person.cardTipShareMinor = share;
-  });
-  const cashTipStart = cardTipStart + cardTipMinor;
-  allocate(cashTipMinor, people, weightOf, cashTipStart).forEach(({ part: person, share }) => {
-    person.cashTipShareMinor = share;
-  });
+  // a split's leftover is its amount modulo the number of people it goes round, so the earlier
+  // amounts' sum says where the next starts.
+  const splits = [
+    [taxMinor, 'taxShareMinor'],
+    [serviceChargeMinor, 'serviceChargeShareMinor'],
+    [cardTipMinor, 'cardTipShareMinor'],
+    [cashTipMinor, 'cashTipShareMinor'],
+  ] as const;
+  splits.reduce((start, [amountMinor, key]) => {
+    allocate(amountMinor, people, weightOf, start).forEach(({ part: person, share }) => {
+      person[key] = share;
+    });
+    return start + amountMinor;
+  }, 0);
   people.forEach((person) => {
     person.totalMinor =
       person.itemsSubtotalMinor +

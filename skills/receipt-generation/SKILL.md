@@ -15,17 +15,16 @@ Read the receipt and produce a seed object with this shape:
 {
   "title": "Restaurant or receipt title",
   "address": "Street, City (optional)",
-  "phone": "+39 06 1234 5678",
+  "phone": "+1 212 555 0142",
   "website": "daenzoal29.com",
   "purchasedAt": "2026-01-02T20:15",
   "mealType": "Dinner",
-  "currency": "EUR",
-  "displayCurrency": "USD",
-  "rate": 1.085,
+  "currency": "USD",
+  "displayCurrency": "EUR",
+  "rate": 0.92,
   "rateDate": "2026-01-02",
-  "total": 6.6,
-  "tax": 0.6,
-  "serviceCharge": 0,
+  "total": 13.07,
+  "tax": 1.07,
   "cardTipEur": 0,
   "cashTipEur": 0,
   "bankUsd": 0,
@@ -35,13 +34,13 @@ Read the receipt and produce a seed object with this shape:
       "id": "item-0",
       "name": "Text as printed on receipt (1/2)",
       "en": "English description",
-      "eur": 6.0
+      "eur": 12.0
     }
   ]
 }
 ```
 
-The example's `address`, `phone`, `website`, `purchasedAt`, `mealType`, `tax` and `serviceCharge` are optional: omit each one the receipt doesn't give.
+The example's `address`, `phone`, `website`, `purchasedAt`, `mealType` and `tax` are optional, as is `serviceCharge`, which the example's receipt doesn't print: omit each one the receipt doesn't give. The example is a US receipt, whose sales tax is added on top of the prices.
 
 - **Restaurant details:** Copy `address`, `phone` and `website` as printed, without a label such as `Tel:` or `Web:`. Omit any that are absent, and never invent them. The room header shows them.
 - **Website and phone:** Leave out a `website` that isn't a website, such as an email, a social handle, a phone number or an IP address. Leave out a `phone` with no digit.

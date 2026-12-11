@@ -39,8 +39,11 @@ const inWords = new Intl.NumberFormat('en', { notation: 'compact', compactDispla
 export type FieldRefusal =
   | 'notANumber'
   | 'negativeTip'
-  | 'negativeCharge'
+  | { readonly negativeCharge: ChargeTerm }
   | { readonly pastLimit: PastLimit; readonly limit: number };
+
+/** A charge the receipt adds on top of its items, as its field's message names it. */
+export type ChargeTerm = 'Tax' | 'Service charge';
 
 /** What a field past its limit holds: an amount, a tip, a tax or service charge, or a rate. */
 type PastLimit = 'amount' | 'tip' | 'charge' | 'rate';
@@ -56,8 +59,8 @@ export function refusalMessage(refusal: FieldRefusal, locale: Locale): string {
   if (refusal === 'notANumber') return unreadableNumberMessage(locale);
   if (refusal === 'negativeTip')
     return `Type a tip of ${MIN_TIP} or more; a tip can't be negative.`;
-  if (refusal === 'negativeCharge')
-    return `Type an amount of ${MIN_TIP} or more; tax and service charge can't be negative.`;
+  if ('negativeCharge' in refusal)
+    return `${refusal.negativeCharge} can't be negative. Enter a refund as an item with a minus sign.`;
   const limit = inWords.format(refusal.limit);
   switch (refusal.pastLimit) {
     case 'amount':
