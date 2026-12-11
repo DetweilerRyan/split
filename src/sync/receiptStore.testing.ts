@@ -6,6 +6,7 @@ import {
   itemIdSchema,
   participantFieldsSchema,
   participantId,
+  roomMetaSchema,
 } from '../domain/receipt/roomSnapshot';
 import { ReceiptStore, claimKey } from './receiptStore';
 
@@ -17,6 +18,14 @@ export function itemIdsInTurn(): () => ItemId {
   let made = 0;
   return () => itemIdSchema.parse(`new-item-${++made}`);
 }
+
+/** A room with no participants or items, connecting, titled Loading receipt…, for a test to start from. */
+export const EMPTY_SNAPSHOT: RoomSnapshot = {
+  ...roomMetaSchema.parse({ title: 'Loading receipt…' }),
+  participants: [],
+  items: [],
+  whoIsHere: { status: 'opening' },
+};
 
 /** A store over `doc`, whose new items get the ids `itemIdsInTurn` makes. */
 export function storeOver(doc: Y.Doc = new Y.Doc()): ReceiptStore {

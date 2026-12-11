@@ -9,7 +9,7 @@ import {
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
-import { EMPTY_SNAPSHOT } from '@/sync/receiptStore';
+import { EMPTY_SNAPSHOT } from '@/sync/receiptStore.testing';
 import { ReceiptSummary } from './ReceiptSummary';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

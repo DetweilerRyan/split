@@ -59,7 +59,9 @@ function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
       scheduler,
       savedIdentity: createSavedIdentity(device),
     };
-    const slots = roomSlots(roomId, store, { rateFetcher, now }, scheduler);
+    const slots = roomSlots(roomId, store, { rateFetcher, now }, scheduler, {
+      full: { mostPhones: 10 },
+    });
     return { provider: { store, setIdentity: tellPeers }, services, slots };
   });
   return (

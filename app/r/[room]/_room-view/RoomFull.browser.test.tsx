@@ -4,7 +4,7 @@ import { RoomFull } from './RoomFull';
 
 describe('RoomFull', () => {
   it('says the room is full, how many phones it holds, and to come back when someone leaves', async () => {
-    const screen = await render(<RoomFull />);
+    const screen = await render(<RoomFull config={{ mostPhones: 10 }} />);
     const notice = screen.getByRole('region', { name: 'This room is full' });
     await expect
       .element(notice.getByRole('heading', { level: 1 }))

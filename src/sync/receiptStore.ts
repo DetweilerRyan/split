@@ -137,13 +137,6 @@ const ITEM_ENCODERS: {
   eur: (amount) => encodeAmount(amount),
 };
 
-export const EMPTY_SNAPSHOT: RoomSnapshot = {
-  ...roomMetaSchema.parse({ title: 'Loading receipt…' }),
-  participants: [],
-  items: [],
-  whoIsHere: { status: 'opening' },
-};
-
 // oxlint-disable-next-line functional/no-classes -- it wraps Yjs's own stateful types (a Y.Doc and its Y.Maps) for useSyncExternalStore, as the owner decided on #83.
 export class ReceiptStore {
   // Any peer can store anything under any key, so each entry is checked where it's read.

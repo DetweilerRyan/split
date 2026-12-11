@@ -3,8 +3,16 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { guardMcp } from './_mcp-route/mcpGuard';
-import { createReceiptRoom, receiptRoomOutputSchema } from './_mcp-route/createReceiptRoom';
-import { keepClientOnFirstUse, liveblocksRoomProvisioner } from '../_liveblocks/liveblocks';
+import {
+  type RoomProvisioner,
+  createReceiptRoom,
+  receiptRoomOutputSchema,
+} from './_mcp-route/createReceiptRoom';
+import {
+  ServerNotSetUpError,
+  keepClientOnFirstUse,
+  liveblocksRoomProvisioner,
+} from '../_liveblocks/liveblocks';
 import { serverEnv } from '@/env';
 import { seedUpdate } from '@/sync/seedCodec';
 
@@ -14,14 +22,17 @@ const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 // the environment on the first tool call, since `next build` runs without the secret. It names each
 // variable in full, so Next inlines the base URL at build time, as it does in the browser, and both
 // reach the same Liveblocks server.
-const provisioner = liveblocksRoomProvisioner(
-  keepClientOnFirstUse(() =>
-    serverEnv({
-      LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
-      NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
-    }),
+const provisioner: RoomProvisioner = {
+  ...liveblocksRoomProvisioner(
+    keepClientOnFirstUse(() =>
+      serverEnv({
+        LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
+        NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+      }),
+    ),
   ),
-);
+  isNotSetUp: (error) => error instanceof ServerNotSetUpError,
+};
 
 const handler = createMcpHandler(
   (server) => {

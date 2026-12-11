@@ -4,8 +4,12 @@ import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSee
 import type { RoomId } from '@/domain/room/roomId';
 import { parseRoomPath } from '@/domain/room/roomPath';
 import { seedUpdate } from '@/sync/seedCodec';
-import { createReceiptRoom, receiptRoomOutputSchema } from './createReceiptRoom';
-import { ServerNotSetUpError, type RoomProvisioner } from '../../_liveblocks/liveblocks';
+import {
+  type RoomProvisioner,
+  createReceiptRoom,
+  receiptRoomOutputSchema,
+} from './createReceiptRoom';
+import { ServerNotSetUpError } from '../../_liveblocks/liveblocks';
 
 const origin = 'https://split.example';
 const uuids = ['3f2b1c4d-1111-4222-8333-444455556666', '9a8b7c6d-5555-4666-9777-888899990000'];
@@ -63,6 +67,7 @@ function fakeProvisioner(refusals: Refusals = {}) {
       docs.delete(roomId);
       return Promise.resolve();
     },
+    isNotSetUp: (error) => error instanceof ServerNotSetUpError,
   };
   return { docs, provisioner };
 }

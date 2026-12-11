@@ -7,8 +7,8 @@ import { computeReceiptMath } from '../domain/receipt/math';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { itemIdSchema, participantIdSchema } from '../domain/receipt/roomSnapshot';
 import { seedUpdate } from './seedCodec';
-import { type ClaimKey, EMPTY_SNAPSHOT, ReceiptStore, claimKey } from './receiptStore';
-import { storeOver } from './receiptStore.testing';
+import { type ClaimKey, ReceiptStore, claimKey } from './receiptStore';
+import { EMPTY_SNAPSHOT, storeOver } from './receiptStore.testing';
 
 const alex = participantIdSchema.parse('p-alex');
 const sam = participantIdSchema.parse('p-sam');
