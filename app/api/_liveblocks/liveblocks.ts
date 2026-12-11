@@ -4,8 +4,8 @@
 // their callers'. Its contract tests, in liveblocks.service.test.ts, run against Liveblocks' dev
 // server.
 // RoomProvisioner, RoomTokenIssuer, ServerNotSetUpError and isServerNotSetUp are named for what
-// each route needs, not for Liveblocks. Only the functions that build them name it. The owner chose
-// the names on #243.
+// each route file, a composition root, wires in, not for Liveblocks. Only the functions that build
+// them name it. The owner chose the names on #243.
 // Each route keeps one client per function instance, made on first use, as the owner chose on
 // #243. Since #299, each route builds its own from the environment it reads, so the two routes no
 // longer share one; Vercel gives each route its own function anyway. The client opens no

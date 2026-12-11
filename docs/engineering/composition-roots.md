@@ -51,6 +51,7 @@ function GuestBanner({ config }: { readonly config: GuestBannerConfig }) {
 - **Take one service as a plain prop or parameter,** or in a `deps` object.
 - **Take two or more in one `deps` object,** as a component's `deps` prop, or a hook's or function's `deps` argument.
 - **Declare each service's interface in the code's own terms,** as _core and shell_ says.
+- **Give a service or collaborator passed in no default.** The root passes every one in.
 
 ```tsx
 // Wrong: the services are loose props among the data, so nothing marks what a test fakes.
@@ -81,11 +82,12 @@ function SeatPicker({ seats, deps }: SeatPickerProps) {}
   - in `src/utils/` if it knows nothing about receipts, money or rooms;
   - in `src/domain/` if it's a business rule;
   - otherwise beside the code that uses it.
+- **A predicate that classifies a service's own errors is part of that service's interface,** not a standalone pure function. It stays with the service, and the root passes it as a member of the interface.
 
 ## The strict import rule
 
 - **Below a root in `app/`, `src/components/` and `src/hooks/`, import nothing from our own layers, values included.**
-- **A page, a request handler or a [`<Name>.root.tsx`](react.md#containers) file is a root,** so the rule doesn't reach it.
+- **A [composition root](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) isn't below one,** so the rule doesn't reach it.
 - **Tests and stories are exempt.** They arrange cases with the real store, as a root does.
 - **Put a hook where [Code layout](code-layout.md#where-a-module-goes) says,** not in our own layers.
 
