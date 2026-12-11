@@ -5,7 +5,6 @@ import {
   ControlsOutOfReach,
   MenuItem,
   PaidAt,
-  RefusalReason,
   RoomFullNotice,
   RoomTitle,
   WhatRunsOffTheScreen,
@@ -27,12 +26,9 @@ When('{word} creates/created a receipt room', async ({ actorCalled }, assistant:
   await actorCalled(assistant).attemptsTo(CreateReceiptRoom);
 });
 
-Then(
-  '{word} is told the receipt is invalid because {string}',
-  ({ actorCalled }, assistant: string, reason: string) => {
-    expect(actorCalled(assistant).answer(RefusalReason)).toContain(reason);
-  },
-);
+Given('{word} was refused a receipt room', async ({ actorCalled }, assistant: string) => {
+  await actorCalled(assistant).attemptsTo(CreateReceiptRoom);
+});
 
 When(
   '{word} opens/opened the room link {word} was given',
@@ -94,7 +90,8 @@ Then(
 Then(
   '{word} sees the whole room, title included, without moving it sideways',
   async ({ actorCalled }, person: string) => {
-    expect(await actorCalled(person).answer(WhatRunsOffTheScreen)).toStrictEqual([]);
+    const actor = actorCalled(person);
+    await expect.poll(() => actor.answer(WhatRunsOffTheScreen)).toStrictEqual([]);
   },
 );
 

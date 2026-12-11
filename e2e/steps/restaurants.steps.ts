@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { Then, When } from '../screenplay/fixtures';
-import { OpenRoomId, RestaurantDetails } from '../screenplay/questions';
+import { RestaurantDetails } from '../screenplay/questions';
 import { OpenDetailsFromTheHeading } from '../screenplay/tasks';
 
 When(
@@ -22,7 +22,7 @@ Then(
   async ({ actorCalled }, person: string, restaurant: string) => {
     const actor = actorCalled(person);
     await expect(actor.answer(RestaurantDetails(restaurant))).toContainText(
-      `room: ${actor.answer(OpenRoomId)}`,
+      `room: ${actor.recall('roomId')}`,
     );
   },
 );

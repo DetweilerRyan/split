@@ -40,7 +40,7 @@ Feature: Create a receipt room through the MCP server
         | item   | id     |
         | Burger | item-1 |
         | Fries  |        |
-      And Claude created a receipt room
+      And Claude was refused a receipt room
       And Claude gave the items these ids:
         | item  | id     |
         | Fries | item-2 |

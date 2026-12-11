@@ -1,5 +1,7 @@
+import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
-import { Given } from '../screenplay/fixtures';
+import { Given, Then } from '../screenplay/fixtures';
+import { RefusalReason } from '../screenplay/questions';
 import {
   FindNoItems,
   GiveIds,
@@ -48,5 +50,12 @@ Given(
   '{word} gave the items these ids:',
   async ({ actorCalled }, assistant: string, table: DataTable) => {
     await actorCalled(assistant).attemptsTo(GiveIds(table.hashes()));
+  },
+);
+
+Then(
+  '{word} is told the receipt is invalid because {string}',
+  ({ actorCalled }, assistant: string, reason: string) => {
+    expect(actorCalled(assistant).answer(RefusalReason)).toContain(reason);
   },
 );

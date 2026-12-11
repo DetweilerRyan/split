@@ -2,19 +2,19 @@ import type { Locator } from '@playwright/test';
 import { z } from 'zod';
 import { type Scan, scanForBarriers } from './accessibility';
 import type { Actor, Question } from './actor';
-import { parseRoomPath } from '../../src/domain/room/roomPath';
 import { cell, type TableRow } from './tables';
 
 /** What the create_receipt_room tool gives back besides its text, as the tool declares it. */
 const roomOutput = z.object({ roomUrl: z.url() });
 
 /**
- * Why the MCP server refused the receipt room the actor last asked for, as the text it returned:
- * `null` when it made the room.
+ * Why the MCP server refused the receipt room the actor last asked for, as the text it returned.
+ * When it made the room instead, a sentence saying so, which names no reason.
  */
-export function RefusalReason(actor: Actor): string | null {
+export function RefusalReason(actor: Actor): string {
   const { content, isError } = actor.recall('toolResult');
-  if (isError !== true) return null;
+  if (isError !== true)
+    return `The MCP server made the room ${actor.name} asked for, refusing nothing.`;
   return content.map((part) => (part.type === 'text' ? part.text : '')).join('\n');
 }
 
@@ -56,8 +56,8 @@ function isOnScreen(control: Locator): Promise<boolean> {
 }
 
 /**
- * Which of the controls the room's bar keeps in reach are off the screen: who's at the table, the
- * room's menu, and Share. Empty when all of them show.
+ * Which of the controls the room's bar keeps in reach are missing or off the screen: who's at the
+ * table, the room's menu, and Share. Empty when all of them show.
  */
 export async function ControlsOutOfReach(actor: Actor): Promise<readonly string[]> {
   const bar = actor.page.getByRole('banner');
@@ -70,11 +70,13 @@ export async function ControlsOutOfReach(actor: Actor): Promise<readonly string[
     ["the room's menu", bar.getByRole('button', { name: 'More actions', exact: true })],
     ['Share', actor.answer(ConnectionStatus)],
   ];
-  const offScreen: string[] = [];
+  const outOfReach: string[] = [];
   for (const [name, control] of controls) {
-    if (!(await isOnScreen(control))) offScreen.push(name);
+    // Only a control that's there is measured, so a missing one is reported, not waited for.
+    if ((await control.count()) === 0) outOfReach.push(`${name} is missing`);
+    else if (!(await isOnScreen(control))) outOfReach.push(`${name} is off the screen`);
   }
-  return offScreen;
+  return outOfReach;
 }
 
 /** The top of the room: its title, when and where the meal was, and the restaurant's details. */
@@ -112,14 +114,16 @@ export async function WhatRunsOffTheScreen(actor: Actor): Promise<readonly strin
 }
 
 /**
- * The room's code on the invite card, once it's drawn. The card's button names it in words, so the
- * drawing itself is hidden from the accessibility tree, and found by its test id.
+ * The room's code on the invite card. The card's button names it in words, so the drawing itself is
+ * hidden from the accessibility tree, and found by its test id.
  */
-export function DrawnInviteCode(actor: Actor): Locator {
-  return actor
-    .answer(InviteCard)
-    .getByTestId('invite-qr')
-    .filter({ has: actor.page.locator('path[d]:not([d=""])') });
+export function InviteCode(actor: Actor): Locator {
+  return actor.answer(InviteCard).getByTestId('invite-qr');
+}
+
+/** The shape the room's code is drawn with. */
+export function InviteCodeDrawing(actor: Actor): Locator {
+  return actor.answer(InviteCode).locator('path');
 }
 
 /** The invite card, when its button to show a bigger code to scan reads `text`. */
@@ -219,13 +223,6 @@ export function PaidAt(actor: Actor): Locator {
 /** The restaurant details window for the receipt titled `title`, which it's named after. */
 export function RestaurantDetails(title: string): Question<Locator> {
   return ({ page }) => page.getByRole('dialog', { name: title, exact: true });
-}
-
-/** The id of the room the actor has open, read from the page's address as the app reads it. */
-export function OpenRoomId({ page }: Actor): string {
-  const id = parseRoomPath(new URL(page.url()).pathname);
-  if (id === null) throw new Error(`No room is open at ${page.url()}.`);
-  return id;
 }
 
 /** The accessibility barriers an automated check finds in what the actor sees now. */

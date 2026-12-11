@@ -15,6 +15,8 @@ export type Notes = {
   /** The receipt an assistant sends the MCP tool, as JSON: its ids aren't parsed yet. */
   readonly receipt: z.input<typeof receiptSeedSchema>;
   readonly toolResult: ToolResult;
+  /** The id of the room the actor opened last, read from its address as the app reads it. */
+  readonly roomId: string;
 };
 
 // SplitSmart is designed for phones first, so every actor browses on one.
