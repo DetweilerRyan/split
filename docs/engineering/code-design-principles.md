@@ -36,7 +36,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **For a collaborator the code receives, import no value or type that implements it, from any module.** A collaborator is a module the code hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
   - **Receive a collaborator as a parameter only where a [seam that swaps a whole collaborator](#when-two-principles-pull-apart) is earned.** Otherwise call it directly.
   - **Don't import a component the code receives to render.** Declare the props it renders the component with in the code's own terms, with or without a collaboration test.
-- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. A store, service or collaborator the code passes on to a child or hook follows [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) instead.
+- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. Below a composition root, a store, service or collaborator the code passes on to a child or hook follows [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) instead.
   - **Within a layer, import a pure function directly, unless a [seam](#when-two-principles-pull-apart) is earned to invert it.** Then take it as a parameter declared in the code's own terms.
 - **Treat a deep module's internal layers as layers too,** once its internals grow complex enough to need them.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, a page the framework runs, or a container's [`<Name>.root.tsx`](react.md#containers).
@@ -138,24 +138,25 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
 - **Don't build a module's interface from the interface of a module it uses,** such as a parent's props from the child it renders. A helper component in the same file counts as a child.
-  - **Apply it below a composition root.** A root may type what it passes by the types its receivers declare, since fitting implementations to them is its job. Tests and stories count as roots for this rule, as [Composition roots](composition-roots.md#the-strict-import-rule) says.
+  - **Apply it below a composition root.** Within `src/sync/` and `src/services/`, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s same-layer types stand, and an adapter may hand the layer's types to its library. A deep module's internal layers count only once earned.
+  - **A root may type what it passes by the types its receivers declare,** since fitting implementations to them is its job.
   - **So may the module that renders the real components into a container's slots for its root,** as [React](react.md#containers) says. Only the root and stories import it.
+  - **Tests, stories and test helpers, such as a `.testing` fake, count as roots,** as [Composition roots](composition-roots.md#the-strict-import-rule) says.
   - **Pass a child in rather than a dependency through.** When a component receives a store or service only to pass it on to a child, take the child in instead. Take it as an element or `children`, as [React](react.md#code-design-principles) says, or through `slots` if it's a container.
   - **If it must carry the dependency, declare its type in its own terms,** not by the type the child or hook declares. That includes one it passes to a hook, since a hook can't be passed in. The compiler checks the fit.
-  - **For a store, service or collaborator the code uses itself, by calling its members, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says which types it may use.** Props a parent passes on to a child it renders, or a hook it calls, follow this rule instead. That holds even when the parent also calls their members.
-  - **Allowed, and nothing else, of types the code doesn't declare itself:**
-    - **domain types from `src/domain/`;**
-    - **[plain-data](composition-roots.md#what-a-root-passes-down) types that no child or hook declares,** such as a generic helper from `src/utils/`, or a data type from a module beside both;
-    - **the vocabulary types and platform interfaces _core and shell_ lets code use as its own terms,** passed on too. Write a platform interface as the platform type itself, such as `Pick<Clipboard, 'writeText'>`, not through a child's or hook's alias;
-    - **a wrapper's props, extended or `Omit`ted from the props of the one element it forwards its remaining props to,** host or component. A wrapper may render small parts that belong to that element, such as its label or its error message. Test it by asking whether it forwards its remaining props to one element, and is that element, with extras.
-  - **A type allowed here stays allowed when a child or hook uses it too.**
-  - **Still banned, outside a wrapper:**
-    - **any form of the used module's interface, including one member by index;**
-    - **a vocabulary type applied to a component,** ours or a library's, such as `ComponentProps<typeof TripMap>`, which is still that component's interface;
-    - **a component's props type, however it's reached and whoever wrote it.** It's the component's interface, not a vocabulary type;
-    - **a type a child or hook declares for what it receives,** even under a name of its own;
-    - **the interface of a store, service or collaborator a child or hook receives,** wherever it's declared. This covers our own layers and the code's own modules.
+  - **Banned, below a root and outside an is-a wrapper:**
+    - **a receiver's own interface:** anything a child or hook declares for what it receives, in any form. That covers a `Pick`, `&`, `Omit`, `ComponentProps`, an indexed member, and its exported name. A private helper function that returns one is part of the component that passes the value on;
+    - **a dependency's interface the code only passes on:** an interface our own code declares for a store, service or collaborator that the code hands on to a child or hook rather than calls.
+  - **Allowed: every other kind,** such as:
+    - **values:** domain types, plain data, and immutable value objects such as a Temporal value or a read-only URL;
+    - **the platform and library vocabulary _core and shell_ lets code use as its own terms;**
+    - **anything the code declares itself.**
+  - **A value stays allowed when a child or hook uses it too,** as long as neither declares it.
+  - **For a store, service or collaborator the code calls, _core and shell_ says which types it may use.**
+  - **An is-a wrapper may extend or `Omit` from the props of the one element it forwards its remaining props to,** host or component. It may render small parts that belong to that element, such as its label or its error message.
+  - **Test for a wrapper by asking whether it forwards its remaining props to one element, and is that element, with extras.**
   - **A component that composes the child among unrelated content isn't a wrapper, and declares its own props.** A card that forwards a map's props and adds a title isn't the map's wrapper.
+  - **The examples below illustrate the kinds; they don't list them.**
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
 
 ```ts
@@ -229,7 +230,7 @@ type Rate =
 - **For a collaboration test, earned complexity gives way to core and shell's inversion of each collaborator.** It's a parameter even while it's passed in real, before it has tests of its own. The collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
 - **A store's or service's parameter is a seam that earned complexity doesn't count.** Passing one in, as [Composition roots](composition-roots.md#services-deps) says, needs no justification.
   - **The interface the code declares for it is a type the code owns.** Neither earned complexity nor deep modules counts that type as a seam, even with one implementation.
-- **For a store, service or collaborator passed on to a child or hook, earned complexity wins over same-layer types,** as [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says.
+- **Below a composition root, earned complexity's pass-on ban wins over same-layer types.** Within `src/sync/` and `src/services/`, core and shell's same-layer types stand, as [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says.
 - **Of seams, earned complexity counts only one that swaps a whole collaborator.** A container's slots for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) are one. So is a pure function inverted within a layer.
   - **Add one only when _earned complexity_'s test is met.** For a collaboration test, that's [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost).
 

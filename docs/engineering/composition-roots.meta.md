@@ -28,8 +28,6 @@ Why [Composition roots](composition-roots.md) says what it does. Read it only wh
   - Asked whether `deps` are still declared in their own terms, the owner answered "yes, deps still declared in their own terms" ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630997960)).
   - The owner then added "slots are more of a react term. not every dependeny inversion must use it" ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630997960)). So `slots` are React's, and principle 1 defines inversion in general.
 
-- **"Plain data is values with no functions in them,"** the session's call on 2026-12-11, after the review of 9edc234 on [#371](https://github.com/DetweilerRyan/split/pull/371). The term was used here undefined, and _earned complexity_ came to rely on it. A function in a value makes it behaviour, which [code design principles](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) treats apart from data.
-
 ## Our own layers and libraries
 
 - **Our own layers only, superseded by the split by kind below.** The owner decided this on #372 after its second review ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7628378559)):
