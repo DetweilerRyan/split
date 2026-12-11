@@ -21,7 +21,10 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 
 - **Write essential logic as pure functions over plain data, in `src/domain/`,** named in the domain's own words, such as receipt, item, claim, participant and share.
 - **Keep effects in the shell, and decisions out of it where you can.** The shell reads and writes the outside world, and passes plain values to the code that decides. A decision that exists only because of the machinery, such as whether a dialog is open, stays out of `src/domain/`. If it's more than wiring, write it as a pure function beside the shell code that uses it.
-- **Pass effects into the code that decides as arguments,** typed by an interface holding only what the code uses (interface segregation), such as `Pick<Mailer, 'send'>`. When the deciding code declares that interface in its own terms, importing no value or type that implements it, the dependency is inverted too (dependency inversion). Pure logic then needs no fakes, and the rest fakes only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow, with plain objects, as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says.
+- **Pass effects into the code that decides as arguments.** Pure logic then needs no fakes, and the rest fakes only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow, with plain objects, as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says.
+- **Below a composition root, type each effect, store or service that code is passed by an interface the code declares in its own terms** (dependency inversion), such as `{ readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }`.
+  - **Write it in domain types, and import no type from the layer that implements it,** such as `src/sync/` or `src/services/`. The root passes the implementation, which fits through structural typing.
+  - **Hold only what the code uses** (interface segregation). A `Pick` of the implementing type, or one of its members by index, segregates without inverting, so it isn't enough.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
   - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
@@ -40,6 +43,17 @@ const refund = (booking.priceCents * booking.refundPercent) / 100;
 
 // Right: the component reads the domain's refund.
 const { refundCents } = refundFor(booking, cancellationPolicy);
+```
+
+```ts
+// Wrong: the interfaces are the store's, so the hook and the row import the layer that implements them.
+import type { BookingStore } from '@/sync/bookingStore';
+function useRebooking(store: Pick<BookingStore, 'moveBooking'>) {}
+type BookingRowProps = { readonly onRename: BookingStore['renameBooking'] };
+
+// Right: each declares what it calls, in domain types, and the root passes the store's methods.
+function useRebooking(store: { readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }) {}
+type BookingRowProps = { readonly onRename: (id: BookingId, name: string) => void };
 ```
 
 Where code goes is in [Code layout](code-layout.md), and what each layer may import is in [Dependency direction](dependency-direction.md). How to pass a fake in a test is in [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies), and how to name the interface is in [Naming](naming.md#a-dependencys-type).

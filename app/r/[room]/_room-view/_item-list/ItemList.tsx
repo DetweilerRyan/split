@@ -1,6 +1,6 @@
-import type { ReceiptStore } from '@/sync/receiptStore';
 import { useId } from 'react';
 import type {
+  ItemFields,
   ItemId,
   Participant,
   ParticipantId,
@@ -27,7 +27,12 @@ type ItemListProps = {
     participants: readonly Participant[],
     claimed: boolean,
   ) => void;
-  readonly onUpdate: ReceiptStore['updateItem'];
+  /** Writes one of the item's fields, as a person edits it. */
+  readonly onUpdate: <K extends keyof ItemFields>(
+    itemId: ItemId,
+    field: K,
+    value: ItemFields[K],
+  ) => void;
   readonly onDelete: (itemId: ItemId) => void;
 };
 

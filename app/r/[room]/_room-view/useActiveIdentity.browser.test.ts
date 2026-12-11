@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import { type ParticipantId, participantIdSchema } from '@/domain/receipt/roomSnapshot';
-import type { RoomProvider } from '@/sync/yjsProvider';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { roomIdSchema } from '@/domain/room/roomId';
-import { useActiveIdentity } from './useActiveIdentity';
+import { type IdentityAnnouncer, useActiveIdentity } from './useActiveIdentity';
 
-type Identity = Parameters<RoomProvider['setIdentity']>[0];
+type Identity = Parameters<IdentityAnnouncer['setIdentity']>[0];
 type Person = { readonly id: ParticipantId; readonly name: string; readonly colorIdx: number };
 
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;

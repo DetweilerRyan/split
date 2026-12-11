@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode, useId } from 'react';
 import { Check, Trash2 } from 'lucide-react';
 import type {
+  ItemFields,
   ItemId,
   Participant,
   ParticipantId,
@@ -9,7 +10,6 @@ import type {
 import { formatMoney, fromMinor, type CurrencyCode } from '@/domain/money/currency';
 import type { ItemShare } from '@/domain/receipt/math';
 import { amountFromField, zeroAmount } from '@/domain/money/amount';
-import type { ReceiptStore } from '@/sync/receiptStore';
 import { mergeClasses } from '@/utils/mergeClasses';
 import { AmountText, UnreadableAmount } from '../AmountText';
 import { DecimalInput, commitTyped } from '../DecimalInput';
@@ -30,7 +30,12 @@ type ItemRowProps = {
     participants: readonly Participant[],
     claimed: boolean,
   ) => void;
-  readonly onUpdate: ReceiptStore['updateItem'];
+  /** Writes one of the item's fields, as a person edits it. */
+  readonly onUpdate: <K extends keyof ItemFields>(
+    itemId: ItemId,
+    field: K,
+    value: ItemFields[K],
+  ) => void;
   readonly onDelete: (itemId: ItemId) => void;
 };
 

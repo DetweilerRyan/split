@@ -11,7 +11,6 @@ import type {
   WhoIsHereLetIn,
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import type { SavedIdentity } from '@/sync/savedIdentity';
 import { useReceiptStore } from '@/sync/useReceiptStore';
 
 /**
@@ -137,7 +136,11 @@ export type RoomServices = {
   /** What times the toast. */
   readonly scheduler: Scheduler;
   /** The identity you last used in each room, kept on this device. */
-  readonly savedIdentity: SavedIdentity;
+  readonly savedIdentity: {
+    readonly read: (roomId: RoomId) => ParticipantId | null;
+    readonly save: (roomId: RoomId, id: ParticipantId) => void;
+    readonly subscribe: (roomId: RoomId, onChange: () => void) => () => void;
+  };
 };
 
 type RoomViewProps = {

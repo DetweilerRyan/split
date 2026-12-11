@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import type { SavedIdentity } from '@/sync/savedIdentity';
-import type { RoomProvider } from '@/sync/yjsProvider';
-import type { ParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 
-type Participant = {
-  readonly id: ParticipantId;
-  readonly name: string;
-  readonly colorIdx: number;
+/** The identity you last used in each room, kept on this device: read, followed and saved. */
+export type IdentityMemory = {
+  /** The participant saved for the room, or `null` when none is. */
+  readonly read: (roomId: RoomId) => ParticipantId | null;
+  readonly save: (roomId: RoomId, id: ParticipantId) => void;
+  /** Calls `onChange` when the identity saved for the room changes. Returns a function that stops. */
+  readonly subscribe: (roomId: RoomId, onChange: () => void) => () => void;
+};
+
+/** Tells the room's peers who you are, or `null` before you choose or once you're removed. */
+export type IdentityAnnouncer = {
+  readonly setIdentity: (identity: Participant | null) => void;
 };
 
 /**
@@ -15,10 +21,10 @@ type Participant = {
  * room, else the first. It tells `provider` whenever that changes, and saves it.
  */
 export function useActiveIdentity(
-  provider: Pick<RoomProvider, 'setIdentity'>,
+  provider: IdentityAnnouncer,
   roomId: RoomId,
   participants: readonly Participant[],
-  savedIdentity: SavedIdentity,
+  savedIdentity: IdentityMemory,
 ) {
   const [chosenId, setActiveId] = useState<ParticipantId | null>(null);
 

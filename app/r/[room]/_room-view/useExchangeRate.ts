@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { type CurrencyCode, convertsTo } from '@/domain/money/currency';
 import type { Rate } from '@/domain/money/amount';
-import type { ReceiptStore } from '@/sync/receiptStore';
+import type { RateDate } from '@/domain/money/rateDate';
 import type { TimeZone } from '@/domain/locale/locale';
 import {
   type CheckRecord,
@@ -25,7 +25,16 @@ import {
  * display currency's rate comes from `rateFetcher`, and `now` tells the time.
  */
 export function useExchangeRate(
-  store: Pick<ReceiptStore, 'getSnapshot' | 'setMeta' | 'setExchangeRate'>,
+  store: {
+    /** The room's rate now, which a refresh starts from, and checks a reply against. */
+    readonly getSnapshot: () => RoomRate;
+    readonly setMeta: (key: 'currency', value: CurrencyCode) => void;
+    readonly setExchangeRate: (
+      displayCurrency: CurrencyCode | null,
+      rate: Rate | null,
+      rateDate: RateDate | null,
+    ) => void;
+  },
   snapshot: RoomRate,
   rateFetcher: RateFetcher,
   now: Clock,

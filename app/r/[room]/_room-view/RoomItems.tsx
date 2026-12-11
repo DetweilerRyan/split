@@ -1,9 +1,9 @@
-import type { ReceiptStore } from '@/sync/receiptStore';
 import { type ReactNode, useState } from 'react';
 import { ItemList } from './_item-list/ItemList';
 import { UnclaimedBanner } from './UnclaimedBanner';
 import { computeReceiptMath } from '@/domain/receipt/math';
 import type {
+  ItemFields,
   ItemId,
   ParticipantId,
   Participant,
@@ -23,7 +23,11 @@ export type ItemsStore = {
     participantIds: readonly ParticipantId[],
     selected: boolean,
   ) => void;
-  readonly updateItem: ReceiptStore['updateItem'];
+  readonly updateItem: <K extends keyof ItemFields>(
+    itemId: ItemId,
+    field: K,
+    value: ItemFields[K],
+  ) => void;
   readonly deleteItem: (id: ItemId) => void;
 };
 

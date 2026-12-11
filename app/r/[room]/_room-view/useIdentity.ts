@@ -5,15 +5,19 @@ import {
   findParticipant,
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import type { ReceiptStore } from '@/sync/receiptStore';
-import type { SavedIdentity } from '@/sync/savedIdentity';
-import type { RoomProvider } from '@/sync/yjsProvider';
-import { useActiveIdentity } from './useActiveIdentity';
+import {
+  type IdentityAnnouncer,
+  type IdentityMemory,
+  useActiveIdentity,
+} from './useActiveIdentity';
 
 /** What `useIdentity` needs of the room: it adds and removes participants, and sets who you are. */
-export type ParticipantRegistrar = {
-  readonly store: Pick<ReceiptStore, 'addParticipant' | 'removeParticipant'>;
-  readonly setIdentity: RoomProvider['setIdentity'];
+export type ParticipantRegistrar = IdentityAnnouncer & {
+  readonly store: {
+    /** Adds a participant with this name, and returns it, or `null` when it adds nobody. */
+    readonly addParticipant: (name: string) => Participant | null;
+    readonly removeParticipant: (id: ParticipantId) => void;
+  };
 };
 
 /**
@@ -26,7 +30,7 @@ export function useIdentity(
   registrar: ParticipantRegistrar,
   roomId: RoomId,
   participants: readonly Participant[],
-  savedIdentity: SavedIdentity,
+  savedIdentity: IdentityMemory,
 ) {
   const [activeId, setActiveId] = useActiveIdentity(registrar, roomId, participants, savedIdentity);
   const [pickerOpen, setPickerOpen] = useState(false);
