@@ -33,6 +33,8 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **Import none from a library that does I/O, storage, network, time or randomness either.**
 - **In `app/`, below a composition root, import nothing from our own layers, values included.** A constant or a hook reaches the code through the root, or moves to a layer the code may import, such as `src/domain/`.
 - **For a collaborator, import no value or type that implements it, from any module.** A collaborator is another module passed in for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests). Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
+- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store.
+- **Treat a deep module's internal layers as layers too,** once its internals grow complex enough to need them.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
   - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
