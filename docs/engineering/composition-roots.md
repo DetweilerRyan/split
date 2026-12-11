@@ -1,0 +1,93 @@
+# Composition roots
+
+What a composition root passes down to the code below it, and what that code may import. [_Core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) defines a root and dependency inversion. [React](react.md#containers) and [Next.js](nextjs.md#composition-roots) say which files are roots.
+
+## What a root passes down
+
+- **Below a root, receive what the code needs from the root:** configuration, services, plain data and handlers, and any collaborator it takes as a parameter.
+- **Pass plain data and handlers as plain props or arguments.**
+- **Use the framework's own way of passing values down only where its guide allows.** [React](react.md#browser-apis) keeps a context for a platform capability.
+- **Keep `config`, `deps` and a container's `slots` apart.**
+- **Have the root build each `config` and `deps` object once,** so each keeps one identity.
+
+### Configuration: `config`
+
+`config` is injected configuration: the root passes the values in.
+
+- **A configuration value is a limit, size, duration or threshold that could be set differently.**
+- **Fixed wording isn't configuration,** and nor is an invariant of a module's own logic used inside that module.
+- **Below a root, neither import a configuration value nor hard-code one,** even from `src/domain/` or in the module itself.
+- **Take one configuration value as a plain prop or parameter,** or in a `config` object.
+- **Take two or more in one `config` object,** as a component's `config` prop, or a hook's or function's `config` argument.
+- **Give a configuration value no default.** The root passes every one in.
+
+```tsx
+// Wrong: the banner imports its limits, so a test can't show it with others.
+import { MAX_GUESTS, MIN_NIGHTS } from '@/domain/booking/limits';
+function GuestBanner() {
+  return (
+    <p>
+      Up to {MAX_GUESTS} guests, for {MIN_NIGHTS} nights or more.
+    </p>
+  );
+}
+
+// Right: the banner declares its config, and the root builds it once and passes it down.
+type GuestBannerConfig = { readonly maxGuests: number; readonly minNights: number };
+function GuestBanner({ config }: { readonly config: GuestBannerConfig }) {
+  return (
+    <p>
+      Up to {config.maxGuests} guests, for {config.minNights} nights or more.
+    </p>
+  );
+}
+```
+
+### Services: `deps`
+
+`deps` are dependency injection: the root passes services in. The code still declares their types in its own terms, which is what inverts them.
+
+- **A service is a store, scheduler, clipboard, clock, fetcher or other effect passed in.**
+- **Take one service as a plain prop or parameter,** or in a `deps` object.
+- **Take two or more in one `deps` object,** as a component's `deps` prop, or a hook's or function's `deps` argument.
+- **Declare each service's interface in the code's own terms,** as _core and shell_ says.
+
+```tsx
+// Wrong: the services are loose props among the data, so nothing marks what a test fakes.
+function SeatPicker({ seats, store, clock }: SeatPickerProps) {}
+
+// Right: the picker declares its deps, and the root builds them once and passes them down.
+type SeatPickerDeps = {
+  readonly store: { readonly holdSeat: (id: SeatId) => void };
+  readonly clock: { readonly now: () => number };
+};
+type SeatPickerProps = { readonly seats: readonly Seat[]; readonly deps: SeatPickerDeps };
+function SeatPicker({ seats, deps }: SeatPickerProps) {}
+```
+
+### Collaborators and React's `slots`
+
+- **Take a collaborator the code receives as a parameter it declares in its own terms,** as _core and shell_ says. Code that needs no seam calls its collaborator directly.
+- **In React, a container receives the components it renders through `slots`.** Slots are dependency inversion: the container declares their props, and the root chooses the concrete components. [React](react.md#containers) says how.
+
+## Our own layers and libraries
+
+- **Our own layers are `src/sync/`, `src/services/`, and service modules.** A service module is a module under `app/api/_<name>/` that holds state or does I/O.
+- **For an effect, store or service, import no value or type that implements it from our own layers.**
+- **Nor from a library that does I/O, storage, network, time or randomness.**
+- **Let an adapter, the module that implements an effect, import that effect's library.** Code that uses the adapter declares its own interface.
+- **Keep a pure function that code below a root needs out of our own layers.** Put it where [Code layout](code-layout.md#where-a-module-goes) says:
+  - in `src/utils/` if it knows nothing about receipts, money or rooms;
+  - in `src/domain/` if it's a business rule;
+  - otherwise beside the code that uses it.
+
+## The strict import rule
+
+- **Below a root in `app/`, `src/components/` and `src/hooks/`, import nothing from our own layers, values included.**
+- **A page or a request handler is a root,** so the rule doesn't reach it.
+- **Tests and stories are exempt.** They arrange cases with the real store, as a root does.
+- **Put a hook where [Code layout](code-layout.md#where-a-module-goes) says,** not in our own layers.
+
+## Changing this document
+
+The owner's decisions behind these rules, and their sources, are in [composition-roots.meta.md](composition-roots.meta.md). Read it only when changing or questioning a rule here.

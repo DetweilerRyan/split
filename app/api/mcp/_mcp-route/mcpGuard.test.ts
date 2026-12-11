@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { isRateLimited, normalizeIp } from '../../_request-limits/rateLimit';
+import { isRateLimited } from '../../_request-limits/rateLimit';
 import { readCapped } from '../../_request-limits/readCapped';
 import { guardMcp, MAX_BODY_BYTES } from './mcpGuard';
 
@@ -19,7 +19,7 @@ describe('guardMcp', () => {
   }
   /** The real limits, on a monotonic clock that reads `time`. */
   function depsAt(time: number) {
-    return { clock: { now: () => time }, readCapped, normalizeIp, isRateLimited };
+    return { clock: { now: () => time }, readCapped, isRateLimited };
   }
 
   it('rejects oversized bodies with a JSON-RPC 413', async () => {

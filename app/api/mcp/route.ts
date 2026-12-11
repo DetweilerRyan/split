@@ -13,7 +13,7 @@ import {
   keepClientOnFirstUse,
   liveblocksRoomProvisioner,
 } from '../_liveblocks/liveblocks';
-import { isRateLimited, normalizeIp } from '../_request-limits/rateLimit';
+import { isRateLimited } from '../_request-limits/rateLimit';
 import { readCapped } from '../_request-limits/readCapped';
 import { serverEnv } from '@/env';
 import { seedUpdate } from '@/sync/seedCodec';
@@ -80,7 +80,6 @@ const handler = createMcpHandler(
 const guarded = guardMcp(handler, {
   clock: performance,
   readCapped,
-  normalizeIp,
   isRateLimited,
 });
 

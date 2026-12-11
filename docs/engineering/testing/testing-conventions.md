@@ -89,13 +89,7 @@ Two kinds of test sit outside these projects:
 
   Run the app's own logic for real, such as its document model, its calculations and its validation. Never fake something just to make a test faster. The exceptions are the fakes that [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) allows.
 
-- **Prefer passing the dependency in.** [_Core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks code that decides to take each of these through its `deps` object:
-  - its provider;
-  - its client;
-  - its clock;
-  - its fetcher.
-
-  A test can then hand it a plain fake object, with no mocking. Design other new code this way too, where it costs little.
+- **Pass the dependency in,** as [Composition roots](../composition-roots.md#services-deps) says. A test can then hand it a plain fake object, with no mocking.
 
 - **Passing in isn't inverting.** Taking a dependency as a parameter passes it in. The code inverts it only when it also meets [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s one-sentence definition of inverted.
 

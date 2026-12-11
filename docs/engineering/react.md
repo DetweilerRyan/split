@@ -58,7 +58,7 @@ How motion is written. [Layout and motion](../user-experience/layout-and-motion.
 
 A container is a component whose job is wiring: it renders components a caller passes in. A client container may also call hooks; a server one only places element slots. So [Collaboration testing conventions](testing/collaboration-testing-conventions.md) say when it earns a collaboration test and how to invert its dependencies. These rules are those conventions for React.
 
-- **Take what the caller passes in through a `slots` prop,** as MUI names such a prop. Slots invert the components a container renders, as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks of each dependency.
+- **Take what the caller passes in through a `slots` prop,** as MUI names such a prop.
 - **Make a slot an element,** typed `ReactNode`, when the container only places what the caller rendered, or decides only whether to show it. It's the least powerful seam, as the conventions' [least power rule](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) asks.
 - _(client)_ **Make a slot a render function** only when the container renders the component with props it computes. Type it as a function of only those props, such as `(props: { readonly title: string; readonly onShare: () => void }) => ReactNode`.
 - _(client)_ **A render function only returns elements of components defined outside it, and calls no hooks.** The container may call it conditionally, and the React Compiler may skip a call, so a hook inside it breaks React's rules of hooks. A component created inside it would remount on every render, losing its state.
@@ -103,7 +103,7 @@ How a component or hook reaches the browser. Only a composition root names a bro
 - **Use `next/navigation` for the URL,** as [Next.js](nextjs.md#routing-and-the-url) says.
 - **Read browser state that changes outside React with `useSyncExternalStore`, never during render.** Give it a server snapshot, for the server's render and for hydration.
 - **Bind each other browser API in the composition root,** such as storage, the clipboard, page lifecycle events or a confirm dialog.
-- **Pass it down in `deps` by default.**
+- **Pass it down as a service by default,** as [Composition roots](composition-roots.md#services-deps) says.
 - **Provide it through a React context only when all three of these hold:**
   - it's a platform capability, not room state;
   - it would pass through two or more components that don't use it;
@@ -114,7 +114,6 @@ How a component or hook reaches the browser. Only a composition root names a bro
   - **Make it a factory** that takes the narrowest object the global belongs to, such as `createOnlineStatus({ navigator, window })`.
   - **Let the root call it with the real object,** which keeps `this` bound. A test passes a plain object.
   - **Place it as [Code layout](code-layout.md#where-a-module-goes) places any module:** beside its one user, until a second folder uses it.
-- **Don't give a component or hook a browser global as a default argument.** Take it as an argument with no default, and let the root pass it.
 - **Take a scheduler for timers,** so a test passes a fake it advances by hand.
 - **Read the viewer's locale and time zone from the context the root provides,** such as with `useViewerLocale()`, and format money and times in them. `npm run lint` refuses a format given none.
 
@@ -127,8 +126,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
 - **[Core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it):** a component is shell.
   - **Read a business result from the domain,** such as a share or a total, rather than computing it in the component.
   - _(client)_ **Keep a decision about the UI only,** such as whether a dialog is open, in the component or hook. If it's more than wiring, write it as a pure function beside them.
-  - **Take a configuration value, such as a limit, through a `config` prop or argument the component, hook or function declares,** as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says.
-  - **Take a store or service through a `deps` prop or hook argument.** Type it by an interface the component or hook declares, as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. The exception is a platform capability a root provides through a context, as [Browser APIs](#browser-apis) says.
+  - **Take configuration, services and slots as [Composition roots](composition-roots.md) says.** `config` injects configuration, and `deps` inject services. `slots` invert the components a container renders. The exception is a platform capability a root provides through a context, as [Browser APIs](#browser-apis) says.
 - **[Contained state](code-design-principles.md#2-contained-state-keep-state-minimal-immutable-and-contained):**
   - _(client)_ **Derive a value from props or the snapshot during render.** Don't copy it into `useState`, which then drifts from its source.
   - _(client)_ **Read the room's data through the store's snapshot,** never a copy held in the component.
