@@ -4,7 +4,7 @@ import { RoomFull } from './RoomFull';
 const meta = {
   component: RoomFull,
   // Placed as the room places it.
-  args: { className: 'mx-auto max-w-xl' },
+  args: { config: { mostPhones: 10 }, className: 'mx-auto max-w-xl' },
   // It fills the page in place of the room, so it renders without Storybook's padding.
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof RoomFull>;

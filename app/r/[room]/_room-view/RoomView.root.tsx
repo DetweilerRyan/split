@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { useState } from 'react';
 import { createPageHide, PageHideContext } from './pageHide';
 import { type RoomServices, RoomView } from './RoomView';
-import { type EditorServices, roomSlots } from './roomSlots';
+import { type EditorServices, type RoomSlotsConfig, roomSlots } from './roomSlots';
 import { createScheduler } from './scheduler';
 import { useRoomProvider } from './useRoomProvider';
 import { createItemId } from '@/domain/receipt/roomSnapshot';
@@ -13,6 +13,7 @@ import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/ex
 import { createDeviceStorage } from '@/sync/deviceStorage';
 import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
 import { createSavedIdentity } from '@/sync/savedIdentity';
+import { MOST_PHONES_IN_A_ROOM } from '@/sync/whoIsHere';
 import type { RoomCache, RoomPlatform } from '@/sync/yjsProvider';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
@@ -73,7 +74,15 @@ function browserServices() {
     },
     now,
   };
-  return { room, platform, editor, viewer, pageHide: createPageHide({ document, window }) };
+  const config: RoomSlotsConfig = { full: { mostPhones: MOST_PHONES_IN_A_ROOM } };
+  return {
+    room,
+    platform,
+    editor,
+    config,
+    viewer,
+    pageHide: createPageHide({ document, window }),
+  };
 }
 
 /**
@@ -101,7 +110,13 @@ function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
         <RoomView
           roomId={roomId}
           provider={provider}
-          slots={roomSlots(roomId, provider.store, services.editor, services.room.scheduler)}
+          slots={roomSlots(
+            roomId,
+            provider.store,
+            services.editor,
+            services.room.scheduler,
+            services.config,
+          )}
           services={services.room}
         />
       </ViewerLocaleContext>

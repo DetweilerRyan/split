@@ -22,21 +22,28 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Write essential logic as pure functions over plain data, in `src/domain/`,** named in the domain's own words, such as receipt, item, claim, participant and share.
 - **Keep effects in the shell, and decisions out of it where you can.** The shell reads and writes the outside world, and passes plain values to the code that decides. A decision that exists only because of the machinery, such as whether a dialog is open, stays out of `src/domain/`. If it's more than wiring, write it as a pure function beside the shell code that uses it.
 - **Pass effects into the code that decides as arguments.** Pure logic then needs no fakes. The rest fakes, with plain objects, only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow. [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says how.
-- **Declare each dependency the code receives as an interface in its own terms** (dependency inversion), such as `{ readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }`. This holds for all code below a composition root, which the bullet on globals below defines.
+- **Declare each dependency the code receives as an interface in its own terms** (dependency inversion), such as `{ readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }`. This holds below a composition root, across the boundaries the bullets below name. The bullet on globals defines a root.
   - **Write it in domain types.**
   - **Let the root pass in the implementation,** which fits through structural typing. Where it doesn't fit, write a small adapter in the root.
   - **Hold only what the code uses** (interface segregation), such as `Pick<Clipboard, 'writeText'>` of a platform interface.
   - **A `Pick` of a type the effect or collaborator bullets below rule out, or one of its members by index, segregates without inverting.** Don't count it as inverted.
   - **Use a library's vocabulary types as the code's own terms.** They're its framework's or language's terms, such as an element, an event, a date or a schema's inferred type.
   - **Use a stable web-platform interface as the code's own terms too,** such as `Storage`, `Clipboard` or `Performance`, though it does I/O. A library's interface isn't exempt.
-- **For an effect, store or service, import no value or type that implements it from our own layers,** `src/sync/` and `src/services/`.
+- **For an effect, store or service, import no value or type that implements it from our own layers.**
+  - **Count as our own layers `src/sync/`, `src/services/`, and a server's service modules under `app/api/_<name>/`.**
   - **Import none from a library that does I/O, storage, network, time or randomness either.**
-- **In `app/`, below a composition root, import nothing from our own layers, values included.** A constant or a hook reaches the code through the root, or moves to a layer the code may import, such as `src/domain/`.
+  - **Let an adapter, the module that implements an effect, import that effect's library.** Code that uses the adapter declares its own interface, as with an adapter over a global.
+- **In `app/`, below a composition root, import nothing from our own layers, values included.**
+  - **Keep a hook beside the code that uses it.**
+  - **Take a value from those layers through the root,** such as configuration, as the bullet on globals says.
 - **For a collaborator, import no value or type that implements it, from any module.** A collaborator is another module passed in for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests). Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
 - **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store.
 - **Treat a deep module's internal layers as layers too,** once its internals grow complex enough to need them.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
   - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
+  - **A configuration value is a limit, size, duration or threshold that could be set differently.** Don't import one below a root, even from `src/domain/`.
+  - **Take configuration through a `config` object the code declares,** as a component's `config` prop or a function's `config` argument. The root builds it once and passes it down.
+  - **Fixed wording isn't configuration,** and nor is an invariant of a module's own logic used inside that module.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
   - **Leaving out a locale or time zone reads the runtime's default,** as an `Intl` format or a `toLocale*` call given none does. Pass the root's.
   - **An adapter over a global is a factory.** The root calls it with the global, so the adapter names none.
@@ -66,6 +73,22 @@ type BookingRowProps = { readonly onRename: BookingStore['renameBooking'] };
 // Right: each declares what it calls, in domain types, and the root passes the store's methods.
 function useRebooking(store: { readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }) {}
 type BookingRowProps = { readonly onRename: (id: BookingId, name: string) => void };
+```
+
+A limit that could be set differently, taken as configuration:
+
+```tsx
+// Wrong: the banner imports a limit, so a test can't show it with another.
+import { MAX_GUESTS } from '@/domain/booking/limits';
+function GuestBanner() {
+  return <p>Up to {MAX_GUESTS} guests.</p>;
+}
+
+// Right: the banner declares its config, and the root builds it once and passes it down.
+type GuestBannerConfig = { readonly maxGuests: number };
+function GuestBanner({ config }: { readonly config: GuestBannerConfig }) {
+  return <p>Up to {config.maxGuests} guests.</p>;
+}
 ```
 
 Where code goes is in [Code layout](code-layout.md), and what each layer may import is in [Dependency direction](dependency-direction.md). How to pass a fake in a test is in [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies), and how to name the interface is in [Naming](naming.md#a-dependencys-type).
@@ -165,7 +188,8 @@ type Rate =
 - **Core and shell wins over earned complexity for a business rule,** which goes in `src/domain/` even with one user, as [Code layout](code-layout.md) says.
 - **Least power and deep modules split a set of cases by where it varies.** A closed set handled in one module is a union with a `switch`. When the same `switch` recurs across modules, or a second implementation of those cases lives outside the module, it's an interface. A registry comes after both, as _least power_ says.
 - **Earned complexity gives way to inversion, as core and shell defines it, for a collaborator of code inverted for a collaboration test.** It's a parameter even while it's passed in real, before it has tests of its own. The collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
-- **A collaborator, store or service of code inverted for a collaboration test has no default,** even an effect such as a browser global, so earned complexity's "default each option" doesn't apply to it: its composition root passes it in, as [Collaboration and contract tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) says.
+- **A collaborator, store or service of code inverted for a collaboration test has no default,** even an effect such as a browser global.
+  - **So earned complexity's "default each option" doesn't apply to it.** Its composition root passes it in, as [Collaboration and contract tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) says.
 - **An interface that code below a root declares to invert a dependency is a type the code owns.** Neither earned complexity nor deep modules counts it as a seam, even with one implementation behind it.
 - **Passing an effect, store or service in, as core and shell asks, needs no justification under earned complexity.** It isn't a parameter or an injection point that principle counts. An injection point lets a caller swap a whole collaborator, as a container's slots do for the [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) that collaboration testing conventions describe. Add one only when _earned complexity_'s test is met, which for a collaboration test is [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost).
 

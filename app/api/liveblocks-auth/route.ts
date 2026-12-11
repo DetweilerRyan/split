@@ -1,6 +1,10 @@
 import { guardLiveblocksAuth } from './_liveblocks-auth-route/liveblocksAuthGuard';
-import { keepClientOnFirstUse, liveblocksRoomTokenIssuer } from '../_liveblocks/liveblocks';
-import { issueRoomToken } from './_liveblocks-auth-route/issueRoomToken';
+import {
+  ServerNotSetUpError,
+  keepClientOnFirstUse,
+  liveblocksRoomTokenIssuer,
+} from '../_liveblocks/liveblocks';
+import { type RoomTokenIssuer, issueRoomToken } from './_liveblocks-auth-route/issueRoomToken';
 import { serverEnv } from '@/env';
 
 // Issues the Liveblocks token a browser opens a room with, so the browser needs no Liveblocks key
@@ -13,14 +17,17 @@ export const maxDuration = 15;
 // the environment on the first request, since `next build` runs without the secret. It names each
 // variable in full, so Next inlines the base URL at build time, as it does in the browser, and both
 // reach the same Liveblocks server.
-const tokenIssuer = liveblocksRoomTokenIssuer(
-  keepClientOnFirstUse(() =>
-    serverEnv({
-      LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
-      NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
-    }),
+const tokenIssuer: RoomTokenIssuer = {
+  ...liveblocksRoomTokenIssuer(
+    keepClientOnFirstUse(() =>
+      serverEnv({
+        LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
+        NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+      }),
+    ),
   ),
-);
+  isNotSetUp: (error) => error instanceof ServerNotSetUpError,
+};
 
 export async function POST(request: Request): Promise<Response> {
   const guarded = await guardLiveblocksAuth(request, performance);

@@ -99,7 +99,7 @@ Two kinds of test sit outside these projects:
 
 - **Passing in isn't inverting.** Taking a dependency as a parameter passes it in. The code inverts it only when it also meets [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s definition of dependency inversion.
 
-  A [collaboration test](collaboration-testing-conventions.md#collaboration-and-contract-tests) can't run without the dependency inverted.
+  A [collaboration test](collaboration-testing-conventions.md#collaboration-and-contract-tests) needs the dependency inverted.
 
 - **Name the dependency's type and its fake** as [Naming](../naming.md#a-dependencys-type) says.
 

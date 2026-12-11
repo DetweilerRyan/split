@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import { buildExportText } from '@/domain/receipt/exportText';
 import { roomIdSchema } from '@/domain/room/roomId';
-import { EMPTY_SNAPSHOT } from '@/sync/receiptStore';
+import { EMPTY_SNAPSHOT } from '@/sync/receiptStore.testing';
 import { type CopyTarget, useSharing } from './useSharing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

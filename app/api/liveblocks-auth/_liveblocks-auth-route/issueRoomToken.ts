@@ -1,10 +1,21 @@
 import { z } from 'zod';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { sessionUserIdSchema } from '@/domain/user/sessionUserId';
-import { ServerNotSetUpError, type RoomTokenIssuer } from '../../_liveblocks/liveblocks';
+import type { RoomId } from '@/domain/room/roomId';
+import type { SessionUserId } from '@/domain/user/sessionUserId';
 
 /** What a browser sends to ask for a token: the room it's opening, and its session user id. */
 const tokenRequest = z.object({ room: roomIdSchema, userId: sessionUserIdSchema });
+
+/**
+ * What the route needs to let a browser into a room: a token for it. `isNotSetUp` tells which
+ * refusals mean the server isn't set up to reach the issuer.
+ */
+export type RoomTokenIssuer = {
+  /** A token that lets `userId` read and write `roomId`, and no other room. */
+  readonly issue: (roomId: RoomId, userId: SessionUserId) => Promise<string>;
+  readonly isNotSetUp: (error: unknown) => boolean;
+};
 
 /**
  * The answer to a browser's request for a Liveblocks token, `body`: the token, as `{ "token" }`,
@@ -24,7 +35,7 @@ export async function issueRoomToken(
     const token = await tokenIssuer.issue(roomId, userId);
     return Response.json({ token }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    if (error instanceof ServerNotSetUpError) return notSetUp(error);
+    if (tokenIssuer.isNotSetUp(error)) return notSetUp(error);
     console.error('Liveblocks issued no token:', error);
     return refusal(503, "Liveblocks couldn't issue a token. Try again.");
   }

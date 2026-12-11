@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomId } from '@/domain/room/roomId';
 import type { SessionUserId } from '@/domain/user/sessionUserId';
-import { issueRoomToken } from './issueRoomToken';
-import { ServerNotSetUpError, type RoomTokenIssuer } from '../../_liveblocks/liveblocks';
+import { type RoomTokenIssuer, issueRoomToken } from './issueRoomToken';
+import { ServerNotSetUpError } from '../../_liveblocks/liveblocks';
 
 const roomId = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
 const userId = 'urn:split:user:session:9a8b7c6d-5555-4666-9777-888899990000';
@@ -19,6 +19,7 @@ function fakeTokenIssuer(refusal?: Error) {
       issued.push({ roomId: room, userId: user });
       return Promise.resolve(`token for ${user} in ${room}`);
     },
+    isNotSetUp: (error) => error instanceof ServerNotSetUpError,
   };
   return { issued, tokenIssuer };
 }

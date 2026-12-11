@@ -11,13 +11,18 @@ import { ReceiptHeading } from './ReceiptHeading';
 import { ReceiptSummary } from './ReceiptSummary';
 import { RestaurantModal } from './RestaurantModal';
 import { RoomBackground } from './RoomBackground';
-import { RoomFull } from './RoomFull';
+import { RoomFull, type RoomFullConfig } from './RoomFull';
 import type { Scheduler } from './scheduler';
 import { type ItemsStore, RoomItems } from './RoomItems';
 import type { RoomSlots } from './RoomView';
 import { ShareModal } from './ShareModal';
 import { Toast } from './Toast';
 import type { RoomId } from '@/domain/room/roomId';
+
+/** The values the room's plan sets for the slots' components, which the composition root builds. */
+export type RoomSlotsConfig = {
+  readonly full: RoomFullConfig;
+};
 
 /** What the receipt editor reaches outside the room for: its rates and its clock. */
 export type EditorServices = {
@@ -30,14 +35,15 @@ export type EditorServices = {
  * component accepts what its slot passes; contract tests check it uses them. What a component
  * needs that the room doesn't compute is added here, so `RoomView` never sees it: the
  * restaurant dialog's `roomId`, the store the items and the editor read and change, the
- * editor's rate fetcher and clock, and the scheduler that times the bar's status announcement and
- * the joining field's refusals.
+ * editor's rate fetcher and clock, the scheduler that times the bar's status announcement and
+ * the joining field's refusals, and the room's `config`, such as how many phones a full room holds.
  */
 export function roomSlots(
   roomId: RoomId,
   store: ItemsStore & Parameters<typeof ReceiptEditor>[0]['store'],
   editor: EditorServices,
   scheduler: Scheduler,
+  config: RoomSlotsConfig,
 ): RoomSlots {
   return {
     bar: (props) => <RoomBar {...props} scheduler={scheduler} />,
@@ -52,6 +58,6 @@ export function roomSlots(
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast />,
-    full: <RoomFull className="mx-auto max-w-xl" />,
+    full: <RoomFull config={config.full} className="mx-auto max-w-xl" />,
   };
 }
