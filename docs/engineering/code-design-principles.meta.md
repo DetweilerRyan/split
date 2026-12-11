@@ -279,7 +279,7 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
 - **Kind 1 covers only "a child it renders or a hook it calls"** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634922062)). This reversed the session's widening to "a function it calls".
   - "For a function, use its named types. A function's named value types are shared vocabulary, not its private interface."
   - "Derive with `Parameters<typeof f>` only in a wrapper that must track that function."
-  - **Sources, checked on 2026-12-11:** [LogRocket](https://blog.logrocket.com/typescript-utility-types-probably-underusing/) says not to derive a type that is "part of a public contract". It gives `Parameters<typeof fn>` for "a wrapper around a function".
+  - **Sources, checked on 2026-12-11:** [LogRocket](https://blog.logrocket.com/?p=213588), which redirects to its post on utility types, says not to derive a type that is "part of a public contract". It gives `Parameters<typeof fn>` for "a wrapper around a function".
   - [An Effective TypeScript summary](https://skills.sh/marius-townhouse/effective-typescript-skills/function-type-expressions) uses `typeof fn` "to match existing function signatures".
   - The owner cited DDD's shared kernel: small, immutable value types shared by caller and callee. The [shared kernel page](https://ahmed-bhs.github.io/hexagonal-maker-bundle/advanced/shared-kernel.html) opened.
   - [Evans's DDD Reference](https://domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) opened, but the sandbox couldn't extract the PDF's text, so it wasn't checked.
@@ -292,7 +292,13 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
 - **Kind 2 covers an interface another module of ours declares,** reading the owner's "from our own layers". On 2026-12-11, `Scheduler` and `Clock` were declared in app modules, and the owner's sort list had them banned. "Another" keeps the code's own declared interface allowed.
 - **_Core and shell_ sends a dependency passed on outside our own layers to _earned complexity_, which doesn't send it back.** A dependency the code only calls follows _core and shell_.
 - **The same-layer exemption covers [our own layers](composition-roots.md#our-own-layers-and-libraries),** linked rather than named. The owner had already decided that `app/api/_<name>/` service modules are among them.
-- **A value or vocabulary type stays allowed when a child or hook uses it too, unless that child or hook declares it.** This keeps the plain-data line under kinds. It sorts `DecimalInput`'s own `FieldCommit` as banned, and keeps `children: ReactNode` allowed.
+- **A value or vocabulary type stays allowed when a child or hook uses it too, unless that child or hook declares it.** This keeps the plain-data line under kinds. "For what it receives" keeps a hook's own return type allowed. It sorts `DecimalInput`'s own `FieldCommit` as banned, and keeps `children: ReactNode` allowed.
+- **The function rule's scope,** after the review of 1784b02:
+  - **It covers a function that isn't a component or hook,** and a receiver's own interface still wins. So `IdentityMemory`, a hook's type, stays banned. So does `FieldCommit`, though a plain function also returns it, since `DecimalInput` declares it for what it receives.
+  - **It applies where the ban on building from a child's interface does,** so roots, tests and same-layer code are exempt. On 2026-12-11, `purchasedAt.test.ts` derived a type with `Parameters<typeof …>`.
+  - **It covers every form derived from a signature:** `Parameters`, `ReturnType` and an indexed member. Each would otherwise reopen the private interface the owner's rule closes.
+- **_Core and shell_ also leaves a deep module's earned internal layers to themselves,** linking _earned complexity_, which words the threshold once.
+- **A type written out in the code's own words is its own,** even when it matches the child's exactly. The compiler checks the fit, which is what the owner's compose-first decision asks.
 - **"Of ours" stays out of kind 1.** It would let a non-wrapper build its props from a library component's props.
 - **A private helper function is part of the component that passes the value on.**
 - **The slot-rendering module counts as the root,** named by its job. The owner's root decision named `roomSlots.tsx` as its example.

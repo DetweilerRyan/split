@@ -33,7 +33,7 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
 - **A code design principle outranks an issue's instruction,** the owner's decision on [#368](https://github.com/DetweilerRyan/split/issues/368), after a retrospective on 2026-12-11.
   - **The case:** by 2026-12-11, on [#363](https://github.com/DetweilerRyan/split/pull/363), the implementing agent saw that some of the merges its issue asked for had a cost, and made them anyway. The owner had three undone, as [the principles' sidecar](../engineering/code-design-principles.meta.md#earned-complexitys-duplication-test) records. Nothing said a principle outranks an issue's instruction.
   - **Left out and asked, not followed and noted,** so the code that reaches `main` keeps the principles, and the owner settles the conflict.
-  - **Whether or not the owner is around:** a session that can't ask still leaves the instruction out. A question waits on the pull request, and a merged breach doesn't.
+  - **Whether or not the owner is around:** a session that can't ask still leaves the instruction out. A question keeps the pull request a draft until it's answered, and a merged breach can't wait.
   - **A design the owner decided, quoted in an issue, gives way too.** It was added after the review of fe99322 on 2026-12-11, when [planning work](planning-work.md) let an issue name such a design. The owner is asked, since the conflict is between two of the owner's own decisions.
   - **Not taken:** a principles step in every agent brief. It would repeat this rule and [reviewing work](reviewing-work.meta.md#what-the-issue-prescribed)'s in every brief, and drift.
   - **The "wrong" example is the case above.**
