@@ -202,7 +202,10 @@ function dottedWith(bytes: readonly number[], position: number, byte: string) {
   return bytes.map((each, i) => (i === position ? byte : String(each))).join('.');
 }
 
-/** Dotted text that isn't an IPv4 address: a byte with a leading zero, one over 255, or three bytes. */
+/**
+ * Dotted text that isn't an IPv4 address: a byte with a leading zero, one over 255, or three
+ * bytes.
+ */
 const brokenIpv4 = fc.oneof(
   fc
     .tuple(ipv4Bytes, fc.integer({ min: 0, max: 3 }))

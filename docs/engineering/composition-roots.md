@@ -67,7 +67,7 @@ function SeatPicker({ seats, deps }: SeatPickerProps) {}
 
 ### Collaborators and React's `slots`
 
-- **Take a collaborator the code receives as a parameter it declares in its own terms,** as _core and shell_ says. Code that needs no seam calls its collaborator directly.
+- **A collaborator the code receives is a parameter it declares in its own terms,** as [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says.
 - **In React, a container receives the components it renders through `slots`.** Slots are dependency inversion: the container declares their props, and the root chooses the concrete components. [React](react.md#containers) says how.
 
 ## Our own layers and libraries
@@ -76,6 +76,7 @@ function SeatPicker({ seats, deps }: SeatPickerProps) {}
 - **For an effect, store or service, import no value or type that implements it from our own layers.**
 - **Nor from a library that does I/O, storage, network, time or randomness.**
 - **Let an adapter, the module that implements an effect, import that effect's library.** Code that uses the adapter declares its own interface.
+- **Count as the room's storage adapter the modules in `src/sync/` that encode or read the room's Yjs document,** since they implement its storage.
 - **Keep a pure function that code below a root needs out of our own layers.** Put it where [Code layout](code-layout.md#where-a-module-goes) says:
   - in `src/utils/` if it knows nothing about receipts, money or rooms;
   - in `src/domain/` if it's a business rule;
@@ -84,7 +85,7 @@ function SeatPicker({ seats, deps }: SeatPickerProps) {}
 ## The strict import rule
 
 - **Below a root in `app/`, `src/components/` and `src/hooks/`, import nothing from our own layers, values included.**
-- **A page or a request handler is a root,** so the rule doesn't reach it.
+- **A page, a request handler or a [`<Name>.root.tsx`](react.md#containers) file is a root,** so the rule doesn't reach it.
 - **Tests and stories are exempt.** They arrange cases with the real store, as a root does.
 - **Put a hook where [Code layout](code-layout.md#where-a-module-goes) says,** not in our own layers.
 

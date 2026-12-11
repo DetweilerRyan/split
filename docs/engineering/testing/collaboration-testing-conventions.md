@@ -24,7 +24,7 @@ Some code's job is wiring collaborators that have tests of their own. For exampl
   - **Give none of them a default.**
   - **Call the rest directly,** and let them run for real:
     - what the code can't take as a parameter, such as something its framework requires it to call directly rather than receive as a value;
-    - pure functions from modules [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) lets the code import, such as `src/domain/`'s, which need no fake.
+    - pure functions from modules the [strict import rule](../composition-roots.md#the-strict-import-rule) lets the code import, such as `src/domain/`'s, which need no fake.
 - **Wire in the real dependencies at a composition root,** as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) defines one. It imports the real dependencies and passes them in, and the type checker checks each against its interface there.
 - **Bind nested inverted code at the root.** The root binds the nested code's dependencies to it before passing it in, so the outer code never sees them. Where the code takes a function to call, the root passes one that calls the nested code. That function passes on what the outer code gives it, plus the nested code's own dependencies.
 - **In the collaboration test, fake each collaborator that has contract tests.** Check only how the code uses them: what it gives each one, and what it does with what each gives back or calls. Leave a collaborator's own work to its own tests.
@@ -33,7 +33,7 @@ Some code's job is wiring collaborators that have tests of their own. For exampl
   - **Pass in a real one where it has none,** until it has tests of its own.
 - **Run a store or service for real when it takes its effects as parameters,** over fakes of those effects. For example, run a store over an in-memory document, in place of its sync and persistence, or a fetcher over a fake network.
 
-  Write new ones that way where it costs little, as [Prefer passing the dependency in](testing-conventions.md#replacing-external-dependencies) asks.
+  Below a composition root, pass them in as [Composition roots](../composition-roots.md) says.
 
 - **Fake a store or service that opens its effects itself.** The test passes a fake that implements the interface. The real one's contract tests check what the code relies on.
 - **The edge is a browser or third-party API itself,** such as the clipboard. The composition root passes the real one, and the test passes a fake, never replacing a global, as [Replacing external dependencies](testing-conventions.md#replacing-external-dependencies) says. It needs no contract tests. Fake a third-party collaborator only at the edge too.
@@ -59,7 +59,7 @@ The interfaces, parameters, composition root and fakes in [Collaboration and con
   - **Invert code when its test would start repeating its collaborators' tests,** not because it may grow into wiring code.
   - **In code no collaboration test has earned yet, don't give a collaborator a parameter** just so a test can fake it later.
 - **The collaboration test earns the parameters as a set.** Once you've earned it, make every collaborator a parameter, even one the test passes in real until it has tests. Then one composition root wires them all.
-- **A store or service passed in isn't a [seam that swaps a whole collaborator](../code-design-principles.md#when-two-principles-pull-apart),** so earned complexity doesn't count it. Keep its interface as small as any other.
+- **Keep a store's or service's interface as small as any other.** [When two principles pull apart](../code-design-principles.md#when-two-principles-pull-apart) says why earned complexity doesn't count it.
 - **Use the least powerful seam that works,** as _least power_ asks.
   - **Prefer taking a result the caller has already made,** which the code only places or passes on, without calling into it. The test passes its own results, and the code declares no other interface.
   - **Take a function, or an object whose methods it calls, only when the code calls it with values it computes.** Its composition root passes one that calls the real collaborator. It adds anything the code doesn't compute, so the code never sees it.

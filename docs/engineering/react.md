@@ -63,7 +63,7 @@ A container is a component whose job is wiring: it renders components a caller p
 - _(client)_ **Make a slot a render function** only when the container renders the component with props it computes. Type it as a function of only those props, such as `(props: { readonly title: string; readonly onShare: () => void }) => ReactNode`.
 - _(client)_ **A render function only returns elements of components defined outside it, and calls no hooks.** The container may call it conditionally, and the React Compiler may skip a call, so a hook inside it breaks React's rules of hooks. A component created inside it would remount on every render, losing its state.
 - _(client)_ **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
-- **Make the interfaces in the container's `deps` fit its hooks' own narrower ones,** whether the container calls them or hands them to its hooks.
+- **Make the interfaces of the container's services fit its hooks' own narrower ones,** in `deps` or as a plain prop, whether the container calls them or hands them to its hooks.
 - **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller.
 - **Render the real components in the composition root,** or in a module only the root and stories import, which names no global. Render them as element slots or, in client code, in render functions. Add there any props the container doesn't compute, so the container's slot types needn't list them.
 - _(client)_ **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} deps={nestedDeps} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
@@ -78,7 +78,8 @@ A container's store, typed as [core and shell](code-design-principles.md#1-core-
 import type { LibraryStore } from '@/sync/libraryStore';
 type ShelfDeps = { readonly store: Pick<LibraryStore, 'subscribe' | 'getSnapshot' | 'lendBook'> };
 
-// Right: the container declares the store it's passed, and its composition root passes the real one.
+// Right: the container declares the store it's passed, and its composition root passes the
+// real one.
 type ShelfDeps = {
   readonly store: {
     readonly subscribe: (listener: () => void) => () => void;

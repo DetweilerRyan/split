@@ -627,7 +627,7 @@
             "patterns": [
               {
                 "regex": "^(yjs|y-[^/]+|@liveblocks/[^/]+)(/.*)?$",
-                "message": "Below a composition root, the root passes in what this needs, from src/sync/ in the domain's words (docs/engineering/composition-roots.md)."
+                "message": "Below a composition root, take Yjs and Liveblocks types and values from the root; see docs/engineering/dependency-direction.md."
               }
             ]
           }
