@@ -13,7 +13,7 @@ Which folder under `src/` a module belongs in. What each layer may import, and t
 | `app/`                          | Routes, and each route's own UI in a private folder beside it                              |
 | `src/components/`, `src/hooks/` | UI that more than one route uses. A `.gitkeep` keeps a folder with nothing shared yet      |
 
-The last two rows are UI, which may import any layer. Folders not in the table have no layer rule.
+The last two rows are UI. A composition root in UI may import any layer. Below a root, UI imports nothing from `src/sync/`, `src/services/` or `app/api/_<name>/`, as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. Folders not in the table have no layer rule.
 
 ## Where a module goes
 

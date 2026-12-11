@@ -8,7 +8,7 @@ import { roomPath } from '@/domain/room/roomPath';
  * fails. Each call rejects when the rooms' server refuses it. `isNotSetUp` tells which refusals mean
  * the server isn't set up to reach it.
  */
-export type RoomProvisioner = {
+export type RoomHost = {
   /** Creates the room. Rejects if it already exists. */
   readonly create: (roomId: RoomId) => Promise<void>;
   /** Applies an update to the room's document. Rejects if the room doesn't exist. */
@@ -34,7 +34,7 @@ const TRY_AGAIN =
  * is deleted first, so nothing half-made stays behind.
  */
 export async function createReceiptRoom(
-  provisioner: RoomProvisioner,
+  provisioner: RoomHost,
   randomUUID: () => string,
   origin: string,
   seedUpdate: Readonly<Uint8Array>,
@@ -65,7 +65,7 @@ export async function createReceiptRoom(
 }
 
 /** Deletes the half-made room, and what the error adds about it: nothing, or that it's left. */
-async function deleted(provisioner: RoomProvisioner, roomId: RoomId): Promise<string> {
+async function deleted(provisioner: RoomHost, roomId: RoomId): Promise<string> {
   try {
     await provisioner.delete(roomId);
     return '';

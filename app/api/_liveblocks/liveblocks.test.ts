@@ -1,6 +1,7 @@
 import type { Liveblocks } from '@liveblocks/node';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  isServerNotSetUp,
   keepClientOnFirstUse,
   liveblocksRoomProvisioner,
   liveblocksRoomTokenIssuer,
@@ -32,6 +33,14 @@ describe('keepClientOnFirstUse', () => {
     const made = client();
 
     expect(client()).toBe(made);
+  });
+});
+
+describe('isServerNotSetUp', () => {
+  it('is true of a ServerNotSetUpError and false of any other error', () => {
+    expect(isServerNotSetUp(new ServerNotSetUpError('no key'))).toBe(true);
+    expect(isServerNotSetUp(new Error('no key'))).toBe(false);
+    expect(isServerNotSetUp('no key')).toBe(false);
   });
 });
 

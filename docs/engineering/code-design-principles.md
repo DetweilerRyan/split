@@ -30,11 +30,11 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **Use a library's vocabulary types as the code's own terms.** They're its framework's or language's terms, such as an element, an event, a date or a schema's inferred type.
   - **Use a stable web-platform interface as the code's own terms too,** such as `Storage`, `Clipboard` or `Performance`, though it does I/O. A library's interface isn't exempt.
 - **For an effect, store or service, import no value or type that implements it from our own layers.**
-  - **Count as our own layers `src/sync/`, `src/services/`, and a server's service modules under `app/api/_<name>/`.**
-  - **Import none from a library that does I/O, storage, network, time or randomness either.**
+  - **Count as our own layers `src/sync/`, `src/services/`, and a server's service modules.** A service module is a module under `app/api/_<name>/` that holds state or does I/O.
+  - **Import no value or type that implements it from a library that does I/O, storage, network, time or randomness either.**
   - **Let an adapter, the module that implements an effect, import that effect's library.** Code that uses the adapter declares its own interface, as with an adapter over a global.
-- **In `app/`, below a composition root, import nothing from our own layers, values included.**
-  - **Keep a hook beside the code that uses it.**
+- **In UI below a composition root, import nothing from our own layers, values included.** UI is `app/`, `src/components/` and `src/hooks/`.
+  - **Put a hook where [Code layout](code-layout.md#where-a-module-goes) says,** not in those layers.
   - **Take a value from those layers through the root,** such as configuration, as the bullet on globals says.
 - **For a collaborator, import no value or type that implements it, from any module.** A collaborator is another module passed in for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests). Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
 - **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store.
@@ -43,6 +43,9 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
   - **A configuration value is a limit, size, duration or threshold that could be set differently.** Don't import one below a root, even from `src/domain/`.
   - **Take configuration through a `config` object the code declares,** as a component's `config` prop or a function's `config` argument. The root builds it once and passes it down.
+  - **Take injected services through one `deps` object the code declares,** as a component's `deps` prop or a function's `deps` argument. A service here is a store, scheduler, clipboard, clock, fetcher or other effect passed in.
+  - **Have the root build `deps` once,** so it keeps one identity.
+  - **Keep `config`, `deps` and a container's `slots` apart.** Pass ordinary data and handlers as plain props.
   - **Fixed wording isn't configuration,** and nor is an invariant of a module's own logic used inside that module.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
   - **Leaving out a locale or time zone reads the runtime's default,** as an `Intl` format or a `toLocale*` call given none does. Pass the root's.
@@ -89,6 +92,21 @@ type GuestBannerConfig = { readonly maxGuests: number };
 function GuestBanner({ config }: { readonly config: GuestBannerConfig }) {
   return <p>Up to {config.maxGuests} guests.</p>;
 }
+```
+
+Services passed in, taken as deps:
+
+```tsx
+// Wrong: the services are loose props among the data, so nothing marks what a test fakes.
+function SeatPicker({ seats, store, clock }: SeatPickerProps) {}
+
+// Right: the picker declares its deps, and the root builds them once and passes them down.
+type SeatPickerDeps = {
+  readonly store: { readonly holdSeat: (id: SeatId) => void };
+  readonly clock: { readonly now: () => number };
+};
+type SeatPickerProps = { readonly seats: readonly Seat[]; readonly deps: SeatPickerDeps };
+function SeatPicker({ seats, deps }: SeatPickerProps) {}
 ```
 
 Where code goes is in [Code layout](code-layout.md), and what each layer may import is in [Dependency direction](dependency-direction.md). How to pass a fake in a test is in [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies), and how to name the interface is in [Naming](naming.md#a-dependencys-type).
@@ -186,6 +204,8 @@ type Rate =
 ## When two principles pull apart
 
 - **Core and shell wins over earned complexity for a business rule,** which goes in `src/domain/` even with one user, as [Code layout](code-layout.md) says.
+- **Core and shell wins over earned complexity for configuration.** A configuration value goes in a `config` object even with one value and one caller.
+  - **A `config` value has no default,** so earned complexity's "default each option" doesn't apply to it.
 - **Least power and deep modules split a set of cases by where it varies.** A closed set handled in one module is a union with a `switch`. When the same `switch` recurs across modules, or a second implementation of those cases lives outside the module, it's an interface. A registry comes after both, as _least power_ says.
 - **Earned complexity gives way to inversion, as core and shell defines it, for a collaborator of code inverted for a collaboration test.** It's a parameter even while it's passed in real, before it has tests of its own. The collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
 - **A collaborator, store or service of code inverted for a collaboration test has no default,** even an effect such as a browser global.

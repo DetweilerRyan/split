@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { isRateLimited, normalizeIp } from '../../_request-limits/rateLimit';
+import { readCapped } from '../../_request-limits/readCapped';
 import { guardLiveblocksAuth, MAX_TOKEN_REQUEST_BYTES } from './liveblocksAuthGuard';
 
-/** A monotonic clock that reads `time`. */
-function clockAt(time: number) {
-  return { now: () => time };
+/** The real limits, on a monotonic clock that reads `time`. */
+function depsAt(time: number) {
+  return { clock: { now: () => time }, readCapped, normalizeIp, isRateLimited };
 }
 
 /** The guard's refusal, or an answer holding the body it accepted, at `time` on the clock. */
 async function echo(request: Request, time = 0): Promise<Response> {
-  const guarded = await guardLiveblocksAuth(request, clockAt(time));
+  const guarded = await guardLiveblocksAuth(request, depsAt(time));
   return guarded.status === 'refused' ? guarded.response : new Response(guarded.body);
 }
 
