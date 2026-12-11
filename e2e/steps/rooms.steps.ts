@@ -10,6 +10,7 @@ import {
   WhatRunsOffTheScreen,
 } from '../screenplay/questions';
 import {
+  BeRefusedAReceiptRoom,
   CreateReceiptRoom,
   GiveIds,
   JoinFullRoomOf,
@@ -30,7 +31,7 @@ When('{word} creates/created a receipt room', async ({ actorCalled }, assistant:
 Given(
   '{word} was refused a receipt room after giving the items these ids:',
   async ({ actorCalled }, assistant: string, table: DataTable) => {
-    await actorCalled(assistant).attemptsTo(GiveIds(table.hashes()), CreateReceiptRoom);
+    await actorCalled(assistant).attemptsTo(GiveIds(table.hashes()), BeRefusedAReceiptRoom);
   },
 );
 
