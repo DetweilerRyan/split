@@ -36,7 +36,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **For a collaborator the code receives, import no value or type that implements it, from any module.** A collaborator is a module the code hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
   - **Receive a collaborator as a parameter only where a [seam that swaps a whole collaborator](#when-two-principles-pull-apart) is earned.** Otherwise call it directly.
   - **Don't import a component the code receives to render.** Declare the props it renders the component with in the code's own terms, with or without a collaboration test.
-- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. Below a root, a store, service or collaborator passed on to a module in another file follows [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it), not the same-layer rule. That excludes the layers earned complexity exempts.
+- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. Below a root, a store, service or collaborator passed on to another file is the exception, as [When two principles pull apart](#when-two-principles-pull-apart) says. It doesn't apply inside the layers earned complexity exempts.
   - **Within a layer, import a pure function directly, unless a [seam](#when-two-principles-pull-apart) is earned to invert it.** Then take it as a parameter declared in the code's own terms.
 - **Treat a deep module's internal layers as layers too,** once [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) counts them.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, a page the framework runs, or a container's [`<Name>.root.tsx`](react.md#containers).
@@ -137,7 +137,7 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Keep code beside its one user.** [Code layout](code-layout.md) says where that is, and when the code moves. Two similar pieces of code are cheaper than the wrong shared one.
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
-- **Don't build a module's interface from that of a child it renders, or what a hook it calls declares for what it receives.** A helper component or hook in the same file is part of the code, not a receiver. The types the module declares for it are its own, but may not be built from another file's child or hook.
+- **Don't build a module's interface from that of a child it renders, or what a hook it calls declares for what it receives.** A helper component or hook in the same file is part of the code, not a receiver. Its types are the module's own, but may not be built from what another file's child or hook declares for what it receives.
   - **Apply it below a composition root.**
   - **Don't apply it inside [one of our own layers](composition-roots.md#our-own-layers-and-libraries).** There, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s same-layer types stand. An adapter may pass them to its library, or derive types from that library.
   - **Count a deep module's internal layers once a current use needs them,** as this principle's first bullet says. Each then exempts only code inside that deep module, the way one of our own layers does. An internal layer never exempts UI code.
@@ -161,11 +161,13 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **The examples below illustrate the kinds; they don't list them.**
 - **For a function or hook of ours in another file, use the named value types it declares.** A function's named value types are shared vocabulary, not its private interface.
   - **Apply it where the bullet above applies.**
-  - **Apply it to the props, parameters and returns of what it exports.** A local variable's type inside a body is the code's own.
-  - **A same-file helper's props aren't exported, so this rule doesn't reach them.**
+  - **Apply it to the props, parameters and returns of what the code exports.** A local variable's type inside a body is the code's own.
+  - **A same-file helper isn't exported, so this rule doesn't reach it.**
   - **A type derived from a library's function falls outside this rule;** [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says whether it's vocabulary.
+  - **If it isn't vocabulary, a library service's type is banned below a root,** as _core and shell_ and [Composition roots](composition-roots.md#our-own-layers-and-libraries) say. A pure data type from a library is allowed.
   - **The two kinds banned above stay banned.**
   - **Derive a type from a function's or hook's signature only in a wrapper that forwards to it.** That covers `Parameters`, `ReturnType` and an indexed member of either.
+  - **An alias the code declares doesn't make a derived form its own.**
   - **When a function or hook names no type, declare your own, or give it a named type.**
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
 
@@ -203,8 +205,16 @@ type BookingPanelProps = { readonly list: ReactNode };
 // Right, when it must carry the store: it declares the type in its own terms.
 type BookingPanelProps = { readonly store: { readonly cancel: (id: BookingId) => void } };
 
+// Wrong: the panel passes the store to a function in another file, typed by that module's interface.
+import type { CancelStore } from './cancelBookings';
+type BookingPanelProps = { readonly store: CancelStore };
+
 // Wrong: a badge derives its value's type from the function it calls.
 type FeeBadgeProps = { readonly code: Parameters<typeof formatFee>[0] };
+
+// Wrong: an alias the module exports doesn't make the derived type its own.
+export type Code = Parameters<typeof formatFee>[0];
+type FeeBadgeProps = { readonly code: Code };
 
 // Right: it uses the type the function names.
 import type { FeeCode } from '@/domain/fees/fee';
@@ -250,7 +260,7 @@ type Rate =
 - **For a collaboration test, earned complexity gives way to core and shell's inversion of each collaborator.** It's a parameter even while it's passed in real, before it has tests of its own. The collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
 - **A store's or service's parameter is a seam that earned complexity doesn't count.** Passing one in, as [Composition roots](composition-roots.md#services-deps) says, needs no justification.
   - **The interface the code declares for it is a type the code owns.** Neither earned complexity nor deep modules counts that type as a seam, even with one implementation.
-- **When code passes a store, service or collaborator to a module in another file, earned complexity's ban wins.** It wins over core and shell's same-layer types. [_Earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says where the ban applies.
+- **When code below a root passes a store, service or collaborator to a module in another file, earned complexity's ban wins.** It wins over core and shell's same-layer types. [_Earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says where the ban applies.
 - **Of seams, earned complexity counts only one that swaps a whole collaborator.** A container's slots for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) are one. So is a pure function inverted within a layer.
   - **Add one only when _earned complexity_'s test is met.** For a collaboration test, that's [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost).
 

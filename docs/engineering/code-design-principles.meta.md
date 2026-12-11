@@ -312,7 +312,7 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
   - **"A wrapper that forwards to it"** keeps that wrapper apart from the is-a wrapper.
 - **A type written out in the code's own words is its own.** The compiler checks the fit, which is what the owner's compose-first decision asks.
 - **A helper component or hook in the same file is part of the code.** This applies the owner's "a helper in the same module is still the code's own" to both kinds. On 2026-12-11, `useExchangeRate` passed `rateFetcher.get` to `showIn`, a function in the same file.
-  - **Its types still may not be built from another file's child or hook.** An earlier wording, "a type declared in the code's own module is its own", let in a local alias of a child's props.
+  - **Its types still may not be built from what another file's child or hook declares for what it receives,** matching kind 1. An earlier wording, "a type declared in the code's own module is its own", let in a local alias of a child's props.
   - **It replaces "a helper component in the same file counts as a child".** That came after the review the [owner's plain-data comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203) answers.
 - **Passing a member that is itself a dependency, such as `store.cancel`, counts as passing it,** the session's call. Otherwise a component could hand on each member and escape kind 2. A data member such as `store.roomId` is a value.
 - **A same-file helper's props aren't exported, so the function rule doesn't reach them,** the session's call. It matches the owner's "a helper in the same module is still the code's own".
