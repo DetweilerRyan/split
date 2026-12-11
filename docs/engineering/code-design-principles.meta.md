@@ -285,7 +285,7 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
   - The owner cited DDD's shared kernel: small, immutable value types shared by caller and callee. The [shared kernel page](https://ahmed-bhs.github.io/hexagonal-maker-bundle/advanced/shared-kernel.html) opened.
   - [Evans's DDD Reference](https://domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) opened, but the sandbox couldn't extract the PDF's text, so it wasn't checked.
 - **Kind 2 holds even when the code also calls the dependency** ([same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634922062)). The owner's earlier kind 2 was "a dependency's interface the code only passes on". It was one "the code hands on rather than calls" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). The comment records that the owner confirmed the session's change. Its reason: "Passing the dependency on is what counts, so the component declares its own type or composes." [Principle 4](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) states it once.
-- **Kind 2 covers any module in another file** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7635417213)). It covers "a store, service or collaborator that the code passes on to any module in another file, whether a child, a hook or a plain function". This reversed the session's narrowing to "child or hook".
+- **Kind 2 covers any module in another file.** The owner [decided it](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7635417213) on #371. The owner's words: "a store, service or collaborator that the code passes on to any module in another file, whether a child, a hook or a plain function". This reversed the session's narrowing to "child or hook".
   - "A helper in the same module is still the code's own."
   - "Same-layer code stays exempt."
   - "Values passed to functions stay allowed, as shared vocabulary."
@@ -301,21 +301,19 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
 - **_Core and shell_ sends a dependency passed on outside our own layers to _earned complexity_, which doesn't send it back.** A dependency the code only calls follows _core and shell_.
 - **The same-layer exemption covers [our own layers](composition-roots.md#our-own-layers-and-libraries),** linked rather than named. The owner had already decided that `app/api/_<name>/` service modules are among them.
 - **A value or vocabulary type stays allowed when a child or hook uses it too, unless that child or hook declares it.** This keeps the plain-data line under kinds. "For what it receives" keeps a hook's own return type allowed. It sorts `DecimalInput`'s own `FieldCommit` as banned, and keeps `children: ReactNode` allowed.
-- **The function rule's scope,** after the review of 1784b02:
-  - **It covers a function that isn't a component or hook,** and a receiver's own interface still wins. So `IdentityMemory`, a hook's type, stays banned. So does `FieldCommit`, though a plain function also returns it, since `DecimalInput` declares it for what it receives.
-  - **It applies where the ban on building from a child's interface does,** so roots, tests and code inside our own layers are exempt. On 2026-12-11, `purchasedAt.test.ts` derived a type with `Parameters<typeof …>`.
-  - **It covers every form derived from a signature:** `Parameters`, `ReturnType` and an indexed member. Each would otherwise reopen the private interface the owner's rule closes.
-- **A type written out in the code's own words is its own,** even when it matches the child's exactly. The compiler checks the fit, which is what the owner's compose-first decision asks.
-- **The function rule's scope,** after the review of fe5fd61:
-  - **It covers a function in another module.** One in the code's own module, or inside one of our own layers, is exempt. On 2026-12-11, `amount.ts`, `roomSnapshot.ts` and `receiptSeed.ts` in `src/domain/` derived types from their own module's schemas and functions.
-  - **Code inside one of our own layers may derive freely, adapters included.** The exemption is about where the code is, and principle 4 says so directly. This applies the owner's "within a layer, the layer's types stand", and that an adapter may hand its layer's types to its library.
+- **The function rule's scope,** after #371's reviews on 2026-12-11:
+  - **It covers a function or hook in another file,** and both banned kinds still win. So `IdentityMemory`, a hook's type, stays banned. So does `FieldCommit`, since `DecimalInput` declares it for what it receives.
+  - **A function or hook in the code's own module is exempt.** On 2026-12-11, `amount.ts`, `roomSnapshot.ts` and `receiptSeed.ts` in `src/domain/` derived types from their own module.
+  - **It applies where the ban on building from a child's interface does.** So roots, tests and code inside our own layers are exempt, adapters included. On 2026-12-11, `purchasedAt.test.ts` derived a type with `Parameters<typeof …>`.
+  - **The layer exemption is about where the code is.** This applies the owner's "within a layer, the layer's types stand", and that an adapter may hand its layer's types to its library.
   - **On 2026-12-11, `yjsProvider.ts` typed a cache as `ReturnType<typeof createClient>`,** though `createClient` names its type, `Client`. It's inside `src/sync/`, so it's allowed.
-  - **An earlier adapter bullet covered only a library function that names no type.** It missed that case, so it went.
-  - **A helper component in the same file is part of the code, not a receiver.** The props the module declares for it are its own, but may not be built from another file's child or hook. This applies the owner's "a helper in the same module is still the code's own" to both kinds.
-  - **It replaces two earlier session wordings.** "A helper component in the same file counts as a child" came after the review of 050fd92. "A type declared in the code's own module is its own" also let in a local alias of a child's props.
-  - **It covers a hook's signature too.** `ReturnType<typeof useX>` can't type a child's prop below a root, except in a wrapper that forwards to the hook.
-  - **"A wrapper that forwards to it"** names the function-tracking wrapper, so it isn't confused with the is-a wrapper.
-- **A deep module's earned internal layers are each exempt the way one of our own layers is.** Principle 4 words the threshold once, and _core and shell_ points there.
+  - **It covers every form derived from a function's or hook's signature:** `Parameters`, `ReturnType` and an indexed member. Each is allowed only in a wrapper that forwards to that function or hook.
+  - **"A wrapper that forwards to it"** names that wrapper, so it isn't confused with the is-a wrapper.
+- **A type written out in the code's own words is its own,** even when it matches the child's exactly. The compiler checks the fit, which is what the owner's compose-first decision asks.
+- **A helper component or hook in the same file is part of the code, not a receiver.** The types the module declares for it are its own, but may not be built from another file's child or hook.
+  - **This applies the owner's "a helper in the same module is still the code's own" to both kinds.** On 2026-12-11, `useExchangeRate` passed `rateFetcher.get` to `showIn`, a function in the same file.
+  - **It replaces two earlier session wordings.** "A helper component in the same file counts as a child" came after the review the [owner's plain-data comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203) answers. "A type declared in the code's own module is its own" also let in a local alias of a child's props.
+- **A deep module's earned internal layers each exempt only code inside that module, never UI code.** Principle 4 words the threshold once, and _core and shell_ points there.
 - **"Of ours" stays out of kind 1.** It would let a non-wrapper build its props from a library component's props.
 - **A private helper function is part of the component that passes the value on.**
 - **The slot-rendering module counts as the root,** named by its job. The owner's root decision named `roomSlots.tsx` as its example.

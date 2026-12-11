@@ -63,8 +63,8 @@ A container is a component whose job is wiring: it renders components a caller p
 - _(client)_ **Make a slot a render function** only when the container renders the component with props it computes. Type it as a function of only those props, such as `(props: { readonly title: string; readonly onShare: () => void }) => ReactNode`.
 - _(client)_ **A render function only returns elements of components defined outside it, and calls no hooks.** The container may call it conditionally, and the React Compiler may skip a call, so a hook inside it breaks React's rules of hooks. A component created inside it would remount on every render, losing its state.
 - _(client)_ **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
-- **For a service the container hands on, to a hook, a slot or a function, declare its type in the container's own terms,** as [_earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says.
-  - **Don't use the receiver's or its module's types.**
+- **For a service the container hands on to a hook, slot or function in another file, declare its type in the container's own terms.** [_Earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says why.
+  - **Don't use an interface another module of ours declares.**
   - **Let the compiler check that the type fits the receiver's narrower one.**
   - **Do this in `deps` and in a plain prop alike.**
 - **For a service the container only calls, [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says which types it may use.**
