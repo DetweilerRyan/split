@@ -31,6 +31,21 @@ gh pr view <n>
 gh pr diff <n>
 ```
 
+## What the issue prescribed
+
+Check each change the issue itself prescribed against the [code design principles](../engineering/code-design-principles.md), as you would any other change. A prescribed change that breaks one is a finding, though the issue asked for it. Wrong: passing a merge of two similar functions because the issue listed it.
+
+Leaving out a prescribed change that breaks one is no gap when it's listed under "For the owner to confirm", as [Deciding or asking the owner](submitting-work.md#deciding-or-asking-the-owner) says.
+
+## Rules that record an owner's decision
+
+For each rule the work adds or changes to record an owner's decision:
+
+- **Check it carries a "wrong" example** of what the owner rejected, as [Revising work](revising-work.md#steps) says.
+- **Check the rule's wording rules that example out.** Read the rule as someone who wants the rejected option would.
+
+A missing example, or wording that lets it through, is a finding.
+
 ## Changed test expectations
 
 Check every changed test expectation against what the work is for. Each one needs a reason that the work's intent explains, written in the description under "Changed test expectations" (see [What the description carries](submitting-work.md#what-the-description-carries)). In your own review, write the reason down now, for the description.

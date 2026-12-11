@@ -42,6 +42,12 @@
           "files": ["app/api/**/*"],
           "allowImporters": ["app/api/**/*"],
         },
+        // oxCrap: nothing outside scripts/oxcrap/ may import it, so it stays a tool of its own,
+        // not a library for the rest of the repository. The owner's decision on #368.
+        {
+          "files": ["scripts/oxcrap/**/*"],
+          "allowImporters": ["scripts/oxcrap/**/*"],
+        },
         // A test helper, `<module>.testing.ts`: only Vitest tests, stories and other helpers may
         // import it, so it can't reach production code. The owner's decisions on #283 and #305
         // (docs/engineering/testing/testing-conventions.md).

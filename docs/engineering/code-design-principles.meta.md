@@ -246,6 +246,28 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
 - **"Keep code beside its one user" is checked for the shared UI folders.** On 2026-11-24, #118 made `npm run lint` fail a module in `src/components/` or `src/hooks/` that wasn't imported from two or more folders, leaving tests out. What counts as a user, and why, is in [code layout's sidecar](code-layout.meta.md#shared-folders-are-checked).
 - **The rest is review's.** On 2026-11-24, no tool here measured whether a layer, option, parameter or injection point had a current use.
 
+## Earned complexity's duplication test
+
+- **Asked for on [#368](https://github.com/DetweilerRyan/split/issues/368),** after a retrospective on 2026-12-11. #363 removed every clone a jscpd trial found, and the owner had two merges undone and a third changed. _Earned complexity_ said "two similar pieces of code are cheaper than the wrong shared one", but gave no test for telling the two apart.
+- **The test is DRY as first stated,** in Andrew Hunt and David Thomas's _The Pragmatic Programmer_ (1999): "Every piece of knowledge must have a single, unambiguous, authoritative representation within a system". DRY is about knowledge, not text; the second edition (2019) makes the same point with code that reads alike but isn't duplication. Both are from the session's own knowledge, not checked against the books on #368.
+- **Sandi Metz's [The Wrong Abstraction](https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction)** gives the cost of getting it wrong: "duplication is far cheaper than the wrong abstraction". Her cure is to put the duplication back.
+- **"The same reason, at the same time"** is the question [single source of truth](../prose/single-source-of-truth.md#facts-not-text) asks of documents, applied to code.
+- **Repetition the compiler checks counts toward keeping both copies,** the [owner's addition](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626584129) of 2026-12-11, after research on dependency inversion for #363.
+  - **The case:** a list component typed its props through its row's type, to avoid repeating them. The owner [had it declare its own props again](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
+  - **Why:** the list composes the rows, so under dependency inversion it states its contract in its own terms. The repetition is cheap, because a change to the row's props fails the list's typecheck, so the copies can't drift apart unnoticed.
+- **The two "wrong" examples are the merges the owner rejected on [#363](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386),** with made-up names: a mode option added only to merge two functions, and props stated in another component's terms.
+
+### Clone detectors, tried and rejected
+
+- **The owner's decision, given in a Claude Code session on 2026-12-11** ([recorded on #368](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626990179)): "don't use jscpd, or any other clone detector, to find work". The owner judged #363 evidence that it's "not only unnecessary but dangerous".
+- **The evidence from #363:**
+  - the trial found seven groups of clones outside tests;
+  - the owner had three merges undone: the end-to-end actor's notes, the exchange rate's mode, and the item list's props;
+  - a fourth merge's first version gave a module a lookup table, which _least power_ forbids;
+  - the merges that stayed were small, private helpers.
+- **Why:** a clone detector measures similar text, while this test is about shared knowledge, and similar-looking text is the case _earned complexity_ warns against merging. A list of clones reads as a to-do list, which pushes towards merging even when each finding is judged.
+- **The deferred checker for Gherkin step wording carries the same risk.** [Feature testing conventions' sidecar](testing/feature-testing-conventions.meta.md#linting-and-formatting-features) records it, with the owner's wish that this decision be weighed if it's proposed.
+
 ## How the document is written
 
 Researched on [agentpatterns.ai](https://agentpatterns.ai/instructions/) on 2026-11-24, at the owner's request, "to make sure that agents are not overly encoumbered by vegue rules and that as the agent models grow more powerful they remain empowered with clarity from the docs". These are the site's summaries of the studies it cites, not the studies themselves.

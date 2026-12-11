@@ -246,6 +246,38 @@ describe('.rev-dep.config.jsonc', () => {
     });
   });
 
+  // oxCrap stays a tool of its own, from the owner's decision on #368. Every importer outside
+  // scripts/oxcrap/ is refused, in each way in, from each folder, from a test and from a look-alike
+  // folder. oxCrap importing its own files is allowed by the oxCrap test above.
+  describe('scripts/oxcrap/ importers', () => {
+    const tool = 'scripts/oxcrap/features/screenplay/actor';
+
+    it('fails each way a file outside it could import it', () => {
+      const importers = {
+        'scripts/parent.ts': `import { o } from './oxcrap/features/screenplay/actor.ts';\nexport const a = o;\n`,
+        'scripts/typeonly.ts': `import type { O } from '../${tool}.ts';\nexport type T = O;\n`,
+        'scripts/reexport.ts': `export { o } from '../${tool}.ts';\n`,
+        'scripts/dynamic.ts': `export function load() {\n  return import('../${tool}.ts');\n}\n`,
+        'scripts/a/b/deep.ts': `import { o } from '../b/../../../${tool}.ts';\nexport const d = o;\n`,
+        'scripts/oxcrapx/lookalike.ts': `import { o } from '../../${tool}.ts';\nexport const l = o;\n`,
+        'e2e/screenplay/actor.ts': `import { o } from '../../${tool}.ts';\nexport const e = o;\n`,
+        'e2e/x.test.ts': `import { o } from '../${tool}.ts';\nexport const t = o;\n`,
+        'src/components/view.ts': `import { o } from '../../${tool}.ts';\nexport const v = o;\n`,
+        'app/page.ts': `import { o } from '../${tool}.ts';\nexport const p = o;\n`,
+      };
+      const { status, output } = check({ ...target(tool), ...importers });
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of Object.keys(importers)) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${tool}.ts`);
+      }
+      expect(output).toContain(
+        `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
+      );
+      expect(status).toBe(1);
+    });
+  });
+
   // A test helper, from the owner's decisions on #283 and #305. Every importer that isn't a Vitest
   // test, a story or another helper is refused, in each way in and from each folder, including a
   // look-alike name; tests, stories and helpers anywhere, and a `.tsx` helper, are allowed.

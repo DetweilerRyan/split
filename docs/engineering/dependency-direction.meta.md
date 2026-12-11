@@ -10,6 +10,16 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **Why:** so oxCrap can be lifted out into a project of its own ([its README](../../scripts/oxcrap/README.md)).
 - **Node built-ins and npm packages stay allowed.** They aren't repository files. On 2026-11-23, oxCrap needed `node:fs` and its four packages, such as `oxc-parser`.
 
+### Nothing outside `scripts/oxcrap/` imports it
+
+- **The owner's decision on [#368](https://github.com/DetweilerRyan/split/issues/368),** after a retrospective on 2026-12-11. The rule above stopped oxCrap importing outward, but nothing stopped the rest of the repository importing oxCrap.
+- **The case:** on #363, a merge of similar code made the app's end-to-end actor import its notes from oxCrap's test folder. The owner [had it undone](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386), under _earned complexity_: two similar pieces of code are cheaper than the wrong shared one.
+- **Why:** oxCrap is meant to be lifted out into a project of its own, as the rule above says. An importer outside it would tie the two together, so lifting it out would break the importer.
+- **`restrictedDirectImportersDetection`, not a module boundary,** for the same reason as the `app/api/` rule below: it limits who imports a folder.
+- **Its tests** refuse a parent path, type-only, a re-export, a dynamic `import()`, a path back up through a folder, a look-alike folder (`scripts/oxcrapx/`), `e2e/` with a test, `src/` and `app/`. The oxCrap test above allows oxCrap importing itself across its folders.
+- **Checked on 2026-12-11:** the test that refuses outside importers fails against the config without the rule.
+- **The "wrong" example in the document is the case above,** with its names made up.
+
 ### The `src/` layers
 
 - **Asked for on [#94](https://github.com/DetweilerRyan/split/issues/94),** to keep the import direction one way between the layers in [code layout](code-layout.md). Why the layers are as they are, with the owner's words, is in [its sidecar](code-layout.meta.md), including why `src/sync/` isn't allowed `src/services/`.

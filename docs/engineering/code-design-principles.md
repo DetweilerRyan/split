@@ -135,7 +135,24 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 
 - **Add a layer, folder, option, parameter or injection point when a current use needs it:** a second caller that needs the same behaviour, not only similar code, or a test that can't run without it. Don't add one for a use you expect; refactoring code for a current use isn't one. One implementation behind a seam is a guess at one; two make it real, and a fake a test needs counts as one.
 - **Keep code beside its one user.** [Code layout](code-layout.md) says where that is, and when the code moves. Two similar pieces of code are cheaper than the wrong shared one.
+- **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
+- **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and the child it renders, repeating them costs little. Each module then states its interface in its own terms.
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
+
+```ts
+// Wrong: a mode merges two rules that only read alike. Walking times and flight times change for different reasons.
+function roundMinutes(minutes: number, mode: 'walk' | 'flight'): number;
+
+// Right: each rule keeps its own function.
+function roundWalkMinutes(minutes: number): number;
+function roundFlightMinutes(minutes: number): number;
+
+// Wrong: the card states its props in the map's terms, to avoid repeating them.
+type TripCardProps = Pick<TripMapProps, 'route' | 'zoom'>;
+
+// Right: the card names what it takes, and the compiler checks it against the map it renders.
+type TripCardProps = { readonly route: Route; readonly zoom: number };
+```
 
 ## 5. Deep modules: give each module a small interface over a lot of behaviour
 
