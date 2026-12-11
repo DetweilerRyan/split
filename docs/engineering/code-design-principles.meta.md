@@ -355,7 +355,17 @@ On 2026-12-09, once #299's and #300's pull requests had merged, the checks misse
   - "It is the _volatile_ concrete elements of our system that we want to avoid depending on".
   - "We tend to ignore the stable background of operating system and platform facilities when it comes to DIP".
 - **The book wasn't read, and Herrera's page names neither book nor chapter.** That the words are from _Clean Architecture_ (2017), chapter 11, is from a web search's excerpts on 2026-12-11. So is his example of Java's `String`, which is concrete but stable; Herrera's page doesn't give it. A reader's [Goodreads notes](https://www.goodreads.com/notes/36239393-clean-architecture/94952634-di-fan/56410331-6f76-46e5-bc72-310832915f56) were cited too, but the page returned nothing to check.
-- **Brett L. Schuchert's [DIP in the Wild](https://www.martinfowler.com/articles/dipInTheWild.html)** (martinfowler.com, 2013) agrees on `String`: "When your system uses the String class, you probably do not invert that dependency." He doubts that standard library interfaces such as JDBC and logging APIs escape it, so the exemption here is narrowed to stable web-platform interfaces.
+- **Then libraries, split by kind.** The owner decided this on #372 after its fourth review, on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7629136332)):
+  - **In scope:** our own layers, plus "any third-party library that implements an effect: I/O, storage, network, time or randomness". The owner's examples were "Yjs, Liveblocks, an HTTP client, an IndexedDB wrapper or an analytics SDK".
+  - **Out of scope:** "library vocabulary types, which are the framework's or language's own terms, such as `ReactNode`, React's event types, `ComponentProps`, `Temporal.PlainDate` and zod's types".
+  - **Platform interfaces** "stay exempt even though they do I/O. A library's interfaces don't get that exemption."
+- **Why by kind:** dependency inversion is about volatile dependencies, Martin's "_volatile_ concrete elements" above. A library that does I/O changes with its service and its versions. Vocabulary types are the terms the code is written in, so they aren't volatile.
+- **The principle names no real library,** as [single source of truth](../prose/single-source-of-truth.md#referencing-code) asks: it says "a library that does I/O", and describes vocabulary types by kind.
+- **Already enforced in part, on 2026-12-11:** `.oxlintrc.json`'s `no-restricted-imports` barred `app/` from importing Yjs and Liveblocks, which only `src/sync/` reaches.
+- **Brett L. Schuchert's [DIP in the Wild](https://www.martinfowler.com/articles/dipInTheWild.html)** (martinfowler.com, 2013) agrees on `String`: "When your system uses the String class, you probably do not invert that dependency."
+  - **He argues that a general-purpose library's interfaces belong behind an interface of your own,** such as JDBC's and a logging API's: "using any of these interfaces is probably still a violation of the DIP".
+  - **The rule now agrees with him for infrastructure libraries.**
+  - **The web-platform exemption remains the owner's choice,** for the platform's stability.
 - **"No value or type", narrowed and restored, on 2026-12-11.** From 2026-11-26 ([ba4feba](https://github.com/DetweilerRyan/split/commit/ba4feba)), the bullet asked for "importing no value or type that implements it".
   - #372's first version narrowed it to types only. Its reason was that the old wording caught `MOST_PHONES_IN_A_ROOM` and `useReceiptStore`.
   - #372's fourth review found the reason wrong: neither implements anything, so the old wording never caught them.
