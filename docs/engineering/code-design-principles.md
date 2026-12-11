@@ -138,15 +138,18 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
 - **Don't build a module's interface from the interface of a module it uses,** such as a parent's props from the child it renders.
-  - **That covers any form, including one member by index.**
-  - **Apply it below a composition root.** A root may type what it passes by the types its receivers declare, since fitting implementations to them is its job.
-  - **Shared domain types are fine.**
-  - **A wrapper may extend or `Omit` from the props of the one element it forwards its remaining props to,** host or component.
-  - **A wrapper may render its own small parts around that element,** such as a label or an error message.
-  - **A component that composes the child among unrelated content declares its own props.**
-  - **The vocabulary types and platform interfaces [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) lets code use as its own terms are fine too.**
-  - **A vocabulary type applied to a component is still that component's interface,** ours or a library's, such as `ComponentProps<typeof TripMap>`.
+  - **Apply it below a composition root.** A root may type what it passes by the types its receivers declare, since fitting implementations to them is its job. So may a module only the root and stories import to render the real components, as [React](react.md#containers) says.
   - **For a store, service or collaborator the code receives, _core and shell_ says which types it may use.** Props a parent passes on to a child it renders aren't one.
+  - **Allowed:**
+    - **shared domain types;**
+    - **the vocabulary types and platform interfaces [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) lets code use as its own terms;**
+    - **a wrapper's props, extended or `Omit`ted from the props of the one element it forwards its remaining props to,** host or component;
+    - **a wrapper's own small parts that belong to that element,** such as its label or its error message. Test it by asking: is it that element, with extras?
+  - **Still banned:**
+    - **any form of it, including one member by index;**
+    - **a vocabulary type applied to a component,** ours or a library's, such as `ComponentProps<typeof TripMap>`, which is still that component's interface;
+    - **a component's props type, however it's reached and whoever wrote it.** It's the component's interface, not a vocabulary type;
+    - **a component that composes the child among unrelated content,** which declares its own props. A card that forwards a map's props and adds a title isn't the map's wrapper.
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
 
 ```ts
@@ -157,7 +160,7 @@ function roundMinutes(minutes: number, mode: 'walk' | 'flight'): number;
 function roundWalkMinutes(minutes: number): number;
 function roundFlightMinutes(minutes: number): number;
 
-// Wrong: the card, which shows a title and a map, builds its props from the map's.
+// Wrong: the card shows a title and a map, so it isn't the map's wrapper, and builds its props from the map's.
 type TripCardProps = Pick<TripMapProps, 'route' | 'zoom'>;
 type TripCardProps = TripMapProps & { readonly title: string };
 type TripCardProps = Pick<ComponentProps<typeof TripMap>, 'route' | 'zoom'>;
@@ -168,6 +171,12 @@ type TripCardProps = { readonly title: string; readonly route: Route; readonly z
 
 // Right: the button renders one Button and forwards the rest of its props to it.
 type PrimaryButtonProps = ButtonProps & { readonly icon: IconName };
+
+// Wrong: a container below the root types its store by its child's props.
+type BookingPanelProps = { readonly store: Parameters<typeof BookingList>[0]['store'] };
+
+// Right: the container declares the store it uses.
+type BookingPanelProps = { readonly store: { readonly cancel: (id: BookingId) => void } };
 ```
 
 ## 5. Deep modules: give each module a small interface over a lot of behaviour
