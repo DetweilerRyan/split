@@ -8,7 +8,7 @@ An issue records work to do. It says what's wrong and what done looks like, and 
 - **State the goal:** what done looks like, as an outcome a reader can check.
 - **Leave the design to the work.** Name no module to merge, option to add or code to move.
 - **Name a design only when the owner has decided it.** Quote the decision, and say where and when it was made, with a link where one exists. Wrong: an issue that names a design a session suggested.
-- **Count a design written as an outcome in "Done when" as naming the design.** Wrong: "Done when: the two helpers are one function".
+- **Count a design written as an outcome, anywhere in the issue, as naming the design.** Wrong: "Done when: the two helpers are one function".
 - **Write "Done when" as outcomes,** not as a tool's count. Wrong: "none of the clones remain", which leaves no room to keep one.
 
 ## An issue built from a tool's findings
