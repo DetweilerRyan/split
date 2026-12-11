@@ -305,16 +305,17 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
   - **Both banned kinds still win,** or a hook's own receiving type would pass as a function's vocabulary. On 2026-12-11, `IdentityMemory` and `FieldCommit` were such types.
   - **The code's own module is exempt,** since its types change with it. On 2026-12-11, `amount.ts`, `roomSnapshot.ts` and `receiptSeed.ts` in `src/domain/` derived types from their own module.
   - **Roots, tests and code inside our own layers are exempt,** because the exemption is about where the code is. It applies the owner's "within a layer, the layer's types stand". On 2026-12-11, `purchasedAt.test.ts` used `Parameters<typeof …>`.
-  - **A library's functions are vocabulary,** matching "Allowed: platform and library vocabulary". On 2026-12-11, `scripts/lint/rule.ts` derived `Rule` and `Context` from oxlint's `RuleTester`.
-  - **On 2026-12-11, `yjsProvider.ts` typed a cache as `ReturnType<typeof createClient>`.** It's allowed twice over: it's inside `src/sync/`, and `createClient` is a library function.
-  - **Only types in a module's interface count,** matching principle 4's headline. On 2026-12-11, `scripts/check-entry-imports/run.ts` had `let found: ReturnType<typeof walk>`, a local variable, so it isn't a breaker.
+  - **A type derived from a library's function falls outside it,** and _core and shell_ decides whether it's vocabulary. On 2026-12-11, `scripts/lint/rule.ts` derived `Rule` and `Context` from oxlint's `RuleTester`. They're framework vocabulary for a lint plugin, under _core and shell_'s library vocabulary bullet.
+  - **On 2026-12-11, `yjsProvider.ts` typed a cache as `ReturnType<typeof createClient>`.** It's allowed because it's inside `src/sync/`.
+  - **Only the props, parameters and returns of what a module exports count,** as principle 4's headline is about a module's interface. On 2026-12-11, `scripts/check-entry-imports/run.ts` had `let found: ReturnType<typeof walk>`, a local variable, so it isn't a breaker.
   - **Every derived form counts:** `Parameters`, `ReturnType` and an indexed member. Each would otherwise reopen the private interface the owner's rule closes.
   - **"A wrapper that forwards to it"** keeps that wrapper apart from the is-a wrapper.
 - **A type written out in the code's own words is its own.** The compiler checks the fit, which is what the owner's compose-first decision asks.
 - **A helper component or hook in the same file is part of the code.** This applies the owner's "a helper in the same module is still the code's own" to both kinds. On 2026-12-11, `useExchangeRate` passed `rateFetcher.get` to `showIn`, a function in the same file.
   - **Its types still may not be built from another file's child or hook.** An earlier wording, "a type declared in the code's own module is its own", let in a local alias of a child's props.
   - **It replaces "a helper component in the same file counts as a child".** That came after the review the [owner's plain-data comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203) answers.
-- **Passing a member of a dependency, such as `store.cancel`, counts as passing the dependency,** the session's call. Otherwise a component could hand on each member and escape kind 2.
+- **Passing a member that is itself a dependency, such as `store.cancel`, counts as passing it,** the session's call. Otherwise a component could hand on each member and escape kind 2. A data member such as `store.roomId` is a value.
+- **A same-file helper's props aren't exported, so the function rule doesn't reach them,** the session's call. It matches the owner's "a helper in the same module is still the code's own".
 - **A deep module's earned internal layers never exempt UI code.** Otherwise any UI folder could call itself a deep module's layer and claim the exemption. Principle 4 words the threshold once, and _core and shell_ points there.
 - **"Of ours" stays out of kind 1.** It would let a non-wrapper build its props from a library component's props.
 - **A private helper function is part of the component that passes the value on.**
