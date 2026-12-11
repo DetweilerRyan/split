@@ -9,7 +9,7 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 ## New and moved modules
 
 - **Asked for by the owner** ([feedback](https://github.com/DetweilerRyan/split/pull/75#issuecomment-7110046332)): "yes, add the check to reviewing-work".
-- **The case behind it,** on the same pull request: the session moved oxCrap's recursion counting into a new module.
+- **The case behind it,** on #75, merged on 2026-11-23: the session moved oxCrap's recursion counting into a new module, `recursion.ts`.
   - **The old file's property test only ever checked a function calling itself.** The session assumed it still covered the new module.
   - **A review found that the counting matched calls to the wrong functions.** It said the property couldn't catch that, and the session answered with example tests for the cases the review named.
   - **The owner then suggested a property test.** It caught three seeded breaks, each shrunk to a one- or two-function case.
@@ -21,11 +21,11 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 
 - **The rule comes from Kent C. Dodds's [`autopilot` verification guide](https://github.com/kentcdodds/kcd-skills/blob/main/skills/autopilot/references/verification.md):** "Reviewers (AI and human) check every changed test expectation against the PR's intent. When a PR changes an assertion alongside the code it tests, the PR body says why." Added on [#38](https://github.com/DetweilerRyan/split/issues/38), which the owner approved.
 - **Why it matters:** a test changed in the same pull request as the code it tests can hide a regression. The code broke, and the test was edited until it agreed. A reason tied to the pull request's intent is what separates a deliberate change from that.
-- **The first case:** a pull request narrowed a hook test's first-render assertion from an exact list of renders to "the first render has the identity, and none is empty". It gave the reason: a re-render with the same identity after saving the fallback. The narrowed assertion still failed against the hook's earlier, effect-based version, which showed it kept catching what it was for.
+- **The first case:** On 2026-11-21, [#37](https://github.com/DetweilerRyan/split/pull/37) narrowed the first-render assertion of `useActiveIdentity`'s tests from an exact list of renders to "the first render has the identity, and none is empty". It gave the reason: a re-render with the same identity after saving the fallback. The narrowed assertion still failed against the original, effect-based hook, which showed it kept catching what it was for.
 
 ## Mutants only a property kills
 
-- **A pointer, not the rule:** on two pull requests, mutants only a property killed got no example test until the owner asked. So the review names it as a finding, and [property testing](../engineering/testing/property-testing.md) owns the rule. Its reasons are in [property testing's sidecar](../engineering/testing/property-testing.meta.md#where-the-rules-came-from).
+- **A pointer, not the rule:** on #254 and #256, mutants only a property killed got no example test until the owner asked. So the review names it as a finding, and [property testing](../engineering/testing/property-testing.md) owns the rule. Its reasons are in [property testing's sidecar](../engineering/testing/property-testing.meta.md#where-the-rules-came-from).
 
 ## Review rounds
 

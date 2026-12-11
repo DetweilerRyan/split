@@ -106,10 +106,10 @@ Each principle's sources, and the decisions on #316 and after that it generalise
 
 - **Sources:**
   - Ink & Switch's [local-first software](https://www.inkandswitch.com/essay/local-first/): "no spinners", and "the network is optional" **(opinion)**;
-  - Figma showing who changed what, from the session's knowledge of the product. The linked post, [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), covers only the sync technology. The room shows whose claim each one is instead, since that's all it stores, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says **(anecdote)**, unverified;
+  - Figma showing who changed what, from the session's knowledge of the product. The linked post, [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), covers only the sync technology. On 2026-12-10, the room showed whose claim each one was instead, since that was all it stored, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says **(anecdote)**, unverified;
   - the [Doherty threshold](https://lawsofux.com/doherty-threshold/), about 400 ms. The linked page says it's from a 1982 paper by Doherty and Thadani in the IBM Systems Journal. The original wasn't read, so it's kept as a guide, not a limit **(evidence)**, unverified.
 - **How a conflict shows is a design choice, not a property of the data.** **(opinion)**
-- **"Your own taps never wait" isn't called optimistic,** at the owner's direction. Nothing is waiting on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says. **(house choice)**
+- **"Your own taps never wait" isn't called optimistic,** at the owner's direction. On 2026-12-10, nothing waited on a server to confirm, as [Sync and collaboration's sidecar](sync-and-collaboration.meta.md#the-owners-direction) says. **(house choice)**
 - **Decisions it came from:**
   - presence shows only who's online, and freezes while your phone is offline ([#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590787413)) **(house choice)**;
   - nobody is in the room until they've said who they are ([#339](https://github.com/DetweilerRyan/split/issues/339#issuecomment-7594429056)). **(house choice)**
@@ -217,4 +217,4 @@ The owner's decisions of 2026-12-10, answering how many review findings came fro
 - **The split's own figures aren't singling out; calling out one person's lapse or choice is.** Added to _calm_'s invariant in the thirteenth review of #353, on 2026-12-10, the coordinating session's call. Money's tip rules now link to it. **(house choice)**
 - **A press ends when its tap is cancelled,** so a swipe that starts on a control doesn't count as moving a pressed control. The coordinating session's call in the twelfth review of #353, on 2026-12-10. **(house choice)**
 - **"Never" also fits a definition,** such as a glossary term's meaning, from the twelfth review of #353, on 2026-12-10. **(house choice)**
-- **"Your own taps never wait and never get lost" in _one shared table_ stays,** since it states what the room's local-first design guarantees. **(house choice)**
+- **"Your own taps never wait and never get lost" in _one shared table_ stays,** since it stated what the room's local-first design guaranteed on 2026-12-10. **(house choice)**

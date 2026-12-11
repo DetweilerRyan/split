@@ -4,6 +4,8 @@ Why [`property-soak`](README.md) works the way it does, and what it doesn't do. 
 
 The fast-check behaviour below was checked on fast-check 4.10.2 and Vitest 5.0.5.
 
+Each description of `property-soak`'s own code below, its modules, plugins and tests, is as [#214](https://github.com/DetweilerRyan/split/pull/214) left it on 2026-12-01.
+
 ## Design
 
 - **fast-check's global configuration, from a setup file.** This is fast-check's own way to run more inputs: its [fuzzing guide](https://fast-check.dev/docs/advanced/fuzzing/) sets `fc.configureGlobal({ numRuns })`, and its [global settings page](https://fast-check.dev/docs/configuration/global-settings/) loads that from a test runner's setup file, Vitest's `setupFiles` included. Nothing is mocked or wrapped, so a test runs fast-check exactly as written.

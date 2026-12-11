@@ -2,9 +2,11 @@
 
 The reasons for [the entry imports check](README.md).
 
-- **Why it exists:** #183 delivers the `Temporal` polyfill only to browsers without `Temporal`, through `RoomApp`'s loaders ([Delivering the polyfill](https://github.com/DetweilerRyan/split/issues/183#delivering-the-polyfill)).
+This list describes the check as [#202](https://github.com/DetweilerRyan/split/pull/202) left it on 2026-12-01, except where a bullet gives a later date.
+
+- **Why it exists:** #183 delivered the `Temporal` polyfill only to browsers without `Temporal`, through `RoomApp`'s loaders ([Delivering the polyfill](https://github.com/DetweilerRyan/split/issues/183#delivering-the-polyfill)).
   - A module that runs before those loaders and reaches `Temporal`, directly or through zod-temporal, works in Chrome and breaks only on iPhones.
-  - So nothing in CI's Chromium would catch it. The end-to-end run without `Temporal` misses a loader that skips the polyfill too, since `instrumentation-client.ts` usually installs it first. An independent review of #202 found this.
+  - So nothing in CI's Chromium would catch it. The end-to-end run without `Temporal` missed a loader that skipped the polyfill too, since `instrumentation-client.ts` usually installed it first. An independent review of #202 found this.
 - **An allow-list, not a search for `Temporal`:** a module outside the list fails whether it uses `Temporal` directly, through zod-temporal, or through a package. So the check fails closed. Each allowed module is held to the same rules, so nothing reaches past the list.
 - **Route files' `import()` and RoomApp's loaders are checked too.** The first version trusted every `import()`. The review of #202 showed that a route file with its own loader, or a `RoomApp` loader without the await, passed.
 - **The real test uses fixture files, with neutral names.** The owner asked on #202 ([comment](https://github.com/DetweilerRyan/split/pull/202#discussion_r4747284826)): "be sure to not import real source code from this repo into this real test. use fixture data to test it." The owner chose files on disk over inline strings ([clarification](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7300278170)).
@@ -16,7 +18,7 @@ The reasons for [the entry imports check](README.md).
   - **Named `README.md`,** with this sidecar `README.meta.md`, once the check had a folder of its own, as the owner asked on #202 ([comment](https://github.com/DetweilerRyan/split/pull/202#discussion_r4749236714)): "this file can now become README.md", and "and this file can become README.meta.md" ([comment](https://github.com/DetweilerRyan/split/pull/202#discussion_r4749238139)).
 - **Split into modules,** as the owner asked on #202 ([comment](https://github.com/DetweilerRyan/split/pull/202#discussion_r4749250123)): "go ahead and split this file so that it's parts can be more easily unit tested."
   - The split follows oxCrap's: an entry file that only touches the file system and the process, and modules that take what they read as arguments.
-  - Since #287, the entry also runs Next's analyzer, and the modules take the export's text, so `walk.test.ts` and `run.test.ts` read in-memory exports. `modules.ts` and `resolve.ts`, which gathered and resolved each module's imports from source, went: the graph does both.
+  - On 2026-12-09, after [#297](https://github.com/DetweilerRyan/split/pull/297) for #287, the entry also ran Next's analyzer, and the modules took the export's text. So `walk.test.ts` and `run.test.ts` read in-memory exports. `modules.ts` and `resolve.ts`, which gathered and resolved each module's imports from source, went: the graph does both.
 - **Every `import()` in a checked module is checked,** not only a route file's. An independent review of #202 found three ways past the first rule, each confirmed by running it:
   - `RoomApp` could load app code through React's `lazy`, or a top-level `import()`, outside any `next/dynamic` loader. `instrumentation-client.ts` could `import()` app code too.
   - `next/dynamic` imported as `{ default as … }` wasn't seen as a loader.
@@ -24,6 +26,8 @@ The reasons for [the entry imports check](README.md).
 - **A polyfill loader may `import()` only its own package,** so the list of what may run before the polyfill stays closed.
 
 ## The module graph, since #287
+
+This section describes the check as [#297](https://github.com/DetweilerRyan/split/pull/297) left it on 2026-12-09.
 
 - **It reads Next's own module graph after a build,** the owner's choice of option 4 on #287 ([decision](https://github.com/DetweilerRyan/split/issues/287#issuecomment-7557225918)), made in a Claude Code session on 2026-12-09 after a research spike.
   - **Why:** the source check treated every route file as browser code. So `/`, a static server component, couldn't import `src/env.ts`, which imports zod, though none of it reaches the browser. #283 worked around that with `next.config.ts`'s `env`, which needed an exception to [types-and-schemas.md](../../docs/engineering/types-and-schemas.md)'s rule that only `src/env.ts` reads the environment.
@@ -77,7 +81,7 @@ The reasons for [the entry imports check](README.md).
 - **A loader awaited a function of its own named `loadTemporalPolyfill`:** `loader-awaits-local-function`.
 - **A loader made its `import()` in a function it declared after the await,** and called before it: `loader-imports-before-await`.
 
-The decisions behind each fix:
+The decisions behind each fix, as [#302](https://github.com/DetweilerRyan/split/pull/302) left the check on 2026-12-09:
 
 - **`Temporal` is found in the source, not the graph.** The graph records each module's imports, and reading the global `Temporal` needs none, so no graph can show it.
   - **Only the listed modules the walk reaches are read.** A server route file runs on the server, where `Temporal` is native, so its own code may use it.
@@ -101,6 +105,8 @@ The decisions behind each fix:
 ## A build folder of its own, since #315
 
 [#315](https://github.com/DetweilerRyan/split/issues/315): on `main` at 4fdfec2, after several merges and builds in one checkout, `next analyze` failed three times in a row with Turbopack's `AnalyzedRoute::file_content was canceled` (`GenericFailure`). It passed once `.next` was moved aside. CI, which starts clean, passed.
+
+The descriptions of the check below are as [#318](https://github.com/DetweilerRyan/split/pull/318) left it on 2026-12-09, except where a bullet gives a later date.
 
 - **The cause:** `next analyze` reads and writes the Turbopack cache `next build` keeps in `.next/cache/turbopack`.
   - Next 16.4.5's `build/turbopack-analyze` turns the cache on from `experimental.turbopackFileSystemCacheForBuild`.
@@ -128,7 +134,7 @@ The decisions behind each fix:
       | a dot allowed after the prefix    | fail       | fail     |
       | `/` allowed after the prefix      | fail       | fail     |
 
-    - **#320 made the hand check unnecessary.** It turned `ignoreStatic` off, so `npm run test:mutation:property-only -- src/env.ts` now mutates the pattern, as [mutation testing practices' sidecar](../../docs/engineering/testing/mutation-testing-practices.meta.md#testing-static-mutants-320) records.
+    - **#320 made the hand check unnecessary.** On 2026-12-10 it turned `ignoreStatic` off, so `npm run test:mutation:property-only -- src/env.ts` mutated the pattern, as [mutation testing practices' sidecar](../../docs/engineering/testing/mutation-testing-practices.meta.md#testing-static-mutants-320) records.
   - **A run stopped by SIGINT or SIGTERM removes its folder.** Node dies at once on either signal unless something listens, which skipped the removal (review round 1 of #318).
     - **The check listens for both,** and exits with 130 or 143 after removing the folder. Node can't run a listener while `spawnSync` blocks, so it reads the signal after one more turn of the event loop. Without that turn, the process ended with status 0.
     - **A Ctrl-C reaches Next too,** whose analysis then fails. So the check prints that failure before exiting with 130.
@@ -142,7 +148,7 @@ The decisions behind each fix:
   - **Keep the check's own folder, and its cache, between runs.** It would start warm, but its cache could go stale the same way after a branch switch.
 - **Its cost, measured on 2026-12-09 in a sandbox with 16 cores:**
   - **The check takes 3.6 to 4.2 s,** against 0.8 to 0.9 s after `next build`, and 4.6 s from a clean `.next`, before.
-  - **So running after the production build no longer warms it.** CI runs it there still, which costs nothing.
+  - **So running after the production build no longer warmed it.** CI still ran it there, which cost nothing.
   - **In CI, the step took 8 s,** against 9 s on `main` ([run 48405455040](https://github.com/DetweilerRyan/split/actions/runs/48405455040), against [run 48399706029](https://github.com/DetweilerRyan/split/actions/runs/48399706029)). `Tooling tests`' step took 82 s, against 75 s.
 - **The error for a failed analysis says no earlier build's cache caused it,** so an agent doesn't delete `.next` hoping to fix it. Turbopack can still crash on its own, so it says to run the check again then.
 - **The check fails when Next writes nothing to its folder,** as when `next.config.ts` ignores `THROWAWAY_DIST_DIR`. The analysis would then use `.next` again, and the export would find no snapshot. `config-ignores-throwaway-dist-dir` covers it.

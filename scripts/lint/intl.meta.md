@@ -2,6 +2,8 @@
 
 The reasons for the [`intl` rules](intl.md). Read this only when changing or questioning the rules.
 
+Each description of the rules and the repository's code below is as [#317](https://github.com/DetweilerRyan/split/pull/317) left it on 2026-12-09.
+
 ## Design
 
 - **Asked for in #300,** the follow-up the owner named in #299: the `Intl` default locale and time zone are globals read without a name. The issue asks to ban the forms lint can see, and to explain the rest.

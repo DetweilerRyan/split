@@ -4,6 +4,8 @@ Why [`check-unused-steps.ts`](check-unused-steps.ts) exists and works the way it
 
 Decided by the owner in the session on 2026-11-22 ("i want the gate"), on [#59](https://github.com/DetweilerRyan/split/issues/59), after web research that day. The owner asked for this sidecar in review on [#60](https://github.com/DetweilerRyan/split/pull/60#discussion_r4658384821), so the reasons sit beside the script.
 
+Each description of the script, its test and the repository below is as it stood on 2026-11-22, when [#60](https://github.com/DetweilerRyan/split/pull/60) merged. Checked again on 2026-12-11, `npm run lint` still passed the script both configs.
+
 ## What the research found
 
 - **Undefined and ambiguous steps:** there is consensus.

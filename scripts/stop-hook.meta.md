@@ -6,7 +6,9 @@ The hook came with the CRAP check, which the owner decided on [#63](https://gith
 
 ## Decisions
 
-- **The hook is the project's own script, not a mode of oxCrap.** It's where this project's choices live: which folders count as changes, and running `npm run lint`, `npm test` and `npm run oxcrap` in that order. oxCrap stays independent of them, and of Claude Code. It began as oxCrap's `--hook` mode, and moved here when oxCrap stopped running the tests ([feedback](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7085342018)).
+Each description of the hook below was checked against `stop-hook.ts` on 2026-12-11, except where a bullet gives its own date.
+
+- **The hook is the project's own script, not a mode of oxCrap.** It's where this project's choices live: which folders count as changes, and what runs in which order. On 2026-11-23, #64 had it run `npm run lint`, `npm test` and `npm run oxcrap`, in that order. oxCrap stays independent of them, and of Claude Code. It began as oxCrap's `--hook` mode, and moved here when oxCrap stopped running the tests ([feedback](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7085342018)).
 - **It advises and never blocks.** #63 chose advice inside the session and a gate in CI, following research that recommended both ([Stop hooks](https://fbakkensen.github.io/ai/devtools/development/2026/03/27/quality-gates-for-coding-agents-how-stop-hooks-make-validation-mandatory.html)).
   - **It sends findings through `hookSpecificOutput.additionalContext`,** which the [hooks reference](https://code.claude.com/docs/en/hooks) describes as "non-error feedback for Claude". Plain output from a Stop hook never reaches Claude.
   - **Exit code 2 and `"decision": "block"` would block instead.**
@@ -16,7 +18,7 @@ The hook came with the CRAP check, which the owner decided on [#63](https://gith
   - **An app change** runs `npm test` and oxCrap.
   - **A tooling change** runs `npm run test:tooling`, then oxCrap's own score.
   - **Lint runs once** for either.
-  - **Beyond `src/`, `app/` and `scripts/`,** the session added the root files each suite depends on: `vitest.config.ts`, `vitest.config.browser.test.ts` and `.oxcraprc.json` for the app; `vitest.tooling.config.ts`, `.oxlintrc.json`, and `.rev-dep.config.jsonc` with its test, for tooling; and `package.json` for both, since scripts and dependencies live there. The owner had said an app change is `src/` or `app/`, "as now", so the pull request lists these under "Decisions made".
+  - **Beyond `src/`, `app/` and `scripts/`,** the session on #65, on 2026-11-22, added the root files each suite depended on: `vitest.config.ts`, `vitest.config.browser.test.ts` and `.oxcraprc.json` for the app; `vitest.tooling.config.ts`, `.oxlintrc.json`, and `.rev-dep.config.jsonc` with its test, for tooling; and `package.json` for both, since scripts and dependencies live there. Later changes added more. The owner had said an app change is `src/` or `app/`, "as now", so the pull request lists these under "Decisions made".
 - **It stays quiet when nothing it watches changed since the session's last stop,** by comparing a fingerprint of the work.
   - **Why:** an [independent review](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7087852542) noted that, comparing only with the merge base, every stop on a branch with changes ran lint and the whole suite, Q&A turns included, and repeated any failure left from earlier. After research, the owner said "add the fingerprint and fix the review findings".
   - **What the research found:** Claude Code's Stop input has no "changed this turn" field, and its docs suggest a Stop hook that scans the working tree ([hooks reference](https://code.claude.com/docs/en/hooks)). Its `FileChanged` event can't watch folders, since its matcher takes literal file names. The common community pattern, a `PostToolUse` hook marking Edit and Write as dirty, misses edits made through Bash ([one test](https://pub.towardsai.net/does-your-claude-code-hook-see-every-edit-an-edit-write-matcher-saw-3-of-7-5ca1defab37e) saw 3 of 7 edits).
@@ -25,7 +27,7 @@ The hook came with the CRAP check, which the owner decided on [#63](https://gith
   - **It also guards against a reported bug,** where `stop_hook_active` stays false on repeated fires ([issue #54360](https://github.com/anthropics/claude-code/issues/54360), closed without a fix): unchanged work stays quiet whatever that flag says.
 - **On Windows, npm runs through a shell,** because it's `npm.cmd` there, which Node won't start without one.
 - **It runs lint first and the tests second, and oxCrap only when the tests pass,** since a failing test run writes no coverage report.
-- **It runs the entry imports check on app changes,** as the owner decided on #297 ([decisions](https://github.com/DetweilerRyan/split/pull/297#issuecomment-7558854857)). The check ran inside `npm run lint` until #297 moved it to a script of its own, since it needs a Turbopack compile.
+- **It runs the entry imports check on app changes,** as the owner decided on #297 ([decisions](https://github.com/DetweilerRyan/split/pull/297#issuecomment-7558854857)). The check ran inside `npm run lint` until #297 moved it to a script of its own on 2026-12-09, since it needs a Turbopack compile.
   - **`instrumentation-client.ts`, `next.config.ts` and `tsconfig.json` count as app changes,** since the check reads Next's graph, which they shape: `tsconfig.json`'s `paths` alias decides how imports resolve.
   - **It runs whether the tests pass or not,** since it doesn't read the coverage report. It adds about 3 s, measured on 2026-12-09.
 - **It doesn't add its own pointer to the CRAP procedure.** oxCrap already ends its findings with `Get help:`, from `helpUrl` in [`.oxcraprc.json`](../.oxcraprc.json) and [`oxcrap/.oxcraprc.json`](oxcrap/.oxcraprc.json).
@@ -44,4 +46,4 @@ The hook came with the CRAP check, which the owner decided on [#63](https://gith
 
 ## The advice's last line
 
-- **The advice ends "the definition of done fails on each of these",** not "CI fails on each of these", since [#329](https://github.com/DetweilerRyan/split/issues/329) made CI optional on a pull request. Found by the review round on [#332](https://github.com/DetweilerRyan/split/pull/332).
+- **From 2026-12-10, the advice ended "the definition of done fails on each of these",** not "CI fails on each of these", since [#329](https://github.com/DetweilerRyan/split/issues/329) made CI optional on a pull request. Found by the review round on [#332](https://github.com/DetweilerRyan/split/pull/332).
