@@ -32,7 +32,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    - every check in [`AGENTS.md`'s definition of done](../../AGENTS.md#definition-of-done) passed in your local run, on the commit you pushed;
    - any [CI](../engineering/ci.md) run on that commit has passed;
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
-   - any review round has ended and its findings are fixed or answered, as step 5 says;
+   - any review round has ended, as step 5 says;
    - every item under "For the owner to confirm" has been answered.
 
    ```bash
@@ -43,7 +43,8 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    - an independent review (a [round](reviewing-work.md#review-rounds)) starts;
    - any other review, such as your own or the owner's, finds something to fix;
    - a new decision changes it;
-   - a rebase conflicts.
+   - a rebase conflicts;
+   - a check fails after `main` moves, as [When `main` moves](#when-main-moves) says.
 
    After a round starts, keep it a draft until the round ends and its findings are fixed or answered. For the owner's feedback, follow [Revising work](revising-work.md). Wrong: starting a round on a ready pull request, and asking the owner in a message to hold the merge.
 

@@ -23,9 +23,9 @@ stateDiagram-v2
     planning --> starting: issue written
     starting --> reviewing: work done
     reviewing --> draft: findings fixed
-    draft --> ready: checks pass and any review round has ended and its findings are fixed or answered
+    draft --> ready: every condition step 4 of Submitting work lists
     ready --> revising: owner's feedback
-    ready --> draft: any reason step 5 of Submitting work lists, such as a review round or main moving
+    ready --> draft: any reason step 5 of Submitting work lists
     revising --> reviewing: change made
     ready --> cleaning: owner merges
     cleaning --> [*]

@@ -36,7 +36,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **For a collaborator the code receives, import no value or type that implements it, from any module.** A collaborator is a module the code hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
   - **Receive a collaborator as a parameter only where a [seam that swaps a whole collaborator](#when-two-principles-pull-apart) is earned.** Otherwise call it directly.
   - **Don't import a component the code receives to render.** Declare the props it renders the component with in the code's own terms, with or without a collaboration test.
-- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. Below a composition root, a store, service or collaborator the code passes on to a module in another file follows [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) instead. That excludes the layers it exempts.
+- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. Below a composition root, a store, service or collaborator the code passes on to a module in another file follows [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) instead. That excludes the layers earned complexity exempts.
   - **Within a layer, import a pure function directly, unless a [seam](#when-two-principles-pull-apart) is earned to invert it.** Then take it as a parameter declared in the code's own terms.
 - **Treat a deep module's internal layers as layers too,** once [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) counts them.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, a page the framework runs, or a container's [`<Name>.root.tsx`](react.md#containers).
@@ -137,19 +137,19 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Keep code beside its one user.** [Code layout](code-layout.md) says where that is, and when the code moves. Two similar pieces of code are cheaper than the wrong shared one.
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
-- **Don't build a module's interface from that of a child it renders or a hook it calls,** such as a parent's props from its child's. A type declared in the code's own module is its own, even when a helper component in the same file receives it.
+- **Don't build a module's interface from that of a child it renders or a hook it calls,** such as a parent's props from its child's. A helper component in the same file is part of the code, so a type the module declares for it isn't a receiver's interface.
   - **Apply it below a composition root.**
   - **Inside [one of our own layers](composition-roots.md#our-own-layers-and-libraries), [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s same-layer types stand.**
   - **An adapter may hand its layer's types to its library.**
   - **Count a deep module's internal layers once they're earned.** Each is then exempt the way one of our own layers is.
   - **A root may type what it passes by the types its receivers declare,** since fitting implementations to them is its job.
   - **So may the module that renders the real components into a container's slots for its root,** as [React](react.md#containers) says. Only the root and stories import it.
-  - **Tests, stories and test helpers, such as a `.testing` fake, count as roots.**
-  - **Pass a child in rather than a dependency through.** When a component passes a store, service or collaborator on to a child, take the child in instead, even if it also calls it. Take it as an element or `children`, as [React](react.md#code-design-principles) says, or through `slots` if it's a container.
-  - **If it must carry the dependency, declare its type in its own terms,** not by the type the child or hook declares. That includes one it passes to a hook, since a hook can't be passed in. The compiler checks the fit.
+  - **Tests, stories and test helpers, such as a `.testing` fake, count as roots for this rule.**
+  - **Pass a child in rather than a dependency through.** When a component passes a store, service or collaborator on to a child, take the child in instead, even if it also calls the dependency. Take it as an element or `children`, as [React](react.md#code-design-principles) says, or through `slots` if it's a container.
+  - **If it must carry the dependency, declare its type in its own terms,** not by an interface another module of ours declares. That holds whether it passes the dependency to a child, a hook or a function. The compiler checks the fit.
   - **Banned, below a root and outside an is-a wrapper:**
     - **a receiver's own interface:** anything a child it renders or a hook it calls declares for what it receives, in any form. That covers a `Pick`, `&`, `Omit`, `ComponentProps`, an indexed member, and its exported name. A private helper function that returns one is part of the component that passes the value on. A type written out in the code's own words is its own, even when it matches the child's exactly;
-    - **a dependency's interface the code passes on:** an interface another module of ours declares for a store, service or collaborator. It's banned when the code passes that dependency to a module in another file: a child, a hook or a plain function. That holds even if it also calls it. A helper in the same module is the code's own.
+    - **a dependency's interface the code passes on:** an interface another module of ours declares for a store, service or collaborator. It's banned when the code passes that dependency to a module in another file: a child, a hook or a plain function. That holds even if it also calls the dependency. A helper in the same module is the code's own.
   - **Allowed: every other kind,** such as:
     - **values:** domain types, plain data, and immutable value objects such as a Temporal value or a read-only URL;
     - **the platform and library vocabulary _core and shell_ lets code use as its own terms;**
@@ -162,11 +162,9 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **The examples below illustrate the kinds; they don't list them.**
 - **For a function in another module that isn't a component or hook, use the named value types it declares.** A function's named value types are shared vocabulary, not its private interface.
   - **Apply it where the bullet above applies.**
-  - **Derive freely from a function in the code's own module, or inside [one of our own layers](composition-roots.md#our-own-layers-and-libraries).**
-  - **An adapter may derive a type from a function of the library it implements,** when that function names no type.
   - **A receiver's own interface stays banned,** when a child it renders or a hook it calls declares the type for what it receives.
   - **Derive a type from a function's or hook's signature only in a wrapper that forwards to it.** That covers `Parameters`, `ReturnType` and an indexed member of either.
-  - **Elsewhere, when a function or hook names no type, declare your own, or give it a named type.**
+  - **When a function or hook names no type, declare your own, or give it a named type.**
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
 
 ```ts

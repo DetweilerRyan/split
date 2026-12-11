@@ -255,7 +255,7 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
 - **Repetition the compiler checks counts toward keeping both copies,** the [owner's addition](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626584129) of 2026-12-11.
   - **The case:** on 2026-12-11, on #363, a list component typed its props through its row's type. The owner [had it declare its own props again](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
   - **Why:** the list composes the rows, so it states its own contract. A change to the row's props fails the list's typecheck, so the copies can't drift apart unnoticed.
-- **The `roundMinutes` and `TripCard` "wrong" examples are merges the owner rejected on #363,** with made-up names: [a mode option](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386) added only to merge two functions, and [props stated in another component's terms](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
+- **The `roundMinutes` and `TripCard` "wrong" examples are merges the owner rejected on #363,** with made-up names. One is [a mode option](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386) added only to merge two functions. The other is [props stated in another component's terms](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
 - **The `BookingPanel` "wrong" example comes from the owner's compose-first decision,** and the `FeeBadge` one from the function decision, both below.
 
 ### Not building on a used module's interface: the owner's decisions
@@ -280,13 +280,12 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
 - **Kind 1 covers only "a child it renders or a hook it calls"** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634922062)). This reversed the session's widening to "a function it calls".
   - "For a function, use its named types. A function's named value types are shared vocabulary, not its private interface."
   - "Derive with `Parameters<typeof f>` only in a wrapper that must track that function."
-  - **Sources, checked on 2026-12-11:** [LogRocket](https://blog.logrocket.com/?p=213588), which redirects to its post on utility types, says not to derive a type that is "part of a public contract". It gives `Parameters<typeof fn>` for "a wrapper around a function".
+  - **Sources, checked on 2026-12-11:** [LogRocket](https://blog.logrocket.com/?p=213588) redirects to its post on utility types. It says not to derive a type that is "part of a public contract". It gives `Parameters<typeof fn>` for "a wrapper around a function".
   - [An Effective TypeScript summary](https://skills.sh/marius-townhouse/effective-typescript-skills/function-type-expressions) uses `typeof fn` "to match existing function signatures".
   - The owner cited DDD's shared kernel: small, immutable value types shared by caller and callee. The [shared kernel page](https://ahmed-bhs.github.io/hexagonal-maker-bundle/advanced/shared-kernel.html) opened.
   - [Evans's DDD Reference](https://domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) opened, but the sandbox couldn't extract the PDF's text, so it wasn't checked.
-- **Kind 2 holds even when the code also calls the dependency** ([same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634922062)). The owner's earlier kind 2 was "a dependency's interface the code only passes on", one "the code hands on rather than calls" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). The comment records that the owner confirmed the session's change, with the reason: "Passing the dependency on is what counts, so the component declares its own type or composes." [Principle 4](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) states it once.
-
-- **Kind 2 covers any module in another file** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7635417213)): "a store, service or collaborator that the code passes on to any module in another file, whether a child, a hook or a plain function". This reversed the session's narrowing to "child or hook".
+- **Kind 2 holds even when the code also calls the dependency** ([same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634922062)). The owner's earlier kind 2 was "a dependency's interface the code only passes on". It was one "the code hands on rather than calls" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). The comment records that the owner confirmed the session's change. Its reason: "Passing the dependency on is what counts, so the component declares its own type or composes." [Principle 4](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) states it once.
+- **Kind 2 covers any module in another file** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7635417213)). It covers "a store, service or collaborator that the code passes on to any module in another file, whether a child, a hook or a plain function". This reversed the session's narrowing to "child or hook".
   - "A helper in the same module is still the code's own."
   - "Same-layer code stays exempt."
   - "Values passed to functions stay allowed, as shared vocabulary."
@@ -304,13 +303,16 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
 - **A value or vocabulary type stays allowed when a child or hook uses it too, unless that child or hook declares it.** This keeps the plain-data line under kinds. "For what it receives" keeps a hook's own return type allowed. It sorts `DecimalInput`'s own `FieldCommit` as banned, and keeps `children: ReactNode` allowed.
 - **The function rule's scope,** after the review of 1784b02:
   - **It covers a function that isn't a component or hook,** and a receiver's own interface still wins. So `IdentityMemory`, a hook's type, stays banned. So does `FieldCommit`, though a plain function also returns it, since `DecimalInput` declares it for what it receives.
-  - **It applies where the ban on building from a child's interface does,** so roots, tests and same-layer code are exempt. On 2026-12-11, `purchasedAt.test.ts` derived a type with `Parameters<typeof …>`.
+  - **It applies where the ban on building from a child's interface does,** so roots, tests and code inside our own layers are exempt. On 2026-12-11, `purchasedAt.test.ts` derived a type with `Parameters<typeof …>`.
   - **It covers every form derived from a signature:** `Parameters`, `ReturnType` and an indexed member. Each would otherwise reopen the private interface the owner's rule closes.
 - **A type written out in the code's own words is its own,** even when it matches the child's exactly. The compiler checks the fit, which is what the owner's compose-first decision asks.
 - **The function rule's scope,** after the review of fe5fd61:
   - **It covers a function in another module.** One in the code's own module, or inside one of our own layers, is exempt. On 2026-12-11, `amount.ts`, `roomSnapshot.ts` and `receiptSeed.ts` in `src/domain/` derived types from their own module's schemas and functions.
-  - **An adapter may derive from its library's functions** when they name no type. This applies the owner's earlier decision that an adapter may hand its layer's types to its library. On 2026-12-11, `yjsProvider.ts` typed a cache as `ReturnType<typeof createClient>`.
-  - **A type declared in the code's own module is its own,** even when a helper component in the same file receives it. This applies the owner's "a helper in the same module is still the code's own" to both kinds. It replaces the session's earlier "a helper component in the same file counts as a child", made after the review of 050fd92.
+  - **Code inside one of our own layers may derive freely, adapters included.** The exemption is about where the code is. This applies the owner's "within a layer, the layer's types stand", and that an adapter may hand its layer's types to its library.
+  - **On 2026-12-11, `yjsProvider.ts` typed a cache as `ReturnType<typeof createClient>`,** though `createClient` names its type, `Client`. It's inside `src/sync/`, so it's allowed.
+  - **An earlier adapter bullet covered only a library function that names no type.** It missed that case, so it went.
+  - **A helper component in the same file is part of the code,** so a type the module declares for it isn't a receiver's interface. This applies the owner's "a helper in the same module is still the code's own" to both kinds.
+  - **It replaces two earlier session wordings.** "A helper component in the same file counts as a child" came after the review of 050fd92. "A type declared in the code's own module is its own" also let in a local alias of a child's props.
   - **It covers a hook's signature too,** so `ReturnType<typeof useX>` can't type a child's prop below a root, outside a wrapper that forwards to the hook.
   - **"A wrapper that forwards to it"** names the function-tracking wrapper, so it isn't confused with the is-a wrapper.
 - **A deep module's earned internal layers are each exempt the way one of our own layers is.** Principle 4 words the threshold once, and _core and shell_ points there.
@@ -336,7 +338,7 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
 
 Wordings #371 tried on 2026-12-11, each with the reason it went:
 
-- "Let each module state the interface it takes in its own terms, not through another module's type": it forbade a root's fit, an `<input>` wrapper and shared domain types.
+- "Let each module state the interface it takes in its own terms, not through another module's type". It forbade a root's fit, an `<input>` wrapper and shared domain types.
 - "A wrapper that extends the element it wraps": a card could call itself the map's wrapper.
 - "Shared domain types", then "domain types from `src/domain/`" with a closed allowed list: it banned ordinary data props.
 - "A module only the root and stories import to render the real components": it fitted any component a page imports.
