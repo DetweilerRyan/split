@@ -92,7 +92,7 @@ export function vitestArgs(run: VitestRun): readonly string[] {
 }
 
 /** The module a command line names, by path from `root`, or why it can't be checked. */
-export function moduleArgument(
+function moduleArgument(
   args: readonly string[],
   root: string,
 ): { readonly module: string } | { readonly error: string } {

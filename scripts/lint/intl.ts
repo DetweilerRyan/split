@@ -257,18 +257,12 @@ function globalsReached(context: Context, program: ProgramNode) {
   return [...scope.through, ...configured].map(reached);
 }
 
-/**
- * Passes each global the file reaches, from `program`, to the check `checks` holds under its name.
- * A global with no check there, such as `Temporal` for a rule about locales, goes to none.
- */
-function checkGlobals(
-  context: Context,
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
-  program: ProgramNode,
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
-  checks: ReadonlyMap<string, (node: AnyNode) => void>,
-) {
-  for (const global of globalsReached(context, program)) checks.get(global.name)?.(global.node);
+/** The nodes that reach the global called `name`, in the file `program` is, as `globalsReached` finds them. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
+function reachesOf(context: Context, program: ProgramNode, name: string): readonly AnyNode[] {
+  return globalsReached(context, program)
+    .filter((global) => global.name === name)
+    .map((global) => global.node);
 }
 
 /**
@@ -330,14 +324,8 @@ export const noDefaultLocale: Rule = {
     }
     return {
       'Program:exit'(program) {
-        checkGlobals(
-          context,
-          program,
-          new Map([
-            ['Intl', checkIntl],
-            ['navigator', checkNavigator],
-          ]),
-        );
+        reachesOf(context, program, 'Intl').forEach(checkIntl);
+        reachesOf(context, program, 'navigator').forEach(checkNavigator);
       },
       CallExpression(node) {
         const method = memberName(node.callee);
@@ -407,14 +395,8 @@ export const noDefaultTimeZone: Rule = {
     }
     return {
       'Program:exit'(program) {
-        checkGlobals(
-          context,
-          program,
-          new Map([
-            ['Intl', checkIntl],
-            ['Temporal', checkTemporal],
-          ]),
-        );
+        reachesOf(context, program, 'Intl').forEach(checkIntl);
+        reachesOf(context, program, 'Temporal').forEach(checkTemporal);
       },
       CallExpression(node) {
         const method = memberName(node.callee);
