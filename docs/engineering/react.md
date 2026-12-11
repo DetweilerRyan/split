@@ -127,7 +127,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
 - **[Core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it):** a component is shell.
   - **Read a business result from the domain,** such as a share or a total, rather than computing it in the component.
   - _(client)_ **Keep a decision about the UI only,** such as whether a dialog is open, in the component or hook. If it's more than wiring, write it as a pure function beside them.
-  - **Take a configuration value, such as a limit, through a `config` prop the component declares,** as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says.
+  - **Take a configuration value, such as a limit, through a `config` prop or argument the component, hook or function declares,** as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says.
   - **Take a store or service through a `deps` prop or hook argument.** Type it by an interface the component or hook declares, as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. The exception is a platform capability a root provides through a context, as [Browser APIs](#browser-apis) says.
 - **[Contained state](code-design-principles.md#2-contained-state-keep-state-minimal-immutable-and-contained):**
   - _(client)_ **Derive a value from props or the snapshot during render.** Don't copy it into `useState`, which then drifts from its source.

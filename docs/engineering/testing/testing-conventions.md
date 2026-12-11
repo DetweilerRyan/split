@@ -97,7 +97,7 @@ Two kinds of test sit outside these projects:
 
   A test can then hand it a plain fake object, with no mocking. Design other new code this way too, where it costs little.
 
-- **Passing in isn't inverting.** Taking a dependency as a parameter passes it in. The code inverts it only when it also meets [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s definition of dependency inversion.
+- **Passing in isn't inverting.** Taking a dependency as a parameter passes it in. The code inverts it only when it also meets [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s one-sentence definition of inverted.
 
   A [collaboration test](collaboration-testing-conventions.md#collaboration-and-contract-tests) needs the dependency inverted.
 

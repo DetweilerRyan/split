@@ -23,6 +23,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Keep effects in the shell, and decisions out of it where you can.** The shell reads and writes the outside world, and passes plain values to the code that decides. A decision that exists only because of the machinery, such as whether a dialog is open, stays out of `src/domain/`. If it's more than wiring, write it as a pure function beside the shell code that uses it.
 - **Pass effects into the code that decides as arguments.** Pure logic then needs no fakes. The rest fakes, with plain objects, only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow. [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says how.
 - **Declare each dependency the code receives as an interface in its own terms** (dependency inversion), such as `{ readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }`. This holds below a composition root, across the boundaries the bullets below name. The bullet on globals defines a root.
+  - **Code inverts a dependency when it declares the dependency's interface in its own terms and imports nothing that implements it.**
   - **Invert every kind of dependency the code receives:** a service injected through `deps`, a collaborator passed as a parameter, or a component a React container renders.
   - **Write it in domain types.**
   - **Let the root pass in the implementation,** which fits through structural typing.
@@ -35,15 +36,16 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **Count as our own layers `src/sync/`, `src/services/`, and a server's service modules.** A service module is a module under `app/api/_<name>/` that holds state or does I/O.
   - **Import no value or type that implements it from a library that does I/O, storage, network, time or randomness either.**
   - **Let an adapter, the module that implements an effect, import that effect's library.** Code that uses the adapter declares its own interface, as with an adapter over a global.
-- **In UI below a composition root, import nothing from our own layers, values included.** UI is `app/`, `src/components/` and `src/hooks/`.
+- **In `app/`, `src/components/` and `src/hooks/`, below a composition root, import nothing from our own layers, values included.** In `app/` that covers pages and server routes alike.
   - **Tests and stories are exempt.** They arrange cases with the real store, as a root does.
   - **Put a hook where [Code layout](code-layout.md#where-a-module-goes) says,** not in those layers.
   - **Take a value from those layers through the root,** as the bullets on what a root passes down say.
-- **For a collaborator, import no value or type that implements it, from any module.** A collaborator is another module passed in for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests). Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
+- **For a collaborator, import no value or type that implements it, from any module.** A collaborator is another module the code receives and hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
+- **Don't import a component the code receives to render.** Declare the props it renders the component with in the code's own terms, with or without a collaboration test.
 - **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store.
 - **Treat a deep module's internal layers as layers too,** once its internals grow complex enough to need them.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
-  - **Everything below a root receives what it needs from the root,** through the objects that the bullet on passing down from the root names.
+  - **Everything below a root receives what it needs from the root:** `config`, `deps`, collaborators as parameters it declares, and plain data and handlers. A React container's collaborators come through `slots`.
   - **Use the framework's own way of passing values down only where its guide allows,** such as a React context, which [React](react.md#browser-apis) keeps for a platform capability.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
   - **Leaving out a locale or time zone reads the runtime's default,** as an `Intl` format or a `toLocale*` call given none does. Pass the root's.
@@ -54,15 +56,15 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **Test it by asking whether a test could pass a fake without replacing a global.**
   - **[React](react.md#containers) and [Next.js](nextjs.md#composition-roots) say which files are roots.**
 - **Pass down from the root what the code below it needs, in objects the code declares.**
-  - **`deps` are dependency injection of services:** the root passes them in. The code declares the `deps` type in its own terms, which inverts them.
-  - **`config` is injected configuration.**
+  - **Take configuration through a `config` object,** as a component's `config` prop, or a hook's or function's `config` argument. It's injected configuration.
+    - **A configuration value is a limit, size, duration or threshold that could be set differently.**
+    - **Below a root, neither import a configuration value nor hard-code one,** even from `src/domain/` or in the module itself.
+    - **Fixed wording isn't configuration,** and nor is an invariant of a module's own logic used inside that module.
+  - **Take injected services through one `deps` object,** as a component's `deps` prop, or a hook's or function's `deps` argument.
+    - **A service is a store, scheduler, clipboard, clock, fetcher or other effect passed in.**
+    - **`deps` are dependency injection.** Declaring their type in the code's own terms is what inverts them.
+    - **Take everything from our own layers through `deps`, pure functions included,** since the rule above on `app/`, `src/components/` and `src/hooks/` covers values.
   - **In React, a container receives the components it renders through `slots`,** as [React](react.md#containers) says.
-  - **A configuration value is a limit, size, duration or threshold that could be set differently.**
-  - **Below a root, neither import a configuration value nor hard-code one,** even from `src/domain/` or in the module itself.
-  - **Take configuration through a `config` object,** as a component's `config` prop or a function's `config` argument.
-  - **Fixed wording isn't configuration,** and nor is an invariant of a module's own logic used inside that module.
-  - **Take injected services through one `deps` object,** as a component's `deps` prop or a function's `deps` argument. A service here is a store, scheduler, clipboard, clock, fetcher or other effect passed in.
-  - **Take everything the code needs from a service module through `deps`,** pure functions included.
   - **Have the root build `config` and `deps` once,** so each keeps one identity.
   - **Keep `config`, `deps` and a container's `slots` apart.**
   - **Pass ordinary data and handlers as plain props.**
@@ -81,13 +83,15 @@ Here a hook and a row each declare what they call of a store:
 ```ts
 // Wrong: the interfaces are the store's, so the hook and the row import the layer that implements them.
 import type { BookingStore } from '@/sync/bookingStore';
-function useRebooking(deps: { readonly store: Pick<BookingStore, 'moveBooking'> }) {}
+type RebookingDeps = { readonly store: Pick<BookingStore, 'moveBooking'> };
+function useRebooking(deps: RebookingDeps) {}
 type BookingRowProps = { readonly onRename: BookingStore['renameBooking'] };
 
 // Right: each declares what it calls, in domain types, and the root passes the store's methods.
-function useRebooking(deps: {
+type RebookingDeps = {
   readonly store: { readonly moveBooking: (id: BookingId, slot: TimeSlot) => void };
-}) {}
+};
+function useRebooking(deps: RebookingDeps) {}
 type BookingRowProps = { readonly onRename: (id: BookingId, name: string) => void };
 ```
 
@@ -217,14 +221,16 @@ type Rate =
 ## When two principles pull apart
 
 - **Core and shell wins over earned complexity for a business rule,** which goes in `src/domain/` even with one user, as [Code layout](code-layout.md) says.
-- **Core and shell wins over earned complexity for configuration.** A configuration value goes in a `config` object even with one value and one caller.
+- **Core and shell wins over earned complexity for configuration.** A configuration value goes in `config`, even with one value and one caller.
   - **A `config` value has no default,** so earned complexity's "default each option" doesn't apply to it.
 - **Least power and deep modules split a set of cases by where it varies.** A closed set handled in one module is a union with a `switch`. When the same `switch` recurs across modules, or a second implementation of those cases lives outside the module, it's an interface. A registry comes after both, as _least power_ says.
-- **Earned complexity gives way to inversion, as core and shell defines it, for a collaborator of code inverted for a collaboration test.** It's a parameter even while it's passed in real, before it has tests of its own. The collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
+- **For a collaboration test, earned complexity gives way to core and shell's inversion of each collaborator.** It's a parameter even while it's passed in real, before it has tests of its own. The collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
 - **A collaborator, store or service of code inverted for a collaboration test has no default,** even an effect such as a browser global.
   - **So earned complexity's "default each option" doesn't apply to it.** Its composition root passes it in, as [Collaboration and contract tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) says.
 - **An interface that code below a root declares to invert a dependency is a type the code owns.** Neither earned complexity nor deep modules counts it as a seam, even with one implementation behind it.
-- **Passing an effect, store or service in, as core and shell asks, needs no justification under earned complexity.** It isn't a parameter or an injection point that principle counts. An injection point lets a caller swap a whole collaborator, as a container's slots do for the [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) that collaboration testing conventions describe. Add one only when _earned complexity_'s test is met, which for a collaboration test is [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost).
+- **Passing a store or service in through `deps`, as core and shell asks, needs no justification under earned complexity.** A service in `deps` isn't a seam that swaps a whole collaborator.
+- **A seam that swaps a whole collaborator is what earned complexity counts,** where it says "injection point". A container's slots are one, for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests).
+  - **Add one only when _earned complexity_'s test is met.** For a collaboration test, that's [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost).
 
 ## Changing this document
 

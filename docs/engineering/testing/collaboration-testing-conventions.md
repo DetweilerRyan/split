@@ -15,7 +15,7 @@ Every test also follows [Testing conventions](testing-conventions.md). For React
 Some code's job is wiring collaborators that have tests of their own. For example, it calls what a caller passes in, and passes on what each returns. A test through the real collaborators would repeat their tests. Once [When a collaboration test earns its cost](#when-a-collaboration-test-earns-its-cost) says it's worth it, test such code with a collaboration test. Then invert its dependencies, so the test can pass them in.
 
 - **Its dependencies are of two sorts:**
-  - **A _collaborator_** does work the code delegates to it, such as another module the code hands part of its job to.
+  - **A _collaborator_** does work the code delegates to it, such as another module the code hands part of its job to. A component a React container renders is one, received through `slots`.
   - **A _store or service_** is state the code reads and changes, such as a document's store. Or it's an effect the code reaches outside itself for, such as an exchange-rate fetcher, or the clipboard at the edge. It counts whether the code uses it or hands it on.
 - **Invert every dependency the code can take as a parameter,** as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) defines it:
   - **Import no value or type that implements a dependency, where core and shell rules it out.**
@@ -25,7 +25,7 @@ Some code's job is wiring collaborators that have tests of their own. For exampl
   - **Give none of them a default.**
   - **Call the rest directly,** and let them run for real:
     - what the code can't take as a parameter, such as something its framework requires it to call directly rather than receive as a value;
-    - pure functions, which need no fake.
+    - pure functions from modules [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) lets the code import, such as `src/domain/`'s, which need no fake.
 - **Wire in the real dependencies at a composition root,** as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) defines one. It imports the real dependencies and passes them in, and the type checker checks each against its interface there.
 - **Bind nested inverted code at the root.** The root binds the nested code's dependencies to it before passing it in, so the outer code never sees them. Where the code takes a function to call, the root passes one that calls the nested code. That function passes on what the outer code gives it, plus the nested code's own dependencies.
 - **In the collaboration test, fake each collaborator that has contract tests.** Check only how the code uses them: what it gives each one, and what it does with what each gives back or calls. Leave a collaborator's own work to its own tests.
@@ -60,7 +60,7 @@ The interfaces, parameters, composition root and fakes in [Collaboration and con
   - **Invert code when its test would start repeating its collaborators' tests,** not because it may grow into wiring code.
   - **In code no collaboration test has earned yet, don't give a collaborator a parameter** just so a test can fake it later.
 - **The collaboration test earns the parameters as a set.** Once you've earned it, make every collaborator a parameter, even one the test passes in real until it has tests. Then one composition root wires them all.
-- **A store's or service's parameter isn't an injection point,** so earned complexity doesn't count it, as [code design principles](../code-design-principles.md#when-two-principles-pull-apart) say. It passes a dependency in rather than swapping a whole collaborator. Keep its interface as small as any other.
+- **A store or service in `deps` isn't a [seam that swaps a whole collaborator](../code-design-principles.md#when-two-principles-pull-apart),** so earned complexity doesn't count it. Keep its interface as small as any other.
 - **Use the least powerful seam that works,** as _least power_ asks.
   - **Prefer taking a result the caller has already made,** which the code only places or passes on, without calling into it. The test passes its own results, and the code declares no other interface.
   - **Take a function, or an object whose methods it calls, only when the code calls it with values it computes.** Its composition root passes one that calls the real collaborator. It adds anything the code doesn't compute, so the code never sees it.
