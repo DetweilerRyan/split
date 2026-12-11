@@ -10,7 +10,7 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
 
 ## A dependency's type
 
-- **The case:** on 2026-12-07, #243's token route took a `LiveblocksTokens`, whose one method issued a token. The owner, on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497263985): "it is named like it is a collection of tokens not as a service for requesting tokens."
+- **The case:** in #243's review, on 2026-12-07, its token route took a `LiveblocksTokens`, whose one method issued a token. The owner, on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497263985): "it is named like it is a collection of tokens not as a service for requesting tokens."
 - **The decision,** in the same comment: `RoomTokenIssuer`, `RoomProvisioner`, and a vendor-neutral error, which became `SecretKeyRefusedError`.
   - **Not chosen:** `LiveblocksTokenIssuer`, `LiveblocksTokenService`, `LiveblocksAuth` with `authorize`, `RoomGateway`, `RoomAdmin` and `RoomRegistry`.
   - **`RoomStore` was turned down:** "let's not overload "Store" since it's already a commonly used term for frontend react state managment."
@@ -21,7 +21,7 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
   - **The technology in the implementation's name:** [Xebia, How to name abstract types](https://xebia.com/blog/how-to-name-abstract-types/) and [OctoPerf, Impl classes are evil](https://blog.octoperf.com/impl-classes-are-evil/) name implementations after their technology, such as `MySqlPersonRepository`.
   - **"Issuer" over "Provider":** an issuer is who creates a token, as in JWT's `iss` claim. "Provider" often means an identity provider in auth.
   - **No consensus beyond these:** hexagonal-architecture writers disagree on port names. Some suggest `ForStoringRooms`, while others say such names are rarely used.
-- **The `open<Type>` rule was removed** on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7500069420). The owner asked why `openTokenIssuer` was a factory. From 2026-12-07, the seams read their client when called, so building one couldn't throw. The routes passed them as plain objects. No code took a factory, so the rule had nothing to name.
+- **The `open<Type>` rule was removed** on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7500069420). The owner asked why `openTokenIssuer` was a factory. From 2026-12-08, when #243 merged, the seams read their client when called, so building one couldn't throw. The routes passed them as plain objects. No code took a factory, so the rule had nothing to name.
 - **`SecretKeyRefusedError` became `ServerNotSetUpError`** in the same change. On 2026-12-08, one error covered a missing, malformed or refused key, which both routes answered alike. The name still said what went wrong.
 - **What would reopen it:** a second service behind one of these types would confirm the rule. A type that only ever wraps one service, and gains nothing from a role name, would question it.
 
@@ -42,4 +42,4 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
 ## Older names
 
 - **Older types were renamed to the rule** on [#244](https://github.com/DetweilerRyan/split/issues/244), as the owner asked on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497612676), rather than left as they were. [#244](https://github.com/DetweilerRyan/split/issues/244), closed 2026-12-08, listed `RateService` and `IdentityProvider`.
-- **`RoomProvider`, named for Yjs's provider, kept its name.** "Provider" is Yjs's own word for what connects a document to its sync, and it names no service, as [#244](https://github.com/DetweilerRyan/split/issues/244) decided.
+- **`RoomProvider`, named for Yjs's provider, kept its name** on #244, closed 2026-12-08. "Provider" is Yjs's own word for what connects a document to its sync, and it names no service, as [#244](https://github.com/DetweilerRyan/split/issues/244) decided.

@@ -6,7 +6,7 @@ The rules serve [_one shared table_](design-principles.md#7-one-shared-table-eve
 
 ## The owner's direction
 
-Given in the Claude Code session on 2026-12-10, while these documents were written: **"emphasise what Yjs and CRDTs give us, because it isn't really optimistic updates."** The first draft framed a person's own edits as optimistic updates. That framing implies a server that may refuse an edit, and so a pending state and a rollback. Neither exists here. The owner asked that each claim be checked against Sync and the code. **(house choice)**
+Given in the Claude Code session on 2026-12-10, while these documents were written: **"emphasise what Yjs and CRDTs give us, because it isn't really optimistic updates."** The first draft framed a person's own edits as optimistic updates. That framing implies a server that may refuse an edit, and so a pending state and a rollback. Neither existed in the code on 2026-12-10. The owner asked that each claim be checked against Sync and the code. **(house choice)**
 
 So the document says what the room does, and its rules follow from that:
 
@@ -39,7 +39,7 @@ Later decisions, the same day, narrowed and settled parts of it:
 - **The section's descriptions moved here in the sixth review of #353, on 2026-12-10:** a change applies to this phone's copy at once, every phone ends up with the same room, and only what needs storage, the network or another phone waits. [What was checked](#what-was-checked) and [Waiting](#waiting) give their grounds. "Someone who leaves fades out" went too, since [Layout and motion](layout-and-motion.md#what-may-move) owns how things leave. **(house choice)**
 - **Online people only, frozen and dimmed while offline:** the owner's decisions on [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590787413), after [the decisions on who's in the room](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7590475830). **(house choice)**
 - **Nobody in the room until they've said who they are,** with the receipt they're joining shown first: the owner's decisions on [#339](https://github.com/DetweilerRyan/split/issues/339#issuecomment-7594429056). **(house choice)**
-- **Whose claim each one is** was what the room stored, when checked in the code on 2026-12-10, so it's what the screen can show truthfully. Figma shows who is changing what, from the session's knowledge of the product, not [the linked post](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), which covers only the sync technology **(anecdote)**, unverified. The room had no record of who tapped, so it doesn't. Showing that, rather than a conflict dialog, is a design choice. **(opinion)**
+- **Whose claim each one is** was what the room stored, when checked in the code on 2026-12-10, so it's what the screen can show truthfully. Figma shows who is changing what, from the session's knowledge of the product, not [the linked post](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), which covers only the sync technology **(anecdote)**, unverified. On that date the room had no record of who tapped, so the rules don't ask to show it. Showing that, rather than a conflict dialog, is a design choice. **(opinion)**
 - **Freezing and dimming are separate rules,** one instruction each. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
 
 ## Waiting

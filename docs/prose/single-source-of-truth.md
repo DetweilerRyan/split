@@ -37,8 +37,10 @@ Every fact in this repository is written in one place, its **owner**, and everyt
 
 Code changes far more often than the rules it follows. A document that names the code applying each rule has to change whenever that code does. Over time, a document should change less often, not more.
 
+A **rules document** is any document that isn't a sidecar: the documents under `docs/`, `AGENTS.md`, `README.md`, a tool's README and a skill file. The bullets below say where `README.md` and a tool's README differ.
+
 - **Write a rule in terms of what to do,** not of whether the app follows it yet. Don't describe what the code does today, or where it breaks a rule.
-- **Name no file, line, component, function or class that follows or breaks a rule.**
+- **Name no file, line, component, function or class that follows or breaks a rule** in a rules document or a skill.
 - **Put a gap between a rule and the code in an issue,** not in the document.
 - **Name code only where the name is the point:**
   - the file or module the reader opens or changes, such as a rule's config file, a procedure's module, or its script;
@@ -46,7 +48,7 @@ Code changes far more often than the rules it follows. A document that names the
 - **Make up an example's names, and never take an example from the codebase,** except a fact the code owns, as [rule 4](#rules) says. Write it about something the app doesn't have, so no code change makes it stale.
 - **A tool's own documentation describes the tool's code.** A script's README names its files and options, since they're what it documents.
 - **The README describes what the app is and does,** as its row in the table above says.
-- **Describe the code in a sidecar only as a dated historical claim,** such as "On 2026-12-11, `ItemList` declared its own props". A dated claim records what was true then, so it can't drift.
+- **Describe the code in a sidecar only as a dated historical claim,** such as "On 2026-01-15, `VoucherList` declared its own props". A dated claim records what was true then, so it can't drift.
   - **Put the date in the sentence,** or on a heading or list the claim sits under.
   - **Leave an undated description of the code out of a sidecar.**
 - **Avoid linking an issue or pull request from a rules document or a skill.** To point at open gaps, link a label's issues.

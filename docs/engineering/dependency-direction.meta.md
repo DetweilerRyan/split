@@ -13,29 +13,29 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 ### The `src/` layers
 
 - **Asked for on [#94](https://github.com/DetweilerRyan/split/issues/94),** to keep the import direction one way between the layers in [code layout](code-layout.md). Why the layers are as they are, with the owner's words, is in [its sidecar](code-layout.meta.md), including why `src/sync/` isn't allowed `src/services/`.
-- **`domain-imports-domain-and-utils` and `utils-imports-utils` are the names #94 gave.** The services and sync rules follow the same pattern.
-- **`utils-imports-utils`** keeps domain logic from creeping back into `src/utils/` through a helper that imports it (#94).
-- **The UI folders have no rule:** they may import every layer.
+- **`domain-imports-domain-and-utils` and `utils-imports-utils` are the names #94 gave.** On 2026-11-24, the services and sync rules followed the same pattern.
+- **`utils-imports-utils`** was added on 2026-11-24 to keep domain logic from creeping back into `src/utils/` through a helper that imports it (#94).
+- **On 2026-11-24, the UI folders had no rule:** they could import every layer.
 - **The sync layer may not import `src/env.ts`,** since #299's third pull request, on 2026-12-09. The rule had been `sync-imports-sync-domain-utils-and-env`, and became `sync-imports-sync-domain-and-utils`.
   - **Why it was allowed:** the owner put the app's environment in `src/env.ts` on [#221](https://github.com/DetweilerRyan/split/pull/221#issuecomment-7334178620), and on 2026-12-02 the sync providers read it.
   - **Why it went:** the sync layer stopped reading the environment on #306, on 2026-12-09, once the room's root parsed it and passed the Liveblocks server in. The owner removed the unused allowance in [review round 1 of #312](https://github.com/DetweilerRyan/split/pull/312#issuecomment-7564605708).
 - **On 2026-11-24, each test's throwaway project held one file per ruled folder,** because `--lint-config-rules` fails a rule whose pattern matches nothing. A test per folder checked that a missing folder fails.
-- **On 2026-12-08, it also held a file in every other folder a rule's `allow` could be widened to,** such as `src/data/` and `app/`, and each boundary test asserted the config lint passed. A widened rule then fails on the import it lets through, not on a glob matching nothing. Checked in #94's review by widening the domain rule to `src/server/**/*`: only the boundary assertion for `src/server/guard.ts` failed. On 2026-12-08, [#240](https://github.com/DetweilerRyan/split/issues/240) deleted `src/server/`, so the tests no longer held a file there.
+- **On 2026-11-24, it also held a file in every other folder a rule's `allow` could be widened to,** such as `src/data/` and `app/`, and each boundary test asserted the config lint passed. A widened rule then fails on the import it lets through, not on a glob matching nothing. Checked in #94's review by widening the domain rule to `src/server/**/*`: only the boundary assertion for `src/server/guard.ts` failed. On 2026-12-08, [#240](https://github.com/DetweilerRyan/split/issues/240) deleted `src/server/`, so the tests no longer held a file there.
 
 ### Only `app/api/` imports `app/api/`
 
 - **The owner's decision on [#239](https://github.com/DetweilerRyan/split/pull/239#issuecomment-7364101050),** recorded with the server-only exception in [code layout's sidecar](code-layout.meta.md#server-only-code-beside-its-route).
-- **`restrictedDirectImportersDetection`, not a module boundary:** a boundary limits what a folder imports, and this limits who imports a folder. A boundary would need a pattern for every folder outside `app/api/`, and on 2026-12-03 `app/**` overlapped it.
-- **Direct imports only.** A file that imports something which in turn imports `app/api/` passes. Nothing outside `app/api/` may import it at all, so there's no chain to follow.
-- **On 2026-12-03, its tests** refused a parent path, type-only, a re-export, a dynamic `import()`, a path back up through a folder, a look-alike folder (`app/apis/`), `src/` and `scripts/`. They allowed `app/api/` importing itself across its folders.
+- **`restrictedDirectImportersDetection`, not a module boundary:** a boundary limits what a folder imports, and this limits who imports a folder. A boundary would need a pattern for every folder outside `app/api/`, and on 2026-12-08 `app/**` overlapped it.
+- **Direct imports only.** On 2026-12-08, a file that imports something which in turn imports `app/api/` passed. Nothing outside `app/api/` may import it at all, so there's no chain to follow.
+- **On 2026-12-08, its tests** refused a parent path, type-only, a re-export, a dynamic `import()`, a path back up through a folder, a look-alike folder (`app/apis/`), `src/` and `scripts/`. They allowed `app/api/` importing itself across its folders.
 
 ### Only Vitest tests, test helpers and stories import a test helper
 
 - **The owner's decision on [#283](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7539738634),** with the convention's reasons in [testing conventions' sidecar](testing/testing-conventions.meta.md#projects-and-file-names).
 - **A second `restrictedDirectImportersDetection` entry.** rev-dep 3.3.0 takes an array of them. On 2026-12-09, the importers allowed were `**/*.test.{ts,tsx}` and `**/*.testing.*`, so every kind of Vitest test, such as `.browser.test.tsx`, counts.
-- **End-to-end tests are refused.** A Playwright spec or step file drives the running app, not a module, so it has no use for a module's helper.
-- **`**/*.testing.*` covers every extension,** so a `.testing.mts` or `.testing.js` helper can't slip past a rule written for `.ts` and `.tsx`. Not taken: one glob per extension, since `--lint-config-rules` fails each glob that matches nothing, and on 2026-12-09 no `.tsx` helper existed.
-- **With no helper left, lint fails.** The rule's own glob then matches nothing. That is on purpose: like the other rules, it can't quietly stop applying. The fix, removing the rule until the next helper, is under "When it fails" in the rule document. Not taken: a placeholder helper kept only to match the glob.
+- **End-to-end tests were refused, on 2026-12-09.** A Playwright spec or step file drives the running app, not a module, so it has no use for a module's helper.
+- **On 2026-12-09, `**/*.testing.*` covered every extension,** so a `.testing.mts` or `.testing.js` helper couldn't slip past a rule written for `.ts` and `.tsx`. Not taken: one glob per extension, since `--lint-config-rules` fails each glob that matches nothing, and on 2026-12-09 no `.tsx` helper existed.
+- **On 2026-12-09, with no helper left, lint failed.** The rule's own glob then matched nothing. That is on purpose: like the other rules, it can't quietly stop applying. The fix, removing the rule until the next helper, is under "When it fails" in the rule document. Not taken: a placeholder helper kept only to match the glob.
 - **On 2026-12-09, its tests** refused a parent path, type-only, a re-export, a dynamic `import()`, the `@/` alias and a path back up through a folder. They also refused a `.tsx` file in `app/`, and the look-alike names `.tests.ts` and `test.ts`.
   - They also refused a helper and a file importing it in each folder of the throwaway layout: `scripts/`, `app/api/`, `src/sync/`, `src/services/`, `src/utils/` and `src/hooks/`. In `e2e/`, they refused a `.steps.ts` and a `.spec.ts` file. They refused a `.testing.tsx` helper under `app/`, and `.testing.mts` and `.testing.js` helpers.
   - They allowed unit, property, real and browser tests, and a `.testing.tsx` helper, from other folders.
@@ -45,29 +45,29 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 
 ### Package bans per layer are oxlint's
 
-- **rev-dep can't say which npm packages a folder uses** (see the known gap below), so #94 asked for an oxlint `no-restricted-imports` override for `src/domain/`. `src/services/` got a second one, for the "nothing UI or sync" that described the owner's choice of "New src/services/" ([decisions](https://github.com/DetweilerRyan/split/issues/94#issuecomment-7122174375)).
+- **rev-dep can't say which npm packages a folder uses** (see the known gap below), so #94 asked for an oxlint `no-restricted-imports` override for `src/domain/`. On 2026-11-24, `src/services/` got a second one, for the "nothing UI or sync" that described the owner's choice of "New src/services/" ([decisions](https://github.com/DetweilerRyan/split/issues/94#issuecomment-7122174375)).
 - **String matching is right here,** unlike for oxCrap's folder rule: a package specifier names the package, so there's no `../` for it to misjudge.
 - **A `regex` per layer, not a gitignore-style `group`.** Tried on oxlint 1.91.0 on 2026-11-24:
   - **A group's `y-*` also matched the relative path `./y-axis`,** which would ban a file named that way.
   - **`y-*` and `@liveblocks/*` missed subpaths** such as `y-protocols/awareness` and `@liveblocks/client/internal`, so each needed a second `/**` pattern.
   - **The regex `^(…)(/.*)?$`** matches each package and its subpaths, and nothing relative.
 - **On 2026-11-24, [`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts) tested the overrides** with the real oxlint: each banned package and subpath, a type-only import, `export … from`, `export * from` and a dynamic `import()` failed, and look-alike names and relative paths passed. An override's `files` globs match paths relative to the config, so the test copied the config into its throwaway project and linked `scripts/lint/` for the repository's plugin. Dropping a package or the JSX rule from the config failed it.
-- **JSX is refused in `src/domain/`,** by `react/jsx-filename-extension` with no allowed extensions. JSX imports `react/jsx-runtime` with no import statement, so the package ban alone let a `.tsx` file with JSX through, as the review of #94's third pull request found. Chosen over failing on any `.tsx` file: rev-dep has no rule for a file's existence, and a check in the lint script would be one more script; the oxlint rule keys on the JSX itself.
+- **From 2026-11-24, JSX was refused in `src/domain/`,** by `react/jsx-filename-extension` with no allowed extensions. JSX imports `react/jsx-runtime` with no import statement, so the package ban alone let a `.tsx` file with JSX through, as the review of #94's third pull request found. Chosen over failing on any `.tsx` file: rev-dep has no rule for a file's existence, and a check in the lint script would be one more script; the oxlint rule keys on the JSX itself.
 
 ### Which packages each override keeps out
 
-- **`src/domain/`:** UI, Yjs, the sync providers and browser storage, which [code layout's sidecar](code-layout.meta.md#srcdomain-may-import-srcutils-and-plain-libraries) says the layer is free of.
+- **`src/domain/`:** from 2026-11-24, UI, Yjs, the sync providers and browser storage, which [code layout's sidecar](code-layout.meta.md#srcdomain-may-import-srcutils-and-plain-libraries) says the layer is free of.
   - **The list goes past #94's,** which named `react`, `yjs`, `y-*`, `@liveblocks/*` and `lucide-react`. On 2026-11-24, `react-dom` and `next` were kept out as UI, and browser-storage packages the repository didn't use (`idb`, `idb-keyval`, `localforage`, `dexie`) so that one can't arrive under `src/domain/` unnoticed. They were added in #94's third pull request without the owner's input, as the reversible default: dropping a name loosens nothing else.
   - **Server packages were kept out too, on 2026-11-24:** `@vercel/functions`, `mcp-handler`, `@modelcontextprotocol/*` and `dialog-closedby-polyfill` serve the MCP route or patch the browser, so they aren't plain libraries. Added in the review of #94's third pull request.
-- **`src/services/`:** nothing UI or sync, as the owner's choice of `src/services/` was described ([code layout's sidecar](code-layout.meta.md#srcservices-for-code-at-the-edge)).
-  - **Packages:** React, Next, `lucide-react`, Yjs, the `y-*` providers and Liveblocks are kept out of `src/services/`. Browser storage stays allowed, since on 2026-11-24 `exchangeRates.ts` cached rates in IndexedDB.
-  - **`next/server` is kept out with the rest of `next`.** A service is called from the browser: on 2026-11-27, `RoomViewRoot` passed `exchangeRates.ts`'s `getExchangeRate` to the room's receipt editor. And `next/server` is the framework's server runtime, so it would tie a service to Next and to the server. The rule's single `next` entry bans it without a list of Next's subpaths.
+- **`src/services/`:** from 2026-11-24, nothing UI or sync, as the owner's choice of `src/services/` was described ([code layout's sidecar](code-layout.meta.md#srcservices-for-code-at-the-edge)).
+  - **Packages:** on 2026-11-24, React, Next, `lucide-react`, Yjs, the `y-*` providers and Liveblocks were kept out of `src/services/`. Browser storage stayed allowed, since on 2026-11-24 `exchangeRates.ts` cached rates in IndexedDB.
+  - **From 2026-11-24, `next/server` was kept out with the rest of `next`.** A service is called from the browser: on 2026-11-28, `RoomViewRoot` passed `exchangeRates.ts`'s `getExchangeRate` to the room's receipt editor. And `next/server` is the framework's server runtime, so it would tie a service to Next and to the server. The rule's single `next` entry banned it without a list of Next's subpaths.
 
-- **`app/`:** Yjs, the `y-*` providers and Liveblocks, as the owner decided on [#336](https://github.com/DetweilerRyan/split/issues/336) on 2026-12-10.
+- **`app/`:** from 2026-12-10, Yjs, the `y-*` providers and Liveblocks, as the owner decided on [#336](https://github.com/DetweilerRyan/split/issues/336).
   - **Why:** a component that imports a sync library learns its states, as `RoomSnapshot`'s `connection` and `peers` had until #316, on 2026-12-10. `src/sync/` translates them, as [Naming](naming.md#a-domain-states-name) says.
-  - **`app/api/` is left out:** it's the server's adapter, and on 2026-12-10 called Liveblocks' REST client from `@liveblocks/node`.
-  - **Tests are left out,** by `**/*.test.*`, since a component's browser test may build a `Y.Doc` for the store it renders with.
-  - **The smallest rule:** one more override, as #316's work proposed, rather than a rev-dep rule, which can't see packages. UI, storage and server packages stay allowed, since `app/` is where the UI and the roots live.
+  - **`app/api/` was left out:** it's the server's adapter, and on 2026-12-10 called Liveblocks' REST client from `@liveblocks/node`.
+  - **Tests were left out,** on 2026-12-10, by `**/*.test.*`, since a component's browser test may build a `Y.Doc` for the store it renders with.
+  - **The smallest rule:** one more override, as #316's work proposed, rather than a rev-dep rule, which can't see packages. On 2026-12-10, UI, storage and server packages stayed allowed, since `app/` is where the UI and the roots live.
 
 ### rev-dep checks the rules
 
@@ -93,19 +93,19 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 
 ### How it runs
 
-- **`--list-all-issues`:** without it, rev-dep lists at most five issues per check, so a test that counts them can pass with some unlisted.
-- **`--lint-config-rules orphan-file-globs,orphan-module-globs,overlapping-globs`** fails on a pattern that matches nothing. Without it, moving `scripts/oxcrap/` would leave a rule that checks no files and passes.
-  - **Its fourth rule, trailing commas, is left out.** oxfmt adds trailing commas to `.jsonc` files, and rev-dep flags them as redundant, so the two tools would disagree on every format.
+- **`--list-all-issues`:** without it, rev-dep 3.3.0 lists at most five issues per check, so a test that counts them can pass with some unlisted.
+- **`--lint-config-rules orphan-file-globs,orphan-module-globs,overlapping-globs`,** added on 2026-11-23, fails on a pattern that matches nothing. Without it, moving `scripts/oxcrap/` would have left a rule that checked no files and passed.
+  - **Its fourth rule, trailing commas, was left out on 2026-11-23.** oxfmt adds trailing commas to `.jsonc` files, and rev-dep flags them as redundant, so the two tools would disagree on every format.
   - **On 2026-11-23, `--list-all-issues` and `--lint-config-rules` were in `npm run lint`,** so the check the procedure describes is the one CI runs.
 - **`unresolvedImportsDetection`, with `reportNonLiteralImports`:** an independent review found imports that escaped the boundary rule because rev-dep couldn't resolve them: an absolute path, a `file://` URL, an import through a symlinked folder, and `import(variable)`. From 2026-11-23, they failed.
   - **On 2026-11-23, it covered the whole repository,** which had no unresolved imports when it was turned on.
-  - **rev-dep resolves an npm package only when `package.json` declares it,** so an undeclared package fails too.
+  - **rev-dep 3.3.0 resolves an npm package only when `package.json` declares it,** so an undeclared package fails too.
 - **On 2026-11-23, [`rev-dep.config.real.test.ts`](../../rev-dep.config.real.test.ts) ran the real rev-dep with the real config.** It replaced `oxlintrc.real.test.ts`, the oxlint override's test. The review checked it fails when the rule is removed, widened or narrowed.
 
 ## Known gaps
 
 - **Asset imports, such as JSON.** rev-dep 3.3.0 treats assets as resolvable and doesn't check where they land, and no setting changes that.
-  - **This is a regression:** the oxlint override caught `import p from '../../package.json' with { type: 'json' }`.
+  - **This is a regression:** on 2026-11-23, the oxlint override caught `import p from '../../package.json' with { type: 'json' }`.
   - **It hasn't mattered in practice.** Checked in the code on 2026-12-11: oxCrap's only JSON import was its own `./configuration_schema.json`.
   - **It holds for every asset import form, re-tested on 3.3.0:** JSON with and without `with { type: 'json' }`, `require`, a dynamic `import()`, and CSS. `rev-dep debug get-tree-for-cwd` resolves them to the right file but labels them `AssetModule`, and the boundary check skips them. Its README doesn't say so. No one had reported it upstream.
   - **The owner accepted the gap:** "i accept the gap. don't report the issue" ([decision](https://github.com/DetweilerRyan/split/pull/66#issuecomment-7105283194)). Two alternatives had been offered: a narrow oxlint pattern for `../**/*.json`, which brings back string matching, or asking rev-dep upstream for asset boundaries.
@@ -114,7 +114,7 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
   - **`globalThis`, `self` and `window` were refused themselves** in `app/` and `src/` from [#299](https://github.com/DetweilerRyan/split/issues/299), on 2026-12-09. A last `src/domain/` override kept that ban on the domain's tests, as [the code design principles' sidecar](code-design-principles.meta.md#the-lint-rule) says.
 - **On 2026-11-24, a `.tsx` file in `src/domain/` without JSX passed.** It can't reach React without an import the ban refuses.
 - **An npm package that's declared but isn't meant to be used.** rev-dep checks that a package resolves, not which packages a folder may use. On 2026-11-24, the oxlint overrides covered this for `src/domain/` and `src/services/` only, and only for the packages they name.
-- **No binary for Windows on ARM,** so `npm run lint` can't run there.
+- **rev-dep 3.3.0 has no binary for Windows on ARM,** so on 2026-12-11 `npm run lint` couldn't run there.
 
 ## Options not taken
 

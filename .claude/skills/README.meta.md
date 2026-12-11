@@ -5,7 +5,7 @@ The reasons behind [README.md](README.md).
 ## Only `grill-me` and `grilling` from upstream
 
 - **Decision:** the owner chose to add only these two and to consider the rest later, in [#233](https://github.com/DetweilerRyan/split/pull/233#issuecomment-7360312427) on 2026-12-02.
-- **Reason:** they write no files and assume nothing about the repository. The other skills that were proposed clash with its conventions: `domain-modeling`'s ADRs overlap with `.meta.md` sidecars, `to-spec` needed a `ready-for-agent` label that didn't exist on 2026-12-02, and UI prototypes fail the CRAP and lint checks. [The assessment](https://github.com/DetweilerRyan/split/pull/233#issuecomment-7360312069) has the details.
+- **Reason:** they write no files and assume nothing about the repository. On 2026-12-02, the other skills that were proposed clashed with its conventions: `domain-modeling`'s ADRs overlapped with `.meta.md` sidecars, `to-spec` needed a `ready-for-agent` label that didn't exist, and UI prototypes failed the CRAP and lint checks. [The assessment](https://github.com/DetweilerRyan/split/pull/233#issuecomment-7360312069) has the details.
 - **What would reopen it:** the decisions listed in [#234](https://github.com/DetweilerRyan/split/issues/234).
 
 ## `.claude/skills/`, not `skills/`

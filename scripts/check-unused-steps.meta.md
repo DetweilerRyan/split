@@ -4,7 +4,7 @@ Why [`check-unused-steps.ts`](check-unused-steps.ts) exists and works the way it
 
 Decided by the owner in the session on 2026-11-22 ("i want the gate"), on [#59](https://github.com/DetweilerRyan/split/issues/59), after web research that day. The owner asked for this sidecar in review on [#60](https://github.com/DetweilerRyan/split/pull/60#discussion_r4658384821), so the reasons sit beside the script.
 
-Each description of the script, its test and the repository below is as it stood on 2026-11-22, when [#60](https://github.com/DetweilerRyan/split/pull/60) merged. Checked again on 2026-12-11, `npm run lint` still passed the script both configs.
+Each description of the script, its test and the repository below is as it stood on 2026-11-22, when [#60](https://github.com/DetweilerRyan/split/pull/60) merged, except where a section gives a later date.
 
 ## What the research found
 
@@ -47,5 +47,7 @@ Each description of the script, its test and the repository below is as it stood
 
 ## More than one config
 
-- **`npm run lint` passes both of the repository's configs:** the app's and oxCrap's features ([#65](https://github.com/DetweilerRyan/split/issues/65)).
-- **The list lives in `package.json`,** not in the script, so the script's tests can run it on a throwaway project with one config.
+This section describes the script as [#66](https://github.com/DetweilerRyan/split/pull/66) left it on 2026-11-23. On 2026-12-11, `npm run lint` still passed it both configs.
+
+- **`npm run lint` passed both of the repository's configs:** the app's and oxCrap's features ([#65](https://github.com/DetweilerRyan/split/issues/65)).
+- **The list lived in `package.json`,** not in the script, so the script's tests can run it on a throwaway project with one config.

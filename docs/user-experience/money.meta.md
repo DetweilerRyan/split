@@ -15,7 +15,7 @@ Why [Money](money.md)'s rules are as they are. Read this only when changing or q
 ## Exact amounts
 
 - **Whole minor units, and parts that add up exactly,** follow Stripe's [currencies](https://docs.stripe.com/currencies) documentation, which works in the smallest currency unit, and its [tax calculation](https://docs.stripe.com/tax/calculating), which rounds so line items add up. **(evidence)**
-- **The code already worked this way.** **(evidence)** checked in the code on 2026-12-10: it worked in minor units and allocated with the largest-remainder method.
+- **On 2026-12-10, the code already worked this way.** **(evidence)** checked in the code that day: it worked in minor units and allocated with the largest-remainder method.
 - **A leftover that evens out** follows complaints on Monzo's community about uneven splits in shared tabs ([thread](https://community.monzo.com/t/uneven-splits-in-shared-tabs/147411)). **(anecdote)**
   - **(evidence)** checked in the code on 2026-12-10: the item split rotated who got a leftover cent, but the tip's split didn't.
 - **Whole minor units of the amount's currency, rounding only where a split or a conversion makes a fraction, and percentages rounded for display** replaced "keep exact minor units everywhere; round only percentages" in the sixth review of #353, on 2026-12-10. A conversion makes fractions too, which the old wording didn't allow for. The coordinating session's call in the sixth review of #353, on 2026-12-10. **(house choice)**

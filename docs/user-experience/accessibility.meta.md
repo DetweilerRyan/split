@@ -38,18 +38,18 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 
 ## Share's name
 
-- **Share's accessible name carried the room's status,** such as how many people are here. **(evidence)** checked in the code on 2026-12-10. A screen reader then repeats the status each time focus lands on Share.
+- **Share's accessible name carried the room's status,** such as how many people are here. **(evidence)** checked in the code on 2026-12-10. A screen reader then repeated the status each time focus landed on Share.
 - **The owner chose, on 2026-12-10, to name it just "Share",** and to announce the room's status once, when it changes, through a status message. **(house choice)**
 - **Alone, Share shows the word "Share", not "Invite",** so its name is always the word it shows (WCAG 2.5.3). The owner chose "Show 'Share' always" on #355, 2026-12-10. **(house choice)**
 - **The status is announced once it has held for 2 seconds,** so a face that flickers or a moment's drop says nothing. Chosen on #355. **(house choice)**
 - **How many are here is announced once after every load.** When #355 merged, on 2026-12-11, the room opened as `opening`, which said nothing. About 2 seconds after it connected, a screen reader heard "N people here", or "Only you here". The reviewer of #355 chose to keep it, on 2026-12-10, since it tells a person who's here once the room is ready. **(house choice)**
 - **Reconnecting and offline say how many were here,** such as "Reconnecting. 3 people were here.", since the frozen faces show it and [Sync and collaboration](sync-and-collaboration.md#presence) asks for frozen presence to be said in words. Alone, the count is left out. Chosen on #355. **(house choice)**
-- **Known limit, checked in the code on 2026-12-10: a status that changed while a dialog was open wasn't heard.** `showModal()` makes the rest of the page inert, the bar's status region included. A screen reader didn't hear it until the dialog closed, and then only if it changed again. The joining flow is being redesigned in [#339](https://github.com/DetweilerRyan/split/issues/339), so #355 built no way to hold and replay it. **(evidence)**
-- **Known edge case, checked in `src/sync/whoIsHere.ts` on 2026-12-10: a `connecting` status from Liveblocks while online showed the room as opening.** `nextWhoIsHere` mapped `initial` and `connecting` to `opening` unless the phone was out of the room. The status then emptied, and the count was announced again once it was back online. **(evidence)**
-- **Frozen faces dim to 80%, not 45%.** At 45% their letters fell to about 2.6:1 against their faces; at 80% the faintest keeps 4.9:1, worked out from Tailwind's colours over Share's indigo. Chosen on #355. **(evidence)** for the ratios; the opacity is a **(house choice)**.
-- **Reconnecting shows a badge with a refresh icon on Share,** as offline shows one with a crossed-out wifi icon, so the connection isn't told by the ring's colour alone. Chosen on #355. **(house choice)**
+- **Known limit, checked in the code on 2026-12-11: a status that changed while a dialog was open wasn't heard.** `showModal()` makes the rest of the page inert, the bar's status region included. A screen reader didn't hear it until the dialog closed, and then only if it changed again. The joining flow is being redesigned in [#339](https://github.com/DetweilerRyan/split/issues/339), so #355 built no way to hold and replay it. **(evidence)**
+- **Known edge case, checked in `src/sync/whoIsHere.ts` on 2026-12-11: a `connecting` status from Liveblocks while online showed the room as opening.** `nextWhoIsHere` mapped `initial` and `connecting` to `opening` unless the phone was out of the room. The status then emptied, and the count was announced again once it was back online. **(evidence)**
+- **Frozen faces dim to 80%, not 45%.** On 2026-12-11, at 45% their letters fell to about 2.6:1 against their faces; at 80% the faintest kept 4.9:1. Both were worked out from Tailwind's colours over Share's indigo. Chosen on #355. **(evidence)** for the ratios; the opacity is a **(house choice)**.
+- **Reconnecting shows a badge with a refresh icon on Share,** as offline showed one with a crossed-out wifi icon on 2026-12-11, so the connection isn't told by the ring's colour alone. Chosen on #355. **(house choice)**
 
 ## Checking
 
-- **The axe check belongs to [Stories](../engineering/stories.md#running-them),** which on 2026-12-11 ran axe in every story, so the check isn't restated here. **(house choice)**
+- **The axe check belongs to [Stories](../engineering/stories.md#running-them),** so the check isn't restated here. On 2026-12-10, axe ran in every story. **(house choice)**
 - **axe catches only part of WCAG,** so the rules above still need a person's eye. **(opinion)**
