@@ -76,7 +76,7 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 When a test file fails to import, with "Failed to fetch dynamically imported module":
 
 - **Look for `[browser test server]` lines in the output before rerunning.** [`log-failed-requests.ts`](../../../scripts/log-failed-requests.ts) writes one for each request the test server answered with an error, cut off, or didn't answer.
-- **Add those lines to [#227](https://github.com/DetweilerRyan/split/issues/227),** with what else was running at the time.
+- **Open an issue with those lines,** and with what else was running at the time. A 504 for a file under `node_modules/.vite/` means a dependency cache changed under the run; [#227](https://github.com/DetweilerRyan/split/issues/227) found one way that happened.
 
 ## Changing this document
 

@@ -3,6 +3,7 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
+import { depsCachePerRun } from './scripts/deps-cache-per-run';
 import { logFailedRequests } from './scripts/log-failed-requests';
 
 // The app's tests, which `npm test` runs, in three projects chosen by file name, and a fourth,
@@ -35,6 +36,9 @@ const ignored = [
   'oxlintrc.real.test.ts',
   'e2e/thisMachine.test.ts',
 ];
+// Where each run of the browser projects keeps its own dependency cache, so a second run in this
+// checkout can't delete the one a first run is serving from (#227).
+const runs = fileURLToPath(new URL('./node_modules/.vite/runs', import.meta.url));
 
 export default defineConfig({
   // Compile components and hooks with the React Compiler, as next.config.ts does for the app
@@ -127,7 +131,7 @@ export default defineConfig({
           'process.env.VERCEL_PROJECT_PRODUCTION_URL': 'undefined',
         },
         // Logs each request the test server fails, so a test file that fails to import says why (#227).
-        plugins: [logFailedRequests()],
+        plugins: [logFailedRequests(), depsCachePerRun(runs)],
         // Bundle these before the first test. Found partway through a run instead, Vite
         // reloads the page and loads a second copy of React. A warm cache can lack a package a
         // new import needs, since Vite rebuilds the cache only when the lockfile or config
@@ -170,11 +174,13 @@ export default defineConfig({
         extends: true,
         // Each story in .storybook/main.ts's `stories` as a test: it renders, its `play` passes,
         // and axe finds no violation. docs/engineering/stories.md says what they're for.
+        // `depsCachePerRun` comes after the addon, so its `cacheDir` replaces the addon's.
         plugins: [
           storybookTest({ configDir: fileURLToPath(new URL('./.storybook', import.meta.url)) }),
+          depsCachePerRun(runs),
         ],
-        // The addon gives this project a dependency cache of its own, which the browser project's
-        // `force` doesn't reach. A warm cache can lack a package a new story needs, and Vite then
+        // This project has a dependency cache of its own, which the browser project's `force`
+        // doesn't reach. A warm cache can lack a package a new story needs, and Vite then
         // reloads mid-run and loads a second copy of React, as the browser project's comment says.
         optimizeDeps: { force: true },
         test: {

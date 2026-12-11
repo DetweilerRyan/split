@@ -38,3 +38,17 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
   - Bisecting found the earlier tests that click; ones that only type or press keys didn't hide it.
 - **A page can't drop its activation,** and `vitest-browser-react`'s cleanup only unmounts what was rendered. Vitest gives each file its own page, so a file of its own is the reset.
 - **The name keeps the module's** and adds a topic, as `<module>.property.test.ts` does, so the file stays the module's sidecar.
+
+## A test file that fails to import
+
+- **The cause, found on [#227](https://github.com/DetweilerRyan/split/issues/227):** two Vitest runs in one checkout shared Vite's dependency cache, `node_modules/.vite/vitest/<project>/deps`. `optimizeDeps.force`, added on [#290](https://github.com/DetweilerRyan/split/pull/290), deletes and rebuilds that folder as a run starts. A run already going then answered 504 for each dependency it hadn't loaded yet, and each test file needing one failed with "Failed to fetch dynamically imported module". When the deleted dependency was Vitest's own, a file's page never started, and Vitest reported that the iframe "did not become ready within 60000ms", as the story file on 2026-12-10 did.
+  - **Reproduced on 2026-12-11** at 692d708: two `vitest run --project browser` runs in one worktree, the second started a few seconds after the first. The first run broke in 4 of 8 pairs, those started 1, 1.5, 2.5 and 3 seconds apart, with `[browser test server] 504` lines for `zod.js`, `zod-temporal.js`, `vitest.js` and `vitest_internal_browser.js`. It breaks only when the second run deletes the folder before the first has loaded every dependency, so the gap that breaks varies with the machine's load.
+  - **How two runs meet in one checkout:** a session and the review subagent it starts work in the same worktree, and the dev container opens the same folder as the sandbox, `node_modules` included.
+  - **The two failures on 2026-12-02 came before `force`.** A second run then deleted the folder only when it rebuilt the cache, as after a merge that changed an import. That's the likely cause, not a proven one.
+- **The fix:** [`deps-cache-per-run.ts`](../../../scripts/deps-cache-per-run.ts) gives each run its own folder, `node_modules/.vite/runs/<machine>-<process>`, in the browser and storybook projects. After it, 10 pairs at 1 to 4 seconds apart, eight of them at the gaps that had broken, all passed with no 504.
+  - **Ended runs' folders are deleted when the next run starts,** not when a run ends, so a run that crashes or is killed leaves nothing behind for long. A folder is deleted only for this machine's processes, since the dev container's can't be seen from the sandbox. The last run's folder, about 17 MB, stays until the next.
+  - **`force` stays.** A new folder is empty anyway, but a process number can be reused, and `force` then rebuilds what a dead run left.
+- **Options not taken:**
+  - **Dropping `force`.** Runs would still collide whenever one rebuilt the cache, and #290's reload would return.
+  - **A lock that makes a second run wait.** It would slow every concurrent run to fix a cache two runs can simply keep apart.
+  - **Folders under the system's temporary folder.** Those outlive the checkout, and a removed worktree would leave its caches behind.
