@@ -32,6 +32,7 @@ Researched on 2026-11-22. The owner approved `@cucumber/gherkin-utils` 12.0.2 an
 - **Not taken: a checker for duplicated step wording** like `gol`'s. On 2026-11-22, two features didn't have enough steps to drift.
   - **Deferred again on 2026-12-10,** by the owner, when the [reuse rules](feature-testing-conventions.md#reusing-steps) were added. gplint 2.6.1 has no duplicate-step rule. playwright-bdd fails only on missing or ambiguous steps, not near-duplicates.
   - **Reopen when:** near-duplicate steps keep appearing after the existing steps are refactored to the reuse rules.
+  - **The owner's rejection of clone detectors bears on it,** on [#368](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626990179) on 2026-12-11. A checker for similar step wording carries the same risk, since its list reads as a to-do list. The owner asked for that decision to be weighed if the checker is proposed. [Clone detectors, tried and rejected](../code-design-principles.meta.md#clone-detectors-tried-and-rejected) has the evidence.
 
 ## Shared `.gplintrc` rules
 

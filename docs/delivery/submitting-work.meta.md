@@ -24,6 +24,12 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
 - **The session decides low-stakes product, UI and wording choices,** and lists them under "Decisions made", since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). The owner can overrule one after the merge. Before, such choices often became questions that held a pull request as a draft.
 - **Still asked:** dependencies, data loss, security and large redesigns, as #329 lists them. Data loss excludes what [Sync](../engineering/sync.md) allows, since #329 also decided stored room data may break.
 - **What would reopen it:** a merged choice the owner had to undo that a question would have caught, or users other than the owner.
+- **A code design principle outranks an issue's instruction,** the owner's decision on [#368](https://github.com/DetweilerRyan/split/issues/368), after a retrospective on 2026-12-11.
+  - **The case:** on #363, the implementing agent saw that some of the merges its issue asked for had a cost, and made them anyway. The owner had two undone, as [the principles' sidecar](../engineering/code-design-principles.meta.md#earned-complexitys-duplication-test) records. Nothing said a principle outranks an issue's instruction.
+  - **Left out and asked, not followed and noted,** so the code that reaches `main` keeps the principles, and the owner settles the conflict.
+  - **Whether or not the owner is around:** a session that can't ask still leaves the instruction out, since a question waits on the pull request and a merged breach doesn't.
+  - **Not taken:** a principles step in every agent brief. It would repeat this rule and [reviewing work](reviewing-work.meta.md#what-the-issue-prescribed)'s in every brief, and drift.
+  - **The "wrong" example is the case above.**
 
 ## What the description carries
 
