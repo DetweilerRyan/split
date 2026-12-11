@@ -121,7 +121,7 @@ To meet both:
 - **Give a zod schema that owns a type `.readonly()`** on each object and array, so `z.infer` gives a readonly type.
 - **Clear the `readOnly` that `.readonly()` adds where a schema's JSON Schema is served,** as an MCP tool's input is, with `.meta({ readOnly: undefined })`. A client told a field is `readOnly` leaves it out.
 - **Write a module-level constant built from literals `as const`.** When a library's parameter takes a mutable array, pass it a copy, as in `[...urls]`.
-- **Give a parameter only what the function reads,** such as `Pick<Store, 'subscribe' | 'getSnapshot'>`, when the whole type isn't readonly.
+- **Give a parameter only what the function reads,** such as `Pick<Storage, 'getItem' | 'setItem'>`, when the whole type isn't readonly.
 - **When a type must stay mutable,** such as a library's type, a global cache or a list a recursive walk fills in place, disable the rule on that line with a reason, as [`AGENTS.md`](../../AGENTS.md#definition-of-done) requires. A parameter that takes the list needs its own disable:
 
   ```ts

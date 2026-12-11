@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { amountSchema, chargeSchema, rateSchema, tipSchema } from '../money/amount';
+import { type Amount, amountSchema, chargeSchema, rateSchema, tipSchema } from '../money/amount';
 import {
   type CurrencyCode,
   convertsTo,
@@ -86,6 +86,13 @@ export function receiptItemFieldsSchema(code: CurrencyCode) {
 export type ReceiptItem = z.output<ReturnType<typeof receiptItemFieldsSchema>> & {
   readonly id: ItemId;
   readonly claims: Readonly<Record<ParticipantId, boolean>>;
+};
+
+/** What a person writes to each of an item's fields, by its name: its decoded value. */
+export type ItemFields = {
+  readonly name: string;
+  readonly en: string;
+  readonly eur: Amount;
 };
 
 /**
@@ -191,6 +198,21 @@ export const roomMetaSchema = z
 
 /** The room's details, decoded. */
 export type RoomMeta = z.output<typeof roomMetaSchema>;
+
+/**
+ * What a person writes to each room detail the app sets on its own, by name: its decoded value. The
+ * printed total may be none, since 0 is a total.
+ */
+export type RoomMetaFields = {
+  readonly title: string;
+  readonly total: Amount | null;
+  readonly tax: Amount;
+  readonly serviceCharge: Amount;
+  readonly cardTipEur: Amount;
+  readonly cashTipEur: Amount;
+  readonly bankUsd: Amount;
+  readonly currency: CurrencyCode;
+};
 
 /**
  * Who the tax, service charge and tips go to when no participant claims an item priced above zero,

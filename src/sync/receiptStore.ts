@@ -3,12 +3,15 @@ import { type Amount, type Rate, encodeAmount, rateSchema } from '../domain/mone
 import { type CurrencyCode, currencyCodeSchema } from '../domain/money/currency';
 import { type RateDate, rateDateSchema } from '../domain/money/rateDate';
 import {
+  type ItemFields,
   type ItemId,
   type Participant,
   type ParticipantId,
   type ReceiptItem,
   type RoomMeta,
+  type RoomMetaFields,
   type RoomSnapshot,
+  type WhoIsHere,
   findParticipant,
   parseItemId,
   participantFieldsSchema,
@@ -108,22 +111,12 @@ function sameEntries(
   );
 }
 
-/** What each of the room's details that the app writes on its own takes: its decoded type. */
-type MetaWrites = {
-  readonly title: string;
-  /** The printed total before tip, or none, which is stored as `''` since 0 is a total. */
-  readonly total: Amount | null;
-  readonly tax: Amount;
-  readonly serviceCharge: Amount;
-  readonly cardTipEur: Amount;
-  readonly cashTipEur: Amount;
-  readonly bankUsd: Amount;
-  readonly currency: CurrencyCode;
-};
-
-/** How each detail is stored: through its codec, or as written, for plain text. */
+/**
+ * How each detail is stored: through its codec, or as written, for plain text. A printed total of
+ * none is stored as `''`, since 0 is a total.
+ */
 const META_ENCODERS: {
-  readonly [K in keyof MetaWrites]: (value: MetaWrites[K]) => string | number;
+  readonly [K in keyof RoomMetaFields]: (value: RoomMetaFields[K]) => string | number;
 } = {
   title: (title) => title,
   total: (amount) => (amount === null ? '' : encodeAmount(amount)),
@@ -135,16 +128,9 @@ const META_ENCODERS: {
   currency: (code) => currencyCodeSchema.encode(code),
 };
 
-/** What each of an item's fields takes: its decoded type. */
-type ItemWrites = {
-  readonly name: string;
-  readonly en: string;
-  readonly eur: Amount;
-};
-
 /** How each of an item's fields is stored. */
 const ITEM_ENCODERS: {
-  readonly [K in keyof ItemWrites]: (value: ItemWrites[K]) => string | number;
+  readonly [K in keyof ItemFields]: (value: ItemFields[K]) => string | number;
 } = {
   name: (name) => name,
   en: (en) => en,
@@ -166,7 +152,7 @@ export class ReceiptStore {
   private readonly items: Y.Map<unknown>;
   private readonly claims: Y.Map<unknown>;
   private listeners = new Set<() => void>();
-  private whoIsHere: RoomSnapshot['whoIsHere'] = { status: 'opening' };
+  private whoIsHere: WhoIsHere = { status: 'opening' };
   private snapshot: RoomSnapshot;
   /** The room's details as last read, kept while what's stored is unchanged. */
   private storedMeta:
@@ -199,14 +185,14 @@ export class ReceiptStore {
   readonly getSnapshot = (): RoomSnapshot => this.snapshot;
 
   /** Who's in the room with you now, which the room's provider works out from Liveblocks. */
-  setWhoIsHere(whoIsHere: RoomSnapshot['whoIsHere']): void {
+  setWhoIsHere(whoIsHere: WhoIsHere): void {
     this.whoIsHere = whoIsHere;
     this.publish();
   }
 
   /** Writes one of the room's details, encoded through its codec. */
-  setMeta<K extends keyof MetaWrites>(key: K, value: MetaWrites[K]): void {
-    const encode: (value: MetaWrites[K]) => string | number = META_ENCODERS[key];
+  setMeta<K extends keyof RoomMetaFields>(key: K, value: RoomMetaFields[K]): void {
+    const encode: (value: RoomMetaFields[K]) => string | number = META_ENCODERS[key];
     this.meta.set(key, encode(value));
   }
 
@@ -274,8 +260,8 @@ export class ReceiptStore {
   }
 
   /** Writes one of an item's fields, encoded through its codec. */
-  updateItem<K extends keyof ItemWrites>(id: ItemId, field: K, value: ItemWrites[K]): void {
-    const encode: (value: ItemWrites[K]) => string | number = ITEM_ENCODERS[field];
+  updateItem<K extends keyof ItemFields>(id: ItemId, field: K, value: ItemFields[K]): void {
+    const encode: (value: ItemFields[K]) => string | number = ITEM_ENCODERS[field];
     const item = this.items.get(id);
     if (item instanceof Y.Map) item.set(field, encode(value));
   }

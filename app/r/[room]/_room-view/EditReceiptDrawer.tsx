@@ -1,7 +1,7 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { bankChargeCurrency } from '@/domain/receipt/roomSnapshot';
-import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { RoomMetaFields, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import {
   type CurrencyCode,
   convertsTo,
@@ -20,7 +20,6 @@ import {
 } from '@/domain/money/amount';
 import { rateDateText } from '@/domain/money/rateDate';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
-import type { ReceiptStore } from '@/sync/receiptStore';
 import { UnreadableAmount } from './AmountText';
 import {
   DecimalInput,
@@ -371,7 +370,8 @@ function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
 
 type EditReceiptDrawerProps = {
   readonly snapshot: RoomSnapshot;
-  readonly onMeta: ReceiptStore['setMeta'];
+  /** Writes one of the room's details, as a person edits it. */
+  readonly onMeta: <K extends keyof RoomMetaFields>(key: K, value: RoomMetaFields[K]) => void;
   readonly onCurrency: (code: CurrencyCode) => void;
   readonly onDisplayCurrency: (code: CurrencyCode | null) => void;
   readonly onRefreshRate: () => void;
