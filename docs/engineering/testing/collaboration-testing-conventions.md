@@ -18,8 +18,7 @@ Some code's job is wiring collaborators that have tests of their own. For exampl
   - **A _collaborator_** does work the code delegates to it, such as another module the code hands part of its job to.
   - **A _store or service_** is state the code reads and changes, such as a document's store. Or it's an effect the code reaches outside itself for, such as an exchange-rate fetcher, or the clipboard at the edge. It counts whether the code uses it or hands it on.
 - **Invert every dependency the code can take as a parameter,** as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) defines it:
-  - **Declare the interface** each dependency must meet in the code's own terms, listing only what the code uses.
-  - **Import no value or type that implements it,** so the test can pass a fake. Importing something else from the same module, such as a function it calls directly, is fine.
+  - **Importing something else from a dependency's module is fine,** such as a function the code calls directly.
   - **Take each as a parameter, with no default.**
   - **Call the rest directly,** and let them run for real:
     - what the code can't take as a parameter, such as something its framework requires it to call directly rather than receive as a value;
