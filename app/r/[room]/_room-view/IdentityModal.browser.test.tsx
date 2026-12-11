@@ -2,17 +2,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
-import { IdentityModal } from './IdentityModal';
+import { IdentityModal, REFUSAL_GAP_MS } from './IdentityModal';
+import { fakeScheduler } from './scheduler.testing';
 
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
 const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 } as const;
 
 async function renderModal(props: Partial<Parameters<typeof IdentityModal>[0]> = {}) {
   const handlers = { onClose: vi.fn(), onSelect: vi.fn(), onAdd: vi.fn(), onRemove: vi.fn() };
+  // It stands still until a test lets the refusal's gap pass.
+  const scheduler = fakeScheduler();
   const screen = await render(
-    <IdentityModal participants={[alex, sam]} activeId={null} {...handlers} {...props} />,
+    <IdentityModal
+      participants={[alex, sam]}
+      activeId={null}
+      {...handlers}
+      scheduler={scheduler}
+      {...props}
+    />,
   );
-  return { screen, ...handlers };
+  return { screen, ...handlers, gapPasses: () => scheduler.advance(REFUSAL_GAP_MS) };
 }
 
 describe('IdentityModal', () => {
@@ -43,21 +52,37 @@ describe('IdentityModal', () => {
     ['blank', '   ', "There's no name yet. Type your name to join."],
     ['without a letter or number', '!!', 'A name needs a letter or a number. Add one to join.'],
   ])('refuses a name %s beside the field, keeping what was typed', async (_, typed, message) => {
-    const { screen, onAdd } = await renderModal();
+    const { screen, onAdd, gapPasses } = await renderModal();
     const field = screen.getByRole('textbox', { name: 'Your name' });
     await userEvent.fill(field, typed);
     await userEvent.keyboard('{Enter}');
+    gapPasses();
     expect(onAdd).not.toHaveBeenCalled();
     await expect.element(field).toHaveAccessibleDescription(message);
     await expect.element(field).toHaveAttribute('aria-invalid', 'true');
     await expect.element(field).toHaveValue(typed);
   });
 
+  it('clears the refusal, then says it again, each time Join is pressed', async () => {
+    const { screen, gapPasses } = await renderModal();
+    const field = screen.getByRole('textbox', { name: 'Your name' });
+    const message = 'A name needs a letter or a number. Add one to join.';
+    await userEvent.fill(field, '!!');
+    await userEvent.keyboard('{Enter}');
+    gapPasses();
+    await expect.element(screen.getByText(message)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await expect.element(screen.getByText(message)).not.toBeInTheDocument();
+    gapPasses();
+    await expect.element(screen.getByText(message)).toBeVisible();
+  });
+
   it('takes the refusal away once you change the name', async () => {
-    const { screen } = await renderModal();
+    const { screen, gapPasses } = await renderModal();
     const field = screen.getByRole('textbox', { name: 'Your name' });
     await userEvent.fill(field, '!!');
     await userEvent.keyboard('{Enter}');
+    gapPasses();
     await userEvent.fill(field, '!!Jo');
     await expect.element(field).toHaveAccessibleDescription('');
     await expect

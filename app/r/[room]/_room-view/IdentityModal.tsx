@@ -1,6 +1,7 @@
-import { useId, useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { X } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
+import type { Scheduler } from './scheduler';
 import { type Participant, type ParticipantId, participantId } from '@/domain/receipt/roomSnapshot';
 
 type IdentityModalProps = {
@@ -10,7 +11,17 @@ type IdentityModalProps = {
   readonly onSelect: (id: ParticipantId) => void;
   readonly onAdd: (name: string) => void;
   readonly onRemove: (id: ParticipantId) => void;
+  /** What times the gap before a refusal is said again. Pass the same one on every render. */
+  readonly scheduler: Scheduler;
 };
+
+/**
+ * How long, in milliseconds, the refusal beside the field stays empty before it's said, so a
+ * screen reader hears the same refusal again when Join is pressed again: the region must see the
+ * message go and come back, not stay the same. The component names no browser global, so it waits
+ * on the room's scheduler rather than the next animation frame.
+ */
+export const REFUSAL_GAP_MS = 100;
 
 /**
  * Why `name` can't join the bill, as the field says it, or `null` when it can: it needs a letter
@@ -35,16 +46,33 @@ export function IdentityModal({
   onSelect,
   onAdd,
   onRemove,
+  scheduler,
 }: IdentityModalProps) {
   const [name, setName] = useState('');
   // Why the last name tried was refused, until the person changes it.
   const [refused, setRefused] = useState<string | null>(null);
+  // What cancels a refusal waiting to be said.
+  const cancelRefusal = useRef<(() => void) | undefined>(undefined);
   const messageId = useId();
+
+  useEffect(() => () => cancelRefusal.current?.(), []);
+
+  /** Clears the refusal, and says `why` after the gap, if the name is refused. */
+  function refuse(why: string | null) {
+    cancelRefusal.current?.();
+    cancelRefusal.current = undefined;
+    setRefused(null);
+    if (why === null) return;
+    cancelRefusal.current = scheduler.after(REFUSAL_GAP_MS, () => {
+      cancelRefusal.current = undefined;
+      setRefused(why);
+    });
+  }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const why = refusal(name);
-    setRefused(why);
+    refuse(why);
     if (why !== null) return;
     onAdd(name);
     setName('');
@@ -104,7 +132,7 @@ export function IdentityModal({
             value={name}
             onChange={(event) => {
               setName(event.target.value);
-              setRefused(null);
+              refuse(null);
             }}
           />
           <button className="button-primary" type="submit">

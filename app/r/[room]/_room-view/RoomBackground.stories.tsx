@@ -162,7 +162,7 @@ export const Offline: Story = {
   globals: smallPhone,
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('status')).toHaveTextContent(
-      'Offline. Your changes will sync when you reconnect.',
+      'Offline. 3 people were here. Your changes will sync when you reconnect.',
     );
     await expect(canvas.getByRole('button', { name: 'Someone joins' })).toBeDisabled();
   },

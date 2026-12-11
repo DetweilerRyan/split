@@ -132,7 +132,8 @@ describe('RoomBar', () => {
           .getByRole('button', { name: 'Share', exact: true })
           .element().firstElementChild;
         if (faces === null) throw new Error('Share drew no faces.');
-        await vi.waitFor(() => expect(getComputedStyle(faces).opacity).toBe('0.45'));
+        // Dimmed only so far that the letters keep 4.5:1 against their faces.
+        await vi.waitFor(() => expect(getComputedStyle(faces).opacity).toBe('0.8'));
         await vi.waitFor(() =>
           expect(getComputedStyle(bar.getByTestId(badge).element()).opacity).toBe('1'),
         );
@@ -251,12 +252,16 @@ describe('RoomBar', () => {
       const region = status.element();
       await rerender({ whoIsHere: { status: 'reconnecting', here: table.slice(0, 2) } });
       wait(STATUS_SETTLES_MS);
-      await expect.element(status).toHaveTextContent('Reconnecting');
+      await expect
+        .element(status)
+        .toHaveTextContent('Reconnecting. 3 people were here a moment ago.');
       await rerender({ whoIsHere: { status: 'offline', wereHere: table.slice(0, 2) } });
       wait(STATUS_SETTLES_MS);
       await expect
         .element(status)
-        .toHaveTextContent('Offline. Your changes will sync when you reconnect.');
+        .toHaveTextContent(
+          'Offline. 3 people were here. Your changes will sync when you reconnect.',
+        );
       await rerender({ whoIsHere: online(1) });
       wait(STATUS_SETTLES_MS);
       await expect.element(status).toHaveTextContent('2 people here');

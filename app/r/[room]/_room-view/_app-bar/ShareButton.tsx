@@ -80,9 +80,11 @@ export function ShareButton({ whoIsHere, onShare }: ShareButtonProps) {
       className="relative inline-flex h-10 shrink-0 items-center rounded-xl bg-indigo-600 pr-2.5 pl-1.5 text-xs font-extrabold text-white transition-colors hover:bg-indigo-700"
       onClick={onShare}
     >
+      {/* Frozen faces dim to 80%, no further: the faintest letters then keep 4.9:1 against their
+          faces over Share's indigo, where 45% left them at 2.6:1. */}
       <span
         aria-hidden="true"
-        className={`relative h-6 shrink-0 transition-[width,opacity] duration-250 motion-reduce:transition-none ${stackWidths[spots.length]} ${frozen ? 'opacity-45' : 'opacity-100'}`}
+        className={`relative h-6 shrink-0 transition-[width,opacity] duration-250 motion-reduce:transition-none ${stackWidths[spots.length]} ${frozen ? 'opacity-80' : 'opacity-100'}`}
       >
         {drawn.map((entry) => (
           <span

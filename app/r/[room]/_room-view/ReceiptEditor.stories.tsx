@@ -109,7 +109,7 @@ export const RateUnavailable: Story = {
       'USD',
     );
     await expect(args.notify).toHaveBeenCalledWith(
-      "Couldn't get the rate. Amounts stay in the receipt's currency for now.",
+      "Couldn't get a rate – type one, or refresh when you're online.",
     );
   },
 };

@@ -38,7 +38,7 @@ export function whoIsHereDisplay(whoIsHere: WhoIsHereLetIn) {
         people,
         known: true,
         ringColor: 'border-amber-400',
-        status: 'Reconnecting',
+        status: reconnectingStatus(people),
       };
     case 'offline':
       return {
@@ -47,7 +47,7 @@ export function whoIsHereDisplay(whoIsHere: WhoIsHereLetIn) {
         people,
         known: true,
         ringColor: 'border-slate-400',
-        status: OFFLINE_MESSAGE,
+        status: offlineStatus(people),
       };
   }
 }
@@ -55,4 +55,22 @@ export function whoIsHereDisplay(whoIsHere: WhoIsHereLetIn) {
 /** How many people, you among them, are here: "Only you here", or "3 people here". */
 function howManyHere(others: readonly Person[]) {
   return others.length === 0 ? 'Only you here' : `${others.length + 1} people here`;
+}
+
+/**
+ * What reconnecting says: that it's reconnecting, then how many were here a moment ago, as the
+ * frozen faces show them. Alone, it leaves the count out.
+ */
+function reconnectingStatus(others: readonly Person[]) {
+  if (others.length === 0) return 'Reconnecting';
+  return `Reconnecting. ${others.length + 1} people were here a moment ago.`;
+}
+
+/**
+ * What offline says: that it's offline, how many were here when it went offline, as the frozen
+ * faces show them, and when changes reach the others. Alone, it leaves the count out.
+ */
+function offlineStatus(others: readonly Person[]) {
+  if (others.length === 0) return OFFLINE_MESSAGE;
+  return `Offline. ${others.length + 1} people were here. Your changes will sync when you reconnect.`;
 }
