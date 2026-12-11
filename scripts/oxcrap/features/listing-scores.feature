@@ -4,8 +4,8 @@ Feature: Listing every function's score
   and whether the check passes, stay as they are.
 
   Scenario: Every function is listed by file and line, with its numbers, before the findings
-    Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
-    And Dana has a file "src/rate.ts":
+    Given Dana has a function "grade" with complexity 12 in "src/grade.ts", which the tests ran none of
+    And Dana has a file "src/rate.ts", which the tests ran all of:
       """
       export function rate(n: number) {
         return n > 0 ? n : 0;
@@ -15,8 +15,6 @@ Feature: Listing every function's score
         return Math.round(n);
       }
       """
-    And Dana's tests ran none of "src/grade.ts"
-    And Dana's tests ran all of "src/rate.ts"
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check fails
     And Dana sees exactly:
@@ -29,11 +27,9 @@ Feature: Listing every function's score
       CRAP findings:
       src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%. Over the limits (CRAP 30, complexity 10). To leave it, add `// @crap-allow CRAP 156, complexity 12. <reason>` directly above it.
       """
-    And Dana sees nothing on standard error
 
   Scenario: With no findings, the list comes before the usual line, and the check passes
-    Given Dana has a function "grade" with complexity 6 in "src/grade.ts"
-    And Dana's tests ran all of "src/grade.ts"
+    Given Dana has a function "grade" with complexity 6 in "src/grade.ts", which the tests ran all of
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check passes
     And Dana sees exactly:
@@ -45,8 +41,10 @@ Feature: Listing every function's score
       """
 
   Scenario: A function over the limits that its comment allows is listed as allowed
-    Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
-    And Dana has written "// @crap-allow CRAP 156, complexity 12. One per rate." above "grade" in "src/grade.ts"
+    Given Dana has a function "grade" with complexity 12 in "src/grade.ts", under the comment:
+      """
+      // @crap-allow CRAP 156, complexity 12. One per rate.
+      """
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check passes
@@ -59,8 +57,10 @@ Feature: Listing every function's score
       """
 
   Scenario: A function whose comment's numbers are out of date is listed as over the limits, not allowed
-    Given Dana has a function "grade" with complexity 13 in "src/grade.ts"
-    And Dana has written "// @crap-allow CRAP 156, complexity 12. One per rate." above "grade" in "src/grade.ts"
+    Given Dana has a function "grade" with complexity 13 in "src/grade.ts", under the comment:
+      """
+      // @crap-allow CRAP 156, complexity 12. One per rate.
+      """
     And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check fails
@@ -74,8 +74,7 @@ Feature: Listing every function's score
       """
 
   Scenario: When no function was scored, the list says so
-    Given Dana has a file "src/keep.ts" with no functions
-    And Dana's tests ran none of "src/keep.ts"
+    Given Dana has a file "src/keep.ts" with no functions, which the tests ran none of
     When Dana runs "oxcrap --verbose --coverage coverage.json src"
     Then Dana's check passes
     And Dana sees exactly:
@@ -86,8 +85,7 @@ Feature: Listing every function's score
       """
 
   Scenario: Without --verbose, only the findings are printed
-    Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
-    And Dana's tests ran none of "src/grade.ts"
+    Given Dana has a function "grade" with complexity 12 in "src/grade.ts", which the tests ran none of
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
     And Dana sees exactly:

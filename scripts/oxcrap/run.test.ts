@@ -221,6 +221,15 @@ describe('run', () => {
     );
   });
 
+  it('prints the help --help-url gives over the config’s helpUrl', () => {
+    const { files, times } = project({
+      '/repo/.oxcraprc.json': '{ "coverage": "coverage.json", "helpUrl": "A.md" }',
+      '/repo/A.md': '# Help',
+      '/repo/B.md': '# Help',
+    });
+    expect(oxcrap(['--help-url', 'B.md'], files, times).stdout.at(-1)).toBe('\nGet help: B.md');
+  });
+
   it('prints a help URL as it is, and refuses a help path that doesn’t exist', () => {
     const { files, times } = project();
     const args = ['--coverage', 'coverage.json', 'src'];

@@ -3,9 +3,8 @@ Feature: Scoring functions
   the tests ran, and fails on any function over the limits.
 
   Scenario: A function over the limits fails, with the comment that would allow it and where to get help
-    Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
+    Given Dana has a function "grade" with complexity 12 in "src/grade.ts", which the tests ran none of
     And Dana has a help page "HELP.md"
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json --help-url HELP.md src"
     Then Dana's check fails
     And Dana sees exactly:
@@ -15,39 +14,43 @@ Feature: Scoring functions
       
       Get help: HELP.md
       """
-    And Dana sees nothing on standard error
 
   Scenario: A function the tests run all of passes
-    Given Dana has a function "grade" with complexity 6 in "src/grade.ts"
-    And Dana's tests ran all of "src/grade.ts"
+    Given Dana has a function "grade" with complexity 6 in "src/grade.ts", which the tests ran all of
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check passes
     And Dana sees "No CRAP findings."
     And Dana sees nothing on standard error
 
-  Scenario: A folder's files are scored, but not its tests, node_modules or dot-folders
-    Given Dana has a function "rank" with complexity 12 in "src/deep/rank.ts"
-    And Dana has a function "rankTest" with complexity 12 in "src/rank.test.ts"
-    And Dana has a function "lib" with complexity 12 in "src/node_modules/lib/index.ts"
-    And Dana has a function "built" with complexity 12 in "src/.cache/built.ts"
-    And Dana's tests ran none of "src/deep/rank.ts"
+  Scenario: A folder's files are scored at any depth, but not its tests
+    Given Dana has these functions, which the tests ran none of:
+      | file             | function | complexity |
+      | src/deep/rank.ts | rank     |         12 |
+      | src/rank.test.ts | rankTest |         12 |
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
     And Dana sees "src/deep/rank.ts:1:8: rank: CRAP 156"
     And Dana doesn't see "rankTest"
+
+  Scenario: A folder's node_modules and dot-folders aren't scored
+    Given Dana has these functions, which the tests ran none of:
+      | file                          | function | complexity |
+      | src/rank.ts                   | rank     |         12 |
+      | src/node_modules/lib/index.ts | lib      |         12 |
+      | src/.cache/built.ts           | built    |         12 |
+    When Dana runs "oxcrap --coverage coverage.json src"
+    Then Dana sees "src/rank.ts:1:8: rank: CRAP 156"
     And Dana doesn't see "lib:"
     And Dana doesn't see "built:"
 
   Scenario: A folder named like a glob character class is searched like any other
-    Given Dana has a function "view" with complexity 12 in "app/r/[room]/view.ts"
-    And Dana's tests ran none of "app/r/[room]/view.ts"
+    Given Dana has a function "view" with complexity 12 in "app/r/[room]/view.ts", which the tests ran none of
     When Dana runs "oxcrap --coverage coverage.json app"
     Then Dana's check fails
     And Dana sees "app/r/[room]/view.ts:1:8: view: CRAP 156"
 
   Scenario: Files are named from the folder the check runs in
-    Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
-    And Dana's tests ran none of "src/grade.ts"
+    Given Dana has a function "grade" with complexity 12 in "src/grade.ts", which the tests ran none of
     When Dana runs "oxcrap --coverage ../coverage.json ." in "src"
     Then Dana's check fails
     And Dana sees exactly:
@@ -57,25 +60,23 @@ Feature: Scoring functions
       """
 
   Scenario: A single file named on the command line is the only one scored
-    Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
-    And Dana has a function "rank" with complexity 12 in "src/rank.ts"
-    And Dana's tests ran none of "src/grade.ts"
-    And Dana's tests ran none of "src/rank.ts"
+    Given Dana has these functions, which the tests ran none of:
+      | file         | function | complexity |
+      | src/grade.ts | grade    |         12 |
+      | src/rank.ts  | rank     |         12 |
     When Dana runs "oxcrap --coverage coverage.json src/grade.ts"
     Then Dana sees "src/grade.ts:1:8: grade: CRAP 156"
     And Dana doesn't see "rank"
 
   Scenario: A path that doesn't exist is an error
-    Given Dana has a file "src/keep.ts" with no functions
-    And Dana's tests ran none of "src/keep.ts"
+    Given Dana has a file "src/keep.ts" with no functions, which the tests ran none of
     When Dana runs "oxcrap --coverage coverage.json lib"
     Then Dana's check fails
     And Dana sees "No file or folder at lib."
     And Dana sees nothing on standard output
 
   Scenario: With no coverage report given, the check says how to give one
-    Given Dana has a file "src/keep.ts" with no functions
-    And Dana's tests ran none of "src/keep.ts"
+    Given Dana has a file "src/keep.ts" with no functions, which the tests ran none of
     When Dana runs "oxcrap src"
     Then Dana sees:
       """

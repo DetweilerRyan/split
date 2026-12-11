@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import type { DataTable } from 'playwright-bdd';
 import { Given, Then, When } from '../screenplay/fixtures.ts';
 import {
   theExitCode,
@@ -12,17 +13,58 @@ import {
   runsTests,
   runsVitest,
   runsTheCheck,
-  writesCommentAbove,
   writesFile,
   writesFileWithByteOrderMark,
   writesFunction,
   writesReportWithoutFunctions,
+  writesUntestedFunctions,
 } from '../screenplay/tasks.ts';
 
 Given(
   '{word} has a function {string} with complexity {int} in {string}',
   ({ actorCalled }, name: string, fn: string, complexity: number, path: string) => {
     actorCalled(name).attemptsTo(writesFunction(path, fn, complexity));
+  },
+);
+
+Given(
+  '{word} has a function {string} with complexity {int} in {string}, which the tests ran {word} of',
+  ({ actorCalled }, name: string, fn: string, complexity: number, path: string, share: string) => {
+    actorCalled(name).attemptsTo(writesFunction(path, fn, complexity), runsTests(path, share));
+  },
+);
+
+Given(
+  '{word} has these functions, which the tests ran none of:',
+  ({ actorCalled }, name: string, table: DataTable) => {
+    actorCalled(name).attemptsTo(writesUntestedFunctions(table.hashes()));
+  },
+);
+
+Given(
+  '{word} has a file {string} with no functions, which the tests ran {word} of',
+  ({ actorCalled }, name: string, path: string, share: string) => {
+    actorCalled(name).attemptsTo(
+      writesFile(path, 'export const keep = 1;'),
+      runsTests(path, share),
+    );
+  },
+);
+
+Given(
+  '{word} has a file {string}, which the tests ran {word} of:',
+  ({ actorCalled }, name: string, path: string, share: string, text: string) => {
+    actorCalled(name).attemptsTo(writesFile(path, text), runsTests(path, share));
+  },
+);
+
+Given(
+  '{word} has added a file {string} with no functions since the tests ran',
+  ({ actorCalled }, name: string, path: string) => {
+    actorCalled(name).attemptsTo(
+      writesFile(path, 'export const keep = 1;'),
+      changesAfterTheTests(path),
+    );
   },
 );
 
@@ -48,9 +90,16 @@ Given(
 );
 
 Given(
-  '{word} has written {string} above {string} in {string}',
-  ({ actorCalled }, name: string, comment: string, fn: string, path: string) => {
-    actorCalled(name).attemptsTo(writesCommentAbove(path, fn, comment));
+  '{word} has a function {string} with complexity {int} in {string}, under the comment:',
+  (
+    { actorCalled },
+    name: string,
+    fn: string,
+    complexity: number,
+    path: string,
+    comment: string,
+  ) => {
+    actorCalled(name).attemptsTo(writesFunction(path, fn, complexity, `${comment}\n`));
   },
 );
 

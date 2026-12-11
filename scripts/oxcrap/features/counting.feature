@@ -5,7 +5,7 @@ Feature: Counting what branches
   The config's counting option turns any of them off.
 
   Scenario: A callback's branches count towards the function it's written in
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       export function grade(items: number[]) {
         return items.map((n) => {
@@ -24,14 +24,13 @@ Feature: Counting what branches
         });
       }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
     And Dana sees "src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%."
     And Dana doesn't see "items.map callback"
 
   Scenario: With nested functions scored on their own, the callback is the one over the limits
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       export function grade(items: number[]) {
         return items.map((n) => {
@@ -54,13 +53,12 @@ Feature: Counting what branches
       """
       { "coverage": "coverage.json", "counting": { "nestedFunctions": "own" } }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap"
     Then Dana sees "src/grade.ts:2:20: grade > items.map callback: CRAP 156, complexity 12, coverage 0%."
     And Dana doesn't see ": grade: CRAP"
 
   Scenario: The config can turn off counting default values
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       export function grade(a = 0, b = 1, c = 2, d = 3, e = 4, f = 5, g = 6, h = 7, i = 8, j = 9, k = 10) {
         return a + b + c + d + e + f + g + h + i + j + k;
@@ -70,37 +68,34 @@ Feature: Counting what branches
       """
       { "coverage": "coverage.json", "counting": { "defaultValues": false } }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap"
     Then Dana's check passes
     And Dana sees "No CRAP findings."
 
   Scenario: Each ?. counts by default
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       export function grade(o: any) {
         return o?.a?.b?.c?.d?.e?.f?.g?.h?.i?.j?.k;
       }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
     And Dana sees "src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%."
 
   Scenario: Default values count by default
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       export function grade(a = 0, b = 1, c = 2, d = 3, e = 4, f = 5, g = 6, h = 7, i = 8, j = 9, k = 10) {
         return a + b + c + d + e + f + g + h + i + j + k;
       }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
     And Dana sees "src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%."
 
   Scenario: The config can turn off counting ?.
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       export function grade(o: any) {
         return o?.a?.b?.c?.d?.e?.f?.g?.h?.i?.j?.k;
@@ -110,13 +105,12 @@ Feature: Counting what branches
       """
       { "coverage": "coverage.json", "counting": { "optionalChaining": false } }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap"
     Then Dana's check passes
     And Dana sees "No CRAP findings."
 
   Scenario: A function that calls itself adds 1 for its recursion
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       export function grade(n: number): number {
         if (n === 0) return 0;
@@ -132,13 +126,12 @@ Feature: Counting what branches
         return grade(n - 1);
       }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
     And Dana sees "src/grade.ts:1:8: grade: CRAP 156, complexity 12, coverage 0%."
 
   Scenario: The config can count a whole switch once
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       export function grade(n: number) {
         switch (n) {
@@ -172,20 +165,18 @@ Feature: Counting what branches
       """
       { "coverage": "coverage.json", "counting": { "switchCases": "once" } }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap"
     Then Dana's check passes
     And Dana sees "No CRAP findings."
 
   Scenario: A @crap-allow comment above a nested function says which function to move it to
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran all of:
       """
       export function grade(items: number[]) {
         // @crap-allow CRAP 2, complexity 2. One branch.
         return items.map((n) => (n ? 1 : 0));
       }
       """
-    And Dana's tests ran all of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
     And Dana sees:
@@ -194,33 +185,31 @@ Feature: Counting what branches
       """
 
   Scenario: A switch moved into a table of functions still counts its cases
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       const RULES = { k0: () => 0, k1: () => 1, k2: () => 2, k3: () => 3, k4: () => 4, k5: () => 5, k6: () => 6, k7: () => 7, k8: () => 8, k9: () => 9 };
       export function grade(k: string) {
         return RULES[k]();
       }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check fails
     And Dana sees "src/grade.ts:2:8: grade: CRAP 132, complexity 11, coverage 0%."
 
   Scenario: Reading a table of plain values adds nothing
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       const CODES = { k0: 'C0', k1: 'C1', k2: 'C2', k3: 'C3', k4: 'C4', k5: 'C5', k6: 'C6', k7: 'C7', k8: 'C8', k9: 'C9', k10: 'C10' };
       export function grade(k: string) {
         return CODES[k];
       }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check passes
     And Dana sees "No CRAP findings."
 
   Scenario: The config can turn off counting lookup tables
-    Given Dana has a file "src/grade.ts":
+    Given Dana has a file "src/grade.ts", which the tests ran none of:
       """
       const RULES = { k0: () => 0, k1: () => 1, k2: () => 2, k3: () => 3, k4: () => 4, k5: () => 5, k6: () => 6, k7: () => 7, k8: () => 8, k9: () => 9 };
       export function grade(k: string) {
@@ -231,7 +220,6 @@ Feature: Counting what branches
       """
       { "coverage": "coverage.json", "counting": { "lookupTables": false } }
       """
-    And Dana's tests ran none of "src/grade.ts"
     When Dana runs "oxcrap"
     Then Dana's check passes
     And Dana sees "No CRAP findings."
