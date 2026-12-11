@@ -29,7 +29,7 @@ describe('whoIsHereDisplay', () => {
       offline: false,
       people: [bea],
       ringColor: 'border-amber-400',
-      status: 'Reconnecting. 2 people were here a moment ago.',
+      status: 'Reconnecting. 2 people were here.',
     });
   });
 

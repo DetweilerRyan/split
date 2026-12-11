@@ -109,7 +109,7 @@ export const RateUnavailable: Story = {
       'USD',
     );
     await expect(args.notify).toHaveBeenCalledWith(
-      "Couldn't get a rate – type one, or refresh when you're online.",
+      "Couldn't get a rate. Type one, or refresh when you're online.",
     );
   },
 };

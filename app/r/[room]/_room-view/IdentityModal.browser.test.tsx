@@ -21,7 +21,7 @@ async function renderModal(props: Partial<Parameters<typeof IdentityModal>[0]> =
       {...props}
     />,
   );
-  return { screen, ...handlers, gapPasses: () => scheduler.advance(REFUSAL_GAP_MS) };
+  return { screen, scheduler, ...handlers, gapPasses: () => scheduler.advance(REFUSAL_GAP_MS) };
 }
 
 describe('IdentityModal', () => {
@@ -75,6 +75,16 @@ describe('IdentityModal', () => {
     await expect.element(screen.getByText(message)).not.toBeInTheDocument();
     gapPasses();
     await expect.element(screen.getByText(message)).toBeVisible();
+  });
+
+  it('leaves no refusal waiting once it closes, after Join is pressed twice within the gap', async () => {
+    const { screen, scheduler } = await renderModal();
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Your name' }), '!!');
+    await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+    expect(scheduler.pending()).toBe(1);
+    await screen.unmount();
+    expect(scheduler.pending()).toBe(0);
   });
 
   it('takes the refusal away once you change the name', async () => {
