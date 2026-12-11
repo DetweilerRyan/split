@@ -401,7 +401,10 @@ On 2026-12-09, once #299's and #300's pull requests had merged, the checks misse
   - "Configuration values come from the composition root." The owner's words: "i'd prefer that a constant value be passed down from the compositional root instead of imported within the layer even if the constant is defined inside of domain. this makes testing the components at with different constants feasable. i recommend a pattern where these types of constans are considered configuration values for the lower level components and even suggest standarizing a pattern where config objects are regularly used as props to a react component or args to a function."
   - The rule: a configuration value is "a limit, size, duration or threshold that could be set differently". It's taken "through a config object the code declares".
   - Out of scope: "fixed wording, and an invariant of a module's own logic used inside that module."
-  - On 2026-12-11, #372 applied it only to `MOST_PHONES_IN_A_ROOM`. [#373](https://github.com/DetweilerRyan/split/issues/373) was to sweep the other configuration values.
+  - On 2026-12-11, #372 applied it only to `MOST_PHONES_IN_A_ROOM`. [#373](https://github.com/DetweilerRyan/split/issues/373) was to sweep the other configuration values. That day these were left:
+    - `TOAST_MS` in `useToast`, `REFUSAL_GAP_MS` in `IdentityModal`, and `STATUS_SETTLES_MS` in `useSettledStatus`;
+    - the request guards' limits, the next bullet's;
+    - for #373 to judge: `RATE_TTL_MS` in `src/services/`, `LIVEBLOCKS_CALL_TIMEOUT_MS`, and the rate limiter's `MAX_KEYS`.
   - So `react.md`'s rule to keep a value that's the same in every deploy a constant in its module was replaced. Such a value is configuration, taken through `config`.
   - **A value defined in the module counts too,** decided in the session after the review of 5516b9b. Code below a root neither imports nor hard-codes a configuration value. That's what the owner meant by "passed down from the compositional root".
   - On 2026-12-11, the MCP guard still defined `LIMIT`, `WINDOW_MS` and `MAX_BODY_BYTES` itself. The token guard defined its own `LIMIT`, `WINDOW_MS` and `MAX_TOKEN_REQUEST_BYTES`. #373 was to pass them in through `config`.
@@ -410,13 +413,22 @@ On 2026-12-09, once #299's and #300's pull requests had merged, the checks misse
 - **Injected services come through a `deps` object.** The owner decided this on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630296683)): "similar to the config pattern i'm also a fan of a deps pattern where a deps object is passed into a react component or function hold all dependency injected services."
   - The root builds the deps once and passes them down.
   - **Everything from a service module comes through `deps`, pure functions included,** decided in the session after the review of 5516b9b. So the guards take `normalizeIp` from `_request-limits` through `deps` too.
+  - **The same holds for all our own layers,** the coordinator decided in the session after the review of 42659f0. The strict rule covers values, so a pure function from `src/sync/` or `src/services/` comes through `deps` too. A pure function from a module the code may import, such as `src/domain/`'s, is called directly.
   - `config` and `slots` stay separate, and ordinary data and handlers stay plain props, as decided in the session.
-  - On 2026-12-11, #372 applied it only to the request guards below. [#374](https://github.com/DetweilerRyan/split/issues/374) was to move the other services into `deps`.
-- **Slots invert, and deps inject.** The owner clarified this on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630777272)): "to be explict slots are dependency inversion and deps are dependency injection". Asked in the session whether `deps` are still declared in their own terms, the owner answered "yes, deps still declared in their own terms".
-  - The owner then added "slots are more of a react term. not every dependeny inversion must use it", in a Claude Code session that day.
-  - So principle 1 keeps its general definition of inversion, and lists the kinds of dependency inverted: a service in `deps`, a collaborator as a parameter, and a React container's components in `slots`.
-  - Its group on passing down from the root calls `deps` injection of services, inverted by owning the type, and `config` injected configuration. It names `slots` only as React's, and `react.md` says slots invert.
-  - **A collaborator stays a parameter the code declares in its own terms.** Only for a React container is that `slots`. Stores and services come through `deps`. That was decided in the session on 2026-12-11, in line with the clarification.
+  - On 2026-12-11, #372 applied it only to the request guards below. [#374](https://github.com/DetweilerRyan/split/issues/374) was to move the other services into `deps`. That day these were left:
+    - `createReceiptRoom`'s and `issueRoomToken`'s services, passed as positional arguments;
+    - `useActiveIdentity`'s, and `useReceiptStore(store)`;
+    - the room's components and hooks taking `store`, `scheduler`, `clipboard` or `now` as separate props or arguments;
+    - `src/services/` and `src/sync/` functions taking `fetchRate`, `now` or `storage`.
+- **Slots and deps are both inverted; deps arrive by injection.** The owner clarified this on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630777272)): "to be explict slots are dependency inversion and deps are dependency injection".
+  - Asked whether `deps` are still declared in their own terms, the owner answered "yes, deps still declared in their own terms" ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630997960)).
+  - The owner then added "slots are more of a react term. not every dependeny inversion must use it" ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630997960)).
+  - So principle 1 keeps its general definition of inversion. It lists the kinds of dependency inverted: services, collaborators, and a React container's components.
+  - Principle 1 says code doesn't import a component it receives to render, with or without a collaboration test. It declares the component's props in its own terms.
+  - Its group on passing down from the root calls `deps` injection, inverted by owning their type, and `config` injected configuration. It names `slots` as React's way to receive rendered components, and `react.md` says slots invert.
+  - **A collaborator stays a parameter the code declares in its own terms.** Only for a React container is that `slots`. Stores and services come through `deps`. The coordinator decided this in the session on 2026-12-11.
+  - **What code below a root receives:** `config`, `deps`, collaborators as declared parameters, and plain data and handlers. The coordinator decided this in the session after the review of 42659f0.
+  - **"Injection point" became "a seam that swaps a whole collaborator"** in principle 1, after that review. The owner calls `deps` injection, yet earned complexity doesn't count them. Earned complexity's own wording is #368's to change.
 - **`app/api/_request-limits/` counts as a service module,** as the owner decided on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630346274)). It holds the rate limiter's state and reads the clock.
   - So the principle defines a service module as a module under `app/api/_<name>/` that holds state or does I/O.
   - That day, each route passed its guard the limiter, the capped reader, the IP normaliser and the clock through `deps`. Each guard declared them, the clock included, so `MonotonicClock` was removed.
@@ -431,7 +443,7 @@ On 2026-12-09, once #299's and #300's pull requests had merged, the checks misse
   - #372's first version narrowed it to types only. Its reason was that the old wording caught `MOST_PHONES_IN_A_ROOM` and `useReceiptStore`.
   - #372's fourth review found the reason wrong: neither implements anything, so the old wording never caught them.
   - The owner restored "no value or type", as the one definition of "inverted" everywhere, from our own layers ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7628925912)). The testing conventions now link to it rather than define it again.
-- **A `Pick` or an indexed member is wrong even though it's narrow,** because it names the implementing type: a change to that type's signature reaches the code through the import, which is what Martin's "in any way" rules out.
+- **A `Pick` or an indexed member is wrong even though it's narrow,** because it names the implementing type. A change to that type's signature then reaches the code through the import. Martin's "in any way" rules that out.
 - **The examples are made up,** as [single source of truth](../prose/single-source-of-truth.md#referencing-code) asks, so a "booking" store stands in for the receipt store the owner named. Asked on #372, the owner chose to keep them. The real case, `ReceiptStore['updateItem']`, is recorded as a dated claim, as a bullet above does ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7627872671)).
 
 ## Globals (#292)
