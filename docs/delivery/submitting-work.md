@@ -33,7 +33,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    - any [CI](../engineering/ci.md) run on that commit has passed;
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
    - any review round has ended, as step 5 says;
-   - every question for the owner has been answered.
+   - every item under "For the owner to confirm" has been answered.
 
    ```bash
    gh pr ready <n>
