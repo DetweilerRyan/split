@@ -14,14 +14,14 @@ Only the owner approves a new dependency, because each one adds something to ins
 - `tailwindcss` 4.3.5 and `@tailwindcss/postcss` 4.3.5, as dev dependencies, replacing `tailwindcss` 3.4.19 and `autoprefixer`, which was removed;
 - `tailwind-merge` 3.7.1, replacing 2.6.1.
 
-They were installed with `npm install --save-exact --before=2026-11-25`. That kept the indirect `enhanced-resolve` at 5.27.0 and `tapable` at 2.3.4, since 5.27.2 and 2.3.6 were under two weeks old.
+[#319](https://github.com/DetweilerRyan/split/pull/319), merged on 2026-12-09, installed them with `npm install --save-exact --before=2026-11-25`. That kept the indirect `enhanced-resolve` at 5.27.0 and `tapable` at 2.3.4, since 5.27.2 and 2.3.6 were under two weeks old.
 
 ## Exact versions, at least two weeks old
 
 - **Exact pins.** On 2026-11-21, the packages added since #35 were pinned exactly, as the approved proposals on #35 and #38 said. The procedure first said to keep the range style of the older entries (`^`). It was corrected to match practice in [#39](https://github.com/DetweilerRyan/split/pull/39) on 2026-11-21.
 - **Why exact:**
-  - **A pre-1.0 package** such as `oxfmt` may change its output in a minor release, so an exact pin makes each update a deliberate change with its own diff.
-  - **Packages that must match each other** need exact pins too. `@vitest/browser-playwright` declares `vitest` as an exact peer, so the two have to be updated together.
+  - **A pre-1.0 package** such as `oxfmt`, at 0.x on 2026-11-21, may change its output in a minor release, so an exact pin makes each update a deliberate change with its own diff.
+  - **Packages that must match each other** need exact pins too. On 2026-11-21, `@vitest/browser-playwright` declared `vitest` as an exact peer, so the two had to be updated together.
 - **Why two weeks old:** a release that has been out a while has had time for a broken or compromised version to be found and pulled before it reaches this repository. The rule was followed for every package added in #35 and #38. For example, `playwright` 1.65.0 was chosen over newer releases on 2026-11-21.
 - **The one exception so far:** Storybook 11.0.3, added on 2026-12-09, two days after its release, with the four Storybook packages added beside it. The owner said on [#305](https://github.com/DetweilerRyan/split/issues/305#issuecomment-7561498517): "i approve adding storybook 11. go ahead and bypass the two weeks old rule for this one." It covers those five packages at 11.0.3, and the packages under two weeks old that they brought in, which the [owner named](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562776793) on #307:
   - `@storybook/builder-vite`, `@storybook/react`, `@storybook/react-vite` and `vite-plugin-storybook-nextjs`, at 11.0.3, released on 2026-12-07;
@@ -31,4 +31,4 @@ They were installed with `npm install --save-exact --before=2026-11-25`. That ke
 
   The rule still applies to their updates and to every other package. The 10.x line was old enough, but its Vitest addon needs Vitest 3 or 4, and on 2026-12-09 the repository had Vitest 5.
 
-- **Older entries** with `^` ranges were left as they were. Changing them is a separate decision.
+- **Older entries** with `^` ranges were left as they were on 2026-11-21. Changing them is a separate decision.

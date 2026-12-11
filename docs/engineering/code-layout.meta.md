@@ -25,7 +25,7 @@ Why [code layout](code-layout.md) puts code where it does, where its layers came
 
 ### Money formatting is domain logic
 
-- **"Domain, with the money rules":** the whole money module, formatting and currency labels included, moved to a money subject in `src/domain/` ([decisions](https://github.com/DetweilerRyan/split/issues/94#issuecomment-7122174375)).
+- **"Domain, with the money rules":** the whole money module, formatting and currency labels included, moved to a money subject in `src/domain/` on 2026-11-24 ([decisions](https://github.com/DetweilerRyan/split/issues/94#issuecomment-7122174375)).
 - **Not taken:** splitting formatting and labels out as display code beside the components.
 
 ### `src/services/` for code at the edge
@@ -70,14 +70,14 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
 On 2026-11-24, [`scripts/check-shared-folders.ts`](../../scripts/check-shared-folders.ts) joined `npm run lint`, to fail a module in `src/components/` or `src/hooks/` that isn't imported from two or more folders. Before it, only review stopped a module one route uses from going there. Asked for on [#118](https://github.com/DetweilerRyan/split/issues/118), with the owner's choices [recorded there](https://github.com/DetweilerRyan/split/issues/118#issuecomment-7146409983):
 
 - **A second user is "Another folder":** two importers in one folder count as one user. The other option was any second module, which would let a route's own two components share code through `src/components/`.
-- **Imports into a private `_` folder from outside it stay left to review,** as on #112, when the room UI moved, so the check doesn't look at them.
-- **Tests aren't users,** so a test importing a module doesn't keep it in a shared folder. A test is a file whose name holds `.test.`, as [testing conventions](testing/testing-conventions.md#which-project-a-test-belongs-in) name them. A test helper, whose name holds `.testing.`, counts as a test too, since only tests may import it ([#283](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7539738634)), as [dependency direction's sidecar](dependency-direction.meta.md#only-vitest-tests-test-helpers-and-stories-import-a-test-helper) records. A story, whose name holds `.stories.`, doesn't count either: it shows a component for review, which doesn't make the component shared ([#305](https://github.com/DetweilerRyan/split/issues/305)). End-to-end test files aren't counted as tests, so one that imported from the two folders would count as a user. Checked in the code on 2026-12-11: nothing under `e2e/` imported from the two folders.
+- **Imports into a private `_` folder from outside it stay left to review,** as on #112, when the room UI moved, so on 2026-11-24 the check didn't look at them.
+- **Tests aren't users,** so a test importing a module doesn't keep it in a shared folder. A test is a file whose name holds `.test.`, as [testing conventions](testing/testing-conventions.md#which-project-a-test-belongs-in) name them. From 2026-12-09, a test helper, whose name holds `.testing.`, counted as a test too, since only tests may import it ([#283](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7539738634)), as [dependency direction's sidecar](dependency-direction.meta.md#only-vitest-tests-test-helpers-and-stories-import-a-test-helper) records. From 2026-12-09, a story, whose name holds `.stories.`, didn't count either: it shows a component for review, which doesn't make the component shared ([#305](https://github.com/DetweilerRyan/split/issues/305)). On 2026-12-11, end-to-end test files weren't counted as tests, so one that imported from the two folders would count as a user. None did.
 
 Choices #118 didn't settle, as the check stood on 2026-12-09:
 
 - **Each file below the two folders is checked,** in any subfolder, except `.gitkeep`, tests, test helpers, and the parts in a private `_` folder there. A component with private parts gets such a folder, by the rule in code layout, and its parts have one user by design. Not taken: checking only the files directly in the two folders, which a plain subfolder would get around.
 - **The folder is the importer's own folder,** not its route, so a file directly in `app/` and one in a route's private folder count as two, as #118 expected.
-- **rev-dep finds the importers,** one `rev-dep imported-by --file` per module, so imports resolve as [dependency direction](dependency-direction.md)'s rules do: through `@/`, relative paths, type-only imports, re-exports and dynamic `import()`. Reading rev-dep's whole graph instead would be one call, but each call took only about a tenth of a second when the check was written. A rev-dep error fails the check with its output, rather than passing a module it couldn't look at.
+- **rev-dep finds the importers,** one `rev-dep imported-by --file` per module, so imports resolve as [dependency direction](dependency-direction.md)'s rules do: through `@/`, relative paths, type-only imports, re-exports and dynamic `import()`. Reading rev-dep's whole graph instead would be one call, but each call took only about a tenth of a second on 2026-11-24, when the check was written. A rev-dep error fails the check with its output, rather than passing a module it couldn't look at.
 - **No sidecar of its own:** the script's reasons are this rule's, so they live here.
 - **Its tests:** on 2026-11-24, [`check-shared-folders.test.ts`](../../scripts/check-shared-folders.test.ts) covered which files are checked and what counts as a user. [`check-shared-folders.real.test.ts`](../../scripts/check-shared-folders.real.test.ts) ran the script with the real rev-dep on throwaway projects. Each failing case was checked to fail with its rule broken: counting one folder as enough, and counting tests.
 
@@ -86,7 +86,7 @@ Choices #118 didn't settle, as the check stood on 2026-12-09:
 - **Chosen by the owner on [#239](https://github.com/DetweilerRyan/split/pull/239#issuecomment-7364101050),** 2026-12-03, for the MCP route's module that creates rooms in Liveblocks: "would it be better to leave the new server side only code in the app/ folder similar to how the RoomView component was moved into app/", then "q9: yes".
 - **Why not `src/services/`:** on 2026-12-03, its oxlint override kept out `@liveblocks/*` and `yjs`, which the module needs. `src/server/` was offered and not taken.
 - **The import rule came with it:** only `app/api/` may import `app/api/**`, so code holding a secret can't reach a browser bundle. On 2026-12-03, there was no `server-only` package to mark it instead.
-- **Two routes share a private folder of `app/api/`.** On 2026-12-04, the token route of [#237](https://github.com/DetweilerRyan/split/issues/237) needed the secret key too, so the module moved to `app/api/_liveblocks/` from `_mcp-route/`. That follows "code that routes or modules in one folder share stays in that folder", and keeps one module importing `@liveblocks/node`.
+- **Two routes share a private folder of `app/api/`.** On 2026-12-08, the token route of [#237](https://github.com/DetweilerRyan/split/issues/237) needed the secret key too, so the module moved to `app/api/_liveblocks/` from `_mcp-route/`. That follows "code that routes or modules in one folder share stays in that folder", and keeps one module importing `@liveblocks/node`.
 - **[#240](https://github.com/DetweilerRyan/split/issues/240) moved an earlier `src/server/` folder's modules beside their routes,** on 2026-12-08, and the folder went. Each guard went to its route's private folder, since one route uses it.
 - **The rate limiter and the capped body reader went to `app/api/_request-limits/`,** on 2026-12-08, since both guards used them. The name says what they share: each limits a request, by its rate or its size. Not taken: `_guards/`, which would also suit the guards themselves, and `_http/`, which says nothing about limits.
 
@@ -98,7 +98,7 @@ Choices #118 didn't settle, as the check stood on 2026-12-09:
 ## Known gaps
 
 - **On 2026-12-08, `src/data/` and `src/polyfills/` had no layer.** #94's layers table didn't place them, and placing them wasn't decided. `src/data/presets.ts` imported a domain type.
-- **The UI row has no rule.** UI may import anything above it, so there is nothing to refuse.
+- **On 2026-11-24, the UI row had no rule.** UI may import anything above it, so there is nothing to refuse.
 
 ## What would reopen this
 

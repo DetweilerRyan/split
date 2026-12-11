@@ -15,9 +15,9 @@ The reasons for [Real testing](real-testing.md)'s rules.
 
 - **The owner's rule,** in a Claude Code session on 2026-12-01: "ban real tests from importing code or configuration from this repo as test data. only fixture or generated data should be used as input in real tests." It followed [#204](https://github.com/DetweilerRyan/split/issues/204), where, on 2026-12-01, oxCrap's reformatting checks read every file in `src/` and `app/`: "i'm not a fan of the oxCrap real tests actually running against the source code in this repo."
 - **Why:** a real test that reads the app's code fails when the app changes, though the tool didn't. A path filter on tooling changes then can't tell when to run it ([#203](https://github.com/DetweilerRyan/split/pull/203)). And the tool can't be lifted out with its tests.
-- **The subject under test stays allowed.** The ban is on input data. A config's real test, such as `oxlintrc.real.test.ts` on 2026-12-01, must run that config, or it tests nothing; it runs it on code the test writes. The rule says so, so it isn't read as banning config tests.
+- **The subject under test stays allowed.** The ban is on input data. A config's real test, such as `oxlintrc.real.test.ts` on 2026-12-01, must run that config, or it tests nothing; it ran it on code the test wrote. The rule says so, so it isn't read as banning config tests.
 - **`scripts/oxcrap/README.real.test.ts` counts as a subject test.** On 2026-12-01, it checked that oxCrap's README showed the defaults `config.ts` set. Both are what it checks, and no program processes them as data. The owner confirmed it on [#208](https://github.com/DetweilerRyan/split/pull/208): "the readme check's are ok".
-- **In this document, not testing conventions,** because the owner named it, though most real tests are the tooling's. Testing conventions' "Tests stay offline" applies to every `.real.test.ts` for the same reason. At first, tooling testing linked to the section, though the testing index lets a kind's document point only to conventions and practices documents.
+- **In this document, not testing conventions,** because the owner named it, though on 2026-12-01 most real tests were the tooling's. Testing conventions' "Tests stay offline" applies to every `.real.test.ts` for the same reason. At first, tooling testing linked to the section, though the testing index lets a kind's document point only to conventions and practices documents.
 
 ## Covering the tooling's real tests
 
@@ -30,6 +30,6 @@ The reasons for [Real testing](real-testing.md)'s rules.
 ## Split from testing conventions
 
 - **Split from testing conventions** on #159, as the owner asked in review: "real-teasting.md should be split from this doc" ([comment](https://github.com/DetweilerRyan/split/pull/159#discussion_r4712132812)). It holds the `real` project's definition and this sidecar's naming entry, which was in testing conventions' sidecar.
-- **Its example assertion is the repository's own pattern,** reading back what a program wrote, written for this document rather than copied from a test.
+- **Its example assertion is the repository's own pattern,** reading back what a program wrote, as real tests did on 2026-11-26. It was written for this document rather than copied from a test.
 - **The offline rule stayed in testing conventions,** in "Tests stay offline", worded for every `.real.test.ts`, because on 2026-12-01 the tooling's real tests ran in `tooling-real` and needed it too; this document points to it.
 - **The `real` project may run no test.** Checked in the code on 2026-12-11: it ran none, since a root tooling config's real test ran in `tooling-real`, as tooling testing asks. It ran `oxlintrc.real.test.ts` until [#166](https://github.com/DetweilerRyan/split/issues/166), on 2026-11-27. `npm test` passed `--passWithNoTests` for it, so it stays ready for the app's first real test.

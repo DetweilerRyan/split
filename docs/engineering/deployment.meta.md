@@ -8,7 +8,7 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 
 ## Environments
 
-- **Why local and CI builds have no secrets:** the [sandbox secrets](../sandbox/secrets.md) rules keep the Liveblocks secret key out of sandboxes, and on 2026-12-07 CI built without it. Both must still build and test.
+- **Why local and CI builds have no secrets:** the [sandbox secrets](../sandbox/secrets.md) rules keep the Liveblocks secret key out of sandboxes, and on 2026-12-08 CI built without it. Both must still build and test.
 
 ## Which branches deploy
 
@@ -34,6 +34,6 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 - **A deploy without `VERCEL_PROJECT_PRODUCTION_URL` fails its build too,** the owner's guard on [#283](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7541252362). On 2026-12-09, the home page showed the MCP server's address on that host, so without the check a deploy could show `http://localhost:3000/api/mcp`. `checkDeployedEnv` checked it with the server's environment, by `VERCEL_ENV`, and named every missing variable in one error.
 - **Both checks need "Enable access to System Environment Variables" on,** the owner's decision on [#283](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7541547620): accept the gap and document it.
   - **The gap:** Vercel's [system environment variables page](https://vercel.com/docs/environment-variables/system-environment-variables) describes `VERCEL` as "An indicator to show that system environment variables have been exposed to your project's Deployments". So with the setting off, `VERCEL`, `VERCEL_ENV` and `VERCEL_PROJECT_PRODUCTION_URL` all go missing together. On 2026-12-09, the build then looked like a local one, and neither the secret check nor the host check ran.
-  - **Why accept it:** the same page says that with the setting off, "Skew Protection will also be disabled". The secret check from #243 already relied on the setting. README's deploy section says to keep it on.
+  - **Why accept it:** the same page says that with the setting off, "Skew Protection will also be disabled". On 2026-12-09, the secret check from #243 already relied on the setting. README's deploy section says to keep it on.
 - **Checked on Vercel by 2026-12-08:** #243's preview built with the check and its sensitive secret key. That showed Vercel gives the build sensitive variables.
 - **What would reopen it:** a host other than Vercel, which wouldn't set `VERCEL_ENV`. Or a setting that can change without a redeploy, which a build can't check.

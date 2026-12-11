@@ -30,28 +30,28 @@ Checked 2026-11-22. Most sources are practitioner posts, vendor posts, tool docu
   - **The owner's words:** "yes, check every function and drop the git diff".
   - **#63 first chose changed functions only,** so that existing debt wouldn't fail pull requests that never touched it. Once every function over the limits had to carry a `@crap-allow` comment, existing debt had a record of its own, and checking every function gave the same result on the code as it stood.
   - **It also catches an untouched function pushed over the limits,** for example by a pull request that deletes or weakens its tests. That's the one case where the two differ.
-  - **Dropping the diff dropped git:** on 2026-11-22, `--base`, the merge-base lookup and CI's full-history checkout all went with it.
+  - **Dropping the diff dropped git:** `--base`, the merge-base lookup and CI's full-history checkout all went before #64 merged on 2026-11-23.
 - **Exceptions are hand-written `@crap-allow` comments directly above the function.** The owner chose them over a baseline file so that exceptions survive renames and moves, and so that the script never writes to source files ("not a big fan of --write-baseline modifying the code").
   - **It's `@crap-allow`, not `crap-allow`,** "following typescripts lead" with `@ts-expect-error`: a directive is a comment that starts with it. A comment that only mentions it is prose.
-  - **The format is `// @crap-allow CRAP <score>, complexity <n>. <reason>`.** A longer reason goes in a block comment, which also serves JSX as `{/* … */}`. Continuing a reason over `//` lines was dropped on 2026-11-22: it swallowed lint directives on the lines below into the reason.
+  - **The format is `// @crap-allow CRAP <score>, complexity <n>. <reason>`.** A longer reason goes in a block comment, which also serves JSX as `{/* … */}`. Continuing a reason over `//` lines was dropped before #64 merged on 2026-11-23: it swallowed lint directives on the lines below into the reason.
   - **A doc-comment tag form (`/** … @crap-allow … */`) was left out,** since there the directive wouldn't start the comment.
 - **The comment carries the function's numbers, and every comment is checked against them.** The owner's words: so "the crap script can flag (warn in the hook and error/fail in ci) when the numbers in a crap-allow comment don't match the function anymore."
   - **This is the ratchet #63 approved.** A function that gets worse, or better, no longer matches its comment, and the fix is a visible edit to that comment.
   - **It replaces a merge-base comparison:** with the numbers in the comment, there's nothing to compare against.
-- **On 2026-11-22, a comment applied to the function starting on the next line of code.** Lines holding only other comments were skipped. It was an error, not a guess, when two functions that don't contain each other started on that line. [#65 widened the match](#reformatting-checks) on 2026-11-23.
+- **When #64 merged on 2026-11-23, a comment applied to the function starting on the next line of code.** Lines holding only other comments were skipped. It was an error, not a guess, when two functions that don't contain each other started on that line. [#65 widened the match](#reformatting-checks) later that day.
 - **When #64 merged on 2026-11-23, the 15 functions over the limits had comments** saying so ("Debt from before the CRAP check (#63)"). Each was to get a real justification when next worked on; by 2026-12-11, none of these comments remained.
-- **On 2026-11-22, coverage came from all three Vitest projects together.** Components and hooks were tested in the `browser` project ([testing conventions](../../docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in)), so `unit` coverage alone would have scored every component at 0%. [`real` tests were left out on 2026-11-23](#coverage-never-comes-from-end-to-end-tests).
+- **When #64 merged on 2026-11-23, coverage came from all three Vitest projects together.** Components and hooks were tested in the `browser` project ([testing conventions](../../docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in)), so `unit` coverage alone would have scored every component at 0%. [`real` tests were left out on 2026-11-23](#coverage-never-comes-from-end-to-end-tests).
 
 ### The script reads coverage; it doesn't run the tests
 
 - **The owner's words:** "the test suite should write a coverage report to disk and the crap script should take the path to the coverage report as a command argument. the goal should be that the crap script is largely independant of the rest of the app and should not assume where or how to execute this project's unit tests."
-- **On 2026-12-11, every `npm test` wrote the report,** as it had since 2026-11-22. [`vitest.config.ts`](../../vitest.config.ts) turned coverage on for every run, writing `coverage/coverage-final.json`.
+- **On 2026-12-11, every `npm test` wrote the report,** as it had since 2026-11-23. [`vitest.config.ts`](../../vitest.config.ts) turned coverage on for every run, writing `coverage/coverage-final.json`.
   - **On 2026-11-22, coverage took the suite from about 4 s to 5 s.**
   - **On 2026-12-11, CI's `Tests` step wrote the report and its `CRAP score` step read it,** so CI ran the suite once instead of twice.
-- **On 2026-11-22, the script knew nothing of this project.** It took the report (`--coverage`), the paths to score and an optional place to get help (`--help-url`). It read files and ran nothing: no tests, no git, nothing from npm. It worked on any folder of code, in a git repository or not, skipping `node_modules` and dot-folders. [`package.json`](../../package.json)'s `oxcrap` script supplied this repository's values, until [the config file](#the-config-file) took them over that day.
-- **On 2026-11-22, a stale report was refused, not scored.** The script failed when the report was older than any file under the scored paths, tests included. That way a report from before the latest edits couldn't make a function look covered.
-  - **A failed test run couldn't leave a stale report behind:** on 2026-11-22, Vitest emptied `coverage/` at the start of a run, and wrote no report when a test failed.
-  - **A partial run was the one gap:** a run of some test files writes a fresh report with only their coverage. That can only lower coverage, so it makes false findings, never a false pass.
+- **When #64 merged on 2026-11-23, the script knew nothing of this project.** It took the report (`--coverage`), the paths to score and an optional place to get help (`--help-url`). It read files and ran nothing: no tests, no git, nothing from npm. It worked on any folder of code, in a git repository or not, skipping `node_modules` and dot-folders. Earlier in #64, [`package.json`](../../package.json)'s `oxcrap` script supplied this repository's values, until [the config file](#the-config-file) took them over.
+- **On 2026-11-23, a stale report was refused, not scored.** The script failed when the report was older than any file under the scored paths, tests included. That way a report from before the latest edits couldn't make a function look covered.
+  - **A failed test run couldn't leave a stale report behind:** on 2026-11-23, Vitest emptied `coverage/` at the start of a run, and wrote no report when a test failed.
+  - **A partial run was the one gap:** a run of some test files wrote a fresh report with only their coverage. That could only lower coverage, so it made false findings, never a false pass.
 
 ### Coverage never comes from end-to-end tests
 
@@ -60,10 +60,10 @@ Checked 2026-11-22. Most sources are practitioner posts, vendor posts, tool docu
   - **A run of the whole program executes far more than it checks.** A scenario that asserts one line of output counts every line it passed through as covered. Coverage then overstates how well a function is tested, so its CRAP score comes out lower than it should.
   - **It would let a function pass by being run rather than tested,** instead of by being split up or unit tested. That's the pressure CRAP exists to apply.
 - **It was already so:** on 2026-11-23, the app's coverage came from Vitest's projects (`npm test`), and never from `npm run test:e2e`.
-- **Where the line falls:** the `unit` and `browser` projects count, property tests included. `browser` holds the component and hook tests, and tests of other code that calls a browser API itself. Playwright scenarios against the app, and a deep module's feature contract against its CLI, don't count.
+- **Where the line falls:** the `unit` and `browser` projects count, property tests included. On 2026-12-11, `browser` held the component and hook tests, and tests of other code that calls a browser API itself. Playwright scenarios against the app, and a deep module's feature contract against its CLI, don't count.
 - **`real` tests don't count either,** the owner decided after first leaving them in (session, 2026-11-23): "i'm not so sure that real tests should be covered by crap", then "yes and make the change now".
   - **Why:** a real test runs real programs and files, and tends to run far more code than it checks, as an end-to-end test does. On 2026-11-23, oxCrap's reformatting check ran every function of its parser on 40 files, but asserted only that layout changed nothing.
-  - **The same rule as mutation testing:** [#77](https://github.com/DetweilerRyan/split/issues/77) uses only unit and property tests, so both scores mean "tested" the same way.
+  - **The same rule as mutation testing:** on 2026-12-11, [#77](https://github.com/DetweilerRyan/split/issues/77)'s mutation testing used only unit and property tests, so both scores meant "tested" the same way.
   - **What it costs:** `.real.` names a test's size, not its scope, and a narrow real test, such as `prepare-sandbox.real.test.ts` on 2026-11-23, does check closely. Its coverage is lost. That's accepted, since logic worth checking closely belongs in a unit-tested module.
   - **How:** on 2026-11-23, Vitest collected coverage across every project in a run, so `npm test` ran the `real` project in a second pass with coverage off. The app had no real tests then, so no score changed.
 
@@ -113,7 +113,7 @@ On 2026-12-11, the project's Claude Code Stop hook ran `npm run oxcrap:app` or `
       - **From 2026-11-24, a second property checked a class's own `this`,** with nested functions scored apart, since only then does code in a static block or field initializer count: a class inside a function `w`, with static and instance methods that call each other through `this` and call `w` back, a twin of each method's name on the other side, and static blocks and fields that call the methods.
       - **On 2026-11-24, undoing each fix from #87 and #98 failed it,** apart from the catch parameter's: under `enclosing`, a call to a nested function reaches nothing scored, so which binding it reaches doesn't change a score, and an example test checked it under `own`. So did one members map for both `this`es, a static block given the instance's members, defaults that don't see earlier parameters, and a body without its `var` scope, which earlier versions of the generator let pass. Accessors hiding methods, and a decorator keeping the outer `this`, were checked by example tests.
       - **What it compares with:** a plain search from each function, which shares nothing with the strongly-connected-components pass.
-      - **It catches real breaks:** dropping self-calls, letting parameters stop hiding names, and letting a nested function keep the class's `this` each failed it. Each shrank to a one- or two-function case.
+      - **It caught real breaks:** dropping self-calls, letting parameters stop hiding names, and letting a nested function keep the class's `this` each failed it. Each shrank to a one- or two-function case.
       - **On 2026-12-08, #256 cut it to 300 inputs in CI, down from 1,000,** for [#253](https://github.com/DetweilerRyan/split/issues/253). An input takes about 1 ms with coverage, so 1,000 took about 1 s in CI. On one busy runner they timed out at 6.6 s, past Vitest's default 5 s. 300 take about 0.3 s alone, leaving room for a runner six times slower.
         - **Still able to fail:** dropping self-calls failed it within 8 inputs in each of five runs.
         - **Mutation testing shows nothing lost,** for this property, the complexity property and the tables property. Stryker mutated `complexity.ts`, `functions.ts`, `recursion.ts` and `tables.ts` on 2026-12-08, the files the three reach:
@@ -135,7 +135,7 @@ On 2026-12-11, the project's Claude Code Stop hook ran `npm run oxcrap:app` or `
   - **Not added: `else`, and nesting increments.** Both are on Sonar's list, but they belong to Cognitive Complexity's readability score, not to paths through the code. An `if` already has two outcomes, so counting its `else` too would score every `if`/`else` 2. CRAP's formula is built on cyclomatic complexity.
     - **The owner decided:** "leave them out, open an issue for max-depth" ([decision](https://github.com/DetweilerRyan/split/pull/75#issuecomment-7109938912)).
     - **Why nesting gets its own limit:** research finds models understand deeply nested code worse ([arXiv 2609.37405](https://arxiv.org/abs/2609.37405)). Classical metrics, though, don't predict how models do on whole tasks once code length is controlled ([arXiv 2602.07882](https://arxiv.org/html/2602.07882v2)).
-    - **Where it's limited:** nesting is a risk of its own, so [#76](https://github.com/DetweilerRyan/split/issues/76) limits it through oxlint's `max-depth` and `max-nested-callbacks`, as ESLint separates `complexity` from `max-depth`.
+    - **Where it's limited:** nesting is a risk of its own, so from 2026-11-24 [#76](https://github.com/DetweilerRyan/split/issues/76) limited it through oxlint's `max-depth` and `max-nested-callbacks`, as ESLint separates `complexity` from `max-depth`.
   - **Nothing in this repository changed:** on 2026-11-23, `src/` and `app/` had no recursion and no labelled jumps.
 - **On 2026-11-23, the fast-check property** checked every combination of the options. Its grammar kept a function's own branches, its default values, its `?.` links and its nested functions' contents apart.
 
@@ -217,7 +217,7 @@ This section describes the code on 2026-11-24, when [#84](https://github.com/Det
 - **Why 1:** cyclomatic complexity counts decisions in the control-flow graph, not values ([McCabe 1976](https://doi.org/10.1109/TSE.1976.233837)). A membership test has two outcomes, in or out, so it is one decision. NIST's guide to McCabe's method, [SP 500-235](https://www.mccabe.com/pdf/mccabe-nist235r.pdf) §4, models several case labels leading to one statement as "a single decision outcome edge", adding one. The issue records the other sources it checked, ESLint's `complexity` and Sonar's Cognitive Complexity among them.
 - **Whatever the table's size includes none and one entry.** Under #82 a table of one entry added 0, as `x === a` alone does. From #263 on 2026-12-08 it added 1, as the owner's "whatever the table's size" says. That also keeps a score from changing with a table's entries: with 0 for one entry or none, growing a table from 1 entry to 2 would raise the score.
 - **From 2026-12-08, `logicalOperators` no longer changed a membership test.** Under `sequence` it already added 1 for two entries or more; under `each` it then added 1 as well, so the option had nothing left to change there. `switchCases` still decided how a dispatch counts.
-- **What it costs:** moving an N-way `===` chain into a `Set` drops its score from N − 1 to 1. [_Least power_](../../docs/engineering/code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job) still rules that move out, and review has to catch it, as before #82.
+- **What it costs:** from 2026-12-08, moving an N-way `===` chain into a `Set` dropped its score from N − 1 to 1. [_Least power_](../../docs/engineering/code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job) still rules that move out, and review has to catch it, as before #82.
 - **Options not taken,** each argued in the issue:
   - **Adding 0, as ESLint does:** it hides the in-or-out decision, which still needs two tests.
   - **(b) Counting per entry only when the table holds rules, not data:** syntax can't tell `['add', 'remove']` from `['USD', 'EUR']`, and size, a generated-file header or a JSON source are easy proxies to game.
@@ -228,10 +228,10 @@ This section describes the code on 2026-11-24, when [#84](https://github.com/Det
 ### The name
 
 - **The owner renamed it from `crap` to oxCrap** "so that it's more in line with the oxc family of tools. maybe we'd open source it some day."
-- **"oxCrap" is the name in prose; files and commands are `oxcrap`:** on 2026-11-22, the folder `scripts/oxcrap/`, its entry point `oxcrap.ts`, and `npm run oxcrap`.
+- **"oxCrap" is the name in prose; files and commands are `oxcrap`:** on 2026-11-23, the folder `scripts/oxcrap/`, its entry point `oxcrap.ts`, and `npm run oxcrap`.
   - The oxc tools are all lowercase: `oxlint`, `oxfmt`, `oxc-parser`.
   - npm refuses a package name with capitals, so a published package would have to be `oxcrap` anyway.
-- **The metric kept its name, on 2026-11-22:**
+- **The metric kept its name, on 2026-11-23:**
   - the `@crap-allow` directive;
   - the `CRAP score` CI step;
   - the "CRAP findings" messages;
@@ -249,14 +249,14 @@ This section describes the code on 2026-11-24, when [#84](https://github.com/Det
   - how oxCrap scores;
   - the command line, its options and output;
   - the `@crap-allow` rules.
-- **On 2026-11-22, the `@crap-allow` rules moved there from [CRAP testing practices](../../docs/engineering/testing/crap-testing-practices.md), and the usage from `oxcrap.ts`'s header,** so each is written once ([single source of truth](../../docs/prose/single-source-of-truth.md)). The procedure kept what's particular to this repository: where findings come from, how to respond, when to allow a function, and replacing the stand-in reasons.
+- **On 2026-11-23, the `@crap-allow` rules moved there from [CRAP testing practices](../../docs/engineering/testing/crap-testing-practices.md), and the usage from `oxcrap.ts`'s header,** so each is written once ([single source of truth](../../docs/prose/single-source-of-truth.md)). The procedure kept what's particular to this repository: where findings come from, how to respond, when to allow a function, and replacing the stand-in reasons.
 - **On 2026-12-11, the README linked to the counting rules** in `complexity.ts` rather than restating them, since the code owns them. It did list the config's options and defaults, for people to read; `config.ts` owned the defaults, `config.test.ts` checked the schema, and [`README.real.test.ts`](README.real.test.ts) checked the README against `config.ts`.
-- **On 2026-11-22, its output example was real output,** from a run on a small throwaway project.
-- **It's written to stand alone,** with only a short "In this repository" section at the end on 2026-11-22, so it could serve as the README of a published package.
+- **On 2026-11-23, its output example was real output,** from a run on a small throwaway project.
+- **On 2026-11-23, it was written to stand alone,** with only a short "In this repository" section at the end, so it could serve as the README of a published package.
 
 ### The config file
 
-This section describes the code on 2026-11-22, when it was written for [#64](https://github.com/DetweilerRyan/split/pull/64), unless a line gives another date.
+This section describes the code on 2026-11-23, when [#64](https://github.com/DetweilerRyan/split/pull/64) merged, unless a line gives another date.
 
 - **The owner asked for it:** "the crap tool should take a config file as input. it can assume a default name and location while also accepting a config file path as an arg. the config file can include the threshold limits as well as path globs for which files to check against and anything else that you think may be useful. the config file format should follow oxc family precedents." ([feedback](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7086228840))
 - **It follows oxlint and oxfmt,** checked in their 1.91.0 and 0.76.0 releases:
@@ -287,13 +287,13 @@ This section describes the code on 2026-11-22, when it was written for [#64](htt
   - **An excluded folder isn't searched.** With `**/node_modules/**` excluded, a search of this repository fell from 131 ms over 4,980 files to 3 ms.
   - **It replaced a hand-written `glob.ts`.** An earlier version of this note said wrongly that Node's glob wasn't stable in Node 22, without checking which 22 release.
   - **`exclude` is a function asking `ignore` about each folder,** so a folder `ignorePatterns` matches isn't searched, while ignored files, such as tests, are left out of scoring but still count against the coverage report.
-  - **On 2026-11-23, `files.ts` was given `fs.globSync`, and `oxcrap.ts` read the `.gitignore`,** so the pruning, the split between the `.gitignore` and `ignorePatterns`, and `matched` against `scored` have unit tests over files in memory. The owner chose it on [#79](https://github.com/DetweilerRyan/split/issues/79#issuecomment-7118031362): "Unit-test files.ts, exclude oxcrap.ts". Passing the real `globSync` in, rather than matching a listing by hand, keeps the glob semantics Node's. Those have quirks a hand-written match could miss: `**` skips dotfiles, except that `**/.*` searches a dot folder it matched, so it finds `.next/cache/.tsbuildinfo`; a symlink is neither a file nor searched; and a folder a pattern names outright isn't always offered to `exclude`.
+  - **On 2026-11-24, `files.ts` was given `fs.globSync`, and `oxcrap.ts` read the `.gitignore`,** so the pruning, the split between the `.gitignore` and `ignorePatterns`, and `matched` against `scored` have unit tests over files in memory. The owner chose it on [#79](https://github.com/DetweilerRyan/split/issues/79#issuecomment-7118031362): "Unit-test files.ts, exclude oxcrap.ts". Passing the real `globSync` in, rather than matching a listing by hand, keeps the glob semantics Node's. Those have quirks a hand-written match could miss: `**` skips dotfiles, except that `**/.*` searches a dot folder it matched, so it finds `.next/cache/.tsbuildinfo`; a symlink is neither a file nor searched; and a folder a pattern names outright isn't always offered to `exclude`.
   - **A single file named on the command line is passed through as it is,** not as a pattern. A folder whose name has glob characters is refused, because Node's glob has no escape that works on every platform.
 - **The limits moved from constants in `check.ts` into the config,** with 30 and 10 as defaults in `config.ts`. This repository's [`.oxcraprc.json`](../../.oxcraprc.json) sets them explicitly, so a change to them shows up as a change to that file.
 
 ### gitignore-style `ignorePatterns`
 
-This section describes the code on 2026-11-22, when it was written for [#64](https://github.com/DetweilerRyan/split/pull/64), unless a line gives another date.
+This section describes the code on 2026-11-23, when [#64](https://github.com/DetweilerRyan/split/pull/64) merged, unless a line gives another date.
 
 - **The owner approved the [`ignore`](https://www.npmjs.com/package/ignore) package** ("yes, add the ignore package", [feedback](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7086816626)), so `ignorePatterns` match as oxlint's do. oxlint's schema says its patterns "use gitignore-style matching, rooted at the directory containing the configuration file".
 - **`ignore` 7.0.14** is MIT, with no dependencies of its own, and is what ESLint and Prettier use for gitignore matching.
@@ -302,7 +302,7 @@ This section describes the code on 2026-11-22, when it was written for [#64](htt
 
 ### Reading the `.gitignore`
 
-This section describes the code on 2026-11-22, when it was written for [#64](https://github.com/DetweilerRyan/split/pull/64), unless a line gives another date.
+This section describes the code on 2026-11-23, when [#64](https://github.com/DetweilerRyan/split/pull/64) merged, unless a line gives another date.
 
 - **The owner asked for it** ("yes, read the .gitignore too", [feedback](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7086963677)) after a test of oxlint 1.91.0 in a throwaway folder:
   - **with no `.gitignore`,** it linted `node_modules/`, a nested `node_modules/` and a dot-folder;
@@ -317,7 +317,7 @@ This section describes the code on 2026-11-22, when it was written for [#64](htt
 
 ### `helpUrl`
 
-This section describes the code on 2026-11-22, when it was written for [#64](https://github.com/DetweilerRyan/split/pull/64), unless a line gives another date.
+This section describes the code on 2026-11-23, when [#64](https://github.com/DetweilerRyan/split/pull/64) merged, unless a line gives another date.
 
 - **It started as `guide`,** an option I added for a document to point to from the findings. The owner found it "kinda smelly" and asked for precedent, then said: "rename it to helpUrl and follow commitlint's precedent. consider also making sure that the file exsits when oxcrap runs" ([feedback](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7087217244)).
 - **The precedent is [commitlint's `helpUrl`](https://commitlint.js.org/reference/configuration),** "a custom URL to show upon failure". It prints a "Get help:" line under the errors, and none when no `helpUrl` is set. oxCrap does the same: `Get help: <url>` under findings, nothing otherwise. dependency-cruiser's per-rule `comment` and linters' per-rule docs links are related, but set by rule rather than once per project.
@@ -385,7 +385,7 @@ This section describes the code on 2026-12-01, when [#201](https://github.com/De
 
 ### What an independent review changed
 
-This section describes the code on 2026-11-22, when it was written for [#64](https://github.com/DetweilerRyan/split/pull/64), unless a line gives another date.
+This section describes the code on 2026-11-23, when [#64](https://github.com/DetweilerRyan/split/pull/64) merged, unless a line gives another date.
 
 A review by a subagent with none of the building session's context ([findings](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7087852542)) led to these fixes:
 
@@ -395,7 +395,7 @@ A review by a subagent with none of the building session's context ([findings](h
 - **`..` is refused anywhere in a `files` glob,** not only at its start. A `-c` naming a folder, and a report missing `fnMap` or `f`, are clear errors.
 - **The score is compared with the limit to one decimal place,** as it's printed and written in comments, so 30.04 isn't a finding that reads "CRAP 30, over the limit of 30".
 - **A `!` in `ignorePatterns` can't bring back what the `.gitignore` lists,** so scoring and the stale-report check agree.
-- **Node 22.18, the README's minimum, was tested:** oxCrap's, the hook's and the lint config's tests pass on Node 22.18.0 in a container, with no experimental warnings.
+- **Node 22.18, the README's minimum, was tested:** oxCrap's, the hook's and the lint config's tests passed on Node 22.18.0 in a container, with no experimental warnings.
 
 ### The folder and its modules
 
@@ -418,7 +418,7 @@ The modules on 2026-12-11:
 | [`check.ts`](check.ts)           | The rules, on plain data                                                                        | [`check.test.ts`](check.test.ts), [`check.property.test.ts`](check.property.test.ts)                     |
 
 - **On 2026-12-11, every module but `oxcrap.ts` took plain values,** such as source text, or a `Host` of file-system calls. Only `oxcrap.ts` touched the real file system, and nothing ran a program.
-- **[`../stop-hook.ts`](../stop-hook.ts) is outside this folder** because it's the project's hook, not part of the CRAP script. On 2026-11-22, [`../stop-hook.real.test.ts`](../stop-hook.real.test.ts) tested it with fake npm scripts.
+- **[`../stop-hook.ts`](../stop-hook.ts) is outside this folder** because it's the project's hook, not part of the CRAP script. On 2026-11-23, [`../stop-hook.real.test.ts`](../stop-hook.real.test.ts) tested it with fake npm scripts.
 - **On 2026-12-11, the modules imported each other with `.ts` extensions,** which Node needs to run them by stripping types. So `tsconfig.json` set `allowImportingTsExtensions`, which `noEmit` permits.
 
 ### Nothing imported from outside the folder
@@ -428,7 +428,7 @@ The modules on 2026-12-11:
 
 ### Reliability tests
 
-[#65](https://github.com/DetweilerRyan/split/issues/65) asked whether property testing would make oxCrap more reliable. Its riskiest parts are where it meets outside tools: oxc's positions, real TSX syntax and comment handling. So the tests that reach them use real code, or a generator with a known answer.
+[#65](https://github.com/DetweilerRyan/split/issues/65) asked whether property testing would make oxCrap more reliable. Its riskiest parts are where it meets outside tools: oxc's positions, real TSX syntax and comment handling. So from 2026-11-23, the tests that reached them used real code, or a generator with a known answer.
 
 - **Sanity checks on real code were dropped** ([decision](https://github.com/DetweilerRyan/split/issues/65#issuecomment-7091028227)). The owner said "yes, drop item 1 and keep 2 and 3". On 2026-11-23, its four invariants held by construction:
   - coverage is a ratio of covered statements;
@@ -478,7 +478,7 @@ This section describes the test on 2026-11-23, when [#71](https://github.com/Det
   - **Version:** pinned at 4.10.2, published 2026-09-19. 4.11.0 and 4.10.3 were under two weeks old when it was added, against [the dependency rule](../../docs/engineering/dependencies.md#after-approval).
   - **What it brings:** one dependency, `pure-rand`, and no install scripts. It was used by this one test.
 - **Why fast-check rather than a seeded generator:** shrinking. With catch clauses no longer counted, it reduced a failure to `try {} catch {}`. Counting a switch's `default:` failed too.
-- **Cost:** 500 runs, one per drawn combination of the counting options, in about 0.2 s. The reformatting checks ran under the default counting and with each function on its own, 242 cases in about 4 s, so `npm run test:tooling` went from about 12 s to 12.9 s. The property later ran 1,000.
+- **Cost:** 500 runs, one per drawn combination of the counting options, in about 0.2 s. The reformatting checks ran under the default counting and with each function on its own, 242 cases in about 4 s, so `npm run test:tooling` went from about 12 s to 12.9 s. By 2026-12-08 the property ran 1,000.
   - **On 2026-12-08, #256 cut it to 400 runs,** for [#253](https://github.com/DetweilerRyan/split/issues/253). On that issue's slow CI run, 1,000 took 4.8 s, near Vitest's default 5 s. With coverage, alone, 1,000 took 0.55 to 0.58 s on 2026-12-08, and 400 take 0.22 to 0.25 s.
   - **The owner chose to lower it in #256,** with mutation testing showing nothing is lost ([decision](https://github.com/DetweilerRyan/split/pull/256#issuecomment-7522283444)). The [call-graph property's entry](#counting-everything-that-branches) gives the mutation runs, which covered this property's files too.
   - **Depth comes from soaking.** A copy without `numRuns`, outside the worktree, passed a two-minute soak on 2026-12-08 with 422,761 inputs.
@@ -507,14 +507,14 @@ Checked against the code on 2026-12-11:
 
 - **`guide`, printed as written:** a vague name, and a path that wasn't resolved or checked. Replaced by `helpUrl`.
 - **`.gitignore` files in subfolders,** which oxlint also reads: not asked for, and the one beside the config covers this repository. Add them if a project relies on nested ones.
-- **A hand-written glob matcher and folder walk,** `glob.ts`, replaced on 2026-11-22: Node's `fs.globSync` does the same, stably, from Node 22.17.
-- **`tinyglobby`** (installed through Vite and Vitest on 2026-11-22), **`fast-glob`**, **`picomatch`** or **`minimatch`:** each a dependency, for what Node does itself from 22.17.
+- **A hand-written glob matcher and folder walk,** `glob.ts`, replaced before #64 merged on 2026-11-23: Node's `fs.globSync` does the same, stably, from Node 22.17.
+- **`tinyglobby`** (installed through Vite and Vitest on 2026-11-23), **`fast-glob`**, **`picomatch`** or **`minimatch`:** each a dependency, for what Node does itself from 22.17.
 - **`ignorePatterns` as globs, passed to `fs.globSync`'s `exclude`:** unlike oxlint's gitignore-style patterns, and needing a guess at which patterns named folders.
 - **Reading the config with `oxc-parser`,** by parsing it as one JavaScript expression. It accepted syntax oxlint refuses, such as single quotes, unquoted keys, hex numbers and numeric separators. It mishandled a `__proto__` key, and its errors pointed at the wrapped text. The owner rejected it: "that doesn't make any sense at all."
 - **Stripping comments and trailing commas by hand, then `JSON.parse`:** the owner didn't trust it ("i don't trust a nieve aprroach").
-- **Hand-written type checks for each option,** as the first config reader had on 2026-11-22: they duplicated the schema, which `ajv` applied directly from that day.
-- **Reading complexity from oxlint's `complexity` rule,** as the first version did on 2026-11-22. The score was only in its message text, and an oxlint update could change the counts under every comment.
-- **A baseline file,** on 2026-11-22 `scripts/crap-baseline.json` and then a commented `crap-baseline.jsonc` with `--baseline` and `--write-baseline`. Its keys break on renames and moves, and rewriting it dropped the reasons. Comparable tools share the problem; see the research above.
+- **Hand-written type checks for each option,** as the first config reader had before #64 merged on 2026-11-23: they duplicated the schema, which `ajv` applied directly once #64 merged.
+- **Reading complexity from oxlint's `complexity` rule,** as the first version did before #64 merged on 2026-11-23. The score was only in its message text, and an oxlint update could change the counts under every comment.
+- **A baseline file,** before #64 merged on 2026-11-23 `scripts/crap-baseline.json` and then a commented `crap-baseline.jsonc` with `--baseline` and `--write-baseline`. Its keys break on renames and moves, and rewriting it dropped the reasons. Comparable tools share the problem; see the research above.
 - **`--write-baseline` writing the comments into source files:** the owner didn't want the script to modify code.
 - **Comparing each function with its score at the merge base,** as Semgrep's `--baseline-commit` does: unnecessary once the comment carries the numbers.
 - **Checking only the functions a branch changes,** from `git diff` against the merge base. That was #63's choice, then dropped once comments recorded every exception; see the decisions above. It tied the script to git and to a base ref, and missed an untouched function pushed over the limits.
@@ -522,7 +522,7 @@ Checked against the code on 2026-12-11:
 - **Text-only comment handling,** without a parser. It failed on comments that mention `crap-allow`, swallowed lint directives into the reason, mistook strings for comments, couldn't read JSX comments, and guessed between two functions on one line.
 - **A CRAP package from npm** (`crap4ts`, `crap-ts`, `@crap4ts/crap4ts`, `@bladesk/crap-check`, `@barney-media/crap-typescript` and others): about a dozen similar packages all published in 2026, mostly by single maintainers, with no clear original. They fail [dependencies](../../docs/engineering/dependencies.md)' maintenance checks.
 - **`@vitest/istanbul-lib-coverage`, to read the coverage report:** it only wraps a simple, stable JSON format.
-- **The script running the tests itself,** as it did on 2026-11-22 before the third round of feedback: it tied the script to `npm test`. CI also ran the suite twice.
+- **The script running the tests itself,** as it did before #64's third round of feedback, on 2026-11-22: it tied the script to `npm test`. CI also ran the suite twice.
 - **A hook mode inside the CRAP script:** it tied the script to Claude Code, and to running lint and the tests.
 - **A blocking hook:** #63 chose advice inside the session and a gate in CI.
 - **Other ways to enforce the import rule:** in [dependency direction's sidecar](../../docs/engineering/dependency-direction.meta.md#options-not-taken).
@@ -532,7 +532,7 @@ Checked against the code on 2026-12-11:
 
 ## What would reopen this
 
-- **`oxc-parser` changes its AST shape in an update:** `functions.test.ts` and `complexity.test.ts` should fail first. Fix the module, not the tests.
+- **`oxc-parser` changes its AST shape in an update:** on 2026-12-11, `functions.test.ts` and `complexity.test.ts` would fail first. Fix the module, not the tests.
 - **Coverage proves unsteady between runs,** so a comment's numbers drift without a code change: compare within a tolerance instead of exactly.
 - **Agents game the score** in ways review misses, such as tests that run code without checking it: take up mutation testing.
 - **The project runs only part of its suite before oxCrap,** such as the Stop hook running only related tests ([`../stop-hook.meta.md`](../stop-hook.meta.md#what-would-reopen-this)): a partial run's report needs oxCrap to know which functions it covers, so revisit the stale-report rule.

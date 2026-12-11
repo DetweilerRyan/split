@@ -5,7 +5,7 @@ The reasons for [Service testing](service-testing.md)'s rules.
 ## Why there are service tests
 
 - **Collaboration testing requires them.** On 2026-12-11, `createReceiptRoom.test.ts` and `issueRoomToken.test.ts` faked `liveblocks.ts`, and [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) allows that fake only when the real module's contract tests check what the code relies on.
-- **Found by the first independent review of [#242](https://github.com/DetweilerRyan/split/pull/242).** On 2026-12-03, nothing checked that a created room is open to browsers. Dropping `defaultAccesses: ['room:write']` would have passed every check and break every link in production.
+- **Found by the first independent review of [#242](https://github.com/DetweilerRyan/split/pull/242).** Until #242 merged on 2026-12-08, nothing on `main` checked that a created room was open to browsers. Dropping `defaultAccesses: ['room:write']` would have passed every check and broken every link in production.
 
 ## Their own command
 
@@ -30,6 +30,6 @@ The reasons for [Service testing](service-testing.md)'s rules.
 
 ## What the local copy doesn't show
 
-- **Whether real Liveblocks enforces `defaultAccesses` and tokens' permissions.** The dev server stores a room's access, and the tests read it back, but it ignores permissions. A Preview deploy is the first place a browser without a token is refused. The owner accepted that on [#237](https://github.com/DetweilerRyan/split/issues/237#issuecomment-7413500220).
+- **Whether real Liveblocks enforces `defaultAccesses` and tokens' permissions.** The dev server stores a room's access, and on 2026-12-11 the tests read it back, but it ignores permissions. A Preview deploy is the first place a browser without a token is refused. The owner accepted that on [#237](https://github.com/DetweilerRyan/split/issues/237#issuecomment-7413500220).
 - **The dev server accepts only the older permission names,** such as `room:write`, and refuses `*:write`. Liveblocks treats `room:write` as `*:write`, so on 2026-12-11 tokens used it.
 - **Real Liveblocks' refusal of an unknown key:** checked by hand on 2026-12-03. Like the dev server, it answers 403, "Invalid secret key".

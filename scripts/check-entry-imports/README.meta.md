@@ -10,8 +10,8 @@ This list describes the check as [#202](https://github.com/DetweilerRyan/split/p
 - **An allow-list, not a search for `Temporal`:** a module outside the list fails whether it uses `Temporal` directly, through zod-temporal, or through a package. So the check fails closed. Each allowed module is held to the same rules, so nothing reaches past the list.
 - **Route files' `import()` and RoomApp's loaders are checked too.** The first version trusted every `import()`. The review of #202 showed that a route file with its own loader, or a `RoomApp` loader without the await, passed.
 - **The real test uses fixture files, with neutral names.** The owner asked on #202 ([comment](https://github.com/DetweilerRyan/split/pull/202#discussion_r4747284826)): "be sure to not import real source code from this repo into this real test. use fixture data to test it." The owner chose files on disk over inline strings ([clarification](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7300278170)).
-  - The `.txt` suffix keeps lint, formatting and type-checking off files that are meant to be wrong, one of them unparseable: `config-does-not-parse`'s `next.config.ts`, which makes `next analyze` fail. So neither lint, the formatter nor TypeScript needs an ignore entry for them.
-    - **A page that doesn't parse can't test that,** since Next analyzes it as a module with no imports and exits 0. Lint, type-checking and the build each fail such a page, and lint covers it wherever the check runs without a build: in the stop hook, and before the check in CI.
+  - The `.txt` suffix keeps lint, formatting and type-checking off files that are meant to be wrong. So neither lint, the formatter nor TypeScript needs an ignore entry for them. From #297 on 2026-12-09, one was unparseable: `config-does-not-parse`'s `next.config.ts`, which made `next analyze` fail.
+    - **A page that doesn't parse can't test that,** since Next analyzes it as a module with no imports and exits 0. On 2026-12-09, lint, type-checking and the build each failed such a page. Lint covered it wherever the check ran without a build: in the stop hook, and before the check in CI.
   - The folder beside the test and the suffix follow oxCrap's `reformat-fixtures/`, and real testing's "keep it in a fixture file beside the test".
 - **A folder of its own,** holding the script, its tests, this document and the fixtures, as `scripts/oxcrap/` does. The owner asked for it on #202, in a Claude Code session on 2026-12-01 ([recorded](https://github.com/DetweilerRyan/split/pull/202#issuecomment-7300625595)): "we don't want to confuse the check-entry-imports-fixtures folder with a script itself".
 - **A readme sidecar,** as the owner asked on #202 ([comment](https://github.com/DetweilerRyan/split/pull/202#discussion_r4747268780)): "add a readme sidecar (check-entry-imports.md)". The script's long header comment moved into it.
@@ -75,7 +75,7 @@ This section describes the check as [#297](https://github.com/DetweilerRyan/spli
 
 ## A listed module's own code, since #298
 
-[#298](https://github.com/DetweilerRyan/split/issues/298) closed the three gaps the review of #297 found open. The owner chose on 2026-12-09, in a Claude Code session, to file them as one follow-up rather than widen #297. Each has a fixture scenario in the real test, beside the five bypasses above:
+[#298](https://github.com/DetweilerRyan/split/issues/298) closed the three gaps the review of #297 found open. The owner chose on 2026-12-09, in a Claude Code session, to file them as one follow-up rather than widen #297. From [#302](https://github.com/DetweilerRyan/split/pull/302) on 2026-12-09, each had a fixture scenario in the real test, beside the five bypasses above:
 
 - **A listed module's own code read `Temporal`:** `listed-module-uses-temporal`, a `'use client'` page and RoomApp outside its loader.
 - **A loader awaited a function of its own named `loadTemporalPolyfill`:** `loader-awaits-local-function`.
@@ -104,7 +104,7 @@ The decisions behind each fix, as [#302](https://github.com/DetweilerRyan/split/
 
 ## A build folder of its own, since #315
 
-[#315](https://github.com/DetweilerRyan/split/issues/315): on `main` at 4fdfec2, after several merges and builds in one checkout, `next analyze` failed three times in a row with Turbopack's `AnalyzedRoute::file_content was canceled` (`GenericFailure`). It passed once `.next` was moved aside. CI, which starts clean, passed.
+[#315](https://github.com/DetweilerRyan/split/issues/315): on `main` at 4fdfec2 on 2026-12-09, after several merges and builds in one checkout, `next analyze` failed three times in a row with Turbopack's `AnalyzedRoute::file_content was canceled` (`GenericFailure`). It passed once `.next` was moved aside. CI, which starts clean, passed.
 
 The descriptions of the check below are as [#318](https://github.com/DetweilerRyan/split/pull/318) left it on 2026-12-09, except where a bullet gives a later date.
 
