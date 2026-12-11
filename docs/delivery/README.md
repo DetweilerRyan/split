@@ -23,7 +23,7 @@ stateDiagram-v2
     planning --> starting: issue written
     starting --> reviewing: work done
     reviewing --> draft: findings fixed
-    draft --> ready: checks pass and any review round has ended
+    draft --> ready: checks pass and any review round has ended and its findings are fixed or answered
     ready --> revising: owner's feedback
     ready --> draft: a review round starts, main moves or a check fails
     revising --> reviewing: change made
