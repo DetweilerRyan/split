@@ -16,7 +16,7 @@ import { DecimalInput, commitTyped } from '../DecimalInput';
 import { useViewerLocale } from '../viewerLocale';
 import type { Locale } from '@/domain/locale/locale';
 
-type ItemRowProps = {
+export type ItemRowProps = {
   readonly item: ReceiptItem;
   /** What each of the item's claimants is charged for it, as the receipt's math splits it. */
   readonly shares: readonly ItemShare[];

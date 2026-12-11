@@ -5,16 +5,7 @@
 // reports and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
-import type { RuleTester } from 'oxlint/plugins-dev';
-
-/** An oxlint rule. oxlint exports the type only as what its RuleTester runs. */
-type Rule = Parameters<RuleTester['run']>[1];
-
-/** What a rule's `create` is given. */
-type Context = Parameters<Extract<Rule, { readonly create: unknown }>['create']>[0];
-
-/** The visitors a rule's `create` returns. */
-type Visitors = ReturnType<Extract<Rule, { readonly create: unknown }>['create']>;
+import type { Context, Rule, Visitors } from './rule.ts';
 
 /** A call node, as oxlint's visitors are given it. */
 type CallNode = Parameters<NonNullable<Visitors['CallExpression']>>[0];
@@ -157,6 +148,20 @@ function namedRead(node: AnyNode) {
   return name === undefined ? undefined : { read, name };
 }
 
+/**
+ * The property read of the global at `node` and its name, as `namedRead` gives them. When the read
+ * names none, the global is handed on, so this reports `messageId` at `node`, unless `node` is in a
+ * type, where it reaches no value.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
+function namedReadOrReport(context: Context, node: AnyNode, messageId: string) {
+  const named = namedRead(node);
+  if (named === undefined && !TYPE_NODES.has(parentOf(node).type)) {
+    context.report({ node, messageId });
+  }
+  return named;
+}
+
 /** The call or `new` that calls `node`, when one does. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
 function callOf(node: AnyNode) {
@@ -253,6 +258,20 @@ function globalsReached(context: Context, program: ProgramNode) {
 }
 
 /**
+ * Passes each global the file reaches, from `program`, to the check `checks` holds under its name.
+ * A global with no check there, such as `Temporal` for a rule about locales, goes to none.
+ */
+function checkGlobals(
+  context: Context,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
+  program: ProgramNode,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
+  checks: ReadonlyMap<string, (node: AnyNode) => void>,
+) {
+  for (const global of globalsReached(context, program)) checks.get(global.name)?.(global.node);
+}
+
+/**
  * Whether an Intl service, read at `read` and not called there, is used where the rules can see it:
  * a property read on it, as `Intl.NumberFormat.supportedLocalesOf` is, or the right of `instanceof`.
  */
@@ -291,11 +310,8 @@ export const noDefaultLocale: Rule = {
     /** Checks `Intl`, at `node`: each format it makes, and each time it's handed on. */
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
     function checkIntl(node: AnyNode) {
-      const named = namedRead(node);
-      if (named === undefined) {
-        if (!TYPE_NODES.has(parentOf(node).type)) context.report({ node, messageId: 'aliased' });
-        return;
-      }
+      const named = namedReadOrReport(context, node, 'aliased');
+      if (named === undefined) return;
       if (!SERVICES.has(named.name)) return;
       const call = callOf(named.read);
       if (call !== undefined) check(call, call.arguments, `Intl.${named.name}`, 0);
@@ -305,13 +321,8 @@ export const noDefaultLocale: Rule = {
     /** Reports reading the browser's language from `navigator`, at `node`, and handing it on. */
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
     function checkNavigator(node: AnyNode) {
-      const named = namedRead(node);
-      if (named === undefined) {
-        if (!TYPE_NODES.has(parentOf(node).type)) {
-          context.report({ node, messageId: 'navigatorAliased' });
-        }
-        return;
-      }
+      const named = namedReadOrReport(context, node, 'navigatorAliased');
+      if (named === undefined) return;
       if (LANGUAGES.has(named.name)) {
         const name = `navigator.${named.name}`;
         context.report({ node: named.read, messageId: 'language', data: { name } });
@@ -319,10 +330,14 @@ export const noDefaultLocale: Rule = {
     }
     return {
       'Program:exit'(program) {
-        for (const global of globalsReached(context, program)) {
-          if (global.name === 'Intl') checkIntl(global.node);
-          else if (global.name === 'navigator') checkNavigator(global.node);
-        }
+        checkGlobals(
+          context,
+          program,
+          new Map([
+            ['Intl', checkIntl],
+            ['navigator', checkNavigator],
+          ]),
+        );
       },
       CallExpression(node) {
         const method = memberName(node.callee);
@@ -364,13 +379,8 @@ export const noDefaultTimeZone: Rule = {
      */
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
     function checkTemporal(node: AnyNode) {
-      const named = namedRead(node);
-      if (named === undefined) {
-        if (!TYPE_NODES.has(parentOf(node).type)) {
-          context.report({ node, messageId: 'temporalAliased' });
-        }
-        return;
-      }
+      const named = namedReadOrReport(context, node, 'temporalAliased');
+      if (named === undefined) return;
       if (named.name !== 'Now') return;
       const now = named.read;
       /** Reports `Temporal.Now` handed on, or one of its methods not called where it's named. */
@@ -397,10 +407,14 @@ export const noDefaultTimeZone: Rule = {
     }
     return {
       'Program:exit'(program) {
-        for (const global of globalsReached(context, program)) {
-          if (global.name === 'Intl') checkIntl(global.node);
-          else if (global.name === 'Temporal') checkTemporal(global.node);
-        }
+        checkGlobals(
+          context,
+          program,
+          new Map([
+            ['Intl', checkIntl],
+            ['Temporal', checkTemporal],
+          ]),
+        );
       },
       CallExpression(node) {
         const method = memberName(node.callee);

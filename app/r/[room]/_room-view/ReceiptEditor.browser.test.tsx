@@ -6,12 +6,7 @@ import { ReceiptEditor } from './ReceiptEditor';
 import type { RateFetcher } from './exchangeRateState';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
-import {
-  type CachedRate,
-  type RateSources,
-  getExchangeRate,
-  refreshExchangeRate,
-} from '@/services/exchangeRates';
+import { type CachedRate, type RateSources, getExchangeRate } from '@/services/exchangeRates';
 import { storeOver } from '@/sync/receiptStore.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
@@ -53,8 +48,8 @@ async function renderEditor() {
     fetch: network,
   };
   const rateFetcher: RateFetcher = {
-    get: (base, quote) => getExchangeRate(base, quote, clock.now(), sources),
-    refresh: (base, quote) => refreshExchangeRate(base, quote, clock.now(), sources),
+    get: (base, quote) => getExchangeRate(base, quote, clock.now(), sources, 'cache-while-fresh'),
+    refresh: (base, quote) => getExchangeRate(base, quote, clock.now(), sources, 'provider'),
   };
   const notify = vi.fn<(message: string) => void>();
   const screen = await render(

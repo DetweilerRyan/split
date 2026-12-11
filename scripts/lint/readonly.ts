@@ -4,16 +4,7 @@
 // in readonly.meta.md. Read the sidecar only when changing or questioning the rule.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
-import type { RuleTester } from 'oxlint/plugins-dev';
-
-/** An oxlint rule. oxlint exports the type only as what its RuleTester runs. */
-type Rule = Parameters<RuleTester['run']>[1];
-
-/** The visitors a rule's `create` returns, one per kind of node. */
-type Visitors = NonNullable<ReturnType<Extract<Rule, { readonly create: unknown }>['create']>>;
-
-/** A node of kind `K`, as oxlint's visitor for it is given it. */
-type NodeOf<K extends keyof Visitors> = Parameters<NonNullable<Visitors[K]>>[0];
+import type { NodeOf, Rule } from './rule.ts';
 
 /** Any node, as oxlint gives a node's parent. */
 type AnyNode = NodeOf<'TSArrayType'>['parent'];

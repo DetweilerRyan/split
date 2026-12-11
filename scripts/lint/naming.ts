@@ -3,13 +3,7 @@
 // options list. naming.md beside this file says what it reports and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
-import type { RuleTester } from 'oxlint/plugins-dev';
-
-/** An oxlint rule. oxlint exports the type only as what its RuleTester runs. */
-type Rule = Parameters<RuleTester['run']>[1];
-
-/** The visitors a rule's `create` returns. */
-type Visitors = ReturnType<Extract<Rule, { readonly create: unknown }>['create']>;
+import type { Rule, Visitors } from './rule.ts';
 
 /** An identifier, as oxlint's visitors are given it. */
 type IdentifierNode = Parameters<NonNullable<Visitors['Identifier']>>[0];

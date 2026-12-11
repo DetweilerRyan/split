@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createMemory, type Memory } from './notes.ts';
 
 /** Something an actor does, made of interactions with the abilities the actor has. */
 export type Task = (actor: Actor) => void;
@@ -46,7 +47,7 @@ function vitestBin(packageJson: string) {
  * no git and no package.json, created on first use and deleted after the scenario; running their
  * tests in it with Vitest; and running the check in it.
  */
-export type Actor = {
+export type Actor = Memory<Notes> & {
   readonly name: string;
   readonly attemptsTo: (...tasks: readonly Task[]) => void;
   readonly answer: <T>(question: Question<T>) => T;
@@ -58,9 +59,6 @@ export type Actor = {
   readonly runsVitest: (args: readonly string[]) => Run;
   /** Runs the check with `args`, from `cwd` (the project folder by default). */
   readonly runsTheCheck: (args: readonly string[], cwd?: string) => Run;
-  readonly remember: <K extends keyof Notes>(key: K, value: Notes[K]) => void;
-  readonly recall: <K extends keyof Notes>(key: K) => Notes[K];
-  readonly has: (key: keyof Notes) => boolean;
   readonly exit: () => void;
 };
 
@@ -68,7 +66,7 @@ export type Actor = {
 export function createActor(name: string): Actor {
   let folder: string | undefined;
   const others: string[] = [];
-  const notes = new Map<keyof Notes, Notes[keyof Notes]>();
+  const memory = createMemory<Notes>(name);
 
   function attemptsTo(...tasks: readonly Task[]): void {
     for (const task of tasks) task(actor);
@@ -107,19 +105,6 @@ export function createActor(name: string): Actor {
     return runs(cli, args, cwd);
   }
 
-  function remember<K extends keyof Notes>(key: K, value: Notes[K]): void {
-    notes.set(key, value);
-  }
-
-  function recall<K extends keyof Notes>(key: K): Notes[K] {
-    if (!notes.has(key)) throw new Error(`${name} doesn't remember a ${key}.`);
-    return notes.get(key) as Notes[K];
-  }
-
-  function has(key: keyof Notes): boolean {
-    return notes.has(key);
-  }
-
   function exit(): void {
     for (const each of [folder, ...others]) {
       if (each !== undefined) rmSync(each, { recursive: true, force: true });
@@ -127,6 +112,7 @@ export function createActor(name: string): Actor {
   }
 
   const actor: Actor = {
+    ...memory,
     name,
     attemptsTo,
     answer,
@@ -136,9 +122,6 @@ export function createActor(name: string): Actor {
     elsewhere,
     runsVitest,
     runsTheCheck,
-    remember,
-    recall,
-    has,
     exit,
   };
   return actor;

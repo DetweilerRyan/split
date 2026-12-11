@@ -1,34 +1,17 @@
-import type { ReceiptStore } from '@/sync/receiptStore';
 import { useId } from 'react';
-import type {
-  ItemId,
-  Participant,
-  ParticipantId,
-  ReceiptItem,
-} from '@/domain/receipt/roomSnapshot';
-import { formatMoney, type CurrencyCode } from '@/domain/money/currency';
+import type { ReceiptItem } from '@/domain/receipt/roomSnapshot';
+import { formatMoney } from '@/domain/money/currency';
 import { shareItems } from '@/domain/receipt/math';
-import { ItemRow } from './ItemRow';
+import { ItemRow, type ItemRowProps } from './ItemRow';
 import { useViewerLocale } from '../viewerLocale';
 
-type ItemListProps = {
+/** What each row is given, but its item and shares, which the list works out. */
+type ItemListProps = Omit<ItemRowProps, 'item' | 'shares'> & {
   /** All of the receipt's items, in the receipt's order, which their shares turn on. */
   readonly items: readonly ReceiptItem[];
-  readonly participants: readonly Participant[];
-  readonly activeId: ParticipantId | null;
-  readonly editing: boolean;
-  readonly currency: CurrencyCode;
   /** The items' total, in major units of the currency, as the receipt rounds it. */
   readonly total: number;
   readonly filter: 'all' | 'unclaimed' | 'mine';
-  readonly onClaim: (itemId: ItemId, participantId: ParticipantId) => void;
-  readonly onClaimAll: (
-    itemId: ItemId,
-    participants: readonly Participant[],
-    claimed: boolean,
-  ) => void;
-  readonly onUpdate: ReceiptStore['updateItem'];
-  readonly onDelete: (itemId: ItemId) => void;
 };
 
 export function ItemList(props: ItemListProps) {

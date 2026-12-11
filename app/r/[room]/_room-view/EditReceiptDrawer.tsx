@@ -116,6 +116,17 @@ function withChosen(
   return chosen === null || currencies.includes(chosen) ? currencies : [chosen, ...currencies];
 }
 
+type CurrencyOptionsProps = { readonly codes: readonly CurrencyCode[] };
+
+/** A select's option for each of `codes`, in order, labelled with its name. */
+function CurrencyOptions({ codes }: CurrencyOptionsProps) {
+  return codes.map((code) => (
+    <option key={code} value={code}>
+      {currencyLabel(code)}
+    </option>
+  ));
+}
+
 /** Calls `choose` with no currency for the select's "None", or the currency its value names. */
 function chooseDisplayCurrency(value: string, choose: (code: CurrencyCode | null) => void) {
   if (value === '') choose(null);
@@ -401,11 +412,7 @@ export function EditReceiptDrawer({
             value={snapshot.currency}
             onChange={(event) => chooseCurrency(event.target.value, onCurrency)}
           >
-            {withChosen(currencies, snapshot.currency).map((code) => (
-              <option key={code} value={code}>
-                {currencyLabel(code)}
-              </option>
-            ))}
+            <CurrencyOptions codes={withChosen(currencies, snapshot.currency)} />
           </select>
         </label>
         <label className="field-label">
@@ -420,14 +427,12 @@ export function EditReceiptDrawer({
                 currency equal to the receipt currency, which two peers' edits can store, still
                 shows, once, and "None" clears it. The owner chose this on #257. Everything else
                 reads that state as no conversion, as the owner decided on #262. */}
-            {withChosen(
-              currencies.filter((code) => code !== snapshot.currency),
-              snapshot.displayCurrency,
-            ).map((code) => (
-              <option key={code} value={code}>
-                {currencyLabel(code)}
-              </option>
-            ))}
+            <CurrencyOptions
+              codes={withChosen(
+                currencies.filter((code) => code !== snapshot.currency),
+                snapshot.displayCurrency,
+              )}
+            />
           </select>
         </label>
         {/* A display currency equal to the receipt currency converts nothing, so it needs no rate. */}
