@@ -298,7 +298,7 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
 The session made these on #371 on 2026-12-11, applying the owner's decisions. The owner hasn't ruled on them.
 
 - **Kind 2 covers an interface another module of ours declares,** reading the owner's "from our own layers". On 2026-12-11, `Scheduler` and `Clock` were declared in app modules, and the owner's sort list had them banned. "Another" keeps the code's own declared interface allowed.
-- **_Core and shell_ sends a dependency passed on outside our own layers to _earned complexity_, which doesn't send it back.** A dependency the code only calls follows _core and shell_.
+- **_Core and shell_ sends a dependency passed on to another file below a root through "When two principles pull apart", to _earned complexity_.** _Earned complexity_ doesn't send it back. A dependency the code only calls follows _core and shell_.
 - **The same-layer exemption covers [our own layers](composition-roots.md#our-own-layers-and-libraries),** linked rather than named. The owner had already decided that `app/api/_<name>/` service modules are among them.
 - **A value or vocabulary type stays allowed when a child or hook uses it too, unless that child or hook declares it.** This keeps the plain-data line under kinds. "For what it receives" keeps a hook's own return type allowed. It sorts `DecimalInput`'s own `FieldCommit` as banned, and keeps `children: ReactNode` allowed.
 - **The function rule's scope,** the session's calls after #371's reviews on 2026-12-11:
@@ -311,14 +311,15 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
   - **Every derived form counts:** `Parameters`, `ReturnType` and an indexed member. Each would otherwise reopen the private interface the owner's rule closes.
   - **"A wrapper that forwards to it"** keeps that wrapper apart from the is-a wrapper.
 - **A type written out in the code's own words is its own.** The compiler checks the fit, which is what the owner's compose-first decision asks.
-- **A helper component or hook in the same file is part of the code.** This applies the owner's "a helper in the same module is still the code's own" to both kinds. On 2026-12-11, `useExchangeRate` passed `rateFetcher.get` to `showIn`, a function in the same file.
+- **A helper in the same file, whether a component, hook or function, is part of the code, not a receiver,** the session's call. Principle 4's headline says it once, and both kinds link there. This applies the owner's "a helper in the same module is still the code's own". On 2026-12-11, `useExchangeRate` passed `rateFetcher.get` to `showIn`, a function in the same file.
   - **Its types still may not be built from what another file's child or hook declares for what it receives,** matching kind 1. An earlier wording, "a type declared in the code's own module is its own", let in a local alias of a child's props.
   - **It replaces "a helper component in the same file counts as a child".** That came after the review the [owner's plain-data comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203) answers.
+- **An alias the code declares doesn't make a derived form its own,** the session's call. Otherwise `export type Code = Parameters<typeof formatFee>[0]` would reopen every derived form the function rule closes.
 - **Passing a member that is itself a dependency, such as `store.cancel`, counts as passing it,** the session's call. Otherwise a component could hand on each member and escape kind 2. A data member such as `store.roomId` is a value.
 - **A same-file helper's props aren't exported, so the function rule doesn't reach them,** the session's call. It matches the owner's "a helper in the same module is still the code's own".
 - **A deep module's earned internal layers never exempt UI code.** Otherwise any UI folder could call itself a deep module's layer and claim the exemption. Principle 4 words the threshold once, and _core and shell_ points there.
 - **"Of ours" stays out of kind 1.** It would let a non-wrapper build its props from a library component's props.
-- **A private helper function is part of the component that passes the value on.**
+- **A private helper function falls under the same-file helper rule.** It replaced the earlier "a private helper function is part of the component that passes the value on".
 - **The slot-rendering module counts as the root,** named by its job. The owner's root decision named `roomSlots.tsx` as its example.
 - **The child comes in as an element or `children`, or through `slots` for a container.** The owner named `slots` only for a container, and [React](react.md#code-design-principles) makes slots earned.
 - **"Is it that element, with extras?"** is the session's wording of the owner's is-a test.
