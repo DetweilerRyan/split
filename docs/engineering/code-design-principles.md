@@ -137,10 +137,10 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Keep code beside its one user.** [Code layout](code-layout.md) says where that is, and when the code moves. Two similar pieces of code are cheaper than the wrong shared one.
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
-- **Don't build a module's interface from that of a child it renders or a hook it calls,** such as a parent's props from its child's. A helper component in the same file is part of the code, so a type the module declares for it isn't a receiver's interface.
+- **Don't build a module's interface from that of a child it renders or a hook it calls,** such as a parent's props from its child's. A helper component in the same file is part of the code, not a receiver. The props the module declares for it are its own, but may not be built from another file's child or hook.
   - **Apply it below a composition root.**
-  - **Inside [one of our own layers](composition-roots.md#our-own-layers-and-libraries), [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s same-layer types stand.**
-  - **An adapter may hand its layer's types to its library.**
+  - **Don't apply it inside [one of our own layers](composition-roots.md#our-own-layers-and-libraries).** There, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s same-layer types stand.
+  - **An adapter may hand its layer's types to its library, or derive types from that library.**
   - **Count a deep module's internal layers once they're earned.** Each is then exempt the way one of our own layers is.
   - **A root may type what it passes by the types its receivers declare,** since fitting implementations to them is its job.
   - **So may the module that renders the real components into a container's slots for its root,** as [React](react.md#containers) says. Only the root and stories import it.
@@ -149,7 +149,7 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **If it must carry the dependency, declare its type in its own terms,** not by an interface another module of ours declares. That holds whether it passes the dependency to a child, a hook or a function. The compiler checks the fit.
   - **Banned, below a root and outside an is-a wrapper:**
     - **a receiver's own interface:** anything a child it renders or a hook it calls declares for what it receives, in any form. That covers a `Pick`, `&`, `Omit`, `ComponentProps`, an indexed member, and its exported name. A private helper function that returns one is part of the component that passes the value on. A type written out in the code's own words is its own, even when it matches the child's exactly;
-    - **a dependency's interface the code passes on:** an interface another module of ours declares for a store, service or collaborator. It's banned when the code passes that dependency to a module in another file: a child, a hook or a plain function. That holds even if it also calls the dependency. A helper in the same module is the code's own.
+    - **a dependency's interface the code passes on:** an interface another module of ours declares for a store, service or collaborator. It's banned when the code passes that dependency to a module in another file: a child, a hook or a plain function. That holds even if it also calls the dependency. A helper component in the same file is the code's own.
   - **Allowed: every other kind,** such as:
     - **values:** domain types, plain data, and immutable value objects such as a Temporal value or a read-only URL;
     - **the platform and library vocabulary _core and shell_ lets code use as its own terms;**
@@ -160,9 +160,9 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **Test for a wrapper by asking whether it forwards its remaining props to one element, and is that element, with extras.**
   - **A component that composes the child among unrelated content isn't a wrapper, and declares its own props.** A card that forwards a map's props and adds a title isn't the map's wrapper.
   - **The examples below illustrate the kinds; they don't list them.**
-- **For a function in another module that isn't a component or hook, use the named value types it declares.** A function's named value types are shared vocabulary, not its private interface.
+- **For a function or hook in another file, use the named value types it declares.** A function's named value types are shared vocabulary, not its private interface.
   - **Apply it where the bullet above applies.**
-  - **A receiver's own interface stays banned,** when a child it renders or a hook it calls declares the type for what it receives.
+  - **[A receiver's own interface](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) stays banned.**
   - **Derive a type from a function's or hook's signature only in a wrapper that forwards to it.** That covers `Parameters`, `ReturnType` and an indexed member of either.
   - **When a function or hook names no type, declare your own, or give it a named type.**
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
@@ -191,6 +191,9 @@ type PrimaryButtonProps = ButtonProps & { readonly icon: IconName };
 // Wrong: a panel below the root types the store it passes on by its child's types.
 type BookingPanelProps = { readonly store: Parameters<typeof BookingList>[0]['store'] };
 type BookingPanelProps = { readonly store: BookingListStore };
+
+// Wrong: a local alias for a helper component in the same file, built from the child's props.
+type ListStore = Parameters<typeof BookingList>[0]['store'];
 
 // Right: the panel takes the list as an element, so it never carries the store.
 type BookingPanelProps = { readonly list: ReactNode };
@@ -245,7 +248,7 @@ type Rate =
 - **For a collaboration test, earned complexity gives way to core and shell's inversion of each collaborator.** It's a parameter even while it's passed in real, before it has tests of its own. The collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
 - **A store's or service's parameter is a seam that earned complexity doesn't count.** Passing one in, as [Composition roots](composition-roots.md#services-deps) says, needs no justification.
   - **The interface the code declares for it is a type the code owns.** Neither earned complexity nor deep modules counts that type as a seam, even with one implementation.
-- **When code passes a store, service or collaborator to a module in another file, earned complexity's ban wins over core and shell's same-layer types.** [_Earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says where the ban applies.
+- **When code passes a store, service or collaborator to a module in another file, earned complexity's ban wins.** It wins over core and shell's same-layer types. [_Earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says where the ban applies.
 - **Of seams, earned complexity counts only one that swaps a whole collaborator.** A container's slots for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) are one. So is a pure function inverted within a layer.
   - **Add one only when _earned complexity_'s test is met.** For a collaboration test, that's [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost).
 

@@ -44,6 +44,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    - any other review, such as your own or the owner's, finds something to fix;
    - a new decision changes it;
    - a rebase conflicts;
+   - a check fails, such as a CI run;
    - a check fails after `main` moves, as [When `main` moves](#when-main-moves) says.
 
    After a round starts, keep it a draft until the round ends and its findings are fixed or answered. For the owner's feedback, follow [Revising work](revising-work.md). Wrong: starting a round on a ready pull request, and asking the owner in a message to hold the merge.

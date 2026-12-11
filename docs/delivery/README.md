@@ -1,6 +1,6 @@
 # Delivery
 
-How a decision becomes merged code: the procedures for a piece of work, in the order it moves through them. A piece of work is one branch, checked out in its own worktree and delivered as one pull request; [starting work](starting-work.md) says how it is set up.
+How a decision becomes merged code: the procedures for a piece of work, in the order it moves through them. A piece of work may start as an issue, which [planning work](planning-work.md) says how to write. It is then one branch, checked out in its own worktree and delivered as one pull request; [starting work](starting-work.md) says how it is set up.
 
 These procedures are for agents, and they run in a [Docker Sandbox](../../.sbx-kits/splitsmart/README.md). They never run in the [dev container](../../.devcontainer/README.md), which is for the owner's editing.
 

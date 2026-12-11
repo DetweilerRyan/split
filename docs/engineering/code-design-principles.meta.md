@@ -308,12 +308,12 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
 - **A type written out in the code's own words is its own,** even when it matches the child's exactly. The compiler checks the fit, which is what the owner's compose-first decision asks.
 - **The function rule's scope,** after the review of fe5fd61:
   - **It covers a function in another module.** One in the code's own module, or inside one of our own layers, is exempt. On 2026-12-11, `amount.ts`, `roomSnapshot.ts` and `receiptSeed.ts` in `src/domain/` derived types from their own module's schemas and functions.
-  - **Code inside one of our own layers may derive freely, adapters included.** The exemption is about where the code is. This applies the owner's "within a layer, the layer's types stand", and that an adapter may hand its layer's types to its library.
+  - **Code inside one of our own layers may derive freely, adapters included.** The exemption is about where the code is, and principle 4 says so directly. This applies the owner's "within a layer, the layer's types stand", and that an adapter may hand its layer's types to its library.
   - **On 2026-12-11, `yjsProvider.ts` typed a cache as `ReturnType<typeof createClient>`,** though `createClient` names its type, `Client`. It's inside `src/sync/`, so it's allowed.
   - **An earlier adapter bullet covered only a library function that names no type.** It missed that case, so it went.
-  - **A helper component in the same file is part of the code,** so a type the module declares for it isn't a receiver's interface. This applies the owner's "a helper in the same module is still the code's own" to both kinds.
+  - **A helper component in the same file is part of the code, not a receiver.** The props the module declares for it are its own, but may not be built from another file's child or hook. This applies the owner's "a helper in the same module is still the code's own" to both kinds.
   - **It replaces two earlier session wordings.** "A helper component in the same file counts as a child" came after the review of 050fd92. "A type declared in the code's own module is its own" also let in a local alias of a child's props.
-  - **It covers a hook's signature too,** so `ReturnType<typeof useX>` can't type a child's prop below a root, outside a wrapper that forwards to the hook.
+  - **It covers a hook's signature too.** `ReturnType<typeof useX>` can't type a child's prop below a root, except in a wrapper that forwards to the hook.
   - **"A wrapper that forwards to it"** names the function-tracking wrapper, so it isn't confused with the is-a wrapper.
 - **A deep module's earned internal layers are each exempt the way one of our own layers is.** Principle 4 words the threshold once, and _core and shell_ points there.
 - **"Of ours" stays out of kind 1.** It would let a non-wrapper build its props from a library component's props.
@@ -342,19 +342,19 @@ Wordings #371 tried on 2026-12-11, each with the reason it went:
 - "A wrapper that extends the element it wraps": a card could call itself the map's wrapper.
 - "Shared domain types", then "domain types from `src/domain/`" with a closed allowed list: it banned ordinary data props.
 - "A module only the root and stories import to render the real components": it fitted any component a page imports.
-- "A module it passes something to", including a function it calls: it banned a function's named value types, which the owner counts as shared vocabulary.
+- "A module it passes something to", including a function it calls. It banned a function's named value types, which the owner counts as shared vocabulary.
 - "`src/sync/` and `src/services/`": it left out `app/api/_<name>/` service modules, which are among our own layers.
 - "Or in the same non-UI layer": the `src/domain/` cases it was for derive from their own module, and it clashed with "our own layers".
 
 ### Clone detectors, tried and rejected
 
-- **The owner's decision, given in a Claude Code session on 2026-12-11** ([recorded on #368](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626990179)): "don't use jscpd, or any other clone detector, to find work". The owner judged [#363](https://github.com/DetweilerRyan/split/pull/363) evidence that it's "not only unnecessary but dangerous".
+- **The owner's decision, given in a Claude Code session on 2026-12-11** ([recorded on #368](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626990179)). The owner said: "don't use jscpd, or any other clone detector, to find work". The owner judged [#363](https://github.com/DetweilerRyan/split/pull/363) evidence that it's "not only unnecessary but dangerous".
 - **The evidence from [#363](https://github.com/DetweilerRyan/split/pull/363), as of 2026-12-11:**
   - the trial found seven groups of clones outside tests;
   - the owner had three merges undone: the end-to-end actor's notes, the exchange rate's mode, and the item list's props;
   - a fourth merge's first version gave a module a lookup table, which _least power_ forbids;
   - the merges that stayed were small, private helpers.
-- **Why:** a clone detector measures similar text, while this test is about shared knowledge, and similar-looking text is the case _earned complexity_ warns against merging. A list of clones reads as a to-do list, which pushes towards merging even when each finding is judged.
+- **Why:** a clone detector measures similar text, while this test is about shared knowledge. Similar-looking text is the case _earned complexity_ warns against merging. A list of clones reads as a to-do list, which pushes towards merging even when each finding is judged.
 - **The deferred checker for Gherkin step wording:** [feature testing conventions' sidecar](testing/feature-testing-conventions.meta.md#linting-and-formatting-features) records how this decision bears on it.
 
 ## "Injection point" renamed
