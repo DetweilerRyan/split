@@ -7,6 +7,7 @@ import {
   type CheckRecord,
   type Clock,
   type FetchRate,
+  NO_RATE_MESSAGE,
   type RateFetcher,
   type RateState,
   type RefreshEnd,
@@ -50,7 +51,7 @@ export function useExchangeRate(
     store.setExchangeRate(code, null, null);
     const result = await fetchRate(base, code);
     if (result !== null) store.setExchangeRate(code, result.rate, result.date);
-    else showToast("Couldn't get the rate. Amounts stay in the receipt's currency for now.");
+    else showToast(NO_RATE_MESSAGE);
   }
 
   function changeDisplayCurrency(code: CurrencyCode | null) {

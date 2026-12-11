@@ -29,7 +29,7 @@ describe('whoIsHereDisplay', () => {
       offline: false,
       people: [bea],
       ringColor: 'border-amber-400',
-      status: 'Reconnecting',
+      status: 'Reconnecting. 2 people were here a moment ago.',
     });
   });
 
@@ -38,11 +38,21 @@ describe('whoIsHereDisplay', () => {
       offline: true,
       people: [bea, carlo],
       ringColor: 'border-slate-400',
-      status: 'Offline. Your changes will sync when you reconnect.',
+      status: 'Offline. 3 people were here. Your changes will sync when you reconnect.',
     });
   });
 
   it('says only you are here while you are alone online', () => {
     expect(whoIsHereDisplay({ status: 'online', here: [] }).status).toBe('Only you here');
+  });
+
+  it('leaves the count out while reconnecting alone', () => {
+    expect(whoIsHereDisplay({ status: 'reconnecting', here: [] }).status).toBe('Reconnecting');
+  });
+
+  it('leaves the count out while offline alone', () => {
+    expect(whoIsHereDisplay({ status: 'offline', wereHere: [] }).status).toBe(
+      'Offline. Your changes will sync when you reconnect.',
+    );
   });
 });

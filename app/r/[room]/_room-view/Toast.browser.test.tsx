@@ -44,9 +44,9 @@ describe('Toast', () => {
     await browserPage.viewport(320, 568);
     try {
       const { status } = await renderToast(
-        "Couldn't get the rate. Amounts stay in the receipt's currency for now.",
+        "Couldn't get a rate – type one, or refresh when you're online.",
       );
-      const message = status.getByText("Couldn't get the rate", { exact: false });
+      const message = status.getByText("Couldn't get a rate", { exact: false });
       const { left, right } = message.element().getBoundingClientRect();
       expect(left).toBeGreaterThanOrEqual(16);
       expect(right).toBeLessThanOrEqual(320 - 16);

@@ -120,7 +120,7 @@ export const Offline: Story = {
   globals: smallPhone,
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('status')).toHaveTextContent(
-      'Offline. Your changes will sync when you reconnect.',
+      'Offline. 5 people were here. Your changes will sync when you reconnect.',
     );
     await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
   },
@@ -146,7 +146,9 @@ export const Reconnecting: Story = {
   args: { whoIsHere: { status: 'reconnecting', here: theTable.slice(0, 2) } },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
-    await expect(canvas.getByRole('status')).toHaveTextContent('Reconnecting');
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Reconnecting. 3 people were here a moment ago.',
+    );
   },
 };
 
@@ -251,7 +253,9 @@ export const PeopleJoinAndLeave: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Go offline' }));
     await userEvent.click(settle);
     await waitFor(() =>
-      expect(status).toHaveTextContent('Offline. Your changes will sync when you reconnect.'),
+      expect(status).toHaveTextContent(
+        'Offline. 4 people were here. Your changes will sync when you reconnect.',
+      ),
     );
     await expect(canvas.getByRole('button', { name: 'Someone joins' })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: 'Reconnect' }));

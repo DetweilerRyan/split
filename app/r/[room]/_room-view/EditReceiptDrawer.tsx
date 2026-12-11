@@ -30,7 +30,7 @@ import {
   refusalMessage,
 } from './DecimalInput';
 import { UnreadableNote } from './UnreadableNote';
-import type { RefreshStatus } from './exchangeRateState';
+import { NO_RATE_MESSAGE, type RefreshStatus } from './exchangeRateState';
 import { useViewerLocale } from './viewerLocale';
 import type { Locale, TimeZone } from '@/domain/locale/locale';
 
@@ -155,7 +155,7 @@ function AmountField({ label, amount, value, currency, onCommit }: AmountFieldPr
 
 /** Says a refresh failed, and what rate the room is left with. */
 function refreshFailedMessage({ rate, rateDate }: Pick<RoomSnapshot, 'rate' | 'rateDate'>) {
-  if (rate === null) return "Couldn't get a rate – type one, or refresh when you're online.";
+  if (rate === null) return NO_RATE_MESSAGE;
   const day = rateDateText(rateDate);
   if (day === null) return "Couldn't refresh – showing the rate you have.";
   return `Couldn't refresh – showing the rate from ${day}.`;

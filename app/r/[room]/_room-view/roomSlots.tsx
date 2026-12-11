@@ -30,7 +30,8 @@ export type EditorServices = {
  * component accepts what its slot passes; contract tests check it uses them. What a component
  * needs that the room doesn't compute is added here, so `RoomView` never sees it: the
  * restaurant dialog's `roomId`, the store the items and the editor read and change, the
- * editor's rate fetcher and clock, and the scheduler that times the bar's status announcement.
+ * editor's rate fetcher and clock, and the scheduler that times the bar's status announcement and
+ * the joining field's refusals.
  */
 export function roomSlots(
   roomId: RoomId,
@@ -47,7 +48,7 @@ export function roomSlots(
     editor: (props) => <ReceiptEditor {...props} store={store} {...editor} />,
     summary: (props) => <ReceiptSummary {...props} />,
     people: (props) => <ParticipantCards {...props} />,
-    identityModal: (props) => <IdentityModal {...props} />,
+    identityModal: (props) => <IdentityModal {...props} scheduler={scheduler} />,
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast />,

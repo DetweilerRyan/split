@@ -1,11 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { participantNamed } from '@/sync/receiptStore.testing';
-import { IdentityModal } from './IdentityModal';
+import { IdentityModal, REFUSAL_GAP_MS } from './IdentityModal';
+import { fakeScheduler } from './scheduler.testing';
 
 const ryan = participantNamed('Ryan', 0);
 const sam = participantNamed('Sam', 1);
 const jo = participantNamed('Jo', 2);
+
+/** Stands still until a story lets a refusal's gap pass. */
+const scheduler = fakeScheduler();
 
 const meta = {
   component: IdentityModal,
@@ -16,6 +20,7 @@ const meta = {
     onSelect: fn(),
     onAdd: fn(),
     onRemove: fn(),
+    scheduler,
   },
 } satisfies Meta<typeof IdentityModal>;
 
@@ -66,9 +71,12 @@ export const NameRefused: Story = {
     const field = canvas.getByRole('textbox', { name: 'Your name' });
     await userEvent.type(field, '!!');
     await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
+    scheduler.advance(REFUSAL_GAP_MS);
     await expect(args.onAdd).not.toHaveBeenCalled();
-    await expect(field).toHaveAccessibleDescription(
-      'A name needs a letter or a number. Add one to join.',
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(
+        'A name needs a letter or a number. Add one to join.',
+      ),
     );
     await expect(field).toHaveValue('!!');
   },
