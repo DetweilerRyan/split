@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { ReceiptHeading } from './ReceiptHeading';
@@ -72,6 +72,29 @@ describe('ReceiptHeading', () => {
     const { screen } = await renderHeading({ purchasedAt: purchasedAt('last Friday') });
     await expect.element(screen.getByText(/^last Friday/)).toBeVisible();
     await expect.element(screen.getByText("Can't read this date")).toBeVisible();
+  });
+
+  it('fits the title, the date and the address on a 320px phone, and opens the details there', async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(320, 568);
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    const { screen, onDetails } = await renderHeading();
+    const date = screen.getByText(/^Friday, March 6 · 9:45\sPM$/);
+    await expect.element(date).toBeVisible();
+    for (const part of [
+      screen.getByRole('region'),
+      screen.getByRole('heading', { level: 1 }),
+      date,
+      screen.getByText('12 Harbour Street, Porto Vecchio'),
+    ]) {
+      const element = part.element();
+      expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+      expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(320);
+    }
+    const root = document.documentElement;
+    expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    await userEvent.click(screen.getByRole('button', { name: 'Phone, website and directions' }));
+    expect(onDetails).toHaveBeenCalledOnce();
   });
 
   it("opens the restaurant's details", async () => {

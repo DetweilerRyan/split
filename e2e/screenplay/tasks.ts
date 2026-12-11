@@ -144,6 +144,14 @@ export async function CreateReceiptRoom(actor: Actor): Promise<void> {
   actor.remember('toolResult', result);
 }
 
+/** Asks the MCP server for a receipt room, as `CreateReceiptRoom` does, and fails unless it refuses. */
+export async function BeRefusedAReceiptRoom(actor: Actor): Promise<void> {
+  await CreateReceiptRoom(actor);
+  if (actor.recall('toolResult').isError !== true) {
+    throw new Error(`The MCP server made the room ${actor.name} asked for, refusing nothing.`);
+  }
+}
+
 /**
  * Opens the link another actor's tool call returned, waits for the room to load, and remembers
  * the room's id.
@@ -249,9 +257,8 @@ export function JoinFullRoomOf(host: Actor): Task {
 export const roomWindows = ['share', 'restaurant details', "who's at the table"] as const;
 export type RoomWindow = (typeof roomWindows)[number];
 
-/** Opens the ⋮ menu in the room's bar, unless it's open, so a looking step can perform it again. */
+/** Opens the ⋮ menu in the room's bar. */
 export async function OpenTheMenu(actor: Actor): Promise<void> {
-  if (await actor.page.getByRole('menu').isVisible()) return;
   await actor.page.getByRole('banner').getByRole('button', { name: 'More actions' }).click();
 }
 
