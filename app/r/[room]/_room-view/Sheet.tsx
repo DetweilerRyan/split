@@ -1,5 +1,12 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Toast } from './Toast';
 
 /** A ref to what can take focus, such as `useRef<HTMLInputElement>(null)`'s. */
@@ -25,39 +32,43 @@ type SheetProps = {
  * `<dialog>` covers the screen and scrolls, snapping either to its start, an empty space as tall as
  * the screen where the sheet is out of sight below, or to its end, where the sheet is open. So a
  * swipe down scrolls the sheet away under the finger, with the browser's own momentum and snapping,
- * and the sheet closes once it has come to rest out of sight. A swipe that starts by scrolling the
- * sheet's content scrolls only that content, since the browser keeps a gesture on the scroller it
- * started on.
+ * and the sheet closes once it's out of sight with no finger on it. A swipe that starts by
+ * scrolling the sheet's content scrolls only that content, since the browser keeps a gesture on the
+ * scroller it started on.
  *
- * The close button, Escape and a tap on the scrim scroll it closed the same way, smoothly, or at
+ * The close button, Escape and a tap outside the sheet scroll it closed the same way, smoothly, or at
  * once under reduced motion, which `app/index.css` sets. The browser keeps focus inside it and makes
  * the page behind it inert. Focus moves to the sheet's first control when it opens, and returns to
  * what opened it when it closes, unless `focusOnClose` says where it goes.
  */
 export function Sheet({ title, onClose, focusOnClose, children }: SheetProps) {
   const ref = useRiseWhileMounted(focusOnClose);
+  const outOfSight = useCloseOutOfSight();
   const titleId = useId();
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- A modal dialog's own keys, and a tap outside its sheet, as ModalDialog's browser does with `closedby`. The close button is the control for both.
     <dialog
       ref={ref}
       className="sheet"
       aria-labelledby={titleId}
-      // Escape scrolls the sheet closed rather than letting the browser hide it at once.
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        scrollClosed(event.currentTarget);
-      }}
-      // Another request to close, such as Android's back gesture, does the same where the browser
-      // lets the page cancel it, and otherwise closes the sheet at once.
+      onKeyDown={onKeyDown}
+      // Another request to close, such as Android's back gesture, scrolls it closed too where the
+      // browser lets the page cancel it, and otherwise closes the sheet at once.
       onCancel={(event) => {
         if (!event.cancelable) return;
         event.preventDefault();
         scrollClosed(event.currentTarget);
       }}
-      onScrollEnd={(event) => {
-        if (isClosed(event.currentTarget)) event.currentTarget.close();
+      onScroll={(event) => outOfSight.scrolled(event.currentTarget)}
+      onTouchStart={(event) => outOfSight.touched(event.currentTarget, event.touches.length)}
+      onTouchEnd={(event) => outOfSight.touched(event.currentTarget, event.touches.length)}
+      onTouchCancel={(event) => outOfSight.touched(event.currentTarget, event.touches.length)}
+      // A tap outside the sheet lands on the dialog itself, beside the sheet on a wide screen, or on
+      // the space above it. Escape does the same from the keyboard, and the close button for a
+      // screen reader.
+      onClick={(event) => {
+        if (event.target === event.currentTarget) scrollClosed(event.currentTarget);
       }}
       // React's development-mode double effect closes the dialog and opens it again, and the
       // browser still fires that `close` afterwards. It's stale once the dialog is open again.
@@ -67,8 +78,7 @@ export function Sheet({ title, onClose, focusOnClose, children }: SheetProps) {
         onClose();
       }}
     >
-      {/* The scrim: the space above the sheet, where a tap closes it. Escape does the same from
-          the keyboard, and the close button for a screen reader, so it's hidden from both. */}
+      {/* The space above the sheet, part of the scrim; hidden from a screen reader, as above. */}
       <div
         aria-hidden="true"
         className="h-full snap-start"
@@ -92,14 +102,16 @@ export function Sheet({ title, onClose, focusOnClose, children }: SheetProps) {
           </button>
         </div>
         {/* Its content scrolls on its own, so it can take focus to be scrolled from the keyboard,
-            even when it holds no control. */}
-        <div
+            even when it holds no control. The title names it for a screen reader. */}
+        <section
+          data-sheet-content
+          aria-labelledby={titleId}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A scrolling region with no control in it can be scrolled from the keyboard only once it takes focus, which axe's scrollable-region-focusable asks for.
           tabIndex={0}
           className="min-h-0 overflow-y-auto px-5 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
         >
           {children}
-        </div>
+        </section>
       </div>
       <Toast />
     </dialog>
@@ -137,7 +149,64 @@ function useRiseWhileMounted(focusOnClose: FocusTarget | undefined) {
   return ref;
 }
 
-/** What `scrollClosed` uses of the sheet's dialog. */
+/**
+ * Closes the sheet once it's out of sight with no finger on it: when a scroll reaches there, or a
+ * finger that dragged it there lifts. A browser's own momentum or smooth scroll ends there, since
+ * it's the scroll's edge. It reads scrolling rather than `scrollend`, which Safari lacks before 26.2.
+ *
+ * Only once the sheet has risen: opening's own jump out of sight, before it rises, isn't a close.
+ */
+function useCloseOutOfSight() {
+  const risen = useRef(false);
+  const fingerDown = useRef(false);
+
+  function closeIfOutOfSight(dialog: SheetScroller) {
+    if (risen.current && !fingerDown.current && atTop(dialog)) dialog.close();
+  }
+
+  return {
+    scrolled(dialog: SheetScroller) {
+      if (!atTop(dialog)) risen.current = true;
+      closeIfOutOfSight(dialog);
+    },
+    touched(dialog: SheetScroller, fingers: number) {
+      fingerDown.current = fingers > 0;
+      closeIfOutOfSight(dialog);
+    },
+  };
+}
+
+/**
+ * Escape scrolls the sheet closed rather than letting the browser hide it at once. A key that would
+ * scroll the dialog itself up, such as Arrow Up on the close button, does nothing, so it can't
+ * scroll the sheet away by accident; inside content that can scroll up, it scrolls that.
+ */
+function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+  if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    scrollClosed(event.currentTarget);
+  } else if (scrollsUp(event) && scrollsDialog(event.target)) {
+    event.preventDefault();
+  }
+}
+
+function scrollsUp({ key }: { readonly key: string }) {
+  return key === 'ArrowUp' || key === 'PageUp' || key === 'Home';
+}
+
+/**
+ * Whether a key's scroll reaches the dialog itself: it's pressed outside the sheet's content, or in
+ * content already at its top. A field takes those keys to move its caret, so it scrolls nothing.
+ */
+function scrollsDialog(target: EventTarget) {
+  if (!(target instanceof Element)) return false;
+  if (target.closest('input, textarea, select, [contenteditable]') !== null) return false;
+  const content = target.closest('[data-sheet-content]');
+  return content === null || atTop(content);
+}
+
+/** What the sheet uses of its dialog to move it. */
 type SheetScroller = {
   readonly scrollTop: number;
   readonly scrollTo: (options: { readonly top: number }) => void;
@@ -145,16 +214,16 @@ type SheetScroller = {
 };
 
 /**
- * Scrolls the sheet out of sight, smoothly or at once as `app/index.css` says, and its scroll's end
- * closes it. A sheet already out of sight has no scroll to end, so it closes now.
+ * Scrolls the sheet out of sight, smoothly or at once as `app/index.css` says, and reaching there
+ * closes it. A sheet already out of sight has nowhere to scroll, so it closes now.
  */
 function scrollClosed(dialog: SheetScroller | null) {
   if (dialog === null) return;
-  if (isClosed(dialog)) dialog.close();
+  if (atTop(dialog)) dialog.close();
   else dialog.scrollTo({ top: 0 });
 }
 
-/** Whether the sheet has scrolled out of sight, to the empty space at the dialog's start. */
-function isClosed(dialog: { readonly scrollTop: number }) {
-  return dialog.scrollTop < 1;
+/** Whether a scroller is at its top. For the dialog, that's with the sheet out of sight. */
+function atTop(scroller: { readonly scrollTop: number }) {
+  return scroller.scrollTop < 1;
 }

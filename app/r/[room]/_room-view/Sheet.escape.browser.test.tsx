@@ -1,0 +1,28 @@
+import { assert, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-react';
+import { Sheet } from './Sheet';
+
+const title = 'There’s already a Bob on this receipt. Is that you?';
+
+// In a file of its own, so the browser page is fresh. Chrome lets a page cancel a dialog's `cancel`
+// once per user activation, and a click in an earlier test would leave activation. With none, only
+// the sheet's own Escape handler keeps the browser from closing it at once on a second Escape.
+describe('Sheet on Escape, before any tap', () => {
+  it('scrolls closed on Escape, rather than vanishing at once, even pressed twice', async () => {
+    const onClose = vi.fn();
+    const screen = await render(
+      <Sheet title={title} onClose={onClose}>
+        <p>Bob joined 5 minutes ago.</p>
+      </Sheet>,
+    );
+    const sheet = screen.getByRole('dialog', { name: title });
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+    const dialog = sheet.element();
+    assert(dialog instanceof HTMLDialogElement);
+    await userEvent.keyboard('{Escape}{Escape}');
+    // Read at once, with no retry: a sheet the browser closed itself would already be shut.
+    expect(dialog.open).toBe(true);
+    await expect.poll(() => onClose.mock.calls.length).toBe(1);
+  });
+});
