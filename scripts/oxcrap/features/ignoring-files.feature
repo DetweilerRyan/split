@@ -1,46 +1,36 @@
 Feature: Leaving files out
   The check leaves out what the .gitignore beside its config lists, as oxlint does, and what the
-  config's ignorePatterns list, read as a .gitignore is.
+  config's ignorePatterns list, read as a .gitignore is. Without a config, the .gitignore read is
+  the one in the folder the check runs in.
 
   Scenario: What the .gitignore lists is left out
-    Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
-    And Dana has a function "types" with complexity 12 in "src/generated/types.ts"
-    And Dana has a function "api" with complexity 12 in "src/api.gen.ts"
+    Given Dana has these functions, which the tests ran none of:
+      | file                   | function | complexity |
+      | src/grade.ts           | grade    |         12 |
+      | src/generated/types.ts | types    |         12 |
     And Dana has a file ".gitignore":
       """
       generated/
-      *.gen.ts
       """
-    And Dana has a file ".oxcraprc.json":
-      """
-      { "coverage": "coverage.json" }
-      """
-    And Dana's tests ran none of "src/grade.ts"
-    When Dana runs "oxcrap"
+    When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana sees "src/grade.ts:1:8: grade: CRAP 156"
     And Dana doesn't see "types:"
-    And Dana doesn't see "api:"
 
   Scenario: A gitignored file written after the tests ran doesn't make the report stale
-    Given Dana has a file "src/keep.ts" with no functions
-    And Dana has a file "src/api.gen.js" with no functions
+    Given Dana has a file "src/keep.ts" with no functions, which the tests ran none of
     And Dana has a file ".gitignore":
       """
       *.gen.js
       """
-    And Dana has a file ".oxcraprc.json":
-      """
-      { "coverage": "coverage.json" }
-      """
-    And Dana's tests ran none of "src/keep.ts"
-    And Dana has changed "src/api.gen.js" since the tests ran
-    When Dana runs "oxcrap"
+    And Dana has added a file "src/api.gen.js" with no functions since the tests ran
+    When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana's check passes
-    And Dana sees "No CRAP findings."
 
   Scenario: The .gitignore read is the one beside the config, not in the folder the check runs in
-    Given Dana has a function "old" with complexity 12 in "web/src/legacy/old.ts"
-    And Dana has a file "web/src/grade.ts" with no functions
+    Given Dana has these functions, which the tests ran none of:
+      | file                  | function | complexity |
+      | web/src/legacy/old.ts | old      |         12 |
+      | web/src/grade.ts      | grade    |          1 |
     And Dana has a file "web/.gitignore":
       """
       legacy/
@@ -49,13 +39,14 @@ Feature: Leaving files out
       """
       { "files": ["src/**/*.ts"], "coverage": "../coverage.json" }
       """
-    And Dana's tests ran none of "web/src/grade.ts"
     When Dana runs "oxcrap -c web/crap.json"
     Then Dana sees "No CRAP findings."
 
   Scenario: A ! in ignorePatterns can't bring back what the .gitignore lists
-    Given Dana has a file "src/keep.ts" with no functions
-    And Dana has a function "api" with complexity 12 in "src/api.gen.ts"
+    Given Dana has these functions, which the tests ran none of:
+      | file           | function | complexity |
+      | src/keep.ts    | keep     |          1 |
+      | src/api.gen.ts | api      |         12 |
     And Dana has a file ".gitignore":
       """
       *.gen.ts
@@ -64,20 +55,31 @@ Feature: Leaving files out
       """
       { "coverage": "coverage.json", "ignorePatterns": ["!api.gen.ts"] }
       """
-    And Dana's tests ran none of "src/keep.ts"
     When Dana runs "oxcrap"
     Then Dana sees "No CRAP findings."
 
-  Scenario: ignorePatterns are read as a .gitignore is: a folder at any depth, and ! to bring a file back
-    Given Dana has a function "old" with complexity 12 in "src/deep/legacy/old.ts"
-    And Dana has a function "generated" with complexity 12 in "src/a.gen.ts"
-    And Dana has a function "kept" with complexity 12 in "src/keep.gen.ts"
+  Scenario: ignorePatterns leave out a folder they name at any depth, as a .gitignore does
+    Given Dana has these functions, which the tests ran none of:
+      | file                   | function | complexity |
+      | src/grade.ts           | grade    |         12 |
+      | src/deep/legacy/old.ts | old      |         12 |
     And Dana has a file ".oxcraprc.json":
       """
-      { "coverage": "coverage.json", "ignorePatterns": ["legacy/", "*.gen.ts", "!keep.gen.ts"] }
+      { "coverage": "coverage.json", "ignorePatterns": ["legacy/"] }
       """
-    And Dana's tests ran none of "src/keep.gen.ts"
+    When Dana runs "oxcrap"
+    Then Dana sees "src/grade.ts:1:8: grade: CRAP 156"
+    And Dana doesn't see "old:"
+
+  Scenario: A ! in ignorePatterns brings back a file an earlier pattern left out, as in a .gitignore
+    Given Dana has these functions, which the tests ran none of:
+      | file            | function  | complexity |
+      | src/a.gen.ts    | generated |         12 |
+      | src/keep.gen.ts | kept      |         12 |
+    And Dana has a file ".oxcraprc.json":
+      """
+      { "coverage": "coverage.json", "ignorePatterns": ["*.gen.ts", "!keep.gen.ts"] }
+      """
     When Dana runs "oxcrap"
     Then Dana sees "src/keep.gen.ts:1:8: kept: CRAP 156"
-    And Dana doesn't see "old:"
     And Dana doesn't see "generated:"

@@ -84,23 +84,37 @@ export function runsVitest(): Task {
   };
 }
 
+/** A data table's row, by column name, as `hashes()` gives it. */
+export type TableRow = Readonly<Record<string, string>>;
+
+/** The row's value in `column`, failing when the table has no such column. */
+function cell(row: TableRow, column: string): string {
+  const value = row[column];
+  if (value === undefined) throw new Error(`The table of functions needs a "${column}" column.`);
+  return value;
+}
+
+/**
+ * Writes each row's function, named in its `function` column, in the file its `file` column
+ * names, with the complexity its `complexity` column gives. Then writes a test run that covered
+ * none of them, after every file, so the report is newer than each.
+ */
+export function writesUntestedFunctions(rows: readonly TableRow[]): Task {
+  return (actor) => {
+    for (const row of rows) {
+      const complexity = Number(cell(row, 'complexity'));
+      actor.attemptsTo(writesFunction(cell(row, 'file'), cell(row, 'function'), complexity));
+    }
+    for (const row of rows) actor.attemptsTo(runsTests(cell(row, 'file'), 'none'));
+  };
+}
+
 /** Makes `path` look changed after the test run, by moving its time a minute later. */
 export function changesAfterTheTests(path: string): Task {
   return (actor) => {
     // utimesSync takes seconds since the epoch.
     const later = Temporal.Now.instant().add({ minutes: 1 }).epochMilliseconds / 1000;
     utimesSync(join(actor.project, path), later, later);
-  };
-}
-
-/** Writes `comment` on its own line directly above the function `fn` in `path`. */
-export function writesCommentAbove(path: string, fn: string, comment: string): Task {
-  return (actor) => {
-    const file = join(actor.project, path);
-    const declaration = `export function ${fn}(`;
-    const source = readFileSync(file, 'utf8');
-    if (!source.includes(declaration)) throw new Error(`${path} has no function ${fn}.`);
-    writeFileSync(file, source.replace(declaration, `${comment}\n${declaration}`));
   };
 }
 
