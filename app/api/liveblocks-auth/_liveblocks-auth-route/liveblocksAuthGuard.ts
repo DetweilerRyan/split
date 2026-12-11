@@ -24,8 +24,8 @@ export type LiveblocksAuthGuardDeps = {
 
 /**
  * Caps the token route's body and rate limits it per IP, counted apart from the MCP route's
- * limit, on `deps.clock`'s time. The firewall rule in vercel/firewall.json limits both routes together,
- * across instances.
+ * limit, on `deps.clock`'s time. The firewall rule in vercel/firewall.json limits both routes
+ * together, across instances.
  */
 export async function guardLiveblocksAuth(
   request: Request,

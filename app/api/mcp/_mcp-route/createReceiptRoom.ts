@@ -5,8 +5,8 @@ import { roomPath } from '@/domain/room/roomPath';
 
 /**
  * What the tool needs to make a room: create it, write the receipt in, and delete it if the write
- * fails. Each call rejects when the rooms' server refuses it. `isNotSetUp` tells which refusals mean
- * the server isn't set up to reach it.
+ * fails. Each call rejects when the rooms' server refuses it. `isNotSetUp` tells which refusals
+ * mean the server isn't set up to reach it.
  */
 export type RoomHost = {
   /** Creates the room. Rejects if it already exists. */
@@ -27,11 +27,11 @@ const TRY_AGAIN =
   "No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can't create rooms right now.";
 
 /**
- * Creates a Liveblocks room holding `seedUpdate`, the receipt's new document as one update, named
- * by a UUID `randomUUID` makes, and the tool's answer: the room's link, under `origin`, as text and
- * as `structuredContent`. The answer is a tool error with no link when the server isn't set up to
- * reach Liveblocks, or when Liveblocks can't be reached or refuses a call. A room that was created
- * is deleted first, so nothing half-made stays behind.
+ * Creates a room on `provisioner` holding `seedUpdate`, the receipt's new document as one update,
+ * named by a UUID `randomUUID` makes, and the tool's answer: the room's link, under `origin`, as
+ * text and as `structuredContent`. The answer is a tool error with no link when `isNotSetUp` says
+ * the server isn't set up to reach the rooms' server, or when that server can't be reached or
+ * refuses a call. A room that was created is deleted first, so nothing half-made stays behind.
  */
 export async function createReceiptRoom(
   provisioner: RoomHost,

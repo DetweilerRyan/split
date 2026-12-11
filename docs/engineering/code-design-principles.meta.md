@@ -377,6 +377,8 @@ On 2026-12-09, once #299's and #300's pull requests had merged, the checks misse
   - Whether the rule applies inside a layer was still open then, such as `src/sync/`'s code using its own layer's types. The owner decided it later that day, as the bullets below record.
 - **The strict rule covers all UI.** The owner widened it on #372 on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630346274)): "Code below a root in `app/`, `src/components/` and `src/hooks/` imports nothing from `src/sync/`, `src/services/` or `app/api/_<name>/`, values included."
   - `code-layout.md`'s "UI, which may import any layer" changed to match.
+  - **Only service modules under `app/api/_<name>/` count,** decided in the session on 2026-12-11 after #372's review of 5516b9b. Principle 1 defines a service module as one that holds state or does I/O, and that definition wins over the bare path. So `code-layout.md` bans only service modules there.
+  - **Tests and stories are exempt,** as the owner decided on [#370](https://github.com/DetweilerRyan/split/issues/370#issuecomment-7627873015): "They set up cases with the real store, the way a root does." Principle 1's strict bullet says so since that review, so `stories.md`'s `storeHolding` import agrees with it.
   - On 2026-12-11, nothing in `src/components/` or `src/hooks/` imported from those layers.
 - **What moved, on 2026-12-11:**
   - `useReceiptStore` moved from `src/sync/` into the room's view. It takes a store it declares, with no `null` case, since no caller passed one.
@@ -390,7 +392,7 @@ On 2026-12-09, once #299's and #300's pull requests had merged, the checks misse
 - **Why across layers only:** dependency inversion is a rule about boundaries. Modules inside one layer change together, and inverting between them adds interfaces with one implementation, which _earned complexity_ argues against.
 - **Martin applies it at component boundaries.** In _Clean Architecture_ (2017), chapter 17, "Boundaries: Drawing Lines", the boundary between components "is an application of the Dependency Inversion Principle and the Stable Abstractions Principle". The book wasn't read. On 2026-12-11 the quotation was checked in the [`benatespina/book-notes` repository's notes on the book](https://github.com/benatespina/book-notes/blob/master/clean_architecture.md), which give it under that chapter's conclusion.
 - **The deep-modules bullet sits in _core and shell_,** beside the rule it extends. So the fact has one home, not a second in _deep modules_.
-- **`useRoomProvider` broke the written rule on 2026-12-11.** It's below the room's root and imports from `src/sync/`. [#370](https://github.com/DetweilerRyan/split/issues/370) was to rename it `useRoomProvider.root.ts`, making it part of the root.
+- **`useRoomProvider` broke the written rule on 2026-12-11.** It's below the room's root and imports from `src/sync/`. [#370](https://github.com/DetweilerRyan/split/issues/370) was to give it a `.root` name, making it part of the root.
 - **Adapters, service modules and configuration.** The owner decided these on #372 after its latest review, on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630041482)):
   - "An adapter may name its library." The module that implements an effect may import that effect's library, and "Code that uses the adapter declares the interface in its own terms. This matches the existing rule for adapters over globals."
   - "Server-side service modules under `app/api/_<name>/` count as our own layers".
@@ -401,9 +403,13 @@ On 2026-12-09, once #299's and #300's pull requests had merged, the checks misse
   - Out of scope: "fixed wording, and an invariant of a module's own logic used inside that module."
   - On 2026-12-11, #372 applied it only to `MOST_PHONES_IN_A_ROOM`. [#373](https://github.com/DetweilerRyan/split/issues/373) was to sweep the other configuration values.
   - So `react.md`'s rule to keep a value that's the same in every deploy a constant in its module was replaced. Such a value is configuration, taken through `config`.
+  - **A value defined in the module counts too,** decided in the session after the review of 5516b9b. Code below a root neither imports nor hard-codes a configuration value. That's what the owner meant by "passed down from the compositional root".
+  - On 2026-12-11, the MCP guard still defined `LIMIT`, `WINDOW_MS` and `MAX_BODY_BYTES` itself. The token guard defined its own `LIMIT`, `WINDOW_MS` and `MAX_TOKEN_REQUEST_BYTES`. #373 was to pass them in through `config`.
+- **`config` and `deps` have a bullet group of their own** in principle 1, since #372's review of 5516b9b. They cover more than globals, so they no longer sit under "Only a composition root names a global".
 - **Configuration outranks earned complexity,** decided in the session in line with the configuration decision ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630346274)). A `config` value has no default, even with a single value. "When two principles pull apart" gives it a bullet.
 - **Injected services come through a `deps` object.** The owner decided this on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630296683)): "similar to the config pattern i'm also a fan of a deps pattern where a deps object is passed into a react component or function hold all dependency injected services."
   - The root builds the deps once and passes them down.
+  - **Everything from a service module comes through `deps`, pure functions included,** decided in the session after the review of 5516b9b. So the guards take `normalizeIp` from `_request-limits` through `deps` too.
   - `config` and `slots` stay separate, and ordinary data and handlers stay plain props, as decided in the session.
   - On 2026-12-11, #372 applied it only to the request guards below. [#374](https://github.com/DetweilerRyan/split/issues/374) was to move the other services into `deps`.
 - **`app/api/_request-limits/` counts as a service module,** as the owner decided on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630346274)). It holds the rate limiter's state and reads the clock.

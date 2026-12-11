@@ -63,8 +63,6 @@ A container is a component whose job is wiring: it renders components a caller p
 - _(client)_ **Make a slot a render function** only when the container renders the component with props it computes. Type it as a function of only those props, such as `(props: { readonly title: string; readonly onShare: () => void }) => ReactNode`.
 - _(client)_ **A render function only returns elements of components defined outside it, and calls no hooks.** The container may call it conditionally, and the React Compiler may skip a call, so a hook inside it breaks React's rules of hooks. A component created inside it would remount on every render, losing its state.
 - _(client)_ **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
-- **Take the container's store and services through one `deps` prop,** typed by an interface the container declares in its own terms, as [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. Vocabulary types and web-platform interfaces count as its own terms there.
-- **Build the container's `deps` once in its composition root,** so it keeps one identity across renders.
 - **Import no value or type that implements the container's store and services,** from the layers and libraries [core and shell](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) covers.
 - **Make each of those interfaces fit its hooks' own narrower ones,** whether the container calls them or hands them to its hooks.
 - **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller.
@@ -72,7 +70,7 @@ A container is a component whose job is wiring: it renders components a caller p
 - _(client)_ **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} deps={nestedDeps} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
 - _(client)_ **A container may import a context that a slot's component reads,** to provide it. It may import it from the component's own module, since the context doesn't fill the slot.
 - _(client)_ **A browser API the container uses or hands to its hooks or slots is one of its services,** such as the clipboard. Its composition root binds it, or calls an adapter's factory with it, as [Browser APIs](#browser-apis) says. A capability the root provides through a context isn't a service prop.
-- **Take a configuration value, such as how long a toast shows, through the container's `config` prop.** Test the timing it sets with a fake scheduler.
+- **Test the timing a configuration value sets with a fake scheduler,** such as how long a toast shows.
 
 A container's store, typed as the rule on its store and services asks:
 

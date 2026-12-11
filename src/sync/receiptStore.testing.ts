@@ -19,7 +19,10 @@ export function itemIdsInTurn(): () => ItemId {
   return () => itemIdSchema.parse(`new-item-${++made}`);
 }
 
-/** A room with no participants or items, connecting, titled Loading receipt…, for a test to start from. */
+/**
+ * A room with no participants or items, connecting, titled Loading receipt…, for a test to start
+ * from.
+ */
 export const EMPTY_SNAPSHOT: RoomSnapshot = {
   ...roomMetaSchema.parse({ title: 'Loading receipt…' }),
   participants: [],
