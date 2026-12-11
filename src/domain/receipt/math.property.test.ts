@@ -540,6 +540,9 @@ describe('allocateMinor', () => {
           [{ total: 8650609560838499, weights: [431726766198746, 933984378475719] }],
           // Found by a local run on #284.
           [{ total: 3089007436722132, weights: [16, 6] }],
+          // Found by a review of #357. A negative weight takes its turn for a leftover unit, as a
+          // weight above 0 does; only a part that weighs nothing is left out of the turn.
+          [{ total: 1, weights: [-1, 2, 2] }],
         ],
       },
     );

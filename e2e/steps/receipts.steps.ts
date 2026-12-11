@@ -2,13 +2,13 @@ import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
 import { Given, Then } from '../screenplay/fixtures';
 import { RefusalReason } from '../screenplay/questions';
-import { cell } from '../screenplay/tables';
 import {
   FindNoItems,
   GiveIds,
   ReadDetail,
   ReadLongReceipt,
   ReadReceipt,
+  ReadReceiptAddingCharges,
   type ReceiptDetail,
 } from '../screenplay/tasks';
 
@@ -41,15 +41,14 @@ Given(
     serviceCharge: string,
     table: DataTable,
   ) => {
-    // The receipt's total is what its items, tax and service charge add up to.
-    const items = table.hashes();
-    const total = [...items.map((row) => cell(row, 'price', 'items')), tax, serviceCharge]
-      .reduce((sum, amount) => sum + Number(amount), 0)
-      .toFixed(2);
     await actorCalled(assistant).attemptsTo(
-      ReadReceipt({ title, people: [first, second], total, items }),
-      ReadDetail('tax', tax),
-      ReadDetail('service charge', serviceCharge),
+      ReadReceiptAddingCharges({
+        title,
+        people: [first, second],
+        items: table.hashes(),
+        tax,
+        serviceCharge,
+      }),
     );
   },
 );
