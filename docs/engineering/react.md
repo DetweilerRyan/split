@@ -67,6 +67,7 @@ A container is a component whose job is wiring: it renders components a caller p
   - **Don't use an interface another module of ours declares.**
   - **Let the compiler check that the type fits the receiver's narrower one.**
   - **Do this in `deps` and in a plain prop alike.**
+  - **A service handed to a helper in the same file stays part of the container,** as [_earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says.
 - **For a service the container only calls, [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says which types it may use.**
 - **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller.
 - **Render the real components in the composition root,** or in a module only the root and stories import, which names no global. Render them as element slots or, in client code, in render functions. Add there any props the container doesn't compute, so the container's slot types needn't list them.
