@@ -34,6 +34,7 @@ const ignored = [
   'scripts/**',
   'rev-dep.config.real.test.ts',
   'oxlintrc.real.test.ts',
+  'vitest.config.real.test.ts',
   'e2e/thisMachine.test.ts',
 ];
 // Where each run of the browser projects keeps its own dependency cache, so a second run in this
@@ -133,9 +134,9 @@ export default defineConfig({
         // Logs each request the test server fails, so a test file that fails to import says why (#227).
         plugins: [logFailedRequests(), depsCachePerRun(runs)],
         // Bundle these before the first test. Found partway through a run instead, Vite
-        // reloads the page and loads a second copy of React. A warm cache can lack a package a
-        // new import needs, since Vite rebuilds the cache only when the lockfile or config
-        // changes. `force` rebuilds it on every run, as CI's empty cache does, for about 0.2 s.
+        // reloads the page and loads a second copy of React. Each run's cache folder starts empty
+        // (`depsCachePerRun`), but a reused process number finds a dead run's, which can lack a
+        // package a new import needs. `force` rebuilds it, as CI's empty cache does, for about 0.2 s.
         optimizeDeps: {
           force: true,
           include: [
@@ -179,9 +180,8 @@ export default defineConfig({
           storybookTest({ configDir: fileURLToPath(new URL('./.storybook', import.meta.url)) }),
           depsCachePerRun(runs),
         ],
-        // This project has a dependency cache of its own, which the browser project's `force`
-        // doesn't reach. A warm cache can lack a package a new story needs, and Vite then
-        // reloads mid-run and loads a second copy of React, as the browser project's comment says.
+        // This project's dependency cache folder is apart from the browser project's, so that
+        // project's `force` doesn't reach it. It's here for the reason given there.
         optimizeDeps: { force: true },
         test: {
           name: 'storybook',

@@ -26,7 +26,12 @@ function deleteEnded(runs: string, prefix: string): void {
   for (const name of readdirSync(runs).filter((entry) => entry.startsWith(prefix))) {
     const pid = name.slice(prefix.length);
     if (/^\d+$/.test(pid) && !isRunning(Number(pid))) {
-      rmSync(path.join(runs, name), { recursive: true, force: true });
+      try {
+        rmSync(path.join(runs, name), { recursive: true, force: true });
+      } catch {
+        // A folder that can't go yet, such as one another user made, waits for a later run; tidying
+        // up never stops this run.
+      }
     }
   }
 }

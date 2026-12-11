@@ -18,6 +18,7 @@ export default defineConfig({
       'scripts/**/*.real.property.test.ts',
       'rev-dep.config.real.test.ts',
       'oxlintrc.real.test.ts',
+      'vitest.config.real.test.ts',
     ],
     // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when
     // PROPERTY_SEED is, as vitest.tooling.config.ts does for the unit project.
