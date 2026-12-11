@@ -5,6 +5,7 @@ What a composition root passes down to the code below it, and what that code may
 ## What a root passes down
 
 - **Below a root, receive what the code needs from the root:** configuration, services, plain data and handlers, and any collaborator it takes as a parameter.
+- **Plain data is values with no functions in them.**
 - **Pass plain data and handlers as plain props or arguments.**
 - **Use the framework's own way of passing values down only where its guide allows.** [React](react.md#browser-apis) keeps a context for a platform capability.
 - **Give a configuration value, service or collaborator passed in no default.** Whoever calls the code passes it in; below a root, that's the root.
