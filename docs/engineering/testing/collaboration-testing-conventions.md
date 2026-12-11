@@ -19,7 +19,7 @@ Some code's job is wiring collaborators that have tests of their own. For exampl
   - **A _store or service_** is state the code reads and changes, such as a document's store. Or it's an effect the code reaches outside itself for, such as an exchange-rate fetcher, or the clipboard at the edge. It counts whether the code uses it or hands it on.
 - **Invert every dependency the code can take as a parameter,** as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) defines it:
   - **Import no value or type that implements a dependency, where core and shell rules it out.** Import something else from that module only where core and shell allows it, such as a function the code calls directly.
-  - **Take each as a parameter, with no default.**
+  - **Take each through the code's `deps` object, as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says, with no default.**
   - **Call the rest directly,** and let them run for real:
     - what the code can't take as a parameter, such as something its framework requires it to call directly rather than receive as a value;
     - pure functions, which need no fake.

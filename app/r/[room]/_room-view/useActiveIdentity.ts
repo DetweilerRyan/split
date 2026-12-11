@@ -7,7 +7,7 @@ export type IdentityMemory = {
   /** The participant saved for the room, or `null` when none is. */
   readonly read: (roomId: RoomId) => ParticipantId | null;
   readonly save: (roomId: RoomId, id: ParticipantId) => void;
-  /** Calls `onChange` when the identity saved for the room changes. Returns a function that stops. */
+  /** Calls `onChange` when the room's saved identity changes. Returns a function that stops. */
   readonly subscribe: (roomId: RoomId, onChange: () => void) => () => void;
 };
 

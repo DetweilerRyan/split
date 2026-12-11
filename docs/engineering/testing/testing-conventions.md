@@ -89,7 +89,7 @@ Two kinds of test sit outside these projects:
 
   Run the app's own logic for real, such as its document model, its calculations and its validation. Never fake something just to make a test faster. The exceptions are the fakes that [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) allows.
 
-- **Prefer passing the dependency in.** [_Core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks code that decides to take each of these as a parameter:
+- **Prefer passing the dependency in.** [_Core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) asks code that decides to take each of these through its `deps` object:
   - its provider;
   - its client;
   - its clock;

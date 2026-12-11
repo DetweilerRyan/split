@@ -24,7 +24,8 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Pass effects into the code that decides as arguments.** Pure logic then needs no fakes. The rest fakes, with plain objects, only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow. [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says how.
 - **Declare each dependency the code receives as an interface in its own terms** (dependency inversion), such as `{ readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }`. This holds below a composition root, across the boundaries the bullets below name. The bullet on globals defines a root.
   - **Write it in domain types.**
-  - **Let the root pass in the implementation,** which fits through structural typing. Where it doesn't fit, write a small adapter in the root.
+  - **Let the root pass in the implementation,** which fits through structural typing.
+  - **Where it doesn't fit, write a small adapter in the root.**
   - **Hold only what the code uses** (interface segregation), such as `Pick<Clipboard, 'writeText'>` of a platform interface.
   - **A `Pick` of a type the effect or collaborator bullets below rule out, or one of its members by index, segregates without inverting.** Don't count it as inverted.
   - **Use a library's vocabulary types as the code's own terms.** They're its framework's or language's terms, such as an element, an event, a date or a schema's inferred type.
@@ -34,19 +35,14 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **Import no value or type that implements it from a library that does I/O, storage, network, time or randomness either.**
   - **Let an adapter, the module that implements an effect, import that effect's library.** Code that uses the adapter declares its own interface, as with an adapter over a global.
 - **In UI below a composition root, import nothing from our own layers, values included.** UI is `app/`, `src/components/` and `src/hooks/`.
+  - **Tests and stories are exempt.** They arrange cases with the real store, as a root does.
   - **Put a hook where [Code layout](code-layout.md#where-a-module-goes) says,** not in those layers.
-  - **Take a value from those layers through the root,** such as configuration, as the bullet on globals says.
+  - **Take a value from those layers through the root,** as the bullets on what a root passes down say.
 - **For a collaborator, import no value or type that implements it, from any module.** A collaborator is another module passed in for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests). Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
 - **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store.
 - **Treat a deep module's internal layers as layers too,** once its internals grow complex enough to need them.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
   - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
-  - **A configuration value is a limit, size, duration or threshold that could be set differently.** Don't import one below a root, even from `src/domain/`.
-  - **Take configuration through a `config` object the code declares,** as a component's `config` prop or a function's `config` argument. The root builds it once and passes it down.
-  - **Take injected services through one `deps` object the code declares,** as a component's `deps` prop or a function's `deps` argument. A service here is a store, scheduler, clipboard, clock, fetcher or other effect passed in.
-  - **Have the root build `deps` once,** so it keeps one identity.
-  - **Keep `config`, `deps` and a container's `slots` apart.** Pass ordinary data and handlers as plain props.
-  - **Fixed wording isn't configuration,** and nor is an invariant of a module's own logic used inside that module.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
   - **Leaving out a locale or time zone reads the runtime's default,** as an `Intl` format or a `toLocale*` call given none does. Pass the root's.
   - **An adapter over a global is a factory.** The root calls it with the global, so the adapter names none.
@@ -55,6 +51,16 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **A test and a polyfill may name a global too.** A test arranges its case, and a polyfill's job is the global, so `src/polyfills/` is exempt.
   - **Test it by asking whether a test could pass a fake without replacing a global.**
   - **[React](react.md#containers) and [Next.js](nextjs.md#composition-roots) say which files are roots.**
+- **Pass down from the root what the code below it needs, in objects the code declares.**
+  - **A configuration value is a limit, size, duration or threshold that could be set differently.**
+  - **Below a root, neither import a configuration value nor hard-code one,** even from `src/domain/` or in the module itself.
+  - **Take configuration through a `config` object,** as a component's `config` prop or a function's `config` argument.
+  - **Fixed wording isn't configuration,** and nor is an invariant of a module's own logic used inside that module.
+  - **Take injected services through one `deps` object,** as a component's `deps` prop or a function's `deps` argument. A service here is a store, scheduler, clipboard, clock, fetcher or other effect passed in.
+  - **Take everything the code needs from a service module through `deps`,** pure functions included.
+  - **Have the root build `config` and `deps` once,** so each keeps one identity.
+  - **Keep `config`, `deps` and a container's `slots` apart.**
+  - **Pass ordinary data and handlers as plain props.**
 - **A business decision your change adds or edits in a component or hook goes in the domain,** and the UI calls it.
 
 ```ts
@@ -70,11 +76,13 @@ Here a hook and a row each declare what they call of a store:
 ```ts
 // Wrong: the interfaces are the store's, so the hook and the row import the layer that implements them.
 import type { BookingStore } from '@/sync/bookingStore';
-function useRebooking(store: Pick<BookingStore, 'moveBooking'>) {}
+function useRebooking(deps: { readonly store: Pick<BookingStore, 'moveBooking'> }) {}
 type BookingRowProps = { readonly onRename: BookingStore['renameBooking'] };
 
 // Right: each declares what it calls, in domain types, and the root passes the store's methods.
-function useRebooking(store: { readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }) {}
+function useRebooking(deps: {
+  readonly store: { readonly moveBooking: (id: BookingId, slot: TimeSlot) => void };
+}) {}
 type BookingRowProps = { readonly onRename: (id: BookingId, name: string) => void };
 ```
 
