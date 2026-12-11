@@ -11,6 +11,25 @@
   --animate-face-out: face-out 250ms ease-in forwards;
   --animate-pop: pop 250ms ease-out;
 
+  /* The fast effects spring, from docs/user-experience/layout-and-motion.md: damping 1, stiffness
+     3800, mass 1. Sampled at 13 even steps of the time it takes to settle within 1%. */
+  --ease-spring-fast-effects: linear(
+    0,
+    0.107,
+    0.303,
+    0.494,
+    0.649,
+    0.763,
+    0.844,
+    0.899,
+    0.935,
+    0.959,
+    0.974,
+    0.984,
+    1
+  );
+  --duration-spring-fast-effects: 108ms;
+
   @keyframes face-in {
     from {
       opacity: 0;
@@ -101,5 +120,45 @@ body {
 
   &::backdrop {
     @apply bg-slate-900/60 backdrop-blur-xs;
+  }
+}
+
+/* A bottom sheet, `Sheet`: a modal <dialog> as big as the screen, which scrolls and snaps either to
+   its start, where the sheet is out of sight below, or to its end, where it's open. Scrolling,
+   which a swipe or Sheet's own `scrollTo` drives, moves the sheet. Its background is the scrim,
+   which darkens as the sheet rises. Overscroll stays inside it, so nothing scrolls the page behind. */
+@utility sheet {
+  @apply m-0 h-dvh max-h-none w-full max-w-none snap-y snap-mandatory overflow-y-auto overscroll-contain border-0 bg-slate-900/60 p-0 text-inherit outline-none;
+  inset: 0;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+
+  &::backdrop {
+    background: transparent;
+  }
+
+  /* Where the browser can tie an animation to scrolling, the scrim fades with the sheet's rise. */
+  @supports (animation-timeline: scroll()) {
+    animation: sheet-scrim linear both;
+    animation-timeline: scroll(self);
+  }
+}
+
+@keyframes sheet-scrim {
+  from {
+    background-color: transparent;
+  }
+}
+
+/* Reduced motion, in one place, as docs/engineering/react.md asks. A sheet's own scroll still
+   follows the finger, but a button or Escape moves it at once, and it fades in instead. */
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    scroll-behavior: auto;
+    transition: opacity var(--duration-spring-fast-effects) var(--ease-spring-fast-effects);
+
+    @starting-style {
+      opacity: 0;
+    }
   }
 }
