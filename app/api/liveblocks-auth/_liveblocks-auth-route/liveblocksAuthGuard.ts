@@ -11,7 +11,7 @@ export type GuardedTokenRequest =
   | { readonly status: 'refused'; readonly response: Response };
 
 /** What the guard calls to cap a body and count a client's requests, which the route passes in. */
-export type LiveblocksAuthGuardDeps = {
+export type GuardLiveblocksAuthDeps = {
   /** A monotonic clock, whose `now()` is in milliseconds. */
   readonly clock: { readonly now: () => number };
   /** The body as text, or `null` when it's longer than `maxBytes`. */
@@ -29,7 +29,7 @@ export type LiveblocksAuthGuardDeps = {
  */
 export async function guardLiveblocksAuth(
   request: Request,
-  deps: LiveblocksAuthGuardDeps,
+  deps: GuardLiveblocksAuthDeps,
 ): Promise<GuardedTokenRequest> {
   const { clock, readCapped, normalizeIp, isRateLimited } = deps;
   const body = await readCapped(request, MAX_TOKEN_REQUEST_BYTES);
