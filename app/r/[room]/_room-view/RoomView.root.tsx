@@ -9,7 +9,7 @@ import { createItemId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { decodeRoomParam } from '@/domain/room/roomPath';
 import { parsePublicEnv } from '@/env';
-import { getExchangeRate, rateSources } from '@/services/exchangeRates';
+import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/exchangeRates';
 import { createDeviceStorage } from '@/sync/deviceStorage';
 import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
 import { createSavedIdentity } from '@/sync/savedIdentity';
@@ -68,8 +68,8 @@ function browserServices() {
   };
   const editor: EditorServices = {
     rateFetcher: {
-      get: (base, quote) => getExchangeRate(base, quote, now(), sources, 'cache-while-fresh'),
-      refresh: (base, quote) => getExchangeRate(base, quote, now(), sources, 'provider'),
+      get: (base, quote) => getExchangeRate(base, quote, now(), sources),
+      refresh: (base, quote) => refreshExchangeRate(base, quote, now(), sources),
     },
     now,
   };

@@ -21,7 +21,7 @@ export type FetchRate = (base: CurrencyCode, quote: CurrencyCode) => Promise<Rep
 
 /** Gets exchange rates: from the cache while fresh, or from the provider again. */
 export type RateFetcher = {
-  /** Gets a rate, from the cache while it's fresh, as `getExchangeRate` does from `'cache-while-fresh'`. */
+  /** Gets a rate, from the cache while it's fresh, as `getExchangeRate` does. */
   readonly get: FetchRate;
   /** Gets a rate from the provider even when one is cached, or null when it can't. */
   readonly refresh: FetchRate;

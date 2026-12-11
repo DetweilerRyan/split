@@ -128,32 +128,42 @@ export function rateSources(platform: RatePlatform): RateSources {
 }
 
 /**
- * Where getExchangeRate may take a rate from: the cache while its rate is fresh, then the provider,
- * or only the provider, even when a fresh rate is cached.
- */
-export type RateOrigin = 'cache-while-fresh' | 'provider';
-
-/**
- * Gets a base->quote rate from `origin`. From `'cache-while-fresh'`, a fresh cached rate is used
- * first, and on network failure a stale cached one is returned. From `'provider'`, a failure gives
- * null, so the caller can say the refresh failed and keep the rate it has. Either resolves to null
- * when no rate is available (e.g. offline), and caches a rate it fetches. `now` is the time in epoch
- * ms, and `sources` are where rates are kept and fetched from.
+ * Gets a base->quote rate. Fresh cached values are used first; on network failure a stale
+ * cached value is returned. Resolves to null when no rate is available (e.g. offline). `now` is
+ * the time in epoch ms, and `sources` are where rates are kept and fetched from.
  */
 export async function getExchangeRate(
   base: CurrencyCode,
   quote: CurrencyCode,
   now: number,
   sources: RateSources,
-  origin: RateOrigin,
 ): Promise<ExchangeRate | null> {
   if (base === quote) return sameCurrency(base, now);
-  const cached = origin === 'provider' ? null : await readCached(sources.cache, base, quote);
+  const cached = await readCached(sources.cache, base, quote);
   if (isFresh(cached, now)) return cached;
   try {
     return await fetchAndCache(base, quote, now, sources);
   } catch {
     return cached;
+  }
+}
+
+/**
+ * Gets a base->quote rate from the provider, even when a fresh one is cached, and caches it.
+ * Resolves to null when the provider gives none (e.g. offline), so the caller can say the refresh
+ * failed and keep the rate it has.
+ */
+export async function refreshExchangeRate(
+  base: CurrencyCode,
+  quote: CurrencyCode,
+  now: number,
+  sources: RateSources,
+): Promise<ExchangeRate | null> {
+  if (base === quote) return sameCurrency(base, now);
+  try {
+    return await fetchAndCache(base, quote, now, sources);
+  } catch {
+    return null;
   }
 }
 

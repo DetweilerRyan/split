@@ -9,6 +9,7 @@ import {
   RATE_TTL_MS,
   getExchangeRate,
   rateSources,
+  refreshExchangeRate,
 } from './exchangeRates';
 
 const eur = currencyCodeSchema.decode('EUR');
@@ -100,13 +101,11 @@ function sources(
 const online: Answer = { kind: 'json', body: providerAnswer };
 const offline: Answer = { kind: 'offline' };
 
-describe('getExchangeRate from the cache while fresh', () => {
+describe('getExchangeRate', () => {
   describe('between a currency and itself', () => {
     it('is 1, with no day, asking neither the cache nor the network', async () => {
       const fakes = sources(online);
-      await expect(
-        getExchangeRate(jpy, jpy, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual({
+      await expect(getExchangeRate(jpy, jpy, NOW, fakes)).resolves.toStrictEqual({
         base: jpy,
         quote: jpy,
         rate: 1,
@@ -121,9 +120,7 @@ describe('getExchangeRate from the cache while fresh', () => {
   describe('with a fresh rate in the cache', () => {
     it('gives the cached rate, decoded, without asking the network', async () => {
       const fakes = sources(online, { 'EUR:USD': cachedRate });
-      await expect(
-        getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual(cachedRateRead);
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual(cachedRateRead);
       expect(fakes.fetch).not.toHaveBeenCalled();
     });
 
@@ -131,7 +128,7 @@ describe('getExchangeRate from the cache while fresh', () => {
       const fakes = sources(online, {
         'EUR:USD': { ...cachedRate, fetchedAt: NOW - RATE_TTL_MS + 1 },
       });
-      await getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh');
+      await getExchangeRate(eur, usd, NOW, fakes);
       expect(fakes.fetch).not.toHaveBeenCalled();
     });
 
@@ -140,9 +137,7 @@ describe('getExchangeRate from the cache while fresh', () => {
       ['a date that isn’t a day', '2026-02-30'],
     ])('gives the cached rate with no day when it has %s', async (_case, date) => {
       const fakes = sources(online, { 'EUR:USD': { ...cachedRate, date } });
-      await expect(
-        getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual({
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual({
         ...cachedRateRead,
         date: null,
       });
@@ -156,9 +151,7 @@ describe('getExchangeRate from the cache while fresh', () => {
       ['a currency that isn’t one', { ...cachedRate, quote: 'dollars' }],
     ])('asks the network when the cache holds %s', async (_case, record) => {
       const fakes = sources(online, { 'EUR:USD': record });
-      await expect(
-        getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual(fetchedRate);
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual(fetchedRate);
       expect(fakes.fetch).toHaveBeenCalledOnce();
     });
   });
@@ -166,7 +159,7 @@ describe('getExchangeRate from the cache while fresh', () => {
   describe('fetching a rate', () => {
     it('asks the provider for the quote against the base', async () => {
       const fakes = sources(online);
-      await getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh');
+      await getExchangeRate(eur, usd, NOW, fakes);
       expect(fakes.fetch).toHaveBeenCalledExactlyOnceWith(
         'https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD',
       );
@@ -174,9 +167,7 @@ describe('getExchangeRate from the cache while fresh', () => {
 
     it('gives the provider’s rate and date, decoded, and caches them as text and numbers', async () => {
       const fakes = sources(online);
-      await expect(
-        getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual(fetchedRate);
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual(fetchedRate);
       expect(fakes.cache.write).toHaveBeenCalledExactlyOnceWith('EUR:USD', fetchedRateStored);
     });
 
@@ -184,9 +175,7 @@ describe('getExchangeRate from the cache while fresh', () => {
       const fakes = sources(online, {
         'EUR:USD': { ...cachedRate, fetchedAt: NOW - RATE_TTL_MS },
       });
-      await expect(
-        getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual(fetchedRate);
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual(fetchedRate);
       expect(fakes.cache.stored.get('EUR:USD')).toStrictEqual(fetchedRateStored);
     });
 
@@ -196,9 +185,7 @@ describe('getExchangeRate from the cache while fresh', () => {
       ['gives one that isn’t text', { date: 20261125, rates: { USD: 1.1 } }],
     ])('gives the rate no day, and caches none, when the provider %s', async (_case, body) => {
       const fakes = sources({ kind: 'json', body });
-      await expect(
-        getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual({
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual({
         ...fetchedRate,
         date: null,
       });
@@ -212,20 +199,16 @@ describe('getExchangeRate from the cache while fresh', () => {
 
     it('falls back on a stale cached rate when offline', async () => {
       const fakes = sources(offline, { 'EUR:USD': stale });
-      await expect(
-        getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual(staleRead);
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual(staleRead);
     });
 
     it('gives no rate when offline with nothing cached', async () => {
-      await expect(
-        getExchangeRate(eur, usd, NOW, sources(offline), 'cache-while-fresh'),
-      ).resolves.toBe(null);
+      await expect(getExchangeRate(eur, usd, NOW, sources(offline))).resolves.toBe(null);
     });
 
     it('gives no rate when offline with a cached record that isn’t a rate', async () => {
       const fakes = sources(offline, { 'EUR:USD': { ...stale, rate: -1 } });
-      await expect(getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh')).resolves.toBe(null);
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toBe(null);
     });
 
     it('falls back on the cached rate when the provider answers with an error, whatever its body', async () => {
@@ -233,25 +216,19 @@ describe('getExchangeRate from the cache while fresh', () => {
         { kind: 'json', body: providerAnswer, status: 503 },
         { 'EUR:USD': stale },
       );
-      await expect(
-        getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual(staleRead);
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual(staleRead);
       expect(fakes.cache.write).not.toHaveBeenCalled();
     });
 
     it('falls back on the cached rate when the provider’s answer isn’t one it can read', async () => {
       const fakes = sources({ kind: 'json', body: 'Service unavailable' }, { 'EUR:USD': stale });
-      await expect(
-        getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual(staleRead);
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual(staleRead);
     });
 
     it('falls back on the cached rate when it can’t cache the new one', async () => {
       const fakes = sources(online, { 'EUR:USD': stale });
       fakes.cache.write.mockRejectedValueOnce(new Error('QuotaExceededError'));
-      await expect(
-        getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh'),
-      ).resolves.toStrictEqual(staleRead);
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual(staleRead);
     });
 
     it.each([
@@ -267,24 +244,22 @@ describe('getExchangeRate from the cache while fresh', () => {
       ['a rate that isn’t a number at all', { date: '2026-11-25', rates: { USD: NaN } }],
     ])('caches nothing and gives no rate when the provider gives %s', async (_case, body) => {
       const fakes = sources({ kind: 'json', body });
-      await expect(getExchangeRate(eur, usd, NOW, fakes, 'cache-while-fresh')).resolves.toBe(null);
+      await expect(getExchangeRate(eur, usd, NOW, fakes)).resolves.toBe(null);
       expect(fakes.cache.write).not.toHaveBeenCalled();
     });
   });
 });
 
-describe('getExchangeRate from the provider', () => {
+describe('refreshExchangeRate', () => {
   it('asks the network, and caches its rate, even with a fresh rate in the cache', async () => {
     const fakes = sources(online, { 'EUR:USD': cachedRate });
-    await expect(getExchangeRate(eur, usd, NOW, fakes, 'provider')).resolves.toStrictEqual(
-      fetchedRate,
-    );
+    await expect(refreshExchangeRate(eur, usd, NOW, fakes)).resolves.toStrictEqual(fetchedRate);
     expect(fakes.cache.write).toHaveBeenCalledExactlyOnceWith('EUR:USD', fetchedRateStored);
   });
 
   it('is 1, with no day, between a currency and itself, asking neither the cache nor the network', async () => {
     const fakes = sources(online);
-    await expect(getExchangeRate(jpy, jpy, NOW, fakes, 'provider')).resolves.toStrictEqual({
+    await expect(refreshExchangeRate(jpy, jpy, NOW, fakes)).resolves.toStrictEqual({
       base: jpy,
       quote: jpy,
       rate: 1,
@@ -297,7 +272,7 @@ describe('getExchangeRate from the provider', () => {
 
   it('gives no rate when offline, even with one in the cache, so the caller can say it failed', async () => {
     const fakes = sources(offline, { 'EUR:USD': cachedRate });
-    await expect(getExchangeRate(eur, usd, NOW, fakes, 'provider')).resolves.toBeNull();
+    await expect(refreshExchangeRate(eur, usd, NOW, fakes)).resolves.toBeNull();
   });
 });
 
