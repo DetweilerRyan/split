@@ -1,4 +1,5 @@
-import type { Amount } from '../money/amount';
+import { type Amount, amountOrZero } from '../money/amount';
+import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 import { type CurrencyCode, fromMinor, toMinor } from '../money/currency';
 
 /**
@@ -57,6 +58,15 @@ export function amountsAgainstTotal({
   serviceCharge,
 }: PrintedLines): readonly Amount[] {
   return [...items, tax, serviceCharge];
+}
+
+/**
+ * Whether the room shows a receipt's tax or service charge, `charge`: when it didn't decode, so
+ * the person can see and correct it, or when it's at least one minor unit of `currency`. One that
+ * rounds to 0 adds nothing, so it's hidden.
+ */
+export function showsCharge(charge: ParsedField<Amount>, currency: CurrencyCode): boolean {
+  return charge.kind === 'invalid' || toMinor(amountOrZero(charge), currency) !== 0;
 }
 
 /**

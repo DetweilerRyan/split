@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { currencyCodeSchema } from '../money/currency';
+import { currencyCodeSchema, toMinor } from '../money/currency';
 import { describe, expect, it } from 'vitest';
 import {
   type RoomSnapshot,
@@ -92,8 +92,8 @@ const receipt = fc.record({
   currency: receiptCurrency,
   participantCount: fc.integer({ min: 0, max: ids.length }),
   items: fc.array(fc.record({ minor, claims, offset }), { maxLength: 6 }),
-  // A tax or service charge as a receipt adds one: none, or an amount. A negative one, which the
-  // room reads as any amount, is in `receiptWithinLimit`.
+  // A tax or service charge as a receipt adds one: none, or an amount. A negative one reads as one
+  // the room can't read, as `writtenAddOn` writes it.
   taxMinor: fc.oneof(fc.constant(0), minor),
   serviceChargeMinor: fc.oneof(fc.constant(0), minor),
   cardTipMinor: fc.oneof(fc.constant(0), minor),
@@ -127,8 +127,8 @@ type WrittenTip = typeof writtenTip extends fc.Arbitrary<infer T> ? T : never;
 
 /**
  * How a device wrote a tax or service charge: as the receipt's amount; blank, which reads as none;
- * or as text that doesn't decode, or a number past the largest amount in any currency. Unlike a
- * tip, a negative one decodes.
+ * or as text that doesn't decode, a number below 0, or one past the largest amount in any currency.
+ * As with a tip, a negative one doesn't decode, as the owner decided on #357.
  */
 const writtenAddOn = fc.oneof(
   fc.constant({ kind: 'amount' } as const),
@@ -136,6 +136,7 @@ const writtenAddOn = fc.oneof(
   fc
     .oneof(
       fc.constantFrom('1.60 tax', '1,60', '€1.60', 'NaN', 'Infinity'),
+      fc.double({ max: -Number.MIN_VALUE, noNaN: true, noDefaultInfinity: true }),
       fc.double({ min: 1e14, max: Number.MAX_VALUE, noNaN: true }),
     )
     .map((written) => ({ kind: 'unreadable', written }) as const),
@@ -236,8 +237,8 @@ const tipFallback = fc.constantFrom<TipFallback>('evenAmongClaimers', 'unassigne
 
 /**
  * Whether a receipt's tax, service charge and tips are left unassigned under `fallback`: no
- * participant claims an item priced above zero, and either the fallback leaves them unassigned or no
- * participant claims anything.
+ * participant claims an item priced above zero, and either the fallback leaves them unassigned or
+ * no participant claims anything.
  */
 function tipUnassigned(r: Receipt, fallback: TipFallback) {
   const claimed = r.items.filter((item) => claimantsOf(r, item).length > 0);
@@ -753,7 +754,7 @@ describe('computeReceiptMath', () => {
     );
   });
 
-  it("counts a blank tax or service charge, or one it can't read, as 0", () => {
+  it("counts a blank tax or service charge, or one it can't read, a negative one included, as 0", () => {
     fc.assert(
       fc.property(receipt, writtenAddOn, writtenAddOn, (r, tax, serviceCharge) => {
         /** The amount as the device stored it, else written as `amountMinor` minor units. */
@@ -885,6 +886,16 @@ describe('computeReceiptMath', () => {
           const exact = major(p.totalMinor, r.currency.exponent) * rate * 10 ** displayExponent;
           expect(Math.abs(convertedMinor - exact)).toBeLessThanOrEqual(1.5 + 1e-6 * exact);
         });
+        // The converted shares add up exactly to the converted total, rounded once.
+        const grandMinor = sum(people.map((p) => p.totalMinor));
+        const convertedTotalMinor = toMinor(
+          major(grandMinor, r.currency.exponent) * (result.effectiveRate as number),
+          currencyCodeSchema.decode(display),
+        );
+        const convertedShares = people.map((p) =>
+          Math.round((p.converted as number) * 10 ** displayExponent),
+        );
+        expect(sum(convertedShares)).toBe(convertedTotalMinor);
       }),
     );
   });
@@ -921,8 +932,9 @@ const bankLimit = maxAmount(currencyCodeSchema.decode('KWD'));
 
 /**
  * Any receipt the schema accepts: up to `MAX_ITEMS` items, any of them claimed, each amount within
- * its currency's limit, `MAX_MINOR` minor units, free items and discounts included, a tax and a
- * service charge of either sign, tips of 0 or more, and any conversion. Every amount is whole minor units, as the split counts it.
+ * its currency's limit, `MAX_MINOR` minor units, free items and discounts included, a tax, a
+ * service charge and tips of 0 or more, and any conversion. Every amount is whole minor units, as
+ * the split counts it.
  */
 const receiptWithinLimit = anyDecimals.chain((currency) =>
   fc.record({
@@ -942,8 +954,8 @@ const receiptWithinLimit = anyDecimals.chain((currency) =>
         { minLength: MAX_ITEMS, maxLength: MAX_ITEMS },
       ),
     ),
-    taxMinor: minorWithinLimit,
-    serviceChargeMinor: minorWithinLimit,
+    taxMinor: tipMinorWithinLimit,
+    serviceChargeMinor: tipMinorWithinLimit,
     cardTipMinor: tipMinorWithinLimit,
     cashTipMinor: tipMinorWithinLimit,
     display: displayCurrency,
@@ -959,6 +971,45 @@ const receiptWithinLimit = anyDecimals.chain((currency) =>
 function exactSum(values: readonly number[]) {
   return values.reduce((total, value) => total + BigInt(value), BigInt(0));
 }
+
+/**
+ * A receipt where everyone claims an item of one price alone, so each weighs the same in the split
+ * of the tax, the service charge and the tips, which are any amounts of 0 or more.
+ */
+const equalClaims = fc
+  .record({
+    currency: receiptCurrency,
+    participantCount: fc.integer({ min: 1, max: ids.length }),
+    price: fc.integer({ min: 1, max: 1_000_000 }),
+    taxMinor: minor,
+    serviceChargeMinor: minor,
+    cardTipMinor: minor,
+    cashTipMinor: minor,
+  })
+  .map(({ price, ...r }): Receipt => ({
+    ...r,
+    items: ids
+      .slice(0, r.participantCount)
+      .map((id) => ({ minor: price, claims: { [id]: true }, offset: 0 })),
+    display: '',
+    bankUsd: 0,
+    rate: 0,
+  }));
+
+describe('computeReceiptMath with equal claims', () => {
+  it('gives no one more than one minor unit more than anyone else across the tax, service charge and tips', () => {
+    fc.assert(
+      fc.property(equalClaims, (r) => {
+        const parts = Object.values(computeReceiptMath(snapshotOf(r)).perPerson).map(
+          (p) =>
+            p.taxShareMinor + p.serviceChargeShareMinor + p.cardTipShareMinor + p.cashTipShareMinor,
+        );
+        expect(Math.max(...parts) - Math.min(...parts)).toBeLessThanOrEqual(1);
+        expect(sum(parts)).toBe(taxOf(r) + serviceChargeOf(r) + r.cardTipMinor + r.cashTipMinor);
+      }),
+    );
+  });
+});
 
 describe('computeReceiptMath within the amount limit', () => {
   it("splits any receipt's items into shares that are safe integers adding up exactly", () => {
@@ -1012,9 +1063,8 @@ describe('computeReceiptMath within the amount limit', () => {
             ),
           ).toBe(true);
           splits.forEach(({ amount, part }) => {
-            // A part has the amount's sign, and is no larger than it: a negative tax is a credit.
-            expect(part(p)).toBeGreaterThanOrEqual(Math.min(0, amount));
-            expect(part(p)).toBeLessThanOrEqual(Math.max(0, amount));
+            expect(part(p)).toBeGreaterThanOrEqual(0);
+            expect(part(p)).toBeLessThanOrEqual(amount);
           });
         });
         splits.forEach(({ amount, part }) => {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { amountSchema, rateSchema, tipSchema } from '../money/amount';
+import { amountSchema, chargeSchema, rateSchema, tipSchema } from '../money/amount';
 import {
   type CurrencyCode,
   convertsTo,
@@ -139,8 +139,10 @@ const storedDisplayCurrencySchema = currencyCodeSchema.nullable().catch(null);
  */
 function roomMetaInSchema(code: CurrencyCode) {
   const amount = storedAmountSchema(code);
-  // A negative tip reads as `invalid`, as one past the limit does, so totals count it as 0.
+  // A negative tip, tax or service charge reads as `invalid`, as one past the limit does, so totals
+  // count it as 0.
   const tip = parsedFieldGenericSchema(tipSchema(code));
+  const charge = parsedFieldGenericSchema(chargeSchema(code));
   return z
     .object({
       title: storedTextSchema('European Receipt'),
@@ -152,8 +154,8 @@ function roomMetaInSchema(code: CurrencyCode) {
       // The printed total before tip. A room made before it was stored has none, read as `empty`.
       total: amount,
       // What the receipt adds on top of its items, split by each person's claims, not claimed.
-      tax: amount,
-      serviceCharge: amount,
+      tax: charge,
+      serviceCharge: charge,
       cardTipEur: tip,
       cashTipEur: tip,
       currency: storedCurrencySchema,
@@ -173,7 +175,7 @@ function roomMetaInSchema(code: CurrencyCode) {
  * - **An amount** is read against its currency, read first: the bank charge's is
  *   `bankChargeCurrency`, and the others' the receipt's, the tax and service charge included. One
  *   past that currency's limit reads as `invalid`, as when the currency changes to one with more
- *   decimals. A negative tip reads as `invalid` too.
+ *   decimals. A negative tip, tax or service charge reads as `invalid` too.
  * - **A currency** falls back: to USD for the receipt's, to `null`, none, for the display one.
  * - **The rate** is `null` when there's none, or it doesn't decode.
  * - **Other text** falls back to its default.

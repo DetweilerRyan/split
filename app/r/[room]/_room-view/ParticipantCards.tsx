@@ -1,9 +1,10 @@
 import { useId } from 'react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import { amountOrZero, formatRate } from '@/domain/money/amount';
-import { formatMoney } from '@/domain/money/currency';
+import { formatRate } from '@/domain/money/amount';
+import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import { computeReceiptMath } from '@/domain/receipt/math';
+import { showsCharge } from '@/domain/receipt/receiptTotal';
 import { UnreadableNote } from './UnreadableNote';
 import { useViewerLocale } from './viewerLocale';
 
@@ -28,15 +29,17 @@ type AddedChargePartProps = {
   readonly amount: RoomSnapshot['tax'];
   /** The person's part of it, in major units of the receipt's currency. */
   readonly part: number;
+  readonly currency: CurrencyCode;
   readonly format: (amount: number) => string;
 };
 
 /**
  * A person's part of the receipt's tax or service charge, after the items they claim, or nothing
- * when the receipt has none. It's marked when the receipt's amount didn't decode, which counts as 0.
+ * when the receipt has none. It's marked when the receipt's amount didn't decode, which counts as
+ * 0.
  */
-function AddedChargePart({ term, amount, part, format }: AddedChargePartProps) {
-  if (amount.kind !== 'invalid' && amountOrZero(amount) === 0) return null;
+function AddedChargePart({ term, amount, part, currency, format }: AddedChargePartProps) {
+  if (!showsCharge(amount, currency)) return null;
   return (
     <>
       {` · ${term} ${format(part)}`}
@@ -76,12 +79,14 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
                       term="tax"
                       amount={snapshot.tax}
                       part={totals.taxShare}
+                      currency={math.currency}
                       format={fmt}
                     />
                     <AddedChargePart
                       term="service charge"
                       amount={snapshot.serviceCharge}
                       part={totals.serviceChargeShare}
+                      currency={math.currency}
                       format={fmt}
                     />{' '}
                     · tips {fmt(totals.cardTipShare + totals.cashTipShare)}

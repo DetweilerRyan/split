@@ -94,21 +94,22 @@ describe('receiptSeedSchema', () => {
     (currency, most, minorUnit, digits) => {
       const limit = `must be from -${digits} to ${digits} ${currency}, the largest amount SplitSmart splits in ${currency}; check where the amount's decimal point is`;
       const past = most + minorUnit;
-      // Items at the limit and at minus the limit add up to the total, the limit. The bank charge
-      // is in USD, the display currency when the seed names none, so it's at USD's limit.
+      // Items at the limit and at minus the limit, with the tax and service charge, add up to the
+      // total, the limit. The bank charge is in USD, the display currency when the seed names
+      // none, so it's at USD's limit.
       const atLimit = {
         ...seed,
         currency,
         total: most,
         tax: most,
-        serviceCharge: -most,
+        serviceCharge: most,
         cardTipEur: most,
         cashTipEur: most,
         bankUsd: 100_000_000_000,
         items: [
           { ...seed.items[0], id: 'item-0', eur: most },
           { ...seed.items[0], id: 'item-1', eur: -most },
-          { ...seed.items[0], id: 'item-2', eur: most },
+          { ...seed.items[0], id: 'item-2', eur: -most },
         ],
       };
       expect(problems(atLimit)).toStrictEqual([]);
@@ -119,9 +120,11 @@ describe('receiptSeedSchema', () => {
         `cashTipEur ${tipLimit(currency, digits)}`,
       ]);
       expect(problems({ ...atLimit, total: past })).toStrictEqual([`total ${limit}`]);
-      expect(problems({ ...atLimit, tax: past })).toStrictEqual([`tax ${limit}`]);
-      expect(problems({ ...atLimit, serviceCharge: -past })).toStrictEqual([
-        `serviceCharge ${limit}`,
+      expect(problems({ ...atLimit, tax: past })).toStrictEqual([
+        `tax ${tipLimit(currency, digits)}`,
+      ]);
+      expect(problems({ ...atLimit, serviceCharge: past })).toStrictEqual([
+        `serviceCharge ${tipLimit(currency, digits)}`,
       ]);
       expect(problems({ ...atLimit, total: -past })).toStrictEqual([`total ${limit}`]);
       expect(
@@ -393,7 +396,16 @@ describe('receiptSeedSchema', () => {
       'total is 20.00 USD, but the items, tax and service charge add up to 17.60 USD, 2.40 USD less; find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item',
     ]);
     expect(problems({ ...seed, total: 16, serviceCharge: 2, items })).toEqual([
-      'total is 16.00 USD, but the items, tax and service charge add up to 18.00 USD, 2.00 USD more; remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
+      'total is 16.00 USD, but the items, tax and service charge add up to 18.00 USD, 2.00 USD more; remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
+    ]);
+  });
+
+  it('refuses a negative tax or service charge, saying to enter a refund as an item', () => {
+    const refusal =
+      "must be at least 0, since a tax or service charge can't be negative; enter a refund or reversal as an item with a negative eur";
+    expect(problems({ ...seed, tax: -0.01, serviceCharge: -2 })).toEqual([
+      `tax ${refusal}`,
+      `serviceCharge ${refusal}`,
     ]);
   });
 
@@ -427,7 +439,7 @@ describe('receiptSeedSchema', () => {
       'JPY',
       998,
       1000,
-      'total is 998 JPY, but the items add up to 1000 JPY, 2 JPY more; remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
+      'total is 998 JPY, but the items add up to 1000 JPY, 2 JPY more; remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
     ],
     [
       'KWD',
@@ -450,14 +462,14 @@ describe('receiptSeedSchema', () => {
       { id: 'item-1', name: 'PDV 25%', en: 'VAT 25%', eur: 3.8 },
     ];
     expect(problems({ ...seed, currency: 'EUR', total: 19, items })).toEqual([
-      'total is 19.00 EUR, but the items add up to 22.80 EUR, 3.80 EUR more; remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
+      'total is 19.00 EUR, but the items add up to 22.80 EUR, 3.80 EUR more; remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
     ]);
   });
 
   it('says to add a missed line that takes money off, such as cash rounding', () => {
     const items = [{ id: 'item-0', name: 'Köttbullar', en: 'Meatballs', eur: 123.45 }];
     expect(problems({ ...seed, currency: 'SEK', total: 123, items })).toEqual([
-      'total is 123.00 SEK, but the items add up to 123.45 SEK, 0.45 SEK more; remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
+      'total is 123.00 SEK, but the items add up to 123.45 SEK, 0.45 SEK more; remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line',
     ]);
   });
 
@@ -620,7 +632,8 @@ describe('receiptSeedSchema', () => {
   // displayCurrency and bankUsd. The required total (#235) added `total`, and changed the items'
   // description: tax, service charges and discounts are now items. Splitting tax and service charge
   // by claims (#352) added `tax` and `serviceCharge`, and took them out of the items' and the
-  // total's descriptions.
+  // total's descriptions. Refusing a negative tax or service charge (#357) gave each a minimum of
+  // 0.
   it('serves the MCP tool the input schema it served before it was readonly', () => {
     expect(receiptSeedSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' }))
       .toMatchInlineSnapshot(`
@@ -726,11 +739,13 @@ describe('receiptSeedSchema', () => {
               "type": "array",
             },
             "serviceCharge": {
-              "description": "Service charge the receipt adds, such as a printed gratuity or service line, in the receipt currency, all such lines added together. It is split in proportion to what each person claims. Never put a tip the diners added here: use cardTipEur or cashTipEur. Omit it, or use 0, when none is printed.",
+              "description": "Service charge the receipt adds, such as a printed gratuity or service line, in the receipt currency, all such lines added together, never negative. It is split in proportion to what each person claims. Never put a tip the diners added here: use cardTipEur or cashTipEur. Omit it, or use 0, when none is printed. Enter a refund or reversal as an item with a negative eur.",
+              "minimum": 0,
               "type": "number",
             },
             "tax": {
-              "description": "Tax the receipt adds on top of the item prices, in the receipt currency, all tax lines added together. It is split in proportion to what each person claims. Omit it, or use 0, when the prices include tax, such as VAT already in European prices, or when none is printed.",
+              "description": "Tax the receipt adds on top of the item prices, in the receipt currency, all tax lines added together, never negative. It is split in proportion to what each person claims. Omit it, or use 0, when the prices include tax, such as VAT already in European prices, or when none is printed. Enter a refund or reversal as an item with a negative eur.",
+              "minimum": 0,
               "type": "number",
             },
             "title": {

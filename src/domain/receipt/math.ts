@@ -80,11 +80,16 @@ export function allocateMinor(total: number, weights: readonly number[]): readon
   return allocate(total, weights, (weight) => weight).map(({ share }) => share);
 }
 
-/** Each of `parts` with its share of `total`, split by `weightOf` as allocateMinor splits it. */
+/**
+ * Each of `parts` with its share of `total`, split by `weightOf` as allocateMinor splits it, except
+ * that of parts whose exact remainders are equal, the one at `start` gets a leftover unit first,
+ * then the ones after it, counting round from the last part to the first.
+ */
 function allocate<T>(
   total: number,
   parts: readonly T[],
   weightOf: (part: T) => number,
+  start = 0,
 ): readonly { readonly part: T; readonly share: number }[] {
   const weighted = parts.map((part) => ({ part, weight: weightOf(part) }));
   if (![total, ...weighted.map(({ weight }) => weight)].every(Number.isInteger)) {
@@ -101,10 +106,18 @@ function allocate<T>(
   });
   const leftover = Number(BigInt(total) - exact.reduce((sum, { share }) => sum + share, BigInt(0)));
   // The `leftover` parts with the largest remainders get one more unit each, then go back in order.
-  // Parts with equal remainders keep index order with no tie-break: `exact` is in index order, and
-  // since ES2019 `sort` is stable (https://tc39.es/ecma262/#sec-sortindexedproperties).
+  // Of parts with equal remainders, the one fewest places on from `start` goes first.
+  const count = parts.length;
+  const first = ((start % count) + count) % count;
+  function place(index: number) {
+    return (index - first + count) % count;
+  }
   return exact
-    .sort((a, b) => Number(b.remainder - a.remainder))
+    .sort((a, b) =>
+      a.remainder === b.remainder
+        ? place(a.index) - place(b.index)
+        : Number(b.remainder - a.remainder),
+    )
     .map(({ part, index, share }, rank) => ({
       part,
       index,
@@ -296,16 +309,22 @@ export function computeReceiptMath(
   function weightOf(person: { readonly participant: Participant }) {
     return weights?.get(person.participant.id) ?? 0;
   }
+  // Each split's leftover units start where the last one's ended, so with equal weights no one gets
+  // more than one unit more than anyone else across the four, as money.md asks. With equal weights
+  // a split's leftover is its amount modulo the number of people, so the earlier amounts' sum says
+  // where the next starts.
   allocate(taxMinor, people, weightOf).forEach(({ part: person, share }) => {
     person.taxShareMinor = share;
   });
-  allocate(serviceChargeMinor, people, weightOf).forEach(({ part: person, share }) => {
+  allocate(serviceChargeMinor, people, weightOf, taxMinor).forEach(({ part: person, share }) => {
     person.serviceChargeShareMinor = share;
   });
-  allocate(cardTipMinor, people, weightOf).forEach(({ part: person, share }) => {
+  const cardTipStart = taxMinor + serviceChargeMinor;
+  allocate(cardTipMinor, people, weightOf, cardTipStart).forEach(({ part: person, share }) => {
     person.cardTipShareMinor = share;
   });
-  allocate(cashTipMinor, people, weightOf).forEach(({ part: person, share }) => {
+  const cashTipStart = cardTipStart + cardTipMinor;
+  allocate(cashTipMinor, people, weightOf, cashTipStart).forEach(({ part: person, share }) => {
     person.cashTipShareMinor = share;
   });
   people.forEach((person) => {

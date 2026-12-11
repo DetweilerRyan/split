@@ -4,7 +4,9 @@ import {
   MAX_RATE,
   MIN_TIP,
   RATE_PAST_LIMIT,
+  CHARGE_NEGATIVE,
   TIP_NEGATIVE,
+  chargeSchema,
   amountPastLimit,
   amountSchema,
   rateSchema,
@@ -64,6 +66,12 @@ const amount = z.number({ error: 'must be a finite number' });
  * upper limit depends on the currency, so `amountsPastLimit` checks it, as it checks an amount.
  */
 const tip = amount.min(MIN_TIP, { error: TIP_NEGATIVE });
+
+/**
+ * A tax or service charge: an amount of at least `MIN_TIP`, as a tip is, refused with its own
+ * message, since the owner decided on #357 that neither is negative on a diner's receipt.
+ */
+const charge = amount.min(MIN_TIP, { error: CHARGE_NEGATIVE });
 
 /** An exchange rate, which an agent sends as a number above 0, decoded to a `Rate`. */
 const rate = z.codec(
@@ -219,7 +227,7 @@ const ITEMS_SHORT =
 
 /** What an agent does when the items add up to more than the total: a line is extra. */
 const ITEMS_OVER =
-  'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
+  'remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
 
 /**
  * What a seed's sum is of, in its refusal: the items, and its tax and service charge when it has
@@ -273,7 +281,8 @@ type SeedAmount = {
   readonly value: unknown;
   readonly path: readonly (string | number)[];
   readonly currency: CurrencyCode;
-  readonly kind: 'amount' | 'tip';
+  /** `atLeastZero` for a tip, tax or service charge, `amount` for any other. */
+  readonly kind: 'amount' | 'atLeastZero';
 };
 
 /**
@@ -302,17 +311,12 @@ function seedAmounts(seed: Readonly<Record<string, unknown>>): readonly SeedAmou
   const items: unknown = seed.items;
   return [
     ...bank,
-    ...(['total', 'tax', 'serviceCharge'] as const).map((field): SeedAmount => ({
+    { value: seed.total, path: ['total'], currency, kind: 'amount' },
+    ...(['tax', 'serviceCharge', 'cardTipEur', 'cashTipEur'] as const).map((field): SeedAmount => ({
       value: seed[field],
       path: [field],
       currency,
-      kind: 'amount',
-    })),
-    ...(['cardTipEur', 'cashTipEur'] as const).map((field): SeedAmount => ({
-      value: seed[field],
-      path: [field],
-      currency,
-      kind: 'tip',
+      kind: 'atLeastZero',
     })),
     ...(Array.isArray(items) ? items : []).map((item: unknown, index): SeedAmount => ({
       value: typeof item === 'object' && item !== null && 'eur' in item ? item.eur : undefined,
@@ -325,13 +329,14 @@ function seedAmounts(seed: Readonly<Record<string, unknown>>): readonly SeedAmou
 
 /**
  * Why `value`, a seed's amount of `kind` in `currency`, is past its currency's limit, or `null`
- * when it isn't. A negative tip is left to its field's own check, which names it.
+ * when it isn't. A negative tip, tax or service charge is left to its field's own check, which
+ * names it.
  */
 function pastLimit(value: number, currency: CurrencyCode, kind: SeedAmount['kind']) {
   switch (kind) {
     case 'amount':
       return withinLimit(value, currency) ? null : amountPastLimit(currency);
-    case 'tip':
+    case 'atLeastZero':
       return tipRefusal(value, currency) === 'pastLimit' ? tipPastLimit(currency) : null;
     default: {
       const unhandled: never = kind;
@@ -380,15 +385,15 @@ const writtenSeed = immutable(
     total: amount.describe(
       "The grand total printed on the receipt, before any tip, in the receipt currency: the amount the receipt's own lines add up to, any cash rounding included. Enter discounts, deposits and rounding lines as items, so the items, tax and serviceCharge add up to it.",
     ),
-    tax: amount
+    tax: charge
       .optional()
       .describe(
-        'Tax the receipt adds on top of the item prices, in the receipt currency, all tax lines added together. It is split in proportion to what each person claims. Omit it, or use 0, when the prices include tax, such as VAT already in European prices, or when none is printed.',
+        'Tax the receipt adds on top of the item prices, in the receipt currency, all tax lines added together, never negative. It is split in proportion to what each person claims. Omit it, or use 0, when the prices include tax, such as VAT already in European prices, or when none is printed. Enter a refund or reversal as an item with a negative eur.',
       ),
-    serviceCharge: amount
+    serviceCharge: charge
       .optional()
       .describe(
-        'Service charge the receipt adds, such as a printed gratuity or service line, in the receipt currency, all such lines added together. It is split in proportion to what each person claims. Never put a tip the diners added here: use cardTipEur or cashTipEur. Omit it, or use 0, when none is printed.',
+        'Service charge the receipt adds, such as a printed gratuity or service line, in the receipt currency, all such lines added together, never negative. It is split in proportion to what each person claims. Never put a tip the diners added here: use cardTipEur or cashTipEur. Omit it, or use 0, when none is printed. Enter a refund or reversal as an item with a negative eur.',
       ),
     cardTipEur: tip.describe(
       'Tip paid by card, in the receipt currency, never negative. Use 0 when unknown.',
@@ -441,14 +446,16 @@ const writtenSeedWithinLimits = writtenSeed.check(
 );
 
 /**
- * `seed` with each amount decoded to an `Amount` in its currency, a tip through `tipSchema`,
+ * `seed` with each amount decoded to an `Amount` in its currency, a tip through `tipSchema` and a
+ * tax or service charge through `chargeSchema`,
  * frozen as `writtenSeed` freezes it. `writtenSeedWithinLimits` has already refused a seed with an
- * amount past its currency's limit, or a negative tip.
+ * amount past its currency's limit, or a negative tip, tax or service charge.
  */
 function withAmounts(seed: z.output<typeof writtenSeed>) {
   const currency = seed.currency ?? defaultCurrencyCode;
   const amount = amountSchema(currency);
   const tipIn = tipSchema(currency);
+  const chargeIn = chargeSchema(currency);
   const bankCurrency = bankChargeCurrency({
     currency,
     displayCurrency: seed.displayCurrency ?? null,
@@ -458,8 +465,8 @@ function withAmounts(seed: z.output<typeof writtenSeed>) {
     ...rest,
     total: amount.decode(seed.total),
     // A seed without tax or a service charge decodes without them, so it encodes back to itself.
-    ...(tax === undefined ? {} : { tax: amount.decode(tax) }),
-    ...(serviceCharge === undefined ? {} : { serviceCharge: amount.decode(serviceCharge) }),
+    ...(tax === undefined ? {} : { tax: chargeIn.decode(tax) }),
+    ...(serviceCharge === undefined ? {} : { serviceCharge: chargeIn.decode(serviceCharge) }),
     cardTipEur: tipIn.decode(seed.cardTipEur),
     cashTipEur: tipIn.decode(seed.cashTipEur),
     bankUsd: amountSchema(bankCurrency).decode(seed.bankUsd),
@@ -476,8 +483,9 @@ function withAmounts(seed: z.output<typeof writtenSeed>) {
  * document, through `seedUpdate`. A display currency equal to the receipt currency decodes as none,
  * as the owner decided on #262, and encoding refuses a seed holding one, which wouldn't decode back
  * to itself. It refuses a seed whose items, tax and service charge don't add up to its total, or
- * that has no items, as #235 decided, with tax and service charge apart from the items since #352. It refuses an amount past its currency's limit, `maxAmount`, naming the field, and
- * a negative tip, as #304 decided.
+ * that has no items, as #235 decided, with tax and service charge apart from the items. It refuses
+ * an amount past its currency's limit, `maxAmount`, naming the field, a negative tip, as #304
+ * decided, and a negative tax or service charge, as #357 decided.
  */
 export const receiptSeedSchema = z.codec(
   writtenSeedWithinLimits,

@@ -5,6 +5,7 @@ import { computeReceiptMath } from '@/domain/receipt/math';
 import {
   addsTaxOrService,
   amountsAgainstTotal,
+  showsCharge,
   totalMismatch,
 } from '@/domain/receipt/receiptTotal';
 import { rateDateText } from '@/domain/money/rateDate';
@@ -58,7 +59,7 @@ function AddedChargeRow({
   readonly currency: CurrencyCode;
   readonly locale: Locale;
 }) {
-  if (amount.kind !== 'invalid' && amountOrZero(amount) === 0) return null;
+  if (!showsCharge(amount, currency)) return null;
   return (
     <div className="flex justify-between gap-3">
       <dt>{term}</dt>

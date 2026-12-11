@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { amountSchema, maxAmount } from '../money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
-import { addsTaxOrService, amountsAgainstTotal, totalMismatch } from './receiptTotal';
+import { addsTaxOrService, amountsAgainstTotal, showsCharge, totalMismatch } from './receiptTotal';
 
 const EUR = currencyCodeSchema.decode('EUR');
 const JPY = currencyCodeSchema.decode('JPY');
@@ -146,4 +146,17 @@ describe('addsTaxOrService', () => {
       ).toBe(adds);
     },
   );
+});
+
+describe('showsCharge', () => {
+  it.each([
+    [{ kind: 'empty' } as const, false],
+    [{ kind: 'valid', value: amount(0) } as const, false],
+    [{ kind: 'valid', value: amount(0.004) } as const, false],
+    [{ kind: 'valid', value: amount(0.005) } as const, true],
+    [{ kind: 'valid', value: amount(1.6) } as const, true],
+    [{ kind: 'invalid', raw: '1,60' } as const, true],
+  ])('shows %o in EUR: %s', (charge, shows) => {
+    expect(showsCharge(charge, EUR)).toBe(shows);
+  });
 });
