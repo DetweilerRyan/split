@@ -12,10 +12,10 @@ A test in Vitest's `unit` project, as [the project table](testing-conventions.md
 
   ```ts
   // ✅ Specific: each member's share of the points
-  expect(sharePoints(1000, 3)).toStrictEqual([334, 333, 333]);
+  expect(sharePoints(1000, [1, 1, 1])).toStrictEqual([334, 333, 333]);
 
   // ❌ Vague: some shares came back
-  expect(sharePoints(1000, 3).length).toBeGreaterThan(0);
+  expect(sharePoints(1000, [1, 1, 1]).length).toBeGreaterThan(0);
   ```
 
 ## Rules of its own

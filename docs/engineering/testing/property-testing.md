@@ -45,7 +45,7 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
 
   A generator of the plainest shape checks the headline claim and none of the decisions around it.
 
-- **For code that recognises a pattern, generate the dodges and the look-alikes:** rewrites that get around it, and code it must leave alone. Each should give the answer the plain version gives, or the answer for no pattern at all. For example, code that only looks like the pattern should give the answer for no pattern.
+- **For code that recognises a pattern, generate the dodges and the look-alikes:** rewrites that get around it, and code it must leave alone. Each should give the answer the plain version gives, or the answer for no pattern at all. For example, a check that bans `Date.now()` should give no finding for `clock.now()`.
 - **Build inputs from fast-check's arbitraries,** and assert with `expect` inside `fc.property`. Return nothing from the property.
 - **Build constraints into the arbitraries,** such as `fc.integer({ min: 1 })`, rather than filtering inputs out with `fc.pre` or `.filter`. Filtering wastes runs and can leave few inputs that test anything.
 - **Don't write a property that only restates what the generator guarantees,** such as checking that a generated positive number is positive. It passes whatever the code does.

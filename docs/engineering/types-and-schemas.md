@@ -102,7 +102,7 @@ A codec is a zod schema that converts both ways between a value's stored form an
 A generic schema is a function that takes a schema and returns one built on it. A made-up `pagedGenericSchema(item)` would be one: it reads a page of results through `item`.
 
 - **Name a generic schema `<name>GenericSchema`,** such as `pagedGenericSchema`. A call then reads as making a schema from another, not as a schema.
-- **Name any other function that returns a schema with a noun, as zod names its own,** such as `voucherCodeSchema(prefix)` beside `z.string()`.
+- **Name any other function that returns a schema with a noun, as zod names its own,** such as `promoCodeSchema(prefix)` beside `z.string()`.
 - **Constrain a generic schema's parameter with `T extends z.ZodType`, and leave the function's own return type unwritten,** so the schema it makes keeps the input's types.
 - **Write a generic schema's result type by hand, generic over the decoded value,** such as `Paged<V>`. Declare it as the transform's return type, so the compiler checks every value the transform returns.
 - **Put a generic schema in `src/utils/schemas/<name>Generic.ts`,** such as `pagedGeneric.ts`, with its tests beside it.

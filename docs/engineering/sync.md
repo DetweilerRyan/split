@@ -21,7 +21,7 @@ Any peer in a room can write any value into its Yjs document, so the document is
 
 ## Writing the document
 
-- **Write a field through the store's method for it,** passing its decoded type, such as an amount for a voucher's value. The method encodes it as [Codecs](types-and-schemas.md#codecs) says.
+- **Write a field through the store's method for it,** passing its decoded type, such as `setMeta('voucherValue', amount)`. The method encodes it as [Codecs](types-and-schemas.md#codecs) says.
 - **Write no value as `''` for text, and as 0 for a number whose 0 means none.**
 - **Write no value as `''` for a number whose 0 is a value,** not none. Read it through `parsedFieldGenericSchema`, which reads `''` as empty.
 

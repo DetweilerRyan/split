@@ -16,7 +16,7 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
   - **Pass a callback as `fn()`** from `storybook/test`.
   - **Build the room's data through its own schemas,** or a `<module>.testing.ts` helper, which stories may import as tests do.
   - **Pass a store or service as a plain fake,** as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says for a test.
-  - **Provide a context the root provides with its fake's `wrapper`,** in a decorator.
+  - **Provide each context the root provides through its fake's `wrapper`,** in a decorator.
   - **Provide a fixed locale and time zone with `fakeViewerLocale`'s `wrapper`,** in a decorator. It gives `'en-US'` and `'UTC'` unless told otherwise.
 - **Bind a container in a component of the story file, as its root binds it,** and make that component the meta's `component`:
   - **Build its store and services in a `useState` initializer,** so each story starts from its own store, and a `play` starts afresh. Take a store over the room from `storeHolding`, in `src/sync/receiptStore.testing.ts`.
