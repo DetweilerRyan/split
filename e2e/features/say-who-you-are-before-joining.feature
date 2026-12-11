@@ -70,10 +70,10 @@ Feature: Say who you are before joining a receipt
       When Alice joins as "Alice" on another phone
       Then Alice is in the room as Alice on that phone
 
-  Rule: A newcomer typing a name already on the receipt is asked if it's them
+  Rule: A newcomer joining with a name on the receipt is asked if it's them
 
-    Scenario: Typing a name already on the receipt asks whether it's you
-      When Bob types "Bob" as a new name
+    Scenario: Joining with a name already on the receipt asks whether it's you
+      When Bob joins with a new name, "Bob"
       Then Bob is asked whether they're the "Bob" on the receipt
 
     Scenario: Someone else with the same name joins, told apart
