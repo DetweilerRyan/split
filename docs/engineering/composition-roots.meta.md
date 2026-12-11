@@ -20,6 +20,10 @@ Why [Composition roots](composition-roots.md) says what it does. Read it only wh
   - That replaced the coordinator's earlier session call that a value goes in `config` even when it's the only one.
   - `RoomFull`'s one value, `mostPhones`, stayed in a `config` object on 2026-12-11, since a single-member object is still allowed. Changing it would have touched its stories and tests for no gain.
 - **A configuration value has no default.** The coordinator decided this in the session on 2026-12-11, in line with the owner's configuration decision. The [record](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7631127091) of the owner's softening says it's unchanged: "configuration still comes from the root with no default".
+- **No default for a service or collaborator passed in, anywhere.** The coordinator widened "no default" to this in the session on 2026-12-11, after #372's review 10.
+  - Before, only code inverted for a collaboration test had no default for a collaborator, store or service.
+  - Principle 1 already bans importing a collaborator's implementation from any module. The strict rule bars every service source below a root. So a default couldn't be written there anyway.
+  - The one new reach is a service parameter inside a layer. On 2026-12-11 nothing in the code had one with a default.
 - **Slots invert; deps inject, and are inverted by owning their type.** The owner clarified this on 2026-12-11 ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630777272)): "to be explict slots are dependency inversion and deps are dependency injection".
   - Asked whether `deps` are still declared in their own terms, the owner answered "yes, deps still declared in their own terms" ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630997960)).
   - The owner then added "slots are more of a react term. not every dependeny inversion must use it" ([recorded](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630997960)). So `slots` are React's, and principle 1 defines inversion in general.
@@ -92,4 +96,4 @@ Why [Composition roots](composition-roots.md) says what it does. Read it only wh
   - `sessionUserId`'s `randomUUID`;
   - the `platform` objects passed to `getRoomProvider` and `liveblocksAuthEndpoint`;
   - `src/services/` and `src/sync/` functions taking `fetchRate`, `now` or `storage`.
-- **`isServerNotSetUp` stays in `app/api/_liveblocks/`.** The coordinator decided in the session on 2026-12-11 that a predicate classifying a service's own errors is part of its interface. The routes pass it as a member of `RoomHost` and `RoomTokenGranter`. `seedUpdate` in `src/sync/` is called only by the MCP route, a root, so it needn't move either.
+- **`isServerNotSetUp` stays in `app/api/_liveblocks/`.** The coordinator decided in the session on 2026-12-11 that a predicate classifying a service's own errors is part of its interface. On 2026-12-11, the routes passed it as a member of `RoomHost` and `RoomTokenGranter`. That day only the MCP route, a root, called `seedUpdate` in `src/sync/`, so it needn't move either.

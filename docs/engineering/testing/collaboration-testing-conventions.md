@@ -21,7 +21,7 @@ Some code's job is wiring collaborators that have tests of their own. For exampl
   - **Import no value or type that implements a dependency, where core and shell rules it out.**
   - **Import something else from that module only where core and shell allows it,** such as a function the code calls directly.
   - **Take each store, service and collaborator as [Composition roots](../composition-roots.md#what-a-root-passes-down) says.**
-  - **Give none of them a default,** as [Composition roots](../composition-roots.md#services-deps) says.
+  - **For defaults, follow [Composition roots](../composition-roots.md#what-a-root-passes-down).**
   - **Call the rest directly,** and let them run for real:
     - what the code can't take as a parameter, such as something its framework requires it to call directly rather than receive as a value;
     - pure functions from modules the [strict import rule](../composition-roots.md#the-strict-import-rule) lets the code import, such as `src/domain/`'s, which need no fake.

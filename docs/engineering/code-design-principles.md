@@ -33,7 +33,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **Use a stable web-platform interface as the code's own terms too,** such as `Storage`, `Clipboard` or `Performance`, though it does I/O. A library's interface isn't exempt.
 - **For an effect, store or service, [Composition roots](composition-roots.md#our-own-layers-and-libraries) says which layers and libraries count as implementing it.**
 - **Below a composition root, receive what the code needs from the root,** as [Composition roots](composition-roots.md) says.
-- **For a collaborator the code receives, import no value or type that implements it, from any module.** A collaborator is another module the code hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
+- **For a collaborator the code receives, import no value or type that implements it, from any module.** A collaborator is a module the code hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
   - **Receive a collaborator as a parameter only where a [seam that swaps a whole collaborator](#when-two-principles-pull-apart) is earned.** Otherwise call it directly.
   - **Don't import a component the code receives to render.** Declare the props it renders the component with in the code's own terms, with or without a collaboration test.
 - **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store.
@@ -171,12 +171,12 @@ type Rate =
 ## When two principles pull apart
 
 - **Core and shell wins over earned complexity for a business rule,** which goes in `src/domain/` even with one user, as [Code layout](code-layout.md) says.
-- **Earned complexity's "default each option" doesn't apply to what a root passes down:** configuration, services and collaborators. [Composition roots](composition-roots.md#what-a-root-passes-down) gives them no default.
+- **Earned complexity's "default each option" doesn't apply to a configuration value, service or collaborator passed in.** [Composition roots](composition-roots.md#what-a-root-passes-down) says why.
 - **Least power and deep modules split a set of cases by where it varies.** A closed set handled in one module is a union with a `switch`. When the same `switch` recurs across modules, or a second implementation of those cases lives outside the module, it's an interface. A registry comes after both, as _least power_ says.
 - **For a collaboration test, earned complexity gives way to core and shell's inversion of each collaborator.** It's a parameter even while it's passed in real, before it has tests of its own. The collaboration test earns the parameters as a set, and one composition root wires them all, as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
-- **The interface code below a root declares for a store or service is a type the code owns.** Neither earned complexity nor deep modules counts the type as a seam, even with one implementation behind it. The seam is the parameter, as the next bullet says.
-- **Passing a store or service in, as [Composition roots](composition-roots.md#services-deps) says, needs no justification under earned complexity.** Its parameter isn't a seam that swaps a whole collaborator.
-- **A seam that swaps a whole collaborator is what earned complexity counts,** where it says "injection point". A container's slots for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) are one. So is a pure function inverted within a layer.
+- **A store's or service's parameter is a seam that earned complexity doesn't count.** Passing one in, as [Composition roots](composition-roots.md#services-deps) says, needs no justification.
+  - **The interface the code declares for it is a type the code owns.** Neither earned complexity nor deep modules counts that type as a seam, even with one implementation.
+- **Earned complexity counts only a seam that swaps a whole collaborator,** where it says "injection point". A container's slots for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) are one. So is a pure function inverted within a layer.
   - **Add one only when _earned complexity_'s test is met.** For a collaboration test, that's [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost).
 
 ## Changing this document

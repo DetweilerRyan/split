@@ -7,6 +7,7 @@ What a composition root passes down to the code below it, and what that code may
 - **Below a root, receive what the code needs from the root:** configuration, services, plain data and handlers, and any collaborator it takes as a parameter.
 - **Pass plain data and handlers as plain props or arguments.**
 - **Use the framework's own way of passing values down only where its guide allows.** [React](react.md#browser-apis) keeps a context for a platform capability.
+- **Give a configuration value, service or collaborator passed in no default.** Whoever calls the code passes it in; below a root, that's the root.
 - **Keep `config`, `deps` and a container's `slots` apart.**
 - **Have the root build each `config` and `deps` object once,** so each keeps one identity.
 
@@ -19,7 +20,6 @@ What a composition root passes down to the code below it, and what that code may
 - **Below a root, neither import a configuration value nor hard-code one,** even from `src/domain/` or in the module itself.
 - **Take one configuration value as a plain prop or parameter,** or in a `config` object.
 - **Take two or more in one `config` object,** as a component's `config` prop, or a hook's or function's `config` argument.
-- **Give a configuration value no default.** The root passes every one in.
 
 ```tsx
 // Wrong: the banner imports its limits, so a test can't show it with others.
@@ -51,7 +51,6 @@ function GuestBanner({ config }: { readonly config: GuestBannerConfig }) {
 - **Take one service as a plain prop or parameter,** or in a `deps` object.
 - **Take two or more in one `deps` object,** as a component's `deps` prop, or a hook's or function's `deps` argument.
 - **Declare each service's interface in the code's own terms,** as _core and shell_ says.
-- **Give a service or collaborator passed in no default.** The root passes every one in.
 
 ```tsx
 // Wrong: the services are loose props among the data, so nothing marks what a test fakes.
@@ -77,7 +76,7 @@ function SeatPicker({ seats, deps }: SeatPickerProps) {}
 - **For an effect, store or service, import no value or type that implements it from our own layers.**
 - **Nor from a library that does I/O, storage, network, time or randomness.**
 - **Let an adapter, the module that implements an effect, import that effect's library.** Code that uses the adapter declares its own interface.
-- **Count as the room's storage adapter the modules in `src/sync/` that encode or read the room's Yjs document,** since they implement its storage.
+- **Count as the room's storage adapter the modules in `src/sync/` that encode or read the room's shared document,** since they implement its storage.
 - **Keep a pure function that code below a root needs out of our own layers.** Put it where [Code layout](code-layout.md#where-a-module-goes) says:
   - in `src/utils/` if it knows nothing about receipts, money or rooms;
   - in `src/domain/` if it's a business rule;
