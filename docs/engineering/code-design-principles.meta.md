@@ -249,98 +249,71 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
 ## Earned complexity's duplication test
 
 - **Asked for on [#368](https://github.com/DetweilerRyan/split/issues/368),** after a retrospective on 2026-12-11. By then, [#363](https://github.com/DetweilerRyan/split/pull/363) had removed every clone a jscpd trial found, and the owner had three of its merges undone. _Earned complexity_ said "two similar pieces of code are cheaper than the wrong shared one", but gave no test for telling the two apart.
-- **The test is DRY as first stated,** in Andrew Hunt and David Thomas's _The Pragmatic Programmer_ (1999): "Every piece of knowledge must have a single, unambiguous, authoritative representation within a system". DRY is about knowledge, not text; the second edition (2019) makes the same point with code that reads alike but isn't duplication. Both are from the session's own knowledge, not checked against the books on [#368](https://github.com/DetweilerRyan/split/issues/368).
+- **The test is DRY as first stated,** in Andrew Hunt and David Thomas's _The Pragmatic Programmer_ (1999): "Every piece of knowledge must have a single, unambiguous, authoritative representation within a system". DRY is about knowledge, not text. The second edition (2019) makes the same point with code that reads alike but isn't duplication. Both are from the session's own knowledge, not checked against the books.
 - **Sandi Metz's [The Wrong Abstraction](https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction)** gives the cost of getting it wrong: "duplication is far cheaper than the wrong abstraction". Her cure is to put the duplication back.
 - **"The same reason, at the same time"** is the question [single source of truth](../prose/single-source-of-truth.md#facts-not-text) asks of documents, applied to code.
-- **Repetition the compiler checks counts toward keeping both copies,** the [owner's addition](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626584129) of 2026-12-11, after research on dependency inversion for [#363](https://github.com/DetweilerRyan/split/pull/363).
-  - **The case:** on 2026-12-11, on [#363](https://github.com/DetweilerRyan/split/pull/363), a list component typed its props through its row's type, to avoid repeating them. The owner [had it declare its own props again](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
-  - **Why:** the list composes the rows, so it states its own contract. The owner gave that reason on 2026-12-11 as dependency inversion, before [#372](https://github.com/DetweilerRyan/split/pull/372) limited inversion to dependencies the code receives. The list renders its rows directly, so in this session's reading, made when #371 was rebased on 2026-12-11, _earned complexity_ now holds the rule. The owner hasn't said so. The repetition is cheap, because a change to the row's props fails the list's typecheck, so the copies can't drift apart unnoticed.
+- **Repetition the compiler checks counts toward keeping both copies,** the [owner's addition](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626584129) of 2026-12-11.
+  - **The case:** on 2026-12-11, on #363, a list component typed its props through its row's type. The owner [had it declare its own props again](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
+  - **Why:** the list composes the rows, so it states its own contract. A change to the row's props fails the list's typecheck, so the copies can't drift apart unnoticed.
 - **The two "wrong" examples are merges the owner rejected on #363,** with made-up names: [a mode option](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386) added only to merge two functions, and [props stated in another component's terms](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
-- **The rule bans building a module's interface from the interface of a module it uses,** so its wording rules out the props example. The [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7627646440) on [#371](https://github.com/DetweilerRyan/split/pull/371), on 2026-12-11.
-  - **Why it's there:** #371's first independent review found that the knowledge test alone let a card share the map's type with `Pick`. Forwarded props change with the map. The session ran that review and didn't post it; its finding led to the [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7627646440).
-  - **The first wording was too broad:** "Let each module state the interface it takes in its own terms, not through another module's type". On 2026-12-11, `main` had three things it forbade that are fine:
-    - `roomSlots.tsx`, the module that renders the real components into a container's slots for its root, typing what it passes by its receivers' declared types. The root decision below allows it.
-    - `DecimalInput` extending `<input>`'s props, an is-a wrapper.
-    - shared domain types, such as the `Route` in the rule's own right example.
-  - **Not in principle 1:** it would need the same narrowing there, and would stretch [#372](https://github.com/DetweilerRyan/split/pull/372)'s dependency-inversion rule beyond injected dependencies, into ordinary composition.
-  - **Two clauses defer to _core and shell_,** added when #371 was rebased onto [#372](https://github.com/DetweilerRyan/split/pull/372) on 2026-12-11, and reworded after its post-rebase review that day. "The interface of a module it uses" would otherwise forbid what _core and shell_ allows, so the principles would contradict each other.
-    - **The vocabulary types and platform interfaces it lets code use as its own terms,** such as an event's type, in the rendered-child case too.
-    - **The types it allows for a store, service or collaborator the code receives,** named in _core and shell_'s and [composition roots](composition-roots.md)' terms. The review found that "a dependency the code receives" let a reader call a child's forwarded props one, so the clause says they aren't.
-    - **Both link _core and shell_ rather than list its exemptions,** so the list has one home.
-  - **"Costs little" became "a mismatch fails the typecheck"** in the same rebase, since #372 retired "costs little" as a term for when to pass something in.
-- **A wrapper means an is-a wrapper,** the [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632557081) on [#371](https://github.com/DetweilerRyan/split/pull/371), given in a Claude Code session on 2026-12-11, after the review of fe99322.
-  - **Why the review asked:** "a wrapper that extends the element it wraps" let `TripMapProps & { title: string }` back in, by calling the card a wrapper of the map.
-  - **May extend:** a wrapper that renders one element and forwards its remaining props to it, host or component. An example is a `PrimaryButton` extending `Button`'s props.
-  - **Declares its own props:** a component that composes the child among unrelated content, such as a `TripCard` showing a title and a map.
-- **A wrapper may render its own small parts, and may `Omit`.** The [owner decided](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632737468) it on #371 in a Claude Code session on 2026-12-11, after the review of 33050cf. The owner's words: "A field with its own error message is an is-a wrapper." On 2026-12-11, `DecimalInput` was one, an input with its own error message.
-- **Sources for the wrapper rule,** checked on 2026-12-11:
-  - [Total TypeScript](https://totaltypescript.com/concepts/react-componentprops-type-helper) extends both a DOM element's props and a third-party component's with `ComponentProps`.
-  - [React TypeScript Cheatsheet](https://react-typescript-cheatsheet.netlify.app/docs/reference/ComponentProps) uses `ComponentProps` for both a host element and a component.
-  - [Steve Kinney](https://stevekinney.com/courses/react-typescript/mirror-dom-props) has an `Input` extending `<input>`'s props that renders its own label and error message.
-  - [SitePoint](https://www.sitepoint.com/html-element-extend-properties-typescript), which the owner cited for host elements, refused automated fetches with a 403, so it wasn't checked.
-- **A vocabulary type applied to a component is still that component's interface,** ours or a library's. The review of fe99322 found that `Pick<ComponentProps<typeof TripMap>, …>` passed the vocabulary-type exemption. The review of 33050cf, on 2026-12-11, found the same hole for a library component. _Core and shell_'s exemption is for the framework's terms, not for reaching a component's props through them. A true wrapper of a library component extends its props under the is-a rule.
-- **"Any form, including one member by index",** after the review of 33050cf on 2026-12-11. It found `route: TripMapProps['route']` still passed, as _core and shell_'s rule on an indexed member already said for received dependencies.
-- **A composition root may type what it passes by its receivers' declared types.** The [owner decided](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632737468) it on #371 in a Claude Code session on 2026-12-11. The owner's reason: fitting real implementations to the interfaces declared below it "is a root's job", so those types are how the fit gets checked. So the rule applies to code below a root.
-- **The module that renders the real components into a container's slots counts as the root for this rule.** The coordinator decided this in the session on 2026-12-11, applying the owner's decision, which named `roomSlots.tsx` as its example. The review of ae7be58 found that _core and shell_'s list of roots didn't include such a module.
-  - **Named by its job,** after the review of 8eec1fe on 2026-12-11. The first wording, "a module only the root and stories import to render the real components", fitted any component a page imports, and any container.
-  - **The owner then limited the allowance to these two,** in the decision below.
-- **The small parts must belong to the element,** tested by "is it that element, with extras?", after ae7be58's review on 2026-12-11. That question is the session's wording of the owner's is-a test, not the owner's words. Without it, a card that forwards a map's props and adds a title could call itself the map's wrapper.
-- **A component's props type isn't a vocabulary type,** however it's reached and whoever wrote it, after the same review. Otherwise a library's exported props type, such as a `ButtonProps`, could pass as the library's vocabulary.
-- **The "wrong" examples for the owner's latest two decisions,** after the same review, as [reviewing work](../delivery/reviewing-work.md#rules-that-record-an-owners-decision) asks: a container below the root typing its store by its child's props, and the card that isn't the map's wrapper.
-- **The sub-bullets are grouped as allowed, then still banned outside a wrapper,** so a reader sees every exception before what stays banned. "Outside a wrapper" came after the review of 8eec1fe on 2026-12-11. Without it, the banned list also caught a true wrapper's props, such as a `PrimaryButton` extending `ButtonProps`.
-- **Compose first; otherwise declare your own type,** the [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633116592) on #371, given in a Claude Code session on 2026-12-11, after the review of 8eec1fe.
-  - **The case:** a component below a root receives a store or service only to pass it on to a child or hook.
-  - **Prefer composition:** pass the child in, through a container's `slots`, so the middle component never carries the dependency.
-  - **If it must carry it,** it declares the type in its own terms, and the compiler checks the fit. This follows _earned complexity_ and the owner's `ItemList` decision on #363.
-  - **Only a composition root, and the module that renders the real components into a container's slots,** may use their receivers' declared types.
-  - **"Props a parent passes on to a child it renders follow this rule instead"** settles a passed-on store under this rule. The review found it and _core and shell_'s deferral read as conflicting.
-  - **A type a child or hook declares for what it receives stays banned under a name of its own,** such as an exported `BookingListStore`. The review found that route open.
-  - **On 2026-12-11, `ReceiptEditor` broke this rule.** It passed `rateFetcher` and `now` on to `useExchangeRate`, typed by `RateFetcher` and `Clock` from `exchangeRateState.ts`.
-  - **On 2026-12-11, two more broke it the same way:** `RoomView.tsx` passed `scheduler: Scheduler` to `useToast`, and `RoomBar.tsx` passed it to `useSettledStatus`, both typed from the `scheduler` module the hooks import. #374 covers these too.
-  - **On 2026-12-11, two more broke it.** #374 covers them.
-    - `AmountField`, in `EditReceiptDrawer.tsx`, declared `onCommit` returning `FieldCommit`, which `DecimalInput` declares. It forwarded nothing, so it wasn't a wrapper.
-    - `RoomView.tsx` typed `clipboard` as `CopyTarget`, the alias `useSharing.ts` declares, not as `Pick<Clipboard, 'writeText'>`.
-  - **Sources the owner cited,** checked on 2026-12-11:
-    - [LogRocket on prop drilling](https://blog.logrocket.com/mitigating-prop-drilling-with-react-and-typescript) presents passing children as a way to reduce prop drilling.
-    - [paulund](https://paulund.co.uk/notebook/react/composition-over-prop-drilling-in-react): "If you are passing a prop you won't use at this level, pass a child instead."
-    - [A dev.to article](https://dev.to/haseeb1009/how-to-reuse-components-props-in-typescript-51m4) shows reusing a child's props type, which the owner judged couples the parent to the child.
-    - Under dependency inversion the consumer owns the abstraction ([Shilkov](https://mikhail.io/2016/05/dependency-inversion-implies-interfaces-are-owned-by-high-level-modules/)), so _core and shell_ alone would allow typing by it, and _earned complexity_ decides. The owner also cited [Big Nerd Ranch](https://bignerdranch.com/blog/improving-your-object-design-with-dependency-inversion/ppp). On 2026-12-11 a search index listed the same URL, but the sandbox's proxy refused it, so its text wasn't checked.
-- **Fixes from the review of 39e5ca1, on 2026-12-11,** applying the decisions above:
-  - **The child comes in as an element or `children`, or through `slots` for a container.** The owner's decision names `slots` only for a React container, and [React](react.md#code-design-principles) makes slots earned.
-  - **"Uses itself" means calling its members,** and the deferral names a hook the code calls. A store passed on to a hook could otherwise claim _core and shell_'s same-layer allowance.
-  - **"Domain types from `src/domain/`",** not "shared domain types", so a module's own interface can't claim the exemption.
-  - **The slot module gets a test a reader can check:** "Only the root and stories import it."
-- **Fixes from the review of 0d9a677, on 2026-12-11,** applying the decisions above:
-  - **"Even when it also calls their members"** stops a prop the component both calls and passes on from claiming _core and shell_'s allowance.
-  - **"Declares, or uses, … wherever it's declared"** closed a type kept in a third module, as `ReceiptEditor`'s was. The allowed list was marked exhaustive. The plain-data decision below later split that item in two.
-  - **A hook can't be passed in,** so a component that passes a dependency to a hook declares its own type for it.
-- **Plain data is allowed,** the [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203) on #371, given in a Claude Code session on 2026-12-11, after the review of 050fd92: "accept the plain-data fix".
-  - **What it undoes:** on 2026-12-11, the session narrowed the owner's "shared domain types are fine" to types from `src/domain/`, after the review of 39e5ca1. After the review of 0d9a677 the same day, it made the allowed list exhaustive.
-  - **What that banned:** on 2026-12-11, `main` had ordinary data props such as `amount: ParsedField<Amount>`, a `src/utils/` helper, and `refresh: RefreshStatus`, plain data from a sibling module. Both were banned.
-  - **The fix:** plain-data types that no child or hook declares are allowed again. A type allowed here stays allowed when a child or hook uses it too.
-  - **The ban kept two items:** a type a child or hook declares for what it receives, and the interface of a store, service or collaborator it receives. The session's call below later limited the second to our own layers and the code's own modules.
-  - **What stays banned:** `ReceiptEditor`'s `RateFetcher` and `Clock`, and every `TripCard` and `BookingPanel` wrong form.
-  - **"Plain data"** is [composition roots](composition-roots.md)' term.
-- **A store or service passed on to a child or hook follows _earned complexity_, even within one layer.** The review of 050fd92 asked for this on 2026-12-11. _Core and shell_'s "Within one layer, use its own types directly" read as allowing it. "When two principles pull apart" now settles it, and _core and shell_ links there.
-- **A helper component in the same file counts as a child,** so a file can't hide a child from the rule. The same review asked for it.
-- **Fixes from the review of 9edc234, on 2026-12-11:**
-  - **Tests and stories count as roots for this rule.** [Composition roots](composition-roots.md#the-strict-import-rule) already exempts them, since they arrange cases as a root does. Without that, on 2026-12-11, test helpers typed by `Parameters<typeof X>[0]` and stories passing `rateFetcher: RateFetcher` broke the rule.
-  - **The wrapper test includes the owner's "forwards its remaining props to one element".** The session's question, "is it that element, with extras?", left it out.
-  - **A platform interface passed on stays allowed.** This was first the session's call, citing the owner's "only our own layers" decision. The owner's later split by kind, below, supersedes it: platform vocabulary is simply allowed. A hook's alias for one, such as `CopyTarget`, is still a receiver's own interface.
-  - **"Plain data" was defined as values with no functions in them,** the session's call on 2026-12-11, in [composition roots](composition-roots.md). The split by kind, below, made it unneeded, so it was dropped the same day.
-  - **"Passes on wins" is stated once,** in _earned complexity_. _Core and shell_ and "When two principles pull apart" link to it. The split by kind below limits it to code below a root.
-- **Principle 4 allows and bans by kind, not by named types.** The [owner decided](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765) it on #371 in a Claude Code session on 2026-12-11, after review round 7. The owner asked: "is it possible to move to allowing and banning kinds instead of explicit references".
-  - **Banned, below a root and outside an is-a wrapper:** a receiver's own interface, in any form, and a dependency's interface the code only passes on.
-  - **Allowed:** every other kind: values, platform and library vocabulary, and anything the code declares itself.
-  - **Tests, stories and test helpers count as roots.** The closed list "Allowed, and nothing else" went, and the examples became illustrations.
-  - **The session's reading of "from our own layers":** an interface our own code declares for the dependency, wherever. On 2026-12-11, `Scheduler` and `Clock` were declared in app modules, not our own layers, and the owner's sort list has them banned when passed on. Platform and library vocabulary stays allowed.
-  - **"Even when it also calls their members" went.** The owner's kind 2 is a dependency the code "hands on rather than calls". A dependency it calls follows _core and shell_.
-  - **"A value stays allowed when a child or hook uses it too, as long as neither declares it"** keeps the plain-data decision's line. It also sorts a child's own value type, such as `DecimalInput`'s `FieldCommit`, as banned.
-  - **A private helper function is part of the component that passes the value on.** A helper returning a child's type falls under kind 1.
-- **Within a layer, the layer's types stand,** the owner's second decision in the [same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765). The pass-on ban applies to code below a root. Inside `src/sync/` and `src/services/`, _core and shell_'s same-layer rule wins. An adapter may hand the layer's types to its library. A deep module's internal layers count only once earned.
-  - **Sources the owner cited,** checked on 2026-12-11. Hexagonal sources put the strict rule at the core's boundary, where ports take the domain's shape, and library types live in adapters: [Manning](https://www.manning.com/preview/clean-applications-with-hexagonal-architecture/chapter-5), [arc42](https://quality.arc42.org/approaches/hexagonal-architecture) and [Netguru](https://www.netguru.com/blog/hexagonal-architecture-ports-adapters-guide). Package principles say code that changes together may depend directly ([Noback, _Principles of Package Design_](https://www.oreilly.com/library/view/principles-of-package/9781484241196/html/471891_1_En_10_Chapter.xhtml)). O'Reilly refused the sandbox's fetch with a 403, so Noback wasn't checked.
-- **The `TripCard` comment says the title is the trip's, not the map's,** after the review of 8eec1fe. That applies the owner's is-a test, and keeps an input's own error message inside the wrapper allowance.
-- **The `TripCard` wrong example shows all four forms** the reviews found: a `Pick`, an intersection, a `Pick` through `ComponentProps`, and an indexed member.
+
+### Not building on a used module's interface: the owner's decisions
+
+All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](https://github.com/DetweilerRyan/split/pull/371).
+
+- **The rule itself:** the owner chose to narrow principle 4's "in its own terms" sentence, and to "keep it in principle 4" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7627646440)). Moving it to _core and shell_ "would stretch #372's dependency-inversion rule beyond injected dependencies into ordinary composition".
+- **An is-a wrapper:** in principle 4's exception, a wrapper "means an is-a wrapper" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632557081)). Later: "A field with its own error message is an is-a wrapper", and it "may extend or `Omit` from the element's props" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632737468)).
+  - **Sources, checked on 2026-12-11:** [Total TypeScript](https://totaltypescript.com/concepts/react-componentprops-type-helper) and the [React TypeScript Cheatsheet](https://react-typescript-cheatsheet.netlify.app/docs/reference/ComponentProps) extend both host elements' and components' props.
+  - [Steve Kinney](https://stevekinney.com/courses/react-typescript/mirror-dom-props) has an `Input` that extends `<input>`'s props and renders its own label and error message.
+  - [SitePoint](https://www.sitepoint.com/html-element-extend-properties-typescript), cited for host elements, refused automated fetches with a 403, so it wasn't checked.
+- **A composition root may type what it passes by the types its receivers declare** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632737468)). Fitting implementations to those interfaces "is a root's job". "Principle 4's rule applies to code below a root."
+- **Compose first; otherwise declare your own type** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633116592)). Only a root and the module that renders the real components into a container's slots may use their receivers' declared types.
+  - **Sources, checked on 2026-12-11:** [LogRocket](https://blog.logrocket.com/mitigating-prop-drilling-with-react-and-typescript) presents passing children against prop drilling. [paulund](https://paulund.co.uk/notebook/react/composition-over-prop-drilling-in-react): "If you are passing a prop you won't use at this level, pass a child instead."
+  - [A dev.to article](https://dev.to/haseeb1009/how-to-reuse-components-props-in-typescript-51m4) shows reusing a child's props type, which the owner judged couples the parent to the child.
+  - The consumer owns the abstraction under dependency inversion ([Shilkov](https://mikhail.io/2016/05/dependency-inversion-implies-interfaces-are-owned-by-high-level-modules/)), so _earned complexity_ decides this. The proxy refused [Big Nerd Ranch](https://bignerdranch.com/blog/improving-your-object-design-with-dependency-inversion/ppp), so it wasn't checked.
+- **Plain data is allowed:** "accept the plain-data fix" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203)).
+- **Allow and ban by kind:** "is it possible to move to allowing and banning kinds instead of explicit references" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). The owner adopted two banned kinds, everything else allowed, and tests, stories and test helpers as roots.
+- **Within a layer, the layer's types stand** ([same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). An adapter may hand the layer's types to its library. A deep module's internal layers count only once earned.
+  - **Sources, checked on 2026-12-11:** [Manning](https://www.manning.com/preview/clean-applications-with-hexagonal-architecture/chapter-5), [arc42](https://quality.arc42.org/approaches/hexagonal-architecture) and [Netguru](https://www.netguru.com/blog/hexagonal-architecture-ports-adapters-guide) put the strict rule at the core's boundary, with library types in adapters.
+  - [Noback](https://www.oreilly.com/library/view/principles-of-package/9781484241196/html/471891_1_En_10_Chapter.xhtml) says code that changes together may depend directly. O'Reilly returned 403, so it wasn't checked.
+
+### Not building on a used module's interface: the session's calls
+
+The session made these on #371 on 2026-12-11, applying the owner's decisions. The owner hasn't ruled on them.
+
+- **"A module it uses" is one it passes something to:** a child it renders, a hook it calls, or a function it calls. That matches the owner's #363 headline, and both kinds use it.
+- **Kind 2 covers an interface another module of ours declares,** reading the owner's "from our own layers". On 2026-12-11, `Scheduler` and `Clock` were declared in app modules, and the owner's sort list had them banned. "Another" keeps the code's own declared interface allowed.
+- **Kind 2 holds even when the code also calls the dependency.** The plain-data decision banned a receiver's store interface "wherever it's declared", and compose-first leaves no other route. A dependency the code only calls follows _core and shell_. _Core and shell_ sends anything passed on to _earned complexity_, which doesn't send it back.
+- **The same-layer exemption covers [our own layers](composition-roots.md#our-own-layers-and-libraries),** linked rather than named. The owner had already decided that `app/api/_<name>/` service modules are among them.
+- **A value stays allowed when a module it's passed to uses it too, as long as that module doesn't declare it.** This keeps the plain-data line under kinds, and sorts `DecimalInput`'s own `FieldCommit` as banned.
+- **A private helper function is part of the component that passes the value on.**
+- **The slot-rendering module counts as the root,** named by its job. The owner's root decision named `roomSlots.tsx` as its example.
+- **The child comes in as an element or `children`, or through `slots` for a container.** The owner named `slots` only for a container, and [React](react.md#code-design-principles) makes slots earned.
+- **"Is it that element, with extras?"** is the session's wording of the owner's is-a test.
+- **_Earned complexity_ now holds the #363 list's case.** The owner gave the reason as dependency inversion, before #372 limited inversion to received dependencies.
+
+### Code that broke the rule on 2026-12-11
+
+[#374](https://github.com/DetweilerRyan/split/issues/374) is open to fix each one.
+
+- **`ReceiptEditor`** passed `rateFetcher` and `now` to `useExchangeRate`, typed by `RateFetcher` and `Clock` from `exchangeRateState.ts`.
+- **`RoomView.tsx`** passed `scheduler: Scheduler` to `useToast`, and typed `clipboard` as `useSharing.ts`'s `CopyTarget`.
+- **`RoomBar.tsx`** passed `scheduler: Scheduler` to `useSettledStatus`.
+- **`AmountField`,** in `EditReceiptDrawer.tsx`, declared `onCommit` returning `DecimalInput`'s `FieldCommit`, and forwarded nothing.
+- **`useIdentity.ts`** passed `savedIdentity: IdentityMemory`, which `useActiveIdentity` declares, and declared `ParticipantRegistrar = IdentityAnnouncer & {…}`.
+
+### History
+
+Wordings #371 tried on 2026-12-11, and what replaced each:
+
+- "Let each module state the interface it takes in its own terms, not through another module's type": too broad, so the owner narrowed it.
+- "A wrapper that extends the element it wraps": replaced by the is-a wrapper.
+- "A dependency the code receives", then "a store, service or collaborator the code uses itself": replaced by the two kinds.
+- "Shared domain types", then "domain types from `src/domain/`" with a closed allowed list: replaced by plain data, then by kinds.
+- "Costs little": replaced by "a mismatch fails the typecheck", since #372 retired the term.
+- "Plain data is values with no functions in them", and "write a platform interface as the platform type itself": dropped with the kinds.
+- "A module only the root and stories import to render the real components": replaced by the slot-rendering module, named by its job.
+- "A child or hook", and "`src/sync/` and `src/services/`": replaced by "a module it passes it to" and "our own layers".
 
 ### Clone detectors, tried and rejected
 
