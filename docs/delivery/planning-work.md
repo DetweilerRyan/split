@@ -7,6 +7,7 @@ An issue records work to do. It says what's wrong and what done looks like, and 
 - **State the problem:** what's wrong, where it shows, and the evidence.
 - **State the goal:** what done looks like, as an outcome a reader can check.
 - **Leave the design to the work.** Name no module to merge, option to add or code to move.
+- **Name a design only when the owner has decided it.** Quote the decision, and link where it was made. Wrong: an issue that names a merge its author chose.
 - **Write "Done when" as outcomes,** not as a tool's count. Wrong: "none of the clones remain", which leaves no room to keep one.
 
 ## An issue built from a tool's findings
