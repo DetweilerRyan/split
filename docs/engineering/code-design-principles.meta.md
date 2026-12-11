@@ -270,7 +270,7 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - **"Costs little" became "a mismatch fails the typecheck"** in the same rebase, since #372 retired "costs little" as a term for when to pass something in.
 - **A wrapper means an is-a wrapper,** the [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632557081) on [#371](https://github.com/DetweilerRyan/split/pull/371), given in a Claude Code session on 2026-12-11, after the review of fe99322.
   - **Why the review asked:** "a wrapper that extends the element it wraps" let `TripMapProps & { title: string }` back in, by calling the card a wrapper of the map.
-  - **May extend:** a wrapper that renders one element and forwards its remaining props to it, whether a host element or a component, such as a `PrimaryButton` extending `Button`'s props.
+  - **May extend:** a wrapper that renders one element and forwards its remaining props to it, host or component. An example is a `PrimaryButton` extending `Button`'s props.
   - **Declares its own props:** a component that composes the child among unrelated content, such as a `TripCard` showing a title and a map.
 - **A wrapper may render its own small parts, and may `Omit`.** The [owner decided](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632737468) it on #371 in a Claude Code session on 2026-12-11, after the review of 33050cf. The owner's words: "A field with its own error message is an is-a wrapper." On 2026-12-11, `DecimalInput` was one, an input with its own error message.
 - **Sources for the wrapper rule,** checked on 2026-12-11:
@@ -297,6 +297,9 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - **A type a child or hook declares for what it receives stays banned under a name of its own,** such as an exported `BookingListStore`. The review found that route open.
   - **On 2026-12-11, `ReceiptEditor` broke this rule:** it passed its `rateFetcher` and `now` props on to `useExchangeRate`, typed by the `RateFetcher` and `Clock` types in `exchangeRateState.ts`, which `useExchangeRate.ts` imports. [#374](https://github.com/DetweilerRyan/split/issues/374) is open to change it.
   - **On 2026-12-11, two more broke it the same way:** `RoomView.tsx` passed `scheduler: Scheduler` to `useToast`, and `RoomBar.tsx` passed it to `useSettledStatus`, both typed from the `scheduler` module the hooks import. #374 covers these too.
+  - **On 2026-12-11, two more broke it.** #374 covers them.
+    - `AmountField`, in `EditReceiptDrawer.tsx`, declared `onCommit` returning `FieldCommit`, which `DecimalInput` declares. It forwarded nothing, so it wasn't a wrapper.
+    - `RoomView.tsx` typed `clipboard` as `CopyTarget`, the alias `useSharing.ts` declares, not as `Pick<Clipboard, 'writeText'>`.
   - **Sources the owner cited,** checked on 2026-12-11:
     - [LogRocket on prop drilling](https://blog.logrocket.com/mitigating-prop-drilling-with-react-and-typescript) presents passing children as a way to reduce prop drilling.
     - [paulund](https://paulund.co.uk/notebook/react/composition-over-prop-drilling-in-react): "If you are passing a prop you won't use at this level, pass a child instead."
@@ -309,16 +312,23 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - **The slot module gets a test a reader can check:** "Only the root and stories import it."
 - **Fixes from the review of 0d9a677, on 2026-12-11,** applying the decisions above:
   - **"Even when it also calls their members"** stops a prop the component both calls and passes on from claiming _core and shell_'s allowance.
-  - **"Declares, or uses, … wherever it's declared"** closes a type kept in a third module, as `ReceiptEditor`'s was. The allowed list is marked exhaustive.
+  - **"Declares, or uses, … wherever it's declared"** closed a type kept in a third module, as `ReceiptEditor`'s was. The allowed list was marked exhaustive. The plain-data decision below later split that item in two.
   - **A hook can't be passed in,** so a component that passes a dependency to a hook declares its own type for it.
 - **Plain data is allowed,** the [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203) on #371, given in a Claude Code session on 2026-12-11, after the review of 050fd92: "accept the plain-data fix".
   - **What it undoes:** on 2026-12-11, the session narrowed the owner's "shared domain types are fine" to types from `src/domain/`, after the review of 39e5ca1. After the review of 0d9a677 the same day, it made the allowed list exhaustive.
   - **What that banned:** on 2026-12-11, `main` had ordinary data props such as `amount: ParsedField<Amount>`, a `src/utils/` helper, and `refresh: RefreshStatus`, plain data from a sibling module. Both were banned.
-  - **The fix:** plain-data types that no child or hook declares are allowed again. A type allowed here stays allowed when a child or hook uses it too. The ban narrows to two things: a type a child or hook declares for what it receives, and the interface of a store, service or collaborator it receives.
+  - **The fix:** plain-data types that no child or hook declares are allowed again. A type allowed here stays allowed when a child or hook uses it too.
+  - **The ban kept two items:** a type a child or hook declares for what it receives, and the interface of a store, service or collaborator it receives. The session's call below later limited the second to our own layers and the code's own modules.
   - **What stays banned:** `ReceiptEditor`'s `RateFetcher` and `Clock`, and every `TripCard` and `BookingPanel` wrong form.
   - **"Plain data"** is [composition roots](composition-roots.md)' term.
 - **A store or service passed on to a child or hook follows _earned complexity_, even within one layer.** The review of 050fd92 asked for this on 2026-12-11. _Core and shell_'s "Within one layer, use its own types directly" read as allowing it. "When two principles pull apart" now settles it, and _core and shell_ links there.
 - **A helper component in the same file counts as a child,** so a file can't hide a child from the rule. The same review asked for it.
+- **Fixes from the review of 9edc234, on 2026-12-11:**
+  - **Tests and stories count as roots for this rule.** [Composition roots](composition-roots.md#the-strict-import-rule) already exempts them, since they arrange cases as a root does. Without that, on 2026-12-11, test helpers typed by `Parameters<typeof X>[0]` and stories passing `rateFetcher: RateFetcher` broke the rule.
+  - **The wrapper test includes the owner's "forwards its remaining props to one element".** The session's question, "is it that element, with extras?", left it out.
+  - **A platform interface passed on stays allowed, written as the platform type itself.** This was the session's call, following the owner's earlier "only our own layers" decision, recorded in [composition roots' sidecar](composition-roots.meta.md#our-own-layers-and-libraries). The banned item covers interfaces from our own layers and the code's own modules. A hook's alias for a platform interface is still a type the hook declares.
+  - **"Plain data" means values with no functions in them.** This was the session's call. It's defined once, in [composition roots](composition-roots.md#what-a-root-passes-down), where the term was already used.
+  - **"Passes on wins" is stated once,** in _earned complexity_. _Core and shell_ and "When two principles pull apart" link to it, with the same "store, service or collaborator" wording.
 - **The `TripCard` comment says the title is the trip's, not the map's,** after the review of 8eec1fe. That applies the owner's is-a test, and keeps an input's own error message inside the wrapper allowance.
 - **The `TripCard` wrong example shows all four forms** the reviews found: a `Pick`, an intersection, a `Pick` through `ComponentProps`, and an indexed member.
 
@@ -335,7 +345,7 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
 
 ## "Injection point" renamed
 
-- **On 2026-12-11, [#372](https://github.com/DetweilerRyan/split/pull/372) renamed "injection point" to "a seam that swaps a whole collaborator",** defined once in "When two principles pull apart". The owner said `deps` are dependency injection, so "injection point" no longer named only a seam ([note on #371](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7631064300)). Principle 4 took the new term when #371 was rebased that day.
+- **On 2026-12-11, [#372](https://github.com/DetweilerRyan/split/pull/372) renamed "injection point" to "a seam that swaps a whole collaborator".** "When two principles pull apart" defines it once. The owner said `deps` are dependency injection, so "injection point" no longer named only a seam ([note on #371](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7631064300)). Principle 4 took the new term when #371 was rebased that day.
 - **Entries in this sidecar dated before that keep the former term,** marked where they use it.
 
 ## How the document is written
