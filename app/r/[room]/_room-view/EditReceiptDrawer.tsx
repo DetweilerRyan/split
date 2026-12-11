@@ -170,7 +170,7 @@ function refreshMessage(
     case 'idle':
       return '';
     case 'refreshing':
-      return 'Refreshing exchange rate…';
+      return 'Refreshing the rate…';
     case 'failed':
       return refreshFailedMessage(rate);
     case 'updated':
@@ -401,7 +401,7 @@ export function EditReceiptDrawer({
           </select>
         </label>
         <label className="field-label">
-          Convert shares to (optional)
+          Show what everyone owes in (optional)
           <select
             className="input"
             value={snapshot.displayCurrency ?? ''}

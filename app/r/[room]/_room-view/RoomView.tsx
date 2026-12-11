@@ -161,13 +161,7 @@ export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
   const { store } = provider;
   const snapshot = useReceiptStore(store);
   const toast = useToast(services.scheduler);
-  const identity = useIdentity(
-    provider,
-    roomId,
-    snapshot.participants,
-    toast.showToast,
-    services.savedIdentity,
-  );
+  const identity = useIdentity(provider, roomId, snapshot.participants, services.savedIdentity);
   const sharing = useSharing(
     roomId,
     snapshot,

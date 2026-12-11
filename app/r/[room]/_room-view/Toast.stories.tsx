@@ -36,7 +36,7 @@ export const Message: Story = {
 export const OfflineRate: Story = {
   render: () => (
     <ToastContext
-      value={showing('Exchange rate unavailable offline; showing receipt currency only.')}
+      value={showing("Couldn't get the rate. Amounts stay in the receipt's currency for now.")}
     >
       <Toast />
     </ToastContext>

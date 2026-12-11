@@ -34,7 +34,7 @@ export const Chosen: Story = {
 export const NoParticipants: Story = {
   args: { participants: [], activeId: null },
   play: async ({ canvas, userEvent, args }) => {
-    await userEvent.type(canvas.getByRole('textbox', { name: 'Participant name' }), 'Alex');
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Alex');
     await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
     await expect(args.onAdd).toHaveBeenCalledWith('Alex');
   },
@@ -57,5 +57,19 @@ export const LongNames: Story = {
       ryan,
     ],
     activeId: ryan.id,
+  },
+};
+
+/** A name with no letter or number, refused beside the field, which keeps what was typed. */
+export const NameRefused: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    const field = canvas.getByRole('textbox', { name: 'Your name' });
+    await userEvent.type(field, '!!');
+    await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
+    await expect(args.onAdd).not.toHaveBeenCalled();
+    await expect(field).toHaveAccessibleDescription(
+      'A name needs a letter or a number. Add one to join.',
+    );
+    await expect(field).toHaveValue('!!');
   },
 };

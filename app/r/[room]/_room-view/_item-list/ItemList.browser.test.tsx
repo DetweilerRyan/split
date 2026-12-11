@@ -80,7 +80,7 @@ describe('ItemList', () => {
   it('shows how many items there are and their total', async () => {
     const { screen } = await renderList();
     const list = screen.getByRole('region', { name: 'Receipt items' });
-    await expect.element(list.getByText('3 line items · tap to claim')).toBeVisible();
+    await expect.element(list.getByText('3 items · tap to claim')).toBeVisible();
     await expect.element(list.getByText('€17.00')).toBeVisible();
   });
 
@@ -133,7 +133,7 @@ describe('ItemList', () => {
 
   it('still counts and totals every item while a filter hides some', async () => {
     const { screen } = await renderList({ filter: 'unclaimed' });
-    await expect.element(screen.getByText('3 line items · tap to claim')).toBeVisible();
+    await expect.element(screen.getByText('3 items · tap to claim')).toBeVisible();
     await expect.element(screen.getByText('€17.00')).toBeVisible();
   });
 

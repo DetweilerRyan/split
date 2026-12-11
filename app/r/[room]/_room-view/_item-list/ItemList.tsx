@@ -51,7 +51,7 @@ export function ItemList(props: ItemListProps) {
           <h2 id={headingId} className="font-extrabold text-slate-900">
             Receipt items
           </h2>
-          <p className="text-xs text-slate-500">{props.items.length} line items · tap to claim</p>
+          <p className="text-xs text-slate-500">{props.items.length} items · tap to claim</p>
         </div>
         <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-mono text-sm font-bold text-indigo-800">
           {formatMoney(props.total, props.currency, locale)}

@@ -1,7 +1,7 @@
-import { useState, type SubmitEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { X } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
-import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
+import { type Participant, type ParticipantId, participantId } from '@/domain/receipt/roomSnapshot';
 
 type IdentityModalProps = {
   readonly participants: readonly Participant[];
@@ -12,6 +12,22 @@ type IdentityModalProps = {
   readonly onRemove: (id: ParticipantId) => void;
 };
 
+/**
+ * Why `name` can't join the bill, as the field says it, or `null` when it can: it needs a letter
+ * or number, in any script, since a name without one names nobody.
+ */
+function refusal(name: string) {
+  if (name.trim() === '') return "There's no name yet. Type your name to join.";
+  if (participantId(name) === null) {
+    return 'A name needs a letter or a number. Add one to join.';
+  }
+  return null;
+}
+
+/**
+ * Who you are on the bill: the people on it, to choose from or remove, and a field to join under
+ * a new name. A name that names nobody is refused beside the field, keeping what was typed.
+ */
 export function IdentityModal({
   participants,
   activeId,
@@ -21,10 +37,15 @@ export function IdentityModal({
   onRemove,
 }: IdentityModalProps) {
   const [name, setName] = useState('');
+  // Why the last name tried was refused, until the person changes it.
+  const [refused, setRefused] = useState<string | null>(null);
+  const messageId = useId();
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (name.trim() === '') return;
+    const why = refusal(name);
+    setRefused(why);
+    if (why !== null) return;
     onAdd(name);
     setName('');
   }
@@ -33,15 +54,12 @@ export function IdentityModal({
     <ModalDialog labelledBy="identity-title" onClose={onClose}>
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-xs font-bold tracking-wider text-indigo-600 uppercase">
-            Live P2P session
-          </p>
           <h2 id="identity-title" className="mt-1 text-lg font-extrabold">
             Who are you on this bill?
           </h2>
         </div>
         <button
-          aria-label="Close identity picker"
+          aria-label="Close"
           className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
           onClick={onClose}
         >
@@ -75,17 +93,28 @@ export function IdentityModal({
           <p className="col-span-2 text-sm text-slate-500">Add the first person to this receipt.</p>
         )}
       </div>
-      <form className="flex gap-2 border-t border-slate-100 pt-4" onSubmit={submit}>
-        <input
-          className="input flex-1"
-          aria-label="Participant name"
-          placeholder="Add your name…"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button className="button-primary" type="submit">
-          Join
-        </button>
+      <form className="border-t border-slate-100 pt-4" noValidate onSubmit={submit}>
+        <div className="flex gap-2">
+          <input
+            className="input flex-1"
+            aria-label="Your name"
+            aria-invalid={refused !== null}
+            aria-describedby={refused === null ? undefined : messageId}
+            placeholder="Add your name…"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              setRefused(null);
+            }}
+          />
+          <button className="button-primary" type="submit">
+            Join
+          </button>
+        </div>
+        {/* Always there, so a screen reader hears a refusal as it appears. */}
+        <p id={messageId} aria-live="polite" className="mt-2 text-sm font-semibold text-rose-700">
+          {refused}
+        </p>
       </form>
     </ModalDialog>
   );

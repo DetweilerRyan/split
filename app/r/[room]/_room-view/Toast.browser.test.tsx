@@ -44,9 +44,9 @@ describe('Toast', () => {
     await browserPage.viewport(320, 568);
     try {
       const { status } = await renderToast(
-        'Exchange rate unavailable offline; showing receipt currency only.',
+        "Couldn't get the rate. Amounts stay in the receipt's currency for now.",
       );
-      const message = status.getByText('Exchange rate unavailable offline', { exact: false });
+      const message = status.getByText("Couldn't get the rate", { exact: false });
       const { left, right } = message.element().getBoundingClientRect();
       expect(left).toBeGreaterThanOrEqual(16);
       expect(right).toBeLessThanOrEqual(320 - 16);

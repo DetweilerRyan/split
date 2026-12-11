@@ -91,7 +91,7 @@ describe('EditReceiptDrawer: the receipt', () => {
 
   it('keeps a historic display currency the list does not offer, after "None"', async () => {
     const { screen } = await renderDrawer({ displayCurrency: 'DEM' });
-    const display = screen.getByRole('combobox', { name: 'Convert shares to (optional)' });
+    const display = screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' });
     await expect.element(display).toHaveValue('DEM');
     await expect.element(display.getByRole('option').nth(1)).toHaveTextContent('DEM');
   });
@@ -99,7 +99,7 @@ describe('EditReceiptDrawer: the receipt', () => {
   it('offers the receipt currency and the display currency once each', async () => {
     const { screen } = await renderDrawer({ currency: 'EUR', displayCurrency: 'USD' });
     const currency = screen.getByRole('combobox', { name: 'Receipt currency' });
-    const display = screen.getByRole('combobox', { name: 'Convert shares to (optional)' });
+    const display = screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' });
     await expect.element(display).toHaveValue('USD');
     expect(currency.getByRole('option', { name: 'EUR — Euro' }).elements()).toHaveLength(1);
     expect(display.getByRole('option', { name: 'USD — US Dollar' }).elements()).toHaveLength(1);
@@ -107,7 +107,7 @@ describe('EditReceiptDrawer: the receipt', () => {
 
   it('shows a display currency the same as the receipt currency, once', async () => {
     const { screen } = await renderDrawer({ currency: 'EUR', displayCurrency: 'EUR' });
-    const display = screen.getByRole('combobox', { name: 'Convert shares to (optional)' });
+    const display = screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' });
     await expect.element(display).toHaveValue('EUR');
     expect(display.getByRole('option', { name: 'EUR — Euro' }).elements()).toHaveLength(1);
   });
@@ -424,7 +424,7 @@ describe('EditReceiptDrawer: converting shares', () => {
   it('converts to nothing at first, and asks for no rate', async () => {
     const { screen } = await renderDrawer();
     await expect
-      .element(screen.getByRole('combobox', { name: 'Convert shares to (optional)' }))
+      .element(screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }))
       .toHaveDisplayValue('None');
     await expect.element(screen.getByRole('textbox', { name: /^Rate/ })).not.toBeInTheDocument();
     await expect.element(screen.getByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
@@ -433,7 +433,7 @@ describe('EditReceiptDrawer: converting shares', () => {
   it('asks for no rate when the display currency is the receipt currency', async () => {
     const { screen } = await renderDrawer({ displayCurrency: 'EUR', rate: 1.08 });
     await expect
-      .element(screen.getByRole('combobox', { name: 'Convert shares to (optional)' }))
+      .element(screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }))
       .toHaveValue('EUR');
     await expect.element(screen.getByRole('textbox', { name: /^Rate/ })).not.toBeInTheDocument();
     await expect.element(screen.getByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
@@ -441,7 +441,7 @@ describe('EditReceiptDrawer: converting shares', () => {
 
   it('converts to the currency you choose, which is never the receipt currency', async () => {
     const { screen, onDisplayCurrency, onRefreshRate } = await renderDrawer();
-    const convert = screen.getByRole('combobox', { name: 'Convert shares to (optional)' });
+    const convert = screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' });
     await expect
       .element(convert.getByRole('option', { name: 'USD — US Dollar' }))
       .toBeInTheDocument();
@@ -465,7 +465,7 @@ describe('EditReceiptDrawer: converting shares', () => {
   it('converts to nothing when you choose None', async () => {
     const { screen, onDisplayCurrency } = await renderDrawer(inDollars);
     await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+      screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
       'None',
     );
     expect(onDisplayCurrency).toHaveBeenCalledExactlyOnceWith(null);
@@ -592,7 +592,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
     await expect.element(button).not.toHaveAttribute('disabled');
     await expect.element(button).not.toHaveAttribute('aria-busy');
     const rate = screen.getByRole('textbox', { name: /^Rate/ });
-    await expect.element(rate).toHaveAccessibleDescription('Refreshing exchange rate…');
+    await expect.element(rate).toHaveAccessibleDescription('Refreshing the rate…');
     await expect.element(rate).toHaveAccessibleName(rateName);
   });
 
@@ -648,9 +648,7 @@ describe('EditReceiptDrawer: while a refresh is out, and once it ends', () => {
     const { screen } = await renderDrawer(inDollars, { status: 'refreshing', checkedAt });
     await expect.element(screen.getByText('Checked 2:05 PM')).toBeVisible();
     const rate = screen.getByRole('textbox', { name: /^Rate/ });
-    await expect
-      .element(rate)
-      .toHaveAccessibleDescription('Refreshing exchange rate… Checked 2:05 PM');
+    await expect.element(rate).toHaveAccessibleDescription('Refreshing the rate… Checked 2:05 PM');
     await expect.element(rate).toHaveAccessibleName(rateName);
   });
 

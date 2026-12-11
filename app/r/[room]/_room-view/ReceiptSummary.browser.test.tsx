@@ -141,7 +141,7 @@ describe('ReceiptSummary', () => {
     const { screen, expectRow } = await renderSummary(receipt);
     await expect.element(screen.getByRole('heading', { name: 'Trattoria Da Enzo' })).toBeVisible();
     await expectRow('Currency', 'EUR');
-    await expectRow('Items subtotal', '€15.50');
+    await expectRow('Items', '€15.50');
     await expectRow('Card total', '€17.50');
   });
 
@@ -153,7 +153,9 @@ describe('ReceiptSummary', () => {
 
   it('gives no rate while the receipt is shown in its own currency', async () => {
     const { screen } = await renderSummary(receipt);
-    await expect.element(screen.getByText('Exchange rate')).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole('term').filter({ hasText: /^Rate/ }))
+      .not.toBeInTheDocument();
     await expect.element(screen.getByText('Bank charge')).not.toBeInTheDocument();
   });
 
@@ -162,7 +164,7 @@ describe('ReceiptSummary', () => {
       receiptWith({ bankUsd: 19.25, rateDate: '2026-11-20' }),
     );
     await expectRow('Bank charge', '$19.25');
-    await expectRow('Exchange rate', '1.1000 USD / EUR');
+    await expectRow('Rate', '1.1000 USD / EUR');
   });
 
   it("gives a bank charge as written, and says it can't be read, when it isn't an amount", async () => {
@@ -178,7 +180,7 @@ describe('ReceiptSummary', () => {
     const { screen, expectRow } = await renderSummary(
       receiptWith({ displayCurrency: 'USD', rate: 1.08, rateDate: '2026-11-20' }),
     );
-    await expectRow('Exchange rate (2026-11-20)', '1.0800 USD / EUR');
+    await expectRow('Rate (2026-11-20)', '1.0800 USD / EUR');
     await expect.element(screen.getByText('Bank charge')).not.toBeInTheDocument();
     await expect.element(screen.getByText("Can't read this date")).not.toBeInTheDocument();
   });
@@ -187,7 +189,7 @@ describe('ReceiptSummary', () => {
     const { expectRow } = await renderSummary(
       receiptWith({ displayCurrency: 'KRW', rate: 1450.5, rateDate: '2026-11-20' }),
     );
-    await expectRow('Exchange rate (2026-11-20)', '1,450.5000 KRW / EUR');
+    await expectRow('Rate (2026-11-20)', '1,450.5000 KRW / EUR');
   });
 
   it("writes the totals, the notice and the rate in the viewer's locale", async () => {
@@ -195,9 +197,9 @@ describe('ReceiptSummary', () => {
       receiptWith({ total: 17, displayCurrency: 'USD', rate: 1.08, rateDate: '2026-03-06' }),
       'de-DE',
     );
-    await expectRow('Items subtotal', '15,50\u00a0€');
+    await expectRow('Items', '15,50\u00a0€');
     await expectRow('Receipt total', '17,00\u00a0€');
-    await expectRow('Exchange rate (2026-03-06)', '1,0800 USD / EUR');
+    await expectRow('Rate (2026-03-06)', '1,0800 USD / EUR');
     await expect
       .element(screen.getByRole('status'))
       // toHaveTextContent reads each run of whitespace, the no-break space included, as one space.
@@ -210,7 +212,7 @@ describe('ReceiptSummary', () => {
       { cardTipEur: 'two euros' },
       [
         ['Currency', 'EUR'],
-        ['Items subtotal', '€15.50'],
+        ['Items', '€15.50'],
         ['Card tip', "two euros Can't read this amount"],
         ['Card total', '€15.50'],
       ],
@@ -220,7 +222,7 @@ describe('ReceiptSummary', () => {
       { cashTipEur: '2,00' },
       [
         ['Currency', 'EUR'],
-        ['Items subtotal', '€15.50'],
+        ['Items', '€15.50'],
         ['Card total', '€17.50'],
         ['Cash tip', "2,00 Can't read this amount"],
       ],
@@ -248,10 +250,8 @@ describe('ReceiptSummary', () => {
     const { screen } = await renderSummary(
       receiptWith({ displayCurrency: 'USD', rate: 1.08, rateDate: '20th of November' }),
     );
-    const term = screen.getByRole('term').filter({ hasText: 'Exchange rate' });
-    await expect
-      .element(term)
-      .toHaveTextContent("Exchange rate (20th of November) Can't read this date");
+    const term = screen.getByRole('term').filter({ hasText: /^Rate/ });
+    await expect.element(term).toHaveTextContent("Rate (20th of November) Can't read this date");
     await expect.element(term.getByText("Can't read this date")).toBeVisible();
     await expect
       .element(screen.getByRole('definition').and(screen.getByText('1.0800 USD / EUR')))
@@ -300,14 +300,14 @@ describe('ReceiptSummary: on a phone', () => {
     );
     const root = screen.container.ownerDocument.documentElement;
     return {
-      term: screen.getByRole('term').filter({ hasText: 'Exchange rate' }),
+      term: screen.getByRole('term').filter({ hasText: /^Rate/ }),
       fitsWidth: () => root.scrollWidth <= root.clientWidth,
     };
   }
 
   it.each([320, 390])("keeps the rate's date on one line, on a %ipx screen", async (width) => {
     const { term, fitsWidth } = await renderOnPhone(width, '2026-03-06');
-    await expect.element(term).toHaveTextContent('Exchange rate (2026-03-06)');
+    await expect.element(term).toHaveTextContent('Rate (2026-03-06)');
     expect(linesSpannedBy(term, '(2026-03-06)')).toBe(1);
     expect(fitsWidth()).toBe(true);
   });
@@ -317,7 +317,7 @@ describe('ReceiptSummary: on a phone', () => {
     'theFridaybeforelastjustafterthebankclosed',
   ])("wraps a rate's date that isn't a date, %s, inside a 320px screen", async (written) => {
     const { term, fitsWidth } = await renderOnPhone(320, written);
-    await expect.element(term).toHaveTextContent(`Exchange rate (${written}) Can't read this date`);
+    await expect.element(term).toHaveTextContent(`Rate (${written}) Can't read this date`);
     expect(fitsWidth()).toBe(true);
   });
 });

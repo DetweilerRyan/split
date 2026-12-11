@@ -15,11 +15,10 @@ async function setup(names: readonly string[], doc = new Y.Doc()) {
   const store = storeOver(doc);
   names.forEach((name) => store.addParticipant(name));
   const registrar = { store, setIdentity: vi.fn() };
-  const showToast = vi.fn();
   const savedIdentity = createSavedIdentity(fakeDevice());
   const hook = await renderHook(() => {
     const snapshot = useReceiptStore(store);
-    return useIdentity(registrar, roomId, snapshot.participants, showToast, savedIdentity);
+    return useIdentity(registrar, roomId, snapshot.participants, savedIdentity);
   });
   function current() {
     return hook.result.current;
@@ -27,7 +26,7 @@ async function setup(names: readonly string[], doc = new Y.Doc()) {
   function participantNames() {
     return store.getSnapshot().participants.map((person) => person.name);
   }
-  return { act: hook.act, current, participantNames, showToast };
+  return { act: hook.act, current, participantNames };
 }
 
 describe('useIdentity', () => {
@@ -69,28 +68,18 @@ describe('useIdentity', () => {
     await hook.act(() => hook.current().add(' SAM '));
     expect(hook.participantNames()).toEqual(['Alex', 'Sam']);
     expect(hook.current().activeId).toBe('p-sam');
-    expect(hook.showToast).not.toHaveBeenCalled();
   });
 
-  it('asks for a name when you join with a blank one, and keeps the picker open', async () => {
-    const hook = await setup(['Alex']);
-    await hook.act(() => hook.current().openPicker());
-    await hook.act(() => hook.current().add('   '));
-    expect(hook.showToast).toHaveBeenCalledExactlyOnceWith('Enter a participant name.');
-    expect(hook.participantNames()).toEqual(['Alex']);
-    expect(hook.current().pickerOpen).toBe(true);
-  });
-
-  it('asks for a letter or number when you join with a name that has neither', async () => {
-    const hook = await setup(['Alex']);
-    await hook.act(() => hook.current().openPicker());
-    await hook.act(() => hook.current().add('!!!'));
-    expect(hook.showToast).toHaveBeenCalledExactlyOnceWith(
-      'Enter a name with at least one letter or number.',
-    );
-    expect(hook.participantNames()).toEqual(['Alex']);
-    expect(hook.current().pickerOpen).toBe(true);
-  });
+  it.each(['   ', '!!!'])(
+    'adds nobody, and keeps the picker open, when you join as %j, which names nobody',
+    async (name) => {
+      const hook = await setup(['Alex']);
+      await hook.act(() => hook.current().openPicker());
+      await hook.act(() => hook.current().add(name));
+      expect(hook.participantNames()).toEqual(['Alex']);
+      expect(hook.current().pickerOpen).toBe(true);
+    },
+  );
 
   it('makes you a participant stored under an older id when you join with their name', async () => {
     const doc = new Y.Doc();
@@ -103,7 +92,6 @@ describe('useIdentity', () => {
     await hook.act(() => hook.current().add('José'));
     expect(hook.participantNames()).toEqual(['José']);
     expect(hook.current().activeId).toBe('p-jos');
-    expect(hook.showToast).not.toHaveBeenCalled();
   });
 
   it('removes a participant, and moves you to the first one left when it was you', async () => {

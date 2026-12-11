@@ -3,7 +3,7 @@ import { fontHosts, fontStylesheet } from './fonts';
 import './index.css';
 
 export const metadata: Metadata = {
-  title: 'SplitSmart P2P — Live Euro & USD Receipt Splitter',
+  title: 'SplitSmart — split the bill at the table',
   description: 'Split a shared receipt in real time with friends.',
 };
 
