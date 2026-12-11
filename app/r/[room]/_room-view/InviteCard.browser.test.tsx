@@ -3,6 +3,7 @@ import { commands, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import type { ReactNode } from 'react';
 import { participantNamed } from '@/sync/receiptStore.testing';
+import { qrSvgPath } from '@/utils/qr';
 import { RoomBar } from './_app-bar/RoomBar';
 import { InviteCard } from './InviteCard';
 import { fakeScheduler } from './scheduler.testing';
@@ -63,6 +64,12 @@ describe('InviteCard', () => {
     expect(screen.getByRole('button', { name: card, exact: true }).element().contains(hide)).toBe(
       false,
     );
+  });
+
+  it("draws the room's link as its code", async () => {
+    const { screen } = await renderCard();
+    const drawing = screen.getByTestId('invite-qr').element().querySelector('path');
+    expect(drawing?.getAttribute('d')).toBe(qrSvgPath(url).path);
   });
 
   it.each([

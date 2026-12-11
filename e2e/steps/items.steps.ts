@@ -23,9 +23,11 @@ When(
 );
 
 Then(
-  '{word} sees the items, unclaimed, at these prices:',
-  async ({ actorCalled }, person: string, table: DataTable) => {
-    await expect(actorCalled(person).answer(ItemRows)).toHaveText(UnclaimedLines(table.hashes()));
+  '{word} sees the items, unclaimed, at these prices on opening the room link {word} was given:',
+  async ({ actorCalled }, person: string, assistant: string, table: DataTable) => {
+    const actor = actorCalled(person);
+    await actor.attemptsTo(OpenRoomLinkFrom(actorCalled(assistant)));
+    await expect(actor.answer(ItemRows)).toHaveText(UnclaimedLines(table.hashes()));
   },
 );
 

@@ -249,8 +249,9 @@ export function JoinFullRoomOf(host: Actor): Task {
 export const roomWindows = ['share', 'restaurant details', "who's at the table"] as const;
 export type RoomWindow = (typeof roomWindows)[number];
 
-/** Opens the ⋮ menu in the room's bar. */
+/** Opens the ⋮ menu in the room's bar, unless it's open, so a looking step can perform it again. */
 export async function OpenTheMenu(actor: Actor): Promise<void> {
+  if (await actor.page.getByRole('menu').isVisible()) return;
   await actor.page.getByRole('banner').getByRole('button', { name: 'More actions' }).click();
 }
 

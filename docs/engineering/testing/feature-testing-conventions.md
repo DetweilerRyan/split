@@ -33,14 +33,19 @@ This document holds the rules those kinds share. [Testing conventions](testing-c
   - **Make an action that only sets the scene a `Given`,** another actor's included.
   - **Otherwise, split a scenario whose actions each have an outcome worth checking.**
   - **When one actor's action is under test and another only looks at the result, make the looking part of the outcome.** For example: `When Claude books a table for six`, then `Then Alice sees the booking on opening the invite`.
-  - **Name the looking action in the first Then step only.**
+  - **Name the looking action in any Then step that needs it, first or later,** such as `And Bob sees the booking on opening the invite`.
+  - **Write a looking action's task so performing it again changes nothing.** Then one step wording serves as the first Then or a later one, with no second wording.
 - **Treat each `And` after a `Then` as a Then step** in the rules on Then steps.
 - **Name who sees the outcome in every Then step, and never two people in one step.** For example: `Then Alice sees Bob's claim on the fries`, then `And Bob sees Alice's claim on the fries`.
   - **For a tool, name its user's result in the outcome,** such as "Lee's build fails".
 - **Keep a scenario to the steps its rule needs.**
 - **Use real-looking data,** such as a margherita at $14.50 rather than "item 1".
-- **Prefer five steps or fewer.** When a scenario needs more, write higher-level steps.
-  - **Count a `Background:`'s steps toward each scenario's five.**
+- **Prefer five steps or fewer.** Count every step, including a `Background:`'s, toward each scenario's five.
+- **When a scenario passes five steps, bring it back to five:**
+  - **Write higher-level steps for its setup.**
+  - **Or cut the checks that aren't essential to its rule,** and test them in the component's browser tests or stories instead. Before cutting one, find the test or story that covers it, or add one.
+  - **Or split the scenario by rule,** one rule to a scenario.
+  - **Never merge checks into a bigger Then step, and never raise the limit.** Each Then step keeps one check.
 - **Say what the user does and gets, not how the system does it.**
 - **Reword a step in its user's words if its wording would change with the implementation.**
 - **Ban a new word for how the system is built in the `.gplintrc`.** Its `no-restricted-patterns` list fails on such words.

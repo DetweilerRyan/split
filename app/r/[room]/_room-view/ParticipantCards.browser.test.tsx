@@ -99,6 +99,23 @@ describe('ParticipantCards', () => {
       .toBeVisible();
   });
 
+  it('splits a shared item evenly between the people who claimed it', async () => {
+    const plain = dinnerWith({ cardTipEur: 0, cashTipEur: 0, bankUsd: 0, displayCurrency: '' });
+    const shared = {
+      ...plain,
+      items: plain.items.map((item) =>
+        item.name === 'Meal B' ? { ...item, claims: { [ryan]: true, [jameson]: true } } : item,
+      ),
+    };
+    const { card } = await renderCards(shared);
+    await expect
+      .element(card('Ryan').getByText(/^Items/))
+      .toHaveTextContent('Items €118.50 · tips €0.00');
+    await expect
+      .element(card('Jameson').getByText(/^Items/))
+      .toHaveTextContent('Items €18.50 · tips €0.00');
+  });
+
   it('marks totals at an estimated rate, with the rate’s date', async () => {
     const { region, card } = await renderCards(
       dinnerWith({ bankUsd: 0, rate: 1.2, rateDate: '2026-03-06' }),
