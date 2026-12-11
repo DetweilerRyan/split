@@ -32,6 +32,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    - every check in [`AGENTS.md`'s definition of done](../../AGENTS.md#definition-of-done) passed in your local run, on the commit you pushed;
    - any [CI](../engineering/ci.md) run on that commit has passed;
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
+   - any review round has ended and its findings are fixed or answered, as step 5 says;
    - every question for the owner has been answered.
 
    ```bash
@@ -104,7 +105,7 @@ The owner reads the description, not the diff, to decide what to look at.
 - **Decisions made:** the record of every decision the issue didn't settle. The owner can overrule one here without it blocking the work.
   - **Each choice the session made,** with the alternative and a one-line reason.
   - **Each decision the owner made outside the issue,** quoting the owner's words, with where and when they were given, as [Revising work](revising-work.md) says.
-- **For the owner to confirm:** only questions the session can't settle from the repository or the issue, and each instruction left out for breaking a principle. Say "nothing" when there is nothing.
+- **For the owner to confirm:** only questions the repository and the issue can't settle, and each instruction left out for breaking a principle. Say "nothing" when there is nothing.
 - **Changed test expectations:** each assertion the pull request changes in an existing test, with the reason, which a [review](reviewing-work.md) checks. "Nothing" when there is nothing. Adding a test is not a change; editing or deleting what one expects is.
 - **Verification:** which checks you ran and their result, and what was not verified. A skipped step is said to be skipped.
 - **Links:** each issue it closes or relates to (`Closes #<n>` closes the issue on merge). Give each closed issue its own `Closes #<n>`.
