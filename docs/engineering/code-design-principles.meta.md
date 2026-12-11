@@ -258,7 +258,10 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
 - **The two "wrong" examples are merges the owner rejected on #363,** with made-up names: [a mode option](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386) added only to merge two functions, and [props stated in another component's terms](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
 - **The rule bans building a module's interface from the interface of a module it uses,** so its wording rules out the props example. The [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7627646440) on [#371](https://github.com/DetweilerRyan/split/pull/371), on 2026-12-11.
   - **Why it's there:** [#371's independent review](https://github.com/DetweilerRyan/split/pull/371) found that the knowledge test alone let a card share the map's type with `Pick`, since forwarded props change with the map.
-  - **The first wording,** "Let each module state the interface it takes in its own terms, not through another module's type", was too broad. On 2026-12-11, `main` had three things it forbade that are fine: `roomSlots.tsx` fitting the root to `ReceiptEditor`'s declared type, which is inversion done right; `DecimalInput` extending `<input>`'s props; and shared domain types, such as the `Route` in the rule's own right example.
+  - **The first wording was too broad:** "Let each module state the interface it takes in its own terms, not through another module's type". On 2026-12-11, `main` had three things it forbade that are fine:
+    - `roomSlots.tsx`, a composition root, typing what it passes by its receivers' declared types. The owner's root decision below allows it.
+    - `DecimalInput` extending `<input>`'s props, an is-a wrapper.
+    - shared domain types, such as the `Route` in the rule's own right example.
   - **Not in principle 1:** it would need the same narrowing there, and would stretch [#372](https://github.com/DetweilerRyan/split/pull/372)'s dependency-inversion rule beyond injected dependencies, into ordinary composition.
   - **Two clauses defer to _core and shell_,** added when #371 was rebased onto [#372](https://github.com/DetweilerRyan/split/pull/372) on 2026-12-11, and reworded after its post-rebase review that day. "The interface of a module it uses" would otherwise forbid what _core and shell_ allows, so the principles would contradict each other.
     - **The vocabulary types and platform interfaces it lets code use as its own terms,** such as an event's type, in the rendered-child case too.
@@ -268,15 +271,18 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
 - **A wrapper means an is-a wrapper,** the [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632557081) on [#371](https://github.com/DetweilerRyan/split/pull/371), given in a Claude Code session on 2026-12-11, after the review of fe99322.
   - **Why the review asked:** "a wrapper that extends the element it wraps" let `TripMapProps & { title: string }` back in, by calling the card a wrapper of the map.
   - **May extend:** a wrapper that renders one element and forwards its remaining props to it, whether a host element or a component, such as a `PrimaryButton` extending `Button`'s props.
-  - **Declares its own props:** a component that composes the child among other content, such as a `TripCard` showing a title and a map.
-  - **Research the owner cited:** extending a wrapped element's props is the mainstream React and TypeScript pattern, for host elements and components alike ([Total TypeScript](https://totaltypescript.com/concepts/react-componentprops-type-helper), [React TypeScript Cheatsheet](https://react-typescript-cheatsheet.netlify.app/docs/reference/ComponentProps), [Steve Kinney](https://stevekinney.com/courses/react-typescript/mirror-dom-props), [SitePoint](https://www.sitepoint.com/html-element-extend-properties-typescript)). The coupling warning is about components that merely use another component's types ([dev.to](https://dev.to/k9morphed/why-you-might-not-want-to-reuse-your-api-types-2898)).
-- **A vocabulary type applied to our own child is still that child's interface.** The same review found that `Pick<ComponentProps<typeof TripMap>, …>` passed the vocabulary-type exemption while building the card's props from the map's. _Core and shell_'s exemption is for the framework's terms, not for reaching another component's props through them. A wrapper of a library component extends its props under the is-a rule, so no library exemption is needed.
-- **The `TripCard` wrong example shows all three forms** the reviews found: a `Pick`, an intersection, and a `Pick` through `ComponentProps`.
-
-### "Injection point" renamed
-
-- **On 2026-12-11, [#372](https://github.com/DetweilerRyan/split/pull/372) renamed "injection point" to "a seam that swaps a whole collaborator",** defined once in "When two principles pull apart". The owner said `deps` are dependency injection, so "injection point" no longer named only a seam ([note on #371](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7631064300)). Principle 4 took the new term when #371 was rebased that day.
-- **Entries in this sidecar dated before that keep the former term,** marked where they use it.
+  - **Declares its own props:** a component that composes the child among unrelated content, such as a `TripCard` showing a title and a map.
+- **A wrapper may render its own small parts, and may `Omit`.** The [owner decided](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632737468) it on #371 in a Claude Code session on 2026-12-11, after the review of 33050cf. The owner's words: "A field with its own error message is an is-a wrapper." On 2026-12-11, `DecimalInput` was one, an input with its own error message.
+- **Sources for the wrapper rule,** checked on 2026-12-11:
+  - [Total TypeScript](https://totaltypescript.com/concepts/react-componentprops-type-helper) extends both a DOM element's props and a third-party component's with `ComponentProps`.
+  - [React TypeScript Cheatsheet](https://react-typescript-cheatsheet.netlify.app/docs/reference/ComponentProps) uses `ComponentProps` for both a host element and a component.
+  - [Steve Kinney](https://stevekinney.com/courses/react-typescript/mirror-dom-props) has an `Input` extending `<input>`'s props that renders its own label and error message.
+  - [SitePoint](https://www.sitepoint.com/html-element-extend-properties-typescript), which the owner cited for host elements, refused automated fetches with a 403, so it wasn't checked.
+  - **On reusing another component's types:** the owner cited a dev.to article that returned 404 on 2026-12-11. In its place, a [reader's comment](https://dev.to/frontendtony/comment/2152e) on a dev.to post says "I wouldn't export the SignupFormProps", to avoid tight coupling. It's a weak source, kept as the only one found.
+- **A vocabulary type applied to a component is still that component's interface,** ours or a library's. The review of fe99322 found that `Pick<ComponentProps<typeof TripMap>, …>` passed the vocabulary-type exemption. The review of 33050cf, on 2026-12-11, found the same hole for a library component. _Core and shell_'s exemption is for the framework's terms, not for reaching a component's props through them. A true wrapper of a library component extends its props under the is-a rule.
+- **"Any form, including one member by index",** after the review of 33050cf on 2026-12-11. It found `route: TripMapProps['route']` still passed, as _core and shell_'s rule on an indexed member already said for received dependencies.
+- **A composition root may type what it passes by its receivers' declared types.** The [owner decided](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632737468) it on #371 in a Claude Code session on 2026-12-11. The owner's reason: fitting real implementations to the interfaces declared below it "is a root's job", so those types are how the fit gets checked. So the rule applies to code below a root.
+- **The `TripCard` wrong example shows all four forms** the reviews found: a `Pick`, an intersection, a `Pick` through `ComponentProps`, and an indexed member.
 
 ### Clone detectors, tried and rejected
 
@@ -288,6 +294,11 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - the merges that stayed were small, private helpers.
 - **Why:** a clone detector measures similar text, while this test is about shared knowledge, and similar-looking text is the case _earned complexity_ warns against merging. A list of clones reads as a to-do list, which pushes towards merging even when each finding is judged.
 - **The deferred checker for Gherkin step wording:** [feature testing conventions' sidecar](testing/feature-testing-conventions.meta.md#linting-and-formatting-features) records how this decision bears on it.
+
+## "Injection point" renamed
+
+- **On 2026-12-11, [#372](https://github.com/DetweilerRyan/split/pull/372) renamed "injection point" to "a seam that swaps a whole collaborator",** defined once in "When two principles pull apart". The owner said `deps` are dependency injection, so "injection point" no longer named only a seam ([note on #371](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7631064300)). Principle 4 took the new term when #371 was rebased that day.
+- **Entries in this sidecar dated before that keep the former term,** marked where they use it.
 
 ## How the document is written
 
