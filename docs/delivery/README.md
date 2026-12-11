@@ -25,7 +25,7 @@ stateDiagram-v2
     reviewing --> draft: findings fixed
     draft --> ready: checks pass
     ready --> revising: owner's feedback
-    ready --> draft: main moves or a check fails
+    ready --> draft: a review starts, main moves or a check fails
     revising --> reviewing: change made
     ready --> cleaning: owner merges
     cleaning --> [*]

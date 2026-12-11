@@ -14,7 +14,7 @@ Some code in this repository may import only from certain places. [rev-dep](http
 
 **Only `app/api/` may import a file under `app/api/`,** so [server-only code](code-layout.md#where-a-module-goes) can't reach a browser bundle. rev-dep's `restrictedDirectImportersDetection` checks it, and reports a breach under `Restricted Direct Importers Issues`.
 
-**Only `scripts/oxcrap/` may import a file under `scripts/oxcrap/`,** so oxCrap stays a tool of its own, sharing no code with the app. The same detection checks it. Wrong: a test outside oxCrap imports a helper from oxCrap's tests, because the two helpers read alike.
+**Only `scripts/oxcrap/` may import a file under `scripts/oxcrap/`,** so oxCrap stays a tool of its own, sharing no code with the rest of the repository. The same detection checks it. Wrong: a test outside oxCrap imports a helper from oxCrap's tests, because the two helpers read alike.
 
 **Only Vitest tests (`.test.` files), [stories](stories.md) (`.stories.tsx` files) and other `.testing` files may import a [test helper](testing/testing-conventions.md#which-project-a-test-belongs-in),** a file whose name holds `.testing.`, so test-only code can't reach the app. The same detection checks it.
 

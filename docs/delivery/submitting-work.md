@@ -39,12 +39,12 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    ```
 
 5. **Put it back to draft when the work reopens:**
-   - **a review starts,** including a further independent review of a pull request that's already ready;
+   - a review the session runs or asks for starts, including a further independent review of a pull request that's already ready;
    - a review finds something to fix;
    - a new decision changes it;
    - a rebase conflicts.
 
-   After a review starts, keep it a draft until the review's findings are fixed. For the owner's feedback, follow [Revising work](revising-work.md). Wrong: starting a review of a ready pull request, and asking the owner in a message to hold the merge.
+   After such a review starts, keep it a draft until the review ends and its findings are fixed or answered. For the owner's feedback, follow [Revising work](revising-work.md). Wrong: starting a review of a ready pull request, and asking the owner in a message to hold the merge.
 
    ```bash
    gh pr ready <n> --undo
