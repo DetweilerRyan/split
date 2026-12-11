@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
-import type { DataTable } from 'playwright-bdd';
+import { type DataTable, defineParameterType } from 'playwright-bdd';
+import { type Covered, SHARES } from '../screenplay/actor.ts';
 import { Given, Then, When } from '../screenplay/fixtures.ts';
 import {
   theExitCode,
@@ -15,10 +16,24 @@ import {
   runsTheCheck,
   writesFile,
   writesFileWithByteOrderMark,
+  writesFileWithNoFunctions,
   writesFunction,
+  writesFunctionUnder,
   writesReportWithoutFunctions,
   writesUntestedFunctions,
 } from '../screenplay/tasks.ts';
+
+// `{share}`: how much of a file the tests ran, all or none. A step naming any other word matches
+// no definition, so running the features fails on it.
+defineParameterType({
+  name: 'share',
+  regexp: new RegExp(SHARES.join('|')),
+  transformer: (text: string): Covered => {
+    const share = SHARES.find((candidate) => candidate === text);
+    if (share === undefined) throw new Error(`"${text}" isn't all or none.`);
+    return share;
+  },
+});
 
 Given(
   '{word} has a function {string} with complexity {int} in {string}',
@@ -28,8 +43,8 @@ Given(
 );
 
 Given(
-  '{word} has a function {string} with complexity {int} in {string}, which the tests ran {word} of',
-  ({ actorCalled }, name: string, fn: string, complexity: number, path: string, share: string) => {
+  '{word} has a function {string} with complexity {int} in {string}, which the tests ran {share} of',
+  ({ actorCalled }, name: string, fn: string, complexity: number, path: string, share: Covered) => {
     actorCalled(name).attemptsTo(writesFunction(path, fn, complexity), runsTests(path, share));
   },
 );
@@ -42,18 +57,15 @@ Given(
 );
 
 Given(
-  '{word} has a file {string} with no functions, which the tests ran {word} of',
-  ({ actorCalled }, name: string, path: string, share: string) => {
-    actorCalled(name).attemptsTo(
-      writesFile(path, 'export const keep = 1;'),
-      runsTests(path, share),
-    );
+  '{word} has a file {string} with no functions, which the tests ran {share} of',
+  ({ actorCalled }, name: string, path: string, share: Covered) => {
+    actorCalled(name).attemptsTo(writesFileWithNoFunctions(path), runsTests(path, share));
   },
 );
 
 Given(
-  '{word} has a file {string}, which the tests ran {word} of:',
-  ({ actorCalled }, name: string, path: string, share: string, text: string) => {
+  '{word} has a file {string}, which the tests ran {share} of:',
+  ({ actorCalled }, name: string, path: string, share: Covered, text: string) => {
     actorCalled(name).attemptsTo(writesFile(path, text), runsTests(path, share));
   },
 );
@@ -61,17 +73,14 @@ Given(
 Given(
   '{word} has added a file {string} with no functions since the tests ran',
   ({ actorCalled }, name: string, path: string) => {
-    actorCalled(name).attemptsTo(
-      writesFile(path, 'export const keep = 1;'),
-      changesAfterTheTests(path),
-    );
+    actorCalled(name).attemptsTo(writesFileWithNoFunctions(path), changesAfterTheTests(path));
   },
 );
 
 Given(
   '{word} has a file {string} with no functions',
   ({ actorCalled }, name: string, path: string) => {
-    actorCalled(name).attemptsTo(writesFile(path, 'export const keep = 1;'));
+    actorCalled(name).attemptsTo(writesFileWithNoFunctions(path));
   },
 );
 
@@ -99,7 +108,7 @@ Given(
     path: string,
     comment: string,
   ) => {
-    actorCalled(name).attemptsTo(writesFunction(path, fn, complexity, `${comment}\n`));
+    actorCalled(name).attemptsTo(writesFunctionUnder(comment, path, fn, complexity));
   },
 );
 
@@ -108,8 +117,8 @@ Given('{word} has a help page {string}', ({ actorCalled }, name: string, path: s
 });
 
 Given(
-  "{word}'s tests ran {word} of {string}",
-  ({ actorCalled }, name: string, share: string, path: string) => {
+  "{word}'s tests ran {share} of {string}",
+  ({ actorCalled }, name: string, share: Covered, path: string) => {
     actorCalled(name).attemptsTo(runsTests(path, share));
   },
 );

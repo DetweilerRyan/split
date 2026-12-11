@@ -119,6 +119,10 @@ describe('merge', () => {
       helpUrl: 'b.md',
     });
   });
+
+  it('replaces the config’s files with the command line’s, rather than adding to them', () => {
+    expect(merge({ files: ['lib/**'] }, { files: ['src/a.ts'] }).files).toEqual(['src/a.ts']);
+  });
 });
 
 describe('configuration_schema.json', () => {

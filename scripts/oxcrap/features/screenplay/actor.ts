@@ -17,7 +17,8 @@ export type Run = {
 };
 
 /** A file's share of a test run: every statement in it ran, or none did. */
-export type Covered = 'all' | 'none';
+export const SHARES = ['all', 'none'] as const;
+export type Covered = (typeof SHARES)[number];
 
 /** What an actor can remember between steps. */
 export type Notes = {

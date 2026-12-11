@@ -22,9 +22,24 @@ export function functionSource(name: string, complexity: number) {
   return `export function ${name}(n: number) {\n${ifs.join('\n')}\n  return -1;\n}\n`;
 }
 
-/** Writes a file holding one function with the given complexity, below `above` if given. */
-export function writesFunction(path: string, name: string, complexity: number, above = ''): Task {
-  return writesFile(path, `${above}${functionSource(name, complexity)}`);
+/** Writes a file holding one function with the given complexity. */
+export function writesFunction(path: string, name: string, complexity: number): Task {
+  return writesFile(path, functionSource(name, complexity));
+}
+
+/** Writes a file holding one function with the given complexity, with `comment` on the line above. */
+export function writesFunctionUnder(
+  comment: string,
+  path: string,
+  name: string,
+  complexity: number,
+): Task {
+  return writesFile(path, `${comment}\n${functionSource(name, complexity)}`);
+}
+
+/** Writes a file that declares no function. */
+export function writesFileWithNoFunctions(path: string): Task {
+  return writesFile(path, 'export const keep = 1;');
 }
 
 /**
@@ -32,12 +47,11 @@ export function writesFunction(path: string, name: string, complexity: number, a
  * coverage.json as the run would: one statement per non-blank line of each file it ran. It's
  * written now, so it's newer than the code written before it.
  */
-export function runsTests(path: string, covered: string): Task {
+export function runsTests(path: string, covered: Covered): Task {
   return (actor) => {
-    if (covered !== 'all' && covered !== 'none') throw new Error(`"${covered}" isn't all or none.`);
     const before = actor.has('coverage') ? actor.recall('coverage') : undefined;
     const runs = new Map<string, Covered>(before);
-    runs.set(path, covered as Covered);
+    runs.set(path, covered);
     actor.remember('coverage', runs);
     const report: Record<string, unknown> = {};
     for (const [file, share] of runs) {
@@ -103,6 +117,9 @@ export function writesUntestedFunctions(rows: readonly TableRow[]): Task {
   return (actor) => {
     for (const row of rows) {
       const complexity = Number(cell(row, 'complexity'));
+      if (!Number.isInteger(complexity) || complexity < 1) {
+        throw new Error(`"${cell(row, 'complexity')}" isn't a complexity, a whole number from 1.`);
+      }
       actor.attemptsTo(writesFunction(cell(row, 'file'), cell(row, 'function'), complexity));
     }
     for (const row of rows) actor.attemptsTo(runsTests(cell(row, 'file'), 'none'));
