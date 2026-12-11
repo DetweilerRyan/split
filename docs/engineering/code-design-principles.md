@@ -137,19 +137,18 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Keep code beside its one user.** [Code layout](code-layout.md) says where that is, and when the code moves. Two similar pieces of code are cheaper than the wrong shared one.
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
-- **Don't build a module's interface from that of a child it renders or a hook it calls,** such as a parent's props from its child's. A helper component in the same file is part of the code, not a receiver. The props the module declares for it are its own, but may not be built from another file's child or hook.
+- **Don't build a module's interface from that of a child it renders or a hook it calls,** such as a parent's props from its child's. A helper component or hook in the same file is part of the code, not a receiver. The types the module declares for it are its own, but may not be built from another file's child or hook.
   - **Apply it below a composition root.**
-  - **Don't apply it inside [one of our own layers](composition-roots.md#our-own-layers-and-libraries).** There, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s same-layer types stand.
-  - **An adapter may hand its layer's types to its library, or derive types from that library.**
-  - **Count a deep module's internal layers once they're earned.** Each is then exempt the way one of our own layers is.
+  - **Don't apply it inside [one of our own layers](composition-roots.md#our-own-layers-and-libraries).** There, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s same-layer types stand. An adapter may pass them to its library, or derive types from that library.
+  - **Count a deep module's internal layers once they're [earned](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it).** Each then exempts only code inside that deep module, the way one of our own layers does. It never exempts UI code.
   - **A root may type what it passes by the types its receivers declare,** since fitting implementations to them is its job.
   - **So may the module that renders the real components into a container's slots for its root,** as [React](react.md#containers) says. Only the root and stories import it.
   - **Tests, stories and test helpers, such as a `.testing` fake, count as roots for this rule.**
   - **Pass a child in rather than a dependency through.** When a component passes a store, service or collaborator on to a child, take the child in instead, even if it also calls the dependency. Take it as an element or `children`, as [React](react.md#code-design-principles) says, or through `slots` if it's a container.
-  - **If it must carry the dependency, declare its type in its own terms,** not by an interface another module of ours declares. That holds whether it passes the dependency to a child, a hook or a function. The compiler checks the fit.
+  - **If it must carry the dependency, declare its type in its own terms,** not by an interface another module of ours declares. That holds whether it passes the dependency to a child, a hook or a function in another file. The compiler checks the fit.
   - **Banned, below a root and outside an is-a wrapper:**
     - **a receiver's own interface:** anything a child it renders or a hook it calls declares for what it receives, in any form. That covers a `Pick`, `&`, `Omit`, `ComponentProps`, an indexed member, and its exported name. A private helper function that returns one is part of the component that passes the value on. A type written out in the code's own words is its own, even when it matches the child's exactly;
-    - **a dependency's interface the code passes on:** an interface another module of ours declares for a store, service or collaborator. It's banned when the code passes that dependency to a module in another file: a child, a hook or a plain function. That holds even if it also calls the dependency. A helper component in the same file is the code's own.
+    - **a dependency's interface the code passes on:** an interface another module of ours declares for a store, service or collaborator. It's banned when the code passes that dependency to a module in another file: a child, a hook or a plain function. That holds even if it also calls the dependency. A helper component or hook in the same file is the code's own.
   - **Allowed: every other kind,** such as:
     - **values:** domain types, plain data, and immutable value objects such as a Temporal value or a read-only URL;
     - **the platform and library vocabulary _core and shell_ lets code use as its own terms;**
@@ -162,7 +161,7 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **The examples below illustrate the kinds; they don't list them.**
 - **For a function or hook in another file, use the named value types it declares.** A function's named value types are shared vocabulary, not its private interface.
   - **Apply it where the bullet above applies.**
-  - **[A receiver's own interface](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) stays banned.**
+  - **[Both banned kinds](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) stay banned.**
   - **Derive a type from a function's or hook's signature only in a wrapper that forwards to it.** That covers `Parameters`, `ReturnType` and an indexed member of either.
   - **When a function or hook names no type, declare your own, or give it a named type.**
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
