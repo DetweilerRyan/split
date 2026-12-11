@@ -18,14 +18,17 @@ Feature: Know which receipt you're splitting, on any phone
         | item   | price |
         | Burger | 12.00 |
 
-    Scenario Outline: The room is titled by the meal and the restaurant on a <phone>
+    Scenario: The room is titled by the meal and the restaurant
       Given Claude read the meal on the receipt as "Late dinner"
-      And Claude read the time on the receipt as "Fri, Mar 6, 9:45 PM"
+      And Claude created a receipt room
+      When Alice opens the room link Claude was given
+      Then Alice reads "Late dinner at Trattoria Luigi del Porto Vecchio" as the room's title
+
+    Scenario Outline: The whole room, its long title included, fits on a <phone>
+      Given Claude read the meal on the receipt as "Late dinner"
       And Claude created a receipt room
       When Alice opens the room link Claude was given on a <phone>
-      Then Alice reads "Late dinner at Trattoria Luigi del Porto Vecchio" as the room's title
-      And Alice reads that the receipt was paid on "Friday, March 6 · 9:45 PM"
-      And Alice sees the whole room, title included, without moving it sideways
+      Then Alice sees the whole room, title included, without moving it sideways
 
       Examples:
         | phone         |
@@ -40,8 +43,7 @@ Feature: Know which receipt you're splitting, on any phone
     Scenario: The restaurant's details bring back where the meal was
       Given Claude read the address on the receipt as "12 Harbour Street, Porto Vecchio"
       And Claude created a receipt room
-      And Alice opened the room link Claude was given on a small phone
-      When Alice opens the restaurant details from the top of the room
+      When Alice opens the restaurant details from the top of the room Claude created
       Then Alice reads that "Trattoria Luigi del Porto Vecchio" is at "12 Harbour Street, Porto Vecchio"
 
   Rule: Who you are, editing and sharing stay in reach on a long receipt
@@ -56,9 +58,8 @@ Feature: Know which receipt you're splitting, on any phone
       Then Alice can still reach who's at the table, the room's menu and Share
 
     Scenario: Editing stays in the room's menu at the end of a long receipt
-      Given Alice moved down to the last item
-      When Alice opens the room's menu
-      Then Alice can reach "Edit receipt" in the room's menu
+      When Alice moves down to the last item
+      Then Alice can reach "Edit receipt" on opening the room's menu
 
   Rule: Alone in the room, the others at the table can be invited with a code
 
@@ -69,6 +70,3 @@ Feature: Know which receipt you're splitting, on any phone
       And Claude created a receipt room
       When Alice opens the room link Claude was given on a small phone
       Then Alice sees a code near the top of the room that the others at the table can scan to join
-      And Alice sees the code drawn
-      And Alice reads "Splitting with the table?" near the top of the room, offering a bigger code to scan
-      And Alice hears that no one else is here

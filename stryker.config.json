@@ -13,6 +13,7 @@
     "!scripts/oxcrap/oxcrap.ts"
   ],
   "disableTypeChecks": false,
+  "concurrency": 8,
   "thresholds": { "high": 100, "low": 99, "break": 99 },
   "reporters": ["clear-text", "progress", "html", "json"],
   "htmlReporter": {

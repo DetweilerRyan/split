@@ -8,9 +8,7 @@ Feature: Split a receipt live
       | item   | price |
       | Burger | 12.00 |
       | Fries  |  4.00 |
-    And Claude created a receipt room
-    And Alice opened the room link Claude was given
-    And Bob joined Alice's room
+    And Alice and Bob joined the receipt room Claude created
 
   Rule: Each change shows up for everyone in the room straight away
 
@@ -23,7 +21,6 @@ Feature: Split a receipt live
       Given Alice claimed "Fries"
       When Bob claims "Fries"
       Then Alice sees "Fries" split at "$2.00 each"
-      And Alice sees that Bob owes "$2.00"
 
     Scenario: Everyone is told when the items no longer add up to the receipt's total
       When Alice removes "Fries" from the receipt

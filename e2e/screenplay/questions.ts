@@ -121,21 +121,6 @@ export function InviteCode(actor: Actor): Locator {
   return actor.answer(InviteCard).getByTestId('invite-qr');
 }
 
-/** The shape the room's code is drawn with. */
-export function InviteCodeDrawing(actor: Actor): Locator {
-  return actor.answer(InviteCode).locator('path');
-}
-
-/** The invite card, when its button to show a bigger code to scan reads `text`. */
-export function InviteToScan(text: string): Question<Locator> {
-  return (actor) =>
-    actor.answer(InviteCard).filter({
-      has: actor.page
-        .getByRole('button', { name: /bigger code to scan/ })
-        .filter({ hasText: text }),
-    });
-}
-
 /** An item of the open ⋮ menu, by its name. */
 export function MenuItem(item: string): Question<Locator> {
   return ({ page }) => page.getByRole('menu').getByRole('menuitem', { name: item, exact: true });

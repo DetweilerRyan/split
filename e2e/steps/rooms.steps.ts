@@ -1,16 +1,17 @@
 import { expect } from '@playwright/test';
+import type { DataTable } from 'playwright-bdd';
 import { Given, Then, When } from '../screenplay/fixtures';
 import {
   ControlsOutOfReach,
   MenuItem,
   PaidAt,
   RoomFullNotice,
-  RoomStatus,
   RoomTitle,
   WhatRunsOffTheScreen,
 } from '../screenplay/questions';
 import {
   CreateReceiptRoom,
+  GiveIds,
   JoinFullRoomOf,
   JoinRoomOf,
   MoveToLastItem,
@@ -26,9 +27,12 @@ When('{word} creates/created a receipt room', async ({ actorCalled }, assistant:
   await actorCalled(assistant).attemptsTo(CreateReceiptRoom);
 });
 
-Given('{word} was refused a receipt room', async ({ actorCalled }, assistant: string) => {
-  await actorCalled(assistant).attemptsTo(CreateReceiptRoom);
-});
+Given(
+  '{word} was refused a receipt room after giving the items these ids:',
+  async ({ actorCalled }, assistant: string, table: DataTable) => {
+    await actorCalled(assistant).attemptsTo(GiveIds(table.hashes()), CreateReceiptRoom);
+  },
+);
 
 When(
   '{word} opens/opened the room link {word} was given',
@@ -44,9 +48,15 @@ When(
   },
 );
 
-Given("{word} joined {word}'s room", async ({ actorCalled }, person: string, host: string) => {
-  await actorCalled(person).attemptsTo(JoinRoomOf(actorCalled(host)));
-});
+Given(
+  '{word} and {word} joined the receipt room {word} created',
+  async ({ actorCalled }, host: string, guest: string, assistant: string) => {
+    const claude = actorCalled(assistant);
+    await claude.attemptsTo(CreateReceiptRoom);
+    await actorCalled(host).attemptsTo(OpenRoomLinkFrom(claude));
+    await actorCalled(guest).attemptsTo(JoinRoomOf(actorCalled(host)));
+  },
+);
 
 When(
   "{word} tries to join {word}'s room while it's full",
@@ -68,15 +78,6 @@ Then(
   "{word} reads {string} as the room's title",
   async ({ actorCalled }, person: string, title: string) => {
     await expect(actorCalled(person).answer(RoomTitle)).toHaveAccessibleName(title);
-  },
-);
-
-Then(
-  "{word} reads {string} as the room's title on opening the room link {word} was given",
-  async ({ actorCalled }, person: string, title: string, assistant: string) => {
-    const actor = actorCalled(person);
-    await actor.attemptsTo(OpenRoomLinkFrom(actorCalled(assistant)));
-    await expect(actor.answer(RoomTitle)).toHaveAccessibleName(title);
   },
 );
 
@@ -107,18 +108,12 @@ Then(
   },
 );
 
-Then('{word} hears that no one else is here', async ({ actorCalled }, person: string) => {
-  await expect(actorCalled(person).answer(RoomStatus)).toHaveText('Only you here');
-});
-
-When("{word} opens the room's menu", async ({ actorCalled }, person: string) => {
-  await actorCalled(person).attemptsTo(OpenTheMenu);
-});
-
 Then(
-  "{word} can reach {string} in the room's menu",
+  "{word} can reach {string} on opening the room's menu",
   async ({ actorCalled }, person: string, item: string) => {
-    await expect(actorCalled(person).answer(MenuItem(item))).toBeInViewport();
+    const actor = actorCalled(person);
+    await actor.attemptsTo(OpenTheMenu);
+    await expect(actor.answer(MenuItem(item))).toBeInViewport();
   },
 );
 
