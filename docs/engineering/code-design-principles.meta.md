@@ -269,7 +269,7 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
   - [SitePoint](https://www.sitepoint.com/html-element-extend-properties-typescript), cited for host elements, refused automated fetches with a 403, so it wasn't checked.
 - **A composition root may type what it passes by the types its receivers declare** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632737468)). Fitting implementations to those interfaces "is a root's job". "Principle 4's rule applies to code below a root."
 - **Compose first; otherwise declare your own type** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633116592)). Only a root and the module that renders the real components into a container's slots may use their receivers' declared types.
-  - **Sources, checked on 2026-12-11:** [LogRocket](https://blog.logrocket.com/mitigating-prop-drilling-with-react-and-typescript) presents passing children against prop drilling. [paulund](https://paulund.co.uk/notebook/react/composition-over-prop-drilling-in-react): "If you are passing a prop you won't use at this level, pass a child instead."
+  - **Sources, checked on 2026-12-11:** [LogRocket](https://blog.logrocket.com/mitigating-prop-drilling-with-react-and-typescript) presents passing children against prop drilling. [paulund](https://paulund.co.uk/notebook/react/composition-over-prop-drilling-in-react): "If you are passing a prop you won't use at this level, pass a child instead." The owner's comment paraphrased it.
   - [A dev.to article](https://dev.to/haseeb1009/how-to-reuse-components-props-in-typescript-51m4) shows reusing a child's props type, which the owner judged couples the parent to the child.
   - The consumer owns the abstraction under dependency inversion ([Shilkov](https://mikhail.io/2016/05/dependency-inversion-implies-interfaces-are-owned-by-high-level-modules/)), so _earned complexity_ decides this. The proxy refused [Big Nerd Ranch](https://bignerdranch.com/blog/improving-your-object-design-with-dependency-inversion/ppp), so it wasn't checked.
 - **Plain data is allowed:** "accept the plain-data fix" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203)).
@@ -284,7 +284,7 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
   - [An Effective TypeScript summary](https://skills.sh/marius-townhouse/effective-typescript-skills/function-type-expressions) uses `typeof fn` "to match existing function signatures".
   - The owner cited DDD's shared kernel: small, immutable value types shared by caller and callee. The [shared kernel page](https://ahmed-bhs.github.io/hexagonal-maker-bundle/advanced/shared-kernel.html) opened.
   - [Evans's DDD Reference](https://domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) opened, but the sandbox couldn't extract the PDF's text, so it wasn't checked.
-- **Kind 2 holds even when the code also calls the dependency** ([same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634922062)). The owner's earlier kind 2 was "a dependency's interface the code only passes on", one "the code hands on rather than calls" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). The owner then "confirmed the session's change". "Passing the dependency on is what counts, so the component declares its own type or composes." [Principle 4](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) states it once.
+- **Kind 2 holds even when the code also calls the dependency** ([same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634922062)). The owner's earlier kind 2 was "a dependency's interface the code only passes on", one "the code hands on rather than calls" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). The comment records that the owner confirmed the session's change, with the reason: "Passing the dependency on is what counts, so the component declares its own type or composes." [Principle 4](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) states it once.
 
 - **Kind 2 covers any module in another file** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7635417213)): "a store, service or collaborator that the code passes on to any module in another file, whether a child, a hook or a plain function". This reversed the session's narrowing to "child or hook".
   - "A helper in the same module is still the code's own."
@@ -308,8 +308,9 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
   - **It covers every form derived from a signature:** `Parameters`, `ReturnType` and an indexed member. Each would otherwise reopen the private interface the owner's rule closes.
 - **A type written out in the code's own words is its own,** even when it matches the child's exactly. The compiler checks the fit, which is what the owner's compose-first decision asks.
 - **The function rule's scope,** after the review of fe5fd61:
-  - **It covers a function in another module.** A function in the code's own module, or in the same layer when that layer isn't UI, is exempt. On 2026-12-11, `amount.ts`, `roomSnapshot.ts` and `receiptSeed.ts` in `src/domain/` derived types from their own schemas and functions.
-  - **"Layer" is [code layout](code-layout.md#the-layers)'s, not "our own layers".** `src/domain/` is a layer there but not one of our own layers. `app/` is UI, so a UI layer gets no exemption, or the rule would cover nothing.
+  - **It covers a function in another module.** One in the code's own module, or inside one of our own layers, is exempt. On 2026-12-11, `amount.ts`, `roomSnapshot.ts` and `receiptSeed.ts` in `src/domain/` derived types from their own module's schemas and functions.
+  - **An adapter may derive from its library's functions** when they name no type. This applies the owner's earlier decision that an adapter may hand its layer's types to its library. On 2026-12-11, `yjsProvider.ts` typed a cache as `ReturnType<typeof createClient>`.
+  - **A type declared in the code's own module is its own,** even when a helper component in the same file receives it. This applies the owner's "a helper in the same module is still the code's own" to both kinds. It replaces the session's earlier "a helper component in the same file counts as a child", made after the review of 050fd92.
   - **It covers a hook's signature too,** so `ReturnType<typeof useX>` can't type a child's prop below a root, outside a wrapper that forwards to the hook.
   - **"A wrapper that forwards to it"** names the function-tracking wrapper, so it isn't confused with the is-a wrapper.
 - **A deep module's earned internal layers are each exempt the way one of our own layers is.** Principle 4 words the threshold once, and _core and shell_ points there.
@@ -322,12 +323,13 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
 
 ### Code that broke the rule on 2026-12-11
 
-[#374](https://github.com/DetweilerRyan/split/issues/374) is open to fix each one.
+[#374](https://github.com/DetweilerRyan/split/issues/374) is open to fix each one not marked otherwise.
 
 - **`ReceiptEditor`** passed `rateFetcher` and `now` to `useExchangeRate`, typed by `RateFetcher` and `Clock` from `exchangeRateState.ts`.
 - **`RoomView.tsx`** passed `scheduler: Scheduler` to `useToast`, and typed `clipboard` as `useSharing.ts`'s `CopyTarget`.
 - **`RoomBar.tsx`** passed `scheduler: Scheduler` to `useSettledStatus`.
 - **`AmountField`,** in `EditReceiptDrawer.tsx`, declared `onCommit` returning `DecimalInput`'s `FieldCommit`, and forwarded nothing.
+- **`useRoomProvider.ts`** passed `RoomPlatform`, which `yjsProvider.ts` declares, through its own helper on to `getRoomProvider`. [#370](https://github.com/DetweilerRyan/split/issues/370) covers it.
 - **`useIdentity.ts`** passed `savedIdentity: IdentityMemory`, which `useActiveIdentity` declares, and declared `ParticipantRegistrar = IdentityAnnouncer & {…}`.
 
 ### History
@@ -340,6 +342,7 @@ Wordings #371 tried on 2026-12-11, each with the reason it went:
 - "A module only the root and stories import to render the real components": it fitted any component a page imports.
 - "A module it passes something to", including a function it calls: it banned a function's named value types, which the owner counts as shared vocabulary.
 - "`src/sync/` and `src/services/`": it left out `app/api/_<name>/` service modules, which are among our own layers.
+- "Or in the same non-UI layer": the `src/domain/` cases it was for derive from their own module, and it clashed with "our own layers".
 
 ### Clone detectors, tried and rejected
 
