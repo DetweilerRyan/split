@@ -296,6 +296,7 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - **"Props a parent passes on to a child it renders follow this rule instead"** settles a passed-on store under this rule. The review found it and _core and shell_'s deferral read as conflicting.
   - **A type a child or hook declares for what it receives stays banned under a name of its own,** such as an exported `BookingListStore`. The review found that route open.
   - **On 2026-12-11, `ReceiptEditor` broke this rule:** it passed its `rateFetcher` and `now` props on to `useExchangeRate`, typed by the `RateFetcher` and `Clock` types in `exchangeRateState.ts`, which `useExchangeRate.ts` imports. [#374](https://github.com/DetweilerRyan/split/issues/374) is open to change it.
+  - **On 2026-12-11, two more broke it the same way:** `RoomView.tsx` passed `scheduler: Scheduler` to `useToast`, and `RoomBar.tsx` passed it to `useSettledStatus`, both typed from the `scheduler` module the hooks import. #374 covers these too.
   - **Sources the owner cited,** checked on 2026-12-11:
     - [LogRocket on prop drilling](https://blog.logrocket.com/mitigating-prop-drilling-with-react-and-typescript) presents passing children as a way to reduce prop drilling.
     - [paulund](https://paulund.co.uk/notebook/react/composition-over-prop-drilling-in-react): "If you are passing a prop you won't use at this level, pass a child instead."
@@ -310,6 +311,14 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - **"Even when it also calls their members"** stops a prop the component both calls and passes on from claiming _core and shell_'s allowance.
   - **"Declares, or uses, … wherever it's declared"** closes a type kept in a third module, as `ReceiptEditor`'s was. The allowed list is marked exhaustive.
   - **A hook can't be passed in,** so a component that passes a dependency to a hook declares its own type for it.
+- **Plain data is allowed,** the [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203) on #371, given in a Claude Code session on 2026-12-11, after the review of 050fd92: "accept the plain-data fix".
+  - **What it undoes:** on 2026-12-11, the session narrowed the owner's "shared domain types are fine" to types from `src/domain/`, after the review of 39e5ca1. After the review of 0d9a677 the same day, it made the allowed list exhaustive.
+  - **What that banned:** on 2026-12-11, `main` had ordinary data props such as `amount: ParsedField<Amount>`, a `src/utils/` helper, and `refresh: RefreshStatus`, plain data from a sibling module. Both were banned.
+  - **The fix:** plain-data types that no child or hook declares are allowed again. A type allowed here stays allowed when a child or hook uses it too. The ban narrows to two things: a type a child or hook declares for what it receives, and the interface of a store, service or collaborator it receives.
+  - **What stays banned:** `ReceiptEditor`'s `RateFetcher` and `Clock`, and every `TripCard` and `BookingPanel` wrong form.
+  - **"Plain data"** is [composition roots](composition-roots.md)' term.
+- **A store or service passed on to a child or hook follows _earned complexity_, even within one layer.** The review of 050fd92 asked for this on 2026-12-11. _Core and shell_'s "Within one layer, use its own types directly" read as allowing it. "When two principles pull apart" now settles it, and _core and shell_ links there.
+- **A helper component in the same file counts as a child,** so a file can't hide a child from the rule. The same review asked for it.
 - **The `TripCard` comment says the title is the trip's, not the map's,** after the review of 8eec1fe. That applies the owner's is-a test, and keeps an input's own error message inside the wrapper allowance.
 - **The `TripCard` wrong example shows all four forms** the reviews found: a `Pick`, an intersection, a `Pick` through `ComponentProps`, and an indexed member.
 
