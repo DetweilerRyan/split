@@ -43,13 +43,11 @@ const STORE = 'rates';
 export const RATE_TTL_MS = 12 * 60 * 60 * 1000;
 const API = 'https://api.frankfurter.dev/v1/latest';
 
-/** Opens the rates' database in `indexedDB`, or gives `null` when there's none or it won't open. */
-function openDb(indexedDB: RatePlatform['indexedDB']): Promise<IDBDatabase | null> {
-  if (indexedDB === undefined) return Promise.resolve(null);
+/** The result of the IndexedDB request `send` makes, or `null` when it fails or `send` throws. */
+function resultOrNull<T>(send: () => IDBRequest<T>): Promise<T | null> {
   return new Promise((resolve) => {
     try {
-      const request = indexedDB.open(DB_NAME, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+      const request = send();
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => resolve(null);
     } catch {
@@ -58,18 +56,20 @@ function openDb(indexedDB: RatePlatform['indexedDB']): Promise<IDBDatabase | nul
   });
 }
 
+/** Opens the rates' database in `indexedDB`, or gives `null` when there's none or it won't open. */
+function openDb(indexedDB: RatePlatform['indexedDB']): Promise<IDBDatabase | null> {
+  if (indexedDB === undefined) return Promise.resolve(null);
+  return resultOrNull(() => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+    return request;
+  });
+}
+
 async function readCache(indexedDB: RatePlatform['indexedDB'], key: string): Promise<unknown> {
   const db = await openDb(indexedDB);
   if (db === null) return null;
-  return new Promise((resolve) => {
-    try {
-      const request = db.transaction(STORE).objectStore(STORE).get(key);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
+  return resultOrNull(() => db.transaction(STORE).objectStore(STORE).get(key));
 }
 
 async function writeCache(
@@ -128,42 +128,32 @@ export function rateSources(platform: RatePlatform): RateSources {
 }
 
 /**
- * Gets a base->quote rate. Fresh cached values are used first; on network failure a stale
- * cached value is returned. Resolves to null when no rate is available (e.g. offline). `now` is
- * the time in epoch ms, and `sources` are where rates are kept and fetched from.
+ * Where getExchangeRate may take a rate from: the cache while its rate is fresh, then the provider,
+ * or only the provider, even when a fresh rate is cached.
+ */
+export type RateOrigin = 'cache-while-fresh' | 'provider';
+
+/**
+ * Gets a base->quote rate from `origin`. From `'cache-while-fresh'`, a fresh cached rate is used
+ * first, and on network failure a stale cached one is returned. From `'provider'`, a failure gives
+ * null, so the caller can say the refresh failed and keep the rate it has. Either resolves to null
+ * when no rate is available (e.g. offline), and caches a rate it fetches. `now` is the time in epoch
+ * ms, and `sources` are where rates are kept and fetched from.
  */
 export async function getExchangeRate(
   base: CurrencyCode,
   quote: CurrencyCode,
   now: number,
   sources: RateSources,
+  origin: RateOrigin,
 ): Promise<ExchangeRate | null> {
   if (base === quote) return sameCurrency(base, now);
-  const cached = await readCached(sources.cache, base, quote);
+  const cached = origin === 'provider' ? null : await readCached(sources.cache, base, quote);
   if (isFresh(cached, now)) return cached;
   try {
     return await fetchAndCache(base, quote, now, sources);
   } catch {
     return cached;
-  }
-}
-
-/**
- * Gets a base->quote rate from the provider, even when a fresh one is cached, and caches it.
- * Resolves to null when the provider gives none (e.g. offline), so the caller can say the refresh
- * failed and keep the rate it has.
- */
-export async function refreshExchangeRate(
-  base: CurrencyCode,
-  quote: CurrencyCode,
-  now: number,
-  sources: RateSources,
-): Promise<ExchangeRate | null> {
-  if (base === quote) return sameCurrency(base, now);
-  try {
-    return await fetchAndCache(base, quote, now, sources);
-  } catch {
-    return null;
   }
 }
 

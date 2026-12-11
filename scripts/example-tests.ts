@@ -121,6 +121,21 @@ export type Output = {
   readonly error: (line: string) => void;
 };
 
+/**
+ * The module a command line names, by path from `root`, or `undefined` once it has printed to
+ * `output` why it can't be checked.
+ */
+export function checkableModule(
+  args: readonly string[],
+  root: string,
+  output: Output,
+): { readonly module: string } | undefined {
+  const found = moduleArgument(args, root);
+  if ('module' in found) return found;
+  output.error(found.error);
+  return undefined;
+}
+
 /** Runs `vitest` with the given arguments from the root, and gives its exit status. */
 export type RunVitest = (args: readonly string[]) => number;
 
@@ -134,23 +149,21 @@ export function checkExamples(
   runVitest: RunVitest,
   output: Output,
 ): number {
-  const found = moduleArgument(args, root);
-  if ('error' in found) {
-    output.error(found.error);
-    return 2;
-  }
-  const runs = exampleRuns(found.module, readModuleTests(root, found.module));
+  const found = checkableModule(args, root, output);
+  if (found === undefined) return 2;
+  const { module } = found;
+  const runs = exampleRuns(module, readModuleTests(root, module));
   if (runs.length === 0) {
-    output.log(`${found.module} has no example tests, so none can fail.`);
+    output.log(`${module} has no example tests, so none can fail.`);
     return 0;
   }
   // Every run goes ahead, so one failing config doesn't hide another's results.
   const statuses = runs.map((each) => runVitest(vitestArgs(each)));
   if (statuses.every((status) => status === 0)) {
-    output.log(`Every example test of ${found.module} passed.`);
+    output.log(`Every example test of ${module} passed.`);
     return 0;
   }
-  output.error(`An example test of ${found.module} failed.`);
+  output.error(`An example test of ${module} failed.`);
   return 1;
 }
 

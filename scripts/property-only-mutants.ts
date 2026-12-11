@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isTooling, moduleArgument, type Output, readModuleTests } from './example-tests.ts';
+import { checkableModule, isTooling, type Output, readModuleTests } from './example-tests.ts';
 
 /** The prefix of the folder the throwaway configs go in, at the root; `.gitignore` lists it. */
 export const CONFIG_FOLDER_PREFIX = '.property-only-mutants-';
@@ -220,11 +220,8 @@ export function listPropertyOnlyMutants(
   runStryker: RunStryker,
   output: Output,
 ): number {
-  const found = moduleArgument(args, root);
-  if ('error' in found) {
-    output.error(found.error);
-    return 2;
-  }
+  const found = checkableModule(args, root, output);
+  if (found === undefined) return 2;
   const { module } = found;
   if (unglobbable(module)) {
     output.error(`${module} has a comma and a brace, which Stryker's globs can't match literally.`);

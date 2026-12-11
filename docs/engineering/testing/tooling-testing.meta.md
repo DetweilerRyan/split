@@ -20,6 +20,7 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 **Options not taken:**
 
 - **Sharing `e2e/screenplay`:** oxCrap imports nothing from outside its folder, and the e2e cast is built around a browser.
+  - **What the two share instead:** an actor's memory, `remember`, `recall` and `has`, in oxCrap's [`features/screenplay/notes.ts`](../../../scripts/oxcrap/features/screenplay/notes.ts), which `e2e/screenplay/actor.ts` imports. It goes that way round because oxCrap may import nothing from outside its folder. Neither imports the other's tasks or questions. A jscpd trial found the two actors' copies alike ([#358](https://github.com/DetweilerRyan/split/issues/358)). If oxCrap is lifted out, the e2e actor takes back its own copy.
 - **Steps beside the features, with no `steps/` folder,** as first built: the oxlint rule then banned every `../` import in oxCrap's folder. With rev-dep checking where imports land ([dependency direction](../dependency-direction.meta.md)), the layout matches `e2e/` ([feedback](https://github.com/DetweilerRyan/split/pull/66#issuecomment-7104488494)).
 - **Running the features from the root `playwright.config.ts`:** that config starts the app's servers, and `npm run test:e2e` is the app's.
 - **Two commands,** `test:tooling` and `test:contracts`: the owner chose one.

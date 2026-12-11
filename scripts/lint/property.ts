@@ -5,19 +5,7 @@
 // property.meta.md. Read the sidecar only when changing or questioning a rule.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
-import type { RuleTester } from 'oxlint/plugins-dev';
-
-/** An oxlint rule. oxlint exports the type only as what its RuleTester runs. */
-type Rule = Parameters<RuleTester['run']>[1];
-
-/** What a rule's `create` is given. */
-type Context = Parameters<Extract<Rule, { readonly create: unknown }>['create']>[0];
-
-/** The visitors a rule's `create` returns, one per kind of node. */
-type Visitors = NonNullable<ReturnType<Extract<Rule, { readonly create: unknown }>['create']>>;
-
-/** A node of kind `K`, as oxlint's visitor for it is given it. */
-type NodeOf<K extends keyof Visitors> = Parameters<NonNullable<Visitors[K]>>[0];
+import type { Context, NodeOf, Rule, Visitors } from './rule.ts';
 
 /** Any node, as oxlint gives a node's parent. */
 type AnyNode = NodeOf<'CallExpression'>['parent'];
@@ -180,6 +168,27 @@ function parametersOf(call: Call): NodeOf<'ObjectExpression'> | undefined {
   return parameters?.type === 'ObjectExpression' ? parameters : undefined;
 }
 
+/** A parameter of a run of a property, written in place in its object literal. */
+type RunParameter = NodeOf<'ObjectExpression'>['properties'][number];
+
+/**
+ * The visitors that call `check` with each parameter written in place in a run of a property, and
+ * the names the file binds fast-check to.
+ */
+function eachRunParameter(
+  context: Context,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
+  check: (parameter: RunParameter, names: ReadonlySet<string>) => void,
+): Visitors {
+  const names = fastCheckNames(context);
+  return {
+    CallExpression(node) {
+      if (!runsProperty(node, names)) return;
+      for (const parameter of parametersOf(node)?.properties ?? []) check(parameter, names);
+    },
+  };
+}
+
 /** Whether a variable holding a property is run: passed to `fc.assert` or `fc.check` somewhere. */
 function variableIsRun(context: Context, declarator: AnyNode, names: ReadonlySet<string>): boolean {
   return context.sourceCode
@@ -232,16 +241,10 @@ export const noLeftovers: Rule = {
     schema: [],
   },
   create(context) {
-    const names = fastCheckNames(context);
-    return {
-      CallExpression(node) {
-        if (!runsProperty(node, names)) return;
-        for (const property of parametersOf(node)?.properties ?? []) {
-          const messageId = leftover(property, names);
-          if (messageId !== undefined) context.report({ node: property, messageId });
-        }
-      },
-    };
+    return eachRunParameter(context, (property, names) => {
+      const messageId = leftover(property, names);
+      if (messageId !== undefined) context.report({ node: property, messageId });
+    });
   },
 };
 
@@ -402,31 +405,25 @@ export const exampleOrigin: Rule = {
     schema: [],
   },
   create(context) {
-    const names = fastCheckNames(context);
-    return {
-      CallExpression(node) {
-        if (!runsProperty(node, names)) return;
-        for (const property of parametersOf(node)?.properties ?? []) {
-          if (
-            property.type !== 'Property' ||
-            keyName(property) !== 'examples' ||
-            property.value.type !== 'ArrayExpression'
-          ) {
-            continue;
-          }
-          for (const example of property.value.elements) {
-            if (
-              example !== null &&
-              !context.sourceCode
-                .getCommentsBefore(example)
-                .some((comment) => ORIGIN.test(comment.value))
-            ) {
-              context.report({ node: example, messageId: 'origin' });
-            }
-          }
+    return eachRunParameter(context, (property) => {
+      if (
+        property.type !== 'Property' ||
+        keyName(property) !== 'examples' ||
+        property.value.type !== 'ArrayExpression'
+      ) {
+        return;
+      }
+      for (const example of property.value.elements) {
+        if (
+          example !== null &&
+          !context.sourceCode
+            .getCommentsBefore(example)
+            .some((comment) => ORIGIN.test(comment.value))
+        ) {
+          context.report({ node: example, messageId: 'origin' });
         }
-      },
-    };
+      }
+    });
   },
 };
 

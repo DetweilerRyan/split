@@ -4,16 +4,7 @@
 // and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
-import type { RuleTester } from 'oxlint/plugins-dev';
-
-/** An oxlint rule. oxlint exports the type only as what its RuleTester runs. */
-type Rule = Parameters<RuleTester['run']>[1];
-
-/** What a rule's `create` is given. */
-type Context = Parameters<Extract<Rule, { readonly create: unknown }>['create']>[0];
-
-/** The visitors a rule's `create` returns. */
-type Visitors = ReturnType<Extract<Rule, { readonly create: unknown }>['create']>;
+import type { Context, Rule, Visitors } from './rule.ts';
 
 /** An import's node, as oxlint's visitors are given it. */
 type ImportNode = Parameters<NonNullable<Visitors['ImportDeclaration']>>[0];
