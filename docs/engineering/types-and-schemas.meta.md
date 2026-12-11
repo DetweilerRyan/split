@@ -233,6 +233,7 @@ From 2026-12-01, each decoded what the app accepted before it, so no stored valu
   - a function's complexity, which `countRecursion` added to through `parents`;
   - oxCrap's cache of imported modules;
   - the provider cache and Liveblocks client on `globalThis`, which `src/sync/yjsProvider.ts` set and its test deleted.
+- **The readonly-parameter example is plain data,** `Pick<RequestInit, 'method' | 'cache'>`. Until 2026-12-11 it was `Pick<Store, 'subscribe' | 'getSnapshot'>`, a `Pick` of a store, which [#369](https://github.com/DetweilerRyan/split/issues/369) made wrong below a root, as [core and shell's sidecar](code-design-principles.meta.md#dependency-inversion-below-a-root-369) says. #372's second review asked for plain data, so the example doesn't read as an effect. Its third review found that `'headers'` fails the rule, since `HeadersInit` isn't readonly. On 2026-12-11, an oxlint probe passed `'method' | 'cache'`.
 
 ## Indexed reads and `!`
 
