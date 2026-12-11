@@ -4,7 +4,7 @@ Why the rules in [feature testing conventions](feature-testing-conventions.md) a
 
 ## Gherkin and the Screenplay
 
-Researched on 2026-11-21 and settled on [#55](https://github.com/DetweilerRyan/split/issues/55), for the end-to-end tests, which were the first feature tests; the owner's decisions are in [this comment](https://github.com/DetweilerRyan/split/issues/55#issuecomment-7071299115).
+Researched on 2026-11-21, for the end-to-end tests, which were the first feature tests; the owner's decisions are in [this comment on #55](https://github.com/DetweilerRyan/split/issues/55#issuecomment-7071299115).
 
 - **Gherkin run by Playwright Test through playwright-bdd.** Approved by the owner in the session on 2026-11-21, with `@playwright/test` 1.65.0 and `playwright-bdd` 9.2.1.
   - **How it works:** playwright-bdd turns each feature into an ordinary Playwright test file, so traces, sharding, fixtures and the HTML report all still work ([playwright-bdd](testing-conventions.meta.md#playwright-bdd)).
@@ -17,16 +17,16 @@ Researched on 2026-11-21 and settled on [#55](https://github.com/DetweilerRyan/s
 
 ## Linting and formatting features
 
-Researched on 2026-11-22. The owner approved `@cucumber/gherkin-utils` 12.0.2 and `gplint` 2.6.1 in the session that day, to add to [PR #57](https://github.com/DetweilerRyan/split/pull/57).
+Researched on 2026-11-22. The owner approved `@cucumber/gherkin-utils` 12.0.2 and `gplint` 2.6.1 in the session that day.
 
 - **Precedents:** the owner's `gol` and `gol2` repositories.
   - **`gol`** formats features with Prettier's `prettier-plugin-gherkin` and gates them with `gherkin-lint-plus`. Its config turns on every structure rule, plus `no-restricted-patterns` as a check that scenarios stay at domain altitude. It also has a report-only checker for duplicated step wording.
   - **`gol2`** lints Markdown beside oxfmt. Its rule is that only one tool formats, and the linter's style rules are pinned to what the formatter writes, because "the two tools rewrite each other's output".
 - **Formatter: `@cucumber/gherkin-utils`,** Cucumber's own, the same project as the parser.
   - **Why:** oxfmt doesn't read `.feature` files. Cucumber's editor language server depends on the same library, so editors that use it should format the same way.
-  - **In the editor:** the dev container installs Cucumber's VS Code extension, `CucumberOpen.cucumber-official`, approved by the owner on 2026-11-22. It formats `.feature` files and links steps to `e2e/steps`. Version 1.12.1 was checked that day: updated 2026-11-07, about 473,000 installs, source in `cucumber/vscode`.
+  - **In the editor:** the dev container installs Cucumber's VS Code extension, `CucumberOpen.cucumber-official`, approved by the owner on 2026-11-22. It formats `.feature` files and links steps to their definitions. Version 1.12.1 was checked that day: updated 2026-11-07, about 473,000 installs, source in `cucumber/vscode`.
   - **Not checked:** which `@cucumber/gherkin-utils` version the extension bundles, because its code is minified, so its formatting isn't confirmed to match `npm run format`. `npm run format:check` decides.
-  - **Its CLI has no check mode,** so `scripts/format-features.ts` pipes each file through it and compares the output.
+  - **Its CLI has no check mode,** so the format check pipes each file through it and compares the output.
   - **Not taken:** `prettier-plugin-gherkin`, `gol`'s choice. It would add Prettier as a second formatter beside oxfmt, and `gol`'s own move to oxfmt still kept Prettier for this reason.
 - **Linter: `gplint`,** with `gol`'s rules and a list of banned implementation words. Why gplint, where each rule comes from, and the research behind the word list are in [`.gplintrc.meta.md`](../../../.gplintrc.meta.md).
 - **Not taken: a checker for duplicated step wording** like `gol`'s. Two features didn't have enough steps to drift.
@@ -39,18 +39,18 @@ Researched on 2026-11-22. The owner approved `@cucumber/gherkin-utils` 12.0.2 an
 
 ## Unused step definitions fail lint
 
-- **The rule:** every step definition is used by some feature, and steps don't call other steps. `scripts/check-unused-steps.ts` enforces the first half, and the second half keeps it free of its usual false positive.
+- **The rule:** every step definition is used by some feature, and steps don't call other steps. A lint script enforces the first half, and the second half keeps it free of its usual false positive.
 - **Where the reasons are:** the decision, the research behind it, and how the script works are in [`scripts/check-unused-steps.meta.md`](../../../scripts/check-unused-steps.meta.md).
 
 ## Feature contracts
 
-**The definition of a deep module lives in [code design principles](../code-design-principles.md)' _deep modules_,** since #115, at the owner's request. Why it covers more than dev tools is in [that document's sidecar](../code-design-principles.meta.md#added-on-115). The owner also asked, on #66, that "deep modules in general will leverage bdd", so [Feature contracts for deep modules](feature-testing-conventions.md#feature-contracts-for-deep-modules) sets up features for them. The program kind is set up in tooling testing's "A deep module that's a program", as oxCrap is the only one yet.
+**The definition of a deep module lives in [code design principles](../code-design-principles.md)' _deep modules_,** at the owner's request. Why it covers more than dev tools is in [that document's sidecar](../code-design-principles.meta.md#added-on-115). The owner also asked, on #66, that "deep modules in general will leverage bdd", so [Feature contracts for deep modules](feature-testing-conventions.md#feature-contracts-for-deep-modules) sets up features for them. The program kind is set up in tooling testing's "A deep module that's a program".
 
-**Whether a module is deep is the owner's call.** A second draft listed checks for when a script is deep: its own folder, a README describing its interface, and modules with unit tests. The owner said in [review](https://github.com/DetweilerRyan/split/pull/66#discussion_r4668423016) that "a script may check all three of them but still not be a deep module", and "really, the only definition is that the complexity ratio from a modules interface to it's internals exceeds a certain threshold". They went on: "in lieu of measuring the complexity ratio we'll just have to leave the deep module distinction to a judgment call made by the owner with input from an agent." So an agent proposes, and the owner decides. The table of deep modules records each decision.
+**Whether a module is deep is the owner's call.** A second draft listed checks for when a script is deep: its own folder, a README describing its interface, and modules with unit tests. The owner said in [review](https://github.com/DetweilerRyan/split/pull/66#discussion_r4668423016) that "a script may check all three of them but still not be a deep module", and "really, the only definition is that the complexity ratio from a modules interface to it's internals exceeds a certain threshold". They went on: "in lieu of measuring the complexity ratio we'll just have to leave the deep module distinction to a judgment call made by the owner with input from an agent." So an agent proposes, and the owner decides. The table of deep modules records each decision. The owner decided oxCrap was deep on [#65](https://github.com/DetweilerRyan/split/issues/65), on 2026-11-23.
 
-**Why features for a deep module's contract:** the contract (what you write, what the check reports, what it exits with) is the interface that survives a rewrite. Replacing oxlint with oxCrap's own counter in #64 left the end-to-end tests intact apart from their numbers.
+**Why features for a deep module's contract:** the contract (what you write, what the check reports, what it exits with) is the interface that survives a rewrite. Later, replacing oxlint with oxCrap's own counter left the end-to-end tests intact apart from their numbers.
 
-**What the pilot measured,** replacing `oxcrap.real.test.ts`:
+**What the pilot measured on 2026-11-23,** replacing oxCrap's `real` test:
 
 - **Size:** the 29 tests were one 500-line file. The contract is now 35 scenarios in 419 lines of features, plus 366 lines of steps, screenplay and config and a 52-line `.gplintrc`. That's about 1.6 times the lines: the features are longer than the test code they replace, and the glue is new.
 - **The steps reuse well:** 17 step definitions serve all 35 scenarios. The first 2 scenarios needed 7; the other 33 needed 10 more, and most needed none.
@@ -86,7 +86,7 @@ Quotes marked "summarised" were summarised by a research agent. Check them again
   - **Why the description:** Cucumber ignores a feature's description at runtime, so it can hold free text ([Gherkin reference](https://cucumber.io/docs/gherkin/reference/)).
   - **Why "I" is fine there but not in steps:** the job story is the user's voice; a step names who acts.
 - **A `Rule:` per business rule.** `Rule:` groups the scenarios that illustrate one business rule ([Gherkin reference](https://cucumber.io/docs/gherkin/reference/); [Nagy and Rose, ch. 8](https://www.manning.com/preview/effective-behavior-driven-development/chapter-8)). Example Mapping lays a story out as rules, examples and questions, and many rules mean the story should be sliced ([Example Mapping](https://cucumber.io/blog/bdd/example-mapping-introduction/)). So the jobs live in the description, and rules group the scenarios under them. playwright-bdd 9.2.1 and gplint 2.6.1 both accept `Rule:`, checked locally.
-  - **A `Background:` under a `Rule:`:** checked on 2026-12-10 with a scratch feature outside the repository. gplint 2.6.1 and `format-features.ts` accept it, and gplint still fails a `Background:` over a single scenario. playwright-bdd 9.2.1's generator renders it inside that rule's `describe`, so it runs before that rule's scenarios only.
+  - **A `Background:` under a `Rule:`:** checked on 2026-12-10 with a scratch feature outside the repository. gplint 2.6.1 and the feature formatter accept it, and gplint still fails a `Background:` over a single scenario. playwright-bdd 9.2.1's generator renders it inside that rule's `describe`, so it runs before that rule's scenarios only.
 - **Outcome titles in the present tense,** as in Cucumber's own examples, such as "Free subscribers see only the free articles" ([Writing better Gherkin](https://cucumber.io/docs/bdd/better-gherkin/)).
 - **One When–Then pair per scenario** ([SmartBear, best practices](https://support.smartbear.com/cucumberstudio/docs/tests/best-practices.html); [Automation Panda, writing good Gherkin](https://automationpanda.com/2017/01/30/bdd-101-writing-good-gherkin/), an opinion).
 - **Avoid an `And` after a `When`, except for an interaction.** An `And` after a `When` is a second action. When another person's action is the behaviour under test, the owner allowed it on 2026-12-10.

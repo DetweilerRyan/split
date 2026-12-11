@@ -45,7 +45,7 @@ writeFileSync(join(cwd, 'code.ts'), 'export let count = 0;\n');
 spawnSync(oxlint, ['-c', config, 'code.ts'], { cwd });
 
 // ❌ The app's own code as test data
-spawnSync(oxlint, ['-c', config, 'src/domain/money/currency.ts'], { cwd: root });
+spawnSync(oxlint, ['-c', config, 'src/vouchers/redeem.ts'], { cwd: root });
 ```
 
 ### When one fails

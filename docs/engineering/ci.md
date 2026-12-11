@@ -17,7 +17,7 @@
 - **Change the firewall in the file, never in the dashboard.** Each run sets the live configuration from the file.
 - **Each run updates a live rate limit rule in place,** with a `PATCH`, as [`scripts/firewall-patch.sh`](../../scripts/firewall-patch.sh)'s header comment says. Hobby has refused every `PUT` that replaced one.
 - **Each run sends `vercel/firewall.json` in a `PUT` only when the file still isn't live after that.**
-- **While a rate limit rule is live, change only that rule in the file.** Any other change goes by `PUT`, which Hobby has refused while a rate limit rule was live ([#277](https://github.com/DetweilerRyan/split/issues/277)).
+- **While a rate limit rule is live, change only that rule in the file.** Any other change goes by `PUT`, which Hobby has refused while a rate limit rule was live.
 - **Keep the file to one rate limit rule, with one condition group.** The project is on Hobby, which allows one rate limit rule. Match several paths in one condition, such as `inc` with a list of paths.
 - **When a run fails, find what it left from the failed step,** then check the live configuration in Vercel's dashboard:
   - **Building the `PATCH`:** the step changes nothing.

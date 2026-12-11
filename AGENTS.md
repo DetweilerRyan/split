@@ -10,7 +10,7 @@ For extracting receipt data and generating SplitSmart room links, follow the [re
 
 ## Project stage
 
-SplitSmart is in **alpha** ([#329](https://github.com/DetweilerRyan/split/issues/329)): the owner is its only user, and nothing promises to stay stable between releases. Read these for the rules it relaxes:
+SplitSmart is in **alpha**: the owner is its only user, and nothing promises to stay stable between releases. Read these for the rules it relaxes:
 
 - [the delivery procedures](docs/delivery/README.md), for reviews, decisions, batching and CI on a pull request;
 - [Sync](docs/engineering/sync.md), before changing the room document's shape;

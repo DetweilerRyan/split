@@ -12,7 +12,7 @@ Any peer in a room can write any value into its Yjs document, so the document is
 - **Read a field that has a codec through that codec,** as [types and schemas' values with rules](types-and-schemas.md#values-with-rules) says.
 - **Read a field with no codec through its fallback,** with `storedTextSchema(fallback)` for text and `numberOrZeroSchema` for a number.
 - **Give a key whose schema is `z.unknown()` `.optional()`,** before any `.transform()`. zod 4 otherwise makes the key required, and a map without it fails the whole parse.
-- **Parse an id on its own,** apart from the map's schema. Its fallback is the map's key, and a malformed one is left out with a warning, as #124 decided.
+- **Parse an id on its own,** apart from the map's schema. Its fallback is the map's key, and a malformed one is left out with a warning.
 - **Never write a repaired value back** into the document. A repair written back races the other peers under last-writer-wins, and can erase what they wrote. Repair it in the snapshot only.
 
 ## Changing the document's shape
@@ -21,7 +21,7 @@ Any peer in a room can write any value into its Yjs document, so the document is
 
 ## Writing the document
 
-- **Write a field through the store's method for it,** passing its decoded type, such as `setMeta('cardTipEur', amount)`. The method encodes it as [Codecs](types-and-schemas.md#codecs) says.
+- **Write a field through the store's method for it,** passing its decoded type, such as an amount for a voucher's value. The method encodes it as [Codecs](types-and-schemas.md#codecs) says.
 - **Write no value as `''` for text, and as 0 for a number whose 0 means none.**
 - **Write no value as `''` for a number whose 0 is a value,** not none. Read it through `parsedFieldGenericSchema`, which reads `''` as empty.
 

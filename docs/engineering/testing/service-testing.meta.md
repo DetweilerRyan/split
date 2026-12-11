@@ -4,8 +4,8 @@ The reasons for [Service testing](service-testing.md)'s rules.
 
 ## Why there are service tests
 
-- **Collaboration testing requires them.** `createReceiptRoom.test.ts` and `issueRoomToken.test.ts` fake `liveblocks.ts`, and [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) allows that fake only when the real module's contract tests check what the code relies on.
-- **Found by the first independent review of [#242](https://github.com/DetweilerRyan/split/pull/242).** Nothing checked that a created room is open to browsers. Dropping `defaultAccesses: ['room:write']` would pass every check and break every link in production.
+- **Collaboration testing requires them.** Tests of the code that calls Liveblocks fake the module that wraps it, and [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) allows that fake only when the real module's contract tests check what the code relies on.
+- **Found by the first independent review of the pull request that added them.** Nothing checked that a created room is open to browsers. Dropping `defaultAccesses: ['room:write']` would pass every check and break every link in production.
 
 ## Their own command
 
@@ -15,7 +15,7 @@ The reasons for [Service testing](service-testing.md)'s rules.
   - Vitest's [projects guide](https://main.vitest.dev/guide/projects) gives an `integration` project its own file pattern, and [Epic Web](https://react-component-testing-with-vitest.epicweb.dev/exercise/02/05/solution) runs one project per script with `--project`.
   - Prisma's [testing series](https://blog.prisma.io/blog/testing-series-3-aBUyF8nxAn) runs its tests against a real database as their own script, `test:int`.
   - Martin Fowler's [Contract Test](https://martinfowler.com/bliki/ContractTest.html) says contract tests against a real service "need not be run as part of your regular deployment pipeline". This repository still runs them in CI's Definition of done job, since a local copy makes them fast and reliable.
-  - Liveblocks' [dev server documentation](https://liveblocks.io/docs/tools/dev-server) suggests running tests against it. Its [CI guide](https://liveblocks.io/docs/guides/how-to-set-up-continuous-integration-ci-testing) runs it as a GitHub Actions service, as `ci.yml` does.
+  - Liveblocks' [dev server documentation](https://liveblocks.io/docs/tools/dev-server) suggests running tests against it. Its [CI guide](https://liveblocks.io/docs/guides/how-to-set-up-continuous-integration-ci-testing) runs it as a GitHub Actions service, as this repository's CI does.
 
 ## The name
 
@@ -24,7 +24,7 @@ The reasons for [Service testing](service-testing.md)'s rules.
 
 ## Writing one
 
-- **A port Docker picks:** Vitest doesn't run its teardown when a run is interrupted, so the container stays. On a fixed port, it then blocked every later run, as the second review of #242 found. Two runs at once, such as from two worktrees, don't collide either.
+- **A port Docker picks:** Vitest doesn't run its teardown when a run is interrupted, so the container stays. On a fixed port, it then blocked every later run, as a review found. Two runs at once, such as from two worktrees, don't collide either.
 - **Fixed keys only:** the dev server accepts only `sk_localdev`, and a real key never enters a sandbox ([Sandbox secrets](../../sandbox/secrets.md)).
 - **A timeout needs a server that never answers.** The dev server answers at once, so it can't show one.
 

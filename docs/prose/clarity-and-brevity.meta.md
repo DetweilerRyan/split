@@ -19,7 +19,7 @@ The reasons for [Clarity and brevity](clarity-and-brevity.md)'s rules.
 ## The rules
 
 - **Counting a list's lead-in and items apart:** the review's script counted that way, so a bulleted list doesn't count as one long sentence.
-- **Keeping each rule's kind:** the first rewrite on #159 turned a permission and a description into orders ([the review's findings](https://github.com/DetweilerRyan/split/pull/159#issuecomment-7200813007)). The forms the fix used, "You may use" and "Let setup install", are the examples. Bold names that define a term stayed statements in that review.
+- **Keeping each rule's kind:** the first rewrite turned a permission and a description into orders, as [Keep the meaning](#keep-the-meaning) below records. The forms the fix used, "You may use" and "Let setup install", are the examples. Bold names that define a term stayed statements in that review.
 - **Bullets for a list that sets a rule's scope:** the review bulleted lists that decide what a rule covers, such as what to fake at the edge, and left short noun lists inline.
 - **Reading one way:** the owner's fourth criterion. The review found a condition that fell off its rule, and an instruction that contradicted its neighbour.
 - **Positive phrasing:** agentpatterns.ai quotes Anthropic's guidance, "Tell Claude what to do instead of what not to do" ([Instruction Polarity](https://agentpatterns.ai/instructions/instruction-polarity/), checked 2026-11-26). It keeps a negative in three cases:
@@ -32,7 +32,7 @@ The reasons for [Clarity and brevity](clarity-and-brevity.md)'s rules.
 
 ## Keep the meaning
 
-- **Each case in the list happened** in the first rewrite of `testing-conventions.md` on #159. The comparison found six changes to four rules ([the review's findings](https://github.com/DetweilerRyan/split/pull/159#issuecomment-7200813007)):
+- **Each case in the list happened** in the first rewrite of `testing-conventions.md`. The comparison found six changes to four rules ([the review's findings](https://github.com/DetweilerRyan/split/pull/159#issuecomment-7200813007)):
   - a ban on parameters widened;
   - the condition on when to write a collaboration test dropped;
   - "`vi.fn()` is fine" became an order;
@@ -43,7 +43,7 @@ The reasons for [Clarity and brevity](clarity-and-brevity.md)'s rules.
 
 ## The procedure
 
-- **Steps 1 to 5 and 7 are the review as it ran** on #159: measure with a script, rewrite, compare, fix and measure again, lint, and record.
+- **Steps 1 to 5 and 7 are the review as it ran** the first time: measure with a script, rewrite, compare, fix and measure again, lint, and record.
 - **Step 6, updating documents that quote a changed bold name,** is new. The review checked that no other document quoted one, and this step makes that check part of the procedure.
 
 ## Options not taken

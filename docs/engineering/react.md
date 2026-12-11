@@ -65,7 +65,7 @@ A container is a component whose job is wiring: it renders components a caller p
 - _(client)_ **Call hooks directly, and let them run for real.** React's rules forbid passing a hook around as a value, so a hook is something the code can't take as a parameter. [Component and hook testing](testing/component-and-hook-testing.md) says how each hook is tested.
 - **Take the container's store and services as props,** typed by interfaces it declares, each of which must fit its hooks' own narrower ones. That holds whether it calls them or hands them to its hooks.
 - **Name a container `<Name>.tsx`, and its composition root `<Name>.root.tsx`,** exporting `<Name>Root`. The root is the container's only caller.
-- **Render the real components in the composition root,** or in a module only the root and stories import, which names no global, such as `roomSlots.tsx`. Render them as element slots or, in client code, in render functions. Add there any props the container doesn't compute, so the container's slot types needn't list them.
+- **Render the real components in the composition root,** or in a module only the root and stories import, which names no global. Render them as element slots or, in client code, in render functions. Add there any props the container doesn't compute, so the container's slot types needn't list them.
 - _(client)_ **Bind a nested container in its slot's render function.** Render it with the props the outer container passes, plus its own slots and dependencies, such as `(props) => <Nested {...props} store={store} slots={nestedSlots} />`. A nested container has no root file: its parent's root binds it.
 - _(client)_ **A container may import a context that a slot's component reads,** to provide it. It may import it from the component's own module, since the context doesn't fill the slot.
 - _(client)_ **A browser API the container uses or hands to its hooks or slots is one of its services,** such as the clipboard. Its composition root binds it, or calls an adapter's factory with it, as [Browser APIs](#browser-apis) says. A capability the root provides through a context isn't a service prop.
@@ -75,7 +75,7 @@ A container is a component whose job is wiring: it renders components a caller p
 
 Client code only.
 
-- **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, so its test can pass fakes. Examples are the room's provider or store, a fetcher, a scheduler, or a browser API its composition root passes. A platform capability a root provides through a context is the exception, as [Browser APIs](#browser-apis) says. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s rule for code that decides: a hook takes them even when it only wraps the provider. Pure functions, such as `src/domain/`'s, it calls directly. A component composes the hooks and renders.
+- **Write a React hook for one concern.** It takes the outside effects and browser state it uses as arguments, so its test can pass fakes. Examples are the room's provider or store, a fetcher, a scheduler, or a browser API its composition root passes. A platform capability a root provides through a context is the exception, as [Browser APIs](#browser-apis) says. That's stricter than [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s rule for code that decides: a hook takes them even when it only wraps the provider. Pure functions, such as the domain's, it calls directly. A component composes the hooks and renders.
 
 ## Browser APIs
 
@@ -144,7 +144,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - _(client)_ **Decode what's typed with `amountFromField` or `rateFromField`.**
   - **Never parse a value while a component or hook renders.** Take the value already decoded, from a prop or the snapshot. [`render/no-parse`](../../scripts/lint/render.md) reports a parse call there.
   - **Show a value that didn't decode as its text, followed by [`UnreadableNote`](../../app/r/[room]/_room-view/UnreadableNote.tsx),** naming what it should have been, such as a website.
-    - **Where space is tight, as in the room's slim bar, show the text alone.**
+    - **Where space is tight, show the text alone.**
   - **Don't link or format a value that didn't decode.**
   - **You may format a parsed value for display in a component,** such as with `Intl.DateTimeFormat`.
   - **Type an optional prop as [Optional properties](types-and-schemas.md#optional-properties) says.**

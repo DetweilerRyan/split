@@ -2,9 +2,9 @@
 
 ## What these conventions cover
 
-A feature test checks what a system does for its user, through the interface that user has, in Gherkin scenarios. So far, this repository runs them with [Playwright Test](https://playwright.dev/docs/intro) through [playwright-bdd](https://vitalets.github.io/playwright-bdd/).
+A feature test checks what a system does for its user, through the interface that user has, in Gherkin scenarios. This repository runs them with [Playwright Test](https://playwright.dev/docs/intro) through [playwright-bdd](https://vitalets.github.io/playwright-bdd/).
 
-The rules under [Scenarios](#scenarios) and [Steps and the Screenplay](#steps-and-the-screenplay) are for the features playwright-bdd runs. So far, that's all of them. A set of features run another way says which of those rules it follows, in its kind's document. The rules in [Feature contracts for deep modules](#feature-contracts-for-deep-modules) apply to every deep module.
+The rules under [Scenarios](#scenarios) and [Steps and the Screenplay](#steps-and-the-screenplay) are for the features playwright-bdd runs. A set of features run another way says which of those rules it follows, in its kind's document. The rules in [Feature contracts for deep modules](#feature-contracts-for-deep-modules) apply to every deep module.
 
 The user can be a person using the app, or a developer or an agent using a deep module. Each kind of feature test has its own document, listed in the [testing index](README.md). That document says:
 
@@ -72,7 +72,7 @@ Steps follow the Screenplay pattern: **actors** use **abilities** to perform **t
   - **Give a Then step one question and one assertion.** Put a second check in its own `And` step.
 - **Give each closed set of domain words one custom parameter type,** such as `{course}` for starter, main or dessert. Check the word in the parameter type, not in the step.
 - **Every step definition is used by some feature, and steps don't call other steps.**
-  - **What fails:** running the features fails on a step with no definition, or one that two definitions match. `npm run lint` fails on a definition no feature uses, through `scripts/check-unused-steps.ts`.
+  - **What fails:** running the features fails on a step with no definition, or one that two definitions match. `npm run lint` fails on a definition no feature uses.
   - **Removing a scenario:** delete any definitions only it used.
   - **Sharing behaviour between steps:** put it in a task or question, not in a call from one step to another.
 - **Carry what an actor learns to a later step** with `remember` and `recall`, adding the key and its type to `Notes` in the screenplay's `actor.ts`.
@@ -103,9 +103,9 @@ What makes a module deep is how much its internals outweigh its interface, and n
 - **An agent that thinks a module is deep proposes it** in the issue or pull request. It says what the interface is, and what it hides.
 - **Until the owner agrees, test it as any other module.** A script keeps its `real` test.
 
-| Deep module               | Decided on                                              |
-| :------------------------ | :------------------------------------------------------ |
-| oxCrap, `scripts/oxcrap/` | [#65](https://github.com/DetweilerRyan/split/issues/65) |
+| Deep module               | Decided on |
+| :------------------------ | :--------- |
+| oxCrap, `scripts/oxcrap/` | 2026-11-23 |
 
 ## Changing this document
 

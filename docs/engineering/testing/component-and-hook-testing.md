@@ -12,10 +12,10 @@ A test of a React component or hook, in Vitest's `browser` project, as [the proj
 
   ```ts
   // ✅ Specific: the message the user reads
-  await expect.element(screen.getByText('Add the first person to this receipt.')).toBeVisible();
+  await expect.element(screen.getByText('Add a guest to this booking.')).toBeVisible();
 
   // ❌ Vague: some element with a class is on the page
-  expect(screen.container.querySelector('.text-slate-500')).not.toBeNull();
+  expect(screen.container.querySelector('.hint')).not.toBeNull();
   ```
 
 - **A container component's slots are its collaborators,** as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) describes. [When a collaboration test earns its cost](collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says when a component is worth making one. [Containers](../react.md#containers) in React says how a container is written.
@@ -57,7 +57,7 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 - **Render a component that reads a context a root provides inside that context's provider,** given a fake. Its hook throws without one, as [Browser APIs](../react.md#browser-apis) says.
 - **Await `renderHook`, and each `rerender`, `unmount` and `cleanup`, too.** They return promises, as does the `act` that `renderHook` returns.
 - **Give a test that needs a fresh page a file of its own,** named `<Component>.<topic>.browser.test.tsx`. Vitest runs a file's tests in one page, so a page's state, such as user activation, carries from test to test. Cleanup doesn't reset it.
-- **Rely on the browser project's setup file for the app's stylesheet,** which `vitest.config.ts` runs before every test, so visibility reflects the real styles. Don't import the stylesheet in a test.
+- **Rely on the browser project's setup file for the app's stylesheet,** which runs before every test, so visibility reflects the real styles. Don't import the stylesheet in a test.
 - **Interact with `userEvent` from `vitest/browser`.** Don't add `@testing-library/user-event`, and don't dispatch DOM events by hand.
 - **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own.
 - **Keep actions, such as clicks, outside the assertion.**
@@ -67,7 +67,7 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
   - the hook is complex enough that a component would obscure it;
   - several components share it;
   - it belongs to a container, as above.
-- **Tests run through the React Compiler,** as the app build does. Don't remove the compiler from `vitest.config.ts`; `vitest.config.browser.test.ts` fails if a component stops being compiled.
+- **Tests run through the React Compiler,** as the app build does. Don't remove the compiler from `vitest.config.ts`; a test of that config fails if a component stops being compiled.
 
 ### When one fails
 
@@ -75,8 +75,8 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 
 When a test file fails to import, with "Failed to fetch dynamically imported module":
 
-- **Look for `[browser test server]` lines in the output before rerunning.** [`log-failed-requests.ts`](../../../scripts/log-failed-requests.ts) writes one for each request the test server answered with an error, cut off, or didn't answer.
-- **Open an issue with those lines,** and with what else was running at the time. A 504 for a file under `node_modules/.vite/` means a dependency cache changed under the run; [#227](https://github.com/DetweilerRyan/split/issues/227) found one way that happened.
+- **Look for `[browser test server]` lines in the output before rerunning.** There's one for each request the test server answered with an error, cut off, or didn't answer.
+- **Open an issue with those lines,** and with what else was running at the time. A 504 for a file under `node_modules/.vite/` means a dependency cache changed under the run.
 
 ## Changing this document
 

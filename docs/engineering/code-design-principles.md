@@ -2,7 +2,7 @@
 
 Six principles for deciding how code is shaped here. Each says how to decide, with the reason, so it applies to cases nothing below names. The rules that enforce parts of them live in the documents each one links to.
 
-Apply them to the code your task writes or changes. Don't reshape other code to fit them unless the task asks. Not all existing code follows them yet, so follow the principle, not the nearest example.
+Apply them to the code your task writes or changes. Don't reshape other code to fit them unless the task asks. Existing code may not follow them, so follow the principle, not the nearest example.
 
 | #   | Name                                                                                        | Principle                                                  |
 | :-- | :------------------------------------------------------------------------------------------ | :--------------------------------------------------------- |
@@ -21,7 +21,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 
 - **Write essential logic as pure functions over plain data, in `src/domain/`,** named in the domain's own words, such as receipt, item, claim, participant and share.
 - **Keep effects in the shell, and decisions out of it where you can.** The shell reads and writes the outside world, and passes plain values to the code that decides. A decision that exists only because of the machinery, such as whether a dialog is open, stays out of `src/domain/`. If it's more than wiring, write it as a pure function beside the shell code that uses it.
-- **Pass effects into the code that decides as arguments,** typed by an interface holding only what the code uses (interface segregation), such as `Pick<Provider, 'setIdentity'>`. When the deciding code declares that interface in its own terms, importing no value or type that implements it, the dependency is inverted too (dependency inversion). Pure logic then needs no fakes, and the rest fakes only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow, with plain objects, as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says.
+- **Pass effects into the code that decides as arguments,** typed by an interface holding only what the code uses (interface segregation), such as `Pick<Mailer, 'send'>`. When the deciding code declares that interface in its own terms, importing no value or type that implements it, the dependency is inverted too (dependency inversion). Pure logic then needs no fakes, and the rest fakes only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow, with plain objects, as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, or a page the framework runs.
   - **Everything below a root receives what it needs,** as an argument, or from the root through the framework's own way of passing values down.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
@@ -35,11 +35,11 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **A business decision your change adds or edits in a component or hook goes in the domain,** and the UI calls it.
 
 ```ts
-// Wrong: the component splits the bill itself, skipping the domain's split in minor units.
-const share = item.eur / claimants.length;
+// Wrong: the component works out the refund itself, skipping the domain's rounding in minor units.
+const refund = (booking.priceCents * booking.refundPercent) / 100;
 
-// Right: the component reads the domain's split.
-const { perPerson } = computeReceiptMath(snapshot);
+// Right: the component reads the domain's refund.
+const { refundCents } = refundFor(booking, cancellationPolicy);
 ```
 
 Where code goes is in [Code layout](code-layout.md), and what each layer may import is in [Dependency direction](dependency-direction.md). How to pass a fake in a test is in [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies), and how to name the interface is in [Naming](naming.md#a-dependencys-type).
@@ -111,7 +111,7 @@ A module earns its place by carrying complexity its callers would otherwise carr
 - **Gather what changes for the same reason, and separate what changes for different reasons** (single responsibility). A reason is whoever asks for the change, such as whoever sets the receipt's rules, runs the sync, or designs the screens. If two of them would each ask for changes to one module, split it along that line. This is about modules, not about a function doing one thing.
 - **Its interface is everything a caller relies on:** its exports and types, and also the invariants it keeps and the errors it can raise. Test it through that interface. A test of the module that has to reach past its interface means the module has the wrong shape. A module inside it is tested through its own interface, which isn't reaching past.
 - **Anything that implements an interface keeps the contract its callers rely on,** not only its types: the invariants and errors the interface promises (Liskov substitution). A fake in a test keeps the part the code under test relies on.
-- **Put a stable interface where variation is real,** and pass the implementation in (open-closed, read as protected variation, narrowed to variation that's there). Variation is real when there are two or more implementations, a test's fake among them. Move a closed set from _least power_'s `switch` to an interface when the same `switch` over the same union recurs in two or more modules, or when a second implementation of those cases lives outside the module. A provider can show both sides: callers depend on its interface, which tests fake. Inside its one module, a `switch` on one closed choice picks the backend.
+- **Put a stable interface where variation is real,** and pass the implementation in (open-closed, read as protected variation, narrowed to variation that's there). Variation is real when there are two or more implementations, a test's fake among them. Move a closed set from _least power_'s `switch` to an interface when the same `switch` over the same union recurs in two or more modules, or when a second implementation of those cases lives outside the module. A payment gateway can show both sides: callers depend on its interface, which tests fake. Inside its one module, a `switch` on one closed choice picks the card processor.
 - **An error code raises says what went wrong and what to do about it.** An agent or a log reads it, and acts on its words.
 - **Word a message a person sees on screen as [Wording](../user-experience/wording.md#messages) says.**
 

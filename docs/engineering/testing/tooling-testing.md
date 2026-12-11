@@ -5,7 +5,7 @@
 A tooling test checks the repository's own dev tools:
 
 - everything in `scripts/`;
-- root tooling config, such as `.rev-dep.config.jsonc`, whose sidecar is `rev-dep.config.real.test.ts`;
+- root tooling config, such as a linter's config file, tested by a sidecar beside it;
 - the end-to-end tests' setup: the actors' network blocks, `playwright.config.ts`'s launch arguments, and the modules that build them.
 
 Tooling tests run in the projects below. `npm run test:tooling` runs the two Vitest projects, apart from the app's tests. `npm run test:e2e` runs `offline` with the end-to-end tests. `npm test` runs none. A tool that's a deep module also has a feature contract, which is a feature test. The subsection [A deep module that's a program](#a-deep-module-thats-a-program) below lists that contract's files.
@@ -56,14 +56,14 @@ These apply to tooling tests:
 
 ### Writing one
 
-- **List a root file's tooling test** in `include` in `vitest.tooling-real.config.ts`, and in `ignored` in `vitest.config.ts`. `vitest.config.browser.test.ts` stays an app test, since it guards the app's compiler setup.
+- **List a root file's tooling test** in `include` in `vitest.tooling-real.config.ts`, and in `ignored` in `vitest.config.ts`. A test of root config that guards the app's compiler setup stays an app test.
 - **Write a test of the end-to-end tests' setup that needs no browser as `e2e/<module>.test.ts`,** beside its module. Wire it in:
   - list it in `include` in `vitest.tooling.config.ts`, and in `ignored` in `vitest.config.ts`;
   - add the test and its module to the stop hook's `TOOLING` in `scripts/stop-hook.ts`;
   - add them, and each file the module reads, to `PATHS` in CI's `Tooling tests` job, as [CI](../ci.md#updating-what-ci-runs) says.
 - **Write a test of the end-to-end tests' setup that needs the browser as a Playwright test,** in a project of its own, as the `offline` row in [the table above](#what-this-kind-of-test-is) shows.
   - **Name it for what it checks, not after one module,** since it covers several files. It's the exception to tooling tests' naming: it's no sidecar, and has no `.real.`, since it's a Playwright test, not a Vitest one.
-- **`e2e/offline.spec.ts` checks the actors' network blocks** in `e2e/screenplay/actor.ts` and `playwright.config.ts`.
+- **`e2e/offline.spec.ts` checks the actors' network blocks.**
   - **It fails** when an actor's browser reaches a server other than the app and the dev server. It also fails when a way it tries stops reaching that server from an unblocked browser.
   - **When a page gains a way to reach a server, or a block changes,** add a probe for it there.
 - **Tooling tests in Vitest get no React Compiler and no `@` alias,** so they can't import app code. The `offline` project runs in Playwright, which reads `tsconfig.json`'s `paths`, and drives the end-to-end actors.

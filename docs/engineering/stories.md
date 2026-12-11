@@ -11,17 +11,17 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
 
 - **Write a story for each state a person can see:** each variant, long text, and each state [Feedback and states](../user-experience/feedback-and-states.md#states) lists.
 - **Give each story realistic data,** in the app's words, as [Wording](../user-experience/wording.md#terms) says.
-- **Name a story after the state it shows,** such as `RefreshFailed`. Never export one under a global's name, such as `Error`.
+- **Name a story after the state it shows,** such as `VoucherExpired`. Never export one under a global's name, such as `Error`.
 - **Give the component everything its composition root would, as fakes.** A story isn't a root, so it builds what the component needs without naming a global:
   - **Pass a callback as `fn()`** from `storybook/test`.
   - **Build the room's data through its own schemas,** or a `<module>.testing.ts` helper, which stories may import as tests do.
   - **Pass a store or service as a plain fake,** as [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says for a test.
-  - **Provide a context the root provides, such as the page's hiding, with its fake,** such as `fakePageHide`'s `wrapper`, in a decorator.
+  - **Provide a context the root provides with its fake's `wrapper`,** in a decorator.
   - **Provide a fixed locale and time zone with `fakeViewerLocale`'s `wrapper`,** in a decorator. It gives `'en-US'` and `'UTC'` unless told otherwise.
 - **Bind a container in a component of the story file, as its root binds it,** and make that component the meta's `component`:
   - **Build its store and services in a `useState` initializer,** so each story starts from its own store, and a `play` starts afresh. Take a store over the room from `storeHolding`, in `src/sync/receiptStore.testing.ts`.
   - **Give it the room's data and fakes as args,** never the store or anything holding a `Y.Doc`.
-  - **Fill the container's slots with the real components from the module its root takes them from,** such as `roomSlots.tsx`, never by importing the root.
+  - **Fill the container's slots with the real components from the module its root takes them from,** never by importing the root.
 - **Never mock the repository's own modules,** with `sb.mock`, `vi.mock` or anything else.
 - **Name no global in a story.** Pass a fake clock, scheduler or browser API instead. `npm run lint` checks it, as for any file under `app/` or `src/`.
 - **Make no request from a story,** as [Tests stay offline](testing/testing-conventions.md#tests-stay-offline) says for tests.

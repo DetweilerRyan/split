@@ -10,14 +10,14 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
 
 [Testing conventions](testing-conventions.md) apply as written, with these for property tests:
 
-- **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For a property, assert the rule itself. In this example, the weights' arbitrary, `fc.array(fc.integer({ min: 1 }), { minLength: 1 })`, keeps their sum positive:
+- **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For a property, assert the rule itself. In this example, `sharePoints` splits a loyalty card's points by weight. The weights' arbitrary, `fc.array(fc.integer({ min: 1 }), { minLength: 1 })`, keeps their sum positive:
 
   ```ts
   // ✅ Specific: the shares add up to exactly the total, for any of those weights
-  expect(allocateMinor(total, weights).reduce((sum, share) => sum + share, 0)).toBe(total);
+  expect(sharePoints(total, weights).reduce((sum, share) => sum + share, 0)).toBe(total);
 
   // ❌ Vague: some shares came back, which passes whatever the split does
-  expect(allocateMinor(total, weights)).toBeDefined();
+  expect(sharePoints(total, weights)).toBeDefined();
   ```
 
 - **[Fixing a bug](testing-conventions.md#fixing-a-bug) applies to a failing property,** as [When one fails](#when-one-fails) below says.
@@ -45,7 +45,7 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
 
   A generator of the plainest shape checks the headline claim and none of the decisions around it.
 
-- **For code that recognises a pattern, generate the dodges and the look-alikes:** rewrites that get around it, and code it must leave alone. Each should give the answer the plain version gives, or the answer for no pattern at all. One example is the same code reading a name that isn't a table.
+- **For code that recognises a pattern, generate the dodges and the look-alikes:** rewrites that get around it, and code it must leave alone. Each should give the answer the plain version gives, or the answer for no pattern at all. For example, code that only looks like the pattern should give the answer for no pattern.
 - **Build inputs from fast-check's arbitraries,** and assert with `expect` inside `fc.property`. Return nothing from the property.
 - **Build constraints into the arbitraries,** such as `fc.integer({ min: 1 })`, rather than filtering inputs out with `fc.pre` or `.filter`. Filtering wastes runs and can leave few inputs that test anything.
 - **Don't write a property that only restates what the generator guarantees,** such as checking that a generated positive number is positive. It passes whatever the code does.
