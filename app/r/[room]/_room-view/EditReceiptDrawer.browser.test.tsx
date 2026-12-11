@@ -181,7 +181,7 @@ describe('EditReceiptDrawer: the receipt', () => {
   ])(
     'keeps a negative amount in the %s field, %j, says it cannot be negative, and sets nothing',
     async (name, text, term) => {
-      const message = `${term} can't be negative. Enter a refund as an item with a minus sign.`;
+      const message = `${term} can't be negative. Type it as a discount, an item with a minus sign.`;
       const { screen, onMeta } = await renderDrawer();
       const field = screen.getByRole('textbox', { name, exact: true });
       await userEvent.fill(field, text);

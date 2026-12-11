@@ -178,6 +178,22 @@ export function ClaimedProgress({ page }: Actor): Locator {
   return page.getByRole('progressbar', { name: 'Claimed', exact: true });
 }
 
+/** Every person's card under "Per-person totals", in the order the room lists them. */
+export function EveryonesTotals({ page }: Actor): Locator {
+  return page.getByRole('region', { name: 'Per-person totals' }).getByRole('article');
+}
+
+/**
+ * What each person's card says, in a table's order: their name first, and what they owe last. Rows
+ * are a data table's, with "person" and "owes" columns.
+ */
+export function OwedLines(rows: readonly TableRow[]): readonly RegExp[] {
+  return rows.map((row) => {
+    const [person, owes] = [cell(row, 'person', 'owes'), cell(row, 'owes', 'owes')];
+    return new RegExp(`^${literally(person)}.*${literally(owes)}$`);
+  });
+}
+
 /** One person's card under "Per-person totals". */
 export function TotalsFor(person: string): Question<Locator> {
   return ({ page }) =>

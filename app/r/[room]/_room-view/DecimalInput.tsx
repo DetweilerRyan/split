@@ -60,7 +60,7 @@ export function refusalMessage(refusal: FieldRefusal, locale: Locale): string {
   if (refusal === 'negativeTip')
     return `Type a tip of ${MIN_TIP} or more; a tip can't be negative.`;
   if ('negativeCharge' in refusal)
-    return `${refusal.negativeCharge} can't be negative. Enter a refund as an item with a minus sign.`;
+    return `${refusal.negativeCharge} can't be negative. Type it as a discount, an item with a minus sign.`;
   const limit = inWords.format(refusal.limit);
   switch (refusal.pastLimit) {
     case 'amount':

@@ -89,6 +89,32 @@ export function ReadDetail(detail: ReceiptDetail, printed: string): Task {
   return ChangeReceipt((receipt) => ({ ...receipt, ...writing[detail](printed) }));
 }
 
+/** A receipt as read, without its total, with the tax and service charge it adds on top. */
+export type ReceiptWithChargesAsRead = Omit<ReceiptAsRead, 'total'> & {
+  readonly tax: string;
+  readonly serviceCharge: string;
+};
+
+/**
+ * Reads a receipt that adds tax and a service charge on top of its items, whose total is what its
+ * items, tax and service charge add up to.
+ */
+export function ReadReceiptAddingCharges({
+  tax,
+  serviceCharge,
+  ...receipt
+}: ReceiptWithChargesAsRead): Task {
+  const total = [...receipt.items.map((row) => cell(row, 'price', 'receipt')), tax, serviceCharge]
+    .reduce((sum, amount) => sum + Number(amount), 0)
+    .toFixed(2);
+  return (actor) =>
+    actor.attemptsTo(
+      ReadReceipt({ ...receipt, total }),
+      ReadDetail('tax', tax),
+      ReadDetail('service charge', serviceCharge),
+    );
+}
+
 /** Finds no items on the receipt. */
 export const FindNoItems: Task = ChangeReceipt((receipt) => ({ ...receipt, items: [] }));
 

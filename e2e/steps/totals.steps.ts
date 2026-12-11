@@ -1,8 +1,13 @@
 import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
 import { Then } from '../screenplay/fixtures';
-import { cell } from '../screenplay/tables';
-import { ClaimedProgress, TotalMismatchNotice, TotalsFor } from '../screenplay/questions';
+import {
+  ClaimedProgress,
+  EveryonesTotals,
+  OwedLines,
+  TotalMismatchNotice,
+  TotalsFor,
+} from '../screenplay/questions';
 
 Then(
   '{word} sees that {word} owes {string}',
@@ -29,11 +34,6 @@ Then('{word} sees {string} unclaimed', async ({ actorCalled }, person: string, f
 Then(
   '{word} sees what each person owes:',
   async ({ actorCalled }, person: string, table: DataTable) => {
-    const viewer = actorCalled(person);
-    for (const row of table.hashes()) {
-      await expect(viewer.answer(TotalsFor(cell(row, 'person', 'owes')))).toContainText(
-        cell(row, 'owes', 'owes'),
-      );
-    }
+    await expect(actorCalled(person).answer(EveryonesTotals)).toHaveText(OwedLines(table.hashes()));
   },
 );
