@@ -11,7 +11,7 @@ import type {
   WhoIsHereLetIn,
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import { useReceiptStore } from '@/sync/useReceiptStore';
+import { useReceiptStore } from './useReceiptStore';
 
 /**
  * What a dialog's slot is given. The room renders it only while it's open, so its state resets when

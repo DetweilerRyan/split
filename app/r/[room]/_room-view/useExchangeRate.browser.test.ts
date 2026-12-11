@@ -4,7 +4,7 @@ import * as Y from 'yjs';
 import { rateSchema } from '@/domain/money/amount';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema, rateDateText } from '@/domain/money/rateDate';
-import { useReceiptStore } from '@/sync/useReceiptStore';
+import { useReceiptStore } from './useReceiptStore';
 import type { FetchRate, RateFetcher, RefreshStatus } from './exchangeRateState';
 import { useExchangeRate } from './useExchangeRate';
 import { rateReply } from './exchangeRateState.testing';

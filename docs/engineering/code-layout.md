@@ -9,7 +9,7 @@ Which folder under `src/` a module belongs in. What each layer may import, and t
 | `src/utils/`                    | Generic helpers with no business rules, indexed in [its README](../../src/utils/README.md) |
 | `src/domain/<subject>/`         | Business rules and the receipt's shape, one folder per subject                             |
 | `src/services/`                 | Code that talks to an outside service                                                      |
-| `src/sync/`                     | The Yjs store, its React hook, the sync providers, and persistence                         |
+| `src/sync/`                     | The Yjs store, the sync providers, and persistence                                         |
 | `app/`                          | Routes, and each route's own UI in a private folder beside it                              |
 | `src/components/`, `src/hooks/` | UI that more than one route uses. A `.gitkeep` keeps a folder with nothing shared yet      |
 

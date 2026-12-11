@@ -18,12 +18,12 @@ Some code's job is wiring collaborators that have tests of their own. For exampl
   - **A _collaborator_** does work the code delegates to it, such as another module the code hands part of its job to.
   - **A _store or service_** is state the code reads and changes, such as a document's store. Or it's an effect the code reaches outside itself for, such as an exchange-rate fetcher, or the clipboard at the edge. It counts whether the code uses it or hands it on.
 - **Invert every dependency the code can take as a parameter,** as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) defines it:
-  - **Import no value or type that implements a dependency, where [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) rules it out.** Importing something else from that module is fine, such as a function the code calls directly.
+  - **Import no value or type that implements a dependency, where core and shell rules it out.** Importing something else from that module is fine, such as a function the code calls directly.
   - **Take each as a parameter, with no default.**
   - **Call the rest directly,** and let them run for real:
     - what the code can't take as a parameter, such as something its framework requires it to call directly rather than receive as a value;
     - pure functions, which need no fake.
-- **Wire in the real dependencies at a composition root.** That's the nearest code above that isn't itself inverted this way. It imports the real dependencies and passes them in, and the type checker checks each against its interface there.
+- **Wire in the real dependencies at a composition root.** That's a composition root, as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) defines it. It imports the real dependencies and passes them in, and the type checker checks each against its interface there.
 - **Bind nested inverted code at the root.** The root binds the nested code's dependencies to it before passing it in, so the outer code never sees them. Where the code takes a function to call, the root passes one that calls the nested code. That function passes on what the outer code gives it, plus the nested code's own dependencies.
 - **In the collaboration test, fake each collaborator that has contract tests.** Check only how the code uses them: what it gives each one, and what it does with what each gives back or calls. Leave a collaborator's own work to its own tests.
 - **A collaborator's own tests are its contract tests.** They check that it meets the interface the code declares, and does what the code relies on. That includes what the type checker can't see, such as something it's given but ignores.

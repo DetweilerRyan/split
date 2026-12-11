@@ -6,6 +6,7 @@ import { guardMcp } from './_mcp-route/mcpGuard';
 import { createReceiptRoom, receiptRoomOutputSchema } from './_mcp-route/createReceiptRoom';
 import { keepClientOnFirstUse, liveblocksRoomProvisioner } from '../_liveblocks/liveblocks';
 import { serverEnv } from '@/env';
+import { seedUpdate } from '@/sync/seedCodec';
 
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
@@ -38,7 +39,7 @@ const handler = createMcpHandler(
           provisioner,
           () => crypto.randomUUID(),
           new URL(ctx.http?.req?.url ?? 'https://split.detweiler.me').origin,
-          seed,
+          seedUpdate(seed),
         ),
     );
 

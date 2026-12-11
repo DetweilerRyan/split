@@ -5,7 +5,7 @@ import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import { createSavedIdentity } from '@/sync/savedIdentity';
-import { useReceiptStore } from '@/sync/useReceiptStore';
+import { useReceiptStore } from './useReceiptStore';
 import { useIdentity } from './useIdentity';
 import { storeOver } from '@/sync/receiptStore.testing';
 

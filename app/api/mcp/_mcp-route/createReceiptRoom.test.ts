@@ -85,7 +85,7 @@ describe('creating a receipt room', () => {
   it('creates a room holding the receipt, and answers with its link as text and as structured content', async () => {
     const { docs, provisioner } = fakeProvisioner();
 
-    const result = await createReceiptRoom(provisioner, aUUID, origin, seed);
+    const result = await createReceiptRoom(provisioner, aUUID, origin, seedUpdate(seed));
     const [room] = [...docs];
     assert(room !== undefined && docs.size === 1, 'one room was created');
     const [roomId, doc] = room;
@@ -110,8 +110,8 @@ describe('creating a receipt room', () => {
 
     const randomUUID = uuidsInTurn();
 
-    const first = await createReceiptRoom(provisioner, randomUUID, origin, seed);
-    const second = await createReceiptRoom(provisioner, randomUUID, origin, seed);
+    const first = await createReceiptRoom(provisioner, randomUUID, origin, seedUpdate(seed));
+    const second = await createReceiptRoom(provisioner, randomUUID, origin, seedUpdate(seed));
 
     expect(first.isError).toBeUndefined();
     expect(second.isError).toBeUndefined();
@@ -130,7 +130,7 @@ describe('creating a receipt room', () => {
       rate: 1,
     });
 
-    const result = await createReceiptRoom(provisioner, aUUID, origin, own);
+    const result = await createReceiptRoom(provisioner, aUUID, origin, seedUpdate(own));
     const [doc] = [...docs.values()];
     assert(doc !== undefined && docs.size === 1, 'one room was created');
     expect(result.isError).toBeUndefined();
@@ -149,7 +149,7 @@ describe('creating a receipt room', () => {
       create: new ServerNotSetUpError('LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key.'),
     });
 
-    expect(await createReceiptRoom(provisioner, aUUID, origin, seed)).toStrictEqual({
+    expect(await createReceiptRoom(provisioner, aUUID, origin, seedUpdate(seed))).toStrictEqual({
       isError: true,
       content: [
         {
@@ -168,7 +168,7 @@ describe('creating a receipt room', () => {
       ),
     });
 
-    expect(await createReceiptRoom(provisioner, aUUID, origin, seed)).toStrictEqual({
+    expect(await createReceiptRoom(provisioner, aUUID, origin, seedUpdate(seed))).toStrictEqual({
       isError: true,
       content: [
         {
@@ -183,7 +183,7 @@ describe('creating a receipt room', () => {
   it('answers with an error when Liveblocks refuses to create the room', async () => {
     const { docs, provisioner } = fakeProvisioner({ create: 'Service unavailable' });
 
-    expect(await createReceiptRoom(provisioner, aUUID, origin, seed)).toStrictEqual({
+    expect(await createReceiptRoom(provisioner, aUUID, origin, seedUpdate(seed))).toStrictEqual({
       isError: true,
       content: [
         {
@@ -209,7 +209,7 @@ describe('creating a receipt room', () => {
           ),
     };
 
-    expect(await createReceiptRoom(timingOut, aUUID, origin, seed)).toStrictEqual({
+    expect(await createReceiptRoom(timingOut, aUUID, origin, seedUpdate(seed))).toStrictEqual({
       isError: true,
       content: [
         {
@@ -224,7 +224,7 @@ describe('creating a receipt room', () => {
   it('deletes the new room, and answers with an error, when the receipt cannot be written into it', async () => {
     const { docs, provisioner } = fakeProvisioner({ write: 'Request timed out' });
 
-    expect(await createReceiptRoom(provisioner, aUUID, origin, seed)).toStrictEqual({
+    expect(await createReceiptRoom(provisioner, aUUID, origin, seedUpdate(seed))).toStrictEqual({
       isError: true,
       content: [
         {
@@ -242,7 +242,7 @@ describe('creating a receipt room', () => {
       delete: 'Forbidden',
     });
 
-    const result = await createReceiptRoom(provisioner, aUUID, origin, seed);
+    const result = await createReceiptRoom(provisioner, aUUID, origin, seedUpdate(seed));
     const [roomId] = [...docs.keys()];
     expect(result).toStrictEqual({
       isError: true,
