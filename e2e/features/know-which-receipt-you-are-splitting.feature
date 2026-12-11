@@ -70,5 +70,6 @@ Feature: Know which receipt you're splitting, on any phone
       And Claude created a receipt room
       When Alice opens the room link Claude was given on a small phone
       Then Alice sees a code near the top of the room that the others at the table can scan to join
+      And Alice sees the code drawn
       And Alice reads "Splitting with the table?" near the top of the room, offering a bigger code to scan
       And Alice sees Share invite the table, as no one else is here

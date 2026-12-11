@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Actor, Notes, Task } from './actor';
 import { liveblocksDevServerUrl } from '../liveblocksDevServer';
+import { parseRoomPath } from '../../src/domain/room/roomPath';
 import { ConnectionStatus, ItemRow, ReceiptHeading, RoomLinkFrom } from './questions';
 import { readPrintedTime } from './receipts';
 import { cell, type TableRow } from './tables';
@@ -107,12 +108,18 @@ export async function CreateReceiptRoom(actor: Actor): Promise<void> {
   actor.remember('toolResult', result);
 }
 
-/** Opens the link another actor's tool call returned, and waits for the room to load. */
+/**
+ * Opens the link another actor's tool call returned, waits for the room to load, and remembers
+ * the room's id.
+ */
 export function OpenRoomLinkFrom(assistant: Actor): Task {
   return async (actor) => {
     const page = await actor.browseTheWeb();
     await page.goto(actor.answer(RoomLinkFrom(assistant)));
     await page.waitForURL(/\/r\/[^/]+$/);
+    const roomId = parseRoomPath(new URL(page.url()).pathname);
+    if (roomId === null) throw new Error(`No room is open at ${page.url()}.`);
+    actor.remember('roomId', roomId);
   };
 }
 
