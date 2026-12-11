@@ -37,13 +37,13 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 ## What the issue prescribed
 
 - **The owner's decision on [#368](https://github.com/DetweilerRyan/split/issues/368),** after a retrospective on 2026-12-11.
-- **The case:** #363's issue prescribed its code changes, and its "Done when" was a tool's count. The review checked the work against the issue, so it didn't question the merges the issue itself asked for. The owner had two undone, as [the principles' sidecar](../engineering/code-design-principles.meta.md#earned-complexitys-duplication-test) records.
+- **The case:** [#363](https://github.com/DetweilerRyan/split/pull/363)'s issue prescribed its code changes, and its "Done when" was a tool's count. The review checked the work against the issue, so it didn't question the merges the issue itself asked for. The owner had two undone, as [the principles' sidecar](../engineering/code-design-principles.meta.md#earned-complexitys-duplication-test) records.
 - **Why at review:** the author may follow an instruction it should have left out, and the review is the next chance to catch it. [Submitting work](submitting-work.meta.md#deciding-or-asking-the-owner) has the rule for the author.
 - **The "wrong" example is the case above,** with its names made up.
 
 ## Rules that record an owner's decision
 
-- **The owner added it to #368 on 2026-12-11** ([comment](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626793956)), from the retrospective on a typing question left for #369.
-- **The case:** on #159 the owner chose true dependency inversion. The rule written for it, "typed by interfaces it declares", let through a type written in the sync layer's terms. Nothing showed the option the owner rejected, so nothing tested the wording against it.
+- **The owner added it to [#368](https://github.com/DetweilerRyan/split/issues/368) on 2026-12-11** ([comment](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626793956)), from the retrospective on a typing question left for [#369](https://github.com/DetweilerRyan/split/issues/369).
+- **The case:** on [#159](https://github.com/DetweilerRyan/split/pull/159) the owner chose true dependency inversion. The rule written for it, "typed by interfaces it declares", let through a type written in the sync layer's terms. Nothing showed the option the owner rejected, so nothing tested the wording against it.
 - **Why a "wrong" example:** it states what the decision rules out, so a reader can check the wording against it. A rule without one can be read to allow the option the owner turned down.
 - **Why in both places:** [revising work](revising-work.meta.md) is where a decision becomes a rule, and the review checks the author did it.

@@ -13,7 +13,7 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 ### Nothing outside `scripts/oxcrap/` imports it
 
 - **The owner's decision on [#368](https://github.com/DetweilerRyan/split/issues/368),** after a retrospective on 2026-12-11. The rule above stopped oxCrap importing outward, but nothing stopped the rest of the repository importing oxCrap.
-- **The case:** on #363, a merge of similar code made the app's end-to-end actor import its notes from oxCrap's test folder. The owner [had it undone](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386), under _earned complexity_: two similar pieces of code are cheaper than the wrong shared one.
+- **The case:** on [#363](https://github.com/DetweilerRyan/split/pull/363), a merge of similar code made the app's end-to-end actor import its notes from oxCrap's test folder. The owner [had it undone](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386), under _earned complexity_: two similar pieces of code are cheaper than the wrong shared one.
 - **Why:** oxCrap is meant to be lifted out into a project of its own, as the rule above says. An importer outside it would tie the two together, so lifting it out would break the importer.
 - **`restrictedDirectImportersDetection`, not a module boundary,** for the same reason as the `app/api/` rule below: it limits who imports a folder.
 - **Its tests** refuse a parent path, type-only, a re-export, a dynamic `import()`, a path back up through a folder, a look-alike folder (`scripts/oxcrapx/`), `e2e/` with a test, `src/` and `app/`. The oxCrap test above allows oxCrap importing itself across its folders.

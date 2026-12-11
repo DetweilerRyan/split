@@ -248,19 +248,19 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
 
 ## Earned complexity's duplication test
 
-- **Asked for on [#368](https://github.com/DetweilerRyan/split/issues/368),** after a retrospective on 2026-12-11. #363 removed every clone a jscpd trial found, and the owner had two merges undone and a third changed. _Earned complexity_ said "two similar pieces of code are cheaper than the wrong shared one", but gave no test for telling the two apart.
-- **The test is DRY as first stated,** in Andrew Hunt and David Thomas's _The Pragmatic Programmer_ (1999): "Every piece of knowledge must have a single, unambiguous, authoritative representation within a system". DRY is about knowledge, not text; the second edition (2019) makes the same point with code that reads alike but isn't duplication. Both are from the session's own knowledge, not checked against the books on #368.
+- **Asked for on [#368](https://github.com/DetweilerRyan/split/issues/368),** after a retrospective on 2026-12-11. [#363](https://github.com/DetweilerRyan/split/pull/363) removed every clone a jscpd trial found, and the owner had two merges undone and a third changed. _Earned complexity_ said "two similar pieces of code are cheaper than the wrong shared one", but gave no test for telling the two apart.
+- **The test is DRY as first stated,** in Andrew Hunt and David Thomas's _The Pragmatic Programmer_ (1999): "Every piece of knowledge must have a single, unambiguous, authoritative representation within a system". DRY is about knowledge, not text; the second edition (2019) makes the same point with code that reads alike but isn't duplication. Both are from the session's own knowledge, not checked against the books on [#368](https://github.com/DetweilerRyan/split/issues/368).
 - **Sandi Metz's [The Wrong Abstraction](https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction)** gives the cost of getting it wrong: "duplication is far cheaper than the wrong abstraction". Her cure is to put the duplication back.
 - **"The same reason, at the same time"** is the question [single source of truth](../prose/single-source-of-truth.md#facts-not-text) asks of documents, applied to code.
-- **Repetition the compiler checks counts toward keeping both copies,** the [owner's addition](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626584129) of 2026-12-11, after research on dependency inversion for #363.
+- **Repetition the compiler checks counts toward keeping both copies,** the [owner's addition](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626584129) of 2026-12-11, after research on dependency inversion for [#363](https://github.com/DetweilerRyan/split/pull/363).
   - **The case:** a list component typed its props through its row's type, to avoid repeating them. The owner [had it declare its own props again](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
   - **Why:** the list composes the rows, so under dependency inversion it states its contract in its own terms. The repetition is cheap, because a change to the row's props fails the list's typecheck, so the copies can't drift apart unnoticed.
 - **The two "wrong" examples are the merges the owner rejected on [#363](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386),** with made-up names: a mode option added only to merge two functions, and props stated in another component's terms.
 
 ### Clone detectors, tried and rejected
 
-- **The owner's decision, given in a Claude Code session on 2026-12-11** ([recorded on #368](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626990179)): "don't use jscpd, or any other clone detector, to find work". The owner judged #363 evidence that it's "not only unnecessary but dangerous".
-- **The evidence from #363:**
+- **The owner's decision, given in a Claude Code session on 2026-12-11** ([recorded on #368](https://github.com/DetweilerRyan/split/issues/368#issuecomment-7626990179)): "don't use jscpd, or any other clone detector, to find work". The owner judged [#363](https://github.com/DetweilerRyan/split/pull/363) evidence that it's "not only unnecessary but dangerous".
+- **The evidence from [#363](https://github.com/DetweilerRyan/split/pull/363):**
   - the trial found seven groups of clones outside tests;
   - the owner had three merges undone: the end-to-end actor's notes, the exchange rate's mode, and the item list's props;
   - a fourth merge's first version gave a module a lookup table, which _least power_ forbids;
