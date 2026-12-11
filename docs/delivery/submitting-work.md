@@ -40,7 +40,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    ```
 
 5. **Put it back to draft when the work reopens:**
-   - an independent review (a [round](reviewing-work.md#review-rounds)) starts, even when it's ready;
+   - an independent review (a [round](reviewing-work.md#review-rounds)) starts;
    - any other review, such as your own or the owner's, finds something to fix;
    - a new decision changes it;
    - a rebase conflicts.

@@ -25,7 +25,7 @@ stateDiagram-v2
     reviewing --> draft: findings fixed
     draft --> ready: checks pass and any review round has ended and its findings are fixed or answered
     ready --> revising: owner's feedback
-    ready --> draft: a review round starts, main moves or a check fails
+    ready --> draft: any reason step 5 of Submitting work lists, such as a review round or main moving
     revising --> reviewing: change made
     ready --> cleaning: owner merges
     cleaning --> [*]
