@@ -33,7 +33,7 @@ gh pr diff <n>
 
 ## What the issue prescribed
 
-Check each change the issue itself prescribed against the [code design principles](../engineering/code-design-principles.md), as you would any other change. A prescribed change that breaks one is a finding, though the issue asked for it. Wrong: passing a merge of two similar functions because the issue listed it.
+Check each change the issue itself prescribed against the [code design principles](../engineering/code-design-principles.md), as you would any other change. A prescribed change that breaks one is a finding, though the issue asked for it. Wrong: passing a merge of two functions that only read alike, because the issue listed it.
 
 Leaving such a change out is no gap when it's listed under "For the owner to confirm", as [Deciding or asking the owner](submitting-work.md#deciding-or-asking-the-owner) says.
 

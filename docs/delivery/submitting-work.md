@@ -39,12 +39,12 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    ```
 
 5. **Put it back to draft when the work reopens:**
-   - a review the session runs or asks for starts, including a further independent review of a pull request that's already ready;
-   - a review finds something to fix;
+   - an independent review (a [round](reviewing-work.md#review-rounds)) starts, including one of a pull request that's already ready;
+   - any other review, such as your own or the owner's, finds something to fix;
    - a new decision changes it;
    - a rebase conflicts.
 
-   After such a review starts, keep it a draft until the review ends and its findings are fixed or answered. For the owner's feedback, follow [Revising work](revising-work.md). Wrong: starting a review of a ready pull request, and asking the owner in a message to hold the merge.
+   After a round starts, keep it a draft until the round ends and its findings are fixed or answered. For the owner's feedback, follow [Revising work](revising-work.md). Wrong: starting a round on a ready pull request, and asking the owner in a message to hold the merge.
 
    ```bash
    gh pr ready <n> --undo
@@ -90,7 +90,8 @@ git push --force-with-lease
   - losing a person's data, beyond what [Sync](../engineering/sync.md) allows;
   - a change that affects security;
   - a large redesign.
-- **When an issue's instruction conflicts with a [code design principle](../engineering/code-design-principles.md), the principle wins.** Leave the instruction out, and list it under "For the owner to confirm", naming the principle. Do this whether or not the owner is around. Wrong: following an issue's instruction to merge two similar functions, while noting that the merge breaks _earned complexity_.
+- **When an issue's instruction conflicts with a [code design principle](../engineering/code-design-principles.md), the principle wins.** Leave the instruction out, and list it under "For the owner to confirm", naming the principle. Do this whether or not the owner is around. Wrong: following an issue's instruction to merge two functions that only read alike, while noting that the merge breaks _earned complexity_.
+- **Treat a design the owner decided, quoted in the issue, the same way.** If it conflicts with a principle, leave it out, and ask the owner under "For the owner to confirm".
 
 ## What the description carries
 
