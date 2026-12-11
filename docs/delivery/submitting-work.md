@@ -32,7 +32,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    - every check in [`AGENTS.md`'s definition of done](../../AGENTS.md#definition-of-done) passed in your local run, on the commit you pushed;
    - any [CI](../engineering/ci.md) run on that commit has passed;
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
-   - any review round has ended and its findings are fixed or answered, as step 5 says;
+   - any review round has ended, as step 5 says;
    - every question for the owner has been answered.
 
    ```bash
@@ -40,7 +40,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    ```
 
 5. **Put it back to draft when the work reopens:**
-   - an independent review (a [round](reviewing-work.md#review-rounds)) starts, including one of a pull request that's already ready;
+   - an independent review (a [round](reviewing-work.md#review-rounds)) starts, even when it's ready;
    - any other review, such as your own or the owner's, finds something to fix;
    - a new decision changes it;
    - a rebase conflicts.

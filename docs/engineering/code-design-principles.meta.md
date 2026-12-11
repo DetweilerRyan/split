@@ -300,7 +300,12 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
     - [LogRocket on prop drilling](https://blog.logrocket.com/mitigating-prop-drilling-with-react-and-typescript) presents passing children as a way to reduce prop drilling.
     - [paulund](https://paulund.co.uk/notebook/react/composition-over-prop-drilling-in-react): "If you are passing a prop you won't use at this level, pass a child instead."
     - [A dev.to article](https://dev.to/haseeb1009/how-to-reuse-components-props-in-typescript-51m4) shows reusing a child's props type, which the owner judged couples the parent to the child.
-    - Under dependency inversion the consumer owns the abstraction ([Shilkov](https://mikhail.io/2016/05/dependency-inversion-implies-interfaces-are-owned-by-high-level-modules/)), so _core and shell_ alone would allow typing by it, and _earned complexity_ decides. The owner also cited [Big Nerd Ranch](https://bignerdranch.com/blog/improving-your-object-design-with-dependency-inversion/ppp), which the sandbox's proxy refused, so it wasn't checked.
+    - Under dependency inversion the consumer owns the abstraction ([Shilkov](https://mikhail.io/2016/05/dependency-inversion-implies-interfaces-are-owned-by-high-level-modules/)), so _core and shell_ alone would allow typing by it, and _earned complexity_ decides. The owner also cited [Big Nerd Ranch](https://bignerdranch.com/blog/improving-your-object-design-with-dependency-inversion/ppp). On 2026-12-11 a search index listed the same URL, but the sandbox's proxy refused it, so its text wasn't checked.
+- **Fixes from the review of 39e5ca1, on 2026-12-11,** applying the decisions above:
+  - **The child comes in as an element or `children`, or through `slots` for a container.** The owner's decision names `slots` only for a React container, and [React](react.md#code-design-principles) makes slots earned.
+  - **"Uses itself" means calling its members,** and the deferral names a hook the code calls. A store passed on to a hook could otherwise claim _core and shell_'s same-layer allowance.
+  - **"Domain types from `src/domain/`",** not "shared domain types", so a module's own interface can't claim the exemption.
+  - **The slot module is the one "which only the root and stories import",** a test a reader can check.
 - **The `TripCard` comment says the title is the trip's, not the map's,** after the review of 8eec1fe. That's the owner's test, and it keeps an input's own error message inside the wrapper allowance.
 - **The `TripCard` wrong example shows all four forms** the reviews found: a `Pick`, an intersection, a `Pick` through `ComponentProps`, and an indexed member.
 
