@@ -45,11 +45,11 @@ export const ThreePeople: Story = {};
 /** Three people here, on a 320px phone. */
 export const ThreePeopleSmallPhone: Story = { globals: smallPhone };
 
-/** Just you: Share says "Invite" in place of faces, and is named for it. */
+/** Just you: Share shows its word, "Share", in place of faces. */
 export const JustYou: Story = {
   args: { whoIsHere: online(0) },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Invite' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Share' })).toBeVisible();
     await expect(canvas.getByRole('status')).toHaveTextContent('Only you here');
   },
 };
@@ -127,7 +127,7 @@ export const Offline: Story = {
 };
 
 /**
- * Opening the room, before it can tell who's here: Share shows neither faces nor Invite, and the
+ * Opening the room, before it can tell who's here: Share shows neither faces nor its word, and the
  * status says nothing yet.
  */
 export const Opening: Story = {
@@ -138,7 +138,10 @@ export const Opening: Story = {
   },
 };
 
-/** Reconnecting: the faces' ring turns amber, with no offline message. */
+/**
+ * Reconnecting: the faces freeze and dim, ringed in amber, with a badge whose icon says it's
+ * reconnecting, and no offline message.
+ */
 export const Reconnecting: Story = {
   args: { whoIsHere: { status: 'reconnecting', here: theTable.slice(0, 2) } },
   play: async ({ canvas }) => {

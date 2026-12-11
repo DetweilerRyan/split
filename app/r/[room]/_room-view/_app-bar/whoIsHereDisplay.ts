@@ -5,8 +5,9 @@ export const OFFLINE_MESSAGE = 'Offline. Your changes will sync when you reconne
 
 /**
  * How the room shows who's here: the faces' ring colour, the people whose faces Share shows,
- * whether the room shows itself offline, and the status a screen reader hears. Offline, the faces
- * are those who were here when the room went offline.
+ * whether the room shows itself offline, whether the faces are frozen as they were when this phone
+ * lost touch, and the status a screen reader hears. Reconnecting or offline, the faces are frozen:
+ * those who were here a moment ago, or when the room went offline.
  */
 export function whoIsHereDisplay(whoIsHere: WhoIsHereLetIn) {
   const people = peopleHeldBy(whoIsHere);
@@ -14,6 +15,7 @@ export function whoIsHereDisplay(whoIsHere: WhoIsHereLetIn) {
     case 'opening':
       return {
         offline: false,
+        frozen: false,
         people,
         known: false,
         ringColor: 'border-amber-400',
@@ -23,6 +25,7 @@ export function whoIsHereDisplay(whoIsHere: WhoIsHereLetIn) {
     case 'online':
       return {
         offline: false,
+        frozen: false,
         people,
         known: true,
         ringColor: 'border-emerald-500',
@@ -31,6 +34,7 @@ export function whoIsHereDisplay(whoIsHere: WhoIsHereLetIn) {
     case 'reconnecting':
       return {
         offline: false,
+        frozen: true,
         people,
         known: true,
         ringColor: 'border-amber-400',
@@ -39,6 +43,7 @@ export function whoIsHereDisplay(whoIsHere: WhoIsHereLetIn) {
     case 'offline':
       return {
         offline: true,
+        frozen: true,
         people,
         known: true,
         ringColor: 'border-slate-400',

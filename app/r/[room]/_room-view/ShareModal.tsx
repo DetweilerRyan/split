@@ -21,7 +21,7 @@ export function ShareModal({ url, onClose, onCopy }: ShareModalProps) {
           <p className="text-xs text-slate-500">Scan the code or copy the link to join.</p>
         </div>
         <button
-          aria-label="Close share dialog"
+          aria-label="Close"
           className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
           onClick={onClose}
         >

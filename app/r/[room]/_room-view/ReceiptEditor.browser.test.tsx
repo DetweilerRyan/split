@@ -88,7 +88,7 @@ describe('ReceiptEditor', () => {
   it('fetches the rate to the currency you convert to, and shows it', async () => {
     const { screen, network } = await renderEditor();
     await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+      screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
       'USD',
     );
     await expect
@@ -103,18 +103,18 @@ describe('ReceiptEditor', () => {
     const { screen, network, notify } = await renderEditor();
     network.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({}) });
     await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+      screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
       'USD',
     );
     await expect
       .poll(() => notify.mock.calls)
-      .toStrictEqual([['Exchange rate unavailable offline; showing receipt currency only.']]);
+      .toStrictEqual([["Couldn't get the rate. Amounts stay in the receipt's currency for now."]]);
   });
 
   it('fetches the rate again for a new receipt currency, while converting', async () => {
     const { screen, network } = await renderEditor();
     await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+      screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
       'USD',
     );
     await userEvent.selectOptions(
@@ -130,7 +130,7 @@ describe('ReceiptEditor', () => {
   it('fetches the rate again, past the cache, when you press refresh', async () => {
     const { screen, network } = await renderEditor();
     await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+      screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
       'USD',
     );
     const rate = screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\)/ });
@@ -154,7 +154,7 @@ describe('ReceiptEditor', () => {
       const editor = await renderEditor();
       const { screen, network, clock } = editor;
       await userEvent.selectOptions(
-        screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+        screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
         'USD',
       );
       const rateField = screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\)/ });
@@ -177,7 +177,7 @@ describe('ReceiptEditor', () => {
       const { screen, network, rateField, answer } = await refreshOut(1.09);
       const button = screen.getByRole('button', { name: 'Refreshing…' });
       await expect.element(button).toHaveAttribute('aria-disabled', 'true');
-      await expect.element(rateField).toHaveAccessibleDescription('Refreshing exchange rate…');
+      await expect.element(rateField).toHaveAccessibleDescription('Refreshing the rate…');
       await userEvent.keyboard('{Enter}');
       await expect.element(button).toHaveFocus();
       expect(network).toHaveBeenCalledTimes(2);
@@ -216,7 +216,7 @@ describe('ReceiptEditor', () => {
     it('offers to refresh another display currency while the first refresh is out', async () => {
       const { screen, network } = await refreshOut(1.09);
       await userEvent.selectOptions(
-        screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+        screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
         'GBP',
       );
       await expect
@@ -232,7 +232,7 @@ describe('ReceiptEditor', () => {
   it('keeps the rate you type, dated today', async () => {
     const { screen, store } = await renderEditor();
     await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+      screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
       'USD',
     );
     const rate = screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\)/ });

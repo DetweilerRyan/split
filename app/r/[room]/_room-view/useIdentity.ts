@@ -26,7 +26,6 @@ export function useIdentity(
   registrar: ParticipantRegistrar,
   roomId: RoomId,
   participants: readonly Participant[],
-  showToast: (message: string) => void,
   savedIdentity: SavedIdentity,
 ) {
   const [activeId, setActiveId] = useActiveIdentity(registrar, roomId, participants, savedIdentity);
@@ -45,12 +44,11 @@ export function useIdentity(
     setPickerOpen(false);
   }
 
-  // Adding a name already on the bill chooses that participant instead.
+  // Adding a name already on the bill chooses that person instead. A name that names nobody adds
+  // nobody and leaves the picker open: the picker says why beside its field before it gets here.
   function add(name: string) {
     const participant = registrar.store.addParticipant(name) ?? findParticipant(participants, name);
     if (participant !== undefined) choose(participant.id);
-    else if (name.trim() !== '') showToast('Enter a name with at least one letter or number.');
-    else showToast('Enter a participant name.');
   }
 
   function remove(id: ParticipantId) {

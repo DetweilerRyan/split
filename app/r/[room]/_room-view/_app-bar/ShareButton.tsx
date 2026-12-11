@@ -1,4 +1,4 @@
-import { Share2, WifiOff } from 'lucide-react';
+import { RefreshCw, Share2, WifiOff } from 'lucide-react';
 import { useState } from 'react';
 import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { type StackEntry, restack, settledStack, stackSpots, withoutLeft } from './faceStack';
@@ -48,14 +48,14 @@ function phaseAnimation(phase: StackEntry['phase']) {
 
 /**
  * Share, showing the other people in the room as overlapping faces ringed in the connection's
- * colour, with a `+N` bubble past three, or the word "Invite" while you're alone. Faces animate in
- * and out as people join and leave. Offline, it shows who were here when the room went offline,
- * frozen and dimmed, with a badge. Its accessible name is the word it shows, "Invite", or else
- * "Share": the room's status is announced apart from it, so a screen reader doesn't repeat it each
- * time Share is focused. The faces are hidden from screen readers.
+ * colour, with a `+N` bubble past three, or the word "Share" while you're alone. Faces animate in
+ * and out as people join and leave. Reconnecting or offline, it shows who were here when this phone
+ * lost touch, frozen and dimmed, with a badge whose icon says which, not only its colour. Its
+ * accessible name is just "Share": the room's status is announced apart from it, so a screen reader
+ * doesn't repeat it each time Share is focused. The faces and badges are hidden from screen readers.
  */
 export function ShareButton({ whoIsHere, onShare }: ShareButtonProps) {
-  const { offline, people, known, ringColor } = whoIsHereDisplay(whoIsHere);
+  const { offline, frozen, people, known, ringColor } = whoIsHereDisplay(whoIsHere);
   const spots = stackSpots(people);
   // The stack redraws only when the circles it should show change, which the signature tells.
   const signature = spots.map((spot) => `${spot.key}=${spot.label}`).join('\n');
@@ -71,7 +71,7 @@ export function ShareButton({ whoIsHere, onShare }: ShareButtonProps) {
     setDrawn((stack) => withoutLeft(stack, key));
   }
 
-  // Alone, it says Invite; while the room opens, it can't tell yet, so it shows neither.
+  // Alone, it says Share; while the room opens, it can't tell yet, so it shows only its icon.
   const alone = known && people.length === 0;
 
   return (
@@ -82,7 +82,7 @@ export function ShareButton({ whoIsHere, onShare }: ShareButtonProps) {
     >
       <span
         aria-hidden="true"
-        className={`relative h-6 shrink-0 transition-[width,opacity] duration-250 motion-reduce:transition-none ${stackWidths[spots.length]} ${offline ? 'opacity-45' : 'opacity-100'}`}
+        className={`relative h-6 shrink-0 transition-[width,opacity] duration-250 motion-reduce:transition-none ${stackWidths[spots.length]} ${frozen ? 'opacity-45' : 'opacity-100'}`}
       >
         {drawn.map((entry) => (
           <span
@@ -114,15 +114,32 @@ export function ShareButton({ whoIsHere, onShare }: ShareButtonProps) {
         ))}
       </span>
       <Share2 size={16} aria-hidden="true" />
-      {/* Its name is "Invite" while it shows that word, so a screen reader hears what's seen
-          (WCAG 2.5.3), and "Share" otherwise. */}
-      {alone ? <span className="ml-1.5">Invite</span> : <span className="sr-only">Share</span>}
-      <span
-        aria-hidden="true"
-        className={`absolute -top-1.75 -right-1.75 grid size-5 place-items-center rounded-full border-2 border-white bg-slate-600 transition-opacity duration-450 motion-reduce:transition-none ${offline ? 'opacity-100' : 'opacity-0'}`}
-      >
-        <WifiOff size={11} strokeWidth={3} />
-      </span>
+      {/* Its name is "Share": shown beside the icon while you're alone, and only read otherwise. */}
+      <span className={alone ? 'ml-1.5' : 'sr-only'}>Share</span>
+      <Badge shown={offline} kind="offline" />
+      <Badge shown={frozen && !offline} kind="reconnecting" />
     </button>
+  );
+}
+
+/** How each badge looks: offline's crossed-out wifi, or reconnecting's refresh arrows. */
+const badges = {
+  offline: { colour: 'bg-slate-600', icon: <WifiOff size={11} strokeWidth={3} /> },
+  reconnecting: { colour: 'bg-amber-600', icon: <RefreshCw size={11} strokeWidth={3} /> },
+} as const;
+
+/**
+ * The badge on Share's corner while this phone has lost touch, which fades in and out. Its icon
+ * says which, so the connection isn't told by colour alone. Screen readers hear the status instead.
+ */
+function Badge({ shown, kind }: { readonly shown: boolean; readonly kind: keyof typeof badges }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-testid={`${kind}-badge`}
+      className={`absolute -top-1.75 -right-1.75 grid size-5 place-items-center rounded-full border-2 border-white ${badges[kind].colour} transition-opacity duration-450 motion-reduce:transition-none ${shown ? 'opacity-100' : 'opacity-0'}`}
+    >
+      {badges[kind].icon}
+    </span>
   );
 }

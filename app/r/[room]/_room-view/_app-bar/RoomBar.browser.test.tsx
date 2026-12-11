@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { commands, page, userEvent } from 'vitest/browser';
+import { type Locator, commands, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { fakeScheduler } from '../scheduler.testing';
@@ -68,6 +68,11 @@ async function renderBar(props: Partial<Props> = {}) {
   };
 }
 
+/** How wide the word "Share" is drawn in Share: 1px or less when it's only there to be read. */
+function wordWidth(bar: Locator) {
+  return bar.getByText('Share', { exact: true }).element().getBoundingClientRect().width;
+}
+
 /** Turns reduced motion on for this test, and off again after it. */
 async function reduceMotion() {
   await commands.emulateReducedMotion(true);
@@ -84,13 +89,9 @@ describe('RoomBar', () => {
   });
 
   describe('Share', () => {
-    it.each([
-      [0, 'Invite'],
-      [2, 'Share'],
-      [9, 'Share'],
-    ])('with %i others here, is named %j, the word it shows or just Share', async (count, name) => {
+    it.each([0, 2, 9])('with %i others here, is named just Share', async (count) => {
       const { bar, onShare } = await renderBar({ whoIsHere: online(count) });
-      await userEvent.click(bar.getByRole('button', { name, exact: true }));
+      await userEvent.click(bar.getByRole('button', { name: 'Share', exact: true }));
       expect(onShare).toHaveBeenCalledOnce();
     });
 
@@ -105,30 +106,49 @@ describe('RoomBar', () => {
         .toHaveAccessibleName('Share');
     });
 
-    it('shows the word Invite, and no faces, while you are alone', async () => {
+    it('shows the word Share, and no faces, while you are alone', async () => {
       const { bar, circles } = await renderBar({ whoIsHere: online(0) });
-      await expect.element(bar.getByText('Invite', { exact: true })).toBeVisible();
+      expect(wordWidth(bar)).toBeGreaterThan(20);
       expect(circles()).toStrictEqual([]);
     });
 
-    it('shows neither faces nor Invite while the room opens, saying it is connecting', async () => {
+    it('shows neither faces nor the word Share while the room opens', async () => {
       const { bar, circles } = await renderBar({ whoIsHere: { status: 'opening' } });
       await expect.element(bar.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
-      await expect.element(bar.getByText('Invite', { exact: true })).not.toBeInTheDocument();
+      expect(wordWidth(bar)).toBeLessThanOrEqual(1);
       expect(circles()).toStrictEqual([]);
     });
 
-    it('shows, offline, the faces of who were here, dimmed', async () => {
-      const { bar, circles } = await renderBar({
-        whoIsHere: { status: 'offline', wereHere: table.slice(0, 4) },
-      });
-      expect(circles()).toStrictEqual(['B', 'C', 'D', '+1']);
-      // The stack of faces is Share's first child, hidden from screen readers.
-      const faces = bar
-        .getByRole('button', { name: 'Share', exact: true })
-        .element().firstElementChild;
-      if (faces === null) throw new Error('Share drew no faces.');
-      await vi.waitFor(() => expect(getComputedStyle(faces).opacity).toBe('0.45'));
+    it.each([
+      ['offline', { status: 'offline', wereHere: table.slice(0, 4) }, 'offline-badge'],
+      ['reconnecting', { status: 'reconnecting', here: table.slice(0, 4) }, 'reconnecting-badge'],
+    ] as const)(
+      'shows, %s, the faces of who were here, dimmed, with its own badge',
+      async (_, whoIsHere, badge) => {
+        const { bar, circles } = await renderBar({ whoIsHere });
+        expect(circles()).toStrictEqual(['B', 'C', 'D', '+1']);
+        // The stack of faces is Share's first child, hidden from screen readers.
+        const faces = bar
+          .getByRole('button', { name: 'Share', exact: true })
+          .element().firstElementChild;
+        if (faces === null) throw new Error('Share drew no faces.');
+        await vi.waitFor(() => expect(getComputedStyle(faces).opacity).toBe('0.45'));
+        await vi.waitFor(() =>
+          expect(getComputedStyle(bar.getByTestId(badge).element()).opacity).toBe('1'),
+        );
+      },
+    );
+
+    it.each([
+      ['offline', { status: 'reconnecting', here: table.slice(0, 2) }, 'offline-badge'],
+      ['reconnecting', { status: 'offline', wereHere: table.slice(0, 2) }, 'reconnecting-badge'],
+      ['offline', { status: 'online', here: table.slice(0, 2) }, 'offline-badge'],
+      ['reconnecting', { status: 'online', here: table.slice(0, 2) }, 'reconnecting-badge'],
+    ] as const)('hides the %s badge while the room is %s', async (_, whoIsHere, badge) => {
+      const { bar } = await renderBar({ whoIsHere });
+      await vi.waitFor(() =>
+        expect(getComputedStyle(bar.getByTestId(badge).element()).opacity).toBe('0'),
+      );
     });
 
     it('shows up to three faces by their initials, in the order people arrived', async () => {

@@ -30,7 +30,7 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
       <h2 id={headingId} className="mb-3 font-extrabold text-slate-900">
         Per-person totals
       </h2>
-      {snapshot.participants.length === 0 && <p className="sr-only">No participants yet.</p>}
+      {snapshot.participants.length === 0 && <p className="sr-only">Nobody's on the bill yet.</p>}
       <div className="space-y-3">
         {snapshot.participants.map((participant) => {
           const totals = math.perPerson[participant.id];

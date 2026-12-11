@@ -122,7 +122,7 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
             <dd className="font-mono">{math.currency}</dd>
           </div>
           <div className="flex justify-between">
-            <dt>Items subtotal</dt>
+            <dt>Items</dt>
             <dd className="font-mono font-bold">
               {formatMoney(math.itemsSubtotal, math.currency, locale)}
             </dd>
@@ -149,7 +149,7 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
               )}
               <div className="flex justify-between border-t border-slate-100 pt-1 font-bold">
                 <dt>
-                  Exchange rate
+                  Rate
                   {math.isEstimatedRate && rateDate !== null && (
                     <>
                       {' '}

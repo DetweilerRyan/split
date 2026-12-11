@@ -40,6 +40,9 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 
 - **Share's accessible name carried the room's status,** such as how many people are here. **(evidence)** checked in the code on 2026-12-10. A screen reader then repeats the status each time focus lands on Share.
 - **The owner chose, on 2026-12-10, to name it just "Share",** and to announce the room's status once, when it changes, through a status message. **(house choice)**
+- **Alone, Share shows the word "Share", not "Invite",** so its name is always the word it shows (WCAG 2.5.3). The owner chose "Show 'Share' always" on #355, 2026-12-10. **(house choice)**
+- **The status is announced once it has held for 2 seconds,** so a face that flickers or a moment's drop says nothing. Chosen on #355. **(house choice)**
+- **Reconnecting shows a badge with a refresh icon on Share,** as offline shows one with a crossed-out wifi icon, so the connection isn't told by the ring's colour alone. Chosen on #355. **(house choice)**
 
 ## Checking
 

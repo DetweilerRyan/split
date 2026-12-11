@@ -32,18 +32,37 @@ describe('IdentityModal', () => {
 
   it('adds the name you type and clears the field', async () => {
     const { screen, onAdd } = await renderModal();
-    const field = screen.getByRole('textbox', { name: 'Participant name' });
+    const field = screen.getByRole('textbox', { name: 'Your name' });
     await userEvent.fill(field, 'Jamie');
     await userEvent.click(screen.getByRole('button', { name: 'Join' }));
     expect(onAdd).toHaveBeenCalledExactlyOnceWith('Jamie');
     await expect.element(field).toHaveValue('');
   });
 
-  it('adds nobody when the name is blank', async () => {
+  it.each([
+    ['blank', '   ', "There's no name yet. Type your name to join."],
+    ['without a letter or number', '!!', 'A name needs a letter or a number. Add one to join.'],
+  ])('refuses a name %s beside the field, keeping what was typed', async (_, typed, message) => {
     const { screen, onAdd } = await renderModal();
-    await userEvent.fill(screen.getByRole('textbox', { name: 'Participant name' }), '   ');
+    const field = screen.getByRole('textbox', { name: 'Your name' });
+    await userEvent.fill(field, typed);
     await userEvent.keyboard('{Enter}');
     expect(onAdd).not.toHaveBeenCalled();
+    await expect.element(field).toHaveAccessibleDescription(message);
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(field).toHaveValue(typed);
+  });
+
+  it('takes the refusal away once you change the name', async () => {
+    const { screen } = await renderModal();
+    const field = screen.getByRole('textbox', { name: 'Your name' });
+    await userEvent.fill(field, '!!');
+    await userEvent.keyboard('{Enter}');
+    await userEvent.fill(field, '!!Jo');
+    await expect.element(field).toHaveAccessibleDescription('');
+    await expect
+      .element(screen.getByText('A name needs a letter or a number', { exact: false }))
+      .not.toBeInTheDocument();
   });
 
   it('removes the person whose remove button you press', async () => {
@@ -69,7 +88,7 @@ describe('IdentityModal', () => {
     const { screen, onClose } = await renderModal();
     await userEvent.click(screen.getByRole('heading', { name: 'Who are you on this bill?' }));
     expect(onClose).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Close identity picker' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     // Outside the dialog is its backdrop, which Playwright sees as the page; `force` taps it anyway.
     await userEvent.click(screen.getByRole('dialog'), { position: { x: -8, y: -8 }, force: true });

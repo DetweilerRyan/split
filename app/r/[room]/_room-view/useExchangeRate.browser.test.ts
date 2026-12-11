@@ -474,7 +474,7 @@ describe('useExchangeRate', () => {
     await hook.act(() => hook.current().changeDisplayCurrency(usd));
     await expect
       .poll(() => hook.showToast.mock.calls)
-      .toEqual([['Exchange rate unavailable offline; showing receipt currency only.']]);
+      .toEqual([["Couldn't get the rate. Amounts stay in the receipt's currency for now."]]);
     expect(hook.rate()).toEqual({
       currency: 'EUR',
       displayCurrency: 'USD',

@@ -105,11 +105,11 @@ export const RateUnavailable: Story = {
   },
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.selectOptions(
-      canvas.getByRole('combobox', { name: 'Convert shares to (optional)' }),
+      canvas.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
       'USD',
     );
     await expect(args.notify).toHaveBeenCalledWith(
-      'Exchange rate unavailable offline; showing receipt currency only.',
+      "Couldn't get the rate. Amounts stay in the receipt's currency for now.",
     );
   },
 };
