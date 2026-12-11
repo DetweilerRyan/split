@@ -19,6 +19,7 @@ stateDiagram-v2
     state "Cleaning up merged work" as cleaning
 
     [*] --> planning
+    [*] --> starting
     planning --> starting: issue written
     starting --> reviewing: work done
     reviewing --> draft: findings fixed

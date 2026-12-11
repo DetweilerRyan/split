@@ -94,7 +94,7 @@ The owner reads the description, not the diff, to decide what to look at.
 - **Decisions made:** the record of every decision the issue didn't settle. The owner can overrule one here without it blocking the work.
   - **Each choice the session made,** with the alternative and a one-line reason.
   - **Each decision the owner made outside the issue,** quoting the owner's words, with where and when they were given, as [Revising work](revising-work.md) says.
-- **For the owner to confirm:** only questions the session can't settle from the repository or the issue. Say "nothing" when there is nothing.
+- **For the owner to confirm:** only questions the session can't settle from the repository or the issue, and each instruction left out for breaking a principle. Say "nothing" when there is nothing.
 - **Changed test expectations:** each assertion the pull request changes in an existing test, with the reason, which a [review](reviewing-work.md) checks. "Nothing" when there is nothing. Adding a test is not a change; editing or deleting what one expects is.
 - **Verification:** which checks you ran and their result, and what was not verified. A skipped step is said to be skipped.
 - **Links:** each issue it closes or relates to (`Closes #<n>` closes the issue on merge). Give each closed issue its own `Closes #<n>`.

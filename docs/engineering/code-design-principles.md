@@ -136,7 +136,7 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Add a layer, folder, option, parameter or injection point when a current use needs it:** a second caller that needs the same behaviour, not only similar code, or a test that can't run without it. Don't add one for a use you expect; refactoring code for a current use isn't one. One implementation behind a seam is a guess at one; two make it real, and a fake a test needs counts as one.
 - **Keep code beside its one user.** [Code layout](code-layout.md) says where that is, and when the code moves. Two similar pieces of code are cheaper than the wrong shared one.
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
-- **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and the child it renders, repeating them costs little. Each module then states its interface in its own terms.
+- **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and the child it renders, repeating them costs little. Let each module state the interface it takes in its own terms, not through another module's type.
 - **Default each option to what most callers want,** so a caller that doesn't need it passes nothing.
 
 ```ts

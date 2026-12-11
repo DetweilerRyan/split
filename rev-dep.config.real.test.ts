@@ -248,12 +248,14 @@ describe('.rev-dep.config.jsonc', () => {
 
   // oxCrap stays a tool of its own, from the owner's decision on #368. Every importer outside
   // scripts/oxcrap/ is refused, in each way in, from each folder, from a test and from a look-alike
-  // folder. oxCrap importing its own files is allowed by the oxCrap test above.
+  // folder. The `@/` alias maps only to src/, so it can't reach oxCrap. oxCrap importing its own
+  // files is allowed by the oxCrap test above.
   describe('scripts/oxcrap/ importers', () => {
     const tool = 'scripts/oxcrap/features/screenplay/actor';
 
     it('fails each way a file outside it could import it', () => {
       const importers = {
+        'root.config.ts': `import { o } from './${tool}.ts';\nexport const r = o;\n`,
         'scripts/parent.ts': `import { o } from './oxcrap/features/screenplay/actor.ts';\nexport const a = o;\n`,
         'scripts/typeonly.ts': `import type { O } from '../${tool}.ts';\nexport type T = O;\n`,
         'scripts/reexport.ts': `export { o } from '../${tool}.ts';\n`,

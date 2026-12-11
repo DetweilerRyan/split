@@ -4,7 +4,7 @@ Why [planning work](planning-work.md) says what it does. Read this only when cha
 
 - **The owner's decision on [#368](https://github.com/DetweilerRyan/split/issues/368),** after a retrospective on 2026-12-11.
 - **The case:** [#358](https://github.com/DetweilerRyan/split/issues/358) prescribed code changes, and its "Done when" was a tool's count: "none of the clones remain". Nothing allowed keeping a duplicate.
-  - **What followed:** [#363](https://github.com/DetweilerRyan/split/pull/363) removed every clone a jscpd trial found. The owner had two merges undone and a third changed, as [the principles' sidecar](../engineering/code-design-principles.meta.md#earned-complexitys-duplication-test) records.
+  - **What followed:** by 2026-12-11, [#363](https://github.com/DetweilerRyan/split/pull/363) had removed every clone a jscpd trial found. The owner had three of its merges undone, as [the principles' sidecar](../engineering/code-design-principles.meta.md#earned-complexitys-duplication-test) records.
   - **The root causes:** the issue prescribed the design, and its goal was a count that only merging could meet. The tool's findings measured similar text, and nobody sorted them by shared knowledge.
 - **Problems and goals, not code changes:** the work that takes an issue up sees the code and the principles, and the issue's author may not have. A goal leaves the work free to keep what the principles keep.
 - **A tool's findings are evidence, not a to-do list.** Saying to judge each one, and that keeping one is acceptable, stops a list of findings from reading as a list of changes.
