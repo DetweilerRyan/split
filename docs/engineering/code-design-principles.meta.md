@@ -276,16 +276,24 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
 - **Within a layer, the layer's types stand** ([same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). An adapter may hand the layer's types to its library. A deep module's internal layers count only once earned.
   - **Sources, checked on 2026-12-11:** [Manning](https://www.manning.com/preview/clean-applications-with-hexagonal-architecture/chapter-5), [arc42](https://quality.arc42.org/approaches/hexagonal-architecture) and [Netguru](https://www.netguru.com/blog/hexagonal-architecture-ports-adapters-guide) put the strict rule at the core's boundary, with library types in adapters.
   - [Noback](https://www.oreilly.com/library/view/principles-of-package/9781484241196/html/471891_1_En_10_Chapter.xhtml) says code that changes together may depend directly. O'Reilly returned 403, so it wasn't checked.
+- **Kind 1 covers only "a child it renders or a hook it calls"** ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634922062)). This reversed the session's widening to "a function it calls".
+  - "For a function, use its named types. A function's named value types are shared vocabulary, not its private interface."
+  - "Derive with `Parameters<typeof f>` only in a wrapper that must track that function."
+  - **Sources, checked on 2026-12-11:** [LogRocket](https://blog.logrocket.com/typescript-utility-types-probably-underusing/) says not to derive a type that is "part of a public contract". It gives `Parameters<typeof fn>` for "a wrapper around a function".
+  - [An Effective TypeScript summary](https://skills.sh/marius-townhouse/effective-typescript-skills/function-type-expressions) uses `typeof fn` "to match existing function signatures".
+  - The owner cited DDD's shared kernel: small, immutable value types shared by caller and callee. The [shared kernel page](https://ahmed-bhs.github.io/hexagonal-maker-bundle/advanced/shared-kernel.html) opened.
+  - [Evans's DDD Reference](https://domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) opened, but the sandbox couldn't extract the PDF's text, so it wasn't checked.
+- **Kind 2 holds even when the code also calls the dependency** ([same comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634922062)). The owner's earlier kind 2 was "a dependency's interface the code only passes on", one "the code hands on rather than calls" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7634238765)). The owner then "confirmed the session's change". "Passing the dependency on is what counts, so the component declares its own type or composes." [Principle 4](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) states it once.
 
 ### Not building on a used module's interface: the session's calls
 
 The session made these on #371 on 2026-12-11, applying the owner's decisions. The owner hasn't ruled on them.
 
-- **"A module it uses" is one it passes something to:** a child it renders, a hook it calls, or a function it calls. That matches the owner's #363 headline, and both kinds use it.
 - **Kind 2 covers an interface another module of ours declares,** reading the owner's "from our own layers". On 2026-12-11, `Scheduler` and `Clock` were declared in app modules, and the owner's sort list had them banned. "Another" keeps the code's own declared interface allowed.
-- **Kind 2 holds even when the code also calls the dependency.** The plain-data decision banned a receiver's store interface "wherever it's declared", and compose-first leaves no other route. A dependency the code only calls follows _core and shell_. _Core and shell_ sends anything passed on to _earned complexity_, which doesn't send it back.
+- **_Core and shell_ sends a dependency passed on outside our own layers to _earned complexity_, which doesn't send it back.** A dependency the code only calls follows _core and shell_.
 - **The same-layer exemption covers [our own layers](composition-roots.md#our-own-layers-and-libraries),** linked rather than named. The owner had already decided that `app/api/_<name>/` service modules are among them.
-- **A value stays allowed when a module it's passed to uses it too, as long as that module doesn't declare it.** This keeps the plain-data line under kinds, and sorts `DecimalInput`'s own `FieldCommit` as banned.
+- **A value or vocabulary type stays allowed when a child or hook uses it too, unless that child or hook declares it.** This keeps the plain-data line under kinds. It sorts `DecimalInput`'s own `FieldCommit` as banned, and keeps `children: ReactNode` allowed.
+- **"Of ours" stays out of kind 1.** It would let a non-wrapper build its props from a library component's props.
 - **A private helper function is part of the component that passes the value on.**
 - **The slot-rendering module counts as the root,** named by its job. The owner's root decision named `roomSlots.tsx` as its example.
 - **The child comes in as an element or `children`, or through `slots` for a container.** The owner named `slots` only for a container, and [React](react.md#code-design-principles) makes slots earned.
@@ -304,16 +312,14 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
 
 ### History
 
-Wordings #371 tried on 2026-12-11, and what replaced each:
+Wordings #371 tried on 2026-12-11, each with the reason it went:
 
-- "Let each module state the interface it takes in its own terms, not through another module's type": too broad, so the owner narrowed it.
-- "A wrapper that extends the element it wraps": replaced by the is-a wrapper.
-- "A dependency the code receives", then "a store, service or collaborator the code uses itself": replaced by the two kinds.
-- "Shared domain types", then "domain types from `src/domain/`" with a closed allowed list: replaced by plain data, then by kinds.
-- "Costs little": replaced by "a mismatch fails the typecheck", since #372 retired the term.
-- "Plain data is values with no functions in them", and "write a platform interface as the platform type itself": dropped with the kinds.
-- "A module only the root and stories import to render the real components": replaced by the slot-rendering module, named by its job.
-- "A child or hook", and "`src/sync/` and `src/services/`": replaced by "a module it passes it to" and "our own layers".
+- "Let each module state the interface it takes in its own terms, not through another module's type": it forbade a root's fit, an `<input>` wrapper and shared domain types.
+- "A wrapper that extends the element it wraps": a card could call itself the map's wrapper.
+- "Shared domain types", then "domain types from `src/domain/`" with a closed allowed list: it banned ordinary data props.
+- "A module only the root and stories import to render the real components": it fitted any component a page imports.
+- "A module it passes something to", including a function it calls: it banned a function's named value types, which the owner counts as shared vocabulary.
+- "`src/sync/` and `src/services/`": it left out `app/api/_<name>/` service modules, which are among our own layers.
 
 ### Clone detectors, tried and rejected
 
