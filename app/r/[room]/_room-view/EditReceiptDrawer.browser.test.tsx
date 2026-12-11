@@ -175,6 +175,41 @@ describe('EditReceiptDrawer: the receipt', () => {
     expect(onMeta).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['Tax (EUR)', '-0,01'],
+    ['Service charge (EUR)', '-2'],
+  ])(
+    'keeps a negative amount in the %s field, %j, says it cannot be negative, and sets nothing',
+    async (name, text) => {
+      const message = "Type an amount of 0 or more; tax and service charge can't be negative.";
+      const { screen, onMeta } = await renderDrawer();
+      const field = screen.getByRole('textbox', { name, exact: true });
+      await userEvent.fill(field, text);
+      await userEvent.tab();
+      await expect.element(field).toHaveValue(text);
+      await expect.element(field).toHaveAccessibleDescription(message);
+      expect(onMeta).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a tax past the limit, giving the range from 0', async () => {
+    const { screen, onMeta } = await renderDrawer();
+    const tax = screen.getByRole('textbox', { name: 'Tax (EUR)' });
+    await userEvent.fill(tax, '100000000000.01');
+    await userEvent.tab();
+    await expect
+      .element(tax)
+      .toHaveAccessibleDescription('Type an amount between 0 and 100 billion.');
+    expect(onMeta).not.toHaveBeenCalled();
+  });
+
+  it('leaves a negative tax a peer stored out of its field, and shows it below, marked', async () => {
+    const { screen } = await renderDrawer({ tax: -1.6 });
+    const tax = screen.getByRole('textbox', { name: 'Tax (EUR)' });
+    await expect.element(tax).toHaveValue('');
+    await expect.element(tax).toHaveAccessibleDescription("-1.6 Can't read this amount");
+  });
+
   it("leaves a service charge that isn't an amount out of its field, and shows it below, marked", async () => {
     const { screen } = await renderDrawer({ serviceCharge: 'two euros' });
     const service = screen.getByRole('textbox', { name: 'Service charge (EUR)', exact: true });

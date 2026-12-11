@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import {
   MAX_RATE,
   RATE_PAST_LIMIT,
+  CHARGE_NEGATIVE,
   TIP_NEGATIVE,
   amountPastLimit,
   maxAmount,
@@ -398,14 +399,16 @@ function items(
 
 /**
  * A tax and a service charge, each left out or counting as whole minor units of a currency with
- * `exponent` decimals, of either sign, up to an eighth of `limit`, the currency's, so both together
- * leave the total room. `minor` is their sum.
+ * `exponent` decimals, 0 or more, as a seed allows, up to an eighth of `limit`, the currency's, so
+ * both together leave the total room. `minor` is their sum.
  */
 function addedCharges(exponent: number, limit: number, fractions: fc.Arbitrary<number>) {
   const most = Math.min(1e12, Math.floor((limit * 10 ** exponent) / 8));
+  // A fraction of a minor unit that never takes a charge of 0 below it, minus zero kept.
+  const upward = fractions.map((fraction) => (fraction === 0 ? fraction : Math.abs(fraction)));
   const charge = fc
-    .integer({ min: -most, max: most })
-    .chain((minor) => minorAmount(minor, exponent, fractions).map((pair) => ({ minor, pair })));
+    .integer({ min: 0, max: most })
+    .chain((minor) => minorAmount(minor, exponent, upward).map((pair) => ({ minor, pair })));
   return fc.record({ tax: charge, serviceCharge: charge }, { requiredKeys: [] }).map((charges) => ({
     minor: (charges.tax?.minor ?? 0) + (charges.serviceCharge?.minor ?? 0),
     // A charge that counts as 0 minor units is none, so the refusal leaves it unnamed.
@@ -830,10 +833,8 @@ describe('receiptSeedSchema', () => {
             },
             expected: `items[${index}].eur ${amountLimit}`,
           })),
-          ...['total', 'tax', 'serviceCharge'].map((field) =>
-            pastAmount.map(withValue(field, amountLimit)),
-          ),
-          ...['cardTipEur', 'cashTipEur'].map((field) =>
+          pastAmount.map(withValue('total', amountLimit)),
+          ...['tax', 'serviceCharge', 'cardTipEur', 'cashTipEur'].map((field) =>
             past(maxAmount(currency), [1]).map(withValue(field, tipPastLimit(currency))),
           ),
           past(maxAmount(bankCurrency), [1, -1]).map(
@@ -864,21 +865,45 @@ describe('receiptSeedSchema', () => {
     );
   });
 
-  it('decodes only tips of 0 or more, whatever finite number either field holds', () => {
+  it('refuses a negative tax or service charge, past the limit too, saying to enter a refund as an item', () => {
+    const withNegativeCharge = fc
+      .tuple(
+        seedWith({ minLength: 1, maxLength: MAX_ITEMS }),
+        fc.constantFrom('tax', 'serviceCharge'),
+        fc.double({ max: -Number.MIN_VALUE, noNaN: true, noDefaultInfinity: true }),
+      )
+      .map(([{ written }, field, value]) => ({ seed: { ...written, [field]: value }, field }));
+    fc.assert(
+      fc.property(withNegativeCharge, ({ seed: given, field }) => {
+        // The negative charge may also take the sum off the total, which is refused too.
+        expect(problems(given)[0]).toBe(`${field} ${CHARGE_NEGATIVE}`);
+      }),
+    );
+  });
+
+  it('decodes only tips, tax and service charges of 0 or more, whatever finite number each holds', () => {
     // Within KWD's limit, the least here, often, so many seeds decode, and any finite number too.
-    const anyTip = fc.oneof(
+    const anyAmount = fc.oneof(
       fc.double({ min: -LEAST_LIMIT, max: LEAST_LIMIT, noNaN: true }),
       fc.double({ noNaN: true, noDefaultInfinity: true }),
     );
-    const withAnyTips = fc
-      .tuple(seedWith({ minLength: 1, maxLength: MAX_ITEMS }), anyTip, anyTip)
-      .map(([{ written }, cardTipEur, cashTipEur]) => ({ ...written, cardTipEur, cashTipEur }));
+    const withAnyAmounts = fc
+      .tuple(seedWith({ minLength: 1, maxLength: MAX_ITEMS }), anyAmount, anyAmount, anyAmount)
+      .map(([{ written }, cardTipEur, cashTipEur, tax]) => ({
+        ...written,
+        cardTipEur,
+        cashTipEur,
+        tax,
+        // The total moves with the tax, so a seed with a tax of 0 or more decodes.
+        total: written.total + tax - (written.tax ?? 0),
+      }));
     fc.assert(
-      fc.property(withAnyTips, (given) => {
+      fc.property(withAnyAmounts, (given) => {
         const decoded = receiptSeedSchema.safeDecode(given);
         if (decoded.success) {
           expect(decoded.data.cardTipEur).toBeGreaterThanOrEqual(0);
           expect(decoded.data.cashTipEur).toBeGreaterThanOrEqual(0);
+          expect(decoded.data.tax).toBeGreaterThanOrEqual(0);
         }
       }),
     );
@@ -947,7 +972,7 @@ describe('receiptSeedSchema', () => {
           const gap = `${moneyText(Math.abs(difference), exponent, code)} ${short ? 'less' : 'more'}`;
           const advice = short
             ? 'find the missed line or charge: enter a missed tax in tax and a service charge in serviceCharge, and any other line, such as a rounding line, as an item'
-            : 'remove a subtotal, VAT already in the prices or a line counted twice, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
+            : 'remove a subtotal, VAT already in the prices or a line counted twice, or set tax to 0 if it is VAT already in the prices, or add a missed line that takes money off, such as a discount, a deposit return or a cash-rounding line';
           expect(problems(written)).toStrictEqual([
             `total is ${moneyText(totalMinor, exponent, code)}, but ${namesTaxOrService ? 'the items, tax and service charge' : 'the items'} add up to ${moneyText(linesMinor, exponent, code)}, ${gap}; ${advice}`,
           ]);

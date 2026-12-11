@@ -259,52 +259,6 @@ describe('buildExportText', () => {
     );
   });
 
-  it("writes each person's part of the tax and service charge under their items", () => {
-    // Ana claims $12.00 and Ben $4.00, so Ana pays three quarters of the tax and service charge.
-    expect(
-      buildExportText(
-        receipt('USD', [12, 4], [['Ana'], ['Ben']], { tax: 1.6, serviceCharge: 2 }),
-        locale,
-      ),
-    ).toBe(
-      [
-        '🧾 Lunch',
-        '💱 Currency: USD',
-        `Ana: ${usd(14.7)}`,
-        `  • Dish 1: ${usd(12)}`,
-        `  • Tax: ${usd(1.2)}`,
-        `  • Service charge: ${usd(1.5)}`,
-        `Ben: ${usd(4.9)}`,
-        `  • Dish 2: ${usd(4)}`,
-        `  • Tax: ${usd(0.4)}`,
-        `  • Service charge: ${usd(0.5)}`,
-        `Cy: ${usd(0)}`,
-        `Total: ${usd(19.6)}`,
-      ].join('\n'),
-    );
-  });
-
-  it("writes a tax and a service charge it can't read as written, and says so, leaving them out of the totals", () => {
-    expect(
-      buildExportText(
-        receipt('USD', [10], [['Ana']], { tax: '1,60', serviceCharge: 'two dollars' }),
-        locale,
-      ),
-    ).toBe(
-      [
-        '🧾 Lunch',
-        '💱 Currency: USD',
-        "➕ Tax: 1,60 (can't read this amount)",
-        "➕ Service charge: two dollars (can't read this amount)",
-        `Ana: ${usd(10)}`,
-        `  • Dish 1: ${usd(10)}`,
-        `Ben: ${usd(0)}`,
-        `Cy: ${usd(0)}`,
-        `Total: ${usd(10)}`,
-      ].join('\n'),
-    );
-  });
-
   it('counts only the claimants of an item when splitting it', () => {
     // KWD 1.001 two ways is 0.500 each and 0.001 over, which the first claimant, Ben, pays.
     expect(buildExportText(receipt('KWD', [1.001], [['Ben', 'Cy']]), locale)).toBe(

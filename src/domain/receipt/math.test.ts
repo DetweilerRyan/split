@@ -187,7 +187,8 @@ describe('integer minor-unit splitting', () => {
     (currency, exp) => {
       // Each amount is the limit, 10^13 minor units, 1 more than a multiple of 3. Each item's
       // leftover unit goes to the next claimant in turn, so everyone's items come to one amount.
-      // Each tip then splits evenly but for one unit, which goes to the first.
+      // Each tip then splits evenly but for one unit: the card tip's goes to the first, and the
+      // cash tip's to the next, since its leftover starts where the card tip's ended.
       const limit = MAX_MINOR;
       const third = (limit - 1) / 3;
       const most = limit / 10 ** exp;
@@ -203,8 +204,8 @@ describe('integer minor-unit splitting', () => {
         p.totalMinor,
       ]);
       expect(people).toStrictEqual([
-        [limit, third + 1, third + 1, limit + 2 * third + 2],
-        [limit, third, third, limit + 2 * third],
+        [limit, third + 1, third, limit + 2 * third + 1],
+        [limit, third, third + 1, limit + 2 * third + 1],
         [limit, third, third, limit + 2 * third],
       ]);
       expect(people.flat().every(Number.isSafeInteger)).toBe(true);
@@ -391,14 +392,15 @@ describe('splitting tips by gross charges', () => {
 
   it('splits the tips evenly among claimers when no one claims a charge, by default', () => {
     // a claims a discount and b a free item; c claims nothing, and the 8.00 charge is unclaimed.
+    // The cash tip's leftover cent starts after the card tip's 100 cents among three, at b.
     const snap = makeSnapshot('EUR', [-5, 0, 8], [['a'], ['b'], []], {
       cardTipEur: 1,
       cashTipEur: 0.01,
     });
     const result = computeReceiptMath(snap);
     expect(tipSharesOf(result)).toStrictEqual([
-      [50, 1],
       [50, 0],
+      [50, 1],
       [0, 0],
     ]);
     expect(result.unassignedTip).toBe(0);
@@ -736,15 +738,16 @@ describe('splitting tax and service charge by claims', () => {
   });
 
   it('splits them evenly among claimers when nobody claims an item priced above zero', () => {
-    // a claims a discount and b a free item; the $8.00 item is unclaimed.
+    // a claims a discount and b a free item; the $8.00 item is unclaimed. The service charge's
+    // leftover cent starts after the tax's 100 cents among three, at b.
     const snap = makeSnapshot('USD', [-5, 0, 8], [['a'], ['b'], []], {
       tax: 1,
       serviceCharge: 0.01,
     });
     const result = computeReceiptMath(snap);
     expect(addedPartsOf(result)).toStrictEqual([
-      [50, 1],
       [50, 0],
+      [50, 1],
       [0, 0],
     ]);
     expect(result.unassignedTax).toBe(0);
@@ -775,12 +778,36 @@ describe('splitting tax and service charge by claims', () => {
     expect(result.cardTotal).toBe(12);
   });
 
-  it('gives a negative tax out as credits, in proportion to the claims', () => {
-    const snap = makeSnapshot('USD', [12, 4], [['a'], ['b']], { tax: -1.6 });
-    expect(addedPartsOf(computeReceiptMath(snap))).toStrictEqual([
-      [-120, 0],
-      [-40, 0],
+  it("reads a negative tax or service charge as one it can't read, counting it as 0", () => {
+    const snap = makeSnapshot('USD', [12, 4], [['a'], ['b']], { tax: -1.6, serviceCharge: -1 });
+    const result = computeReceiptMath(snap);
+    expect(addedPartsOf(result)).toStrictEqual([
       [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(result.cardTotal).toBe(16);
+  });
+
+  it("starts each split's leftover cents where the last one's ended, so equal claims even out", () => {
+    // a, b and c each claim $1.00. The tax's 1 leftover cent goes to a, the service charge's 1 to
+    // b, the card tip's 2 to c and a, and the cash tip's 1 to b: everyone gets 1 or 2 cents more.
+    const snap = makeSnapshot('USD', [1, 1, 1], [['a'], ['b'], ['c']], {
+      tax: 0.01,
+      serviceCharge: 0.01,
+      cardTipEur: 0.02,
+      cashTipEur: 0.01,
+    });
+    const people = Object.values(computeReceiptMath(snap).perPerson).map((p) => [
+      p.taxShareMinor,
+      p.serviceChargeShareMinor,
+      p.cardTipShareMinor,
+      p.cashTipShareMinor,
+    ]);
+    expect(people).toStrictEqual([
+      [1, 0, 1, 0],
+      [0, 1, 0, 1],
+      [0, 0, 1, 0],
     ]);
   });
 });

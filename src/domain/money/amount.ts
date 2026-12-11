@@ -87,6 +87,13 @@ export function tipRefusal(value: number, code: CurrencyCode): 'negative' | 'pas
 /** Why a negative tip is refused, and what to do, after the field's name. */
 export const TIP_NEGATIVE = `must be at least ${MIN_TIP}, since a tip can't be negative; enter money taken off the bill, such as a discount, as an item with a negative eur`;
 
+/**
+ * Why a negative tax or service charge is refused, and what to do, after the field's name. The
+ * owner decided on #357 that neither is negative on a diner's receipt: a refund or reversal is an
+ * item.
+ */
+export const CHARGE_NEGATIVE = `must be at least ${MIN_TIP}, since a tax or service charge can't be negative; enter a refund or reversal as an item with a negative eur`;
+
 /** Why a tip past `maxAmount(code)` is refused, and what to do, after the field's name. */
 export function tipPastLimit(code: CurrencyCode): string {
   return pastLimitMessage(String(MIN_TIP), code);
@@ -110,11 +117,24 @@ export function amountSchema(code: CurrencyCode) {
  * `tipRefusal` picks.
  */
 export function tipSchema(code: CurrencyCode) {
+  return atLeastZeroSchema(code, TIP_NEGATIVE);
+}
+
+/**
+ * A tax or service charge in a receipt whose currency is `code`, held to a tip's range and refused
+ * as a tip is, but with `CHARGE_NEGATIVE` for a negative one.
+ */
+export function chargeSchema(code: CurrencyCode) {
+  return atLeastZeroSchema(code, CHARGE_NEGATIVE);
+}
+
+/** An amount from `MIN_TIP` to `maxAmount(code)`, refusing a negative one with `negative`. */
+function atLeastZeroSchema(code: CurrencyCode, negative: string) {
   const pastLimit = tipPastLimit(code);
-  return checkedAmountSchema((tip) => {
-    const refusal = tipRefusal(tip, code);
+  return checkedAmountSchema((value) => {
+    const refusal = tipRefusal(value, code);
     if (refusal === null) return null;
-    return refusal === 'negative' ? TIP_NEGATIVE : pastLimit;
+    return refusal === 'negative' ? negative : pastLimit;
   });
 }
 

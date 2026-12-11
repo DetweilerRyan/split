@@ -59,18 +59,19 @@ function commitAmount(
 }
 
 /**
- * Writes the tip in `currency` a person typed, through `write`: 0 for a blank field, the tip for a
- * number. Writes nothing, and says why, when the text isn't a number, is negative, or is past the
- * currency's limit.
+ * Writes the tip, or with `charge` the tax or service charge, in `currency` a person typed, through
+ * `write`: 0 for a blank field, the amount for a number. Writes nothing, and says why, when the
+ * text isn't a number, is negative, or is past the currency's limit.
  */
 function commitTip(
   text: string,
   currency: CurrencyCode,
   write: (tip: Amount) => void,
+  kind: 'tip' | 'charge' = 'tip',
 ): FieldCommit {
   const typed = tipFromField(text, currency);
-  if (typed.kind === 'negative') return 'negativeTip';
-  return commitTyped(typed, 'tip', (tip) => write(tip ?? zeroAmount));
+  if (typed.kind === 'negative') return kind === 'tip' ? 'negativeTip' : 'negativeCharge';
+  return commitTyped(typed, kind, (tip) => write(tip ?? zeroAmount));
 }
 
 /**
@@ -462,7 +463,7 @@ export function EditReceiptDrawer({
           value={amountValue(snapshot.tax)}
           currency={snapshot.currency}
           onCommit={(text) =>
-            commitAmount(text, snapshot.currency, (amount) => onMeta('tax', amount))
+            commitTip(text, snapshot.currency, (amount) => onMeta('tax', amount), 'charge')
           }
         />
         <AmountField
@@ -471,7 +472,12 @@ export function EditReceiptDrawer({
           value={amountValue(snapshot.serviceCharge)}
           currency={snapshot.currency}
           onCommit={(text) =>
-            commitAmount(text, snapshot.currency, (amount) => onMeta('serviceCharge', amount))
+            commitTip(
+              text,
+              snapshot.currency,
+              (amount) => onMeta('serviceCharge', amount),
+              'charge',
+            )
           }
         />
         <AmountField
