@@ -398,6 +398,8 @@ describe('.rev-dep.config.jsonc', () => {
         'app/r/_view/slots.tsx',
         'app/r/_view/View.slots.ts',
         'app/r/_view/View.tests.ts',
+        'app/r/_view/Evil.test.leak.ts',
+        'app/r/_view/view.js',
         'app/r/_view/stories.tsx',
         'app/r/_view/setup.ts',
         'app/r/_view/View.setups.ts',

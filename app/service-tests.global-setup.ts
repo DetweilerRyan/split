@@ -9,6 +9,7 @@ import {
   liveblocksDevServerExternalUrl,
 } from '../e2e/liveblocksDevServer';
 
+// oxlint-disable-next-line ambient/no-global-declarations -- Vitest types `inject()` by augmenting `vitest`'s ProvidedContext; this adds only a URL string.
 declare module 'vitest' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- Vitest declares ProvidedContext as an interface, and only an interface can add to it.
   export interface ProvidedContext {
