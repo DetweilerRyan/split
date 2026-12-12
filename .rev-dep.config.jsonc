@@ -81,8 +81,9 @@
             "**/*.global-setup.ts",
           ],
         },
-        // Only a root imports a root: a route, page, layout, `*.root.tsx` or setup file. Tests
-        // and stories may too. The owner's decision on #377.
+        // Only a root imports a root: a route, page, layout or `*.root.tsx`, or a test or a story.
+        // The owner's decision on #377. Setup files are covered too, the session's call: nothing
+        // but those may import one, and a setup file may import no root.
         {
           "files": [
             "app/**/route.ts",
@@ -101,11 +102,17 @@
             "**/*.stories.tsx",
           ],
         },
-        // A container's `<Name>.slots.tsx`: only a root and stories may import it, as
-        // docs/engineering/react.md says.
+        // A container's `<Name>.slots.tsx`: only a root, by name, and stories may import it, as
+        // docs/engineering/react.md says. The session's call on #377.
         {
           "files": ["app/**/*.slots.tsx"],
-          "allowImporters": ["app/**/*.root.tsx", "**/*.stories.tsx"],
+          "allowImporters": [
+            "app/**/route.ts",
+            "app/**/page.tsx",
+            "app/**/layout.tsx",
+            "app/**/*.root.tsx",
+            "**/*.stories.tsx",
+          ],
         },
         // Tests and stories: only other tests and stories may import them, so app code can't
         // reach our own layers through one.

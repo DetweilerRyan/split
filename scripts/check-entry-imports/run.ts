@@ -22,8 +22,8 @@ export type Input = {
   readonly graph: string;
   /**
    * The text of the app's module at `path`, from its root with `/` separators, or `null` when
-   * there's none. The check reads app/RoomApp.root.tsx, and each listed module the browser loads before
-   * the polyfill.
+   * there's none. The check reads app/RoomApp.root.tsx, and each listed module the browser loads
+   * before the polyfill.
    */
   readonly read: (path: string) => string | null;
   /** The roots besides `[project]` and `[externals]` that hold only packages, without brackets. */

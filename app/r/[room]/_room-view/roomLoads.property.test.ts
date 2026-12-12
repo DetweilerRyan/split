@@ -14,30 +14,51 @@ const opens = fc.array(
 );
 
 describe('createRoomLoads', () => {
-  it('settles every open of a room as that room’s first open, which alone calls a loader', async () => {
+  it('gives every open of a room, while it loads and after, its first open’s promise, which alone calls a loader', async () => {
     await fc.assert(
       fc.asyncProperty(opens, async (sequence) => {
         const open = createRoomLoads<string>();
         const calls: string[] = [];
-        const first = new Map<string, { readonly label: string; readonly fails: boolean }>();
-        for (const [index, { room, loader, fails }] of sequence.entries()) {
+        const first = new Map<
+          string,
+          { readonly label: string; readonly fails: boolean; readonly pending: Promise<string> }
+        >();
+        // Every open starts before any load settles, so each overlaps the room's first.
+        const pendings = sequence.map(({ room, loader, fails }, index) => {
           const label = `${room} by loader ${loader}, open ${index}`;
-          if (!first.has(room)) first.set(room, { label, fails });
           const pending = open(roomIdSchema.parse(room), () => {
             calls.push(label);
             return fails ? Promise.reject(new Error(label)) : Promise.resolve(label);
           });
+          if (!first.has(room)) first.set(room, { label, fails, pending });
+          // Settled into a value now, so a failed load is handled before its turn below.
+          const outcome = pending.then(
+            (value) => ({ value }),
+            (error: unknown) => ({ error }),
+          );
+          return { room, pending, outcome };
+        });
+
+        for (const { room, pending, outcome } of pendings) {
           const expected = first.get(room);
 
-          await (expected?.fails === true
-            ? expect(pending).rejects.toEqual(
-                new Error('Could not open this receipt room.', {
-                  cause: new Error(expected.label),
-                }),
-              )
-            : expect(pending).resolves.toBe(expected?.label));
+          expect(pending).toBe(expected?.pending);
+          // Awaited by hand: Vitest keeps every `.resolves` and `.rejects`, which a soak's runs
+          // pile up until the heap runs out.
+          expect(await outcome).toEqual(
+            expected?.fails === true
+              ? {
+                  error: new Error('Could not open this receipt room.', {
+                    cause: new Error(expected.label),
+                  }),
+                }
+              : { value: expected?.label },
+          );
         }
-
+        // An open after every load has settled still gets the room's first promise.
+        for (const [room, { pending }] of first) {
+          expect(open(roomIdSchema.parse(room), () => Promise.resolve('late'))).toBe(pending);
+        }
         expect(calls).toEqual([...first.values()].map(({ label }) => label));
       }),
     );

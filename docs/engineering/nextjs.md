@@ -20,7 +20,7 @@ Only a composition root names a global, as [_core and shell_](code-design-princi
 
 - **These files are roots:**
   - a `route.ts`, `page.tsx` or `layout.tsx` under `app/`;
-  - a `*.root.tsx`: a container's, as [Containers](react.md#containers) names it, or `app/RoomApp.root.tsx`, which loads the room's root;
+  - a `*.root.tsx`: a container's composition root, or a module that is part of a root's wiring and that only roots import, as [Containers](react.md#containers) says;
   - an entry point a tool runs, such as `next.config.ts`, `instrumentation-client.ts`, or a test's setup or global setup file.
 - **List a new setup file in [`.oxlintrc.json`](../../.oxlintrc.json)'s exemptions,** which name each one by its path.
 - **Import a root only from another root, a test or a story,** as [Composition roots](composition-roots.md#the-strict-import-rule) says.
