@@ -34,7 +34,12 @@ describe('createRoomLoads', () => {
           // Settled into a value now, so a failed load is handled before its turn below.
           const outcome = pending.then(
             (value) => ({ value }),
-            (error: unknown) => ({ error, isRoomLoadError: error instanceof RoomLoadError }),
+            (error: unknown) => ({
+              error,
+              isRoomLoadError: error instanceof RoomLoadError,
+              // On its own, since `toEqual` may skip an error's own fields.
+              roomId: error instanceof RoomLoadError ? error.roomId : undefined,
+            }),
           );
           return { room, pending, outcome };
         });
@@ -48,10 +53,11 @@ describe('createRoomLoads', () => {
           expect(await outcome).toEqual(
             expected?.fails === true
               ? {
-                  error: new RoomLoadError('Could not open this receipt room.', {
+                  error: new RoomLoadError(roomIdSchema.parse(room), {
                     cause: new Error(expected.label),
                   }),
                   isRoomLoadError: true,
+                  roomId: room,
                 }
               : { value: expected?.label },
           );

@@ -45,13 +45,18 @@ describe('createRoomLoads', () => {
 
     const failed = open(lupa, load);
 
-    await expect(failed).rejects.toBeInstanceOf(RoomLoadError);
+    const error: unknown = await failed.catch((rejected: unknown) => rejected);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toBeInstanceOf(RoomLoadError);
     // Named, so a log or an error page tells it from another error.
-    await expect(failed).rejects.toHaveProperty('name', 'RoomLoadError');
-    await expect(failed).rejects.toEqual(
-      new RoomLoadError('Could not open this receipt room.', { cause: refused }),
+    expect(error).toHaveProperty('name', 'RoomLoadError');
+    // Each field on its own line, since `toEqual` may skip an error's own fields.
+    expect(error).toHaveProperty('roomId', lupa);
+    expect(error).toHaveProperty('cause', refused);
+    expect(error).toHaveProperty(
+      'message',
+      'Could not open the receipt room "split-r1". Reload the page to try again.',
     );
-    await expect(failed.catch((error: unknown) => error)).resolves.toHaveProperty('cause', refused);
     expect(open(lupa, retry)).toBe(failed);
     expect(retry).not.toHaveBeenCalled();
   });

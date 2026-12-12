@@ -3,9 +3,16 @@ import type { RoomId } from '@/domain/room/roomId';
 /** Opens the room at `roomId`, such as by connecting to its peers. */
 export type RoomLoader<Room> = (roomId: RoomId) => Promise<Room>;
 
-/** A room couldn't be opened. Its `cause` is what its loader rejected with. */
+/** The room at `roomId` couldn't be opened. Its `cause` is what its loader rejected with. */
 export class RoomLoadError extends Error {
   override readonly name = 'RoomLoadError';
+  /** The room that couldn't be opened. */
+  readonly roomId: RoomId;
+
+  constructor(roomId: RoomId, options?: Readonly<ErrorOptions>) {
+    super(`Could not open the receipt room "${roomId}". Reload the page to try again.`, options);
+    this.roomId = roomId;
+  }
 }
 
 /**
@@ -22,7 +29,7 @@ export function createRoomLoads<Room>(): (roomId: RoomId, load: RoomLoader<Room>
     let pending = loads.get(roomId);
     if (pending === undefined) {
       pending = load(roomId).catch((cause: unknown) => {
-        throw new RoomLoadError('Could not open this receipt room.', { cause });
+        throw new RoomLoadError(roomId, { cause });
       });
       loads.set(roomId, pending);
     }
