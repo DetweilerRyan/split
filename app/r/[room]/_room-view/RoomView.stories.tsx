@@ -15,7 +15,7 @@ import type { RateFetcher } from './exchangeRateState';
 import { fakeRateFetcher } from './exchangeRateState.testing';
 import { fakePageHide } from './pageHide.testing';
 import { type RoomServices, RoomView } from './RoomView';
-import { roomSlots } from './roomSlots';
+import { roomSlots } from './RoomView.slots';
 import { fakeScheduler } from './scheduler.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

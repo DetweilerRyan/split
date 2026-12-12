@@ -72,7 +72,8 @@ function SeatPicker({ seats, deps }: SeatPickerProps) {}
 
 ## Our own layers and libraries
 
-- **Our own layers are `src/sync/`, `src/services/`, and service modules.** A service module is a module under `app/api/_<name>/` that holds state or does I/O.
+- **Our own layers are `src/sync/`, `src/services/`, and service modules.** A service module holds state or does I/O.
+- **Put only service modules under `app/api/_<name>/`.** Every module there counts as one. Put a pure module two routes share where the pure-function rule below says.
 - **For an effect, store or service, import no value or type that implements it from our own layers.**
 - **Nor from a library that does I/O, storage, network, time or randomness.**
 - **Let an adapter, the module that implements an effect, import that effect's library.** Code that uses the adapter declares its own interface.
@@ -87,7 +88,11 @@ function SeatPicker({ seats, deps }: SeatPickerProps) {}
 
 - **Below a root in `app/`, `src/components/` and `src/hooks/`, import nothing from our own layers, values included.**
 - **A [composition root](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) isn't below one,** so the rule doesn't reach it.
-- **Tests and stories are exempt.** They arrange cases with the real store, as a root does.
+- **Nor does it reach a container's `<Name>.slots.tsx`,** the module that renders its real components for its root, as [React](react.md#containers) names it.
+- **Tests, stories and test helpers are exempt.** They arrange cases with the real store, as a root does.
+- **`npm run lint` checks the rule,** as [Dependency direction](dependency-direction.md#the-rules) says. It knows each exempt file by its name alone, and lists no file.
+  - **A file below a root that imports our own layers takes what it needs from the root instead.** Don't give it an exempt name unless it is what the name says.
+  - Wrong: adding a hook that loads the room to the check's exemptions, so it can keep importing the sync layer's loader. It takes the loader as an argument, declared in its own terms, and the root passes it.
 - **Put a hook where [Code layout](code-layout.md#where-a-module-goes) says,** not in our own layers.
 
 ## Changing this document
