@@ -95,7 +95,7 @@ function SeatPicker({ seats, deps }: SeatPickerProps) {}
   - Wrong: naming a component `.root.tsx` so it can re-export `src/sync/` to the components that import it.
 - **`npm run lint` checks these rules,** as [Dependency direction](dependency-direction.md#the-rules) says. It covers all of `app/` and `src/` apart from our own layers, so no other folder can pass them on. It knows each exempt file by its name alone, and lists no file.
   - **A file below a root that imports our own layers takes what it needs from the root instead.** Don't give it an exempt name unless it is what the name says.
-  - Wrong: adding a hook that loads the room to the check's exemptions, so it can keep importing the sync layer's loader. It takes the loader as an argument, declared in its own terms, and the root passes it.
+  - Wrong: renaming a hook that fetches a receipt's history to an exempt name, so it can keep importing the sync layer's fetcher. It takes the fetcher as an argument, declared in its own terms, and the root passes it.
 - **Put a hook where [Code layout](code-layout.md#where-a-module-goes) says,** not in our own layers.
 
 ## Changing this document

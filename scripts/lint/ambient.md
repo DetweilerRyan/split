@@ -15,7 +15,7 @@ The plugin is one file, [`ambient.ts`](ambient.ts), with no runtime dependencies
 - **A `global { … }` block** inside a module declaration or a namespace.
 - **`declare module 'name'`,** with or without a body: a declaration of a module by its quoted name, or an augmentation of a package's types.
 - **`export as namespace Name`,** which makes a module's exports a global namespace, a UMD global.
-- **A `.d.ts` with no top-level import or export,** whose every declaration is global. An empty one declares nothing, so it isn't reported. `import x = require('…')` and `export =` make a file a module; `import x = A.B` doesn't.
+- **A declaration file with no top-level import or export,** whose every declaration is global. A declaration file is a `.d.ts`, `.d.mts` or `.d.cts`, or a `.d.<ext>.ts` that types another kind of file, such as `styles.d.css.ts`. An empty one declares nothing, so it isn't reported. `import x = require('…')` and `export =` make a file a module; `import x = A.B` doesn't.
 
 ```ts
 // ❌ Every file gets SyncK, a type from src/sync/, with no import to check
@@ -33,11 +33,11 @@ To fix one, export the type from a module and import it where it's used. Then th
 
 ## When a file must augment a package
 
-Some packages are typed by augmenting them, such as Vitest's browser commands and `inject()`'s context. Put a disable comment on the line before the block, with a reason that says what it adds:
+Some packages are typed by augmenting them. Put a disable comment on the line before the block, with a reason that says what it adds, as the owner decided. Not a file-wide one, and not a list of files in the rule's options:
 
 ```ts
-// oxlint-disable-next-line ambient/no-global-declarations -- Vitest types `inject()` by augmenting `vitest`'s ProvidedContext; this adds only a URL string.
-declare module 'vitest' {
+// oxlint-disable-next-line ambient/no-global-declarations -- the chart library types its themes by augmentation; this adds only a colour name.
+declare module 'chart-library' {
 ```
 
 Add nothing from our own layers to such a block. Review checks that, since the comment turns the rule off for the block's own first line only: what the block declares isn't checked, but a `global` block nested in it, on a later line, is still reported.
@@ -45,7 +45,7 @@ Add nothing from our own layers to such a block. Review checks that, since the c
 ## What it doesn't report
 
 - **A namespace named by an identifier,** such as `namespace Shapes { }`. `typescript/no-namespace` refuses it.
-- **A script-style `.ts` or `.js` file,** one with no import or export. `tsconfig.json`'s `"moduleDetection": "force"` makes it a module, so what it declares, a JSDoc `@typedef` included, stays its own. TypeScript leaves a `.d.ts` global whatever that option says, which is why the rule reports one.
+- **A script-style `.ts` or `.js` file,** one with no import or export. `tsconfig.json`'s `"moduleDetection": "force"` makes it a module, so what it declares, a JSDoc `@typedef` included, stays its own. TypeScript leaves a declaration file global whatever that option says, which is why the rule reports one.
 - **Next's generated `.next/types/` files,** which declare globals. Next writes them from the routes' paths, and git and oxlint ignore them.
 - **What a disabled block adds.**
 

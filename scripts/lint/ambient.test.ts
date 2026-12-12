@@ -48,6 +48,10 @@ tester.run('no-global-declarations', noGlobalDeclarations, {
     // A script-style `.ts` file, which `moduleDetection: "force"` makes a module.
     { code: 'interface Leak { readonly name: string }', filename: 'leak.ts' },
     { code: 'interface Leak { readonly name: string }', filename: 'leak.d.tsx' },
+    { code: 'const leak = 1;', filename: 'leak.d.js' },
+    { code: 'interface Leak { readonly name: string }', filename: 'leakd.ts' },
+    { code: 'interface Leak { readonly name: string }', filename: 'leak.d.css.tsx' },
+    { code: 'interface Leak { readonly name: string }', filename: 'leak.d.a.b.ts' },
     // A top-level declaration, which needs no block.
     'declare const version: string;',
     // A string that only mentions the forms.
@@ -82,6 +86,11 @@ tester.run('no-global-declarations', noGlobalDeclarations, {
     // A script-style declaration file, whose every declaration is global.
     { code: 'interface Leak { readonly name: string }', filename: 'leak.d.ts', errors: [script] },
     { code: 'declare const version: string;', filename: 'app/types/leak.d.ts', errors: [script] },
+    // Every declaration file name TypeScript knows, which it keeps global just the same.
+    { code: 'type Leak = string;', filename: 'leak.d.mts', errors: [script] },
+    { code: 'type Leak = string;', filename: 'leak.d.cts', errors: [script] },
+    { code: 'type Leak = string;', filename: 'styles.d.css.ts', errors: [script] },
+    { code: 'type Leak = string;', filename: 'data.d.json.mts', errors: [script] },
     // `import x = A.B` only names a namespace, so the file stays global.
     { code: 'import Box = Shapes.Box;\ntype Leak = Box;', filename: 'leak.d.ts', errors: [script] },
     // Nested in a namespace, or with no `declare` where the parser allows it.
