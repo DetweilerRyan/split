@@ -1,16 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { isRateLimited } from '../../_request-limits/rateLimit';
 import { readCapped } from '../../_request-limits/readCapped';
-import { guardLiveblocksAuth, MAX_TOKEN_REQUEST_BYTES } from './liveblocksAuthGuard';
+import { type GuardLiveblocksAuthConfig, guardLiveblocksAuth } from './liveblocksAuthGuard';
 
 /** The real limits, on a monotonic clock that reads `time`. */
 function depsAt(time: number) {
   return { clock: { now: () => time }, readCapped, isRateLimited };
 }
 
-/** The guard's refusal, or an answer holding the body it accepted, at `time` on the clock. */
-async function echo(request: Request, time = 0): Promise<Response> {
-  const guarded = await guardLiveblocksAuth(request, depsAt(time));
+/** The route's limits: a 1 KiB body, and 30 token requests a minute for each client. */
+const config = { maxBodyBytes: 1024, limit: 30, windowMs: 60_000 };
+
+/**
+ * The guard's refusal, or an answer holding the body it accepted, at `time` on the clock, with
+ * the limits `limits` sets.
+ */
+async function echo(
+  request: Request,
+  time = 0,
+  limits: GuardLiveblocksAuthConfig = config,
+): Promise<Response> {
+  const guarded = await guardLiveblocksAuth(request, depsAt(time), limits);
   return guarded.status === 'refused' ? guarded.response : new Response(guarded.body);
 }
 
@@ -30,7 +40,7 @@ describe('guardLiveblocksAuth', () => {
   });
 
   it('refuses a body over the cap with a 413', async () => {
-    const response = await echo(post('x'.repeat(MAX_TOKEN_REQUEST_BYTES + 1), '10.0.0.2'));
+    const response = await echo(post('x'.repeat(config.maxBodyBytes + 1), '10.0.0.2'));
 
     expect(response.status).toBe(413);
   });
@@ -52,5 +62,17 @@ describe('guardLiveblocksAuth', () => {
 
     expect((await echo(post('{}', '10.0.0.5'), 60_999)).status).toBe(429);
     expect((await echo(post('{}', '10.0.0.5'), 61_000)).status).toBe(200);
+  });
+
+  it('caps the body and counts the requests by the limits it is given', async () => {
+    const tight = { maxBodyBytes: 8, limit: 2, windowMs: 5000 };
+    expect((await echo(post('{"room":"r"}', '10.0.0.6'), 0, tight)).status).toBe(413);
+    for (let i = 0; i < 2; i++) await echo(post('{}', '10.0.0.7'), 1000, tight);
+
+    const limited = await echo(post('{}', '10.0.0.7'), 5999, tight);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('Retry-After')).toBe('5');
+    expect(limited.headers.get('RateLimit-Limit')).toBe('2');
+    expect((await echo(post('{}', '10.0.0.7'), 6000, tight)).status).toBe(200);
   });
 });

@@ -8,8 +8,9 @@ import type { RateDate } from '@/domain/money/rateDate';
 import type { RoomMetaFields, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { useReceiptStore } from './useReceiptStore';
 
-type ReceiptEditorProps = {
-  /** The room's receipt, which it shows and changes. Pass the same one on every render. */
+/** What the editor reaches outside itself for. Pass the same ones on every render. */
+export type ReceiptEditorDeps = {
+  /** The room's receipt, which it shows and changes. */
   readonly store: {
     readonly subscribe: (listener: () => void) => () => void;
     readonly getSnapshot: () => RoomSnapshot;
@@ -25,16 +26,21 @@ type ReceiptEditorProps = {
   readonly rateFetcher: RateFetcher;
   /** Tells the time: when a rate was checked, and the day a typed rate is from. */
   readonly now: Clock;
+};
+
+type ReceiptEditorProps = {
+  readonly deps: ReceiptEditorDeps;
   /** Tells the person something, such as that a rate is unavailable offline. */
   readonly notify: (message: string) => void;
 };
 
 /** Editing the receipt: its details, currencies, exchange rate and new items. */
-export function ReceiptEditor({ store, rateFetcher, now, notify }: ReceiptEditorProps) {
+export function ReceiptEditor({ deps, notify }: ReceiptEditorProps) {
+  const { store } = deps;
   // The viewer's time zone dates a rate they type, as the drawer shows the time one was checked in.
   const { timeZone } = useViewerLocale();
   const snapshot = useReceiptStore(store);
-  const exchange = useExchangeRate(store, snapshot, rateFetcher, now, notify, timeZone);
+  const exchange = useExchangeRate(deps, snapshot, notify, timeZone);
   return (
     <EditReceiptDrawer
       snapshot={snapshot}

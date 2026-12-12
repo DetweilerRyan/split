@@ -125,3 +125,24 @@ Why [Composition roots](composition-roots.md) says what it does. Read it only wh
   - the `platform` objects passed to `getRoomProvider` and `liveblocksAuthEndpoint`;
   - `src/services/` and `src/sync/` functions taking `fetchRate`, `now` or `storage`.
 - **`isServerNotSetUp` stays in `app/api/_liveblocks/`.** The coordinator decided in the session on 2026-12-11 that a predicate classifying a service's own errors is part of its interface. On 2026-12-11, the routes passed it as a member of `RoomHost` and `RoomTokenGranter`. That day only the MCP route, a root, called `seedUpdate` in `src/sync/`, so it needn't move either.
+
+## What #373 and #374 changed, and what they left
+
+- **On 2026-12-12, #373 moved these configuration values to the roots:**
+  - the toast's duration, the bar's status settling time, the joining field's refusal gap, the short link's length and the exchange rates' freshness, to the room's root;
+  - each guard's body cap, limit and window, into a `config` object each route builds;
+  - Liveblocks' call timeout, which was a default parameter, so each route sets its own beside its `maxDuration`.
+- **#373 judged these out of scope on 2026-12-12, the session's calls:**
+  - **The rate limiter's `MAX_KEYS`:** it bounds the module's own shared map. Passed per call, two callers could disagree about one map. A factory would redesign the limiter's state, which no caller needs.
+  - **The seed's and the amounts' limits,** `MAX_ITEMS`, `MAX_ROSTER`, `MAX_TEXT`, `MAX_ITEM_ID`, `MAX_MINOR` and `MAX_RATE`: invariants of the domain's schemas and arithmetic, used only inside `src/domain/`. `MAX_MINOR`'s exactness depends on `MAX_ITEMS`.
+  - **Share's `faceCap`:** its stack's offsets and widths are fixed Tailwind classes, one per slot, so another cap needs other classes.
+  - **The scheduler's `MAX_DELAY_MS`:** the browser's own timer limit.
+  - **Tailwind durations,** such as the invite card's `duration-300`: styling, which [React](react.md#motion) keeps in tokens and classes.
+- **On 2026-12-12, #374 moved into `deps` every set of two or more services:** `RoomView`'s, `ReceiptEditor`'s, `roomSlots`', `useIdentity`'s, `useActiveIdentity`'s, `useExchangeRate`'s, `createReceiptRoom`'s, `sessionUserId`'s, the exchange rates' sources, and the platforms of `getRoomProvider` and `liveblocksAuthEndpoint`.
+- **#374 left these, by the one-versus-many rule or as adapters, on 2026-12-12:**
+  - code with one service, such as `RoomItems`' store, `RoomBar`'s and `IdentityModal`'s scheduler, `useSharing`'s clipboard and `issueRoomToken`'s issuer;
+  - adapter factories given the global's own object, such as `createScheduler(window)` and `rateSources(window)`, which [React's browser APIs](react.md#browser-apis) shapes;
+  - the receipt store's `doc`, which is what the store adapts, not a service it calls.
+- **Plain data stays out of `config` and `deps`,** the session's call on 2026-12-12. The page's origin and Liveblocks' base URL are neither a limit nor a service, so each is a plain prop or parameter.
+- **Each piece declares its `deps` in its own words,** so a caller builds the object its callee names, such as `{ registrar: connection, savedIdentity }`. Not taken: one member name for every level, which would tie each hook's words to its caller's.
+- **The room's root builds its `deps` and slots in a `useState` initializer after `use()`,** so each keeps one identity. The root doesn't suspend again, since `openRoom` returns the same promise for a room.

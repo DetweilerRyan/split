@@ -32,6 +32,10 @@ describe('shortRoomLink', () => {
       'split.example/x/r/3f9c2a1e7b6d',
     ],
   ])('shows %s', (_case, url, shown) => {
-    expect(shortRoomLink(url)).toBe(shown);
+    expect(shortRoomLink(url, 8)).toBe(shown);
+  });
+
+  it('keeps as many of the room id’s characters as it’s told', () => {
+    expect(shortRoomLink('https://split.example/r/3f9c2a1e7b6d', 4)).toBe('split.example/r/3f9c…');
   });
 });

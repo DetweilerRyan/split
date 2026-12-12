@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import { fakeScheduler } from './scheduler.testing';
-import { TOAST_MS, useToast } from './useToast';
+import { useToast } from './useToast';
 
-/** The toast, timed by a scheduler the test advances by hand. */
-async function renderToast() {
+/** How long the room's toast stays up, as its root sets it. */
+const TOAST_MS = 5000;
+
+/** The toast, shown for `toastMs` and timed by a scheduler the test advances by hand. */
+async function renderToast(toastMs = TOAST_MS) {
   const scheduler = fakeScheduler();
-  const hook = await renderHook(() => useToast(scheduler));
+  const hook = await renderHook(() => useToast(scheduler, toastMs));
   return { hook, scheduler };
 }
 
@@ -21,6 +24,15 @@ describe('useToast', () => {
     await hook.act(() => hook.result.current.showToast('Room link copied.'));
     expect(hook.result.current.message).toBe('Room link copied.');
     await hook.act(() => scheduler.advance(4999));
+    expect(hook.result.current.message).toBe('Room link copied.');
+    await hook.act(() => scheduler.advance(1));
+    expect(hook.result.current.message).toBe('');
+  });
+
+  it('shows the message for as long as it’s told', async () => {
+    const { hook, scheduler } = await renderToast(1000);
+    await hook.act(() => hook.result.current.showToast('Room link copied.'));
+    await hook.act(() => scheduler.advance(999));
     expect(hook.result.current.message).toBe('Room link copied.');
     await hook.act(() => scheduler.advance(1));
     expect(hook.result.current.message).toBe('');
@@ -86,7 +98,7 @@ describe('useToast', () => {
     // timer may run late.
     let late = 0;
     const lateTimer = { ...scheduler, now: () => scheduler.now() + late };
-    const hook = await renderHook(() => useToast(lateTimer));
+    const hook = await renderHook(() => useToast(lateTimer, TOAST_MS));
     await hook.act(() => hook.result.current.showToast('Room link copied.'));
     await hook.act(() => scheduler.advance(TOAST_MS - 1));
     late = 1;

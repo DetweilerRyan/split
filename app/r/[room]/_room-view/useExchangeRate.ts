@@ -20,12 +20,9 @@ import {
   typedRateDate,
 } from './exchangeRateState';
 
-/**
- * Changing the receipt's currency, the currency it's shown in, and the rate between them. A new
- * display currency's rate comes from `rateFetcher`, and `now` tells the time.
- */
-export function useExchangeRate(
-  store: {
+/** The room's rate that `useExchangeRate` changes, where it gets rates, and its clock. */
+export type UseExchangeRateDeps = {
+  readonly store: {
     /** The room's rate now, which a refresh starts from, and checks a reply against. */
     readonly getSnapshot: () => RoomRate;
     readonly setMeta: (key: 'currency', value: CurrencyCode) => void;
@@ -34,14 +31,23 @@ export function useExchangeRate(
       rate: Rate | null,
       rateDate: RateDate | null,
     ) => void;
-  },
+  };
+  readonly rateFetcher: RateFetcher;
+  readonly now: Clock;
+};
+
+/**
+ * Changing the receipt's currency, the currency it's shown in, and the rate between them. A new
+ * display currency's rate comes from `deps.rateFetcher`, and `deps.now` tells the time.
+ */
+export function useExchangeRate(
+  deps: UseExchangeRateDeps,
   snapshot: RoomRate,
-  rateFetcher: RateFetcher,
-  now: Clock,
   showToast: (message: string) => void,
   /** The person's time zone, which dates a rate they type. */
   timeZone: TimeZone,
 ) {
+  const { store, rateFetcher, now } = deps;
   const [ended, setEnded] = useState<RefreshEnd | null>(null);
   const [checked, setChecked] = useState<CheckRecord | null>(null);
   // The room's rates that refreshes are out for, one per request, each removed when its request

@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Scheduler } from './scheduler';
 
-/** How long the room's toast stays up, in milliseconds, while nobody holds it by hovering. */
-export const TOAST_MS = 5000;
-
 /**
  * The room's toast message, `''` while there is none; the function that shows one; and the
  * functions that pause its clearing while it's hovered and resume it with the time left. The
- * clearing is timed by `scheduler`.
+ * clearing is timed by `scheduler`, and a toast stays up for `toastMs` milliseconds while nobody
+ * holds it by hovering.
  */
-export function useToast(scheduler: Scheduler) {
+export function useToast(scheduler: Scheduler, toastMs: number) {
   const [message, setMessage] = useState('');
   // What cancels the pending clear, and when it's due, on the scheduler's monotonic clock; whether
   // it's paused; and, while paused, the time left, or `undefined` when there's no clear to resume.
@@ -39,11 +37,11 @@ export function useToast(scheduler: Scheduler) {
     setMessage(text);
     // While paused there's no timer to replace: the new message waits, with its full time left.
     if (paused.current) {
-      left.current = TOAST_MS;
+      left.current = toastMs;
       return;
     }
     left.current = undefined;
-    clearIn(TOAST_MS);
+    clearIn(toastMs);
   }
 
   function pause() {

@@ -10,7 +10,6 @@ import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency
 import { amountSchema } from '@/domain/money/amount';
 import { type RoomSlots, RoomView } from './RoomView';
 import { fakeScheduler } from './scheduler.testing';
-import { TOAST_MS } from './useToast';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { storeOver } from '@/sync/receiptStore.testing';
@@ -26,6 +25,9 @@ type PropsOf<Slot extends keyof RoomSlots> = RoomSlots[Slot] extends (props: inf
   : never;
 
 const roomId = roomIdSchema.parse('split-r1');
+
+/** How long the room's toast stays up, as a test sets it. */
+const TOAST_MS = 5000;
 
 function FakeBar(props: PropsOf<'bar'>) {
   return (
@@ -174,20 +176,25 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
   store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
   names.forEach((name) => store.addParticipant(name));
-  const provider = { store, setIdentity: vi.fn() };
   const clipboard = { writeText: vi.fn<(text: string) => Promise<void>>(() => Promise.resolve()) };
   // The toast's scheduler stands still until a test advances it, so a toast stays up for as long
   // as a test checks it.
   const scheduler = fakeScheduler();
-  const services = {
+  const deps = {
+    connection: { store, setIdentity: vi.fn() },
     clipboard,
-    origin: 'https://split.example',
     scheduler,
     savedIdentity: createSavedIdentity(fakeDevice()),
   };
   // A German viewer, so a test sees the copied summary isn't in the test browser's own locale.
   const screen = await render(
-    <RoomView roomId={roomId} provider={provider} slots={fakeSlots} services={services} />,
+    <RoomView
+      roomId={roomId}
+      origin="https://split.example"
+      toastMs={TOAST_MS}
+      slots={fakeSlots}
+      deps={deps}
+    />,
     { wrapper: fakeViewerLocale({ locale: 'de-DE' }).wrapper },
   );
   function button(name: string) {

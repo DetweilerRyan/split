@@ -14,8 +14,8 @@ import { createSavedIdentity, savedIdentityKey } from '@/sync/savedIdentity';
 import type { RateFetcher } from './exchangeRateState';
 import { fakeRateFetcher } from './exchangeRateState.testing';
 import { fakePageHide } from './pageHide.testing';
-import { type RoomServices, RoomView } from './RoomView';
-import { roomSlots } from './RoomView.slots';
+import { type RoomViewDeps, RoomView } from './RoomView';
+import { type RoomSlotsConfig, roomSlots } from './RoomView.slots';
 import { fakeScheduler } from './scheduler.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
@@ -32,6 +32,17 @@ function now() {
 
 /** Who you are, told to the room's peers. A story has no peers to tell. */
 function tellPeers() {}
+
+/** How long the room's toast stays up, as the stories set it. */
+const TOAST_MS = 5000;
+
+/** The values the room's slots' components take, as the stories set them. */
+const slotsConfig: RoomSlotsConfig = {
+  full: { mostPhones: 10 },
+  statusSettlesMs: 2000,
+  refusalGapMs: 100,
+  shortLinkKeeps: 8,
+};
 
 type RoomProps = {
   /** What the room holds, as peers store it. */
@@ -53,23 +64,22 @@ function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
     const store = storeHolding(room);
     const device = fakeDevice(saved === null ? {} : { [savedIdentityKey(roomId)]: saved.id });
     const scheduler = fakeScheduler();
-    const services: RoomServices = {
+    const deps: RoomViewDeps = {
+      connection: { store, setIdentity: tellPeers },
       clipboard: { writeText: () => Promise.resolve() },
-      origin: 'https://split.example',
       scheduler,
       savedIdentity: createSavedIdentity(device),
     };
-    const slots = roomSlots(roomId, store, { rateFetcher, now }, scheduler, {
-      full: { mostPhones: 10 },
-    });
-    return { provider: { store, setIdentity: tellPeers }, services, slots };
+    const slots = roomSlots(roomId, { store, rateFetcher, now, scheduler }, slotsConfig);
+    return { deps, slots };
   });
   return (
     <RoomView
       roomId={roomId}
-      provider={bound.provider}
+      origin="https://split.example"
+      toastMs={TOAST_MS}
       slots={bound.slots}
-      services={bound.services}
+      deps={bound.deps}
     />
   );
 }

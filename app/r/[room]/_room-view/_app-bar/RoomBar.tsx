@@ -18,6 +18,8 @@ type RoomBarProps = {
   readonly onDetails: () => void;
   /** What times the wait before the room's status is announced. Pass the same one every render. */
   readonly scheduler: Scheduler;
+  /** How long, in milliseconds, the room's status must stay the same before it's announced. */
+  readonly statusSettlesMs: number;
   /** Where the caller places it, such as `sticky top-0`; merged with its own classes. */
   readonly className?: string | undefined;
 };
@@ -39,10 +41,11 @@ export function RoomBar({
   onShare,
   onDetails,
   scheduler,
+  statusSettlesMs,
   className,
 }: RoomBarProps) {
   const { offline, status } = whoIsHereDisplay(whoIsHere);
-  const announced = useSettledStatus(status, scheduler);
+  const announced = useSettledStatus(status, scheduler, statusSettlesMs);
   const actions = [
     {
       key: 'edit',

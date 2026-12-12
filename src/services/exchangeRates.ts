@@ -40,7 +40,6 @@ const rateResponseSchema = z.object({
 
 const DB_NAME = 'splitsmart-rates';
 const STORE = 'rates';
-export const RATE_TTL_MS = 12 * 60 * 60 * 1000;
 const API = 'https://api.frankfurter.dev/v1/latest';
 
 /** The result of the IndexedDB request `send` makes, or `null` when it fails or `send` throws. */
@@ -101,8 +100,8 @@ export type RateCache = {
   readonly write: (key: string, rate: CachedRate) => Promise<void>;
 };
 
-/** What getExchangeRate reads and writes outside the program. */
-export type RateSources = {
+/** What getExchangeRate and refreshExchangeRate read and write outside the program. */
+export type ExchangeRateDeps = {
   readonly cache: RateCache;
   readonly fetch: (url: string) => Promise<Pick<Response, 'ok' | 'status' | 'json'>>;
 };
@@ -117,7 +116,7 @@ export type RatePlatform = {
 };
 
 /** The rates' sources in the browser: a cache in `platform`'s IndexedDB, and its network. */
-export function rateSources(platform: RatePlatform): RateSources {
+export function rateSources(platform: RatePlatform): ExchangeRateDeps {
   return {
     cache: {
       read: (key) => readCache(platform.indexedDB, key),
@@ -128,21 +127,23 @@ export function rateSources(platform: RatePlatform): RateSources {
 }
 
 /**
- * Gets a base->quote rate. Fresh cached values are used first; on network failure a stale
- * cached value is returned. Resolves to null when no rate is available (e.g. offline). `now` is
- * the time in epoch ms, and `sources` are where rates are kept and fetched from.
+ * Gets a base->quote rate. A cached value younger than `freshForMs` milliseconds is used first; on
+ * network failure a stale cached value is returned. Resolves to null when no rate is available
+ * (e.g. offline). `now` is the time in epoch ms, and `deps` are where rates are kept and fetched
+ * from.
  */
 export async function getExchangeRate(
   base: CurrencyCode,
   quote: CurrencyCode,
   now: number,
-  sources: RateSources,
+  deps: ExchangeRateDeps,
+  freshForMs: number,
 ): Promise<ExchangeRate | null> {
   if (base === quote) return sameCurrency(base, now);
-  const cached = await readCached(sources.cache, base, quote);
-  if (isFresh(cached, now)) return cached;
+  const cached = await readCached(deps.cache, base, quote);
+  if (isFresh(cached, now, freshForMs)) return cached;
   try {
-    return await fetchAndCache(base, quote, now, sources);
+    return await fetchAndCache(base, quote, now, deps);
   } catch {
     return cached;
   }
@@ -157,11 +158,11 @@ export async function refreshExchangeRate(
   base: CurrencyCode,
   quote: CurrencyCode,
   now: number,
-  sources: RateSources,
+  deps: ExchangeRateDeps,
 ): Promise<ExchangeRate | null> {
   if (base === quote) return sameCurrency(base, now);
   try {
-    return await fetchAndCache(base, quote, now, sources);
+    return await fetchAndCache(base, quote, now, deps);
   } catch {
     return null;
   }
@@ -186,21 +187,25 @@ async function fetchAndCache(
   base: CurrencyCode,
   quote: CurrencyCode,
   now: number,
-  sources: RateSources,
+  deps: ExchangeRateDeps,
 ): Promise<ExchangeRate> {
-  const fresh = await requestRate(sources.fetch, base, quote, now);
-  await sources.cache.write(`${base}:${quote}`, exchangeRateSchema.encode(fresh));
+  const fresh = await requestRate(deps.fetch, base, quote, now);
+  await deps.cache.write(`${base}:${quote}`, exchangeRateSchema.encode(fresh));
   return fresh;
 }
 
-/** Whether a cached rate is younger than RATE_TTL_MS, so it's used without asking the provider. */
-function isFresh(cached: ExchangeRate | null, now: number): cached is ExchangeRate {
-  return cached !== null && now - cached.fetchedAt < RATE_TTL_MS;
+/** Whether a cached rate is younger than `freshForMs`, so it's used without asking the provider. */
+function isFresh(
+  cached: ExchangeRate | null,
+  now: number,
+  freshForMs: number,
+): cached is ExchangeRate {
+  return cached !== null && now - cached.fetchedAt < freshForMs;
 }
 
 /** The provider's rate from `base` to `quote`. Throws when it gives none that's usable. */
 async function requestRate(
-  fetchRate: RateSources['fetch'],
+  fetchRate: ExchangeRateDeps['fetch'],
   base: CurrencyCode,
   quote: CurrencyCode,
   now: number,

@@ -4,7 +4,9 @@ import { render } from 'vitest-browser-react';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { fakeScheduler } from '../scheduler.testing';
 import { RoomBar } from './RoomBar';
-import { STATUS_SETTLES_MS } from './useSettledStatus';
+
+/** How long the room's status must stay the same before it's announced, as a test sets it. */
+const STATUS_SETTLES_MS = 2000;
 
 const alexandria = {
   id: participantIdSchema.parse('p-alexandria'),
@@ -45,6 +47,7 @@ async function renderBar(props: Partial<Props> = {}) {
     editing: false,
     ...actions,
     scheduler,
+    statusSettlesMs: STATUS_SETTLES_MS,
     ...props,
   };
   const screen = await render(<RoomBar {...all} />);
@@ -417,6 +420,7 @@ describe('RoomBar', () => {
             editing={false}
             {...actions}
             scheduler={fakeScheduler()}
+            statusSettlesMs={STATUS_SETTLES_MS}
           />
           <p className="h-96">The receipt's items</p>
         </>,

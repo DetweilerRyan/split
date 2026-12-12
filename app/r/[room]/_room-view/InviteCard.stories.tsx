@@ -7,6 +7,7 @@ const meta = {
   args: {
     url: 'https://split.example/r/trattoria-luigi-7f3k',
     onShare: fn(),
+    shortLinkKeeps: 8,
   },
 } satisfies Meta<typeof InviteCard>;
 

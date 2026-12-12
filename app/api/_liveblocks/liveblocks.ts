@@ -33,13 +33,6 @@ export type RoomProvisioner = {
 };
 
 /**
- * How long one call may take. The MCP route has 30 s: three calls that each time out still leave
- * time to answer, so a failed write deletes its room and the agent hears why. The token route has
- * 15 s for its one call.
- */
-export const LIVEBLOCKS_CALL_TIMEOUT_MS = 8_000;
-
-/**
  * The server isn't set up to reach the rooms' service: a setting is missing or malformed, or the
  * service refused the secret key. Trying again won't help until someone fixes the deploy. The
  * routes check for it without knowing which service it is.
@@ -60,7 +53,7 @@ export function isServerNotSetUp(error: unknown): boolean {
  */
 export function liveblocksRoomProvisioner(
   getClient: () => Liveblocks,
-  timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
+  timeoutMs: number,
 ): RoomProvisioner {
   function options() {
     return { signal: AbortSignal.timeout(timeoutMs) };
@@ -100,7 +93,7 @@ const issuedToken = z.object({ token: z.string() });
  */
 export function liveblocksRoomTokenIssuer(
   getClient: () => Liveblocks,
-  timeoutMs: number = LIVEBLOCKS_CALL_TIMEOUT_MS,
+  timeoutMs: number,
 ): RoomTokenIssuer {
   return {
     issue: async (roomId, userId) => {

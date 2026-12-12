@@ -18,6 +18,13 @@ export type RoomHost = {
   readonly isNotSetUp: (error: unknown) => boolean;
 };
 
+/** Where `createReceiptRoom` makes the room, and what names it. */
+export type CreateReceiptRoomDeps = {
+  readonly provisioner: RoomHost;
+  /** Makes a version 4 UUID, which names the room. */
+  readonly randomUUID: () => string;
+};
+
 /** What the `create_receipt_room` tool gives back besides its text: the new room's link. */
 export const receiptRoomOutputSchema = z.object({
   roomUrl: z.url().describe('The new room. Anyone with this link can open and edit it.'),
@@ -27,19 +34,20 @@ const TRY_AGAIN =
   "No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can't create rooms right now.";
 
 /**
- * Creates a room on `provisioner` holding `seedUpdate`, the receipt's new document as one update,
- * named by a UUID `randomUUID` makes, and the tool's answer: the room's link, under `origin`, as
- * text and as `structuredContent`. The answer is a tool error with no link when `isNotSetUp` says
- * the server isn't set up to reach the rooms' server, or when that server can't be reached or
- * refuses a call. A room that was created is deleted first, so nothing half-made stays behind.
+ * Creates a room on `deps.provisioner` holding `seedUpdate`, the receipt's new document as one
+ * update, named by a UUID `deps.randomUUID` makes, and the tool's answer: the room's link, under
+ * `origin`, as text and as `structuredContent`. The answer is a tool error with no link when
+ * `isNotSetUp` says the server isn't set up to reach the rooms' server, or when that server can't
+ * be reached or refuses a call. A room that was created is deleted first, so nothing half-made
+ * stays behind.
  */
 export async function createReceiptRoom(
-  provisioner: RoomHost,
-  randomUUID: () => string,
+  deps: CreateReceiptRoomDeps,
   origin: string,
   seedUpdate: Readonly<Uint8Array>,
 ): Promise<CallToolResult> {
-  const roomId = createRoomId(randomUUID);
+  const { provisioner } = deps;
+  const roomId = createRoomId(deps.randomUUID);
   try {
     await provisioner.create(roomId);
   } catch (error) {

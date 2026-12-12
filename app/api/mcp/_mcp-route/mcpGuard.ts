@@ -2,9 +2,6 @@ import { ipAddress } from '@vercel/functions';
 import { normalizeIp } from '@/utils/normalizeIp';
 import { z } from 'zod';
 
-export const MAX_BODY_BYTES = 64 * 1024;
-const LIMIT = 30;
-const WINDOW_MS = 60_000;
 /** A JSON-RPC message calling a tool. */
 const toolCall = z.object({ method: z.literal('tools/call') });
 
@@ -43,20 +40,32 @@ export type GuardMcpDeps = {
   readonly isRateLimited: (key: string, limit: number, windowMs: number, now: number) => boolean;
 };
 
+/** How big a body the guard lets through, and how many tool calls a client may make in a window. */
+export type GuardMcpConfig = {
+  /** The longest body, in bytes, a POST may have. */
+  readonly maxBodyBytes: number;
+  /** How many tool calls one client may make in each window. */
+  readonly limit: number;
+  /** How long each window is, in milliseconds: whole seconds, as `Retry-After` gives it. */
+  readonly windowMs: number;
+};
+
 /**
- * Caps POST bodies and rate limits only `tools/call`. The firewall rule in vercel/firewall.json
- * limits every POST, handshake and listing included; GET streams have no limit. The window runs on
- * `deps.clock`'s time.
+ * Caps POST bodies and rate limits only `tools/call`, as `config` sets. The firewall rule in
+ * vercel/firewall.json limits every POST, handshake and listing included; GET streams have no
+ * limit. The window runs on `deps.clock`'s time.
  */
 export function guardMcp(
   handler: (request: Request) => Promise<Response> | Response,
   deps: GuardMcpDeps,
+  config: GuardMcpConfig,
 ) {
   const { clock, readCapped, isRateLimited } = deps;
+  const { maxBodyBytes, limit, windowMs } = config;
   return async (request: Request): Promise<Response> => {
     if (request.method !== 'POST') return handler(request);
 
-    const body = await readCapped(request, MAX_BODY_BYTES);
+    const body = await readCapped(request, maxBodyBytes);
     if (body === null) return jsonRpcError(413, 'Request body too large');
 
     const rawIp = ipAddress(request);
@@ -64,13 +73,13 @@ export function guardMcp(
       rawIp !== undefined &&
       rawIp !== '' &&
       hasToolCall(body) &&
-      isRateLimited(normalizeIp(rawIp), LIMIT, WINDOW_MS, clock.now())
+      isRateLimited(normalizeIp(rawIp), limit, windowMs, clock.now())
     ) {
       return jsonRpcError(429, 'Rate limit exceeded', {
-        'Retry-After': String(WINDOW_MS / 1000),
-        'RateLimit-Limit': String(LIMIT),
+        'Retry-After': String(windowMs / 1000),
+        'RateLimit-Limit': String(limit),
         'RateLimit-Remaining': '0',
-        'RateLimit-Reset': String(WINDOW_MS / 1000),
+        'RateLimit-Reset': String(windowMs / 1000),
       });
     }
     return handler(

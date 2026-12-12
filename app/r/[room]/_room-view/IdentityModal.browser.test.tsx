@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
-import { IdentityModal, REFUSAL_GAP_MS } from './IdentityModal';
+import { IdentityModal } from './IdentityModal';
 import { fakeScheduler } from './scheduler.testing';
 
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
 const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 } as const;
+/** How long the refusal stays empty before it's said, as a test sets it. */
+const REFUSAL_GAP_MS = 100;
 
 async function renderModal(props: Partial<Parameters<typeof IdentityModal>[0]> = {}) {
   const handlers = { onClose: vi.fn(), onSelect: vi.fn(), onAdd: vi.fn(), onRemove: vi.fn() };
@@ -18,6 +20,7 @@ async function renderModal(props: Partial<Parameters<typeof IdentityModal>[0]> =
       activeId={null}
       {...handlers}
       scheduler={scheduler}
+      refusalGapMs={REFUSAL_GAP_MS}
       {...props}
     />,
   );
@@ -75,6 +78,19 @@ describe('IdentityModal', () => {
     await expect.element(screen.getByText(message)).not.toBeInTheDocument();
     gapPasses();
     await expect.element(screen.getByText(message)).toBeVisible();
+  });
+
+  it('says the refusal only once the gap it’s given has passed', async () => {
+    const { screen, scheduler } = await renderModal({ refusalGapMs: 250 });
+    const field = screen.getByRole('textbox', { name: 'Your name' });
+    await userEvent.fill(field, '!!');
+    await userEvent.keyboard('{Enter}');
+    scheduler.advance(249);
+    await expect.element(field).toHaveAccessibleDescription('');
+    scheduler.advance(1);
+    await expect
+      .element(field)
+      .toHaveAccessibleDescription('A name needs a letter or a number. Add one to join.');
   });
 
   it('leaves no refusal waiting once it closes, after Join is pressed twice within the gap', async () => {

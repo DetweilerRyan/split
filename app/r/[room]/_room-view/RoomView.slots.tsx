@@ -1,4 +1,4 @@
-// The real components the room renders in its slots, bound to its store and the editor's services.
+// The real components the room renders in its slots, bound to their deps and config.
 // Only `RoomView.root.tsx` and the room's stories import it, so it names no global and imports
 // nothing that connects to the room or the network (docs/engineering/react.md).
 import { RoomBar } from './_app-bar/RoomBar';
@@ -6,7 +6,7 @@ import type { Clock, RateFetcher } from './exchangeRateState';
 import { IdentityModal } from './IdentityModal';
 import { InviteCard } from './InviteCard';
 import { ParticipantCards } from './ParticipantCards';
-import { ReceiptEditor } from './ReceiptEditor';
+import { type ReceiptEditorDeps, ReceiptEditor } from './ReceiptEditor';
 import { ReceiptHeading } from './ReceiptHeading';
 import { ReceiptSummary } from './ReceiptSummary';
 import { RestaurantModal } from './RestaurantModal';
@@ -19,42 +19,53 @@ import { ShareModal } from './ShareModal';
 import { Toast } from './Toast';
 import type { RoomId } from '@/domain/room/roomId';
 
-/** The values the room's plan sets for the slots' components, which the composition root builds. */
+/** The values the room's plan and design set for the slots' components. */
 export type RoomSlotsConfig = {
   readonly full: RoomFullConfig;
+  /** How long, in milliseconds, the bar waits for the room's status to settle before announcing it. */
+  readonly statusSettlesMs: number;
+  /** How long, in milliseconds, the joining field's refusal stays empty before it's said again. */
+  readonly refusalGapMs: number;
+  /** How many characters of the room's segment the invite card's short link shows. */
+  readonly shortLinkKeeps: number;
 };
 
-/** What the receipt editor reaches outside the room for: its rates and its clock. */
-export type EditorServices = {
+/**
+ * What the slots' components reach outside the room for: the store the items and the editor read
+ * and change, the editor's rates and clock, and the scheduler that times the bar's status
+ * announcement and the joining field's refusals.
+ */
+export type RoomSlotsDeps = {
+  readonly store: ItemsStore & ReceiptEditorDeps['store'];
   readonly rateFetcher: RateFetcher;
   readonly now: Clock;
+  readonly scheduler: Scheduler;
 };
 
 /**
  * Renders the real components into `RoomView`'s slots. TypeScript checks here that each
  * component accepts what its slot passes; contract tests check it uses them. What a component
  * needs that the room doesn't compute is added here, so `RoomView` never sees it: the
- * restaurant dialog's `roomId`, the store the items and the editor read and change, the
- * editor's rate fetcher and clock, the scheduler that times the bar's status announcement and
- * the joining field's refusals, and the room's `config`, such as how many phones a full room holds.
+ * restaurant dialog's `roomId`, the components' `deps`, and the room's `config`, such as how many
+ * phones a full room holds.
  */
-export function roomSlots(
-  roomId: RoomId,
-  store: ItemsStore & Parameters<typeof ReceiptEditor>[0]['store'],
-  editor: EditorServices,
-  scheduler: Scheduler,
-  config: RoomSlotsConfig,
-): RoomSlots {
+export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlotsConfig): RoomSlots {
+  const { store, scheduler } = deps;
+  const editorDeps: ReceiptEditorDeps = { store, rateFetcher: deps.rateFetcher, now: deps.now };
   return {
-    bar: (props) => <RoomBar {...props} scheduler={scheduler} />,
+    bar: (props) => (
+      <RoomBar {...props} scheduler={scheduler} statusSettlesMs={config.statusSettlesMs} />
+    ),
     background: (props) => <RoomBackground {...props} />,
     heading: (props) => <ReceiptHeading {...props} />,
-    invite: (props) => <InviteCard {...props} />,
+    invite: (props) => <InviteCard {...props} shortLinkKeeps={config.shortLinkKeeps} />,
     items: (props) => <RoomItems {...props} store={store} />,
-    editor: (props) => <ReceiptEditor {...props} store={store} {...editor} />,
+    editor: (props) => <ReceiptEditor {...props} deps={editorDeps} />,
     summary: (props) => <ReceiptSummary {...props} />,
     people: (props) => <ParticipantCards {...props} />,
-    identityModal: (props) => <IdentityModal {...props} scheduler={scheduler} />,
+    identityModal: (props) => (
+      <IdentityModal {...props} scheduler={scheduler} refusalGapMs={config.refusalGapMs} />
+    ),
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast />,
