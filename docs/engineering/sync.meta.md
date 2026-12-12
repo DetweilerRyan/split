@@ -6,12 +6,6 @@ Why [sync.md](sync.md)'s rules are as they are. Read it only when changing or qu
 
 - **Its own document,** not a section of [types and schemas](types-and-schemas.md), as the owner asked in review of [#152](https://github.com/DetweilerRyan/split/pull/152), [recorded there](https://github.com/DetweilerRyan/split/pull/152#issuecomment-7173455716): "let's create a new sync.md doc instead of puting the new yjs validation apporach in types-and-schemas". It's about reading a peer-written CRDT document, which has rules of its own, such as never writing a repair back, that aren't about types.
 
-## A room's ID
-
-- **A working link,** since a room's link is its only key: a capability URL. The W3C TAG's [Good Practices for Capability URLs](https://www.w3.org/2001/tag/doc/capability-urls/) warns "there are various routes through which capability URLs can leak into unintended hands." OWASP's [Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) lists "Session identification values" and "Access tokens" among what "should usually not be recorded directly in the logs". Checked 2026-12-12.
-- **The owner's decision on [#377](https://github.com/DetweilerRyan/split/pull/377#issuecomment-7656764652), 2026-12-12:** "a room ID is a working link, so any future log or error tracker treats it as sensitive". On 2026-12-12, an error reached only the person's own browser console, and the app sent errors to no tracker. So naming the room in an error's message is safe until that changes.
-- **The condition and the action written into the rule,** the session's call on #377 after the review of df0ee8f. It also moved the rule here from [Error handling](error-handling.md#what-an-error-holds). Error handling had said both "treat a room ID as sensitive" and, through `RoomLoadError`, "name it in the message", which read as a contradiction. A room ID is a fact about the room, not about errors. So the rule lives where the room's rules do, and the `RoomId` type's doc comment says it too.
-
 ## Reading the document
 
 - **Asked for** by the owner in the session on 2026-11-25: "i'd like us to leverage zod as much as possible for validation, parsing and refinment. spike out using zod 4's .catch()". The spike, [#152](https://github.com/DetweilerRyan/split/pull/152), replaced the hand-written `storedText` and `numberOrZero` with schemas, and the owner adopted it: "adpot it", [recorded on #152](https://github.com/DetweilerRyan/split/pull/152#issuecomment-7172534333).
