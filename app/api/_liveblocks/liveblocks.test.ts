@@ -12,6 +12,8 @@ import { createSessionUserId } from '@/domain/user/sessionUserId';
 import { type EnvVariables, serverEnv } from '@/env';
 
 const SECRET_KEY = 'LIVEBLOCKS_SECRET_KEY';
+/** How long one call may take, as the routes set it. */
+const CALL_TIMEOUT_MS = 8_000;
 
 describe('keepClientOnFirstUse', () => {
   it('makes one client, and gives the same one to later calls', () => {
@@ -53,8 +55,8 @@ describe('the seams over a client that throws', () => {
       throw notSetUp;
     }
 
-    const provisioner = liveblocksRoomProvisioner(getClient);
-    const tokenIssuer = liveblocksRoomTokenIssuer(getClient);
+    const provisioner = liveblocksRoomProvisioner(getClient, CALL_TIMEOUT_MS);
+    const tokenIssuer = liveblocksRoomTokenIssuer(getClient, CALL_TIMEOUT_MS);
 
     await expect(provisioner.create(createRoomId(() => crypto.randomUUID()))).rejects.toBe(
       notSetUp,
@@ -94,9 +96,9 @@ describe('liveblocksRoomTokenIssuer', () => {
       }),
     } as unknown as Liveblocks;
 
-    await expect(liveblocksRoomTokenIssuer(() => client).issue(roomId, userId)).resolves.toBe(
-      'issued',
-    );
+    await expect(
+      liveblocksRoomTokenIssuer(() => client, CALL_TIMEOUT_MS).issue(roomId, userId),
+    ).resolves.toBe('issued');
     expect(asked).toStrictEqual([{ user: userId, room: roomId, permissions: ['room:write'] }]);
   });
 });

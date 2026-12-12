@@ -8,7 +8,7 @@ import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import {
   type CachedRate,
-  type RateSources,
+  type ExchangeRateDeps,
   getExchangeRate,
   refreshExchangeRate,
 } from '@/services/exchangeRates';
@@ -17,6 +17,9 @@ import { fakeViewerLocale } from './viewerLocale.testing';
 
 // 14:00 UTC on 30 November 2026, when the editor opens: 15:00 in Rome, the person's time zone.
 const openedAt = Temporal.Instant.from('2026-11-30T14:00Z').epochMilliseconds;
+
+/** How long a cached rate is used without asking the provider again: 12 hours, as the root sets. */
+const RATE_FRESH_FOR_MS = 12 * 60 * 60 * 1000;
 
 /** A clock that tells the time the test sets. */
 function fakeClock(start: number) {
@@ -37,7 +40,7 @@ async function renderEditor() {
   store.setMeta('title', 'Trattoria Da Enzo');
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
   const rates = new Map<string, CachedRate>();
-  const network = vi.fn<RateSources['fetch']>((url) => {
+  const network = vi.fn<ExchangeRateDeps['fetch']>((url) => {
     const quote = new URL(url).searchParams.get('symbols') ?? '';
     return Promise.resolve({
       ok: true,
@@ -45,7 +48,7 @@ async function renderEditor() {
       json: () => Promise.resolve({ date: '2026-11-20', rates: { [quote]: 1.08 } }),
     });
   });
-  const sources: RateSources = {
+  const sources: ExchangeRateDeps = {
     cache: {
       read: (key) => Promise.resolve(rates.get(key)),
       write: (key, rate) => Promise.resolve(void rates.set(key, rate)),
@@ -53,12 +56,12 @@ async function renderEditor() {
     fetch: network,
   };
   const rateFetcher: RateFetcher = {
-    get: (base, quote) => getExchangeRate(base, quote, clock.now(), sources),
+    get: (base, quote) => getExchangeRate(base, quote, clock.now(), sources, RATE_FRESH_FOR_MS),
     refresh: (base, quote) => refreshExchangeRate(base, quote, clock.now(), sources),
   };
   const notify = vi.fn<(message: string) => void>();
   const screen = await render(
-    <ReceiptEditor store={store} rateFetcher={rateFetcher} now={clock.now} notify={notify} />,
+    <ReceiptEditor deps={{ store, rateFetcher, now: clock.now }} notify={notify} />,
     // A person in Rome, whose day a typed rate is dated with, and the time one was checked shown in.
     {
       wrapper: fakeViewerLocale({ timeZone: 'Europe/Rome', within: fakePageHide().wrapper })
@@ -159,7 +162,7 @@ describe('ReceiptEditor', () => {
       );
       const rateField = screen.getByRole('textbox', { name: /^Rate \(1 EUR = \? USD\)/ });
       await expect.element(rateField).toHaveValue('1.08');
-      const response = Promise.withResolvers<Awaited<ReturnType<RateSources['fetch']>>>();
+      const response = Promise.withResolvers<Awaited<ReturnType<ExchangeRateDeps['fetch']>>>();
       network.mockReturnValueOnce(response.promise);
       await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
       function answer() {

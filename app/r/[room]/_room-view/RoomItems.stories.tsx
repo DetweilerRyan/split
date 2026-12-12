@@ -61,7 +61,8 @@ const noRates = fakeRateFetcher({ cached: null, fresh: null });
  */
 function BoundItems({ room, you, editing, notify }: ItemsProps) {
   const [store] = useState(() => storeHolding(room));
-  const editor = <ReceiptEditor store={store} rateFetcher={noRates} now={now} notify={notify} />;
+  const [editorDeps] = useState(() => ({ store, rateFetcher: noRates, now }));
+  const editor = <ReceiptEditor deps={editorDeps} notify={notify} />;
   return (
     <RoomItems
       store={store}

@@ -16,16 +16,22 @@ export type IdentityAnnouncer = {
   readonly setIdentity: (identity: Participant | null) => void;
 };
 
+/** What `useActiveIdentity` tells who you are, and where it reads and saves who you were. */
+export type UseActiveIdentityDeps = {
+  readonly announcer: IdentityAnnouncer;
+  readonly savedIdentity: IdentityMemory;
+};
+
 /**
- * Who you are in the room: the participant chosen, else the one `savedIdentity` holds for the
- * room, else the first. It tells `provider` whenever that changes, and saves it.
+ * Who you are in the room: the participant chosen, else the one `deps.savedIdentity` holds for
+ * the room, else the first. It tells `deps.announcer` whenever that changes, and saves it.
  */
 export function useActiveIdentity(
-  provider: IdentityAnnouncer,
+  deps: UseActiveIdentityDeps,
   roomId: RoomId,
   participants: readonly Participant[],
-  savedIdentity: IdentityMemory,
 ) {
+  const { announcer, savedIdentity } = deps;
   const [chosenId, setActiveId] = useState<ParticipantId | null>(null);
 
   // The identity saved for this room lives in the device's storage, which changes without React
@@ -57,13 +63,13 @@ export function useActiveIdentity(
 
   useEffect(() => {
     const identity = participants.find((person) => person.id === activeId);
-    provider.setIdentity(
+    announcer.setIdentity(
       identity !== undefined
         ? { id: identity.id, name: identity.name, colorIdx: identity.colorIdx }
         : null,
     );
     if (identity !== undefined) savedIdentity.save(roomId, identity.id);
-  }, [activeId, provider, roomId, participants, savedIdentity]);
+  }, [activeId, announcer, roomId, participants, savedIdentity]);
 
   return [activeId, setActiveId] as const;
 }

@@ -66,16 +66,10 @@ async function setup(rateFetcher: RateFetcher, timeZone = 'UTC') {
   store.setMeta('currency', eur);
   const showToast = vi.fn();
   const clock = fakeClock(openedAt);
+  const deps = { store, rateFetcher, now: clock.now };
   const hook = await renderHook(() => {
     const snapshot = useReceiptStore(store);
-    return useExchangeRate(
-      store,
-      snapshot,
-      rateFetcher,
-      clock.now,
-      showToast,
-      testTimeZone(timeZone),
-    );
+    return useExchangeRate(deps, snapshot, showToast, testTimeZone(timeZone));
   });
   function current() {
     return hook.result.current;

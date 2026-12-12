@@ -18,15 +18,16 @@ const storageKey = 'splitsmart-user-split-r1';
 async function setup(participants: readonly Person[], device = fakeDevice()) {
   const savedIdentity = createSavedIdentity(device);
   const identities: Identity[] = [];
-  const provider = {
+  const announcer = {
     setIdentity: (identity: Identity) => {
       identities.push(identity);
     },
   };
+  const deps = { announcer, savedIdentity };
   const renders: (string | null)[] = [];
   const hook = await renderHook(
     (people: readonly Person[] = participants) => {
-      const value = useActiveIdentity(provider, roomId, people, savedIdentity);
+      const value = useActiveIdentity(deps, roomId, people);
       renders.push(value[0]);
       return value;
     },

@@ -5,7 +5,7 @@ import { defaultCurrencyCode } from '../domain/money/currency';
 import { participantIdSchema } from '../domain/receipt/roomSnapshot';
 import { roomIdSchema } from '../domain/room/roomId';
 import { itemIdsInTurn } from './receiptStore.testing';
-import { type RoomPlatform, getRoomProvider, indexedDbName } from './yjsProvider';
+import { type GetRoomProviderDeps, getRoomProvider, indexedDbName } from './yjsProvider';
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -18,16 +18,15 @@ vi.mock('@liveblocks/yjs', () => ({ getYjsProviderForRoom: mocks.getYjsProviderF
 vi.mock('y-indexeddb', () => ({ IndexeddbPersistence: mocks.IndexeddbPersistence }));
 
 /**
- * A platform with an empty cache of its own, so each test starts with no provider or client, and
- * Liveblocks' own server. Its auth callback is never called, since Liveblocks' client is mocked.
+ * Deps with an empty cache of their own, so each test starts with no provider or client. Their
+ * auth callback is never called, since Liveblocks' client is mocked.
  */
-function roomPlatform(liveblocksBaseUrl: string | null = null) {
+function roomDeps() {
   return {
     cache: {},
-    liveblocksBaseUrl,
-    auth: vi.fn<RoomPlatform['auth']>(),
+    auth: vi.fn<GetRoomProviderDeps['auth']>(),
     newItemId: itemIdsInTurn(),
-  } satisfies RoomPlatform;
+  } satisfies GetRoomProviderDeps;
 }
 
 /** What the room's provider reads of an awareness. */
@@ -107,11 +106,11 @@ describe('room sync provider selection', () => {
     mocks.createClient.mockReturnValue(client);
     mocks.getYjsProviderForRoom.mockReturnValue({ getYDoc: () => doc, awareness });
 
-    const platform = roomPlatform();
-    const providerPromise = getRoomProvider(roomIdSchema.parse('split-lb'), platform);
-    expect(getRoomProvider(roomIdSchema.parse('split-lb'), platform)).toBe(providerPromise);
+    const deps = roomDeps();
+    const providerPromise = getRoomProvider(roomIdSchema.parse('split-lb'), null, deps);
+    expect(getRoomProvider(roomIdSchema.parse('split-lb'), null, deps)).toBe(providerPromise);
 
-    expect(mocks.createClient).toHaveBeenCalledExactlyOnceWith({ authEndpoint: platform.auth });
+    expect(mocks.createClient).toHaveBeenCalledExactlyOnceWith({ authEndpoint: deps.auth });
     expect(client.enterRoom).toHaveBeenCalledWith('split-lb', {
       autoConnect: false,
       initialPresence: { user: null },
@@ -174,8 +173,8 @@ describe('room sync provider selection', () => {
     const doc = new Y.Doc();
     mockLiveblocks(doc, fakeAwareness(new Map([[1, { user: { name: 'Same person' } }]])));
 
-    const platform = roomPlatform();
-    const provider = await getRoomProvider(roomIdSchema.parse('split-new'), platform);
+    const deps = roomDeps();
+    const provider = await getRoomProvider(roomIdSchema.parse('split-new'), null, deps);
 
     expect(provider.doc).toBe(doc);
     expect(provider.doc).toBe(mocks.IndexeddbPersistence.mock.calls[0]?.[1]);
@@ -195,8 +194,8 @@ describe('room sync provider selection', () => {
     const doc = new Y.Doc();
     mockLiveblocks(doc, fakeAwareness(), status);
 
-    const platform = roomPlatform();
-    const provider = await getRoomProvider(roomIdSchema.parse('split-st'), platform);
+    const deps = roomDeps();
+    const provider = await getRoomProvider(roomIdSchema.parse('split-st'), null, deps);
 
     expect(provider.store.getSnapshot().whoIsHere).toEqual(shown);
     doc.destroy();
@@ -210,7 +209,7 @@ describe('room sync provider selection', () => {
     ]);
     mockLiveblocks(doc, fakeAwareness(states), 'connected');
 
-    const provider = await getRoomProvider(roomIdSchema.parse('split-me'), roomPlatform());
+    const provider = await getRoomProvider(roomIdSchema.parse('split-me'), null, roomDeps());
 
     expect(provider.store.getSnapshot().whoIsHere).toEqual({
       status: 'online',
@@ -230,7 +229,7 @@ describe('room sync provider selection', () => {
     room.subscribe.mockImplementation((event: string, listener: (value: string) => void) => {
       listeners.set(event, listener);
     });
-    const provider = await getRoomProvider(roomIdSchema.parse('split-lost'), roomPlatform());
+    const provider = await getRoomProvider(roomIdSchema.parse('split-lost'), null, roomDeps());
     const bea = { id: '1', name: 'Bea' };
     const carlo = { id: '2', name: 'Carlo' };
 
@@ -265,7 +264,7 @@ describe('room sync provider selection', () => {
     room.subscribe.mockImplementation((event: string, listener: (value: unknown) => void) => {
       listeners.set(event, listener);
     });
-    const provider = await getRoomProvider(roomIdSchema.parse('split-full'), roomPlatform());
+    const provider = await getRoomProvider(roomIdSchema.parse('split-full'), null, roomDeps());
 
     // Another kind of error, even with a full room's code, says nothing about the connection.
     listeners.get('error')?.({ context: { type: 'AI_CONNECTION_ERROR', code: 4005 } });
@@ -283,11 +282,11 @@ describe('room sync provider selection', () => {
   it('connects Liveblocks through the configured server, such as the local dev server', async () => {
     mockLiveblocks();
 
-    const platform = roomPlatform('http://localhost:1153');
-    await getRoomProvider(roomIdSchema.parse('split-dev'), platform);
+    const deps = roomDeps();
+    await getRoomProvider(roomIdSchema.parse('split-dev'), 'http://localhost:1153', deps);
 
     expect(mocks.createClient).toHaveBeenCalledExactlyOnceWith({
-      authEndpoint: platform.auth,
+      authEndpoint: deps.auth,
       baseUrl: 'http://localhost:1153',
     });
   });
@@ -301,8 +300,8 @@ describe('room sync provider selection', () => {
     ]);
     mockLiveblocks(new Y.Doc(), fakeAwareness(states), 'connected');
 
-    const platform = roomPlatform();
-    const provider = await getRoomProvider(roomIdSchema.parse('split-pr'), platform);
+    const deps = roomDeps();
+    const provider = await getRoomProvider(roomIdSchema.parse('split-pr'), null, deps);
 
     expect(provider.store.getSnapshot().whoIsHere).toEqual({
       status: 'online',
@@ -320,8 +319,8 @@ describe('room sync provider selection', () => {
     const awareness = fakeAwareness();
     mockLiveblocks(new Y.Doc(), awareness);
 
-    const platform = roomPlatform();
-    const provider = await getRoomProvider(roomIdSchema.parse('split-id'), platform);
+    const deps = roomDeps();
+    const provider = await getRoomProvider(roomIdSchema.parse('split-id'), null, deps);
     provider.setIdentity({
       id: participantIdSchema.parse('p-eighth'),
       name: 'Eighth',
@@ -339,15 +338,15 @@ describe('room sync provider selection', () => {
 
   it("shares one Liveblocks client, and each room's provider, through the cache it is given", async () => {
     mockLiveblocks();
-    const platform = roomPlatform();
+    const deps = roomDeps();
 
-    const first = getRoomProvider(roomIdSchema.parse('split-a'), platform);
-    const second = getRoomProvider(roomIdSchema.parse('split-b'), platform);
-    const elsewhere = getRoomProvider(roomIdSchema.parse('split-a'), roomPlatform());
+    const first = getRoomProvider(roomIdSchema.parse('split-a'), null, deps);
+    const second = getRoomProvider(roomIdSchema.parse('split-b'), null, deps);
+    const elsewhere = getRoomProvider(roomIdSchema.parse('split-a'), null, roomDeps());
 
     expect(mocks.createClient).toHaveBeenCalledTimes(2);
     const client: unknown = mocks.createClient.mock.results[0]?.value;
-    expect(platform.cache).toStrictEqual({
+    expect(deps.cache).toStrictEqual({
       __splitLiveblocksClient: client,
       __splitRoomProviders: new Map([
         ['split-a', first],
@@ -358,10 +357,10 @@ describe('room sync provider selection', () => {
     await Promise.all([first, second, elsewhere]);
   });
 
-  it("gives the room's store the platform's new item ids", async () => {
+  it("gives the room's store the new item ids it's given", async () => {
     mockLiveblocks();
-    const platform = roomPlatform();
-    const provider = await getRoomProvider(roomIdSchema.parse('split-it'), platform);
+    const deps = roomDeps();
+    const provider = await getRoomProvider(roomIdSchema.parse('split-it'), null, deps);
 
     provider.store.addItem('Soup', '', amountSchema(defaultCurrencyCode).decode(4));
 
@@ -375,10 +374,10 @@ describe('room sync provider selection', () => {
       return { whenSynced: Promise.reject(new Error('IndexedDB is unavailable')) };
     });
 
-    const platform = roomPlatform();
+    const deps = roomDeps();
     const roomId = roomIdSchema.parse('split-re');
-    await expect(getRoomProvider(roomId, platform)).rejects.toThrow('IndexedDB is unavailable');
-    const provider = await getRoomProvider(roomId, platform);
+    await expect(getRoomProvider(roomId, null, deps)).rejects.toThrow('IndexedDB is unavailable');
+    const provider = await getRoomProvider(roomId, null, deps);
 
     expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'opening' });
     expect(mocks.IndexeddbPersistence).toHaveBeenCalledTimes(2);

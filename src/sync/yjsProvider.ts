@@ -46,10 +46,8 @@ export type RoomCache = {
 };
 
 /** What a room's provider reaches outside itself for. The composition root passes the real ones. */
-export type RoomPlatform = {
+export type GetRoomProviderDeps = {
   readonly cache: RoomCache;
-  /** The Liveblocks server to connect to, such as the local dev server, or `null` for Liveblocks'. */
-  readonly liveblocksBaseUrl: string | null;
   /** Liveblocks' auth callback, which gets each room's token. */
   readonly auth: ReturnType<typeof liveblocksAuthEndpoint>;
   /** Makes each new item's id. */
@@ -79,13 +77,16 @@ const participantColors = [
  * The room's Liveblocks room, entered without connecting, and the Yjs provider over it. Every room
  * shares one Liveblocks client, which gets each room's token from the app's token route.
  */
-function enterLiveblocksRoom(roomId: RoomId, platform: RoomPlatform) {
-  const baseUrl = platform.liveblocksBaseUrl;
-  platform.cache.__splitLiveblocksClient ??= createClient({
-    authEndpoint: platform.auth,
-    ...(baseUrl !== null ? { baseUrl } : {}),
+function enterLiveblocksRoom(
+  roomId: RoomId,
+  liveblocksBaseUrl: string | null,
+  deps: GetRoomProviderDeps,
+) {
+  deps.cache.__splitLiveblocksClient ??= createClient({
+    authEndpoint: deps.auth,
+    ...(liveblocksBaseUrl !== null ? { baseUrl: liveblocksBaseUrl } : {}),
   });
-  const { room } = platform.cache.__splitLiveblocksClient.enterRoom(roomId, {
+  const { room } = deps.cache.__splitLiveblocksClient.enterRoom(roomId, {
     autoConnect: false,
     initialPresence: { user: null },
   });
@@ -173,13 +174,17 @@ function followWhoIsHere(
   awareness.on('change', () => update({ kind: 'awarenessChanged' }));
 }
 
-async function createProvider(roomId: RoomId, platform: RoomPlatform): Promise<RoomProvider> {
-  const liveblocks = enterLiveblocksRoom(roomId, platform);
+async function createProvider(
+  roomId: RoomId,
+  liveblocksBaseUrl: string | null,
+  deps: GetRoomProviderDeps,
+): Promise<RoomProvider> {
+  const liveblocks = enterLiveblocksRoom(roomId, liveblocksBaseUrl, deps);
   const doc = liveblocks.yjs.getYDoc();
   const persistence = new IndexeddbPersistence(indexedDbName(roomId), doc);
   await persistence.whenSynced;
 
-  const store = new ReceiptStore(doc, platform.newItemId);
+  const store = new ReceiptStore(doc, deps.newItemId);
   const { awareness } = liveblocks.yjs;
   followWhoIsHere(liveblocks.room, awareness, doc.clientID, store);
   liveblocks.room.connect();
@@ -202,17 +207,20 @@ async function createProvider(roomId: RoomId, platform: RoomPlatform): Promise<R
 }
 
 /**
- * The provider of the room at `roomId`, made on first use through `platform`, and kept in its
- * cache. A setup that fails is dropped from the cache, so the next call tries again.
+ * The provider of the room at `roomId`, made on first use through `deps`, and kept in its cache.
+ * It connects to the Liveblocks server at `liveblocksBaseUrl`, such as the local dev server, or to
+ * Liveblocks' own when it's `null`. A setup that fails is dropped from the cache, so the next call
+ * tries again.
  */
-export function getRoomProvider(roomId: RoomId, platform: RoomPlatform): Promise<RoomProvider> {
-  const providers = (platform.cache.__splitRoomProviders ??= new Map<
-    RoomId,
-    Promise<RoomProvider>
-  >());
+export function getRoomProvider(
+  roomId: RoomId,
+  liveblocksBaseUrl: string | null,
+  deps: GetRoomProviderDeps,
+): Promise<RoomProvider> {
+  const providers = (deps.cache.__splitRoomProviders ??= new Map<RoomId, Promise<RoomProvider>>());
   let provider = providers.get(roomId);
   if (provider === undefined) {
-    provider = createProvider(roomId, platform).catch((error: unknown) => {
+    provider = createProvider(roomId, liveblocksBaseUrl, deps).catch((error: unknown) => {
       providers.delete(roomId);
       throw error;
     });

@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { use, useState } from 'react';
 import { createPageHide, PageHideContext } from './pageHide';
-import { type RoomServices, RoomView } from './RoomView';
-import { type EditorServices, type RoomSlotsConfig, roomSlots } from './RoomView.slots';
+import { type RoomViewDeps, RoomView } from './RoomView';
+import { type RoomSlotsConfig, type RoomSlotsDeps, roomSlots } from './RoomView.slots';
 import { createScheduler } from './scheduler';
 import { createRoomLoads } from './roomLoads';
 import { createItemId } from '@/domain/receipt/roomSnapshot';
@@ -15,8 +15,8 @@ import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { MOST_PHONES_IN_A_ROOM } from '@/sync/whoIsHere';
 import {
+  type GetRoomProviderDeps,
   type RoomCache,
-  type RoomPlatform,
   type RoomProvider,
   getRoomProvider,
 } from '@/sync/yjsProvider';
@@ -28,6 +28,24 @@ import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
 // suspends. Making it only makes an empty map, so importing this module starts nothing. It keeps
 // each room until the tab closes, a known gap #378 tracks.
 const openRoom = createRoomLoads<RoomProvider>();
+
+/** How long, in milliseconds, the room's toast stays up while nobody holds it by hovering. */
+const TOAST_MS = 5000;
+
+/** How long, in milliseconds, a cached exchange rate is used without asking the provider again. */
+const RATE_FRESH_FOR_MS = 12 * 60 * 60 * 1000;
+
+/** The values the room's plan and design set for its slots' components. */
+const slotsConfig: RoomSlotsConfig = {
+  full: { mostPhones: MOST_PHONES_IN_A_ROOM },
+  // Long enough that a face that leaves and comes back, or a connection that drops for a moment,
+  // says nothing; short enough that a lasting change is heard while it's still news.
+  statusSettlesMs: 2000,
+  // Long enough for a screen reader to hear the refusal go, so it hears the same one again.
+  refusalGapMs: 100,
+  // Enough of the room's segment to tell two rooms apart at a glance.
+  shortLinkKeeps: 8,
+};
 
 /**
  * Binds the browser's globals to what the room uses, as `RoomRoot`'s state. React may call it more
@@ -61,16 +79,15 @@ function browserServices() {
   const env = parsePublicEnv({
     NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
   });
-  const room: RoomServices = {
+  const scheduler = createScheduler(window);
+  const roomDeps: Omit<RoomViewDeps, 'connection'> = {
     // Missing outside a secure context, where the browser has no clipboard, whatever its type says.
     clipboard: navigator.clipboard,
-    origin: location.origin,
-    scheduler: createScheduler(window),
+    scheduler,
     savedIdentity: createSavedIdentity(device),
   };
-  const platform: RoomPlatform = {
+  const providerDeps: GetRoomProviderDeps = {
     cache,
-    liveblocksBaseUrl: env.liveblocksBaseUrl,
     auth: liveblocksAuthEndpoint({
       fetch: (url, init) => fetch(url, init),
       storage: device.storage,
@@ -78,19 +95,19 @@ function browserServices() {
     }),
     newItemId: () => createItemId(now(), Math.random()),
   };
-  const editor: EditorServices = {
+  const slotsDeps: Omit<RoomSlotsDeps, 'store'> = {
     rateFetcher: {
-      get: (base, quote) => getExchangeRate(base, quote, now(), sources),
+      get: (base, quote) => getExchangeRate(base, quote, now(), sources, RATE_FRESH_FOR_MS),
       refresh: (base, quote) => refreshExchangeRate(base, quote, now(), sources),
     },
     now,
+    scheduler,
   };
-  const config: RoomSlotsConfig = { full: { mostPhones: MOST_PHONES_IN_A_ROOM } };
   return {
-    room,
-    loadRoom: (roomId: RoomId) => getRoomProvider(roomId, platform),
-    editor,
-    config,
+    roomDeps,
+    slotsDeps,
+    origin: location.origin,
+    loadRoom: (roomId: RoomId) => getRoomProvider(roomId, env.liveblocksBaseUrl, providerDeps),
     viewer,
     pageHide: createPageHide({ document, window }),
   };
@@ -109,26 +126,28 @@ export default function RoomViewRoot({ param }: { readonly param: unknown }) {
 
 /**
  * The room at `roomId`, once its provider has loaded; it suspends until then. It's
- * `RoomView`'s composition root: it passes in the real provider, slots and services, and provides
- * the page's hiding, and the viewer's locale and time zone, to the components below.
+ * `RoomView`'s composition root: it passes in the real slots, deps and config, and provides the
+ * page's hiding, and the viewer's locale and time zone, to the components below.
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   const [services] = useState(browserServices);
   const provider = use(openRoom(roomId, services.loadRoom));
+  // Each `deps` object, and the slots bound to them, built once the provider has loaded, so each
+  // keeps one identity. `RoomRoot` doesn't suspend again, since `openRoom` gives the same promise
+  // for the room on every render, so React keeps this state.
+  const [wiring] = useState(() => ({
+    deps: { ...services.roomDeps, connection: provider } satisfies RoomViewDeps,
+    slots: roomSlots(roomId, { ...services.slotsDeps, store: provider.store }, slotsConfig),
+  }));
   return (
     <PageHideContext value={services.pageHide}>
       <ViewerLocaleContext value={services.viewer}>
         <RoomView
           roomId={roomId}
-          provider={provider}
-          slots={roomSlots(
-            roomId,
-            provider.store,
-            services.editor,
-            services.room.scheduler,
-            services.config,
-          )}
-          services={services.room}
+          origin={services.origin}
+          toastMs={TOAST_MS}
+          slots={wiring.slots}
+          deps={wiring.deps}
         />
       </ViewerLocaleContext>
     </PageHideContext>

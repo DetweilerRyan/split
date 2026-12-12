@@ -19,7 +19,7 @@ const rowName = 'Invite the table Show QR';
 
 async function renderCard() {
   const onShare = vi.fn();
-  const screen = await render(<InviteCard url={url} onShare={onShare} />);
+  const screen = await render(<InviteCard url={url} onShare={onShare} shortLinkKeeps={8} />);
   return { screen, onShare };
 }
 
@@ -38,6 +38,7 @@ function roomTop(count: number, card: ReactNode) {
         onShare={vi.fn()}
         onDetails={vi.fn()}
         scheduler={fakeScheduler()}
+        statusSettlesMs={2000}
       />
       {card}
     </>
@@ -97,7 +98,7 @@ describe('InviteCard', () => {
     const long = 'https://split-the-bill-with-everyone-at-the-table.example.com/r/3f9c2a1e7b6d4c0a';
     const screen = await render(
       <div style={{ width: 320, paddingInline: 16 }}>
-        <InviteCard url={long} onShare={vi.fn()} />
+        <InviteCard url={long} onShare={vi.fn()} shortLinkKeeps={8} />
       </div>,
     );
     const button = screen.getByRole('button', { name: /^Splitting with the table\?/u }).element();
@@ -117,7 +118,7 @@ describe('InviteCard', () => {
     async (phone) => {
       const screen = await render(
         <div style={{ width: phone, paddingInline: 16 }}>
-          <InviteCard url={url} onShare={vi.fn()} />
+          <InviteCard url={url} onShare={vi.fn()} shortLinkKeeps={8} />
         </div>,
       );
       const button = screen.getByRole('button', { name: card }).element().getBoundingClientRect();
@@ -161,7 +162,7 @@ describe('InviteCard', () => {
     async (phone) => {
       const screen = await render(
         <div style={{ width: phone, paddingInline: 16 }}>
-          <InviteCard url={url} onShare={vi.fn()} />
+          <InviteCard url={url} onShare={vi.fn()} shortLinkKeeps={8} />
         </div>,
       );
       const button = screen.getByRole('button', { name: card }).element();
@@ -196,7 +197,11 @@ describe('InviteCard', () => {
   it('shows the whole production link on a 390px phone', async () => {
     const screen = await render(
       <div style={{ width: 390, paddingInline: 16 }}>
-        <InviteCard url="https://split.detweiler.me/r/3f9c2a1e7b6d4c0a9e8f" onShare={vi.fn()} />
+        <InviteCard
+          url="https://split.detweiler.me/r/3f9c2a1e7b6d4c0a9e8f"
+          onShare={vi.fn()}
+          shortLinkKeeps={8}
+        />
       </div>,
     );
     const link = screen.getByText('split.detweiler.me/r/3f9c2a1e…').element();
@@ -206,7 +211,11 @@ describe('InviteCard', () => {
   it('cuts the production link with an ellipsis rather than overflow, on a 320px phone', async () => {
     const screen = await render(
       <div style={{ width: 320, paddingInline: 16 }}>
-        <InviteCard url="https://split.detweiler.me/r/3f9c2a1e7b6d4c0a9e8f" onShare={vi.fn()} />
+        <InviteCard
+          url="https://split.detweiler.me/r/3f9c2a1e7b6d4c0a9e8f"
+          onShare={vi.fn()}
+          shortLinkKeeps={8}
+        />
       </div>,
     );
     const link = screen.getByText('split.detweiler.me/r/3f9c2a1e…').element();
@@ -247,7 +256,7 @@ describe('InviteCard', () => {
   });
 
   it('keeps its height and place as 0, 1 and then 3 others join the room', async () => {
-    const card = <InviteCard url={url} onShare={vi.fn()} />;
+    const card = <InviteCard url={url} onShare={vi.fn()} shortLinkKeeps={8} />;
     const screen = await render(roomTop(0, card));
     const section = screen.getByRole('region', { name: 'Invite the table' }).element();
     function box() {

@@ -9,6 +9,8 @@ type InviteCardProps = {
   readonly url: string;
   /** Opens the share dialog, with the code and the link to copy. */
   readonly onShare: () => void;
+  /** How many characters of the link's room segment, after `/r/`, the shortened link shows. */
+  readonly shortLinkKeeps: number;
   /** Where the caller places it; merged with its own classes. */
   readonly className?: string | undefined;
 };
@@ -32,7 +34,7 @@ function fold(shown: boolean) {
  */
 // The card and the row are named by their words, so the name a speech user reads off the screen
 // works (WCAG 2.5.3, label in name), and axe's check of it passes.
-export function InviteCard({ url, onShare, className }: InviteCardProps) {
+export function InviteCard({ url, onShare, shortLinkKeeps, className }: InviteCardProps) {
   const [hidden, setHidden] = useState(false);
   // What to focus once the form you asked for shows, set only by your tap, so nothing moves
   // focus as the card first appears.
@@ -116,7 +118,7 @@ export function InviteCard({ url, onShare, className }: InviteCardProps) {
                   data-testid="invite-link-text"
                   className="truncate font-mono text-xs font-bold"
                 >
-                  {shortRoomLink(url)}
+                  {shortRoomLink(url, shortLinkKeeps)}
                 </span>
               </span>
               <ChevronRight

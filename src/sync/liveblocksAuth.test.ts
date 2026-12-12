@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { parseSessionUserId } from '../domain/user/sessionUserId';
 import {
-  type AuthPlatform,
+  type LiveblocksAuthEndpointDeps,
   LIVEBLOCKS_AUTH_PATH,
   SESSION_USER_ID_KEY,
   liveblocksAuthEndpoint,
@@ -36,53 +36,62 @@ describe('sessionUserId', () => {
   // one, and Liveblocks would count it as another user.
   it('reads the id an earlier visit kept under splitsmart-session-user-id', () => {
     expect(
-      sessionUserId(() => fakeStorage({ 'splitsmart-session-user-id': keptId }), randomUUID),
+      sessionUserId({
+        storage: () => fakeStorage({ 'splitsmart-session-user-id': keptId }),
+        randomUUID,
+      }),
     ).toBe(keptId);
   });
 
   it('reads the id kept on this device, making none', () => {
     const neverCalled = vi.fn(randomUUID);
-    expect(sessionUserId(() => fakeStorage({ [SESSION_USER_ID_KEY]: keptId }), neverCalled)).toBe(
-      keptId,
-    );
+    expect(
+      sessionUserId({
+        storage: () => fakeStorage({ [SESSION_USER_ID_KEY]: keptId }),
+        randomUUID: neverCalled,
+      }),
+    ).toBe(keptId);
     expect(neverCalled).not.toHaveBeenCalled();
   });
 
   it('makes an id from the UUID source the first time, and keeps it for the next', () => {
     const storage = fakeStorage();
 
-    const made = sessionUserId(() => storage, randomUUID);
+    const made = sessionUserId({ storage: () => storage, randomUUID });
 
     expect(made).toBe(madeId);
     expect(parseSessionUserId(made)).toBe(made);
     expect(storage.items.get(SESSION_USER_ID_KEY)).toBe(made);
     expect(
-      sessionUserId(
-        () => storage,
-        () => '9a8b7c6d-5555-4666-9777-888899990000',
-      ),
+      sessionUserId({
+        storage: () => storage,
+        randomUUID: () => '9a8b7c6d-5555-4666-9777-888899990000',
+      }),
     ).toBe(made);
   });
 
   it("replaces a kept value that isn't a session user id", () => {
     const storage = fakeStorage({ [SESSION_USER_ID_KEY]: 'anonymous' });
 
-    const made = sessionUserId(() => storage, randomUUID);
+    const made = sessionUserId({ storage: () => storage, randomUUID });
 
     expect(made).toBe(madeId);
     expect(storage.items.get(SESSION_USER_ID_KEY)).toBe(made);
   });
 
   it("still makes an id when storage can't be reached, as when the browser blocks site data", () => {
-    const made = sessionUserId(() => {
-      throw new DOMException('Access is denied for this document.', 'SecurityError');
-    }, randomUUID);
+    const made = sessionUserId({
+      storage: () => {
+        throw new DOMException('Access is denied for this document.', 'SecurityError');
+      },
+      randomUUID,
+    });
 
     expect(made).toBe(madeId);
   });
 
   it('still makes an id when storage refuses to keep it', () => {
-    const made = sessionUserId(() => fakeStorage({}, true), randomUUID);
+    const made = sessionUserId({ storage: () => fakeStorage({}, true), randomUUID });
 
     expect(made).toBe(madeId);
   });
@@ -92,7 +101,7 @@ describe('liveblocksAuthEndpoint', () => {
   /** A token route that answers `response`, recording each request it's sent. */
   function tokenRoute(response: () => Response) {
     const requests: { readonly url: string; readonly init: unknown }[] = [];
-    function fetcher(url: string, init: Parameters<AuthPlatform['fetch']>[1]) {
+    function fetcher(url: string, init: Parameters<LiveblocksAuthEndpointDeps['fetch']>[1]) {
       requests.push({ url, init });
       return Promise.resolve(response());
     }

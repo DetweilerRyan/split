@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 import { participantNamed } from '@/sync/receiptStore.testing';
-import { IdentityModal, REFUSAL_GAP_MS } from './IdentityModal';
+import { IdentityModal } from './IdentityModal';
 import { fakeScheduler } from './scheduler.testing';
 
 const ryan = participantNamed('Ryan', 0);
@@ -21,6 +21,7 @@ const meta = {
     onAdd: fn(),
     onRemove: fn(),
     scheduler,
+    refusalGapMs: 100,
   },
 } satisfies Meta<typeof IdentityModal>;
 
@@ -71,7 +72,7 @@ export const NameRefused: Story = {
     const field = canvas.getByRole('textbox', { name: 'Your name' });
     await userEvent.type(field, '!!');
     await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
-    scheduler.advance(REFUSAL_GAP_MS);
+    scheduler.advance(args.refusalGapMs);
     await expect(args.onAdd).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(field).toHaveAccessibleDescription(

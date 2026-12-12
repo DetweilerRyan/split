@@ -1,4 +1,5 @@
 import {
+  type GuardLiveblocksAuthConfig,
   type GuardLiveblocksAuthDeps,
   guardLiveblocksAuth,
 } from './_liveblocks-auth-route/liveblocksAuthGuard';
@@ -18,6 +19,15 @@ import { readCapped } from '../_request-limits/readCapped';
 // One Liveblocks call, which gives up after LIVEBLOCKS_CALL_TIMEOUT_MS, leaving time to answer.
 export const maxDuration = 15;
 
+/** How long the route's one Liveblocks call may take, well inside `maxDuration`. */
+const LIVEBLOCKS_CALL_TIMEOUT_MS = 8_000;
+
+/**
+ * The guard's cap on a body, and its limit of 30 token requests a minute for each client. A token
+ * request names a room and a user, so a few hundred bytes are plenty.
+ */
+const guardConfig: GuardLiveblocksAuthConfig = { maxBodyBytes: 1024, limit: 30, windowMs: 60_000 };
+
 // The route is the composition root, so it reads the environment and the clock (#299). It reads
 // the environment on the first request, since `next build` runs without the secret. It names each
 // variable in full, so Next inlines the base URL at build time, as it does in the browser, and both
@@ -30,6 +40,7 @@ const tokenIssuer: RoomTokenGranter = {
         NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
       }),
     ),
+    LIVEBLOCKS_CALL_TIMEOUT_MS,
   ),
   isNotSetUp: isServerNotSetUp,
 };
@@ -41,7 +52,7 @@ const guardDeps: GuardLiveblocksAuthDeps = {
 };
 
 export async function POST(request: Request): Promise<Response> {
-  const guarded = await guardLiveblocksAuth(request, guardDeps);
+  const guarded = await guardLiveblocksAuth(request, guardDeps, guardConfig);
   if (guarded.status === 'refused') return guarded.response;
   return issueRoomToken(tokenIssuer, guarded.body);
 }

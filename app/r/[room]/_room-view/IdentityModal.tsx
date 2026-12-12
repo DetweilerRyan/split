@@ -11,17 +11,19 @@ type IdentityModalProps = {
   readonly onSelect: (id: ParticipantId) => void;
   readonly onAdd: (name: string) => void;
   readonly onRemove: (id: ParticipantId) => void;
-  /** What times the gap before a refusal is said again. Pass the same one on every render. */
+  /**
+   * What times the gap before a refusal is said again. The component names no browser global, so
+   * it waits on the room's scheduler rather than the next animation frame. Pass the same one on
+   * every render.
+   */
   readonly scheduler: Pick<Scheduler, 'after'>;
+  /**
+   * How long, in milliseconds, the refusal beside the field stays empty before it's said, so a
+   * screen reader hears the same refusal again when Join is pressed again: the region must see the
+   * message go and come back, not stay the same.
+   */
+  readonly refusalGapMs: number;
 };
-
-/**
- * How long, in milliseconds, the refusal beside the field stays empty before it's said, so a
- * screen reader hears the same refusal again when Join is pressed again: the region must see the
- * message go and come back, not stay the same. The component names no browser global, so it waits
- * on the room's scheduler rather than the next animation frame.
- */
-export const REFUSAL_GAP_MS = 100;
 
 /**
  * Why `name` can't join the bill, as the field says it, or `null` when it can: it needs a letter
@@ -47,6 +49,7 @@ export function IdentityModal({
   onAdd,
   onRemove,
   scheduler,
+  refusalGapMs,
 }: IdentityModalProps) {
   const [name, setName] = useState('');
   // Why the last name tried was refused, until the person changes it.
@@ -63,7 +66,7 @@ export function IdentityModal({
     cancelRefusal.current = undefined;
     setRefused(null);
     if (why === null) return;
-    cancelRefusal.current = scheduler.after(REFUSAL_GAP_MS, () => {
+    cancelRefusal.current = scheduler.after(refusalGapMs, () => {
       cancelRefusal.current = undefined;
       setRefused(why);
     });

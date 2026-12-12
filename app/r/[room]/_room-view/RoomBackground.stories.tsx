@@ -70,6 +70,7 @@ function RoomTop({ start }: RoomTopProps) {
         editing={false}
         {...actions}
         scheduler={scheduler}
+        statusSettlesMs={2000}
       />
       <RoomBackground whoIsHere={whoIsHere} className="min-h-screen pb-4">
         <ReceiptHeading
@@ -83,6 +84,7 @@ function RoomTop({ start }: RoomTopProps) {
           <InviteCard
             url="https://split.example/r/trattoria-luigi-7f3k"
             onShare={actions.onShare}
+            shortLinkKeeps={8}
           />
         </div>
         <main className="page-column">

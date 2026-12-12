@@ -20,19 +20,29 @@ export type ParticipantRegistrar = IdentityAnnouncer & {
   };
 };
 
+/** What `useIdentity` changes the room through, and where it reads and saves who you were. */
+export type UseIdentityDeps = {
+  readonly registrar: ParticipantRegistrar;
+  readonly savedIdentity: IdentityMemory;
+};
+
 /**
  * Who you are in the room, and the identity picker: whether it's open, and choosing, adding and
- * removing a participant. Who you were is read from and saved to `savedIdentity`. Pass the same
- * `registrar` and `savedIdentity` on every render, since `useActiveIdentity` tells the registrar
- * the identity again whenever either changes.
+ * removing a participant. Who you were is read from and saved to `deps.savedIdentity`. Pass the
+ * same `registrar` and `savedIdentity` on every render, since `useActiveIdentity` tells the
+ * registrar the identity again whenever either changes.
  */
 export function useIdentity(
-  registrar: ParticipantRegistrar,
+  deps: UseIdentityDeps,
   roomId: RoomId,
   participants: readonly Participant[],
-  savedIdentity: IdentityMemory,
 ) {
-  const [activeId, setActiveId] = useActiveIdentity(registrar, roomId, participants, savedIdentity);
+  const { registrar, savedIdentity } = deps;
+  const [activeId, setActiveId] = useActiveIdentity(
+    { announcer: registrar, savedIdentity },
+    roomId,
+    participants,
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
 
   function openPicker() {

@@ -35,8 +35,8 @@ type EditorProps = {
  * that stands still. Each story starts from a store of its own, so a play starts afresh.
  */
 function BoundEditor({ meta, rateFetcher, notify }: EditorProps) {
-  const [store] = useState(() => storeHolding({ meta }));
-  return <ReceiptEditor store={store} rateFetcher={rateFetcher} now={now} notify={notify} />;
+  const [deps] = useState(() => ({ store: storeHolding({ meta }), rateFetcher, now }));
+  return <ReceiptEditor deps={deps} notify={notify} />;
 }
 
 // The editing fields keep what's typed when the page hides, so they need the page's hiding,

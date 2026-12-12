@@ -6,7 +6,9 @@ import { participantNamed } from '@/sync/receiptStore.testing';
 import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
 import { fakeScheduler } from '../scheduler.testing';
 import { RoomBar } from './RoomBar';
-import { STATUS_SETTLES_MS } from './useSettledStatus';
+
+/** How long the room's status must stay the same before it's announced, as the stories set it. */
+const STATUS_SETTLES_MS = 2000;
 
 /** Online, with the first `count` of the table here, then guests once the table is full. */
 function online(count: number): WhoIsHereLetIn {
@@ -29,6 +31,7 @@ const meta = {
     onDetails: fn(),
     // It stands still, so each story's status is the one it opens with.
     scheduler: fakeScheduler(),
+    statusSettlesMs: STATUS_SETTLES_MS,
   },
   // The bar spans the page, so it renders without Storybook's padding.
   parameters: { layout: 'fullscreen' },
@@ -188,6 +191,7 @@ function PeopleComeAndGo() {
         editing={false}
         {...barActions}
         scheduler={scheduler}
+        statusSettlesMs={STATUS_SETTLES_MS}
       />
       <section aria-label="Story controls" className="flex flex-wrap gap-2 p-4">
         <button type="button" className={control} disabled={!table.canJoin} onClick={table.join}>

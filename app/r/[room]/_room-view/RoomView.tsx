@@ -128,11 +128,11 @@ export type RoomConnection = {
  * What the room reaches outside itself for. Its composition root passes the real ones. Pass the
  * same ones on every render.
  */
-export type RoomServices = {
+export type RoomViewDeps = {
+  /** The room's store and presence. */
+  readonly connection: RoomConnection;
   /** Where the room's link and summary are copied to. */
   readonly clipboard: CopyTarget;
-  /** The address the page is served from, such as `https://split.example`, which the link uses. */
-  readonly origin: string;
   /** What times the toast. */
   readonly scheduler: Scheduler;
   /** The identity you last used in each room, kept on this device. */
@@ -145,10 +145,12 @@ export type RoomServices = {
 
 type RoomViewProps = {
   readonly roomId: RoomId;
-  /** The room's store and presence. Pass the same one on every render. */
-  readonly provider: RoomConnection;
+  /** The address the page is served from, such as `https://split.example`, which the link uses. */
+  readonly origin: string;
+  /** How long, in milliseconds, a toast stays up while nobody holds it by hovering. */
+  readonly toastMs: number;
   readonly slots: RoomSlots;
-  readonly services: RoomServices;
+  readonly deps: RoomViewDeps;
 };
 
 /**
@@ -158,20 +160,18 @@ type RoomViewProps = {
  * your phone away, it shows only that: your phone can't tell whether the receipt it holds is the
  * table's, or reach the table with a claim.
  */
-export function RoomView({ roomId, provider, slots, services }: RoomViewProps) {
+export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps) {
   const [editing, setEditing] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const { store } = provider;
-  const snapshot = useReceiptStore(store);
-  const toast = useToast(services.scheduler);
-  const identity = useIdentity(provider, roomId, snapshot.participants, services.savedIdentity);
-  const sharing = useSharing(
+  const { connection } = deps;
+  const snapshot = useReceiptStore(connection.store);
+  const toast = useToast(deps.scheduler, toastMs);
+  const identity = useIdentity(
+    { registrar: connection, savedIdentity: deps.savedIdentity },
     roomId,
-    snapshot,
-    services.clipboard,
-    toast.showToast,
-    services.origin,
+    snapshot.participants,
   );
+  const sharing = useSharing(roomId, snapshot, deps.clipboard, toast.showToast, origin);
   const dialogOpen = [identity.pickerOpen, detailsOpen, sharing.open].some(Boolean);
   const { whoIsHere } = snapshot;
   if (whoIsHere.status === 'full') return slots.full;
