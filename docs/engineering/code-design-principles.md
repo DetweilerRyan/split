@@ -39,7 +39,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. Below a root, a store, service or collaborator passed on to another file is the exception, as [When two principles pull apart](#when-two-principles-pull-apart) says.
   - **Within a layer, import a pure function directly, unless a [seam](#when-two-principles-pull-apart) is earned to invert it.** Then take it as a parameter declared in the code's own terms.
 - **Treat a deep module's internal layers as layers too,** once [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) counts them.
-- **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, a page the framework runs, or a container's [`<Name>.root.tsx`](react.md#containers).
+- **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, a page the framework runs, or a [`*.root.tsx`](react.md#containers), the name React gives a container's root and the rest of a root's wiring.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
   - **Leaving out a locale or time zone reads the runtime's default,** as an `Intl` format or a `toLocale*` call given none does. Pass the root's.
   - **An adapter over a global is a factory.** The root calls it with the global, so the adapter names none.

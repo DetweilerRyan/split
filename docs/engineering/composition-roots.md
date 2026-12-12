@@ -88,9 +88,9 @@ function SeatPicker({ seats, deps }: SeatPickerProps) {}
 
 - **Below a root, anywhere in `app/` and `src/` outside our own layers, import nothing from our own layers, values included.**
 - **A [composition root](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) isn't below one,** so the rule doesn't reach it.
-- **Nor does it reach a container's `<Name>.slots.tsx`,** the module that renders its real components for its root, as [React](react.md#containers) names it.
+- **Nor does it reach a container's `<Name>.slots.tsx` under `app/`,** the module that renders its real components for its root, as [React](react.md#containers) names it.
 - **Tests, stories and test helpers are exempt.** They arrange cases with the real store, as a root does.
-- **Import a root only from another root, a test or a story.** A root here is a route, page, layout or `*.root.tsx`. A root may hand our own layers to what it imports, never to what imports it.
+- **Import a root only from another root, a test or a story.** A root here is a route, page, layout or `*.root.tsx` under `app/`. A setup file or another tool entry point imports none. A root may hand our own layers to what it imports, never to what imports it.
   - Wrong: a component importing a helper that a `.root.tsx` exports, built on `src/sync/`.
   - Wrong: naming a component `.root.tsx` so it can re-export `src/sync/` to the components that import it.
 - **`npm run lint` checks these rules,** as [Dependency direction](dependency-direction.md#the-rules) says. It covers all of `app/` and `src/` apart from our own layers, so no other folder can pass them on. It knows each exempt file by its name alone, and lists no file.

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
@@ -12,6 +12,28 @@ const config = fileURLToPath(new URL('./.rev-dep.config.jsonc', import.meta.url)
 const revDep = fileURLToPath(new URL('./node_modules/.bin/rev-dep', import.meta.url));
 
 const keep = 'export const k = 1;\n';
+
+/**
+ * Names that only look like one of the app's roots: the wrong folder, a prefix, a plural or another
+ * extension. Each must count as code below a root.
+ */
+const rootLookalikes = [
+  'app/x/pages.tsx',
+  'app/x/mypage.tsx',
+  'src/x/page.tsx',
+  'app/x/mylayout.tsx',
+  'src/x/layout.tsx',
+  'app/x/route.tsx',
+  'app/x/myroute.ts',
+  'src/x/route.ts',
+  'src/x/X.root.tsx',
+] as const;
+
+/** Source for `importer` that imports and re-exports `target`, a path from the root. */
+function importing(importer: string, target: string): string {
+  const path = posix.relative(posix.dirname(importer), target);
+  return `export * from '${path.startsWith('.') ? path : `./${path}`}';\n`;
+}
 
 /**
  * One file in each folder a rule covers. rev-dep fails a rule whose pattern matches no files, so a
@@ -381,6 +403,8 @@ describe('.rev-dep.config.jsonc', () => {
         'app/r/_view/View.setups.ts',
         'app/r/_view/View.setup.tsx',
         'app/api_x/x.ts',
+        ...rootLookalikes,
+        'src/x/X.slots.tsx',
       ];
       const files = Object.fromEntries(
         lookalikes.map((importer, index) => [
@@ -558,6 +582,32 @@ describe('.rev-dep.config.jsonc', () => {
       );
       expect(output).toContain('Restricted Direct Importers Issues (3)');
       expect(status).toBe(1);
+    });
+
+    it.each([
+      ['a root', 'app/r/_view/View.root.tsx'],
+      ['a slots module', 'app/r/_view/View.slots.tsx'],
+    ])('fails a file whose name only looks like a root importing %s', (_, landing) => {
+      const importers = Object.fromEntries(
+        rootLookalikes.map((importer) => [importer, importing(importer, landing)]),
+      );
+      expectRefused({ [landing]: 'export const o = 1;\n', ...importers }, rootLookalikes, landing);
+    });
+
+    // rev-dep matches a name against folders too, so a file in a folder named like a page counts as
+    // a page in every rule: what may import a page is all that may import it.
+    it('fails a component importing a file in a folder named like a page', () => {
+      const landing = 'app/x/page.tsx/evil.ts';
+      const importer = 'app/x/_view/Card.tsx';
+      expectRefused(
+        {
+          [landing]: "export * from '@/sync/store';\n",
+          [importer]: importing(importer, landing),
+          ...target('src/sync/store'),
+        },
+        [importer],
+        landing,
+      );
     });
 
     it('fails a file other than a route, page, layout, .root.tsx or story importing a slots module', () => {

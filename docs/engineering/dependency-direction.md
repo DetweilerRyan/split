@@ -20,9 +20,9 @@ Some code in this repository may import only from certain places. [rev-dep](http
 
 **Below a composition root, nothing may import our own layers,** types included, as [Composition roots](composition-roots.md#the-strict-import-rule) says. They are `src/sync/`, `src/services/` and every module under `app/api/_<name>/`. The same detection checks every file in `app/` and `src/`, with `denyImporters`, so no other folder there can pass them on. It exempts files by name alone:
 
-- the app's roots: a `route.ts`, `page.tsx` or `layout.tsx` under `app/`, and a `*.root.tsx`;
+- the app's roots: a `route.ts`, `page.tsx` or `layout.tsx` and a `*.root.tsx`, each under `app/`;
 - a setup file, `*.setup.ts` or `*.global-setup.ts`, which [Next.js](nextjs.md#composition-roots) also counts as a root;
-- a container's `*.slots.tsx`;
+- a container's `*.slots.tsx` under `app/`;
 - Vitest tests, stories and test helpers;
 - the files of our own layers themselves.
 
@@ -70,6 +70,9 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **A file read with `new URL('../…', import.meta.url)`,** `import.meta.resolve()` or a `/// <reference path>`, none of which is an import it follows.
 - **A symlink to a file or a directory,** which counts as inside the folder it sits in.
 - **Our own layers passed on through a file outside `app/` and `src/`,** such as a module under `scripts/` or `e2e/` that re-exports `src/sync/` for code below a root to import. The rules check only who imports a file directly, and cover only `app/` and `src/`.
+- **An import inside a `declare module` block of a script-style file,** one with no top-level import or export, such as a hand-written `.d.ts`. `declare module 'x' { import type { K } from '@/sync/store'; global { type SyncK = K } }` gives every file `SyncK`, a type from `src/sync/`, and rev-dep, TypeScript and oxlint all let it pass.
+- **A file in a folder named like an exempt file,** such as `app/x/page.tsx/evil.ts`. rev-dep matches each name against folders too, so the file counts as a page in every rule: it may import our own layers, and only what may import a page may import it.
+- **That a root is its container's only caller,** as [React](react.md#containers) asks. The rules check who imports a root, not who renders the container.
 - **Which npm packages a folder uses,** as long as `package.json` declares them. Only the `.oxlintrc.json` overrides above check that, for `src/domain/`, `src/services/` and `app/`.
 
 ## Adding or changing a rule
