@@ -133,8 +133,9 @@ function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   const [services] = useState(browserServices);
   const provider = use(openRoom(roomId, services.loadRoom));
   // Each `deps` object, and the slots bound to them, built once the provider has loaded, so each
-  // keeps one identity. `RoomRoot` doesn't suspend again, since `openRoom` gives the same promise
-  // for the room on every render, so React keeps this state.
+  // keeps one identity. It's stable because `key={roomId}` mounts a new `RoomRoot` for each room,
+  // a mounted component keeps its state, and `openRoom` never forgets a room's provider. Fast
+  // Refresh keeps this state too, so an edit to `slotsConfig` shows only after a reload.
   const [wiring] = useState(() => ({
     deps: { ...services.roomDeps, connection: provider } satisfies RoomViewDeps,
     slots: roomSlots(roomId, { ...services.slotsDeps, store: provider.store }, slotsConfig),

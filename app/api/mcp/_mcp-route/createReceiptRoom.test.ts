@@ -87,7 +87,7 @@ describe('creating a receipt room', () => {
     const { docs, provisioner } = fakeProvisioner();
 
     const result = await createReceiptRoom(
-      { provisioner: provisioner, randomUUID: aUUID },
+      { provisioner, randomUUID: aUUID },
       origin,
       seedUpdate(seed),
     );
@@ -115,16 +115,8 @@ describe('creating a receipt room', () => {
 
     const randomUUID = uuidsInTurn();
 
-    const first = await createReceiptRoom(
-      { provisioner: provisioner, randomUUID: randomUUID },
-      origin,
-      seedUpdate(seed),
-    );
-    const second = await createReceiptRoom(
-      { provisioner: provisioner, randomUUID: randomUUID },
-      origin,
-      seedUpdate(seed),
-    );
+    const first = await createReceiptRoom({ provisioner, randomUUID }, origin, seedUpdate(seed));
+    const second = await createReceiptRoom({ provisioner, randomUUID }, origin, seedUpdate(seed));
 
     expect(first.isError).toBeUndefined();
     expect(second.isError).toBeUndefined();
@@ -144,7 +136,7 @@ describe('creating a receipt room', () => {
     });
 
     const result = await createReceiptRoom(
-      { provisioner: provisioner, randomUUID: aUUID },
+      { provisioner, randomUUID: aUUID },
       origin,
       seedUpdate(own),
     );
@@ -167,11 +159,7 @@ describe('creating a receipt room', () => {
     });
 
     expect(
-      await createReceiptRoom(
-        { provisioner: provisioner, randomUUID: aUUID },
-        origin,
-        seedUpdate(seed),
-      ),
+      await createReceiptRoom({ provisioner, randomUUID: aUUID }, origin, seedUpdate(seed)),
     ).toStrictEqual({
       isError: true,
       content: [
@@ -192,11 +180,7 @@ describe('creating a receipt room', () => {
     });
 
     expect(
-      await createReceiptRoom(
-        { provisioner: provisioner, randomUUID: aUUID },
-        origin,
-        seedUpdate(seed),
-      ),
+      await createReceiptRoom({ provisioner, randomUUID: aUUID }, origin, seedUpdate(seed)),
     ).toStrictEqual({
       isError: true,
       content: [
@@ -213,11 +197,7 @@ describe('creating a receipt room', () => {
     const { docs, provisioner } = fakeProvisioner({ create: 'Service unavailable' });
 
     expect(
-      await createReceiptRoom(
-        { provisioner: provisioner, randomUUID: aUUID },
-        origin,
-        seedUpdate(seed),
-      ),
+      await createReceiptRoom({ provisioner, randomUUID: aUUID }, origin, seedUpdate(seed)),
     ).toStrictEqual({
       isError: true,
       content: [
@@ -266,11 +246,7 @@ describe('creating a receipt room', () => {
     const { docs, provisioner } = fakeProvisioner({ write: 'Request timed out' });
 
     expect(
-      await createReceiptRoom(
-        { provisioner: provisioner, randomUUID: aUUID },
-        origin,
-        seedUpdate(seed),
-      ),
+      await createReceiptRoom({ provisioner, randomUUID: aUUID }, origin, seedUpdate(seed)),
     ).toStrictEqual({
       isError: true,
       content: [
@@ -290,7 +266,7 @@ describe('creating a receipt room', () => {
     });
 
     const result = await createReceiptRoom(
-      { provisioner: provisioner, randomUUID: aUUID },
+      { provisioner, randomUUID: aUUID },
       origin,
       seedUpdate(seed),
     );

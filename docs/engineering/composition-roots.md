@@ -10,6 +10,9 @@ What a composition root passes down to the code below it, and what that code may
 - **Give a configuration value, service or collaborator passed in no default.** Whoever calls the code passes it in; below a root, that's the root.
 - **Keep `config`, `deps` and a container's `slots` apart.**
 - **Have the root build each `config` and `deps` object once,** so each keeps one identity.
+- **Below a root, you may build a callee's `deps` from members you were given,** on every render if need be.
+- **In a hook, depend on a `deps` object's members, never on its identity.** Destructure it, and list the members in an effect's dependencies.
+- **Pass an environment setting, such as a server's URL, as plain data:** the root reads it, parses it with `src/env.ts`, and passes the value.
 
 ### Configuration: `config`
 

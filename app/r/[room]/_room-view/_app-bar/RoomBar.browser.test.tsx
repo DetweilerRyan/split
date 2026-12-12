@@ -218,6 +218,18 @@ describe('RoomBar', () => {
       await expect.element(status).toHaveTextContent('Only you here');
     });
 
+    it('waits as long as it is told for the status to settle', async () => {
+      const { status, rerender, wait } = await renderBar({
+        whoIsHere: online(2),
+        statusSettlesMs: 500,
+      });
+      await rerender({ whoIsHere: online(3) });
+      wait(499);
+      await expect.element(status).toHaveTextContent('3 people here');
+      wait(1);
+      await expect.element(status).toHaveTextContent('4 people here');
+    });
+
     it('announces a new count once, after it has stayed the same for a while', async () => {
       const { status, rerender, wait } = await renderBar({ whoIsHere: online(2) });
       await rerender({ whoIsHere: online(3) });
