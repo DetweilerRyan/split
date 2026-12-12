@@ -54,10 +54,11 @@ type RoomProps = {
 };
 
 /**
- * The room as its root binds it, over a store holding `room` and fakes of what the root binds to the
- * browser: the clipboard, the scheduler that times the toast and the bar's status, which stands
- * still, and the device's storage, which holds `saved`. Its slots are the root's own `roomSlots`, with the editor's rates from
- * `rateFetcher`. Each story starts from a room of its own, so a play starts afresh.
+ * The room as its root binds it, over a store holding `room` and fakes of what the root binds to
+ * the browser: the clipboard, the scheduler that times the toast and the bar's status, which stands
+ * still, and the device's storage, which holds `saved`. Its slots are the root's own `roomSlots`,
+ * with the editor's rates from `rateFetcher`. Each story starts from a room of its own, so a play
+ * starts afresh.
  */
 function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
   const [bound] = useState(() => {

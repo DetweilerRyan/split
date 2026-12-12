@@ -101,4 +101,20 @@ describe('liveblocksRoomTokenIssuer', () => {
     ).resolves.toBe('issued');
     expect(asked).toStrictEqual([{ user: userId, room: roomId, permissions: ['room:write'] }]);
   });
+
+  it('gives up with a TimeoutError once the timeout it is given has passed', async () => {
+    // Liveblocks' client at the edge, never answering.
+    const client = {
+      prepareSession: () => ({
+        allow: () => ({ authorize: () => new Promise<never>(() => {}) }),
+      }),
+    } as unknown as Liveblocks;
+
+    await expect(
+      liveblocksRoomTokenIssuer(() => client, 10).issue(
+        createRoomId(() => crypto.randomUUID()),
+        createSessionUserId(() => crypto.randomUUID()),
+      ),
+    ).rejects.toMatchObject({ name: 'TimeoutError' });
+  });
 });
