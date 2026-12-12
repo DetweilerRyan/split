@@ -37,9 +37,9 @@ const TRY_AGAIN =
  * Creates a room on `deps.provisioner` holding `seedUpdate`, the receipt's new document as one
  * update, named by a UUID `deps.randomUUID` makes, and the tool's answer: the room's link, under
  * `origin`, as text and as `structuredContent`. The answer is a tool error with no link when
- * `isNotSetUp` says the server isn't set up to reach the rooms' server, or when that server can't
- * be reached or refuses a call. A room that was created is deleted first, so nothing half-made
- * stays behind.
+ * `deps.provisioner.isNotSetUp` says the server isn't set up to reach the rooms' server, or when
+ * that server can't be reached or refuses a call. A room that was created is deleted first, so
+ * nothing half-made stays behind.
  */
 export async function createReceiptRoom(
   deps: CreateReceiptRoomDeps,

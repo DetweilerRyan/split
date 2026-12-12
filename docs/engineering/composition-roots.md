@@ -9,10 +9,11 @@ What a composition root passes down to the code below it, and what that code may
 - **Use the framework's own way of passing values down only where its guide allows.** [React](react.md#browser-apis) keeps a context for a platform capability.
 - **Give a configuration value, service or collaborator passed in no default.** Whoever calls the code passes it in; below a root, that's the root.
 - **Keep `config`, `deps` and a container's `slots` apart.**
-- **Have the root build each `config` and `deps` object once,** so each keeps one identity.
-- **Below a root, you may build a callee's `deps` from members you were given,** on every render if need be.
-- **In a hook, depend on a `deps` object's members, never on its identity.** Destructure it, and list the members in an effect's dependencies.
-- **Pass an environment setting, such as a server's URL, as plain data:** the root reads it, parses it with `src/env.ts`, and passes the value.
+- **Have the root build each `config` and `deps` object it passes once,** so each keeps one identity.
+- **Below a root, a hook or function may build a callee's `config` or `deps` from members it was given,** on every render if need be.
+  - **For a child component, pass the child in first,** as [_earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it)'s "pass a child in rather than a dependency through" says.
+- **In a hook or effect, depend on a `config` or `deps` object's members, never on its identity.** Destructure it, and list the members in an effect's dependencies. Wrong: `useEffect(…, [deps])`.
+- **Pass an environment setting that isn't a limit, size, duration or threshold, such as a server's URL, as plain data.** A root reads it, as [Next.js](nextjs.md#composition-roots) says. A limit from the environment is still configuration.
 
 ### Configuration: `config`
 
@@ -51,6 +52,7 @@ function GuestBanner({ config }: { readonly config: GuestBannerConfig }) {
 `deps` are dependency injection: the root passes services in. The code still declares their types in its own terms, which is what inverts them.
 
 - **A service is a store, scheduler, clipboard, clock, fetcher or other effect passed in.**
+- **Count members that read, write or follow one resource as one service,** such as a store's snapshot and its subscription.
 - **Take one service as a plain prop or parameter,** or in a `deps` object.
 - **Take two or more in one `deps` object,** as a component's `deps` prop, or a hook's or function's `deps` argument.
 - **Declare each service's interface in the code's own terms,** as _core and shell_ says.

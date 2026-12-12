@@ -79,6 +79,29 @@ describe('the seams over a client that throws', () => {
   });
 });
 
+describe('liveblocksRoomProvisioner', () => {
+  it('gives each call a signal that aborts once the timeout it is given has passed', async () => {
+    // Liveblocks' client at the edge, never answering, but giving up when its signal aborts, as
+    // its calls do.
+    const client = {
+      createRoom: (
+        _roomId: string,
+        _options: unknown,
+        { signal }: { readonly signal: Readonly<AbortSignal> },
+      ) =>
+        new Promise<never>((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+          });
+        }),
+    } as unknown as Liveblocks;
+
+    await expect(
+      liveblocksRoomProvisioner(() => client, 10).create(createRoomId(() => crypto.randomUUID())),
+    ).rejects.toMatchObject({ name: 'TimeoutError' });
+  });
+});
+
 describe('liveblocksRoomTokenIssuer', () => {
   it('answers with the token Liveblocks issues for the user and the room', async () => {
     const roomId = createRoomId(() => crypto.randomUUID());
