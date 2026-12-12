@@ -138,17 +138,22 @@ Why [Composition roots](composition-roots.md) says what it does. Read it only wh
   - **Share's `faceCap`:** its stack's offsets and widths are fixed Tailwind classes, one per slot, so another cap needs other classes.
   - **The scheduler's `MAX_DELAY_MS`:** the browser's own timer limit.
   - **Tailwind durations,** such as the invite card's `duration-300`: styling, which [React](react.md#motion) keeps in tokens and classes.
-  - **`MIN_TIP`, which the amount field imports from `src/domain/`:** a domain invariant, that a tip can't be negative, not a value to tune.
+  - **`MIN_TIP`, which the amount field imports from `src/domain/`:** a domain invariant, that a tip can't be negative, not a value to tune. Wording elsewhere that uses it, such as the seed's error messages, doesn't make it configuration.
 - **Each route keeps its own Liveblocks call timeout,** the session's call on 2026-12-12. Each sits beside its route's own `maxDuration`, which it's chosen to fit, and only a root may hold it.
 - **On 2026-12-12, #374 moved into `deps` each set of two or more services, apart from those listed below:** `RoomView`'s, `ReceiptEditor`'s, `roomSlots`', `useIdentity`'s, `useActiveIdentity`'s, `useExchangeRate`'s, `createReceiptRoom`'s, `sessionUserId`'s, the exchange rates' sources, and the platforms of `getRoomProvider` and `liveblocksAuthEndpoint`.
 - **#374 left these, by the one-versus-many rule or as adapters, on 2026-12-12:**
   - code with one service, such as `RoomItems`' store, `RoomBar`'s and `IdentityModal`'s scheduler, `useSharing`'s clipboard and `issueRoomToken`'s issuer;
   - adapter factories given the global's own object, such as `createScheduler(window)` and `rateSources(window)`, which [React's browser APIs](react.md#browser-apis) shapes;
   - the receipt store's `doc`, which is what the store adapts, not a service it calls;
-  - `createSavedIdentity`'s `device`, the session's call: its `storage` and `subscribe` are one store's reading and following, as a store's `getSnapshot` and `subscribe` are, and one factory makes both. _Least power_, which the one-versus-many rule follows, keeps one service a plain parameter.
-- **The exchange rates' deps are named `ExchangeRateDeps`, for the module,** the session's call on 2026-12-12. `getExchangeRate` and `refreshExchangeRate` share them within one layer, so a name after either function would misname the other.
+  - `createSavedIdentity`'s `device`, the session's call: its `storage` and `subscribe` read and follow one resource, the device's storage, as a store's `getSnapshot` and `subscribe` do. _Least power_, which the one-versus-many rule follows, keeps one service a plain parameter. Not the reason: that one factory makes both, since `rateSources(window)` makes two services too.
+- **The exchange rates' deps are named `ExchangeRateDeps`, for the module,** the session's call on 2026-12-12, which [Naming](naming.md#a-dependencys-type) now allows. Its sidecar says why.
+- **Members that read, write or follow one resource count as one service,** the session's call after #381's second review, on 2026-12-12, put to the owner under "For the owner to confirm". It's the test `createSavedIdentity`'s `device` passed.
 - **Plain data stays out of `config` and `deps`,** the session's call on 2026-12-12. The page's origin and Liveblocks' base URL are neither a limit nor a service, so each is a plain prop or parameter.
 - **Each piece declares its `deps` in its own words,** so a caller builds the object its callee names, such as `{ registrar: connection, savedIdentity }`. Not taken: one member name for every level, which would tie each hook's words to its caller's.
 - **Code below a root may build a callee's `deps` from members it was given, and a hook depends on the members, not the object.** The coordinator's call in the session after #381's first review, on 2026-12-12. Only the root's own objects need one identity, so the rule about building once stays the root's.
+  - **After the second review, the same day, the session's calls widened and narrowed it:** it covers `config` too, and the root builds once each object "it passes".
+  - **It reaches hooks and functions only.** A component that passes a dependency to a child takes the child in first, by _earned complexity_.
+  - **A hook or effect lists members, never the object,** with `[deps]` as the wrong example.
 - **An environment setting is plain data,** the coordinator's call after the same review. [Next.js](nextjs.md) already has a root read the environment and parse it with `src/env.ts`.
+  - **After the second review, the session limited it to a setting that isn't a limit, size, duration or threshold,** such as a URL. A limit read from the environment is still configuration.
 - **The room's root builds its `deps` and slots in a `useState` initializer after `use()`,** so each keeps one identity. The coordinator gave the reason after the same review: `key={roomId}` mounts a new root for each room, a mounted component keeps its state, and `openRoom` never forgets a room. Fast Refresh keeps that state too, so an edit to the slots' config shows only after a reload.
