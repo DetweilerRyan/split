@@ -99,7 +99,7 @@ Choices #118 didn't settle, as the check stood on 2026-12-09:
 
 - **On 2026-12-08, `src/data/` and `src/polyfills/` had no layer.** #94's layers table didn't place them, and placing them wasn't decided. `src/data/presets.ts` imported a domain type.
 - **On 2026-11-24, the UI row had no rule.** UI could import anything above it, so there was nothing to refuse. The next bullet superseded this on 2026-12-11.
-- **Since 2026-12-11, UI below a composition root imports nothing from `src/sync/`, `src/services/` or a service module under `app/api/_<name>/`.** The owner decided it on [#372](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630346274), and [Composition roots' sidecar](composition-roots.meta.md) records why. On 2026-12-11 no layer rule checked it; [#370](https://github.com/DetweilerRyan/split/issues/370) was to add one.
+- **Since 2026-12-11, UI below a composition root imports nothing from `src/sync/`, `src/services/` or a service module under `app/api/_<name>/`.** The owner decided it on [#372](https://github.com/DetweilerRyan/split/pull/372#issuecomment-7630346274), and [Composition roots' sidecar](composition-roots.meta.md) records why. On 2026-12-11 no layer rule checked it. From [#370](https://github.com/DetweilerRyan/split/issues/370), on 2026-12-12, rev-dep checks it, and only modules that hold state or do I/O go under `app/api/_<name>/`.
 
 ## What would reopen this
 

@@ -55,6 +55,34 @@
           "files": ["**/*.testing.*"],
           "allowImporters": ["**/*.test.{ts,tsx}", "**/*.stories.tsx", "**/*.testing.*"],
         },
+        // Our own layers: src/sync/, src/services/, and every module under app/api/_<name>/, each a
+        // service module. Code below a composition root in app/, src/components/ and src/hooks/
+        // imports nothing from them, types included: the root passes in what it needs. Exempt by
+        // name only: the roots, the module that renders a container's slots for its root, tests,
+        // stories, test helpers, and the service modules themselves, which are one of the layers.
+        // The owner's decisions on #370 (docs/engineering/composition-roots.md).
+        {
+          "files": ["src/sync/**/*", "src/services/**/*", "app/api/_*/**/*"],
+          "denyImporters": ["{app,src/components,src/hooks}/**/*"],
+          "ignoreMatches": [
+            "app/**/route.ts",
+            "app/**/page.tsx",
+            "app/**/layout.tsx",
+            "app/**/*.root.tsx",
+            "app/**/*.slots.tsx",
+            "app/api/_*/**/*",
+            "**/*.test.{ts,tsx}",
+            "**/*.stories.tsx",
+            "**/*.testing.*",
+          ],
+        },
+        // A container's `<Name>.slots.tsx`: only its root and stories may import it, as
+        // docs/engineering/react.md says, so the exemption above can't pass our own layers on to
+        // code below the root.
+        {
+          "files": ["app/**/*.slots.tsx"],
+          "allowImporters": ["app/**/*.root.tsx", "**/*.stories.tsx"],
+        },
       ],
       "unresolvedImportsDetection": { "enabled": true, "reportNonLiteralImports": true },
     },

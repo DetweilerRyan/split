@@ -57,6 +57,24 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
   - Checked by hand in #283's review, on 2026-12-09. Widening the importers with any of those folders or `app/`, or narrowing the files to `src/**`, `.ts`, or `.ts` and `.tsx`, each fails a test.
 - **Stories may import a helper too,** as decided on [#305](https://github.com/DetweilerRyan/split/issues/305): a story gives the component fakes for what its composition root would pass, and builds them as tests do. On 2026-12-09, the pattern was `**/*.stories.tsx`, the only story file name [Stories](stories.md) allows, so a `.stories.ts` look-alike is refused. The tests refused it, and a file named `stories.tsx`, and allowed a story under `app/`.
 
+### Nothing below a composition root imports our own layers (#370)
+
+- **The owner's decisions on [#370](https://github.com/DetweilerRyan/split/issues/370),** with the rule's reasons in [composition roots' sidecar](composition-roots.meta.md#the-strict-import-rule). The issue offered two tools: rev-dep's `moduleBoundaries`, or oxlint's `no-restricted-imports`, "whichever can tell roots apart".
+- **Neither could, so a third `restrictedDirectImportersDetection` entry checks it,** with `denyImporters` and `ignoreMatches`, both in rev-dep 3.3.0's 2.2 schema. Compared from the tools' documentation on 2026-12-12:
+  - **A module boundary can't exempt an importer by name.** Its `pattern` is one glob for the importing files, with no exclusion, and its `deny` filters the imported files.
+  - **oxlint can exempt by name,** through an override's `excludeFiles`, but it matches import strings, as the rule first did for oxCrap. From `app/api/mcp/_mcp-route/`, a service module's `../../_request-limits/rateLimit` and a route's own folder, such as `../../liveblocks-auth/_liveblocks-auth-route/x`, look alike to a pattern: each is a `_<name>` folder reached by `../`.
+  - **rev-dep resolves each import,** so every way out lands on the file it names, as the other rules' tests show.
+- **One glob, `{app,src/components,src/hooks}/**/*`, names the covered folders.** On 2026-12-12, `src/components/` and `src/hooks/` held only a `.gitkeep`, so a glob of their own matched no file and failed the config lint. The brace glob matches `app/`'s files, and still covers the other two when a module arrives.
+- **The exempt names are those of the roots [Next.js](nextjs.md#composition-roots) lists,** apart from the entry points a tool runs, which sit outside the covered folders. A `.root.ts` isn't one, as `.oxlintrc.json`'s exemptions for globals agree.
+- **The service modules exempt each other,** by `app/api/_*/**/*`, since they are one of our own layers and not below a root. A route's own folder, such as `app/api/mcp/_mcp-route/`, doesn't match, so it is covered.
+- **A slots module may be imported only by its root and stories,** in a fourth entry. Without it, a file below the root could import our own layers through the exempt slots module. React's rule already said only those import it; the entry makes the exemption safe.
+- **On 2026-12-12, its tests** refused, for `src/sync/` and `src/services/`, a parent path, type-only, a re-export, a dynamic `import()`, the `@/` alias and a path back up through a folder, from `app/`, and an import from `src/components/` and `src/hooks/`.
+  - For a module under `app/api/_<name>/`, they refused the same ways from a route's own folder, and from a non-root file beside `route.ts`, but not the alias, which maps only to `src/`. Outside `app/api/`, the older rule refuses those too.
+  - They refused look-alike names: `.rooted.tsx`, `root.tsx`, `.root.ts`, `pages.tsx`, `route.tsx`, `slots.tsx`, `.slots.ts`, `.tests.ts`, `stories.tsx`, and a folder named `app/api_x/`.
+  - They allowed the roots, a slots module, tests, stories and helpers, the layers importing themselves, and `e2e/`. For the slots module, they refused the container, another slots module, a page, `src/components/`, a test, a helper and a `.stories.ts` file.
+  - Checked by hand on 2026-12-12: narrowing the service modules' glob, dropping `src/components`, widening a root's, a route's, the service modules' or the stories' name, dropping the slots entry, or ignoring type imports, each fails a test.
+- **The `src/components/` import in "leaves files outside the ruled folders free" moved to `e2e/`,** on 2026-12-12, since `src/components/` is now covered.
+
 ### Package bans per layer are oxlint's
 
 - **rev-dep can't say which npm packages a folder uses** (see the known gap below), so #94 asked for an oxlint `no-restricted-imports` override for `src/domain/`. On 2026-11-24, `src/services/` got a second one, for the "nothing UI or sync" that described the owner's choice of "New src/services/" ([decisions](https://github.com/DetweilerRyan/split/issues/94#issuecomment-7122174375)).
@@ -128,6 +146,7 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
   - **`globalThis`, `self` and `window` were refused themselves** in `app/` and `src/` from [#299](https://github.com/DetweilerRyan/split/issues/299), on 2026-12-09. A last `src/domain/` override kept that ban on the domain's tests, as [the code design principles' sidecar](code-design-principles.meta.md#the-lint-rule) says.
 - **On 2026-11-24, a `.tsx` file in `src/domain/` without JSX passed.** It can't reach React without an import the ban refuses.
 - **An npm package that's declared but isn't meant to be used.** rev-dep checks that a package resolves, not which packages a folder may use. On 2026-11-24, the oxlint overrides covered this for `src/domain/` and `src/services/` only, and only for the packages they name.
+- **A root that re-exports one of our own layers' modules** to code below it, found on 2026-12-12. The rule checks direct imports only, and a root's importers aren't restricted. React's rule that a root is its container's only caller isn't checked either.
 - **rev-dep 3.3.0 has no binary for Windows on ARM,** so on 2026-12-11 `npm run lint` couldn't run there.
 
 ## Options not taken
