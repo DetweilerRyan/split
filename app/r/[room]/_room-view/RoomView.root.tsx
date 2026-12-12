@@ -25,7 +25,8 @@ import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
 
 // Shared on purpose (contained state, docs/engineering/code-design-principles.md): every room this
 // tab opens keeps its one load across renders, since React discards `RoomRoot`'s state while it
-// suspends. Making it only makes an empty map, so importing this module starts nothing.
+// suspends. Making it only makes an empty map, so importing this module starts nothing. It keeps
+// each room until the tab closes, a known gap #378 tracks.
 const openRoom = createRoomLoads<RoomProvider>();
 
 /**

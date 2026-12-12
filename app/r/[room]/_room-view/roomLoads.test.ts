@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { roomIdSchema } from '@/domain/room/roomId';
-import { type RoomLoader, createRoomLoads } from './roomLoads';
+import { type RoomLoader, RoomLoadError, createRoomLoads } from './roomLoads';
 
 type Room = { readonly title: string };
 
@@ -45,9 +45,13 @@ describe('createRoomLoads', () => {
 
     const failed = open(lupa, load);
 
+    await expect(failed).rejects.toBeInstanceOf(RoomLoadError);
+    // Named, so a log or an error page tells it from another error.
+    await expect(failed).rejects.toHaveProperty('name', 'RoomLoadError');
     await expect(failed).rejects.toEqual(
-      new Error('Could not open this receipt room.', { cause: refused }),
+      new RoomLoadError('Could not open this receipt room.', { cause: refused }),
     );
+    await expect(failed.catch((error: unknown) => error)).resolves.toHaveProperty('cause', refused);
     expect(open(lupa, retry)).toBe(failed);
     expect(retry).not.toHaveBeenCalled();
   });

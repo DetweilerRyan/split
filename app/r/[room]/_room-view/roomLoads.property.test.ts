@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { roomIdSchema } from '@/domain/room/roomId';
-import { createRoomLoads } from './roomLoads';
+import { RoomLoadError, createRoomLoads } from './roomLoads';
 
 /** Opens of three rooms, each through one of three loaders, which resolve or fail. */
 const opens = fc.array(
@@ -34,7 +34,7 @@ describe('createRoomLoads', () => {
           // Settled into a value now, so a failed load is handled before its turn below.
           const outcome = pending.then(
             (value) => ({ value }),
-            (error: unknown) => ({ error }),
+            (error: unknown) => ({ error, isRoomLoadError: error instanceof RoomLoadError }),
           );
           return { room, pending, outcome };
         });
@@ -48,9 +48,10 @@ describe('createRoomLoads', () => {
           expect(await outcome).toEqual(
             expected?.fails === true
               ? {
-                  error: new Error('Could not open this receipt room.', {
+                  error: new RoomLoadError('Could not open this receipt room.', {
                     cause: new Error(expected.label),
                   }),
+                  isRoomLoadError: true,
                 }
               : { value: expected?.label },
           );
