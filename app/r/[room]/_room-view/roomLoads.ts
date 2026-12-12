@@ -6,12 +6,16 @@ export type RoomLoader<Room> = (roomId: RoomId) => Promise<Room>;
 /** The room at `roomId` couldn't be opened. Its `cause` is what its loader rejected with. */
 export class RoomLoadError extends Error {
   override readonly name = 'RoomLoadError';
-  /** The room that couldn't be opened. */
-  readonly roomId: RoomId;
+  readonly #roomId: RoomId;
 
   constructor(roomId: RoomId, options?: Readonly<ErrorOptions>) {
-    super(`Could not open the receipt room "${roomId}". Reload the page to try again.`, options);
-    this.roomId = roomId;
+    super(`Could not open the receipt room "${roomId}".`, options);
+    this.#roomId = roomId;
+  }
+
+  /** The room that couldn't be opened. It has no setter, so assigning to it throws. */
+  get roomId(): RoomId {
+    return this.#roomId;
   }
 }
 
