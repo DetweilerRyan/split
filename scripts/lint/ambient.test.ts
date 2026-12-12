@@ -13,6 +13,9 @@ function global(line = 1) {
   return { messageId: 'global', line };
 }
 
+/** The rule's problem for a script-style declaration file. */
+const script = { messageId: 'script', line: 1 };
+
 describe('the ambient plugin', () => {
   it('is named ambient, so its rule is ambient/no-global-declarations', () => {
     expect(plugin.meta.name).toBe('ambient');
@@ -29,6 +32,22 @@ tester.run('no-global-declarations', noGlobalDeclarations, {
     'namespace Shapes { export type Box = number; }',
     'declare namespace Shapes { type Box = number; }',
     'module Shapes { export type Box = number; }',
+    // A dotted namespace name, whose id is neither an identifier nor a string.
+    'namespace A.B { export type C = number; }',
+    // A declaration file that is a module, by an export, an import or `import x = require()`.
+    { code: 'export {};\ninterface Leak { readonly name: string }', filename: 'types.d.ts' },
+    { code: "import type { K } from './k';\nexport type Leak = K;", filename: 'types.d.ts' },
+    { code: 'export = Shapes;\ndeclare const Shapes: number;', filename: 'types.d.ts' },
+    {
+      code: "import Shapes = require('./shapes');\ntype Box = Shapes.Box;",
+      filename: 'types.d.ts',
+    },
+    // An empty declaration file declares nothing.
+    { code: '', filename: 'empty.d.ts' },
+    { code: '// Nothing yet.\n', filename: 'empty.d.ts' },
+    // A script-style `.ts` file, which `moduleDetection: "force"` makes a module.
+    { code: 'interface Leak { readonly name: string }', filename: 'leak.ts' },
+    { code: 'interface Leak { readonly name: string }', filename: 'leak.d.tsx' },
     // A top-level declaration, which needs no block.
     'declare const version: string;',
     // A string that only mentions the forms.
@@ -55,6 +74,16 @@ tester.run('no-global-declarations', noGlobalDeclarations, {
       code: "declare module 'x/*' { const value: string; export default value; }",
       errors: [global()],
     },
+    // A UMD global: the module's exports, as a namespace every file sees.
+    {
+      code: "export type { RoomProvider } from '@/sync/yjsProvider';\nexport as namespace SyncNS;",
+      errors: [global(2)],
+    },
+    // A script-style declaration file, whose every declaration is global.
+    { code: 'interface Leak { readonly name: string }', filename: 'leak.d.ts', errors: [script] },
+    { code: 'declare const version: string;', filename: 'app/types/leak.d.ts', errors: [script] },
+    // `import x = A.B` only names a namespace, so the file stays global.
+    { code: 'import Box = Shapes.Box;\ntype Leak = Box;', filename: 'leak.d.ts', errors: [script] },
     // Nested in a namespace, or with no `declare` where the parser allows it.
     { code: 'declare namespace Shapes { global { type Box = number; } }', errors: [global()] },
   ],

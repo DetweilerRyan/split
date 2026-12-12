@@ -23,6 +23,11 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
+    // #370: every file is a module, even one with no import or export, so what a file declares
+    // stays its own and no file hands another a type without an import for rev-dep to check. A
+    // `.d.ts` stays global anyway, which ambient/no-global-declarations reports
+    // (scripts/lint/ambient.md). The session's call on #377.
+    "moduleDetection": "force",
     "jsx": "react-jsx",
     "incremental": true,
     "plugins": [

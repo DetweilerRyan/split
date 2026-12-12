@@ -1,6 +1,6 @@
 # `ambient/no-global-declarations`
 
-An [oxlint](https://oxc.rs/docs/guide/usage/linter.html) JS plugin rule that reports a block that gives every file a type with no import: `declare global`, a `global` block, and `declare module` with a quoted name. [Dependency direction](../../docs/engineering/dependency-direction.md)'s rules check imports, so a type handed on with no import would get past them. The rule checks syntax only, so it needs no type information.
+An [oxlint](https://oxc.rs/docs/guide/usage/linter.html) JS plugin rule that reports each way a file can give every file a type with no import: `declare global`, a `global` block, `declare module` with a quoted name, `export as namespace`, and a `.d.ts` with no top-level import or export. [Dependency direction](../../docs/engineering/dependency-direction.md)'s rules check imports, so a type handed on with no import would get past them. The rule checks syntax and the file's name only, so it needs no type information.
 
 The plugin is one file, [`ambient.ts`](ambient.ts), with no runtime dependencies. Its only import is a type from `oxlint/plugins-dev`.
 
@@ -14,6 +14,8 @@ The plugin is one file, [`ambient.ts`](ambient.ts), with no runtime dependencies
 - **`declare global { … }`,** in any file, a root, a test, a story or a setup file included.
 - **A `global { … }` block** inside a module declaration or a namespace.
 - **`declare module 'name'`,** with or without a body: a declaration of a module by its quoted name, or an augmentation of a package's types.
+- **`export as namespace Name`,** which makes a module's exports a global namespace, a UMD global.
+- **A `.d.ts` with no top-level import or export,** whose every declaration is global. An empty one declares nothing, so it isn't reported. `import x = require('…')` and `export =` make a file a module; `import x = A.B` doesn't.
 
 ```ts
 // ❌ Every file gets SyncK, a type from src/sync/, with no import to check
@@ -38,12 +40,13 @@ Some packages are typed by augmenting them, such as Vitest's browser commands an
 declare module 'vitest' {
 ```
 
-Add nothing from our own layers to such a block. Review checks that, since the comment turns the rule off for the whole block.
+Add nothing from our own layers to such a block. Review checks that, since the comment turns the rule off for the block's own first line only: what the block declares isn't checked, but a `global` block nested in it, on a later line, is still reported.
 
 ## What it doesn't report
 
 - **A namespace named by an identifier,** such as `namespace Shapes { }`. `typescript/no-namespace` refuses it.
-- **A top-level `declare const` or `declare type` in a script-style file,** one with no import or export, which also reaches every file. It can't name a type from another file without an import, and `typescript/consistent-type-imports` refuses an `import('…')` type.
+- **A script-style `.ts` or `.js` file,** one with no import or export. `tsconfig.json`'s `"moduleDetection": "force"` makes it a module, so what it declares, a JSDoc `@typedef` included, stays its own. TypeScript leaves a `.d.ts` global whatever that option says, which is why the rule reports one.
+- **Next's generated `.next/types/` files,** which declare globals. Next writes them from the routes' paths, and git and oxlint ignore them.
 - **What a disabled block adds.**
 
 ## Tests

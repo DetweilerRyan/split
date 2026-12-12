@@ -74,7 +74,12 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **That a root is its container's only caller,** as [React](react.md#containers) asks. The rules check who imports a root, not who renders the container.
 - **Which npm packages a folder uses,** as long as `package.json` declares them. Only the `.oxlintrc.json` overrides above check that, for `src/domain/`, `src/services/` and `app/`.
 
-A type handed on with no import, through `declare global` or `declare module`, would get past these rules too. [`ambient/no-global-declarations`](../../scripts/lint/ambient.md) refuses both forms in every file, through `npm run lint`.
+A type handed on with no import would get past these rules too, so two other checks close each such route:
+
+- **[`ambient/no-global-declarations`](../../scripts/lint/ambient.md),** through `npm run lint`, refuses `declare global`, a `global` block, a quoted `declare module`, `export as namespace`, and a `.d.ts` with no top-level import or export, in every file.
+- **`tsconfig.json`'s `"moduleDetection": "force"`,** through `npm run typecheck`, makes every other file a module, so a script-style `.ts` or `.js` file, a JSDoc `@typedef` included, declares nothing for other files.
+
+Neither checks what a block that disables the rule adds; review does. Next's generated `.next/types/` files declare globals too, but Next writes them from the routes' paths, and git and oxlint ignore them.
 
 ## Adding or changing a rule
 
