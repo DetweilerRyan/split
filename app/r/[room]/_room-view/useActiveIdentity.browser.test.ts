@@ -16,7 +16,7 @@ const storageKey = 'splitsmart-user-split-r1';
 
 /** The hook over `participants`, with the identities saved on `device`. */
 async function setup(participants: readonly Person[], device = fakeDevice()) {
-  const savedIdentity = createSavedIdentity(device);
+  const savedIdentity = createSavedIdentity({ device });
   const identities: Identity[] = [];
   const announcer = {
     setIdentity: (identity: Identity) => {

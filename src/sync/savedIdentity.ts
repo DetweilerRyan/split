@@ -22,8 +22,12 @@ export type IdentityDevice = {
   readonly subscribe: (listener: (event: { readonly key: string | null }) => void) => () => void;
 };
 
-/** Reading, saving and following the identity saved for a room on `device`. */
-export function createSavedIdentity(device: IdentityDevice) {
+/** What `createSavedIdentity` keeps identities on: the device, one service. */
+export type SavedIdentityDeps = { readonly device: IdentityDevice };
+
+/** Reading, saving and following the identity saved for a room on `deps.device`. */
+export function createSavedIdentity(deps: SavedIdentityDeps) {
+  const { device } = deps;
   // Same-tab listeners. The browser's storage event fires only in other tabs, never in the tab
   // that wrote, so a write here has to notify this tab's subscribers itself.
   const listeners = new Set<() => void>();

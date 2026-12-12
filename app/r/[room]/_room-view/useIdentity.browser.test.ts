@@ -16,7 +16,7 @@ async function setup(names: readonly string[], doc = new Y.Doc()) {
   names.forEach((name) => store.addParticipant(name));
   const deps = {
     registrar: { store, setIdentity: vi.fn() },
-    savedIdentity: createSavedIdentity(fakeDevice()),
+    savedIdentity: createSavedIdentity({ device: fakeDevice() }),
   };
   const hook = await renderHook(() => {
     const snapshot = useReceiptStore(store);

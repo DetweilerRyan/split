@@ -69,7 +69,7 @@ function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
       connection: { store, setIdentity: tellPeers },
       clipboard: { writeText: () => Promise.resolve() },
       scheduler,
-      savedIdentity: createSavedIdentity(device),
+      savedIdentity: createSavedIdentity({ device }),
     };
     const slots = roomSlots(roomId, { store, rateFetcher, now, scheduler }, slotsConfig);
     return { deps, slots };

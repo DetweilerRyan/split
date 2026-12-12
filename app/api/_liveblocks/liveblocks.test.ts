@@ -5,6 +5,7 @@ import {
   keepClientOnFirstUse,
   liveblocksRoomProvisioner,
   liveblocksRoomTokenIssuer,
+  type RoomProvisioner,
   ServerNotSetUpError,
 } from './liveblocks';
 import { createRoomId } from '@/domain/room/roomId';
@@ -81,24 +82,48 @@ describe('the seams over a client that throws', () => {
 
 describe('liveblocksRoomProvisioner', () => {
   it('gives each call a signal that aborts once the timeout it is given has passed', async () => {
-    // Liveblocks' client at the edge, never answering, but giving up when its signal aborts, as
-    // its calls do.
+    // Liveblocks' client at the edge, never answering, but giving up with its signal's reason
+    // when the signal aborts, as its calls do.
+    function untilAborted(options: { readonly signal: Readonly<AbortSignal> }) {
+      return new Promise<never>((_resolve, reject) => {
+        options.signal.addEventListener('abort', () => {
+          reject(options.signal.reason as Error);
+        });
+      });
+    }
     const client = {
       createRoom: (
         _roomId: string,
         _options: unknown,
-        { signal }: { readonly signal: Readonly<AbortSignal> },
-      ) =>
-        new Promise<never>((_resolve, reject) => {
-          signal.addEventListener('abort', () => {
-            reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
-          });
-        }),
+        options: { readonly signal: Readonly<AbortSignal> },
+      ) => untilAborted(options),
+      sendYjsBinaryUpdate: (
+        _roomId: string,
+        _update: unknown,
+        _params: unknown,
+        options: { readonly signal: Readonly<AbortSignal> },
+      ) => untilAborted(options),
+      deleteRoom: (_roomId: string, options: { readonly signal: Readonly<AbortSignal> }) =>
+        untilAborted(options),
     } as unknown as Liveblocks;
+    const roomId = createRoomId(() => crypto.randomUUID());
+    const calls = [
+      (provisioner: RoomProvisioner) => provisioner.create(roomId),
+      (provisioner: RoomProvisioner) => provisioner.write(roomId, new Uint8Array()),
+      (provisioner: RoomProvisioner) => provisioner.delete(roomId),
+    ];
 
-    await expect(
-      liveblocksRoomProvisioner(() => client, 10).create(createRoomId(() => crypto.randomUUID())),
-    ).rejects.toMatchObject({ name: 'TimeoutError' });
+    for (const call of calls) {
+      let longSettled = false;
+      void call(liveblocksRoomProvisioner(() => client, 60_000)).catch(() => {
+        longSettled = true;
+      });
+
+      await expect(call(liveblocksRoomProvisioner(() => client, 10))).rejects.toMatchObject({
+        name: 'TimeoutError',
+      });
+      expect(longSettled).toBe(false);
+    }
   });
 });
 
@@ -132,12 +157,18 @@ describe('liveblocksRoomTokenIssuer', () => {
         allow: () => ({ authorize: () => new Promise<never>(() => {}) }),
       }),
     } as unknown as Liveblocks;
+    const roomId = createRoomId(() => crypto.randomUUID());
+    const userId = createSessionUserId(() => crypto.randomUUID());
+    let longSettled = false;
+    void liveblocksRoomTokenIssuer(() => client, 60_000)
+      .issue(roomId, userId)
+      .catch(() => {
+        longSettled = true;
+      });
 
     await expect(
-      liveblocksRoomTokenIssuer(() => client, 10).issue(
-        createRoomId(() => crypto.randomUUID()),
-        createSessionUserId(() => crypto.randomUUID()),
-      ),
+      liveblocksRoomTokenIssuer(() => client, 10).issue(roomId, userId),
     ).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(longSettled).toBe(false);
   });
 });
