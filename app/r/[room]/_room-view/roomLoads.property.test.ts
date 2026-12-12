@@ -37,7 +37,7 @@ describe('createRoomLoads', () => {
             (error: unknown) => ({
               error,
               isRoomLoadError: error instanceof RoomLoadError,
-              // On its own, since `toEqual` may skip an error's own fields.
+              // A getter over a private field, not an own property, so `toEqual` wouldn't compare it.
               roomId: error instanceof RoomLoadError ? error.roomId : undefined,
             }),
           );
