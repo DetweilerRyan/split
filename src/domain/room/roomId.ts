@@ -22,8 +22,6 @@ export const roomIdSchema = z
 /**
  * A room id that has been checked. Only parsing produces one, so a plain string, the URL's
  * encoded room segment, or a key built from an id can't be passed where a room id is meant.
- * It's a working link: whoever has it can open the room. Mask or drop it before an error or a
- * log leaves the person's browser, as docs/engineering/sync.md says.
  */
 export type RoomId = z.infer<typeof roomIdSchema>;
 

@@ -25,13 +25,6 @@ Any peer in a room can write any value into its Yjs document, so the document is
 - **Write no value as `''` for text, and as 0 for a number whose 0 means none.**
 - **Write no value as `''` for a number whose 0 is a value,** not none. Read it through `parsedFieldGenericSchema`, which reads `''` as empty.
 
-## A room's ID
-
-A room's ID, `RoomId` in `src/domain/room/roomId.ts`, is a working link: whoever has it can open the room.
-
-- **A room ID may appear in an error's message while errors stay in the person's browser.**
-- **Before a future change sends errors or logs to a server, log service or error tracker, mask or drop room IDs in them.**
-
 ## Changing this document
 
 The reasons for these rules and the decisions behind them are in [sync.meta.md](sync.meta.md). Read it only when changing or questioning a rule here.
