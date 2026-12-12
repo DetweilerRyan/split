@@ -20,7 +20,7 @@ describe('readLoaders', () => {
   it('passes a loader that awaits the polyfill before its import()', () => {
     const source = `${guarded}\nexport const B = dynamic(async function load() { await loadTemporalPolyfill(); return import('./b'); });\n`;
 
-    expect(readLoaders('app/RoomApp.tsx', source)).toEqual(shows(2));
+    expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual(shows(2));
   });
 
   it.each([
@@ -46,13 +46,13 @@ describe('readLoaders', () => {
       `export const A = dynamic(async () => { await ${name}(); return import('./a'); });`,
     ].join('\n');
 
-    expect(readLoaders('app/RoomApp.tsx', source)).toEqual(shows(1));
+    expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual(shows(1));
   });
 
   it('passes an import() in a function the loader makes after the await', () => {
     const source = `${guarded}\nexport const B = dynamic(async () => { await loadTemporalPolyfill(); const load = () => import('./b'); return load(); });\n`;
 
-    expect(readLoaders('app/RoomApp.tsx', source)).toEqual(shows(2));
+    expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual(shows(2));
   });
 
   it.each([
@@ -95,7 +95,7 @@ describe('readLoaders', () => {
   ])('reports a loader that %s, by its line', (_kind, loader) => {
     const source = `${guarded}\nexport const B = dynamic(${loader});\n`;
 
-    expect(readLoaders('app/RoomApp.tsx', source)).toEqual(shows(2, [7]));
+    expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual(shows(2, [7]));
   });
 
   it.each([
@@ -112,7 +112,7 @@ describe('readLoaders', () => {
     (_kind, loader) => {
       const source = `${guarded}\nexport const B = dynamic(${loader});\n`;
 
-      expect(readLoaders('app/RoomApp.tsx', source)).toEqual(shows(2, [3, 7]));
+      expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual(shows(2, [3, 7]));
     },
   );
 
@@ -136,7 +136,7 @@ describe('readLoaders', () => {
       "export const A = dynamic(async () => { await loadTemporalPolyfill(); return import('./a'); });",
     ].join('\n');
 
-    expect(readLoaders('app/RoomApp.tsx', source)).toEqual(shows(1, [3]));
+    expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual(shows(1, [3]));
   });
 
   // Found by a local run on #302.
@@ -147,7 +147,7 @@ describe('readLoaders', () => {
       "function early() { return import('./b'); }",
     ].join('\n');
 
-    expect(readLoaders('app/RoomApp.tsx', source)).toEqual({
+    expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual({
       count: 1,
       unguarded: [],
       temporal: [],
@@ -170,7 +170,7 @@ describe('readLoaders', () => {
       '});',
     ].join('\n');
 
-    expect(readLoaders('app/RoomApp.tsx', source)).toEqual({
+    expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual({
       count: 1,
       unguarded: [],
       temporal: [3, 5, 9],
@@ -186,7 +186,7 @@ describe('readLoaders', () => {
       "export const B = dynamic(() => import('./b'));",
     ].join('\n');
 
-    expect(readLoaders('app/RoomApp.tsx', source)).toEqual({
+    expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual({
       count: 1,
       unguarded: [3],
       temporal: [],
@@ -200,17 +200,17 @@ describe('readLoaders', () => {
       "export const A = load(() => import('./a'));",
     ].join('\n');
 
-    expect(readLoaders('app/RoomApp.tsx', source)).toEqual(shows(1, [2]));
+    expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual(shows(1, [2]));
   });
 
   it('counts no loaders in a module that has none', () => {
-    expect(readLoaders('app/RoomApp.tsx', 'export const A = 1;')).toEqual(shows(0));
+    expect(readLoaders('app/RoomApp.root.tsx', 'export const A = 1;')).toEqual(shows(0));
   });
 
   it("fails a module that doesn't parse, naming it", () => {
     // The rest of the message is oxc-parser's own.
-    expect(() => readLoaders('app/RoomApp.tsx', 'import {')).toThrow(
-      /^app\/RoomApp\.tsx doesn't parse: .+$/,
+    expect(() => readLoaders('app/RoomApp.root.tsx', 'import {')).toThrow(
+      /^app\/RoomApp\.root\.tsx doesn't parse: .+$/,
     );
   });
 });

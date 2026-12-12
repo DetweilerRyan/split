@@ -3,7 +3,7 @@ import { readGraph } from './graph.ts';
 import { BOOTSTRAP, client, exportOf, inPackage, moduleLine, pageRoute } from './graph.testing.ts';
 import { nameOf, walk } from './walk.ts';
 
-const roomApp = client('app/RoomApp.tsx');
+const roomApp = client('app/RoomApp.root.tsx');
 const polyfill = client('src/polyfills/temporal.ts');
 const chunk = client('app/_feature/Feature.tsx');
 const chunkEntry = client('app/_feature/Feature.tsx', 'ecmascript, next/dynamic entry');
@@ -37,7 +37,7 @@ describe('walk', () => {
   it('stops at a RoomApp loader and a polyfill loader, whose modules run after the polyfill', () => {
     expect(walked(...app)).toEqual({
       modules: 4,
-      sources: ['app/RoomApp.tsx', 'src/polyfills/temporal.ts'],
+      sources: ['app/RoomApp.root.tsx', 'src/polyfills/temporal.ts'],
       loaderEntries: 1,
       refusals: [],
     });
@@ -138,7 +138,7 @@ describe('walk', () => {
 
   it('walks an import() of a listed module, as it walks a static import', () => {
     const page = client('app/page.tsx');
-    const roomAppEntry = client('app/RoomApp.tsx', 'ecmascript, next/dynamic entry');
+    const roomAppEntry = client('app/RoomApp.root.tsx', 'ecmascript, next/dynamic entry');
 
     expect(
       walked(
@@ -149,7 +149,7 @@ describe('walk', () => {
       ),
     ).toEqual({
       modules: 6,
-      sources: ['app/page.tsx', 'app/RoomApp.tsx', 'src/polyfills/temporal.ts'],
+      sources: ['app/page.tsx', 'app/RoomApp.root.tsx', 'src/polyfills/temporal.ts'],
       loaderEntries: 1,
       refusals: [],
     });
@@ -165,9 +165,11 @@ describe('walk', () => {
       ),
     ).toEqual({
       modules: 2,
-      sources: ['app/RoomApp.tsx'],
+      sources: ['app/RoomApp.root.tsx'],
       loaderEntries: 1,
-      refusals: [{ kind: 'lazy', from: 'app/RoomApp.tsx', module: 'app/_feature/Feature.tsx' }],
+      refusals: [
+        { kind: 'lazy', from: 'app/RoomApp.root.tsx', module: 'app/_feature/Feature.tsx' },
+      ],
     });
   });
 
@@ -179,7 +181,9 @@ describe('walk', () => {
         moduleLine(inPackage('temporal-polyfill/global.js')),
         moduleLine(roomApp),
       ).refusals,
-    ).toEqual([{ kind: 'lazy', from: 'src/polyfills/temporal.ts', module: 'app/RoomApp.tsx' }]);
+    ).toEqual([
+      { kind: 'lazy', from: 'src/polyfills/temporal.ts', module: 'app/RoomApp.root.tsx' },
+    ]);
   });
 
   it("counts each of RoomApp's next/dynamic entries once, however many routes render it", () => {

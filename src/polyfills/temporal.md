@@ -6,7 +6,7 @@
 
 `loadTemporalPolyfill()` imports `temporal-polyfill/global` when `globalThis` has no `Temporal`, and does nothing otherwise. It resolves once `Temporal` is there. It rejects when the download fails, as a failed app chunk does, and [`app/error.tsx`](../../app/error.tsx) asks the person to check their connection and refresh.
 
-- **[`app/RoomApp.tsx`](../../app/RoomApp.tsx)'s loaders await it** before they import any app code, so no code that uses `Temporal` runs first.
+- **[`app/RoomApp.root.tsx`](../../app/RoomApp.root.tsx)'s loaders await it** before they import any app code, so no code that uses `Temporal` runs first.
 - **[`instrumentation-client.ts`](../../instrumentation-client.ts) starts it early,** before the page hydrates, and doesn't wait for it. Only the loaders' await guarantees that `Temporal` exists before app code runs.
 - **The server needs no polyfill.** Production runs Node 26, whose `Temporal` is native.
 
@@ -27,7 +27,7 @@
 Remove the polyfill once every browser the app supports ships `Temporal`. Delete each of these:
 
 - this module, its sidecar, `temporal.test.ts` and `temporal.setup.ts`;
-- its calls in `app/RoomApp.tsx` and `instrumentation-client.ts`;
+- its calls in `app/RoomApp.root.tsx` and `instrumentation-client.ts`;
 - the `polyfill` project in `vitest.config.ts`, and its row in [testing conventions](../../docs/engineering/testing/testing-conventions.md);
 - the `without-temporal` project in `playwright.config.ts`, the `@no-browser` tags, and their rules in [end-to-end testing](../../docs/engineering/testing/end-to-end-testing.md);
 - `temporal-polyfill` in `package.json`, and its entry in the check's `ALLOWED`.

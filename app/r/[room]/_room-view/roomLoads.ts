@@ -1,0 +1,24 @@
+import type { RoomId } from '@/domain/room/roomId';
+
+/** Opens the room at `roomId`, such as by connecting to its peers. */
+export type RoomLoader<Room> = (roomId: RoomId) => Promise<Room>;
+
+/**
+ * Makes a cache of room loads, and returns the function that opens a room through it. React's
+ * `use()` needs the same promise on every render, so each room keeps its first load, and a later
+ * call, with a loader the root built again, gets that load. A failed load stays failed, as the
+ * room's error: recovering requires reloading the page. Make one where every caller shares it.
+ */
+export function createRoomLoads<Room>(): (roomId: RoomId, load: RoomLoader<Room>) => Promise<Room> {
+  const loads = new Map<RoomId, Promise<Room>>();
+  return (roomId, load) => {
+    let pending = loads.get(roomId);
+    if (pending === undefined) {
+      pending = load(roomId).catch((cause: unknown) => {
+        throw new Error('Could not open this receipt room.', { cause });
+      });
+      loads.set(roomId, pending);
+    }
+    return pending;
+  };
+}
