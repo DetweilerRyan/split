@@ -414,8 +414,8 @@ describe('.rev-dep.config.jsonc', () => {
         'app/api/mcp/_mcp-route/guard.ts': 'export const g = 1;\n',
         'app/api/mcp/_mcp-route/help.test.ts':
           "import { r } from '../../_limits/rate.ts';\nexport const t = r;\n",
-        'app/r/page.tsx': `${all}import { v } from './_view/View.root.tsx';\nexport const p = v;\n`,
-        'app/r/layout.tsx': all,
+        'app/r/page.tsx': `${all}import { v } from './_view/View.root.tsx';\nimport { slots } from './_view/View.slots.tsx';\nexport const p = [v, slots];\n`,
+        'app/r/layout.tsx': `${all}import { slots } from './_view/View.slots.tsx';\nexport const l = slots;\n`,
         'app/r/page.browser.test.tsx': "import { p } from './page.tsx';\nexport const t = p;\n",
         'app/App.root.tsx': "export const load = () => import('./r/_view/View.root.tsx');\n",
         'app/browser.setup.ts': all,
@@ -517,6 +517,11 @@ describe('.rev-dep.config.jsonc', () => {
           'app/service.global-setup.ts',
           "import { g } from '../../app/service.global-setup.ts';\nexport const u = g;\n",
         ],
+        [
+          'src/polyfills/temporal.setup.ts',
+          'app/r/page.tsx',
+          "import { o } from '../../app/r/page.tsx';\nexport const t = o;\n",
+        ],
       ];
       const { status, output } = check({
         ...target('src/sync/store'),
@@ -555,7 +560,7 @@ describe('.rev-dep.config.jsonc', () => {
       expect(status).toBe(1);
     });
 
-    it('fails a file other than a root or a story importing a slots module', () => {
+    it('fails a file other than a route, page, layout, .root.tsx or story importing a slots module', () => {
       const slots = 'app/r/_view/View.slots';
       const importers = {
         'app/r/_view/View.tsx': `import { o } from './View.slots.tsx';\nexport const v = o;\n`,
@@ -563,7 +568,6 @@ describe('.rev-dep.config.jsonc', () => {
         'app/r/_view/View.browser.test.tsx': `import { o } from './View.slots.tsx';\nexport const t = o;\n`,
         'app/r/_view/View.testing.tsx': `import { o } from './View.slots.tsx';\nexport const h = o;\n`,
         'app/r/_view/View.stories.ts': `import { o } from './View.slots.tsx';\nexport const l = o;\n`,
-        'app/r/page.tsx': `import { o } from './_view/View.slots.tsx';\nexport const p = o;\n`,
         'src/components/view.tsx': `import { o } from '../../${slots}.tsx';\nexport const c = o;\n`,
       };
       const { status, output } = check({
