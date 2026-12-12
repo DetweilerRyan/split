@@ -184,7 +184,7 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
     connection: { store, setIdentity: vi.fn() },
     clipboard,
     scheduler,
-    savedIdentity: createSavedIdentity(fakeDevice()),
+    savedIdentity: createSavedIdentity({ device: fakeDevice() }),
   };
   // A German viewer, so a test sees the copied summary isn't in the test browser's own locale.
   const screen = await render(

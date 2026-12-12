@@ -84,7 +84,7 @@ function browserServices() {
     // Missing outside a secure context, where the browser has no clipboard, whatever its type says.
     clipboard: navigator.clipboard,
     scheduler,
-    savedIdentity: createSavedIdentity(device),
+    savedIdentity: createSavedIdentity({ device }),
   };
   const providerDeps: GetRoomProviderDeps = {
     cache,
