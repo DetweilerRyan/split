@@ -8,7 +8,7 @@ const ALLOWED_INSTEAD =
 /** The error for an unguarded loader on line `line` of RoomApp. */
 function unguarded(line: number) {
   return (
-    `app/RoomApp.tsx:${line} has a next/dynamic loader that doesn't await loadTemporalPolyfill() before its import(), so its chunk may run without Temporal. ` +
+    `app/RoomApp.root.tsx:${line} has a next/dynamic loader that doesn't await loadTemporalPolyfill() before its import(), so its chunk may run without Temporal. ` +
     'Write the loader as an async function written in place. ' +
     'In a statement of its own, it awaits loadTemporalPolyfill(), imported from src/polyfills/temporal.ts, with no arguments. ' +
     'Then it imports, in a later statement, outside any function it declares. Bind no other loadTemporalPolyfill in the module.'
@@ -31,7 +31,7 @@ describe('problems', () => {
           refusals: [
             { kind: 'root', route: '/area', module: 'app/area/Widget.tsx' },
             { kind: 'static', from: 'app/area/page.tsx', module: 'zod' },
-            { kind: 'lazy', from: 'app/RoomApp.tsx', module: 'src/domain/thing.ts' },
+            { kind: 'lazy', from: 'app/RoomApp.root.tsx', module: 'src/domain/thing.ts' },
           ],
         },
         oneLoader,
@@ -39,11 +39,11 @@ describe('problems', () => {
       ),
     ).toEqual([
       'Route /area renders app/area/Widget.tsx as a client component, so the browser loads it before the Temporal polyfill. ' +
-        `Render app code through a loader in app/RoomApp.tsx, which installs the polyfill first. ${ALLOWED_INSTEAD}`,
+        `Render app code through a loader in app/RoomApp.root.tsx, which installs the polyfill first. ${ALLOWED_INSTEAD}`,
       'app/area/page.tsx imports zod statically, so the browser loads it before the Temporal polyfill. ' +
-        `Load app code with import() in a loader in app/RoomApp.tsx, which installs the polyfill first. ${ALLOWED_INSTEAD}`,
-      'app/RoomApp.tsx imports src/domain/thing.ts with import(), which may load it before the Temporal polyfill. ' +
-        'Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. ' +
+        `Load app code with import() in a loader in app/RoomApp.root.tsx, which installs the polyfill first. ${ALLOWED_INSTEAD}`,
+      'app/RoomApp.root.tsx imports src/domain/thing.ts with import(), which may load it before the Temporal polyfill. ' +
+        'Load app code through a loader in app/RoomApp.root.tsx, which installs the polyfill first. ' +
         `A polyfill loader may import() only its own package. ${ALLOWED_INSTEAD}`,
     ]);
   });
@@ -58,17 +58,17 @@ describe('problems', () => {
     expect(
       problems(clean, oneLoader, [
         { path: 'app/area/page.tsx', line: 7 },
-        { path: 'app/RoomApp.tsx', line: 4 },
+        { path: 'app/RoomApp.root.tsx', line: 4 },
       ]),
     ).toEqual([
-      "app/area/page.tsx:7 uses Temporal, which the browser may run before the Temporal polyfill. Use Temporal only in code a loader in app/RoomApp.tsx imports, or in the loader's own statements after it awaits loadTemporalPolyfill().",
-      "app/RoomApp.tsx:4 uses Temporal, which the browser may run before the Temporal polyfill. Use Temporal only in code a loader in app/RoomApp.tsx imports, or in the loader's own statements after it awaits loadTemporalPolyfill().",
+      "app/area/page.tsx:7 uses Temporal, which the browser may run before the Temporal polyfill. Use Temporal only in code a loader in app/RoomApp.root.tsx imports, or in the loader's own statements after it awaits loadTemporalPolyfill().",
+      "app/RoomApp.root.tsx:4 uses Temporal, which the browser may run before the Temporal polyfill. Use Temporal only in code a loader in app/RoomApp.root.tsx imports, or in the loader's own statements after it awaits loadTemporalPolyfill().",
     ]);
   });
 
   it('fails each import() in RoomApp outside its loaders, by its line', () => {
     expect(problems(clean, { ...oneLoader, early: [9] }, [])).toEqual([
-      'app/RoomApp.tsx:9 has an import() outside its next/dynamic loaders, which may run before the Temporal polyfill. Import app code only in a loader, in a statement after it awaits loadTemporalPolyfill().',
+      'app/RoomApp.root.tsx:9 has an import() outside its next/dynamic loaders, which may run before the Temporal polyfill. Import app code only in a loader, in a statement after it awaits loadTemporalPolyfill().',
     ]);
   });
 
@@ -82,9 +82,9 @@ describe('problems', () => {
     ).toEqual([
       'Route',
       'app/page.tsx:2',
-      'app/RoomApp.tsx:9',
-      'app/RoomApp.tsx:3',
-      'app/RoomApp.tsx',
+      'app/RoomApp.root.tsx:9',
+      'app/RoomApp.root.tsx:3',
+      'app/RoomApp.root.tsx',
     ]);
   });
 
@@ -92,7 +92,7 @@ describe('problems', () => {
     expect(
       problems({ ...clean, loaderEntries: 0 }, { count: 2, unguarded: [], early: [] }, []),
     ).toEqual([
-      "app/RoomApp.tsx has 2 next/dynamic loaders, but Next's module graph has 0 next/dynamic entries imported from it. The check verifies each loader's source, so each must load a chunk of its own, and a route must render app/RoomApp.tsx. If Next marks next/dynamic entries another way, update scripts/check-entry-imports/graph.ts.",
+      "app/RoomApp.root.tsx has 2 next/dynamic loaders, but Next's module graph has 0 next/dynamic entries imported from it. The check verifies each loader's source, so each must load a chunk of its own, and a route must render app/RoomApp.root.tsx. If Next marks next/dynamic entries another way, update scripts/check-entry-imports/graph.ts.",
     ]);
   });
 });

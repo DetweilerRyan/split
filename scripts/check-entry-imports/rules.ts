@@ -18,7 +18,7 @@ export const ALLOWED: readonly string[] = [
 ];
 
 /** The module whose `next/dynamic` loaders install the polyfill before they import app code. */
-export const LOADERS = 'app/RoomApp.tsx';
+export const LOADERS = 'app/RoomApp.root.tsx';
 
 /** The listed modules outside app/'s route files: the loaders' module and the client's first script. */
 const ROOT_FILES: readonly string[] = [

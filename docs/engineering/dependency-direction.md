@@ -18,9 +18,23 @@ Some code in this repository may import only from certain places. [rev-dep](http
 
 **Only Vitest tests (`.test.` files), [stories](stories.md) (`.stories.tsx` files) and other `.testing` files may import a [test helper](testing/testing-conventions.md#which-project-a-test-belongs-in),** a file whose name holds `.testing.`, so test-only code can't reach the app. The same detection checks it.
 
+**Below a composition root, nothing may import our own layers,** types included, as [Composition roots](composition-roots.md#the-strict-import-rule) says. They are `src/sync/`, `src/services/` and every module under `app/api/_<name>/`. The same detection checks every file in `app/` and `src/`, with `denyImporters`, so no other folder there can pass them on. It exempts files by name alone:
+
+- the app's roots: a `route.ts`, `page.tsx` or `layout.tsx` and a `*.root.tsx`, each under `app/`;
+- a setup file, `*.setup.ts` or `*.global-setup.ts`, which [Next.js](nextjs.md#composition-roots) also counts as a root;
+- a container's `*.slots.tsx` under `app/`;
+- Vitest tests, stories and test helpers;
+- the files of our own layers themselves.
+
+Three more rules stop an exempt file from passing our own layers on, each checked by the same detection:
+
+- **Only one of the app's roots, a test or a story may import one of the app's roots or a setup file.** A setup file may import neither.
+- **Only one of the app's roots or a story may import a `*.slots.tsx`,** as [React](react.md#containers) says.
+- **Only a test or a story may import a test or a story.** A test helper's rule is above.
+
 The `src/` rules are the layers in [Code layout](code-layout.md). For `src/domain/` and `src/services/`, an override in [`.oxlintrc.json`](../../.oxlintrc.json) keeps out the npm packages those layers may not use, which rev-dep can't check. Another keeps Yjs and Liveblocks out of `app/`, except `app/api/` and tests. Only an adapter may name them, as [Composition roots](composition-roots.md#our-own-layers-and-libraries) says. The `src/domain/` override also refuses JSX, since JSX imports React without an import statement. oxlint reports a breach as `eslint(no-restricted-imports)` or `react(jsx-filename-extension)`. A last `src/domain/` override refuses every global only a composition root may name, in its tests and test helpers too, for [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it). Each error says what to do instead.
 
-Every import in the repository must also resolve. An import rev-dep can't resolve fails, because no rule could check it. That includes an absolute path, a `file://` URL, an import through a symlinked folder, `import(variable)`, and an npm package `package.json` doesn't declare.
+Every import in the repository must also resolve. An import rev-dep can't resolve fails, because no rule could check it. That includes an absolute path, a `file://` URL, `import(variable)`, and an npm package `package.json` doesn't declare.
 
 ## Running it
 
@@ -38,6 +52,10 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **`Restricted Direct Importers Issues`:** a file outside `app/api/` imports one inside it. Move the code both need out of `app/api/`, into the layer [Code layout](code-layout.md) gives it.
 - **`Restricted Direct Importers Issues` naming a file in `scripts/oxcrap/`:** a file outside oxCrap imports it. Write what the code needs beside it, as [_earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) allows.
 - **`Restricted Direct Importers Issues` naming a `.testing` file:** a file that isn't a Vitest test, a story or another helper imports a test helper. Move what the code needs into the module, or into a module of its own.
+- **`Restricted Direct Importers Issues` naming a file in `src/sync/`, `src/services/` or `app/api/_<name>/`:** code below a composition root imports one of our own layers. Declare what it needs in its own terms, and have the root pass it in, as [Composition roots](composition-roots.md#the-strict-import-rule) says. Never add the file to the rule's exemptions.
+- **`Restricted Direct Importers Issues` naming a root or a setup file,** such as a `.root.tsx` or a `page.tsx`: a file that isn't one of the app's roots, a test or a story imports it. Have the root pass the code what it needs instead.
+- **`Restricted Direct Importers Issues` naming a `.slots.tsx` file:** a file other than one of the app's roots or a story imports it. Take what the code needs from the root instead.
+- **`Restricted Direct Importers Issues` naming a test or a story:** a file that isn't one imports it. Move what both need into a module of its own, or a test helper.
 - **`Module Boundary Issues` with `(NOT ALLOWED)`:** a file imports from outside what its rule allows. Change the import: move the code it needs inside the folder, or pass it in as a parameter. Changing what the rule allows changes the rule, so follow [Adding or changing a rule](#adding-or-changing-a-rule).
 - **`eslint(no-restricted-imports)` in `src/domain/` or `src/services/`:** the file imports a package its layer keeps out. Move the code that needs the package to a layer that may use it, as [Code layout](code-layout.md) says.
 - **`eslint(no-restricted-imports)` in `app/`:** the file imports Yjs or Liveblocks. Below a composition root, the root passes in what it needs, as [Composition roots](composition-roots.md) says. The root takes it from `src/sync/`, in the domain's words, as [Naming](naming.md#a-domain-states-name) says. Add to `src/sync/` when it has nothing to give.
@@ -50,7 +68,11 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 
 - **A JSON or other asset import.** rev-dep doesn't check where an asset import lands, so `import p from '../../package.json' with { type: 'json' }` passes a rule it breaks.
 - **A file read with `new URL('../…', import.meta.url)`,** `import.meta.resolve()` or a `/// <reference path>`, none of which is an import it follows.
-- **A symlink to a single file,** which counts as inside the folder it sits in.
+- **A symlink to a file or a directory,** which counts as inside the folder it sits in.
+- **Our own layers passed on through a file outside `app/` and `src/`,** such as a module under `scripts/` or `e2e/` that re-exports `src/sync/` for code below a root to import. The rules check only who imports a file directly, and cover only `app/` and `src/`.
+- **An import inside a `declare module` block of a script-style file,** one with no top-level import or export, such as a hand-written `.d.ts`. `declare module 'x' { import type { K } from '@/sync/store'; global { type SyncK = K } }` gives every file `SyncK`, a type from `src/sync/`, and rev-dep, TypeScript and oxlint all let it pass.
+- **A file in a folder named like an exempt file,** such as `app/x/page.tsx/evil.ts`. rev-dep matches each name against folders too, so the file counts as a page in every rule: it may import our own layers, and only what may import a page may import it.
+- **That a root is its container's only caller,** as [React](react.md#containers) asks. The rules check who imports a root, not who renders the container.
 - **Which npm packages a folder uses,** as long as `package.json` declares them. Only the `.oxlintrc.json` overrides above check that, for `src/domain/`, `src/services/` and `app/`.
 
 ## Adding or changing a rule

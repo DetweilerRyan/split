@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
@@ -14,6 +14,28 @@ const revDep = fileURLToPath(new URL('./node_modules/.bin/rev-dep', import.meta.
 const keep = 'export const k = 1;\n';
 
 /**
+ * Names that only look like one of the app's roots: the wrong folder, a prefix, a plural or another
+ * extension. Each must count as code below a root.
+ */
+const rootLookalikes = [
+  'app/x/pages.tsx',
+  'app/x/mypage.tsx',
+  'src/x/page.tsx',
+  'app/x/mylayout.tsx',
+  'src/x/layout.tsx',
+  'app/x/route.tsx',
+  'app/x/myroute.ts',
+  'src/x/route.ts',
+  'src/x/X.root.tsx',
+] as const;
+
+/** Source for `importer` that imports and re-exports `target`, a path from the root. */
+function importing(importer: string, target: string): string {
+  const path = posix.relative(posix.dirname(importer), target);
+  return `export * from '${path.startsWith('.') ? path : `./${path}`}';\n`;
+}
+
+/**
  * One file in each folder a rule covers. rev-dep fails a rule whose pattern matches no files, so a
  * throwaway project needs them all to pass.
  */
@@ -23,7 +45,14 @@ const ruled: Readonly<Record<string, string>> = {
   'src/utils/keep.ts': keep,
   'src/services/keep.ts': keep,
   'src/sync/keep.ts': keep,
-  'app/api/keep.ts': keep,
+  'app/api/_keep/keep.ts': keep,
+  'app/keep/route.ts': keep,
+  'app/keep/page.tsx': keep,
+  'app/keep/layout.tsx': keep,
+  'app/keep.root.tsx': keep,
+  'app/keep.slots.tsx': keep,
+  'app/keep.setup.ts': keep,
+  'app/keep.global-setup.ts': keep,
   'src/keep.testing.ts': keep,
   'src/keep.test.ts': keep,
   'app/keep.stories.tsx': keep,
@@ -196,8 +225,8 @@ describe('.rev-dep.config.jsonc', () => {
     const { status } = check({
       ...target('src/x'),
       'scripts/other.ts': "import { x } from '../src/x.ts';\nexport const o = x;\n",
-      'src/components/view.ts':
-        "import { k } from '../sync/keep.ts';\nimport { o } from '../services/api.ts';\nexport const v = [k, o];\n",
+      'e2e/steps.ts':
+        "import { k } from '../src/sync/keep.ts';\nimport { o } from '../src/services/api.ts';\nexport const v = [k, o];\n",
       ...target('src/services/api'),
     });
 
@@ -272,6 +301,333 @@ describe('.rev-dep.config.jsonc', () => {
       expect(output).toContain('Config lint: no issues');
       for (const importer of Object.keys(importers)) {
         expect(output).toContain(`    ${importer}\n     ➞ ${tool}.ts`);
+      }
+      expect(output).toContain(
+        `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
+      );
+      expect(status).toBe(1);
+    });
+  });
+
+  // Our own layers, from the owner's decisions on #370 and #377 (docs/engineering/composition-roots.md).
+  // Every file in app/ and src/ is refused each of them, in each way out and from each folder,
+  // including from a look-alike of an exempt name. Roots, a container's slots module, tests,
+  // stories, helpers, setup files and the layers themselves are allowed, and so is every folder the
+  // rule doesn't cover. Then only a root, a test or a story may import a root; only a root and
+  // stories a slots module; and only a test or a story a test or a story, so no exempt file can
+  // pass the layers on.
+  describe('our own layers, below a composition root', () => {
+    /** Asserts that `files` fail on each of `importers`, with each importer's import of `landing`. */
+    function expectRefused(
+      files: Readonly<Record<string, string>>,
+      importers: readonly string[],
+      landing: string,
+    ) {
+      const { status, output } = check(files);
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of importers) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${landing}`);
+      }
+      expect(output).toContain(`Restricted Direct Importers Issues (${importers.length})`);
+      expect(status).toBe(1);
+    }
+
+    /** Each way a file in `app/r/_view/` could import `path`, from the root, keyed by the importer. */
+    function waysIn(path: string) {
+      return {
+        'app/r/_view/parent.ts': `import { o } from '../../../${path}.ts';\nexport const a = o;\n`,
+        'app/r/_view/typeonly.ts': `import type { O } from '../../../${path}.ts';\nexport type T = O;\n`,
+        'app/r/_view/reexport.ts': `export { o } from '../../../${path}.ts';\n`,
+        'app/r/_view/dynamic.ts': `export function load() {\n  return import('../../../${path}.ts');\n}\n`,
+        'app/r/_view/alias.tsx': `import { o } from '@/${path.replace(/^src\//, '')}';\nexport const c = o;\n`,
+        'app/r/_view/a/b/deep.ts': `import { o } from '../b/../../../../../${path}.ts';\nexport const d = o;\n`,
+        'src/components/view.tsx': `import { o } from '../../${path}.ts';\nexport const v = o;\n`,
+        'src/hooks/useView.ts': `import { o } from '../../${path}.ts';\nexport const u = o;\n`,
+      };
+    }
+
+    it.each(['src/sync/store', 'src/services/api'])(
+      'fails each way code below a root could import %s',
+      (path) => {
+        const importers = waysIn(path);
+        const { status, output } = check({ ...target(path), ...importers });
+
+        expect(output).toContain('Config lint: no issues');
+        for (const importer of Object.keys(importers)) {
+          expect(output).toContain(`    ${importer}\n     ➞ ${path}.ts`);
+        }
+        expect(output).toContain(
+          `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
+        );
+        expect(status).toBe(1);
+      },
+    );
+
+    // Outside app/api/, the rule that keeps server-only code there refuses these too, so the
+    // importers are a route's own files, below its route.ts. The `@/` alias maps only to src/.
+    it('fails each way code below a route could import a module under app/api/_<name>/', () => {
+      const service = 'app/api/_limits/rate';
+      const importers = {
+        'app/api/mcp/_mcp-route/parent.ts': `import { o } from '../../_limits/rate.ts';\nexport const a = o;\n`,
+        'app/api/mcp/_mcp-route/typeonly.ts': `import type { O } from '../../_limits/rate.ts';\nexport type T = O;\n`,
+        'app/api/mcp/_mcp-route/reexport.ts': `export { o } from '../../_limits/rate.ts';\n`,
+        'app/api/mcp/_mcp-route/dynamic.ts': `export function load() {\n  return import('../../_limits/rate.ts');\n}\n`,
+        'app/api/mcp/_mcp-route/a/b/deep.ts': `import { o } from '../b/../../../../_limits/rate.ts';\nexport const d = o;\n`,
+        'app/api/mcp/handler.ts': `import { o } from '../_limits/rate.ts';\nexport const h = o;\n`,
+      };
+      const { status, output } = check({ ...target(service), ...importers });
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of Object.keys(importers)) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${service}.ts`);
+      }
+      expect(output).toContain(
+        `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
+      );
+      expect(status).toBe(1);
+    });
+
+    it('fails a file whose name only looks like an exempt one', () => {
+      const lookalikes = [
+        'app/r/_view/View.rooted.tsx',
+        'app/r/_view/root.tsx',
+        'app/r/_view/View.root.ts',
+        'app/r/_view/pages.tsx',
+        'app/r/_view/route.tsx',
+        'app/r/_view/slots.tsx',
+        'app/r/_view/View.slots.ts',
+        'app/r/_view/View.tests.ts',
+        'app/r/_view/stories.tsx',
+        'app/r/_view/setup.ts',
+        'app/r/_view/View.setups.ts',
+        'app/r/_view/View.setup.tsx',
+        'app/api_x/x.ts',
+        ...rootLookalikes,
+        'src/x/X.slots.tsx',
+      ];
+      const files = Object.fromEntries(
+        lookalikes.map((importer, index) => [
+          importer,
+          `import { o } from '@/sync/store';\nexport const l${index} = o;\n`,
+        ]),
+      );
+      const { status, output } = check({ ...target('src/sync/store'), ...files });
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of lookalikes) {
+        expect(output).toContain(`    ${importer}\n     ➞ src/sync/store.ts`);
+      }
+      expect(output).toContain(`Restricted Direct Importers Issues (${lookalikes.length})`);
+      expect(status).toBe(1);
+    });
+
+    it('lets roots, slots modules, tests, stories, helpers and the layers themselves import them', () => {
+      const all =
+        "import { s } from '@/sync/store';\nimport { a } from '@/services/api';\nexport const all = [s, a];\n";
+      const { status, output } = check({
+        'src/sync/store.ts': 'export const s = 1;\n',
+        'src/sync/cache.ts': "import { s } from './store.ts';\nexport const c = s;\n",
+        'src/services/api.ts': 'export const a = 1;\n',
+        'src/services/cache.ts': "import { a } from './api.ts';\nexport const c = a;\n",
+        'app/api/_limits/rate.ts': `import { s } from '@/sync/store';\nexport const r = s;\n`,
+        'app/api/_limits/read.ts': "import { r } from './rate.ts';\nexport const d = r;\n",
+        'app/api/mcp/route.ts':
+          "import { r } from '../_limits/rate.ts';\nimport { h } from './_mcp-route/help.ts';\nexport const m = [r, h];\n",
+        'app/api/mcp/_mcp-route/help.ts': "import { g } from './guard.ts';\nexport const h = g;\n",
+        'app/api/mcp/_mcp-route/guard.ts': 'export const g = 1;\n',
+        'app/api/mcp/_mcp-route/help.test.ts':
+          "import { r } from '../../_limits/rate.ts';\nexport const t = r;\n",
+        'app/r/page.tsx': `${all}import { v } from './_view/View.root.tsx';\nimport { slots } from './_view/View.slots.tsx';\nexport const p = [v, slots];\n`,
+        'app/r/layout.tsx': `${all}import { slots } from './_view/View.slots.tsx';\nexport const l = slots;\n`,
+        'app/r/page.browser.test.tsx': "import { p } from './page.tsx';\nexport const t = p;\n",
+        'app/App.root.tsx': "export const load = () => import('./r/_view/View.root.tsx');\n",
+        'app/browser.setup.ts': all,
+        'src/polyfills/temporal.setup.ts': all,
+        'app/service.global-setup.ts': all,
+        'app/r/_view/View.story.test.ts':
+          "import { v } from './View.stories.tsx';\nexport const s = v;\n",
+        'app/r/_view/View.root.tsx': `${all}import { slots } from './View.slots.tsx';\nexport const v = slots;\n`,
+        'app/r/_view/View.slots.tsx': `${all}export const slots = 1;\n`,
+        'app/r/_view/View.stories.tsx': `${all}import { slots } from './View.slots.tsx';\nexport const v = slots;\n`,
+        'app/r/_view/View.browser.test.tsx': all,
+        'app/r/_view/view.test.ts': all,
+        'app/r/_view/view.testing.ts': all,
+        'src/hooks/useView.browser.test.ts': all,
+        'src/components/view.stories.tsx': all,
+        'src/domain/x.ts': 'export const x = 1;\n',
+        'e2e/steps.ts': all,
+      });
+
+      expect(output).toContain('All checks passed!');
+      expect(status).toBe(0);
+    });
+
+    // A barrel anywhere else in app/ or src/ would pass our own layers on to the code below a
+    // root that imports it. The session's call on #377.
+    it('fails a file in any other folder of app/ or src/ importing them', () => {
+      const importers = [
+        'src/lib/index.ts',
+        'src/data/presets.ts',
+        'src/polyfills/dialog.ts',
+        'src/env.ts',
+        'src/x.ts',
+        'app/_shared/index.ts',
+      ];
+      const files = Object.fromEntries(
+        importers.map((importer, index) => [
+          importer,
+          index === 0
+            ? "export * from '../sync/store.ts';\n"
+            : `import { o } from '@/sync/store';\nexport const b${index} = o;\n`,
+        ]),
+      );
+      expectRefused({ ...target('src/sync/store'), ...files }, importers, 'src/sync/store.ts');
+    });
+
+    // The owner's decision on #377: a file named .root.tsx can't re-export our own layers to a
+    // component, nor can a root export a helper built on them for components to use.
+    it('fails a file other than a root, a test or a story importing a root', () => {
+      const roots = {
+        'app/r/_view/Sync.root.tsx': "export * from '@/sync/store';\n",
+        'app/r/_view/View.root.tsx':
+          "import { o } from '@/sync/store';\nexport const helper = () => o;\n",
+        'app/r/page.tsx': "export { o } from '@/sync/store';\n",
+        'app/r/layout.tsx': 'export const l = 1;\n',
+        'app/api/mcp/route.ts': 'export const r = 1;\n',
+        'app/browser.setup.ts': 'export const s = 1;\n',
+        'app/service.global-setup.ts': 'export const g = 1;\n',
+      };
+      /** Each importer, the root it imports, and how. */
+      const imports: readonly (readonly [importer: string, root: string, code: string])[] = [
+        ['app/r/_view/Card.tsx', 'app/r/_view/Sync.root.tsx', "export * from './Sync.root.tsx';\n"],
+        [
+          'app/r/_view/useHelper.ts',
+          'app/r/_view/View.root.tsx',
+          "import { helper } from './View.root.tsx';\nexport const h = helper;\n",
+        ],
+        [
+          'app/r/_view/View.slots.tsx',
+          'app/r/_view/View.root.tsx',
+          "import { helper } from './View.root.tsx';\nexport const s = helper;\n",
+        ],
+        [
+          'app/r/_view/View.testing.ts',
+          'app/r/_view/View.root.tsx',
+          "import { helper } from './View.root.tsx';\nexport const t = helper;\n",
+        ],
+        [
+          'app/r/_view/Nav.tsx',
+          'app/r/page.tsx',
+          "import { o } from '../page.tsx';\nexport const n = o;\n",
+        ],
+        [
+          'src/components/Frame.tsx',
+          'app/r/layout.tsx',
+          "import { l } from '../../app/r/layout.tsx';\nexport const f = l;\n",
+        ],
+        [
+          'app/api/mcp/_mcp-route/x.ts',
+          'app/api/mcp/route.ts',
+          "import { r } from '../route.ts';\nexport const x = r;\n",
+        ],
+        [
+          'src/hooks/useSetup.ts',
+          'app/browser.setup.ts',
+          "import { s } from '../../app/browser.setup.ts';\nexport const u = s;\n",
+        ],
+        [
+          'src/hooks/useGlobal.ts',
+          'app/service.global-setup.ts',
+          "import { g } from '../../app/service.global-setup.ts';\nexport const u = g;\n",
+        ],
+        [
+          'src/polyfills/temporal.setup.ts',
+          'app/r/page.tsx',
+          "import { o } from '../../app/r/page.tsx';\nexport const t = o;\n",
+        ],
+      ];
+      const { status, output } = check({
+        ...target('src/sync/store'),
+        ...roots,
+        ...Object.fromEntries(imports.map(([importer, , code]) => [importer, code])),
+      });
+
+      expect(output).toContain('Config lint: no issues');
+      for (const [importer, root] of imports) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${root}`);
+      }
+      expect(output).toContain(`Restricted Direct Importers Issues (${imports.length})`);
+      expect(status).toBe(1);
+    });
+
+    // A test or a story may import our own layers, so app code importing one could reach them.
+    // The session's call on #377.
+    it('fails a file other than a test or a story importing a test or a story', () => {
+      const files = {
+        'app/r/_view/View.stories.tsx': "export * from '@/sync/store';\n",
+        'src/hooks/useX.browser.test.ts': "export * from '@/sync/store';\n",
+        'app/r/_view/View.tsx': "import { o } from './View.stories.tsx';\nexport const v = o;\n",
+        'src/hooks/useX.ts': "import { o } from './useX.browser.test.ts';\nexport const u = o;\n",
+        'app/r/_view/View.testing.ts':
+          "import { o } from './View.stories.tsx';\nexport const h = o;\n",
+      };
+      const { status, output } = check({ ...target('src/sync/store'), ...files });
+
+      expect(output).toContain('Config lint: no issues');
+      expect(output).toContain('    app/r/_view/View.tsx\n     ➞ app/r/_view/View.stories.tsx');
+      expect(output).toContain('    src/hooks/useX.ts\n     ➞ src/hooks/useX.browser.test.ts');
+      expect(output).toContain(
+        '    app/r/_view/View.testing.ts\n     ➞ app/r/_view/View.stories.tsx',
+      );
+      expect(output).toContain('Restricted Direct Importers Issues (3)');
+      expect(status).toBe(1);
+    });
+
+    it.each([
+      ['a root', 'app/r/_view/View.root.tsx'],
+      ['a slots module', 'app/r/_view/View.slots.tsx'],
+    ])('fails a file whose name only looks like a root importing %s', (_, landing) => {
+      const importers = Object.fromEntries(
+        rootLookalikes.map((importer) => [importer, importing(importer, landing)]),
+      );
+      expectRefused({ [landing]: 'export const o = 1;\n', ...importers }, rootLookalikes, landing);
+    });
+
+    // rev-dep matches a name against folders too, so a file in a folder named like a page counts as
+    // a page in every rule: what may import a page is all that may import it.
+    it('fails a component importing a file in a folder named like a page', () => {
+      const landing = 'app/x/page.tsx/evil.ts';
+      const importer = 'app/x/_view/Card.tsx';
+      expectRefused(
+        {
+          [landing]: "export * from '@/sync/store';\n",
+          [importer]: importing(importer, landing),
+          ...target('src/sync/store'),
+        },
+        [importer],
+        landing,
+      );
+    });
+
+    it('fails a file other than a route, page, layout, .root.tsx or story importing a slots module', () => {
+      const slots = 'app/r/_view/View.slots';
+      const importers = {
+        'app/r/_view/View.tsx': `import { o } from './View.slots.tsx';\nexport const v = o;\n`,
+        'app/r/_view/Other.slots.tsx': `import { o } from './View.slots.tsx';\nexport const s = o;\n`,
+        'app/r/_view/View.browser.test.tsx': `import { o } from './View.slots.tsx';\nexport const t = o;\n`,
+        'app/r/_view/View.testing.tsx': `import { o } from './View.slots.tsx';\nexport const h = o;\n`,
+        'app/r/_view/View.stories.ts': `import { o } from './View.slots.tsx';\nexport const l = o;\n`,
+        'src/components/view.tsx': `import { o } from '../../${slots}.tsx';\nexport const c = o;\n`,
+      };
+      const { status, output } = check({
+        [`${slots}.tsx`]: 'export const o = 1;\n',
+        ...importers,
+      });
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of Object.keys(importers)) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${slots}.tsx`);
       }
       expect(output).toContain(
         `Restricted Direct Importers Issues (${Object.keys(importers).length})`,

@@ -2,7 +2,7 @@
 
 [`check-entry-imports.ts`](check-entry-imports.ts) fails when a module the browser loads before the `Temporal` polyfill reaches app code. `npm run check:entry-imports` runs it from the repository root, and so does CI.
 
-A browser without `Temporal`, such as Safari, gets the polyfill only through [`app/RoomApp.tsx`](../../app/RoomApp.tsx)'s `next/dynamic` loaders. Each loader installs it before importing its chunk. A module that runs before those loaders, and reaches `Temporal`, breaks the app in that browser alone.
+A browser without `Temporal`, such as Safari, gets the polyfill only through [`app/RoomApp.root.tsx`](../../app/RoomApp.root.tsx)'s `next/dynamic` loaders. Each loader installs it before importing its chunk. A module that runs before those loaders, and reaches `Temporal`, breaks the app in that browser alone.
 
 ## What it checks
 
@@ -17,7 +17,7 @@ It requires:
 
 - **Each module the browser loads before the polyfill is allowed:** Next.js, React, a stylesheet, or a module [`rules.ts`](rules.ts) lists. Any other app module or package fails. The list holds:
   - each Next.js route file in `app/`, outside a private folder whose name starts with `_`: `page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `global-not-found`, `forbidden`, `unauthorized` and `default`;
-  - `app/RoomApp.tsx`;
+  - `app/RoomApp.root.tsx`;
   - `instrumentation-client.ts` or `.js`, at the root or in `src/`;
   - the modules its `ALLOWED` list names: the polyfill loaders in `src/polyfills/`.
 - **A listed module's own code doesn't read `Temporal`,** except a RoomApp loader's own statements after its await. The check reads each listed module the browser loads before the polyfill from its source, since the graph shows imports, not a global.
@@ -25,14 +25,14 @@ It requires:
   - **It passes** a type, a comment, another string, a key in an object or class, `typeof Temporal`, and `'Temporal' in globalThis`.
   - **An import of temporal-polyfill or zod-temporal** fails as any package does, under the first rule.
 - **An `import()` follows the same rules as a static import,** except in two places, whose modules run after the polyfill:
-  - each `next/dynamic` loader in `app/RoomApp.tsx`;
+  - each `next/dynamic` loader in `app/RoomApp.root.tsx`;
   - each module in `ALLOWED`, importing its own polyfill package. It may `import()` nothing else.
-- **Each `next/dynamic` loader in `app/RoomApp.tsx` is a function written in place.** The check reads this from the source, since the graph can't show the order. The loader:
+- **Each `next/dynamic` loader in `app/RoomApp.root.tsx` is a function written in place.** The check reads this from the source, since the graph can't show the order. The loader:
   - awaits `loadTemporalPolyfill()` in a statement of its own, with no arguments;
   - awaits the function it imports from `src/polyfills/temporal.ts`, a name the module binds nowhere else;
   - makes each `import()` in a later statement of its own body, outside any function it declares there, which could run before the await.
-- **Every `import()` in `app/RoomApp.tsx` is in a loader.** One outside the loaders fails, even where the graph refuses it too.
-- **The graph's `next/dynamic` entries from `app/RoomApp.tsx` number as many as its loaders,** so the check has read the source of every loader the graph follows.
+- **Every `import()` in `app/RoomApp.root.tsx` is in a loader.** One outside the loaders fails, even where the graph refuses it too.
+- **The graph's `next/dynamic` entries from `app/RoomApp.root.tsx` number as many as its loaders,** so the check has read the source of every loader the graph follows.
 - **The export is in the form the check reads,** at `schema_version` 1, with every field it uses, and each route's entries read in full.
 
 It passes with `The browser loads <n> modules before the Temporal polyfill, and the rules allow each.`, then the number of loaders.

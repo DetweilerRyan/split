@@ -1,10 +1,10 @@
 import { redirect } from 'next/navigation';
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { createPageHide, PageHideContext } from './pageHide';
 import { type RoomServices, RoomView } from './RoomView';
-import { type EditorServices, type RoomSlotsConfig, roomSlots } from './roomSlots';
+import { type EditorServices, type RoomSlotsConfig, roomSlots } from './RoomView.slots';
 import { createScheduler } from './scheduler';
-import { useRoomProvider } from './useRoomProvider';
+import { createRoomLoads } from './roomLoads';
 import { createItemId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { decodeRoomParam } from '@/domain/room/roomPath';
@@ -14,14 +14,24 @@ import { createDeviceStorage } from '@/sync/deviceStorage';
 import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { MOST_PHONES_IN_A_ROOM } from '@/sync/whoIsHere';
-import type { RoomCache, RoomPlatform } from '@/sync/yjsProvider';
+import {
+  type RoomCache,
+  type RoomPlatform,
+  type RoomProvider,
+  getRoomProvider,
+} from '@/sync/yjsProvider';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
+
+// Shared on purpose (contained state, docs/engineering/code-design-principles.md): every room this
+// tab opens keeps its one load across renders, since React discards `RoomRoot`'s state while it
+// suspends. Making it only makes an empty map, so importing this module starts nothing.
+const openRoom = createRoomLoads<RoomProvider>();
 
 /**
  * Binds the browser's globals to what the room uses, as `RoomRoot`'s state. React may call it more
  * than once per room: it discards the state of a component that suspends before it mounts, as
- * `useRoomProvider` does on first render, and Strict Mode calls it twice. So it only builds objects,
+ * `RoomRoot` does on first render, and Strict Mode calls it twice. So it only builds objects,
  * and never starts anything. It runs only in the browser, since `RoomApp` loads this root with
  * `ssr: false`, so it needs no guard.
  */
@@ -77,7 +87,7 @@ function browserServices() {
   const config: RoomSlotsConfig = { full: { mostPhones: MOST_PHONES_IN_A_ROOM } };
   return {
     room,
-    platform,
+    loadRoom: (roomId: RoomId) => getRoomProvider(roomId, platform),
     editor,
     config,
     viewer,
@@ -103,7 +113,7 @@ export default function RoomViewRoot({ param }: { readonly param: unknown }) {
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   const [services] = useState(browserServices);
-  const provider = useRoomProvider(roomId, services.platform);
+  const provider = use(openRoom(roomId, services.loadRoom));
   return (
     <PageHideContext value={services.pageHide}>
       <ViewerLocaleContext value={services.viewer}>

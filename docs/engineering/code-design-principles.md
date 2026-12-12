@@ -39,7 +39,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. Below a root, a store, service or collaborator passed on to another file is the exception, as [When two principles pull apart](#when-two-principles-pull-apart) says.
   - **Within a layer, import a pure function directly, unless a [seam](#when-two-principles-pull-apart) is earned to invert it.** Then take it as a parameter declared in the code's own terms.
 - **Treat a deep module's internal layers as layers too,** once [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) counts them.
-- **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, a page the framework runs, or a container's [`<Name>.root.tsx`](react.md#containers).
+- **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, a page the framework runs, or a [`*.root.tsx`](react.md#containers), the name React gives a container's root and the rest of a root's wiring.
   - **A global is anything the runtime gives every module:** the clock, randomness, timers, the network, environment variables, platform APIs, and the default locale and time zone.
   - **Leaving out a locale or time zone reads the runtime's default,** as an `Intl` format or a `toLocale*` call given none does. Pass the root's.
   - **An adapter over a global is a factory.** The root calls it with the global, so the adapter names none.
@@ -142,7 +142,7 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **Don't apply it inside [one of our own layers](composition-roots.md#our-own-layers-and-libraries).** There, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s same-layer types stand. An adapter may pass them to its library, or derive types from that library.
   - **Count a deep module's internal layers once a current use needs them,** as this principle's first bullet says. Each then exempts only code inside that deep module, the way one of our own layers does. An internal layer never exempts UI code.
   - **A root may type what it passes by the types its receivers declare,** since fitting implementations to them is its job.
-  - **So may the module that renders the real components into a container's slots for its root,** as [React](react.md#containers) says. Only the root and stories import it.
+  - **So may the module that renders the real components into a container's slots for its root,** as [React](react.md#containers) says. Only a route, page, layout, `*.root.tsx` or story imports it.
   - **Tests, stories and test helpers, such as a `.testing` fake, count as roots for this rule.**
   - **Pass a child in rather than a dependency through.** When a component passes a store, service or collaborator on to a child, take the child in instead, even if it also calls the dependency. Take it as an element or `children`, as [React](react.md#code-design-principles) says, or through `slots` if it's a container.
   - **If it must carry the dependency, declare its type in its own terms,** not by an interface another module of ours declares. That holds whether it passes the dependency to a child, a hook or a function in another file. The compiler checks the fit.
