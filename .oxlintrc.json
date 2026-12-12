@@ -184,11 +184,12 @@
     // import, vitest's `vitest` export, a namespace import and `const w = vi`. No override sets
     // this rule, so it holds everywhere. scripts/lint/vi.md says what it reports.
     "vi/by-name": "error",
-    // #370: no `declare global` or `declare module`, which give every file a type with no import
-    // for rev-dep's rules to check, so an exempt file could hand components a type from src/sync/.
-    // On everywhere TypeScript compiles, since a declaration in any file reaches them all. A file
-    // that must augment a package disables it on that line, with a reason, as the owner decided on
-    // #377. scripts/lint/ambient.md says what it reports.
+    // #370: no `declare global`, `declare module`, `export as namespace` or script-style `.d.ts`,
+    // which give every file a type with no import for rev-dep's rules to check, so an exempt file
+    // could hand components a type from src/sync/. On everywhere TypeScript compiles, since a
+    // declaration in any file reaches them all. A file that must augment a package disables it with
+    // a comment, not a list, as the owner decided on #377; that the comment is next-line is the
+    // session's call, which awaits the owner. scripts/lint/ambient.md says what it reports.
     "ambient/no-global-declarations": "error",
     // Core and shell (#300): the runtime's default locale and time zone are read only in a
     // composition root, which passes them down, as the override for roots below allows. An Intl

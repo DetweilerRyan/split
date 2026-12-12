@@ -1052,12 +1052,18 @@ describe('ambient/no-global-declarations, from scripts/lint/ambient.ts', () => {
   const scriptStyle =
     "declare module 'x' {\n  import type { K } from '@/sync/store';\n  global {\n    type SyncK = K;\n  }\n}\n";
 
+  /** A module publishing its exports as a global namespace, as the fifth review of #377 found. */
+  const umd = "export type { K } from '@/sync/store';\nexport as namespace SyncNS;\n";
+
+  /** A script-style declaration file, whose every declaration is global. */
+  const scriptDeclarations = 'type Leak = string;\n';
+
   /** The ambient plugin's problems among `files`' problems. */
   function ambientProblems(files: Readonly<Record<string, string>>) {
     return lint(files).problems.filter((problem) => problem.includes('[ambient('));
   }
 
-  it('reports each block in every folder, roots, tests, stories and setup files included', () => {
+  it('reports each block, UMD global and script-style .d.ts in every folder, roots, tests, stories and setup files included', () => {
     expect(
       ambientProblems({
         'app/r/View.root.tsx': publishes,
@@ -1069,9 +1075,14 @@ describe('ambient/no-global-declarations, from scripts/lint/ambient.ts', () => {
         'e2e/leak.ts': publishes,
         'scripts/leak.ts': publishes,
         'leak.config.ts': publishes,
+        'types/leak.d.ts': umd,
+        'src/leak.d.ts': scriptDeclarations,
+        'app/types.d.ts': `export {};\n${scriptDeclarations}`,
       }),
     ).toEqual([
       'app/browser.setup.ts:2 [ambient(no-global-declarations)]',
+      // Once as a script-style .d.ts, once for its `declare module`.
+      'app/leak.d.ts:1 [ambient(no-global-declarations)]',
       'app/leak.d.ts:1 [ambient(no-global-declarations)]',
       'app/leak.d.ts:3 [ambient(no-global-declarations)]',
       'app/r/View.root.tsx:2 [ambient(no-global-declarations)]',
@@ -1080,15 +1091,19 @@ describe('ambient/no-global-declarations, from scripts/lint/ambient.ts', () => {
       'e2e/leak.ts:2 [ambient(no-global-declarations)]',
       'leak.config.ts:2 [ambient(no-global-declarations)]',
       'scripts/leak.ts:2 [ambient(no-global-declarations)]',
+      'src/leak.d.ts:1 [ambient(no-global-declarations)]',
       'src/sync/store.test.ts:2 [ambient(no-global-declarations)]',
+      'types/leak.d.ts:2 [ambient(no-global-declarations)]',
     ]);
   });
 
-  it('honours a disable comment, with a reason, on the next line only', () => {
+  it('honours a disable comment, with a reason, on the next line only, not a block nested in it', () => {
     const source = [
+      'export {};',
       "// oxlint-disable-next-line ambient/no-global-declarations -- Vitest's commands are typed this way",
       "declare module 'vitest/browser' {",
       '  interface BrowserCommands { readonly reduce: () => Promise<void> }',
+      '  global { type Nested = string; }',
       '}',
       'declare global {',
       '  type Leak = string;',
@@ -1096,7 +1111,9 @@ describe('ambient/no-global-declarations, from scripts/lint/ambient.ts', () => {
       '',
     ].join('\n');
     expect(ambientProblems({ 'app/browser-commands.d.ts': source })).toEqual([
+      // A block nested in the disabled one starts on a line of its own, so it's still reported.
       'app/browser-commands.d.ts:5 [ambient(no-global-declarations)]',
+      'app/browser-commands.d.ts:7 [ambient(no-global-declarations)]',
     ]);
   });
 });
