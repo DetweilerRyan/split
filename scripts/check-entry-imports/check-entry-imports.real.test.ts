@@ -125,7 +125,7 @@ async function check(scenario?: string) {
 
 /** The line the script prints when the base app passes. */
 const PASSED =
-  "The browser loads 167 modules before the Temporal polyfill, and the rules allow each. app/RoomApp.tsx's 1 loaders await it.\n";
+  "The browser loads 167 modules before the Temporal polyfill, and the rules allow each. app/RoomApp.root.tsx's 1 loaders await it.\n";
 
 /** What every refusal's error ends with. */
 const ALLOWED_INSTEAD =
@@ -135,7 +135,7 @@ const ALLOWED_INSTEAD =
 function refusal(from: string, module: string) {
   return (
     `${from} imports ${module} statically, so the browser loads it before the Temporal polyfill. ` +
-    'Load app code with import() in a loader in app/RoomApp.tsx, which installs the polyfill first. ' +
+    'Load app code with import() in a loader in app/RoomApp.root.tsx, which installs the polyfill first. ' +
     ALLOWED_INSTEAD
   );
 }
@@ -144,7 +144,7 @@ function refusal(from: string, module: string) {
 function lazyRefusal(from: string, module: string) {
   return (
     `${from} imports ${module} with import(), which may load it before the Temporal polyfill. ` +
-    'Load app code through a loader in app/RoomApp.tsx, which installs the polyfill first. ' +
+    'Load app code through a loader in app/RoomApp.root.tsx, which installs the polyfill first. ' +
     'A polyfill loader may import() only its own package. ' +
     ALLOWED_INSTEAD
   );
@@ -154,7 +154,7 @@ function lazyRefusal(from: string, module: string) {
 function rootRefusal(route: string, module: string) {
   return (
     `Route ${route} renders ${module} as a client component, so the browser loads it before the Temporal polyfill. ` +
-    'Render app code through a loader in app/RoomApp.tsx, which installs the polyfill first. ' +
+    'Render app code through a loader in app/RoomApp.root.tsx, which installs the polyfill first. ' +
     ALLOWED_INSTEAD
   );
 }
@@ -162,7 +162,7 @@ function rootRefusal(route: string, module: string) {
 /** The error for an unguarded loader on line `line` of RoomApp. */
 function unguarded(line: number) {
   return (
-    `app/RoomApp.tsx:${line} has a next/dynamic loader that doesn't await loadTemporalPolyfill() before its import(), so its chunk may run without Temporal. ` +
+    `app/RoomApp.root.tsx:${line} has a next/dynamic loader that doesn't await loadTemporalPolyfill() before its import(), so its chunk may run without Temporal. ` +
     'Write the loader as an async function written in place. ' +
     'In a statement of its own, it awaits loadTemporalPolyfill(), imported from src/polyfills/temporal.ts, with no arguments. ' +
     'Then it imports, in a later statement, outside any function it declares. Bind no other loadTemporalPolyfill in the module.\n'
@@ -173,14 +173,14 @@ function unguarded(line: number) {
 function temporalUse(file: string, line: number) {
   return (
     `${file}:${line} uses Temporal, which the browser may run before the Temporal polyfill. ` +
-    "Use Temporal only in code a loader in app/RoomApp.tsx imports, or in the loader's own statements after it awaits loadTemporalPolyfill().\n"
+    "Use Temporal only in code a loader in app/RoomApp.root.tsx imports, or in the loader's own statements after it awaits loadTemporalPolyfill().\n"
   );
 }
 
 /** The error for an import() on line `line` of RoomApp, outside its loaders. */
 function earlyImport(line: number) {
   return (
-    `app/RoomApp.tsx:${line} has an import() outside its next/dynamic loaders, which may run before the Temporal polyfill. ` +
+    `app/RoomApp.root.tsx:${line} has an import() outside its next/dynamic loaders, which may run before the Temporal polyfill. ` +
     'Import app code only in a loader, in a statement after it awaits loadTemporalPolyfill().\n'
   );
 }
@@ -231,7 +231,7 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
       status: 1,
       stdout: '',
       stderr:
-        refusal('app/RoomApp.tsx', 'zod-temporal') +
+        refusal('app/RoomApp.root.tsx', 'zod-temporal') +
         refusal('src/polyfills/temporal.ts', 'temporal-polyfill') +
         refusal('instrumentation-client.ts', 'temporal-polyfill') +
         temporalUse('src/polyfills/temporal.ts', 4),
@@ -345,8 +345,8 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
         status: 1,
         stdout: '',
         stderr:
-          lazyRefusal('app/RoomApp.tsx', 'app/_feature/Feature.tsx') +
-          lazyRefusal('app/RoomApp.tsx', 'src/domain/thing.ts') +
+          lazyRefusal('app/RoomApp.root.tsx', 'app/_feature/Feature.tsx') +
+          lazyRefusal('app/RoomApp.root.tsx', 'src/domain/thing.ts') +
           lazyRefusal('instrumentation-client.ts', 'src/domain/thing.ts') +
           earlyImport(12) +
           earlyImport(13),
@@ -358,9 +358,9 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
         status: 1,
         stdout: '',
         stderr:
-          lazyRefusal('app/RoomApp.tsx', 'app/_feature/Feature.tsx') +
+          lazyRefusal('app/RoomApp.root.tsx', 'app/_feature/Feature.tsx') +
           unguarded(3) +
-          "app/RoomApp.tsx has 1 next/dynamic loaders, but Next's module graph has 0 next/dynamic entries imported from it. The check verifies each loader's source, so each must load a chunk of its own, and a route must render app/RoomApp.tsx. If Next marks next/dynamic entries another way, update scripts/check-entry-imports/graph.ts.\n",
+          "app/RoomApp.root.tsx has 1 next/dynamic loaders, but Next's module graph has 0 next/dynamic entries imported from it. The check verifies each loader's source, so each must load a chunk of its own, and a route must render app/RoomApp.root.tsx. If Next marks next/dynamic entries another way, update scripts/check-entry-imports/graph.ts.\n",
       });
     });
 
@@ -376,7 +376,7 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
       expect(await check('listed-module-uses-temporal')).toEqual({
         status: 1,
         stdout: '',
-        stderr: temporalUse('app/RoomApp.tsx', 4) + temporalUse('app/area/page.tsx', 7),
+        stderr: temporalUse('app/RoomApp.root.tsx', 4) + temporalUse('app/area/page.tsx', 7),
       });
     });
 

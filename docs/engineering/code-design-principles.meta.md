@@ -320,7 +320,7 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
 - **A deep module's earned internal layers never exempt UI code.** Otherwise any UI folder could call itself a deep module's layer and claim the exemption. Principle 4 words the threshold once, and _core and shell_ points there.
 - **"Of ours" stays out of kind 1.** It would let a non-wrapper build its props from a library component's props.
 - **A private helper function falls under the same-file helper rule.** It replaced the earlier "a private helper function is part of the component that passes the value on".
-- **The slot-rendering module counts as the root,** named by its job. The owner's root decision named `roomSlots.tsx` as its example.
+- **The slot-rendering module counts as the root,** named by its job. The owner's root decision named `roomSlots.tsx` as its example, on 2026-12-11. On 2026-12-12, #370 renamed it `RoomView.slots.tsx`.
 - **The child comes in as an element or `children`, or through `slots` for a container.** The owner named `slots` only for a container, and [React](react.md#code-design-principles) makes slots earned.
 - **"Is it that element, with extras?"** is the session's wording of the owner's is-a test.
 - **_Earned complexity_ now holds the #363 list's case.** The owner gave the reason as dependency inversion, before #372 limited inversion to received dependencies.

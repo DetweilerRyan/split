@@ -1,10 +1,10 @@
 import { redirect } from 'next/navigation';
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { createPageHide, PageHideContext } from './pageHide';
 import { type RoomServices, RoomView } from './RoomView';
 import { type EditorServices, type RoomSlotsConfig, roomSlots } from './RoomView.slots';
 import { createScheduler } from './scheduler';
-import { createRoomLoads } from './useRoomProvider';
+import { createRoomLoads } from './roomLoads';
 import { createItemId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { decodeRoomParam } from '@/domain/room/roomPath';
@@ -26,12 +26,12 @@ import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
 // Shared on purpose (contained state, docs/engineering/code-design-principles.md): every room this
 // tab opens keeps its one load across renders, since React discards `RoomRoot`'s state while it
 // suspends. Making it only makes an empty map, so importing this module starts nothing.
-const useRoomProvider = createRoomLoads<RoomProvider>();
+const openRoom = createRoomLoads<RoomProvider>();
 
 /**
  * Binds the browser's globals to what the room uses, as `RoomRoot`'s state. React may call it more
  * than once per room: it discards the state of a component that suspends before it mounts, as
- * `useRoomProvider` does on first render, and Strict Mode calls it twice. So it only builds objects,
+ * `RoomRoot` does on first render, and Strict Mode calls it twice. So it only builds objects,
  * and never starts anything. It runs only in the browser, since `RoomApp` loads this root with
  * `ssr: false`, so it needs no guard.
  */
@@ -113,7 +113,7 @@ export default function RoomViewRoot({ param }: { readonly param: unknown }) {
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   const [services] = useState(browserServices);
-  const provider = useRoomProvider(roomId, services.loadRoom);
+  const provider = use(openRoom(roomId, services.loadRoom));
   return (
     <PageHideContext value={services.pageHide}>
       <ViewerLocaleContext value={services.viewer}>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { RoomViewRoot } from '../../RoomApp';
+import { RoomViewRoot } from '../../RoomApp.root';
 
 /**
  * The room at `/r/<room>`. It only passes the raw parameter on: `RoomViewRoot` checks and decodes

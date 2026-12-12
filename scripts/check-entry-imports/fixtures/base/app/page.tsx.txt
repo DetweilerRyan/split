@@ -1,4 +1,4 @@
-import { Entry } from './RoomApp';
+import { Entry } from './RoomApp.root';
 export default function Page() {
   return <Entry />;
 }

@@ -133,7 +133,7 @@ describe('readLoaders', () => {
             '});',
           ].join('\n');
 
-          expect(readLoaders('app/RoomApp.tsx', source)).toEqual({
+          expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual({
             count: 1,
             unguarded: install.real && late ? [] : [4],
             temporal: [],
@@ -175,7 +175,7 @@ describe('readLoaders', () => {
           const runsLate = at === 'after' && install.real;
           const importsEarly = !reads && at !== 'after' && at !== 'top';
 
-          expect(readLoaders('app/RoomApp.tsx', source)).toEqual({
+          expect(readLoaders('app/RoomApp.root.tsx', source)).toEqual({
             count: 1,
             unguarded: install.real && late && !importsEarly ? [] : [4],
             temporal: reads && !runsLate ? [line] : [],

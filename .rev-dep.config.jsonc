@@ -56,32 +56,62 @@
           "allowImporters": ["**/*.test.{ts,tsx}", "**/*.stories.tsx", "**/*.testing.*"],
         },
         // Our own layers: src/sync/, src/services/, and every module under app/api/_<name>/, each a
-        // service module. Code below a composition root in app/, src/components/ and src/hooks/
-        // imports nothing from them, types included: the root passes in what it needs. Exempt by
-        // name only: the roots, the module that renders a container's slots for its root, tests,
-        // stories, test helpers, and the service modules themselves, which are one of the layers.
-        // The owner's decisions on #370 (docs/engineering/composition-roots.md).
+        // service module. Code below a composition root imports nothing from them, types
+        // included: the root passes in what it needs. The rule covers all of app/ and src/, so no
+        // other folder can pass them on (docs/engineering/composition-roots.md). Exempt by name
+        // only: the roots, a container's slots module, tests, stories, test helpers, setup files,
+        // and the layers themselves. The owner's decisions on #370 and #377; the entries below
+        // stop an exempt file from passing the layers on.
         {
           "files": ["src/sync/**/*", "src/services/**/*", "app/api/_*/**/*"],
-          "denyImporters": ["{app,src/components,src/hooks}/**/*"],
+          "denyImporters": ["{app,src}/**/*"],
           "ignoreMatches": [
             "app/**/route.ts",
             "app/**/page.tsx",
             "app/**/layout.tsx",
             "app/**/*.root.tsx",
             "app/**/*.slots.tsx",
+            "src/sync/**/*",
+            "src/services/**/*",
             "app/api/_*/**/*",
             "**/*.test.{ts,tsx}",
             "**/*.stories.tsx",
             "**/*.testing.*",
+            "**/*.setup.ts",
+            "**/*.global-setup.ts",
           ],
         },
-        // A container's `<Name>.slots.tsx`: only its root and stories may import it, as
-        // docs/engineering/react.md says, so the exemption above can't pass our own layers on to
-        // code below the root.
+        // Only a root imports a root: a route, page, layout, `*.root.tsx` or setup file. Tests
+        // and stories may too. The owner's decision on #377.
+        {
+          "files": [
+            "app/**/route.ts",
+            "app/**/page.tsx",
+            "app/**/layout.tsx",
+            "app/**/*.root.tsx",
+            "**/*.setup.ts",
+            "**/*.global-setup.ts",
+          ],
+          "allowImporters": [
+            "app/**/route.ts",
+            "app/**/page.tsx",
+            "app/**/layout.tsx",
+            "app/**/*.root.tsx",
+            "**/*.test.{ts,tsx}",
+            "**/*.stories.tsx",
+          ],
+        },
+        // A container's `<Name>.slots.tsx`: only a root and stories may import it, as
+        // docs/engineering/react.md says.
         {
           "files": ["app/**/*.slots.tsx"],
           "allowImporters": ["app/**/*.root.tsx", "**/*.stories.tsx"],
+        },
+        // Tests and stories: only other tests and stories may import them, so app code can't
+        // reach our own layers through one.
+        {
+          "files": ["**/*.test.{ts,tsx}", "**/*.stories.tsx"],
+          "allowImporters": ["**/*.test.{ts,tsx}", "**/*.stories.tsx"],
         },
       ],
       "unresolvedImportsDetection": { "enabled": true, "reportNonLiteralImports": true },

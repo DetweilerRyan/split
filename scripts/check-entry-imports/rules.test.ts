@@ -22,7 +22,7 @@ describe('isListed', () => {
     'app/global-error.tsx',
     'app/not-found.tsx',
     'app/global-not-found.tsx',
-    'app/RoomApp.tsx',
+    'app/RoomApp.root.tsx',
     'instrumentation-client.ts',
     'instrumentation-client.js',
     'src/instrumentation-client.ts',
@@ -63,7 +63,7 @@ describe('isAllowed', () => {
   it('allows a stylesheet, and a listed module', () => {
     expect(isAllowed(app('app/index.css'))).toBe(true);
     expect(isAllowed(app('app/r/[room]/room.module.css'))).toBe(true);
-    expect(isAllowed(app('app/RoomApp.tsx'))).toBe(true);
+    expect(isAllowed(app('app/RoomApp.root.tsx'))).toBe(true);
     expect(isAllowed(app('src/polyfills/temporal.ts'))).toBe(true);
   });
 
@@ -75,11 +75,15 @@ describe('isAllowed', () => {
 
 describe('lazyRule', () => {
   it("stops at RoomApp's next/dynamic entries, the loaders' chunks", () => {
-    expect(lazyRule(app('app/RoomApp.tsx'), app('app/_feature/Feature.tsx'), true)).toBe('loader');
+    expect(lazyRule(app('app/RoomApp.root.tsx'), app('app/_feature/Feature.tsx'), true)).toBe(
+      'loader',
+    );
   });
 
   it('walks any other import() from RoomApp, the routes or a package', () => {
-    expect(lazyRule(app('app/RoomApp.tsx'), app('app/_feature/Feature.tsx'), false)).toBe('walked');
+    expect(lazyRule(app('app/RoomApp.root.tsx'), app('app/_feature/Feature.tsx'), false)).toBe(
+      'walked',
+    );
     expect(lazyRule(app('app/page.tsx'), app('app/_feature/Feature.tsx'), true)).toBe('walked');
     expect(lazyRule(pkg('next'), pkg('next'), false)).toBe('walked');
   });
@@ -92,6 +96,6 @@ describe('lazyRule', () => {
       lazyRule(app('src/polyfills/dialogClosedBy.ts'), pkg('dialog-closedby-polyfill'), false),
     ).toBe('polyfill');
     expect(lazyRule(loader, pkg('dialog-closedby-polyfill'), false)).toBe('refused');
-    expect(lazyRule(loader, app('app/RoomApp.tsx'), false)).toBe('refused');
+    expect(lazyRule(loader, app('app/RoomApp.root.tsx'), false)).toBe('refused');
   });
 });
