@@ -1,8 +1,6 @@
 // A local oxlint JS plugin that keeps types from being published to every file. Its one rule,
-// `ambient/no-global-declarations`, reports `declare global`, a `global` block, `declare module`
-// with a quoted name, `export as namespace`, and a `.d.ts` with no top-level import or export,
-// through each of which a file can hand any file a type with no import for rev-dep to check.
-// ambient.md beside this file says what it reports and how to fix it.
+// `ambient/no-global-declarations`, reports each way a file can give every file a type with no
+// import for rev-dep to check. ambient.md beside this file says what it reports and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
 import type { NodeOf, Rule } from './rule.ts';
@@ -15,6 +13,12 @@ type ProgramNode = NodeOf<'Program'>;
 
 /** A top-level statement, as a file's root node holds it. */
 type Statement = ProgramNode['body'][number];
+
+/**
+ * A declaration file's name, which TypeScript keeps global without a top-level import or export:
+ * `.d.ts`, `.d.mts`, `.d.cts`, and `.d.<ext>.ts` for another file's types, such as `x.d.css.ts`.
+ */
+const DECLARATION_FILE = /\.d\.([^.]+\.)?[cm]?ts$/;
 
 /** The top-level statements that make a file a module, so that what it declares stays its own. */
 const MODULE_STATEMENTS: ReadonlySet<string> = new Set([
@@ -52,11 +56,11 @@ export const noGlobalDeclarations: Rule = {
     type: 'problem',
     docs: {
       description:
-        'Disallow `declare global`, `declare module`, `export as namespace` and a script-style `.d.ts`, which give every file a type',
+        'Disallow `declare global`, `declare module`, `export as namespace` and a script-style declaration file, which give every file a type',
     },
     messages: {
       script:
-        "Add `export {};` or an import, so this declaration file's types stay its own. A `.d.ts` with no top-level import or export gives every file its types with no import, so the import rules can't check where they come from (docs/engineering/dependency-direction.md).",
+        "Add `export {};` or an import, so this declaration file's types stay its own. A declaration file with no top-level import or export gives every file its types with no import, so the import rules can't check where they come from (docs/engineering/dependency-direction.md).",
       global:
         "Export the type from a module and import it where it's used. A `declare global` or `declare module` block gives every file its types with no import, so the import rules can't check where they come from (docs/engineering/dependency-direction.md).",
     },
@@ -72,10 +76,10 @@ export const noGlobalDeclarations: Rule = {
         context.report({ node, messageId: 'global' });
       },
       // A script-style declaration file. TypeScript's `moduleDetection: "force"` makes every other
-      // file a module, but leaves a `.d.ts` global.
+      // file a module, but leaves a declaration file global.
       Program(node) {
         if (
-          context.filename.endsWith('.d.ts') &&
+          DECLARATION_FILE.test(context.filename) &&
           node.body.length > 0 &&
           !node.body.some(makesModule)
         ) {
