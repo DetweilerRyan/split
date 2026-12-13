@@ -219,16 +219,9 @@ function useRiseWhileMounted(focusOnClose: FocusTarget | undefined) {
 function useClosing(discardWarning: DiscardWarning | undefined) {
   const risen = useRef(false);
   const fingerDown = useRef(false);
-  // The person agreed to lose what the sheet holds, so it isn't asked again on the way out.
-  const agreed = useRef(false);
   // The person kept what the sheet holds, and it's on its way back up from out of sight.
   const returning = useRef(false);
-
-  function mayClose() {
-    if (agreed.current || discardWarning === undefined) return true;
-    agreed.current = discardWarning.confirm(discardWarning.question);
-    return agreed.current;
-  }
+  const mayClose = useAgreeToClose(discardWarning);
 
   function closeIfOutOfSight(dialog: SheetScroller) {
     if (!risen.current || fingerDown.current || returning.current || !atTop(dialog)) return;
@@ -255,6 +248,20 @@ function useClosing(discardWarning: DiscardWarning | undefined) {
       fingerDown.current = fingers > 0;
       closeIfOutOfSight(dialog);
     },
+  };
+}
+
+/**
+ * Gives a function that says whether the sheet may close: always, with no `discardWarning`, and
+ * otherwise once the person agrees to its question. Once they have, it doesn't ask again, so the
+ * sheet asks only once on its way out.
+ */
+function useAgreeToClose(discardWarning: DiscardWarning | undefined) {
+  const agreed = useRef(false);
+  return () => {
+    if (agreed.current || discardWarning === undefined) return true;
+    agreed.current = discardWarning.confirm(discardWarning.question);
+    return agreed.current;
   };
 }
 
