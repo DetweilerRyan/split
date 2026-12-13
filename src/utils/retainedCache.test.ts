@@ -9,7 +9,7 @@ const config = { restAfterMs: 5000, evictAfterMs: 120_000 };
 function cacheUnderTest(delays = config) {
   const loads = controlledLoads<'lupa' | 'joes'>();
   const scheduler = fakeScheduler();
-  const cache = createRetainedCache(loads.load, delays, scheduler);
+  const cache = createRetainedCache({ load: loads.load, scheduler }, delays);
   return { cache, scheduler, calls: loads.calls };
 }
 
@@ -197,12 +197,159 @@ describe('createRetainedCache', () => {
     expect(scheduler.pending()).toBe(0);
   });
 
+  it('waits while a value has work in flight, then rests and disposes of it on the delays from when it went idle', async () => {
+    const { cache, scheduler, calls } = cacheUnderTest();
+    const shown = cache.retain('lupa');
+    calls[0]?.resolve();
+    await settled();
+    calls[0]?.busy();
+
+    shown.release();
+    scheduler.advance(10 * config.evictAfterMs);
+    expect(calls[0]?.events).toEqual([]);
+    expect(scheduler.pending()).toBe(0);
+    calls[0]?.idle();
+    scheduler.advance(config.restAfterMs - 1);
+    expect(calls[0]?.events).toEqual([]);
+    scheduler.advance(1);
+    expect(calls[0]?.events).toEqual(['rest']);
+    scheduler.advance(config.evictAfterMs - config.restAfterMs);
+
+    expect(calls[0]?.events).toEqual(['rest', 'dispose']);
+  });
+
+  it('waits again when its delays end for a value that turned busy after they started', async () => {
+    const { cache, scheduler, calls } = cacheUnderTest();
+    cache.retain('lupa').release();
+    calls[0]?.resolve();
+    await settled();
+    calls[0]?.busy();
+
+    scheduler.advance(10 * config.evictAfterMs);
+    expect(calls[0]?.events).toEqual([]);
+    calls[0]?.idle();
+
+    expect(calls[0]?.events).toEqual(['rest', 'dispose']);
+    expect(scheduler.pending()).toBe(0);
+  });
+
+  // Found by a soak run on #389.
+  it('rests no value it has disposed of, though the value calls a cancelled wait back', async () => {
+    const { cache, scheduler, calls } = cacheUnderTest({ restAfterMs: 1, evictAfterMs: 0 });
+    void cache.read('lupa');
+    calls[0]?.resolve();
+    await settled();
+    calls[0]?.busy();
+
+    scheduler.advance(1);
+    calls[0]?.idle();
+
+    expect(calls[0]?.events).toEqual(['dispose']);
+  });
+
+  it('stops waiting for a busy value once it is retained again', async () => {
+    const { cache, scheduler, calls } = cacheUnderTest();
+    const first = cache.retain('lupa');
+    calls[0]?.resolve();
+    await settled();
+    calls[0]?.busy();
+    first.release();
+
+    const second = cache.retain('lupa');
+    calls[0]?.idle();
+    scheduler.advance(10 * config.evictAfterMs);
+
+    expect(calls[0]?.events).toEqual([]);
+    second.release();
+    scheduler.advance(config.evictAfterMs);
+    expect(calls[0]?.events).toEqual(['rest', 'dispose']);
+  });
+
+  it('counts no holder when waking throws, and still rests and disposes of the value', async () => {
+    const { cache, scheduler, calls } = cacheUnderTest();
+    cache.retain('lupa').release();
+    calls[0]?.resolve();
+    await settled();
+    scheduler.advance(config.restAfterMs);
+    calls[0]?.throwFrom('wake');
+
+    expect(() => cache.retain('lupa')).toThrow('lupa#1 could not wake.');
+    scheduler.advance(config.evictAfterMs);
+
+    expect(calls[0]?.events).toEqual(['rest', 'wake', 'rest', 'dispose']);
+    expect(scheduler.pending()).toBe(0);
+  });
+
+  it('still disposes of a value on time when resting throws', async () => {
+    const { cache, scheduler, calls } = cacheUnderTest();
+    cache.retain('lupa').release();
+    calls[0]?.resolve();
+    await settled();
+    calls[0]?.throwFrom('rest');
+
+    expect(() => scheduler.advance(config.restAfterMs)).toThrow('lupa#1 could not rest.');
+    scheduler.advance(config.evictAfterMs - config.restAfterMs);
+
+    expect(calls[0]?.events).toEqual(['rest', 'dispose']);
+    expect(scheduler.pending()).toBe(0);
+  });
+
+  it('still drops a value whose dispose throws, so the next read loads it again', async () => {
+    const { cache, scheduler, calls } = cacheUnderTest();
+    cache.retain('lupa').release();
+    calls[0]?.resolve();
+    await settled();
+    scheduler.advance(config.restAfterMs);
+    calls[0]?.throwFrom('dispose');
+
+    expect(() => scheduler.advance(config.evictAfterMs)).toThrow('lupa#1 could not dispose.');
+    void cache.read('lupa');
+
+    expect(calls.map(({ value }) => value)).toEqual(['lupa#1', 'lupa#2']);
+  });
+
+  it('treats a value that throws when asked if it is idle as idle, so it is still let go', async () => {
+    const { cache, scheduler, calls } = cacheUnderTest();
+    const shown = cache.retain('lupa');
+    calls[0]?.resolve();
+    await settled();
+    calls[0]?.throwFrom('whenIdle');
+
+    expect(() => shown.release()).toThrow('lupa#1 could not tell when it is idle.');
+    expect(() => scheduler.advance(config.restAfterMs)).toThrow(
+      'lupa#1 could not tell when it is idle.',
+    );
+    expect(() => scheduler.advance(config.evictAfterMs - config.restAfterMs)).toThrow(
+      'lupa#1 could not tell when it is idle.',
+    );
+
+    expect(calls[0]?.events).toEqual(['rest', 'dispose']);
+  });
+
+  it('still resolves a value whose whenIdle throws as its load settles, and throws the error on from a timer', async () => {
+    const { cache, scheduler, calls } = cacheUnderTest();
+    const read = cache.read('lupa');
+    calls[0]?.throwFrom('whenIdle');
+    calls[0]?.resolve();
+
+    await expect(read).resolves.toBe('lupa#1');
+    expect(() => scheduler.advance(0)).toThrow('lupa#1 could not tell when it is idle.');
+    // Each delay asks again whether it's idle, which throws again, but it still goes.
+    expect(() => scheduler.advance(config.restAfterMs)).toThrow(
+      'lupa#1 could not tell when it is idle.',
+    );
+    expect(() => scheduler.advance(config.evictAfterMs - config.restAfterMs)).toThrow(
+      'lupa#1 could not tell when it is idle.',
+    );
+    expect(calls[0]?.events).toEqual(['rest', 'dispose']);
+  });
+
   it('gives each cache values of its own', () => {
     const loads = controlledLoads<'lupa'>();
     const scheduler = fakeScheduler();
 
-    void createRetainedCache(loads.load, config, scheduler).read('lupa');
-    void createRetainedCache(loads.load, config, scheduler).read('lupa');
+    void createRetainedCache({ load: loads.load, scheduler }, config).read('lupa');
+    void createRetainedCache({ load: loads.load, scheduler }, config).read('lupa');
 
     expect(loads.calls.map(({ value }) => value)).toEqual(['lupa#1', 'lupa#2']);
   });

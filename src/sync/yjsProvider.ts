@@ -41,6 +41,11 @@ export function indexedDbName(roomId: RoomId): IndexedDbName {
 export type OpenRoom = {
   readonly provider: RoomProvider;
   /**
+   * Calls `done` once Liveblocks has every edit this phone made to the room's document, at once if
+   * it has, and at most once. Returns a function that stops waiting.
+   */
+  readonly whenSynced: (done: () => void) => () => void;
+  /**
    * Closes the room's connection, so the other phones stop seeing this one, and keeps its
    * document, so `reconnect` picks up where it left off.
    */
@@ -189,10 +194,53 @@ function followWhoIsHere(
 }
 
 /**
+ * Restores the room's document from its IndexedDB database. It rejects if the database can't be
+ * opened, such as in a private window that refuses IndexedDB: y-indexeddb's `whenSynced` only ever
+ * resolves, so a failure to open would otherwise leave the room loading for good.
+ */
+async function restoreFromIndexedDb(roomId: RoomId, doc: Y.Doc) {
+  const name = indexedDbName(roomId);
+  const persistence = new IndexeddbPersistence(name, doc);
+  try {
+    await persistence._db;
+  } catch (cause) {
+    throw new Error(`Could not open the room's IndexedDB database "${name}".`, { cause });
+  }
+  await persistence.whenSynced;
+}
+
+/** What the room reads of the Yjs provider's sync status. */
+type YjsSyncStatus = {
+  readonly getStatus: () => 'loading' | 'synchronizing' | 'synchronized';
+  readonly on: (event: 'status', listener: (status: string) => void) => void;
+  readonly off: (event: 'status', listener: (status: string) => void) => void;
+};
+
+/**
+ * Calls `done` once `yjs` says Liveblocks has every edit this phone made, at once if it has. A
+ * room that has never synced since it opened is `loading`, and may hold edits made offline, so it
+ * waits too. Returns a function that stops waiting.
+ */
+function whenSynced(yjs: YjsSyncStatus, done: () => void): () => void {
+  if (yjs.getStatus() === 'synchronized') {
+    done();
+    return () => {};
+  }
+  function listener(status: string) {
+    if (status !== 'synchronized') return;
+    yjs.off('status', listener);
+    done();
+  }
+  yjs.on('status', listener);
+  return () => yjs.off('status', listener);
+}
+
+/**
  * The room at `roomId`, restored from IndexedDB and then connected, through the Liveblocks server
  * at `liveblocksBaseUrl`, such as the local dev server, or Liveblocks' own when it's `null`. Each
  * call enters the room afresh, so its caller keeps one open per room, and leaves it once done. A
- * setup that fails leaves the room before it rejects, so the next call starts again.
+ * setup that fails, such as when IndexedDB can't be opened, leaves the room before it rejects, so
+ * the next call starts again.
  */
 export async function openRoom(
   roomId: RoomId,
@@ -202,7 +250,7 @@ export async function openRoom(
   const liveblocks = enterLiveblocksRoom(roomId, liveblocksBaseUrl, deps);
   const doc = liveblocks.yjs.getYDoc();
   try {
-    await new IndexeddbPersistence(indexedDbName(roomId), doc).whenSynced;
+    await restoreFromIndexedDb(roomId, doc);
   } catch (error) {
     liveblocks.leave();
     throw error;
@@ -229,6 +277,7 @@ export async function openRoom(
         );
       },
     },
+    whenSynced: (done) => whenSynced(liveblocks.yjs, done),
     disconnect: () => liveblocks.room.disconnect(),
     reconnect: () => liveblocks.room.connect(),
     leave: liveblocks.leave,

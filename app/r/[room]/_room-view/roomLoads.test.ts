@@ -14,6 +14,10 @@ const config = { restAfterMs: 5000, evictAfterMs: 120_000 };
 function openRoom(title: string, record: (event: string) => void = () => {}): OpenedRoom<Room> {
   return {
     value: { title },
+    whenIdle: (done) => {
+      done();
+      return () => {};
+    },
     rest: () => record(`rest ${title}`),
     wake: () => record(`wake ${title}`),
     dispose: () => record(`dispose ${title}`),
@@ -25,7 +29,7 @@ describe('createRoomLoads', () => {
     const load = vi.fn<RoomLoader<OpenedRoom<Room>>>(() =>
       Promise.resolve(openRoom('Dinner at Lupa')),
     );
-    const rooms = createRoomLoads(load, config, fakeScheduler());
+    const rooms = createRoomLoads({ load, scheduler: fakeScheduler() }, config);
 
     await expect(rooms.read(lupa)).resolves.toEqual({ title: 'Dinner at Lupa' });
     expect(rooms.read(lupa)).toBe(rooms.read(lupa));
@@ -34,7 +38,7 @@ describe('createRoomLoads', () => {
 
   it('loads each room once while it is kept, through the loader', async () => {
     const load = vi.fn<RoomLoader<OpenedRoom<Room>>>((roomId) => Promise.resolve(openRoom(roomId)));
-    const rooms = createRoomLoads(load, config, fakeScheduler());
+    const rooms = createRoomLoads({ load, scheduler: fakeScheduler() }, config);
 
     await expect(rooms.retain(lupa).value).resolves.toEqual({ title: 'split-r1' });
     await expect(rooms.read(joes)).resolves.toEqual({ title: 'split-r2' });
@@ -48,7 +52,7 @@ describe('createRoomLoads', () => {
       Promise.resolve(openRoom('Dinner at Lupa', (event) => events.push(event))),
     );
     const scheduler = fakeScheduler();
-    const rooms = createRoomLoads(load, config, scheduler);
+    const rooms = createRoomLoads({ load, scheduler }, config);
     const shown = rooms.retain(lupa);
     await shown.value;
 
@@ -69,7 +73,7 @@ describe('createRoomLoads', () => {
       .mockRejectedValueOnce(refused)
       .mockResolvedValueOnce(openRoom('Dinner at Lupa'));
     const scheduler = fakeScheduler();
-    const rooms = createRoomLoads(load, config, scheduler);
+    const rooms = createRoomLoads({ load, scheduler }, config);
 
     const failed = rooms.read(lupa);
 
@@ -106,8 +110,8 @@ describe('createRoomLoads', () => {
       Promise.resolve(openRoom('Dinner at Lupa')),
     );
 
-    void createRoomLoads(load, config, fakeScheduler()).read(lupa);
-    void createRoomLoads(load, config, fakeScheduler()).read(lupa);
+    void createRoomLoads({ load, scheduler: fakeScheduler() }, config).read(lupa);
+    void createRoomLoads({ load, scheduler: fakeScheduler() }, config).read(lupa);
 
     expect(load).toHaveBeenCalledTimes(2);
   });

@@ -3,7 +3,9 @@ import * as Y from 'yjs';
 import { amountSchema } from '../domain/money/amount';
 import { defaultCurrencyCode } from '../domain/money/currency';
 import { participantIdSchema } from '../domain/receipt/roomSnapshot';
-import { roomIdSchema } from '../domain/room/roomId';
+import { type RoomId, roomIdSchema } from '../domain/room/roomId';
+import { createRetainedCache } from '../utils/retainedCache';
+import { fakeScheduler } from '../utils/scheduler.testing';
 import { itemIdsInTurn } from './receiptStore.testing';
 import { type OpenRoomDeps, openRoom, indexedDbName } from './yjsProvider';
 
@@ -42,6 +44,52 @@ function fakeAwareness(states: ReadonlyMap<number, unknown> = new Map()) {
 }
 
 /**
+ * The Yjs provider's sync status, starting at `status`, which `set` changes, telling its listeners
+ * as the real provider does.
+ */
+type FakeSyncStatus = {
+  readonly getStatus: () => string;
+  readonly on: (event: 'status', listener: (status: string) => void) => void;
+  readonly off: (event: 'status', listener: (status: string) => void) => void;
+  /** How many listeners wait on the status. */
+  readonly listening: () => number;
+  readonly set: (status: string) => void;
+};
+
+function fakeSyncStatus(status = 'synchronized'): FakeSyncStatus {
+  let current = status;
+  const listeners = new Set<(status: string) => void>();
+  return {
+    getStatus: () => current,
+    on: (_event, listener) => {
+      listeners.add(listener);
+    },
+    off: (_event, listener) => {
+      listeners.delete(listener);
+    },
+    listening: () => listeners.size,
+    set(next) {
+      current = next;
+      for (const listener of listeners) listener(next);
+    },
+  };
+}
+
+/**
+ * A y-indexeddb persistence as the real one behaves: `_db` settles as the database opens or fails
+ * to, and `whenSynced` only ever resolves, once the document is restored.
+ */
+function persistence(opened: Promise<unknown> = Promise.resolve({})) {
+  return {
+    _db: opened,
+    whenSynced: opened.then(
+      () => undefined,
+      () => new Promise(() => {}),
+    ),
+  };
+}
+
+/**
  * Liveblocks' client and Yjs provider, mocked: every room it enters has `status` and the document
  * `doc`, and its peers share their states through `awareness`.
  */
@@ -49,6 +97,7 @@ function mockLiveblocks(
   doc: Y.Doc = new Y.Doc(),
   awareness: FakeAwareness = fakeAwareness(),
   status = 'connecting',
+  sync: FakeSyncStatus = fakeSyncStatus(),
 ) {
   const room = {
     getStatus: () => status,
@@ -57,7 +106,7 @@ function mockLiveblocks(
     disconnect: vi.fn(),
   };
   mocks.createClient.mockReturnValue({ enterRoom: () => ({ room, leave: vi.fn() }) });
-  mocks.getYjsProviderForRoom.mockReturnValue({ getYDoc: () => doc, awareness });
+  mocks.getYjsProviderForRoom.mockReturnValue({ getYDoc: () => doc, awareness, ...sync });
   return room;
 }
 
@@ -65,7 +114,7 @@ describe('room sync provider selection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.IndexeddbPersistence.mockImplementation(function () {
-      return { whenSynced: Promise.resolve() };
+      return persistence();
     });
   });
 
@@ -106,10 +155,14 @@ describe('room sync provider selection', () => {
     });
     mocks.IndexeddbPersistence.mockImplementation(function (_name: string, persistedDoc: Y.Doc) {
       persistedDoc.getMap('meta').set('title', 'Restored locally');
-      return { whenSynced };
+      return { _db: Promise.resolve({}), whenSynced };
     });
     mocks.createClient.mockReturnValue(client);
-    mocks.getYjsProviderForRoom.mockReturnValue({ getYDoc: () => doc, awareness });
+    mocks.getYjsProviderForRoom.mockReturnValue({
+      getYDoc: () => doc,
+      awareness,
+      ...fakeSyncStatus(),
+    });
 
     const deps = roomDeps();
     const opening = openRoom(roomIdSchema.parse('split-lb'), null, deps);
@@ -398,17 +451,30 @@ describe('room sync provider selection', () => {
     provider.doc.destroy();
   });
 
-  it('leaves the room it entered when its setup fails, without connecting, and sets it up again on the next open', async () => {
+  it("rejects, leaving the room it entered without connecting, when IndexedDB can't be opened, and sets it up again on the next open", async () => {
     const room = mockLiveblocks();
     const leave = vi.fn();
     mocks.createClient.mockReturnValue({ enterRoom: () => ({ room, leave }) });
+    // As lib0's openDB rejects with the open request's error, such as a private window's refusal.
+    const refused = new DOMException(
+      'The operation failed for reasons unrelated to the database itself.',
+      'UnknownError',
+    );
     mocks.IndexeddbPersistence.mockImplementationOnce(function () {
-      return { whenSynced: Promise.reject(new Error('IndexedDB is unavailable')) };
+      return persistence(Promise.reject(refused));
     });
 
     const deps = roomDeps();
     const roomId = roomIdSchema.parse('split-re');
-    await expect(openRoom(roomId, null, deps)).rejects.toThrow('IndexedDB is unavailable');
+    const error: unknown = await openRoom(roomId, null, deps).catch(
+      (rejected: unknown) => rejected,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toHaveProperty(
+      'message',
+      'Could not open the room\'s IndexedDB database "splitsmart-p2p-split-re".',
+    );
+    expect(error).toHaveProperty('cause', refused);
     expect(leave).toHaveBeenCalledOnce();
     expect(room.connect).not.toHaveBeenCalled();
     const { provider } = await openRoom(roomId, null, deps);
@@ -416,6 +482,114 @@ describe('room sync provider selection', () => {
     expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'opening' });
     expect(mocks.IndexeddbPersistence).toHaveBeenCalledTimes(2);
     expect(leave).toHaveBeenCalledOnce();
+    provider.doc.destroy();
+  });
+});
+
+describe('waiting for the room to sync', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.IndexeddbPersistence.mockImplementation(function () {
+      return persistence();
+    });
+  });
+
+  it('says at once when Liveblocks already has every edit', async () => {
+    mockLiveblocks(new Y.Doc(), fakeAwareness(), 'connected', fakeSyncStatus('synchronized'));
+    const open = await openRoom(roomIdSchema.parse('split-sy'), null, roomDeps());
+    const done = vi.fn();
+
+    open.whenSynced(done);
+
+    expect(done).toHaveBeenCalledOnce();
+    open.provider.doc.destroy();
+  });
+
+  it.each(['synchronizing', 'loading'])(
+    'waits while the room is %s, until it is synchronized, then stops listening',
+    async (status) => {
+      const sync = fakeSyncStatus(status);
+      mockLiveblocks(new Y.Doc(), fakeAwareness(), 'connected', sync);
+      const open = await openRoom(roomIdSchema.parse('split-sy'), null, roomDeps());
+      const done = vi.fn();
+
+      open.whenSynced(done);
+      sync.set('synchronizing');
+      expect(done).not.toHaveBeenCalled();
+      sync.set('synchronized');
+      sync.set('synchronized');
+
+      expect(done).toHaveBeenCalledOnce();
+      expect(sync.listening()).toBe(0);
+      open.provider.doc.destroy();
+    },
+  );
+
+  it('stops waiting when told to', async () => {
+    const sync = fakeSyncStatus('synchronizing');
+    mockLiveblocks(new Y.Doc(), fakeAwareness(), 'connected', sync);
+    const open = await openRoom(roomIdSchema.parse('split-sy'), null, roomDeps());
+    const done = vi.fn();
+
+    open.whenSynced(done)();
+    sync.set('synchronized');
+
+    expect(done).not.toHaveBeenCalled();
+    expect(sync.listening()).toBe(0);
+    open.provider.doc.destroy();
+  });
+
+  /** The room, kept in a cache with the app's delays, as the room's root keeps it. */
+  async function cachedRoom(sync: FakeSyncStatus) {
+    const room = mockLiveblocks(new Y.Doc(), fakeAwareness(), 'connected', sync);
+    const scheduler = fakeScheduler();
+    const rooms = createRetainedCache(
+      {
+        load: async (roomId: RoomId) => {
+          const open = await openRoom(roomId, null, roomDeps());
+          return {
+            value: open.provider,
+            whenIdle: open.whenSynced,
+            rest: open.disconnect,
+            wake: open.reconnect,
+            dispose: open.leave,
+          };
+        },
+        scheduler,
+      },
+      { restAfterMs: 5000, evictAfterMs: 120_000 },
+    );
+    const shown = rooms.retain(roomIdSchema.parse('split-sy'));
+    const provider = await shown.value;
+    return { room, scheduler, shown, provider };
+  }
+
+  it('disconnects 5 s after an online phone leaves the room', async () => {
+    const { room, scheduler, shown, provider } = await cachedRoom(fakeSyncStatus('synchronized'));
+
+    shown.release();
+    scheduler.advance(4999);
+    expect(room.disconnect).not.toHaveBeenCalled();
+    scheduler.advance(1);
+
+    expect(room.disconnect).toHaveBeenCalledOnce();
+    provider.doc.destroy();
+  });
+
+  it('stays connected while edits made offline wait to reach Liveblocks, and disconnects 5 s after they do', async () => {
+    const sync = fakeSyncStatus('synchronized');
+    const { room, scheduler, shown, provider } = await cachedRoom(sync);
+    sync.set('synchronizing');
+
+    shown.release();
+    scheduler.advance(10 * 60 * 1000);
+    expect(room.disconnect).not.toHaveBeenCalled();
+    sync.set('synchronized');
+    scheduler.advance(4999);
+    expect(room.disconnect).not.toHaveBeenCalled();
+    scheduler.advance(1);
+
+    expect(room.disconnect).toHaveBeenCalledOnce();
     provider.doc.destroy();
   });
 });

@@ -47,7 +47,7 @@ describe('createScheduler', () => {
 
     expect(() => createScheduler(platform).after(ms, vi.fn())).toThrow(
       new RangeError(
-        `A timer's delay must be a whole number of milliseconds from 0 to 2147483647, not ${ms}.`,
+        `A timer's delay must be a whole number of milliseconds from 0 to 2147483647, not "${ms}".`,
       ),
     );
     expect(platform.setTimeout).not.toHaveBeenCalled();

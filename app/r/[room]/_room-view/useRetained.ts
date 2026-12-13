@@ -19,9 +19,15 @@ export type RetainedValues<Key, Value> = {
  */
 export function useRetained<Key, Value>(values: RetainedValues<Key, Value>, key: Key): Value {
   const { read, retain } = values;
-  // What the effect retained in place of what a render read, for the key it read.
+  // What the effect retained in place of what a render read, for the key it read. It's forgotten
+  // as soon as the key changes, so a key that comes back reads the cache afresh, not a value the
+  // cache may have dropped since. `read(key)` alone wouldn't do: the React Compiler keeps its
+  // result until `read` or `key` changes.
   const [replaced, replace] = useState<{ readonly key: Key; readonly value: Promise<Value> }>();
+  if (replaced !== undefined && replaced.key !== key) replace(undefined);
   const value = replaced?.key === key ? replaced.value : read(key);
+  // Children's effects run before this one in the same commit, so they may use the value before
+  // it's retained. Nothing can drop it in between: the cache's timers don't run mid-commit.
   useEffect(() => {
     const retained = retain(key);
     // The cache is the outside system here: it dropped what the render read, so show what it kept.
