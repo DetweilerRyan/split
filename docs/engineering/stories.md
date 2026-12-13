@@ -34,6 +34,7 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
 
 - **`npm run storybook`** starts the dev server on port 6006, on every interface, with telemetry off. It reloads as code changes.
 - **`npm run build-storybook`** writes a static build to `storybook-static/`, which `.gitignore` lists.
+- **A Vercel preview serves the static build at `/storybook/index.html`,** as [Deployment](deployment.md#storybook-on-previews) says.
 - **`npm test` runs each story as a test** in the `storybook` [Vitest project](testing/testing-conventions.md#which-project-a-test-belongs-in). A story fails when it throws, its `play` fails, or axe finds a violation.
 - **Fix an axe violation in the component,** never by changing a story's `parameters.a11y`. Ask the owner before changing a colour for contrast.
 - **Expect Storybook to warn that TypeScript 7 is unsupported** on every start and every Vitest run. Don't act on it: the owner rejected TypeScript 6, so Controls stay empty.

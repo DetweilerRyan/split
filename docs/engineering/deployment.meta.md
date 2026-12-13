@@ -26,6 +26,15 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 - **The `preview/` alias:** Vercel's [generated URLs page](https://vercel.com/docs/deployments/generated-urls) gives the branch alias as `<project-name>-git-<branch-name>-<scope-slug>.vercel.app`, and says Vercel truncates a label over 63 characters. It doesn't say how `/` in a branch name is written, so the procedure asks the owner for the alias when Vercel hasn't commented on the pull request.
 - **What would reopen it:** a paid plan, or a deployment limit that previews on every pull request fit within.
 
+## Storybook on previews
+
+- **Asked for by the owner** in a Claude Code session on 2026-12-13: "can we have a preview also run storybook so i can test 367". A preview already deploys the branch under review, so the owner can open its stories without running Storybook locally. Production gets nothing from it.
+- **Why a preview's own deploy, not a second Vercel project:** one project keeps one build count against Hobby's 100 a day, as [Which branches deploy](#which-branches-deploy) says, and needs no settings outside the repository.
+- **Why `package.json`, not a script in `scripts/`:** the command only chains programs that have their own checks, with no logic of its own to test. A preview's build runs it.
+- **Why it builds into `storybook-static/` and moves it,** checked locally on 2026-12-13 with Storybook 11.0.3 and Next.js 16.4.5: `@storybook/nextjs-vite` copies `public/` into its build, so `storybook build -o public/storybook` failed with "cannot copy ./public to a subdirectory of self".
+- **Why `index.html`,** checked the same day with `next start`: `/storybook/` answered 308 to `/storybook`, which answered 404, since Next.js serves `public/` files only by their full path. `/storybook/index.html` loaded and rendered a story in Chromium, with no failed request, since Storybook's build links its files relatively. `next.config.ts` then set headers only on `/r/:path*` and `/ingest`, and the repository had no `proxy.ts`.
+- **What would reopen it:** a preview build that outgrows Vercel's build time or output limits, or a production need for Storybook.
+
 ## The environment's variables
 
 - **Why the Vercel check,** on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7496331908): the owner said "there's no reason for the app to succesffuly deploy if it can't function."
