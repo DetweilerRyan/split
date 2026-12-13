@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { requireStarted } from './spawned.ts';
 
 /** The code mutation testing covers; tests and the feature contract aren't mutated. */
 const SCOPE = 'scripts/oxcrap';
@@ -108,9 +109,7 @@ function stryker(root: string, args: readonly string[]) {
     cwd: root,
     stdio: 'inherit',
   });
-  if (result.error !== undefined) {
-    throw new Error(`Couldn't run Stryker: ${result.error.message}`, { cause: result.error });
-  }
+  requireStarted('Stryker', result.error);
   return result.status ?? 1;
 }
 

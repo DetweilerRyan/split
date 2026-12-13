@@ -30,9 +30,16 @@ const FILE = 'src/domain/money/iso4217.json';
 /** What to do when a download fails. */
 const BY_HAND = 'Download it in a browser, then pass both files as arguments.';
 
-async function download(name: string): Promise<string> {
+/**
+ * The text of SIX's list `name`, fetched with `fetchList`. Throws when it can't be reached, keeping
+ * why as its `cause`, or when SIX answers with an error, saying to download it by hand.
+ */
+export async function download(
+  fetchList: (url: string) => Promise<Response>,
+  name: string,
+): Promise<string> {
   const url = `${SIX}/${name}`;
-  const response = await fetch(url).catch((error: unknown) => {
+  const response = await fetchList(url).catch((error: unknown) => {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`"${url}" couldn't be reached: ${reason}. ${BY_HAND}`, { cause: error });
   });
@@ -43,7 +50,9 @@ async function download(name: string): Promise<string> {
 }
 
 async function lists(args: readonly string[]): Promise<readonly [string, string]> {
-  if (args.length === 0) return [await download('list-one.xml'), await download('list-three.xml')];
+  if (args.length === 0) {
+    return [await download(fetch, 'list-one.xml'), await download(fetch, 'list-three.xml')];
+  }
   const [one, three] = args;
   if (args.length !== 2 || one === undefined || three === undefined) {
     throw new Error('Pass no arguments, or the paths of List One and List Three, in that order.');
@@ -74,9 +83,12 @@ async function main(args: readonly string[]): Promise<void> {
   console.log(`Minor units changed: ${changes.length === 0 ? 'none' : changes.join(', ')}.`);
 }
 
-try {
-  await main(process.argv.slice(2));
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
+// Run when called as a program; a test only imports what it checks.
+if (import.meta.main) {
+  try {
+    await main(process.argv.slice(2));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }

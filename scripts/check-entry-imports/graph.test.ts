@@ -166,6 +166,17 @@ describe('readGraph', () => {
     expect(() => readGraph(jsonl)).toThrow(refused(detail));
   });
 
+  it("keeps JSON's own error as the cause of a line that is not JSON", () => {
+    let thrown: unknown;
+    try {
+      readGraph('{"type":"meta"\n');
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toHaveProperty('cause.name', 'SyntaxError');
+  });
+
   it('refuses an export with fewer route lines than its meta line counts', () => {
     const [meta, ...rest] = exportOf(pageRoute('/'), pageRoute('/other')).split('\n');
     const cut = [meta, ...rest.slice(0, -1)].join('\n');

@@ -21,7 +21,7 @@ describe('next.config.ts', () => {
           [PRODUCTION_HOST]: 'split.detweiler.me',
         }),
       ).toThrow(
-        `A Vercel ${deployment} build needs its environment. Some environment variables are malformed:\n- ${SECRET_KEY} must be a Liveblocks secret key`,
+        `A Vercel "${deployment}" build needs its environment. Some environment variables are malformed:\n- ${SECRET_KEY} must be a Liveblocks secret key`,
       );
     },
   );
@@ -32,7 +32,7 @@ describe('next.config.ts', () => {
       expect(() =>
         nextConfig({ VERCEL_ENV: deployment, [SECRET_KEY]: 'sk_dev_123', [PRODUCTION_HOST]: '' }),
       ).toThrow(
-        `A Vercel ${deployment} build needs its environment. Some environment variables are malformed:\n- ${PRODUCTION_HOST} must be set: Vercel sets it on production and preview builds.`,
+        `A Vercel "${deployment}" build needs its environment. Some environment variables are malformed:\n- ${PRODUCTION_HOST} must be set: Vercel sets it on production and preview builds.`,
       );
     },
   );

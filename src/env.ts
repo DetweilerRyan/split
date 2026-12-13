@@ -204,7 +204,7 @@ export function checkDeployedEnv(variables: EnvVariables): void {
   const result = deployedEnvSchema.safeParse(variables);
   if (result.success) return;
   const reason = malformed(result.error.issues);
-  throw new Error(`A Vercel ${deployment} build needs its environment. ${reason.message}`, {
+  throw new Error(`A Vercel "${deployment}" build needs its environment. ${reason.message}`, {
     cause: reason,
   });
 }

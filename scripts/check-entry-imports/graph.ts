@@ -28,14 +28,18 @@ export type Graph = {
   readonly modules: ReadonlyMap<string, GraphModule>;
 };
 
-/** An error saying the export isn't in the form this module reads, with `detail`, and what to do. */
-export function formatError(detail: string): Error {
+/**
+ * An error saying the export isn't in the form this module reads, with `detail`, and what to do.
+ * `options` gives the error it wraps, if any, as its `cause`.
+ */
+export function formatError(detail: string, options?: Readonly<ErrorOptions>): Error {
   return new Error(
     `next analyze export's output isn't in the form scripts/check-entry-imports/graph.ts reads: ` +
       `${detail}. Next may have changed the format, which this check reads at schema_version ` +
       `${SCHEMA_VERSION}. Read node_modules/next/dist/docs/01-app/02-guides/package-bundling.md, ` +
       'then update graph.ts to read the new form. Keep the check failing until it does, since a ' +
       'misread graph could pass a module that breaks the app in Safari.',
+    options,
   );
 }
 
@@ -173,8 +177,8 @@ function parseLines(jsonl: string): readonly Line[] {
       let parsed: unknown;
       try {
         parsed = JSON.parse(line);
-      } catch {
-        throw formatError(`line ${index + 1} isn't JSON`);
+      } catch (error) {
+        throw formatError(`line ${index + 1} isn't JSON`, { cause: error });
       }
       if (!isLine(parsed) || typeof parsed.type !== 'string')
         throw formatError(`line ${index + 1} isn't an object with a string \`type\``);

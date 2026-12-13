@@ -23,6 +23,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { requireStarted } from './spawned.ts';
 
 // What counts as a change, and what each kind runs. A path in both runs both.
 /**
@@ -72,9 +73,7 @@ function run(command: string, args: readonly string[], cwd: string) {
     maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
   });
-  if (result.error !== undefined) {
-    throw new Error(`Couldn't run "${command}": ${result.error.message}`, { cause: result.error });
-  }
+  requireStarted(command, result.error);
   return { status: result.status, output: `${result.stdout}${result.stderr}`.trim() };
 }
 

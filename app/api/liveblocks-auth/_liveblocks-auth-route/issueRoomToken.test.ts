@@ -120,14 +120,20 @@ describe('issuing a room token', () => {
     });
   });
 
-  it("answers that the server isn't set up when Liveblocks refuses the secret key", async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  it("answers that the server isn't set up, and logs why, when Liveblocks refuses the secret key", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { tokenIssuer } = fakeTokenIssuer(new ServerNotSetUpError('refused'));
 
     const response = await issueRoomToken(tokenIssuer, body({ room: roomId, userId }), route);
 
     expect(response.status).toBe(500);
     expect(await response.text()).toBe("SplitSmart's server isn't set up to open rooms.");
+    expect(loggedLine(error.mock.calls)).toMatchObject({
+      name: 'ServerNotSetUpError',
+      message: 'refused',
+      ...route,
+      details: { roomId, userId },
+    });
   });
 
   it('answers that Liveblocks can be tried again, and logs why, when it issues no token', async () => {

@@ -183,7 +183,7 @@ describe('checkDeployedEnv', () => {
         });
       }).toThrow(
         new Error(
-          `A Vercel ${deployment} build needs its environment. Some environment variables are malformed:\n${HOST_MISSING}`,
+          `A Vercel "${deployment}" build needs its environment. Some environment variables are malformed:\n${HOST_MISSING}`,
         ),
       );
     },
@@ -194,7 +194,7 @@ describe('checkDeployedEnv', () => {
       checkDeployedEnv({ VERCEL_ENV: 'production' });
     }).toThrow(
       new Error(
-        'A Vercel production build needs its environment. Some environment variables are malformed:\n' +
+        'A Vercel "production" build needs its environment. Some environment variables are malformed:\n' +
           `- ${SECRET} must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page.\n` +
           HOST_MISSING,
       ),

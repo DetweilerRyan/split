@@ -14,6 +14,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkableModule, isTooling, type Output, readModuleTests } from './example-tests.ts';
+import { requireStarted } from './spawned.ts';
 
 /** The prefix of the folder the throwaway configs go in, at the root; `.gitignore` lists it. */
 export const CONFIG_FOLDER_PREFIX = '.property-only-mutants-';
@@ -274,9 +275,7 @@ if (import.meta.main) {
     root,
     (configFile) => {
       const result = spawnSync(stryker, ['run', configFile], { cwd: root, stdio: 'inherit' });
-      if (result.error !== undefined) {
-        throw new Error(`Couldn't run Stryker: ${result.error.message}`, { cause: result.error });
-      }
+      requireStarted('Stryker', result.error);
       return result.status ?? 1;
     },
     console,
