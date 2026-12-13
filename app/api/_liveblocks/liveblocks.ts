@@ -41,6 +41,28 @@ export class ServerNotSetUpError extends Error {
   override readonly name = 'ServerNotSetUpError';
 }
 
+/**
+ * The rooms' service answered a call with a status other than success. It keeps the status, and,
+ * as its `cause`, the error the service's client threw for that answer, if it threw one. A call
+ * that got no answer, such as a timeout or a failed connection, rejects with its own error instead.
+ * A refused secret key is the `cause` of a `ServerNotSetUpError`.
+ */
+export class RoomServiceError extends Error {
+  override readonly name = 'RoomServiceError';
+  readonly #status: number;
+
+  /** `answer` is what the service said, such as the body of its answer or its error's message. */
+  constructor(status: number, answer: string, options?: Readonly<ErrorOptions>) {
+    super(`Liveblocks answered "${String(status)}": ${answer}`, options);
+    this.#status = status;
+  }
+
+  /** The status the service answered with. It has no setter, so assigning to it throws. */
+  get status(): number {
+    return this.#status;
+  }
+}
+
 /** Whether `error` says the server isn't set up to reach the rooms' service. */
 export function isServerNotSetUp(error: unknown): boolean {
   return error instanceof ServerNotSetUpError;
@@ -48,8 +70,9 @@ export function isServerNotSetUp(error: unknown): boolean {
 
 /**
  * A room provisioner over the Liveblocks project of the client `getClient` gives, read on each
- * call. A call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`. A
- * refused key rejects with a `ServerNotSetUpError`, as does `getClient` when it throws one.
+ * call. A call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`. A call
+ * Liveblocks refuses rejects with a `RoomServiceError`, and a refused key with a
+ * `ServerNotSetUpError`, as does `getClient` when it throws one.
  */
 export function liveblocksRoomProvisioner(
   getClient: () => Liveblocks,
@@ -62,13 +85,15 @@ export function liveblocksRoomProvisioner(
     create: async (roomId) => {
       // No default access: a browser joins with a token for this room, from
       // liveblocksRoomTokenIssuer.
-      await keyChecked(getClient().createRoom(roomId, { defaultAccesses: [] }, options()));
+      await withRoomServiceErrors(
+        getClient().createRoom(roomId, { defaultAccesses: [] }, options()),
+      );
     },
     write: async (roomId, update) => {
-      await keyChecked(getClient().sendYjsBinaryUpdate(roomId, update, {}, options()));
+      await withRoomServiceErrors(getClient().sendYjsBinaryUpdate(roomId, update, {}, options()));
     },
     delete: async (roomId) => {
-      await keyChecked(getClient().deleteRoom(roomId, options()));
+      await withRoomServiceErrors(getClient().deleteRoom(roomId, options()));
     },
   };
 }
@@ -88,8 +113,9 @@ const issuedToken = z.object({ token: z.string() });
 
 /**
  * A room token issuer over the Liveblocks project of the client `getClient` gives, read on each
- * call. A call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`. A
- * refused key rejects with a `ServerNotSetUpError`, as does `getClient` when it throws one.
+ * call. A call Liveblocks hasn't answered after `timeoutMs` rejects with a `TimeoutError`. A call
+ * Liveblocks refuses rejects with a `RoomServiceError`, and a refused key with a
+ * `ServerNotSetUpError`, as does `getClient` when it throws one.
  */
 export function liveblocksRoomTokenIssuer(
   getClient: () => Liveblocks,
@@ -102,16 +128,10 @@ export function liveblocksRoomTokenIssuer(
         getClient().prepareSession(userId).allow(roomId, ['room:write']).authorize(),
         timeoutMs,
       );
-      if (status === 401 || status === 403) {
-        throw new ServerNotSetUpError(
-          `Liveblocks refused LIVEBLOCKS_SECRET_KEY (${String(status)}: ${body}).`,
-        );
-      }
-      if (status !== 200) {
-        throw new Error(`Liveblocks didn't issue a token (${String(status)}: ${body}).`, {
-          cause: error,
-        });
-      }
+      // `authorize()` gives `error` only when the call never got an answer, such as a failed
+      // connection, which passes through as the provisioner's calls do.
+      if (error !== undefined) throw error;
+      if (status !== 200) throw roomServiceFailure(status, body, {});
       return issuedToken.parse(JSON.parse(body)).token;
     },
   };
@@ -166,16 +186,35 @@ export function keepClientOnFirstUse(readEnv: () => ServerEnv): () => Liveblocks
   };
 }
 
-/** `call`, with Liveblocks' refusal of the secret key turned into a `ServerNotSetUpError`. */
-async function keyChecked<T>(call: Promise<T>): Promise<T> {
+/**
+ * `call`, with each status Liveblocks answers it with turned into a `RoomServiceError` that keeps
+ * Liveblocks' error as its `cause`, as `roomServiceFailure` sorts it. A timeout or a failed
+ * connection passes through as it is, since it carries no status.
+ */
+async function withRoomServiceErrors<T>(call: Promise<T>): Promise<T> {
   try {
     return await call;
   } catch (error) {
-    if (error instanceof LiveblocksError && (error.status === 401 || error.status === 403)) {
-      throw new ServerNotSetUpError(
-        `Liveblocks refused LIVEBLOCKS_SECRET_KEY (${String(error.status)}: ${error.message}).`,
-      );
+    if (error instanceof LiveblocksError) {
+      throw roomServiceFailure(error.status, error.message, { cause: error });
     }
     throw error;
   }
+}
+
+/**
+ * A `RoomServiceError` for Liveblocks' `status` and `answer`, or, when Liveblocks refused the secret
+ * key with a 401 or 403, a `ServerNotSetUpError` with that error as its `cause`. The routes answer
+ * the browser with neither status, since its client stops retrying on them.
+ */
+function roomServiceFailure(
+  status: number,
+  answer: string,
+  options: Readonly<ErrorOptions>,
+): Error {
+  const failure = new RoomServiceError(status, answer, options);
+  if (status !== 401 && status !== 403) return failure;
+  return new ServerNotSetUpError(`Liveblocks refused LIVEBLOCKS_SECRET_KEY: ${failure.message}`, {
+    cause: failure,
+  });
 }

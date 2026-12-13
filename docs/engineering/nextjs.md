@@ -21,7 +21,7 @@ Only a composition root names a global, as [_core and shell_](code-design-princi
 - **These files are roots:**
   - a `route.ts`, `page.tsx` or `layout.tsx` under `app/`;
   - a `*.root.tsx` under `app/`, given only to the modules [Containers](react.md#containers) names;
-  - an entry point a tool runs, such as `next.config.ts`, `instrumentation-client.ts`, or a test's setup or global setup file.
+  - an entry point a tool runs, such as `next.config.ts`, `instrumentation.ts`, `instrumentation-client.ts`, or a test's setup or global setup file.
 - **List a new setup file in [`.oxlintrc.json`](../../.oxlintrc.json)'s exemptions,** which name each one by its path.
 - **Import a route, page, layout or `*.root.tsx` only as [Composition roots](composition-roots.md#the-strict-import-rule) allows.**
 - **Bind browser globals in a client root,** a `*.root.tsx`. A server page can't reach `window`, and can't pass a function to a client component.

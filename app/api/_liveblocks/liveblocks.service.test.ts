@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { Liveblocks } from '@liveblocks/node';
+import { Liveblocks, LiveblocksError } from '@liveblocks/node';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import * as Y from 'yjs';
 import { createRoomId } from '@/domain/room/roomId';
@@ -9,6 +9,7 @@ import { LIVEBLOCKS_DEV_SECRET_KEY } from '../../../e2e/liveblocksDevServer';
 import { z } from 'zod';
 import { createSessionUserId } from '@/domain/user/sessionUserId';
 import {
+  RoomServiceError,
   ServerNotSetUpError,
   type RoomProvisioner,
   liveblocksClient,
@@ -25,6 +26,9 @@ const env: ServerEnv = {
 };
 /** How long one call may take, as the routes set it. */
 const CALL_TIMEOUT_MS = 8_000;
+/** What Liveblocks' dev server says when it refuses a secret key. */
+const KEY_REFUSED = "Invalid secret key. You can only use 'sk_localdev' as a secret key";
+
 /** Reads what the module under test wrote, through Liveblocks' own client. */
 const liveblocks = new Liveblocks({ secret: LIVEBLOCKS_DEV_SECRET_KEY, baseUrl });
 
@@ -50,9 +54,14 @@ describe("Liveblocks' rooms", () => {
     const roomId = createRoomId(() => crypto.randomUUID());
     await provisioner.create(roomId);
 
-    await expect(provisioner.create(roomId)).rejects.toThrow(
-      `Room with id "${roomId}" already exists.`,
+    const refusal = provisioner.create(roomId);
+
+    await expect(refusal).rejects.toStrictEqual(
+      new RoomServiceError(409, `Room with id "${roomId}" already exists.`, {
+        cause: expect.any(LiveblocksError),
+      }),
     );
+    await expect(refusal).rejects.toHaveProperty('status', 409);
   });
 
   it("writes an update into the room's document", async () => {
@@ -69,12 +78,17 @@ describe("Liveblocks' rooms", () => {
   it("refuses to write to a room that doesn't exist", async () => {
     const roomId = createRoomId(() => crypto.randomUUID());
 
-    await expect(
-      liveblocksRoomProvisioner(() => liveblocksClient(env), CALL_TIMEOUT_MS).write(
-        roomId,
-        titled('Taverna'),
-      ),
-    ).rejects.toThrow(`Room with id "${roomId}" not found.`);
+    const refusal = liveblocksRoomProvisioner(() => liveblocksClient(env), CALL_TIMEOUT_MS).write(
+      roomId,
+      titled('Taverna'),
+    );
+
+    await expect(refusal).rejects.toStrictEqual(
+      new RoomServiceError(404, `Room with id "${roomId}" not found.`, {
+        cause: expect.any(LiveblocksError),
+      }),
+    );
+    await expect(refusal).rejects.toHaveProperty('status', 404);
   });
 
   it("deletes a room that doesn't exist without refusing", async () => {
@@ -104,11 +118,16 @@ describe("Liveblocks' rooms", () => {
       CALL_TIMEOUT_MS,
     );
 
-    await expect(provisioner.create(createRoomId(() => crypto.randomUUID()))).rejects.toStrictEqual(
+    const refusal = provisioner.create(createRoomId(() => crypto.randomUUID()));
+
+    await expect(refusal).rejects.toStrictEqual(
       new ServerNotSetUpError(
-        "Liveblocks refused LIVEBLOCKS_SECRET_KEY (403: Invalid secret key. You can only use 'sk_localdev' as a secret key).",
+        `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403": ${KEY_REFUSED}`,
+        { cause: new RoomServiceError(403, KEY_REFUSED, { cause: expect.any(LiveblocksError) }) },
       ),
     );
+    await expect(refusal).rejects.toHaveProperty('cause.status', 403);
+    await expect(refusal).rejects.toHaveProperty('cause.cause.status', 403);
   });
 });
 
@@ -159,19 +178,23 @@ describe("Liveblocks' tokens", () => {
       CALL_TIMEOUT_MS,
     );
 
-    await expect(
-      tokenIssuer.issue(
-        createRoomId(() => crypto.randomUUID()),
-        createSessionUserId(() => crypto.randomUUID()),
-      ),
-    ).rejects.toStrictEqual(
+    const refusal = tokenIssuer.issue(
+      createRoomId(() => crypto.randomUUID()),
+      createSessionUserId(() => crypto.randomUUID()),
+    );
+
+    await expect(refusal).rejects.toStrictEqual(
       new ServerNotSetUpError(
-        `Liveblocks refused LIVEBLOCKS_SECRET_KEY (403: {"error":"Forbidden","message":"Invalid secret key. You can only use 'sk_localdev' as a secret key"}).`,
+        `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403": {"error":"Forbidden","message":"${KEY_REFUSED}"}`,
+        {
+          cause: new RoomServiceError(403, `{"error":"Forbidden","message":"${KEY_REFUSED}"}`),
+        },
       ),
     );
+    await expect(refusal).rejects.toHaveProperty('cause.status', 403);
   });
 
-  it("rejects, naming Liveblocks, when it can't be reached", async () => {
+  it("rejects with the failed connection's own error when Liveblocks can't be reached", async () => {
     const tokenIssuer = liveblocksRoomTokenIssuer(
       () =>
         liveblocksClient({
@@ -186,7 +209,7 @@ describe("Liveblocks' tokens", () => {
         createRoomId(() => crypto.randomUUID()),
         createSessionUserId(() => crypto.randomUUID()),
       ),
-    ).rejects.toThrow("Liveblocks didn't issue a token (503: ");
+    ).rejects.toThrow(new TypeError('fetch failed'));
   });
 });
 

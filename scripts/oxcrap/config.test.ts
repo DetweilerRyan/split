@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS, merge, OPTIONS, parseConfig } from './config.ts';
+import { ConfigError, DEFAULTS, merge, OPTIONS, parseConfig } from './config.ts';
 import schemaFile from './configuration_schema.json' with { type: 'json' };
 
 const schema = schemaFile as {
@@ -42,6 +42,13 @@ describe('parseConfig', () => {
     ['{ "files": ', 'unfinished JSON'],
   ])('refuses JSON5 and JavaScript syntax that oxlint refuses too: %s', (text) => {
     expect(() => parseConfig(text, 'c.json')).toThrow(/^c\.json isn't valid JSON at 1:\d+: /);
+  });
+
+  it('throws a ConfigError, named for its class, on a config it can’t read', () => {
+    expect(() => parseConfig('{ "files": ', 'c.json')).toThrow(ConfigError);
+    expect(() => parseConfig('{ "files": ', 'c.json')).toThrow(
+      expect.objectContaining({ name: 'ConfigError' }),
+    );
   });
 
   it('says where the JSON goes wrong, by line and column', () => {

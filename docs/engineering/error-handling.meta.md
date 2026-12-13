@@ -21,3 +21,39 @@ Why [error-handling.md](error-handling.md)'s principles are as they are. Read it
 - **Shore's objection, answered:** he warns "We don't want the application to crash just because there's a typo in a configuration file" once it's deployed. Here the build fails instead, so the broken version never reaches people.
 - **Fallbacks are rarely tested:** Amazon's Builders' Library, [Avoiding fallback in distributed systems](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems), says fallback paths rarely run in production, so they hide faults. That backs giving a setting a default only when the app works fully without it.
 - **What would reopen it:** a service the app needs that it could work around without hiding the failure.
+
+## Error classes and messages
+
+- **Settled on [#380](https://github.com/DetweilerRyan/split/issues/380),** after the [research](https://github.com/DetweilerRyan/split/issues/380#issuecomment-7657119870) the owner asked for, by the [owner's decisions](https://github.com/DetweilerRyan/split/issues/380#issuecomment-7657600344) of 2026-12-12. The research comment holds the sources this section doesn't quote.
+- **Where it started:** a draft rule on [#377](https://github.com/DetweilerRyan/split/pull/377#issuecomment-7656764652): "An error keeps the values it's about as readonly fields, names them in its message in quotes, and keeps what it caught as `cause`." The owner split it out to #380 on [2026-12-12](https://github.com/DetweilerRyan/split/pull/377#issuecomment-7657053080). Its two reviews there were read as material, not decisions.
+- **Scope,** the owner's decision 1: "the custom-error-class rule covers `app/` and `src/` only. Errors in `scripts/` stay a plain `Error` with their values quoted." A dev tool's error reaches only a developer's terminal, with no production log and nobody affected.
+  - **Not chosen:** the draft's "every error about a value" gets a class.
+  - **"When you write or change" an error,** the session's call from the review of 13a0366, so the errors already in `scripts/` aren't wrong at once. [#383](https://github.com/DetweilerRyan/split/issues/383) tracks them. The wrong example, a new class in a script, records the decision.
+  - **The two classes in `scripts/oxcrap/`,** `ConfigError` and `ParseError` on 2026-12-12, stayed, and gained a `name`, as the decisions' "still to do" asked.
+- **When to define a class:** the research found a class earns its place when something tells it apart: a handler's `instanceof`, or a tracker's grouping and filtering. Joyent's split of operational and programmer errors, via [Node Best Practices 2.3](https://github.com/goldbergyoni/nodebestpractices#2-error-handling-practices), and [Effect](https://effect.website/docs/error-management/two-error-types/)'s failures and defects draw the same line.
+  - **Not taken:** a `Result` type, such as [neverthrow](https://github.com/supermacro/neverthrow), which would be a dependency. Returning `null` or a refusal value already does the same without one.
+  - **No `code` field** until something reads one.
+  - **Why values go in fields:** a caller reads them now, and a tracker could group on them later. On 2026-12-12, the server's log line held an error's name, message and stack, not its fields. The review of 13a0366 asked for this reason in place of grouping in a log.
+- **A fixed `name`:** it becomes the error's type in a tracker. OTel records it as `exception.type`, and says [`error.type`](https://opentelemetry.io/docs/specs/semconv/registry/attributes/error/) "SHOULD be predictable, and SHOULD have low cardinality."
+- **A private field behind a getter,** the owner's decision on [#377](https://github.com/DetweilerRyan/split/pull/377#issuecomment-7656862903), on the comment "we should probably use the javascript readonly syntax so that it's actually readonly at runtime". TypeScript's `readonly` is erased at runtime.
+- **`cause`, a library's included,** the owner's reversal on [#382](https://github.com/DetweilerRyan/split/pull/382#issuecomment-7657961902), 2026-12-12: "we should be attaching errors as causes so that we preserve the original stack trace." It withdrew a session draft, from the review of 13a0366, that kept a library error that can name a room out of `cause`. [Observability's sidecar](observability.meta.md#room-ids-in-logs-decided-then-reversed) records the reversal. Sentry's [LinkedErrors](https://docs.sentry.io/platforms/javascript/configuration/integrations/linkederrors/) follows `error.cause` up to 5 levels, so a dropped `cause` loses the root error.
+- **Values in quotes:** with a stack trace, [Sentry](https://docs.sentry.io/concepts/data-management/event-grouping/) groups by the stack, so quoted values don't split an issue. Quotes show where a value starts and ends.
+- **What to do,** the owner's decision 2: "a message names what to do only where a person, an agent or the screen acts on the error. An unexpected failure that wraps a `cause` may say only what went wrong."
+  - **Not chosen:** "what to do" on every error, which _Deep modules_ said before #380. That principle now links here.
+  - **Why:** none of the research's sources requires one on every error. An internal error that code catches needs what failed, on which values, and its `cause`.
+- **The screen's own words:** from the draft rule on #377, and [Wording](../user-experience/wording.md#messages) owns how they're worded. Next also replaces a server error's message with a generic one in production (`01-app/03-api-reference/03-file-conventions/error.md`, Next 16.4.5).
+- **#379's errors, re-judged on #380,** 2026-12-12:
+  - The plain `Error` for a token Liveblocks didn't issue already kept `cause` on 2026-12-12, from 429ef7c.
+  - The owner then asked, on [#382](https://github.com/DetweilerRyan/split/pull/382#issuecomment-7657878947): "i want to make sure the status isn't lost. do some research on the types of status' that liveblocks returns and consider making a custom error for each one."
+
+## Liveblocks' statuses
+
+- **One `RoomServiceError` with the status as a field, not a class per status,** the session's call on #380's pull request, 2026-12-12, after the research the owner asked for. No SDK it read makes a class per status: Stripe, AWS, Octokit and Google each keep the status as a field. The owner confirmed it on [#382](https://github.com/DetweilerRyan/split/pull/382#issuecomment-7665614068), 2026-12-12: "Yes, keep it".
+- **A refused key stays a `ServerNotSetUpError`,** since the routes answer it differently. Its `cause` is the `RoomServiceError` carrying the 401 or 403.
+- **Every other status Liveblocks answers becomes a `RoomServiceError`,** from the token issuer and from the provisioner, with Liveblocks' error or body in its message, and the `LiveblocksError` or network error as its `cause`.
+- **A timeout or a failed connection with no status passes through as it is,** the session's call: it has no status to keep, and the routes already treat it as any other failure. The token issuer first wrapped a failed connection in a `RoomServiceError` with Liveblocks' 503; the round-2 review of 4f91360 had it rethrow the error, as the provisioner does.
+- **`ServerNotSetUpError` keeps taking its message whole,** the session's call after the round-2 review. Its two callers give different reasons: a setting the environment's parser refused, or Liveblocks' refusal of the key. It holds no values of its own to build a message from, and the MCP route already wraps its message in a sentence of its own.
+- **The routes' answers didn't change:** not set up gives 500, and anything else 503. They never pass on a 401 or 403, since the browser's client stops retrying on those.
+- **Known limits,** checked in `@liveblocks/node` on 2026-12-12:
+  - its `authorize()`, which issues a token, turns every 5xx into 503, so the issuer's errors can't tell them apart;
+  - it returns no headers, so `Retry-After` is lost.

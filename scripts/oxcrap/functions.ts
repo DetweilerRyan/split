@@ -62,7 +62,9 @@ const SIMPLE_STATEMENTS = new Set([
   'ExportDefaultDeclaration',
 ]);
 
-export class ParseError extends Error {}
+export class ParseError extends Error {
+  override readonly name = 'ParseError';
+}
 
 /** Converts UTF-16 offsets in `source` to lines and columns. */
 export function positions(source: string) {
