@@ -1,8 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { ToastContext } from './Toast';
 import { useIdentity } from './useIdentity';
-import { type CopyTarget, useSharing } from './useSharing';
-import type { Scheduler } from './scheduler';
+import { useSharing } from './useSharing';
 import { useToast } from './useToast';
 import type {
   Participant,
@@ -131,10 +130,18 @@ export type RoomConnection = {
 export type RoomViewDeps = {
   /** The room's store and presence. */
   readonly connection: RoomConnection;
-  /** Where the room's link and summary are copied to. */
-  readonly clipboard: CopyTarget;
+  /**
+   * Where the room's link and summary are copied to: the system clipboard, which is missing
+   * outside a secure context.
+   */
+  readonly clipboard: Pick<Clipboard, 'writeText'> | undefined;
   /** What times the toast. */
-  readonly scheduler: Scheduler;
+  readonly scheduler: {
+    /** The time in milliseconds on a monotonic clock, which only measures how long passed. */
+    readonly now: () => number;
+    /** Calls `done` after `ms` milliseconds. Returns a function that cancels it, if it hasn't run. */
+    readonly after: (ms: number, done: () => void) => () => void;
+  };
   /** The identity you last used in each room, kept on this device. */
   readonly savedIdentity: {
     readonly read: (roomId: RoomId) => ParticipantId | null;

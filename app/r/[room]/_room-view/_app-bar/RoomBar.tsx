@@ -1,7 +1,6 @@
 import { Pencil, Share2, Store, UserRound } from 'lucide-react';
 import type { Participant, WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
-import type { Scheduler } from '../scheduler';
 import { MoreMenu } from './MoreMenu';
 import { ShareButton } from './ShareButton';
 import { useSettledStatus } from './useSettledStatus';
@@ -17,7 +16,12 @@ type RoomBarProps = {
   readonly onShare: () => void;
   readonly onDetails: () => void;
   /** What times the wait before the room's status is announced. Pass the same one every render. */
-  readonly scheduler: Scheduler;
+  readonly scheduler: {
+    /** The time in milliseconds on a monotonic clock, which only measures how long passed. */
+    readonly now: () => number;
+    /** Calls `done` after `ms` milliseconds. Returns a function that cancels it, if it hasn't run. */
+    readonly after: (ms: number, done: () => void) => () => void;
+  };
   /** How long, in milliseconds, the room's status must stay the same before it's announced. */
   readonly statusSettlesMs: number;
   /** Where the caller places it, such as `sticky top-0`; merged with its own classes. */

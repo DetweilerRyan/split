@@ -342,7 +342,7 @@ The session made these on #371 on 2026-12-11, and on [#375](https://github.com/D
 
 ### Code that broke the rule on 2026-12-11
 
-[#374](https://github.com/DetweilerRyan/split/issues/374) is open to fix each one not marked otherwise.
+[#376](https://github.com/DetweilerRyan/split/issues/376) fixes each one not marked otherwise. They were filed on #374 first, and moved to it on 2026-12-12.
 
 - **`ReceiptEditor`** passed `rateFetcher` and `now` to `useExchangeRate`, typed by `RateFetcher` and `Clock` from `exchangeRateState.ts`.
 - **`RoomView.tsx`** passed `scheduler: Scheduler` to `useToast`, and typed `clipboard` as `useSharing.ts`'s `CopyTarget`.
