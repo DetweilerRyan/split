@@ -57,7 +57,7 @@ function outcomeOf(promise: Promise<string>): Handed['outcome'] {
 }
 
 describe('createRetainedCache', () => {
-  it('never disposes of a retained or busy value, disposes of each at most once, and leaves nothing once all is released and the delays pass', async () => {
+  it('never disposes of a retained value, rests a busy one only to dispose of it, disposes of each at most once, and leaves nothing once all is released and the delays pass', async () => {
     await fc.assert(
       fc.asyncProperty(
         delays,
@@ -71,6 +71,9 @@ describe('createRetainedCache', () => {
           const handed: Handed[] = [];
           const settledLoads = new Map<number, 'resolved' | 'rejected'>();
           const busy = new Set<number>();
+          // The fake scheduler's time, and when each loaded value was last let go.
+          let clock = 0;
+          const letGoAt = new Map<number, number>();
 
           /** The load the cache's entry at `key` came from: the key's latest. */
           function latestFor(key: Key) {
@@ -133,6 +136,7 @@ describe('createRetainedCache', () => {
               }
               case 'advance':
                 scheduler.advance(action.ms);
+                clock += action.ms;
                 break;
               case 'busy': {
                 const live = calls.flatMap((_, index) =>
@@ -162,16 +166,34 @@ describe('createRetainedCache', () => {
             }
 
             for (const [index, call] of calls.entries()) {
-              // Rested and woken in turn, disposed of at most once, and nothing after.
-              expect(call.events.join(' ')).toMatch(/^(rest wake ?)*(rest ?)?(dispose)?$/);
+              // Rested and woken in turn, rested before it's disposed of, at most once, and nothing after.
+              expect(call.events.join(' ')).toMatch(/^(rest wake ?)*(rest( dispose)?)?$/);
               if (heldBy(index) > 0) {
                 expect(call.events.at(-1) ?? 'wake').toBe('wake');
               }
               if (settledLoads.get(index) !== 'resolved') expect(call.events).toEqual([]);
-              // A value with work in flight is neither rested nor disposed of.
-              if (busyBefore.has(index) && busy.has(index)) {
-                expect(call.events.slice(eventsBefore[index])).not.toContain('rest');
-                expect(call.events.slice(eventsBefore[index])).not.toContain('dispose');
+              // Disposed of no sooner than the eviction delay after it was let go.
+              if (call.events.slice(eventsBefore[index]).includes('dispose')) {
+                expect(clock - (letGoAt.get(index) ?? Infinity)).toBeGreaterThanOrEqual(
+                  config.evictAfterMs,
+                );
+              }
+              // A value with work in flight is rested only as its eviction delay disposes of it.
+              const during = call.events.slice(eventsBefore[index]);
+              if (busyBefore.has(index) && busy.has(index) && during.includes('rest')) {
+                expect(during.at(-1)).toBe('dispose');
+              }
+            }
+            for (const [index, call] of calls.entries()) {
+              if (settledLoads.get(index) !== 'resolved' || heldBy(index) > 0) {
+                letGoAt.delete(index);
+                continue;
+              }
+              const since = letGoAt.get(index) ?? clock;
+              letGoAt.set(index, since);
+              // Disposed of once time passes its eviction delay, even with work still in flight.
+              if (action.kind === 'advance' && clock - since >= config.evictAfterMs) {
+                expect(call.events).toContain('dispose');
               }
             }
           }

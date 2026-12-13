@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react';
+import { StrictMode, Suspense, useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { createRetainedCache } from '@/utils/retainedCache';
@@ -55,9 +55,11 @@ describe('useBuiltFor', () => {
     const values = createRetainedCache({ load: loads.load, scheduler }, config);
     const onWired = vi.fn<(wiring: Wiring) => void>();
     const first = await render(
-      <Suspense fallback={<p>Opening…</p>}>
-        <Root values={values} onWired={onWired} />
-      </Suspense>,
+      <StrictMode>
+        <Suspense fallback={<p>Opening…</p>}>
+          <Root values={values} onWired={onWired} />
+        </Suspense>
+      </StrictMode>,
     );
     loads.calls[0]?.resolve();
     await expect.element(first.getByText('Wired for lupa#1')).toBeVisible();
@@ -67,26 +69,28 @@ describe('useBuiltFor', () => {
 
     let evicted = false;
     const again = await render(
-      <Suspense fallback={<p>Opening…</p>}>
-        <Root values={values} onWired={onWired} />
-        <WhileRendering
-          during={() => {
-            if (evicted) return;
-            evicted = true;
-            scheduler.advance(config.evictAfterMs);
-          }}
-        />
-      </Suspense>,
+      <StrictMode>
+        <Suspense fallback={<p>Opening…</p>}>
+          <Root values={values} onWired={onWired} />
+          <WhileRendering
+            during={() => {
+              if (evicted) return;
+              evicted = true;
+              scheduler.advance(config.evictAfterMs);
+            }}
+          />
+        </Suspense>
+      </StrictMode>,
     );
     await expect.element(again.getByText('Opening…')).toBeVisible();
     loads.calls[1]?.resolve();
 
     await expect.element(again.getByText('Wired for lupa#2')).toBeVisible();
     expect(loads.calls[0]?.events).toEqual(['rest', 'dispose']);
-    expect(onWired.mock.calls.map(([wiring]) => wiring.label)).toEqual([
-      'Wired for lupa#1',
-      'Wired for lupa#1',
-      'Wired for lupa#2',
-    ]);
+    // Strict Mode runs each effect twice on mount; what matters is the wiring each one saw.
+    expect(new Set(onWired.mock.calls.map(([wiring]) => wiring.label))).toEqual(
+      new Set(['Wired for lupa#1', 'Wired for lupa#2']),
+    );
+    expect(onWired.mock.calls.at(-1)?.[0].label).toBe('Wired for lupa#2');
   });
 });

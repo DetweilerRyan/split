@@ -6,7 +6,8 @@ export type RoomLoader<Room> = (roomId: RoomId) => Promise<Room>;
 
 /**
  * An open room, and how to disconnect it for a while, connect it again, and leave it for good.
- * `whenIdle` calls back once the server has every edit this phone made, so it's safe to disconnect.
+ * `whenIdle` calls back once the server has every edit this phone made, or has given up on the
+ * connection, so it's safe to disconnect.
  */
 export type OpenedRoom<Room> = {
   readonly value: Room;
@@ -51,19 +52,34 @@ export class RoomLoadError extends Error {
 }
 
 /**
+ * The shortest `restAfterMs` the rooms' cache takes. Liveblocks' Yjs provider says it has every
+ * edit up to 200 ms after one it hasn't sent (`DEBOUNCE_INTERVAL_MS` in `@liveblocks/yjs`), so the
+ * cache's check, when its rest delay ends, that a room is still idle catches a late edit only when
+ * that delay is well above 200 ms.
+ */
+const SHORTEST_REST_AFTER_MS = 1000;
+
+/**
  * Makes the cache of the rooms this tab opens, timed by `deps.scheduler`. A room the app shows is
  * retained while it shows it. Once nothing shows it and the server has every edit this phone made,
- * it's disconnected after `config.restAfterMs`, and left after `config.evictAfterMs`, so coming
- * back within that time is quick. React's `use()` needs the same promise on every render, so each
+ * or has given up on it, it's disconnected after `config.restAfterMs`. It's left
+ * `config.evictAfterMs` after nothing shows it, either way, so coming back within that time is
+ * quick. React's `use()` needs the same promise on every render, so each
  * room keeps one load while it's cached. A failed load rejects with the room's `RoomLoadError`, and
  * is dropped after `config.restAfterMs`, so opening the room again retries. Make one where every
- * caller shares it.
+ * caller shares it. It throws a RangeError for a `config.restAfterMs` under 1000 ms, which the
+ * room's sync status could outrun.
  */
 export function createRoomLoads<Room>(
   deps: RoomLoadsDeps<Room>,
   config: RetainedCacheConfig,
 ): RoomLoads<Room> {
   const { load, scheduler } = deps;
+  if (config.restAfterMs < SHORTEST_REST_AFTER_MS) {
+    throw new RangeError(
+      `The rooms' cache rests a room no sooner than "${SHORTEST_REST_AFTER_MS}" ms after it's let go, not "${config.restAfterMs}" ms.`,
+    );
+  }
   return createRetainedCache(
     {
       load: (roomId: RoomId) =>

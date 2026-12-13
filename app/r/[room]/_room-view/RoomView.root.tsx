@@ -16,29 +16,46 @@ import { createDeviceStorage } from '@/sync/deviceStorage';
 import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { MOST_PHONES_IN_A_ROOM } from '@/sync/whoIsHere';
-import { type OpenRoomDeps, type RoomCache, type RoomProvider, openRoom } from '@/sync/yjsProvider';
+import {
+  type OpenRoomConfig,
+  type OpenRoomDeps,
+  type RoomCache,
+  type RoomProvider,
+  openRoom,
+} from '@/sync/yjsProvider';
 import type { RetainedCacheConfig } from '@/utils/retainedCache';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
 
 /**
  * How long the tab keeps a room it no longer shows, such as after moving to another room or to `/`
- * (#378). The delays run from when the room stops showing and Liveblocks has every edit this phone
- * made, so a phone that left with edits not yet sent stays connected until they are: the owner's
- * "Wait for sync" (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666754622). The
- * owner chose these delays: "5 s disconnect, 2 min cache"
- * (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666673403).
+ * (#378). The owner chose these delays: "5 s disconnect, 2 min cache"
+ * (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666673403). The disconnect runs
+ * from when Liveblocks has every edit this phone made, or has given up on the connection, so a
+ * phone that left with edits not yet sent stays connected until they are: the owner's "Wait for
+ * sync" (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666754622). The 2 minutes
+ * run from when the room stops showing, sent or not, and the edits stay saved on the phone: the
+ * owner's "Stop after 2 minutes"
+ * (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7667072705).
  */
 const roomsConfig: RetainedCacheConfig = {
   // Disconnects soon, so the other phones stop showing this one as here within a few seconds of it
   // leaving, as presence shows only the phones online right now
   // (docs/user-experience/sync-and-collaboration.md). Long enough that leaving and coming straight
   // back, such as a tap on the wrong link, keeps the connection. The same delay drops a failed
-  // load, long enough for React to show its error, so opening the room again retries.
+  // load, long enough for React to show its error, so opening the room again retries. It must stay
+  // well above the 200 ms Liveblocks' sync status can lag an edit, which `createRoomLoads` checks.
   restAfterMs: 5000,
   // Keeps the room's document for a while longer, so coming back shows it at once.
   evictAfterMs: 2 * 60 * 1000,
 };
+
+/**
+ * How long, in milliseconds, opening a room may wait for IndexedDB to restore it before it fails,
+ * so the next visit retries: the owner's "Yes, a generous 30 s"
+ * (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7667072705).
+ */
+const RESTORE_WITHIN_MS = 30_000;
 
 /** How long, in milliseconds, the room's toast stays up while nobody holds it by hovering. */
 const TOAST_MS = 5000;
@@ -105,8 +122,13 @@ function browserServices() {
     scheduler,
     savedIdentity: createSavedIdentity({ device }),
   };
+  const providerConfig: OpenRoomConfig = {
+    liveblocksBaseUrl: env.liveblocksBaseUrl,
+    restoreWithinMs: RESTORE_WITHIN_MS,
+  };
   const providerDeps: OpenRoomDeps = {
     cache,
+    scheduler,
     auth: liveblocksAuthEndpoint({
       fetch: (url, init) => fetch(url, init),
       storage: device.storage,
@@ -131,10 +153,10 @@ function browserServices() {
     rooms: (cache.__splitRooms ??= createRoomLoads(
       {
         load: async (roomId: RoomId) => {
-          const room = await openRoom(roomId, env.liveblocksBaseUrl, providerDeps);
+          const room = await openRoom(roomId, providerConfig, providerDeps);
           return {
             value: room.provider,
-            whenIdle: room.whenSynced,
+            whenIdle: room.whenIdle,
             rest: room.disconnect,
             wake: room.reconnect,
             dispose: room.leave,

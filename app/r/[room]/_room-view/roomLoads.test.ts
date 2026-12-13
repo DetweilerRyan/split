@@ -115,4 +115,19 @@ describe('createRoomLoads', () => {
 
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it("refuses a rest delay the room's sync status could outrun", () => {
+    const load = vi.fn<RoomLoader<OpenedRoom<Room>>>();
+
+    expect(() =>
+      createRoomLoads({ load, scheduler: fakeScheduler() }, { ...config, restAfterMs: 999 }),
+    ).toThrow(
+      new RangeError(
+        'The rooms\' cache rests a room no sooner than "1000" ms after it\'s let go, not "999" ms.',
+      ),
+    );
+    expect(() =>
+      createRoomLoads({ load, scheduler: fakeScheduler() }, { ...config, restAfterMs: 1000 }),
+    ).not.toThrow();
+  });
 });
