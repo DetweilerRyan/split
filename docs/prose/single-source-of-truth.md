@@ -69,17 +69,18 @@ A document says what to do, clearly enough to follow without reading anything el
 - **A config file or a script can have a sidecar too.**
   - **Naming:** replace the extension with `.meta.md`, as for a document: `scripts/check-unused-steps.meta.md` beside `scripts/check-unused-steps.ts`. A name that is all extension keeps it whole: `.gplintrc.meta.md` beside `.gplintrc`.
   - **When to use one:** keep a comment in the file when a sentence says why. Use the sidecar when the reasons need sources, cases or options not taken.
-  - **Linking:** the file's header comment links to its sidecar once, and says to read it only when changing or questioning the file.
+  - **Linking:** the file's header comment links to its sidecar once, and says to read it only when changing or questioning the file. A module with a [usage document](#a-modules-usage-document-is-modulereadmemd) links that instead, and the usage document links the sidecar.
 - **Record a decision in the sidecar before the work that carries it is called done.** A pull request is where a decision is made, not where it's kept.
 
 ## A module's usage document is `<module>.readme.md`
 
 A module may have a usage document beside it, for what its header comment can't hold.
 
-- **Naming:** replace the module's extension with `.readme.md`, as for a sidecar: `taxRules.readme.md` beside `taxRules.ts`, with its sidecar `taxRules.meta.md`.
+- **Naming:** replace the module's extension with `.readme.md`, as for a sidecar: `taxRules.readme.md` beside `taxRules.ts`, with its sidecar `taxRules.meta.md`. Wrong: `taxRules.md` beside `taxRules.ts`.
 - **Contents:** what problem the module solves, how to use it, and the rules for its callers. Its reasons go in the module's sidecar, as for any document.
-- **Linking from the module:** the module's header or doc comment points to its usage document.
-- **Linking the sidecar:** the usage document links the module's `.meta.md` sidecar once, in a final "Changing this document" section.
+- **It describes its own module's code,** as [a tool's own documentation](#referencing-code) does.
+- **Linking from the module:** the module's header or doc comment points to its usage document, and not to its sidecar.
+- **Linking the sidecar:** the usage document links it as [any document links its sidecar](#reasons-live-in-a-metamd-sidecar).
 - **A folder's overview stays `README.md`.** Use `<module>.readme.md` only for one module's usage.
 
 ## Facts, not text

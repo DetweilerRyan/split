@@ -5,8 +5,7 @@
 // oxCrap's own CRAP check. It gives Claude what fails as advice:
 // `hookSpecificOutput.additionalContext`, which lets the session carry on and act on it. It never
 // blocks, and always exits 0. CI runs the same checks and fails on them. Its README is
-// stop-hook.readme.md beside it; why it works this way is in stop-hook.meta.md, to read only when
-// changing or questioning it.
+// stop-hook.readme.md beside it.
 //
 // Usage: node scripts/stop-hook.ts, with the hook's JSON input on stdin.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
