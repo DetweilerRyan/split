@@ -256,11 +256,11 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - **The case:** on 2026-12-11, on #363, a list component typed its props through its row's type. The owner [had it declare its own props again](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
   - **Why:** the list composes the rows, so it states its own contract. A change to the row's props fails the list's typecheck, so the copies can't drift apart unnoticed.
 - **The `roundMinutes` and `TripCard` "wrong" examples are merges the owner rejected on #363,** with made-up names. One is [a mode option](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386) added only to merge two functions. The other is [props stated in another component's terms](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
-- **The `BookingPanel` "wrong" example comes from the owner's compose-first decision,** and the `FeeBadge` one from the function decision, both below. The `TripLegend` one is the session's call on #375, also below.
+- **The `BookingPanel` "wrong" example comes from the owner's compose-first decision,** and the `FeeBadge` one from the function decision, both below. The `TripLegend` one is from the owner's decision on #385, also below.
 
 ### Not building on a used module's interface: the owner's decisions
 
-All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](https://github.com/DetweilerRyan/split/pull/371).
+All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](https://github.com/DetweilerRyan/split/pull/371), unless an entry gives another date and place.
 
 - **The rule itself:** the owner chose to narrow principle 4's "in its own terms" sentence, and to "keep it in principle 4" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7627646440)). Moving it to _core and shell_ "would stretch #372's dependency-inversion rule beyond injected dependencies into ordinary composition".
 - **An is-a wrapper:** in principle 4's exception, a wrapper "means an is-a wrapper" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632557081)). Later: "A field with its own error message is an is-a wrapper", and it "may extend or `Omit` from the element's props" ([comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632737468)).
@@ -292,14 +292,22 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
   - **Sources, checked on 2026-12-11:** an interface belongs to the code that calls the service, shaped by its role. [Fowler, Role Interface](https://www.martinfowler.com/bliki/RoleInterface.html): "A role interface is defined by looking at a specific interaction between suppliers and consumers."
   - [Greer](https://lostechies.com/derekgreer/2008/12/28/examining-dependency-inversion) ties the interface to "the higher-level component's needs". [Shilkov](https://mikhail.io/2016/05/dependency-inversion-implies-interfaces-are-owned-by-high-level-modules/) is above.
   - The owner's conclusion: "A component that only hands a service on isn't that caller, whatever receives it."
+- **A component of ours the code doesn't render: "Ban derived forms only".** The owner [decided it](https://github.com/DetweilerRyan/split/pull/385#issuecomment-7666129861) on #385 in a Claude Code session on 2026-12-13.
+  - **The case:** #371's final review found exported props typed `SiblingProps['x']` unclear, where the code doesn't render the sibling. Nothing on `main` did it that day.
+  - **Principle 4's headline didn't settle it.** It reads "Don't build a module's interface from that of a child it renders, or what a hook it calls declares for what it receives". A sibling the code doesn't render is neither.
+  - **Wrong:** "`ComponentProps<typeof TripMap>`, `Parameters<typeof TripMap>`, or indexing its props type, such as `TripMapProps['zoom']`".
+  - **Allowed:** "the whole named `TripMapProps`, which follows the function rule's 'use its named types', as for any function".
+  - **Why:** "This keeps the owner's earlier function decision on #371." The banned forms apply to typing exported props.
+  - **The session's first wording, in 6c255ad, banned the whole named type too.** It read the headline as covering any component's props. The owner kept the function rule's named types instead.
+  - **It sits in the function rule, not in a third banned kind,** so the two kinds stay as the owner decided on #371.
 
 ### Not building on a used module's interface: the session's calls
 
-The session made these on #371 on 2026-12-11, applying the owner's decisions. The owner hasn't ruled on them.
+The session made these on #371 on 2026-12-11, and on [#375](https://github.com/DetweilerRyan/split/issues/375) on 2026-12-13, where an entry says so. Each applies the owner's decisions. The owner hasn't ruled on them.
 
 - **Kind 2 covers an interface another module of ours declares,** reading the owner's "from our own layers". On 2026-12-11, `Scheduler` and `Clock` were declared in app modules, and the owner's sort list had them banned. "Another" keeps the code's own declared interface allowed.
 - **_Core and shell_ sends a dependency passed on to another file to _earned complexity_.** _Earned complexity_ doesn't send it back. A dependency the code only calls follows _core and shell_.
-  - **Its link goes straight to principle 4,** the session's call on [#375](https://github.com/DetweilerRyan/split/issues/375) on 2026-12-13. Through "When two principles pull apart", a reader needed two links to learn that code inside our own layers is exempt. #371's final review found it.
+  - **Its link goes straight to principle 4,** the session's call on #375 on 2026-12-13. Through "When two principles pull apart", a reader needed two links to learn that code inside our own layers is exempt. #371's final review found it.
 - **The same-layer exemption covers [our own layers](composition-roots.md#our-own-layers-and-libraries),** linked rather than named. The owner had already decided that `app/api/_<name>/` service modules are among them.
 - **A value or vocabulary type stays allowed when a child or hook uses it too, unless that child or hook declares it.** This keeps the plain-data line under kinds. "For what it receives" keeps a hook's own return type allowed. It sorts `DecimalInput`'s own `FieldCommit` as banned, and keeps `children: ReactNode` allowed.
 - **The function rule's scope,** the session's calls after #371's reviews on 2026-12-11:
@@ -316,10 +324,7 @@ The session made these on #371 on 2026-12-11, applying the owner's decisions. Th
   - **Only the props, parameters and returns of what a module exports count,** as principle 4's headline is about a module's interface. On 2026-12-11, `scripts/check-entry-imports/run.ts` had `let found: ReturnType<typeof walk>`, a local variable, so it isn't a breaker.
   - **Every derived form counts:** `Parameters`, `ReturnType` and an indexed member. Each would otherwise reopen the private interface the owner's rule closes.
   - **"A wrapper that forwards to it"** keeps that wrapper apart from the is-a wrapper.
-  - **A component counts as a function, whether or not the code renders it,** the session's call on #375 on 2026-12-13. #371's final review found the case unclear: exported props typed `SiblingProps['x']`, where the code doesn't render the sibling. Nothing on `main` did it that day.
-    - **Decided by principle 4's headline:** don't build a module's interface from another module's interface for what it receives. A component's props are that interface, whether or not the code renders it. Rendering only makes the coupling checked; not rendering makes it one no use needs.
-    - **It sits in the function rule, not in a third banned kind,** so the owner's two kinds stay as decided. Kind 1 keeps the owner's "a child it renders".
-    - **So the sibling's props, whole or by a member, are a derived form.** Only a wrapper that forwards to that component may use them, which the is-a wrapper already allows.
+  - **For a component, a wrapper that forwards to it is its is-a wrapper,** the session's note on #375 on 2026-12-13. The two terms stay apart for a function or hook, as the entry above keeps them.
 - **A type written out in the code's own words is its own.** The compiler checks the fit, which is what the owner's compose-first decision asks.
 - **A helper in the same file, whether a component, hook or function, is part of the code, not a receiver,** the session's call. Principle 4's headline says it once, and both kinds point there. Since #375, on 2026-12-13, they name it by its opening words, "Don't build a module's interface". "This bullet's headline" could read as the kind's own lead. This applies the owner's "a helper in the same module is still the code's own". On 2026-12-11, `useExchangeRate` passed `rateFetcher.get` to `showIn`, a function in the same file.
   - **Its types still may not be built from what another file's child or hook declares for what it receives,** matching kind 1. An earlier wording, "a type declared in the code's own module is its own", let in a local alias of a child's props.

@@ -36,7 +36,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **For a collaborator the code receives, import no value or type that implements it, from any module.** A collaborator is a module the code hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
   - **Receive a collaborator as a parameter only where a [seam that swaps a whole collaborator](#when-two-principles-pull-apart) is earned.** Otherwise call it directly.
   - **Don't import a component the code receives to render.** Declare the props it renders the component with in the code's own terms, with or without a collaboration test.
-- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. A store, service or collaborator passed on to another file is the exception, where [_earned complexity_'s interface ban](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) applies.
+- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. Outside [our own layers](composition-roots.md#our-own-layers-and-libraries), a store, service or collaborator passed on to another file is the exception, as [_earned complexity_'s interface ban](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says.
   - **Within a layer, import a pure function directly, unless a [seam](#when-two-principles-pull-apart) is earned to invert it.** Then take it as a parameter declared in the code's own terms.
 - **Treat a deep module's internal layers as layers too,** once [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) counts them.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, a page the framework runs, or a [`*.root.tsx`](react.md#containers), the name React gives a container's root and the rest of a root's wiring.
@@ -164,7 +164,7 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **Apply it to the props, parameters and returns of what the code exports.** A local variable's type inside a body is the code's own.
   - **A same-file helper isn't exported, so this rule doesn't reach it.**
   - **A type derived from a library's function falls outside this rule;** [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) and [Composition roots](composition-roots.md#our-own-layers-and-libraries) say whether it's allowed.
-  - **Count a component of ours in another file as a function here, whether or not the code renders it.** Its props are its signature, so typing by them, whole or by a member, derives from it.
+  - **Count a component of ours in another file that the code doesn't render as a function here.** Use its named props type, as for any function's named type. `ComponentProps<typeof X>`, `Parameters<typeof X>` and an indexed member of its props type are derived forms.
   - **Derive a type from a function's or hook's signature only in a wrapper that forwards to it.** That covers `Parameters`, `ReturnType` and an indexed member of either.
   - **An alias the code declares doesn't make a derived form its own.**
   - **When a function or hook names no type, declare your own, or give it a named type.**
@@ -219,8 +219,11 @@ type FeeBadgeProps = { readonly code: Code };
 import type { FeeCode } from '@/domain/fees/fee';
 type FeeBadgeProps = { readonly code: FeeCode };
 
-// Wrong: a legend the page shows beside the map types its prop by the map's props, though it doesn't render the map.
+// Wrong: a legend the page shows beside the map indexes the map's props, though it doesn't render the map.
 type TripLegendProps = { readonly zoom: TripMapProps['zoom'] };
+
+// Right: the legend names its own type for the zoom.
+type TripLegendProps = { readonly zoom: number };
 ```
 
 ## 5. Deep modules: give each module a small interface over a lot of behaviour
