@@ -4,7 +4,7 @@ import { expect, fn, waitFor } from 'storybook/test';
 import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
-import { fakeScheduler } from '../scheduler.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 import { RoomBar } from './RoomBar';
 
 /** How long the room's status must stay the same before it's announced, as the stories set it. */

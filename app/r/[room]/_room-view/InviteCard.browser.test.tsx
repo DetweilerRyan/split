@@ -6,7 +6,7 @@ import { participantNamed } from '@/sync/receiptStore.testing';
 import { qrSvgPath } from '@/utils/qr';
 import { RoomBar } from './_app-bar/RoomBar';
 import { InviteCard } from './InviteCard';
-import { fakeScheduler } from './scheduler.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 
 const url = 'https://split.example/r/trattoria-luigi-7f3k';
 

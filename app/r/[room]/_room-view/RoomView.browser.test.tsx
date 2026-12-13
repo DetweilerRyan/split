@@ -9,7 +9,7 @@ import { roomIdSchema } from '@/domain/room/roomId';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { amountSchema } from '@/domain/money/amount';
 import { type RoomSlots, RoomView } from './RoomView';
-import { fakeScheduler } from './scheduler.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { storeOver } from '@/sync/receiptStore.testing';

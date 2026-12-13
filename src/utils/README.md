@@ -9,6 +9,8 @@ Generic helpers with no business rules: each knows nothing about receipts, money
 | [`isoDate.ts`](isoDate.ts)                   | Checking that a `Temporal` date writes as plain ISO 8601 text        |
 | [`normalizeIp.ts`](normalizeIp.ts)           | Keying a client's IP address so one host's addresses share a key     |
 | [`requestErrorLine.ts`](requestErrorLine.ts) | Logging an error a request threw on the server, as one line          |
+| [`scheduler.ts`](scheduler.ts)               | Timers and a monotonic clock a test can replace with a fake          |
+| [`retainedCache.ts`](retainedCache.ts)       | Keeping a loaded value while something retains it, and a while after |
 | [`types/`](types/README.md)                  | Generic type helpers, indexed in their own README                    |
 | [`schemas/`](schemas/README.md)              | Generic zod schemas, indexed in their own README                     |
 

@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, commands, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
-import { fakeScheduler } from '../scheduler.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 import { RoomBar } from './RoomBar';
 
 /** How long the room's status must stay the same before it's announced, as a test sets it. */

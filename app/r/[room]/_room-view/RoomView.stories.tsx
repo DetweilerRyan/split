@@ -16,7 +16,7 @@ import { fakeRateFetcher } from './exchangeRateState.testing';
 import { fakePageHide } from './pageHide.testing';
 import { type RoomViewDeps, RoomView } from './RoomView';
 import { type RoomSlotsConfig, roomSlots } from './RoomView.slots';
-import { fakeScheduler } from './scheduler.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 const roomId = roomIdSchema.parse('split-r1');

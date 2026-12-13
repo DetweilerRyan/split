@@ -1,10 +1,11 @@
 import { redirect } from 'next/navigation';
-import { use, useState } from 'react';
+import { useState } from 'react';
 import { createPageHide, PageHideContext } from './pageHide';
 import { type RoomViewDeps, RoomView } from './RoomView';
 import { type RoomSlotsConfig, type RoomSlotsDeps, roomSlots } from './RoomView.slots';
-import { createScheduler } from './scheduler';
-import { createRoomLoads } from './roomLoads';
+import { createScheduler } from '@/utils/scheduler';
+import { type RoomLoads, createRoomLoads } from './roomLoads';
+import { useRetained } from './useRetained';
 import { createItemId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { decodeRoomParam } from '@/domain/room/roomPath';
@@ -14,20 +15,27 @@ import { createDeviceStorage } from '@/sync/deviceStorage';
 import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { MOST_PHONES_IN_A_ROOM } from '@/sync/whoIsHere';
-import {
-  type GetRoomProviderDeps,
-  type RoomCache,
-  type RoomProvider,
-  getRoomProvider,
-} from '@/sync/yjsProvider';
+import { type OpenRoomDeps, type RoomCache, type RoomProvider, openRoom } from '@/sync/yjsProvider';
+import type { RetainedCacheConfig } from '@/utils/retainedCache';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
 
-// Shared on purpose (contained state, docs/engineering/code-design-principles.md): every room this
-// tab opens keeps its one load across renders, since React discards `RoomRoot`'s state while it
-// suspends. Making it only makes an empty map, so importing this module starts nothing. It keeps
-// each room until the tab closes, a known gap #378 tracks.
-const openRoom = createRoomLoads<RoomProvider>();
+/**
+ * How long the tab keeps a room it no longer shows, such as after moving to another room or to `/`
+ * (#378). The delays run from when the room stops showing.
+ */
+const roomsConfig: RetainedCacheConfig = {
+  // Disconnects soon, so the other phones stop showing this one as here within a few seconds of it
+  // leaving, as presence shows only the phones online right now
+  // (docs/user-experience/sync-and-collaboration.md). Long enough that leaving and coming straight
+  // back, such as a tap on the wrong link, keeps the connection. The same delay drops a failed
+  // load, long enough for React to show its error, so opening the room again retries.
+  restAfterMs: 5000,
+  // Keeps the room's document for a while longer, so coming back shows it at once. Two minutes is
+  // the owner's past choice for such a cache (#378); TanStack Query and Relay keep 5 minutes, and
+  // Apollo 30 seconds.
+  evictAfterMs: 2 * 60 * 1000,
+};
 
 /** How long, in milliseconds, the room's toast stays up while nobody holds it by hovering. */
 const TOAST_MS = 5000;
@@ -45,6 +53,12 @@ const slotsConfig: RoomSlotsConfig = {
   refusalGapMs: 100,
   // Enough of the room's segment to tell two rooms apart at a glance.
   shortLinkKeeps: 8,
+};
+
+/** Where the rooms this tab opens are kept, set on first use. The root keeps it on `globalThis`. */
+type RoomsCache = {
+  // oxlint-disable-next-line readonly/types -- a slot, set on first use, so every `RoomRoot` shares the tab's rooms.
+  __splitRooms?: RoomLoads<RoomProvider>;
 };
 
 /**
@@ -67,13 +81,15 @@ function browserServices() {
   };
   const device = createDeviceStorage(window);
   const sources = rateSources(window);
-  // The room providers and the Liveblocks client live on globalThis, set on first use, so they
-  // survive Next's Fast Refresh in `next dev`. Fast Refresh re-runs an edited module and the
+  // The rooms this tab opens and the Liveblocks client live on globalThis, set on first use, so
+  // they survive Next's Fast Refresh in `next dev`. Fast Refresh re-runs an edited module and the
   // modules that import it (node_modules/next/dist/docs/03-architecture/fast-refresh.md). Kept in
-  // a module, an edit to one it imports would open a second Liveblocks client and provider while
-  // the old ones stay connected. That's why they're the named exception to least power's ban on
-  // writing to a global (docs/engineering/nextjs.md).
-  const cache: typeof globalThis & RoomCache = globalThis;
+  // a module, an edit to one it imports would open a second Liveblocks client and enter each room
+  // again, while the old ones stay connected. That's why they're the named exception to least
+  // power's ban on writing to a global (docs/engineering/nextjs.md). Shared on purpose (contained
+  // state, docs/engineering/code-design-principles.md): every `RoomRoot` reads the same rooms,
+  // since React discards a `RoomRoot`'s state while it suspends.
+  const cache: typeof globalThis & RoomCache & RoomsCache = globalThis;
   // Next inlines a `NEXT_PUBLIC_` value into the browser's bundle only where it's read in full, as
   // `process.env.NAME`, so each is named here rather than passing `process.env` (#299).
   const env = parsePublicEnv({
@@ -86,7 +102,7 @@ function browserServices() {
     scheduler,
     savedIdentity: createSavedIdentity({ device }),
   };
-  const providerDeps: GetRoomProviderDeps = {
+  const providerDeps: OpenRoomDeps = {
     cache,
     auth: liveblocksAuthEndpoint({
       fetch: (url, init) => fetch(url, init),
@@ -107,7 +123,19 @@ function browserServices() {
     roomDeps,
     slotsDeps,
     origin: location.origin,
-    loadRoom: (roomId: RoomId) => getRoomProvider(roomId, env.liveblocksBaseUrl, providerDeps),
+    rooms: (cache.__splitRooms ??= createRoomLoads(
+      async (roomId: RoomId) => {
+        const room = await openRoom(roomId, env.liveblocksBaseUrl, providerDeps);
+        return {
+          value: room.provider,
+          rest: room.disconnect,
+          wake: room.reconnect,
+          dispose: room.leave,
+        };
+      },
+      roomsConfig,
+      scheduler,
+    )),
     viewer,
     pageHide: createPageHide({ document, window }),
   };
@@ -131,15 +159,22 @@ export default function RoomViewRoot({ param }: { readonly param: unknown }) {
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   const [services] = useState(browserServices);
-  const provider = use(openRoom(roomId, services.loadRoom));
+  const provider = useRetained(services.rooms, roomId);
   // Each `deps` object, and the slots bound to them, built once the provider has loaded, so each
   // keeps one identity. It's stable because `key={roomId}` mounts a new `RoomRoot` for each room,
-  // a mounted component keeps its state, and `openRoom` never forgets a room's provider. Fast
-  // Refresh keeps this state too, so an edit to `slotsConfig` shows only after a reload.
-  const [wiring] = useState(() => ({
-    deps: { ...services.roomDeps, connection: provider } satisfies RoomViewDeps,
-    slots: roomSlots(roomId, { ...services.slotsDeps, store: provider.store }, slotsConfig),
-  }));
+  // a mounted component keeps its state, and the room stays retained while it's mounted. It's
+  // built again only for a new provider, which `useRetained` gives if the room was dropped between
+  // a render and its commit. Fast Refresh keeps this state too, so an edit to `slotsConfig` shows
+  // only after a reload.
+  function wire() {
+    return {
+      provider,
+      deps: { ...services.roomDeps, connection: provider } satisfies RoomViewDeps,
+      slots: roomSlots(roomId, { ...services.slotsDeps, store: provider.store }, slotsConfig),
+    };
+  }
+  const [wiring, setWiring] = useState(wire);
+  if (wiring.provider !== provider) setWiring(wire());
   return (
     <PageHideContext value={services.pageHide}>
       <ViewerLocaleContext value={services.viewer}>

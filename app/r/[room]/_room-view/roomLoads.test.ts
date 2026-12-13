@@ -1,49 +1,77 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type RoomId, roomIdSchema } from '@/domain/room/roomId';
-import { type RoomLoader, RoomLoadError, createRoomLoads } from './roomLoads';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+import { type OpenedRoom, type RoomLoader, RoomLoadError, createRoomLoads } from './roomLoads';
 
 type Room = { readonly title: string };
 
 const lupa = roomIdSchema.parse('split-r1');
 const joes = roomIdSchema.parse('split-r2');
 
+const config = { restAfterMs: 5000, evictAfterMs: 120_000 };
+
+/** A room titled `title`, which tells `record` what the cache does to it. */
+function openRoom(title: string, record: (event: string) => void = () => {}): OpenedRoom<Room> {
+  return {
+    value: { title },
+    rest: () => record(`rest ${title}`),
+    wake: () => record(`wake ${title}`),
+    dispose: () => record(`dispose ${title}`),
+  };
+}
+
 describe('createRoomLoads', () => {
   it('opens a room through its loader, with the room the loader resolves to', async () => {
-    const open = createRoomLoads<Room>();
-    const load = vi.fn<RoomLoader<Room>>(() => Promise.resolve({ title: 'Dinner at Lupa' }));
+    const load = vi.fn<RoomLoader<OpenedRoom<Room>>>(() =>
+      Promise.resolve(openRoom('Dinner at Lupa')),
+    );
+    const rooms = createRoomLoads(load, config, fakeScheduler());
 
-    await expect(open(lupa, load)).resolves.toEqual({ title: 'Dinner at Lupa' });
+    await expect(rooms.read(lupa)).resolves.toEqual({ title: 'Dinner at Lupa' });
+    expect(rooms.read(lupa)).toBe(rooms.read(lupa));
     expect(load).toHaveBeenCalledExactlyOnceWith(lupa);
   });
 
-  it('keeps a room’s first load, so a later open with another loader gets the same promise', () => {
-    const open = createRoomLoads<Room>();
-    const load = vi.fn<RoomLoader<Room>>(() => Promise.resolve({ title: 'Dinner at Lupa' }));
-    const other = vi.fn<RoomLoader<Room>>(() => Promise.resolve({ title: 'Lunch at Joe’s' }));
+  it('loads each room once while it is kept, through the loader', async () => {
+    const load = vi.fn<RoomLoader<OpenedRoom<Room>>>((roomId) => Promise.resolve(openRoom(roomId)));
+    const rooms = createRoomLoads(load, config, fakeScheduler());
 
-    const first = open(lupa, load);
-
-    expect(open(lupa, other)).toBe(first);
-    expect(load).toHaveBeenCalledOnce();
-    expect(other).not.toHaveBeenCalled();
-  });
-
-  it('loads each room once, through the loader it was first opened with', async () => {
-    const open = createRoomLoads<Room>();
-    const load = vi.fn<RoomLoader<Room>>((roomId) => Promise.resolve({ title: roomId }));
-
-    await expect(open(lupa, load)).resolves.toEqual({ title: 'split-r1' });
-    await expect(open(joes, load)).resolves.toEqual({ title: 'split-r2' });
+    await expect(rooms.retain(lupa).value).resolves.toEqual({ title: 'split-r1' });
+    await expect(rooms.read(joes)).resolves.toEqual({ title: 'split-r2' });
+    await expect(rooms.read(lupa)).resolves.toEqual({ title: 'split-r1' });
     expect(load.mock.calls).toEqual([[lupa], [joes]]);
   });
 
-  it('rejects a failed load as the room it couldn’t open, and keeps it failed', async () => {
-    const open = createRoomLoads<Room>();
-    const refused = new Error('Liveblocks refused the token.');
-    const load = vi.fn<RoomLoader<Room>>(() => Promise.reject(refused));
-    const retry = vi.fn<RoomLoader<Room>>(() => Promise.resolve({ title: 'Dinner at Lupa' }));
+  it('disconnects a room soon after nothing shows it, then leaves it, and opens it afresh after', async () => {
+    const events: string[] = [];
+    const load = vi.fn<RoomLoader<OpenedRoom<Room>>>(() =>
+      Promise.resolve(openRoom('Dinner at Lupa', (event) => events.push(event))),
+    );
+    const scheduler = fakeScheduler();
+    const rooms = createRoomLoads(load, config, scheduler);
+    const shown = rooms.retain(lupa);
+    await shown.value;
 
-    const failed = open(lupa, load);
+    shown.release();
+    scheduler.advance(config.restAfterMs);
+    expect(events).toEqual(['rest Dinner at Lupa']);
+    scheduler.advance(config.evictAfterMs - config.restAfterMs);
+    expect(events).toEqual(['rest Dinner at Lupa', 'dispose Dinner at Lupa']);
+    await rooms.read(lupa);
+
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects a failed load as the room it couldn’t open, until the rest delay passes, then opens it again', async () => {
+    const refused = new Error('Liveblocks refused the token.');
+    const load = vi
+      .fn<RoomLoader<OpenedRoom<Room>>>()
+      .mockRejectedValueOnce(refused)
+      .mockResolvedValueOnce(openRoom('Dinner at Lupa'));
+    const scheduler = fakeScheduler();
+    const rooms = createRoomLoads(load, config, scheduler);
+
+    const failed = rooms.read(lupa);
 
     const error: unknown = await failed.catch((rejected: unknown) => rejected);
     expect(error).toBeInstanceOf(Error);
@@ -54,8 +82,11 @@ describe('createRoomLoads', () => {
     expect(error).toHaveProperty('roomId', lupa);
     expect(error).toHaveProperty('cause', refused);
     expect(error).toHaveProperty('message', 'Could not open the receipt room "split-r1".');
-    expect(open(lupa, retry)).toBe(failed);
-    expect(retry).not.toHaveBeenCalled();
+    scheduler.advance(config.restAfterMs - 1);
+    expect(rooms.read(lupa)).toBe(failed);
+    scheduler.advance(1);
+    await expect(rooms.read(lupa)).resolves.toEqual({ title: 'Dinner at Lupa' });
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it('keeps a failed load’s room read-only at runtime', () => {
@@ -71,10 +102,12 @@ describe('createRoomLoads', () => {
   });
 
   it('gives each cache rooms of its own', () => {
-    const load = vi.fn<RoomLoader<Room>>(() => Promise.resolve({ title: 'Dinner at Lupa' }));
+    const load = vi.fn<RoomLoader<OpenedRoom<Room>>>(() =>
+      Promise.resolve(openRoom('Dinner at Lupa')),
+    );
 
-    void createRoomLoads<Room>()(lupa, load);
-    void createRoomLoads<Room>()(lupa, load);
+    void createRoomLoads(load, config, fakeScheduler()).read(lupa);
+    void createRoomLoads(load, config, fakeScheduler()).read(lupa);
 
     expect(load).toHaveBeenCalledTimes(2);
   });

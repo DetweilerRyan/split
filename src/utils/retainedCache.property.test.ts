@@ -1,0 +1,178 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { type Retained, createRetainedCache } from './retainedCache';
+import { controlledLoads, settled } from './retainedCache.testing';
+import { fakeScheduler } from './scheduler.testing';
+
+const keys = ['a', 'b'] as const;
+type Key = (typeof keys)[number];
+
+/**
+ * What a test does to the cache, or to the loads and the time behind it, in one step. Retains,
+ * settles and advances come often, so a value is often woken from rest before it's disposed of.
+ */
+const step = fc.oneof(
+  { arbitrary: fc.record({ kind: fc.constant('read'), key: fc.constantFrom(...keys) }), weight: 1 },
+  {
+    arbitrary: fc.record({ kind: fc.constant('retain'), key: fc.constantFrom(...keys) }),
+    weight: 3,
+  },
+  // The nth retain so far, released whether or not it was before, since a second release counts as nothing.
+  { arbitrary: fc.record({ kind: fc.constant('release'), nth: fc.nat() }), weight: 2 },
+  // The nth load still pending, resolved or, less often, rejected.
+  {
+    arbitrary: fc.record({
+      kind: fc.constant('settle'),
+      nth: fc.nat(),
+      fails: fc.nat({ max: 3 }).map((n) => n === 0),
+    }),
+    weight: 2,
+  },
+  { arbitrary: fc.record({ kind: fc.constant('advance'), ms: fc.nat({ max: 60 }) }), weight: 3 },
+);
+
+/** Delays shorter, equal and longer than each other, and than the steps' advances. */
+const delays = fc.record({
+  restAfterMs: fc.nat({ max: 80 }),
+  evictAfterMs: fc.nat({ max: 160 }),
+});
+
+/** A retain or read the test made, and the load whose value it should give. */
+type Handed = {
+  readonly load: number;
+  readonly outcome: Promise<{ readonly value: string } | { readonly error: unknown }>;
+};
+
+/** Settles `promise` into a value now, so a rejected one is handled before its turn. */
+function outcomeOf(promise: Promise<string>): Handed['outcome'] {
+  return promise.then(
+    (value) => ({ value }),
+    (error: unknown) => ({ error }),
+  );
+}
+
+describe('createRetainedCache', () => {
+  it('never disposes of a retained value, disposes of each at most once, and leaves nothing once all is released and the delays pass', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        delays,
+        fc.array(step, { maxLength: 40, size: 'medium' }),
+        async (config, steps) => {
+          const { load, calls } = controlledLoads<Key>();
+          const scheduler = fakeScheduler();
+          const cache = createRetainedCache(load, config, scheduler);
+          const retains: { readonly load: number; readonly retained: Retained<string> }[] = [];
+          const released = new Set<number>();
+          const handed: Handed[] = [];
+          const settledLoads = new Map<number, 'resolved' | 'rejected'>();
+
+          /** The load the cache's entry at `key` came from: the key's latest. */
+          function latestFor(key: Key) {
+            return calls.findLastIndex((call) => call.key === key);
+          }
+          function heldBy(loadIndex: number) {
+            return retains.filter((r, nth) => r.load === loadIndex && !released.has(nth)).length;
+          }
+          /** Each of a load's past values is gone: disposed of, or failed with nothing holding it. */
+          function gone(loadIndex: number) {
+            return (
+              calls[loadIndex]?.events.includes('dispose') === true ||
+              (settledLoads.get(loadIndex) === 'rejected' && heldBy(loadIndex) === 0)
+            );
+          }
+          /** Opens the cache's entry at `key`, checking it loads only when the key's last value is gone. */
+          function open<T>(key: Key, use: () => T) {
+            const before = latestFor(key);
+            const loadsBefore = calls.length;
+            const result = use();
+            if (calls.length > loadsBefore) {
+              expect(before === -1 || gone(before)).toBe(true);
+            }
+            return { result, load: latestFor(key) };
+          }
+
+          for (const action of steps) {
+            switch (action.kind) {
+              case 'read': {
+                const { result, load: from } = open(action.key, () => cache.read(action.key));
+                handed.push({ load: from, outcome: outcomeOf(result) });
+                break;
+              }
+              case 'retain': {
+                const { result, load: from } = open(action.key, () => cache.retain(action.key));
+                retains.push({ load: from, retained: result });
+                handed.push({ load: from, outcome: outcomeOf(result.value) });
+                break;
+              }
+              case 'release': {
+                if (retains.length === 0) break;
+                const nth = action.nth % retains.length;
+                retains[nth]?.retained.release();
+                released.add(nth);
+                break;
+              }
+              case 'settle': {
+                const pending = calls.flatMap((_, index) =>
+                  settledLoads.has(index) ? [] : [index],
+                );
+                if (pending.length === 0) break;
+                const index = pending[action.nth % pending.length] ?? 0;
+                settledLoads.set(index, action.fails ? 'rejected' : 'resolved');
+                if (action.fails) calls[index]?.reject(new Error(calls[index].value));
+                else calls[index]?.resolve();
+                await settled();
+                break;
+              }
+              case 'advance':
+                scheduler.advance(action.ms);
+                break;
+              default: {
+                const unhandled: never = action;
+                throw new Error(`Unknown step ${JSON.stringify(unhandled)}`);
+              }
+            }
+
+            for (const [index, call] of calls.entries()) {
+              // Rested and woken in turn, disposed of at most once, and nothing after.
+              expect(call.events.join(' ')).toMatch(/^(rest wake ?)*(rest ?)?(dispose)?$/);
+              if (heldBy(index) > 0) {
+                expect(call.events.at(-1) ?? 'wake').toBe('wake');
+              }
+              if (settledLoads.get(index) !== 'resolved') expect(call.events).toEqual([]);
+            }
+          }
+
+          for (const [nth, { retained }] of retains.entries()) {
+            retained.release();
+            released.add(nth);
+          }
+          for (const [index, call] of calls.entries()) {
+            if (!settledLoads.has(index)) call.resolve();
+          }
+          await settled();
+          scheduler.advance(Math.max(config.restAfterMs, config.evictAfterMs));
+
+          // Every read and retain gave its load's value, or its load's error.
+          for (const { load: from, outcome } of handed) {
+            const call = calls[from];
+            expect(await outcome).toEqual(
+              settledLoads.get(from) === 'rejected'
+                ? { error: new Error(call?.value) }
+                : { value: call?.value },
+            );
+          }
+          for (const [index, call] of calls.entries()) {
+            expect(call.events.filter((event) => event === 'dispose')).toHaveLength(
+              settledLoads.get(index) === 'rejected' ? 0 : 1,
+            );
+          }
+          expect(scheduler.pending()).toBe(0);
+          // Nothing is left, so each key loads afresh.
+          const loadsBefore = calls.length;
+          for (const key of keys) void cache.read(key);
+          expect(calls.length - loadsBefore).toBe(keys.length);
+        },
+      ),
+    );
+  });
+});

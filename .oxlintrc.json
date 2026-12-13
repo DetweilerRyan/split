@@ -224,7 +224,7 @@
           },
           // Yjs's shared types, which change in place by design: Y.Doc, and Y.Map, declared YMap.
           { "from": "package", "package": "yjs", "name": ["Doc", "YMap"] },
-          // The room providers' cache, which getRoomProvider fills in place on first use. The
+          // Where the Liveblocks client is kept, which openRoom sets in place on first use. The
           // composition root passes globalThis, so it survives Fast Refresh (#299).
           { "from": "file", "name": ["RoomCache"], "path": "src/sync/yjsProvider.ts" },
           // The DOM's and the language's own types, which TypeScript's lib declares mutable.
