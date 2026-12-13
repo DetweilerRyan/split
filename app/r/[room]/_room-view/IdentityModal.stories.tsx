@@ -16,7 +16,9 @@ const meta = {
   args: {
     participants: [ryan, sam, jo],
     activeId: sam.id,
+    open: true,
     onClose: fn(),
+    onGone: fn(),
     onSelect: fn(),
     onAdd: fn(),
     onRemove: fn(),

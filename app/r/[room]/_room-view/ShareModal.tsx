@@ -5,16 +5,26 @@ import { qrSvgPath } from '@/utils/qr';
 
 type ShareModalProps = {
   readonly url: string;
+  /** Whether the sheet is up; `Sheet` says how it opens and closes. */
+  readonly open: boolean;
   readonly onClose: () => void;
+  readonly onGone: () => void;
   readonly onCopy: () => void;
 };
 
 /** The room's link, in a sheet: as a code to scan, and as text to copy. */
-export function ShareModal({ url, onClose, onCopy }: ShareModalProps) {
+export function ShareModal({ url, open, onClose, onGone, onCopy }: ShareModalProps) {
   const qr = qrSvgPath(url);
 
   return (
-    <Sheet title="Share this room" applies="nothing" onClose={onClose} inFront={<Toast />}>
+    <Sheet
+      title="Share this room"
+      applies="nothing"
+      open={open}
+      onClose={onClose}
+      onGone={onGone}
+      inFront={<Toast />}
+    >
       <p className="text-xs text-slate-500">Scan the code or copy the link to join.</p>
       <svg
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The QR code is drawn as an SVG path; role="img" names it as one image.

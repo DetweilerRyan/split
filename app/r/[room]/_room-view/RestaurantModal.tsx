@@ -18,7 +18,10 @@ type RestaurantDetails = Pick<
 
 type RestaurantModalProps = RestaurantDetails & {
   readonly roomId: RoomId;
+  /** Whether the sheet is up; `Sheet` says how it opens and closes. */
+  readonly open: boolean;
   readonly onClose: () => void;
+  readonly onGone: () => void;
 };
 
 type DetailRow = {
@@ -80,12 +83,25 @@ function detailRows(details: RestaurantDetails, locale: Locale) {
 }
 
 /** What the receipt says about the restaurant, in a sheet named after it. */
-export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModalProps) {
+export function RestaurantModal({
+  roomId,
+  open,
+  onClose,
+  onGone,
+  ...details
+}: RestaurantModalProps) {
   const { locale } = useViewerLocale();
   const rows = detailRows(details, locale);
 
   return (
-    <Sheet title={details.title} applies="nothing" onClose={onClose} inFront={<Toast />}>
+    <Sheet
+      title={details.title}
+      applies="nothing"
+      open={open}
+      onClose={onClose}
+      onGone={onGone}
+      inFront={<Toast />}
+    >
       {rows.length > 0 ? (
         <dl className="mt-2 space-y-3">
           {rows.map(({ icon: Icon, label, value, link, unreadable }) => (

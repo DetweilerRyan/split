@@ -7,14 +7,18 @@ const smallPhone = { viewport: { value: 'smallPhone', isRotated: false } } as co
 const meta = {
   component: Sheet,
   args: {
-    title: 'There’s already a Bob on this receipt. Is that you?',
+    title: 'There’s already an account named Bob. Is that you?',
     applies: 'nothing',
+    open: true,
     onClose: fn(),
+    onGone: fn(),
     children: (
       <div className="space-y-3">
-        <p className="text-sm text-slate-600">Bob joined 5 minutes ago and has claimed 3 items.</p>
-        <button className="button-primary w-full justify-center">Yes, I’m Bob</button>
-        <button className="button-secondary w-full justify-center">No, I’m a different Bob</button>
+        <p className="text-sm text-slate-600">
+          Bob signed up 5 minutes ago and has saved 3 drafts.
+        </p>
+        <button className="button-primary w-full justify-center">Yes, it’s me</button>
+        <button className="button-secondary w-full justify-center">No, I’m someone else</button>
       </div>
     ),
   },
@@ -32,9 +36,13 @@ export const OpenSmallPhone: Story = { globals: smallPhone };
 /** A sheet whose changes apply as they're made, which closes with Done. */
 export const ClosesWithDone: Story = {
   args: {
-    title: 'Who are you on this bill?',
+    title: 'Notifications',
     applies: 'atOnce',
-    children: <p className="text-sm text-slate-600">Pick your name, or add it.</p>,
+    children: (
+      <p className="text-sm text-slate-600">
+        Choose what to hear about. Each choice applies at once.
+      </p>
+    ),
   },
 };
 
@@ -71,7 +79,7 @@ const people = [
 /** Content taller than the screen, which scrolls inside the sheet below its heading. */
 export const LongContent: Story = {
   args: {
-    title: 'Who’s at the table',
+    title: 'Contacts',
     children: (
       <ul className="divide-y divide-slate-100">
         {people.map((name) => (

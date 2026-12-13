@@ -18,6 +18,8 @@ async function renderModal(props: Partial<Parameters<typeof IdentityModal>[0]> =
     <IdentityModal
       participants={[alex, sam]}
       activeId={null}
+      open
+      onGone={vi.fn()}
       {...handlers}
       scheduler={scheduler}
       refusalGapMs={REFUSAL_GAP_MS}

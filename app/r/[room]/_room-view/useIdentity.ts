@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   type Participant,
   type ParticipantId,
@@ -32,8 +31,7 @@ export type UseIdentityDeps = {
 };
 
 /**
- * Who you are in the room, and the identity picker: whether it's open, and choosing, adding and
- * removing a participant. Who you were is read from and saved to `deps.savedIdentity`. Pass the
+ * Who you are in the room: choosing, adding and removing a participant. Who you were is read from and saved to `deps.savedIdentity`. Pass the
  * same `registrar` and `savedIdentity` on every render, since `useActiveIdentity` tells the
  * registrar the identity again whenever either changes.
  */
@@ -48,18 +46,6 @@ export function useIdentity(
     roomId,
     participants,
   );
-  const [pickerOpen, setPickerOpen] = useState(false);
-
-  function openPicker() {
-    setPickerOpen(true);
-  }
-
-  function closePicker() {
-    setPickerOpen(false);
-  }
-
-  // Choosing leaves the picker open: the picker closes itself, so it can leave the screen the way
-  // it came, and then calls `closePicker`.
   function choose(id: ParticipantId) {
     setActiveId(id);
   }
@@ -79,5 +65,5 @@ export function useIdentity(
   // Who you are, or `null` before you choose or once you're removed.
   const you = participants.find((person) => person.id === activeId) ?? null;
 
-  return { activeId, you, pickerOpen, openPicker, closePicker, choose, add, remove } as const;
+  return { activeId, you, choose, add, remove } as const;
 }

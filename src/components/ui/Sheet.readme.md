@@ -1,6 +1,6 @@
 # `Sheet`
 
-[`Sheet.tsx`](Sheet.tsx) is a modal bottom sheet: it rises from the bottom edge, and a swipe down, a tap outside, Escape or its visible close dismisses it. The room's three sheets use it: who you are, the restaurant's details, and Share.
+[`Sheet.tsx`](Sheet.tsx) is a modal bottom sheet: it rises from the bottom edge and slides back down, and a swipe down, a tap outside, Escape or its visible close dismisses it.
 
 ## The problem it solves
 
@@ -11,18 +11,27 @@ A phone's modal view should enter from the edge it belongs to and follow the fin
 ## How to use it
 
 ```tsx
-function NicknameSheet({ onRename, onClose }: NicknameSheetProps) {
+type NicknameSheetProps = {
+  readonly open: boolean;
+  readonly onRename: (nickname: string) => void;
+  readonly onClose: () => void;
+  readonly onGone: () => void;
+  /** The browser's `confirm`, which the composition root passes. */
+  readonly confirm: (question: string) => boolean;
+};
+
+function NicknameSheet({ open, onRename, onClose, onGone, confirm }: NicknameSheetProps) {
   const [nickname, setNickname] = useState('');
   return (
     <Sheet
       title="Choose a nickname"
+      open={open}
       applies="atOnce"
       onClose={onClose}
-      inFront={<Toast />}
+      onGone={onGone}
+      inFront={<StatusBanner />}
       discardWarning={
-        nickname === ''
-          ? undefined
-          : { question: 'Discard the nickname you typed?', confirm: deps.confirm }
+        nickname === '' ? undefined : { question: 'Discard the nickname you typed?', confirm }
       }
     >
       {({ close }) => (
@@ -45,9 +54,17 @@ function NicknameSheet({ onRename, onClose }: NicknameSheetProps) {
   );
 }
 
-// The caller renders it only while it's open, and forgets it in `onClose`.
+// The caller keeps the sheet's state: up, on its way out, or gone.
 {
-  open && <NicknameSheet onRename={rename} onClose={() => setOpen(false)} />;
+  sheet !== 'gone' && (
+    <NicknameSheet
+      open={sheet === 'open'}
+      onRename={rename}
+      onClose={() => setSheet('leaving')}
+      onGone={() => setSheet('gone')}
+      confirm={confirm}
+    />
+  );
 }
 ```
 
@@ -55,10 +72,12 @@ function NicknameSheet({ onRename, onClose }: NicknameSheetProps) {
 - **`applies`** picks the visible close:
   - `'nothing'` gives a ✕ close button, for a sheet with nothing to apply;
   - `'atOnce'` gives "Done", for one whose changes apply as they're made.
-- **`onClose`** is called once the sheet has closed, whichever way. Stop rendering the sheet there.
+- **`open`** says whether the sheet is up. It rises when it mounts. Set it to `false` and the sheet slides away; set it back to `true` before it's gone and it rises again from where it is.
+- **`onClose`** is called when the person closes the sheet, whichever way, once they agree to any `discardWarning`. Set `open` to `false` there.
+- **`onGone`** is called once the sheet is out of sight after `open` became `false`. Stop rendering it there.
 - **`children`** is the content: an element, or a function given `{ close }`. Call `close` to dismiss the sheet the way its own close does, such as after the person picks an answer.
 - **`discardWarning`** is optional: a `question` and a `confirm` that asks it, such as the browser's `confirm`, passed from a composition root. Pass it only while the sheet holds something the person would lose.
-- **`inFront`** is optional: what shows in front of the sheet in its layer, such as the page's toast. The page behind the sheet is inert while the sheet is open, so its own status can't be seen or heard.
+- **`inFront`** is optional: what shows in front of the sheet in its layer while it's open, such as the page's status banner. The page behind the sheet is inert while the sheet is open, so its own status can't be seen or heard. Once the sheet is leaving, it stops showing `inFront`, and the page shows its own again.
 - **`focusOnClose`** is optional: a ref to where focus goes when the sheet closes, in place of what opened it.
 
 ## What it guarantees
@@ -66,8 +85,8 @@ function NicknameSheet({ onRename, onClose }: NicknameSheetProps) {
 - **One way to dismiss:**
   - Each way out goes through one path: a swipe down that leaves the sheet out of sight, a tap on the scrim, Escape, the ✕ or "Done", the content's `close`, and a close request such as Android's back gesture.
   - With a `discardWarning`, that path asks its question once. If the person says no, the sheet stays open, and after a swipe it rises back open.
-  - Once the close is decided, the sheet stops being modal at once. The page behind takes taps and focus while the sheet slides away, and `onClose` follows when it's out of sight.
-  - A close request the browser won't let the page cancel, such as Android's back gesture with no tap since the page loaded, closes it at once without asking.
+  - Once `open` is `false`, the sheet stops being modal at once. Focus returns, the page behind takes taps and Tab, and the sheet leaves the accessibility tree while it slides away. `onGone` follows when it's out of sight.
+  - A close request the browser won't let the page cancel, such as Android's back gesture with no tap since the page loaded, closes it at once without asking, and calls `onClose` and then `onGone`.
   - A slow drag that settles back open asks nothing.
 - **Focus:**
   - Focus moves to the sheet's first control when it opens, and returns to what opened it, or to `focusOnClose`, when it closes.
@@ -85,13 +104,13 @@ function NicknameSheet({ onRename, onClose }: NicknameSheetProps) {
 
 ## Rules for callers
 
-- **Render it only while it's open,** and stop in `onClose`. Don't give it an `open` prop.
+- **Keep its three states,** up, leaving and gone: set `open` to `false` in `onClose`, and stop rendering it in `onGone`. A tap on its opener while it's leaving sets `open` back to `true`.
 - **Pass `applies` for what the sheet's changes do,** never "Cancel" in its place.
 - **Close it from inside through `close`,** not by unmounting it, so it slides away. Unmounting closes it at once, with no motion and no discard question.
-- **Pass a `discardWarning` only for text that would take long to type again,** and only while the sheet holds some.
-- **Pass the page's status, such as its toast, through `inFront`.** Don't import an app's own component into `Sheet`, which stays generic, as [code layout](../../../docs/engineering/code-layout.md#where-a-module-goes) says for `src/components/ui/`.
-- **Show one sheet at a time.**
-- **On a page whose sheets hold a field, ask the browser to shrink the page for the keyboard,** with the viewport's `interactiveWidget: 'resizes-content'`, as the room's layout does. Safari ignores it.
+- **Ask before discarding typed text as [Feedback and states](../../../docs/user-experience/feedback-and-states.md#interrupting) says,** by passing a `discardWarning` while the sheet holds such text.
+- **Pass the page's status, such as its status banner, through `inFront`.** Don't import an app's own component into `Sheet`, which stays generic, as [code layout](../../../docs/engineering/code-layout.md#where-a-module-goes) says for `src/components/ui/`.
+- **Show one sheet at a time,** as [Feedback and states](../../../docs/user-experience/feedback-and-states.md#controls) says. If another opener is tapped while one sheet is leaving, unmount the leaving one at once, then show the other.
+- **On a page whose sheets hold a field, ask the browser to shrink the page for the keyboard,** with the viewport's `interactiveWidget: 'resizes-content'`. Safari ignores it.
 - **Give each control inside it a target of at least 44 by 44 CSS pixels.**
 
 ## The principles it serves
@@ -100,7 +119,7 @@ function NicknameSheet({ onRename, onClose }: NicknameSheetProps) {
 - **[_Calm_](../../../docs/user-experience/design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout):** only the person's own input moves it, and it asks before losing what they typed, rather than losing it.
 - **[_Accessibility_](../../../docs/user-experience/design-principles.md#8-accessibility-everything-works-by-any-sense-and-input):** a visible close for every gesture, named content, focus in and back, and reduced motion.
 - **[_Any phone, across the table_](../../../docs/user-experience/design-principles.md#5-any-phone-across-the-table-design-for-320px-in-any-grip-and-the-person-opposite):** it fits 320px, its close is a full-size target, and it stays above the keyboard where the browser allows.
-- **[Feedback and states](../../../docs/user-experience/feedback-and-states.md#controls):** "Done" or a close button by what the sheet applies, and one question before discarding typed text, whichever way it closes.
+- **[Feedback and states](../../../docs/user-experience/feedback-and-states.md#controls):** "Done" or a close button by what the sheet applies, and one path for its question, whichever way it closes.
 - **[Layout and motion](../../../docs/user-experience/layout-and-motion.md#gestures):** a drag built on the page's own scrolling, at the browser's timing.
 - **[_Deep modules_](../../../docs/engineering/code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour):** a few props over the scrolling, closing, focus and discard behaviour.
 - **[_Honest types_](../../../docs/engineering/code-design-principles.md#6-honest-types-let-the-types-rule-out-states-that-cant-happen):** `applies` is a union, not a boolean.
@@ -113,11 +132,11 @@ function NicknameSheet({ onRename, onClose }: NicknameSheetProps) {
   - the ✕, "Done", Escape, a tap on the scrim and a close request;
   - the swipe, a slow drag that settles back, and content that scrolls;
   - the discard question on each way out, the swipe included;
-  - the keyboard shortening the screen, a tap mid-rise, a tap on the page while it slides away, and the page growing as it does.
+  - the keyboard shortening the screen and a tap mid-rise;
+  - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when its opener is tapped.
 - **[`Sheet.escape.browser.test.tsx`](Sheet.escape.browser.test.tsx)** checks Escape on a fresh page, pressed twice, with and without a question.
 - **[`Sheet.reduced-motion.browser.test.tsx`](Sheet.reduced-motion.browser.test.tsx)** checks it opens and closes at once under reduced motion.
 - **[`Sheet.stories.tsx`](Sheet.stories.tsx)** shows it open, with "Done", and with long content, at 390px and 320px, and axe checks each story.
-- **The room's sheets have tests of their own,** and the end-to-end tests scan each for accessibility barriers once it has risen.
 
 ## Changing this document
 

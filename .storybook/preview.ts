@@ -1,5 +1,5 @@
 // What every story renders with: the app's stylesheet, the App Router's stubs, the app's
-// polyfills, a phone's viewport and the accessibility check. docs/engineering/stories.md says how
+// polyfill, a phone's viewport and the accessibility check. docs/engineering/stories.md says how
 // stories are written.
 import type { Preview } from '@storybook/nextjs-vite';
 import { loadTemporalPolyfill } from '../src/polyfills/temporal';

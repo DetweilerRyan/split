@@ -8,8 +8,11 @@ import { type Participant, type ParticipantId, participantId } from '@/domain/re
 type IdentityModalProps = {
   readonly participants: readonly Participant[];
   readonly activeId: ParticipantId | null;
-  /** Called once the sheet has closed: after Done, a swipe, a choice or a join. */
+  /** Whether the sheet is up; `Sheet` says how it opens and closes. */
+  readonly open: boolean;
+  /** Called when the person closes the sheet: with Done, a swipe, a choice or a join. */
   readonly onClose: () => void;
+  readonly onGone: () => void;
   /** Makes the person you pick who you are. The sheet then closes. */
   readonly onSelect: (id: ParticipantId) => void;
   /** Adds the name you join with, or picks the person already named so. The sheet then closes. */
@@ -50,7 +53,9 @@ function refusal(name: string) {
 export function IdentityModal({
   participants,
   activeId,
+  open,
   onClose,
+  onGone,
   onSelect,
   onAdd,
   onRemove,
@@ -89,7 +94,14 @@ export function IdentityModal({
   }
 
   return (
-    <Sheet title="Who are you on this bill?" applies="atOnce" onClose={onClose} inFront={<Toast />}>
+    <Sheet
+      title="Who are you on this bill?"
+      applies="atOnce"
+      open={open}
+      onClose={onClose}
+      onGone={onGone}
+      inFront={<Toast />}
+    >
       {({ close }) => (
         <>
           <div className="mb-4 grid grid-cols-2 gap-2">

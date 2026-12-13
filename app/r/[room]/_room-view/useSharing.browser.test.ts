@@ -42,15 +42,6 @@ describe('useSharing', () => {
     expect(hook.current().url).toBe('https://split-git-branch.vercel.app/r/split-r1');
   });
 
-  it('opens and closes the share dialog', async () => {
-    const hook = await setup();
-    expect(hook.current().open).toBe(false);
-    await hook.act(() => hook.current().openDialog());
-    expect(hook.current().open).toBe(true);
-    await hook.act(() => hook.current().closeDialog());
-    expect(hook.current().open).toBe(false);
-  });
-
   it('copies the room link, then says so', async () => {
     const hook = await setup();
     await hook.act(() => hook.current().copyLink());

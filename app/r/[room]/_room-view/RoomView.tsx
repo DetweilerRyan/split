@@ -16,7 +16,12 @@ import { useReceiptStore } from './useReceiptStore';
  * What a dialog's slot is given. The room renders it only while it's open, so its state resets when
  * it closes. Its dialog also shows the toast, which the page hides meanwhile.
  */
-type DialogProps = { readonly onClose: () => void };
+/** What each sheet the room shows is given: `Sheet`'s `open`, `onClose` and `onGone`. */
+type DialogProps = {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly onGone: () => void;
+};
 
 /**
  * What a room renders, in its own terms: each slot is a render function given only the props the
@@ -97,7 +102,7 @@ export type RoomSlots = {
       readonly onCopy: () => void;
     },
   ) => ReactNode;
-  /** Shows the message in `ToastContext`, which the room provides, while no dialog is open. */
+  /** Shows the message in `ToastContext`, which the room provides, while no sheet is up. */
   readonly toast: ReactNode;
   /** What the room shows in place of everything else once a full room has turned your phone away. */
   readonly full: ReactNode;
@@ -172,7 +177,6 @@ type RoomViewProps = {
  */
 export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps) {
   const [editing, setEditing] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const { connection } = deps;
   const snapshot = useReceiptStore(connection.store);
   const toast = useToast(deps.scheduler, toastMs);
@@ -182,7 +186,7 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
     snapshot.participants,
   );
   const sharing = useSharing(roomId, snapshot, deps.clipboard, toast.showToast, origin);
-  const dialogOpen = [identity.pickerOpen, detailsOpen, sharing.open].some(Boolean);
+  const sheets = useRoomSheet();
   const { whoIsHere } = snapshot;
   if (whoIsHere.status === 'full') return slots.full;
 
@@ -192,10 +196,10 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
         whoIsHere,
         you: identity.you,
         editing,
-        onDetails: () => setDetailsOpen(true),
-        onIdentity: identity.openPicker,
+        onDetails: () => sheets.show('details'),
+        onIdentity: () => sheets.show('identity'),
         onEdit: () => setEditing((value) => !value),
-        onShare: sharing.openDialog,
+        onShare: () => sheets.show('share'),
         className: 'sticky top-0 z-20',
       })}
       {slots.background({
@@ -208,10 +212,10 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
               mealType: snapshot.mealType,
               purchasedAt: snapshot.purchasedAt,
               address: snapshot.address,
-              onDetails: () => setDetailsOpen(true),
+              onDetails: () => sheets.show('details'),
             })}
             <div className="page-column mb-2">
-              {slots.invite({ url: sharing.url, onShare: sharing.openDialog })}
+              {slots.invite({ url: sharing.url, onShare: () => sheets.show('share') })}
             </div>
             <main className="page-column mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
               {slots.items({
@@ -229,33 +233,67 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
         ),
       })}
       <ToastContext value={toast}>
-        {identity.pickerOpen &&
+        {sheets.shown === 'identity' &&
           slots.identityModal({
+            ...sheets.props('identity'),
             participants: snapshot.participants,
             activeId: identity.activeId,
-            onClose: identity.closePicker,
             onSelect: identity.choose,
             onAdd: identity.add,
             onRemove: identity.remove,
           })}
-        {detailsOpen &&
+        {sheets.shown === 'details' &&
           slots.restaurantModal({
+            ...sheets.props('details'),
             title: snapshot.title,
             purchasedAt: snapshot.purchasedAt,
             mealType: snapshot.mealType,
             address: snapshot.address,
             phone: snapshot.phone,
             website: snapshot.website,
-            onClose: () => setDetailsOpen(false),
           })}
-        {sharing.open &&
+        {sheets.shown === 'share' &&
           slots.shareModal({
+            ...sheets.props('share'),
             url: sharing.url,
-            onClose: sharing.closeDialog,
             onCopy: sharing.copyLink,
           })}
-        {!dialogOpen && slots.toast}
+        {!sheets.up && slots.toast}
       </ToastContext>
     </div>
   );
+}
+
+/** A sheet the room shows. */
+type SheetName = 'identity' | 'details' | 'share';
+
+/**
+ * The one sheet the room shows, if any, and whether it's up or on its way out. It's one value, so
+ * two sheets are never on screen at once.
+ */
+type RoomSheet = { readonly name: SheetName; readonly open: boolean } | null;
+
+/**
+ * Which sheet the room shows. Showing a sheet that's on its way out brings it back up from where it
+ * is. Showing another replaces it at once, so the one leaving goes without finishing its slide.
+ */
+function useRoomSheet() {
+  const [sheet, setSheet] = useState<RoomSheet>(null);
+
+  function update(name: SheetName, next: (sheet: NonNullable<RoomSheet>) => RoomSheet) {
+    setSheet((current) => (current?.name === name ? next(current) : current));
+  }
+
+  return {
+    shown: sheet?.name,
+    /** Whether a sheet is up, and makes the page behind it inert. */
+    up: sheet?.open === true,
+    show: (name: SheetName) => setSheet({ name, open: true }),
+    /** What the sheet named `name` is given to open and close it. */
+    props: (name: SheetName): DialogProps => ({
+      open: sheet?.name === name && sheet.open,
+      onClose: () => update(name, (current) => ({ ...current, open: false })),
+      onGone: () => update(name, () => null),
+    }),
+  };
 }

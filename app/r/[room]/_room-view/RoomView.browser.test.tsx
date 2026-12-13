@@ -111,7 +111,7 @@ function FakeIdentityModal(props: PropsOf<'identityModal'>) {
       <button
         onClick={() => {
           props.onSelect(participantIdSchema.parse('p-sam'));
-          props.onClose();
+          closeAtOnce(props);
         }}
       >
         Pick Sam
@@ -119,15 +119,21 @@ function FakeIdentityModal(props: PropsOf<'identityModal'>) {
       <button
         onClick={() => {
           props.onAdd('Jamie');
-          props.onClose();
+          closeAtOnce(props);
         }}
       >
         Join as Jamie
       </button>
       <button onClick={() => props.onRemove(participantIdSchema.parse('p-sam'))}>Remove Sam</button>
-      <button onClick={props.onClose}>Close identity</button>
+      <button onClick={() => closeAtOnce(props)}>Close identity</button>
     </dialog>
   );
+}
+
+/** Closes a fake sheet as a person would, and has it gone at once, with no slide. */
+function closeAtOnce(props: { readonly onClose: () => void; readonly onGone: () => void }) {
+  props.onClose();
+  props.onGone();
 }
 
 function FakeRestaurantModal(props: PropsOf<'restaurantModal'>) {
@@ -135,20 +141,32 @@ function FakeRestaurantModal(props: PropsOf<'restaurantModal'>) {
     <dialog open aria-label="Details">
       <FakeToast />
       <p>Details of {props.title}</p>
-      <button onClick={props.onClose}>Close details</button>
+      <button onClick={() => closeAtOnce(props)}>Close details</button>
     </dialog>
   );
 }
 
+/**
+ * Leaves as the real sheet does: closing it leaves it inert, on its way out and without its toast,
+ * until the test says it has slid away.
+ */
 function FakeShareModal(props: PropsOf<'shareModal'>) {
   return (
-    <dialog open aria-label="Share">
-      <FakeToast />
-      <p>Link {props.url}</p>
-      <button onClick={props.onCopy}>Copy link</button>
-      <button onClick={props.onClose}>Close share</button>
-    </dialog>
+    <>
+      <dialog open aria-label="Share" inert={!props.open}>
+        {props.open && <FakeToast />}
+        <p>Link {props.url}</p>
+        <button onClick={props.onCopy}>Copy link</button>
+        <button onClick={props.onClose}>Close share</button>
+      </dialog>
+      {!props.open && <button onClick={props.onGone}>Share slid away</button>}
+    </>
   );
+}
+
+/** The share sheet's own element, found whether or not it's inert, which hides it from a role. */
+function shareSheet() {
+  return document.querySelector('dialog[aria-label="Share"]');
 }
 
 function FakeToast() {
@@ -343,7 +361,8 @@ describe('RoomView', () => {
     await button('Copy link');
     expect(clipboard.writeText).toHaveBeenCalledExactlyOnceWith(link);
     await button('Close share');
-    await expect.element(dialog('Share')).not.toBeInTheDocument();
+    await button('Share slid away');
+    expect(shareSheet()).toBeNull();
   });
 
   it("copies the receipt's summary, in the viewer's locale, not its link, from the summary", async () => {
@@ -398,5 +417,37 @@ describe('RoomView', () => {
     expect(screen.getByRole('status').all()).toHaveLength(1);
     await button('Close share');
     await expect.element(screen.getByRole('status')).toBeVisible();
+  });
+
+  it('shows its own toast, where it can be heard, as soon as a sheet starts to leave', async () => {
+    const { screen, button } = await renderRoom();
+    await button('Share');
+    await button('Close share');
+    await button('Copy summary');
+    const status = screen.getByRole('status');
+    await expect.element(status).toBeVisible();
+    expect(status.element().closest('[inert]')).toBeNull();
+    expect(shareSheet()).not.toBeNull();
+  });
+
+  it('brings a sheet on its way out back up when its opener is tapped again', async () => {
+    const { screen, button, dialog } = await renderRoom();
+    await button('Share');
+    await button('Close share');
+    await button('Share');
+    await expect.element(dialog('Share')).toBeVisible();
+    expect(shareSheet()?.hasAttribute('inert')).toBe(false);
+    await expect
+      .element(screen.getByRole('button', { name: 'Share slid away' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('replaces a sheet on its way out with another at once, so only one is ever on screen', async () => {
+    const { button, dialog } = await renderRoom();
+    await button('Share');
+    await button('Close share');
+    await button('Details');
+    await expect.element(dialog('Details')).toBeVisible();
+    expect(shareSheet()).toBeNull();
   });
 });
