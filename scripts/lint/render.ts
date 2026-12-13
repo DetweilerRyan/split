@@ -1,6 +1,6 @@
 // A local oxlint JS plugin that keeps parsing out of rendering. Its one rule, `render/no-parse`,
 // reports a parse call made directly in a React component's or hook's body, which runs on every
-// render. render.md beside this file says what it reports and how to fix it.
+// render. render.readme.md beside this file says what it reports and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
 import type { Rule } from './rule.ts';

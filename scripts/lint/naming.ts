@@ -1,6 +1,6 @@
 // A local oxlint JS plugin that keeps a library's words out of the code it's on for. Its one rule,
 // `naming/no-library-words`, reports a name or a union's string case holding one of the words its
-// options list. naming.md beside this file says what it reports and how to fix it.
+// options list. naming.readme.md beside this file says what it reports and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
 import type { Rule, Visitors } from './rule.ts';

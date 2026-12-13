@@ -1,6 +1,6 @@
 # Stop hook: reasons and sources
 
-Why [`stop-hook.ts`](stop-hook.ts) works the way [its README](stop-hook.md) describes. Read this only when changing or questioning the hook.
+Why [`stop-hook.ts`](stop-hook.ts) works the way [its README](stop-hook.readme.md) describes. Read this only when changing or questioning the hook.
 
 The hook came with the CRAP check, which the owner decided on [#63](https://github.com/DetweilerRyan/split/issues/63) and built on [#64](https://github.com/DetweilerRyan/split/pull/64). The owner asked in [review](https://github.com/DetweilerRyan/split/pull/64#discussion_r4660361387) for this sidecar and its README: "lets give the stop hook an md sidecar, effectively it's readme". The reasons below moved here from [`oxcrap/oxcrap.meta.md`](oxcrap/oxcrap.meta.md).
 

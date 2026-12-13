@@ -33,7 +33,7 @@ A state the domain describes, such as who's in the room with you, is named for t
 - **Keep a library's own terms in the adapter that translates them,** under `src/sync/`, `src/services/` or `app/api/_<name>/`: its status strings, and words such as awareness, presence, peer and client id. Only the adapter says how the library's states map onto the domain's. [_Deep modules_](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour) has a module hide what its callers needn't carry, and the library's states are that.
 - **Name the adapter's own types for the library,** such as `AblyConnectionState`, so a reader can tell which side of the translation a name is on.
 - **Use the person's words in the domain's comments too,** such as "another phone" rather than "a peer".
-- **`npm run lint` reports a sync library's word in a name or a union's case under `src/domain/`,** through [`naming/no-library-words`](../../scripts/lint/naming.md). Rename it in the person's words. The rule doesn't read comments.
+- **`npm run lint` reports a sync library's word in a name or a union's case under `src/domain/`,** through [`naming/no-library-words`](../../scripts/lint/naming.readme.md). Rename it in the person's words. The rule doesn't read comments.
 
 ```ts
 // Wrong: the domain repeats a library's states, so its callers learn the library's rules.

@@ -1,6 +1,6 @@
 # `ambient/no-global-declarations`: reasons
 
-The reasons for [`ambient/no-global-declarations`](ambient.md). Read this only when changing or questioning the rule.
+The reasons for [`ambient/no-global-declarations`](ambient.readme.md). Read this only when changing or questioning the rule.
 
 Each description of the rule and the repository's code below is as [#377](https://github.com/DetweilerRyan/split/pull/377) left it on 2026-12-12.
 

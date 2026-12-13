@@ -1,6 +1,6 @@
 # `useRetained`: reasons and sources
 
-Why [`useRetained`](useRetained.ts) retains a cache entry the way it does, the sources behind it, and the options not taken. Read this only when changing or questioning the hook. [`useRetained.md`](useRetained.md) says what the hook is for and how to use it.
+Why [`useRetained`](useRetained.ts) retains a cache entry the way it does, the sources behind it, and the options not taken. Read this only when changing or questioning the hook. [`useRetained.readme.md`](useRetained.readme.md) says what the hook is for and how to use it.
 
 The owner asked for this sidecar on [#389](https://github.com/DetweilerRyan/split/pull/389) ([comment](https://github.com/DetweilerRyan/split/pull/389#discussion_r4905068365)): "write an md side car for this file." Then clarified ([comment](https://github.com/DetweilerRyan/split/pull/389#issuecomment-7676123644)): "I meant for a useRetained.md sidecar that documents what problem it exsits to solve and how to use it and possibly what code design principles it enableds or uses. the meta.md sidecar is likely also relevant to add especially if there are plans for improving it or generalizing it further in the future."
 

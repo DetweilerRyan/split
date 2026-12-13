@@ -1,7 +1,7 @@
 // A local oxlint JS plugin that keeps Vitest's `vi` under its own name. Its one rule, `vi/by-name`,
 // reports each way of reaching `vi` by another name, which the bans on `vi.stubGlobal`,
-// `vi.useFakeTimers` and `vi.stubEnv` wouldn't see. vi.md beside this file says what it reports
-// and how to fix it.
+// `vi.useFakeTimers` and `vi.stubEnv` wouldn't see. vi.readme.md beside this file says what it
+// reports and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
 import type { Context, Rule, Visitors } from './rule.ts';

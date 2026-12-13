@@ -1,6 +1,6 @@
 # `property/*`: reasons
 
-Why the [`property/*`](property.md) rules work the way they do, and what they don't do. Read this only when changing or questioning a rule. Using them needs nothing from this file.
+Why the [`property/*`](property.readme.md) rules work the way they do, and what they don't do. Read this only when changing or questioning a rule. Using them needs nothing from this file.
 
 Each description of the rules and their tests below is as they stood on 2026-12-01, after [#214](https://github.com/DetweilerRyan/split/pull/214).
 

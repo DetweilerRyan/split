@@ -11,27 +11,29 @@ Every fact in this repository is written in one place, its **owner**, and everyt
 5. **Moving a fact is one change.** Delete the old copy in the same commit, and check that the fact still exists at its owner.
 6. **A document holds instructions; its sidecar holds the reasons.** See [Reasons live in a `.meta.md` sidecar](#reasons-live-in-a-metamd-sidecar).
 7. **A document states rules and decisions, not the code's current state.** See [Referencing code](#referencing-code).
+8. **A module's usage document is `<module>.readme.md`,** beside the module. See [A module's usage document is `<module>.readme.md`](#a-modules-usage-document-is-modulereadmemd).
 
-| Kind of fact                                                                                                          | Owner                                                                            |
-| :-------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
-| What the app is, how a person gets it running with agents, how to deploy it, the MCP server, currencies               | [`README.md`](../../README.md)                                                   |
-| Boundaries for every agent session, and the definition of done                                                        | [`AGENTS.md`](../../AGENTS.md)                                                   |
-| How the project decides what to build: jobs, states and designs                                                       | [`docs/discovery/`](../discovery/README.md)                                      |
-| How a decision becomes merged code: branches, reviews and pull requests                                               | [`docs/delivery/`](../delivery/README.md)                                        |
-| What a person sees, hears and taps: design principles, layout, accessibility, on-screen words, states, money and sync | [`docs/user-experience/`](../user-experience/README.md)                          |
-| How code is written and tested                                                                                        | [`docs/engineering/`](../engineering/README.md)                                  |
-| How each kind of test is written, and how the tests are checked                                                       | [`docs/engineering/testing/`](../engineering/testing/README.md)                  |
-| Receipt seed fields and their extraction rules                                                                        | `src/domain/receipt/receiptSeed.ts`                                              |
-| How an agent extracts a receipt and makes a room link                                                                 | [`skills/receipt-generation/SKILL.md`](../../skills/receipt-generation/SKILL.md) |
-| Where the project's Claude Code skills from `mattpocock/skills` and Storybook came from, and how to update them       | [`.claude/skills/README.md`](../../.claude/skills/README.md)                     |
-| The Docker Sandbox kit                                                                                                | [`.sbx-kits/splitsmart/README.md`](../../.sbx-kits/splitsmart/README.md)         |
-| The dev container                                                                                                     | [`.devcontainer/README.md`](../../.devcontainer/README.md)                       |
-| Sandbox credentials                                                                                                   | [`docs/sandbox/secrets.md`](../sandbox/secrets.md)                               |
-| A function's CRAP score, and why it may stay over the limits                                                          | Its `@crap-allow` comment, or a `.meta.md` sidecar                               |
-| Tool settings                                                                                                         | The config file itself, with a comment saying why where the format allows one    |
-| Why a config or a script is as it is, when that's longer than a comment                                               | Its `.meta.md` sidecar, such as `.gplintrc.meta.md`                              |
-| Writing conventions like this one                                                                                     | `docs/prose/`                                                                    |
-| Why a document's rules are as they are: reasons, sources, cases, options not taken                                    | That document's `<name>.meta.md` sidecar                                         |
+| Kind of fact                                                                                                          | Owner                                                                                                      |
+| :-------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
+| What the app is, how a person gets it running with agents, how to deploy it, the MCP server, currencies               | [`README.md`](../../README.md)                                                                             |
+| Boundaries for every agent session, and the definition of done                                                        | [`AGENTS.md`](../../AGENTS.md)                                                                             |
+| How the project decides what to build: jobs, states and designs                                                       | [`docs/discovery/`](../discovery/README.md)                                                                |
+| How a decision becomes merged code: branches, reviews and pull requests                                               | [`docs/delivery/`](../delivery/README.md)                                                                  |
+| What a person sees, hears and taps: design principles, layout, accessibility, on-screen words, states, money and sync | [`docs/user-experience/`](../user-experience/README.md)                                                    |
+| How code is written and tested                                                                                        | [`docs/engineering/`](../engineering/README.md)                                                            |
+| How each kind of test is written, and how the tests are checked                                                       | [`docs/engineering/testing/`](../engineering/testing/README.md)                                            |
+| Receipt seed fields and their extraction rules                                                                        | `src/domain/receipt/receiptSeed.ts`                                                                        |
+| How an agent extracts a receipt and makes a room link                                                                 | [`skills/receipt-generation/SKILL.md`](../../skills/receipt-generation/SKILL.md)                           |
+| Where the project's Claude Code skills from `mattpocock/skills` and Storybook came from, and how to update them       | [`.claude/skills/README.md`](../../.claude/skills/README.md)                                               |
+| The Docker Sandbox kit                                                                                                | [`.sbx-kits/splitsmart/README.md`](../../.sbx-kits/splitsmart/README.md)                                   |
+| The dev container                                                                                                     | [`.devcontainer/README.md`](../../.devcontainer/README.md)                                                 |
+| Sandbox credentials                                                                                                   | [`docs/sandbox/secrets.md`](../sandbox/secrets.md)                                                         |
+| A function's CRAP score, and why it may stay over the limits                                                          | Its `@crap-allow` comment, or a `.meta.md` sidecar                                                         |
+| Tool settings                                                                                                         | The config file itself, with a comment saying why where the format allows one                              |
+| Why a config or a script is as it is, when that's longer than a comment                                               | Its `.meta.md` sidecar, such as `.gplintrc.meta.md`                                                        |
+| What problem a module solves, how to use it, and the rules for its callers                                            | Its `<module>.readme.md`, as [A module's usage document](#a-modules-usage-document-is-modulereadmemd) says |
+| Writing conventions like this one                                                                                     | `docs/prose/`                                                                                              |
+| Why a document's rules are as they are: reasons, sources, cases, options not taken                                    | That document's `<name>.meta.md` sidecar                                                                   |
 
 ## Referencing code
 
@@ -69,6 +71,16 @@ A document says what to do, clearly enough to follow without reading anything el
   - **When to use one:** keep a comment in the file when a sentence says why. Use the sidecar when the reasons need sources, cases or options not taken.
   - **Linking:** the file's header comment links to its sidecar once, and says to read it only when changing or questioning the file.
 - **Record a decision in the sidecar before the work that carries it is called done.** A pull request is where a decision is made, not where it's kept.
+
+## A module's usage document is `<module>.readme.md`
+
+A module may have a usage document beside it, for what its header comment can't hold.
+
+- **Naming:** replace the module's extension with `.readme.md`, as for a sidecar: `taxRules.readme.md` beside `taxRules.ts`, with its sidecar `taxRules.meta.md`.
+- **Contents:** what problem the module solves, how to use it, and the rules for its callers. Its reasons go in the module's sidecar, as for any document.
+- **Linking from the module:** the module's header or doc comment points to its usage document.
+- **Linking the sidecar:** the usage document links the module's `.meta.md` sidecar once, in a final "Changing this document" section.
+- **A folder's overview stays `README.md`.** Use `<module>.readme.md` only for one module's usage.
 
 ## Facts, not text
 

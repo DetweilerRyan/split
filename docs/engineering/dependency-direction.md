@@ -74,7 +74,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **That a root is its container's only caller,** as [React](react.md#containers) asks. The rules check who imports a root, not who renders the container.
 - **Which npm packages a folder uses,** as long as `package.json` declares them. Only the `.oxlintrc.json` overrides above check that, for `src/domain/`, `src/services/` and `app/`.
 
-A type handed on with no import would get past these rules too. [`ambient/no-global-declarations`](../../scripts/lint/ambient.md) and `tsconfig.json`'s `"moduleDetection": "force"` close each such route; the rule's README says which closes what, and what neither checks.
+A type handed on with no import would get past these rules too. [`ambient/no-global-declarations`](../../scripts/lint/ambient.readme.md) and `tsconfig.json`'s `"moduleDetection": "force"` close each such route; the rule's README says which closes what, and what neither checks.
 
 ## Adding or changing a rule
 

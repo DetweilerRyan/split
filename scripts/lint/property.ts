@@ -1,8 +1,8 @@
-// A local oxlint JS plugin that checks fast-check property tests for the mistakes that make one pass
-// without testing anything, or fail where it can't be replayed. `.oxlintrc.json` loads it through
-// "jsPlugins" and turns on its rules, as `property/<rule>`, for `*.property.test.ts` files. What
-// each rule asks of a test is in property.md beside this file; why they work as they do is in
-// property.meta.md. Read the sidecar only when changing or questioning a rule.
+// A local oxlint JS plugin that checks fast-check property tests for the mistakes that make one
+// pass without testing anything, or fail where it can't be replayed. `.oxlintrc.json` loads it
+// through "jsPlugins" and turns on its rules, as `property/<rule>`, for `*.property.test.ts` files.
+// What each rule asks of a test is in property.readme.md beside this file; why they work as they do
+// is in property.meta.md. Read the sidecar only when changing or questioning a rule.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
 import type { Context, NodeOf, Rule, Visitors } from './rule.ts';

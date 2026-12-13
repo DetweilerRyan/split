@@ -1,6 +1,6 @@
 # `naming/no-library-words`: reasons
 
-The reasons for [`naming/no-library-words`](naming.md). Read this only when changing or questioning the rule.
+The reasons for [`naming/no-library-words`](naming.readme.md). Read this only when changing or questioning the rule.
 
 Each description of the rule and the domain's code below is as [#340](https://github.com/DetweilerRyan/split/pull/340) left it on 2026-12-10.
 

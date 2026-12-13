@@ -1,6 +1,6 @@
 # `intl/no-default-locale` and `intl/no-default-time-zone`: reasons
 
-The reasons for the [`intl` rules](intl.md). Read this only when changing or questioning the rules.
+The reasons for the [`intl` rules](intl.readme.md). Read this only when changing or questioning the rules.
 
 Each description of the rules and the repository's code below is as [#317](https://github.com/DetweilerRyan/split/pull/317) left it on 2026-12-09.
 
@@ -25,7 +25,7 @@ Each description of the rules and the repository's code below is as [#317](https
 
 ## Gaps
 
-These aren't reported, and [intl.md](intl.md) lists them for readers:
+These aren't reported, and [intl.readme.md](intl.readme.md) lists them for readers:
 
 - **Spread arguments and options built elsewhere,** for the reason above.
 - **A `Temporal` value's `toLocaleString(locale)` with no options,** which reads the default time zone for an instant or a zoned value. Telling it from a number's needs types, which JS plugins don't get.

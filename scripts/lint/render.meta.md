@@ -1,6 +1,6 @@
 # `render/no-parse`: reasons
 
-The reasons for [`render/no-parse`](render.md). Read this only when changing or questioning the rule.
+The reasons for [`render/no-parse`](render.readme.md). Read this only when changing or questioning the rule.
 
 Each description of the rule and the app's code below is as [#215](https://github.com/DetweilerRyan/split/pull/215), #183's second pull request, left it on 2026-12-01.
 

@@ -1,8 +1,8 @@
-// A local oxlint JS plugin that keeps the runtime's default locale and time zone out of code below a
-// composition root. `intl/no-default-locale` reports an Intl format or a `toLocale*` call given no
-// locale, and the browser's language. `intl/no-default-time-zone` reports a date format given no
-// time zone, and `Temporal.Now` reading the runtime's. intl.md beside this file says what each
-// reports and how to fix it.
+// A local oxlint JS plugin that keeps the runtime's default locale and time zone out of code below
+// a composition root. `intl/no-default-locale` reports an Intl format or a `toLocale*` call given
+// no locale, and the browser's language. `intl/no-default-time-zone` reports a date format given no
+// time zone, and `Temporal.Now` reading the runtime's. intl.readme.md beside this file says what
+// each reports and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
 import type { Context, Rule, Visitors } from './rule.ts';
@@ -287,9 +287,9 @@ export const noDefaultLocale: Rule = {
       language:
         "`{{name}}` is the browser's language, which only a composition root reads. Take the locale as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md). A test or a story passes a fixed one.",
       aliased:
-        "Use `Intl` only as `Intl.Name`, and an Intl format only where it's called. Under another name, the intl rules can't see whether it's given a locale or a time zone (scripts/lint/intl.md).",
+        "Use `Intl` only as `Intl.Name`, and an Intl format only where it's called. Under another name, the intl rules can't see whether it's given a locale or a time zone (scripts/lint/intl.readme.md).",
       navigatorAliased:
-        "Use `navigator` only as `navigator.name`. Under another name, the intl rules can't see whether it reads the browser's language (scripts/lint/intl.md).",
+        "Use `navigator` only as `navigator.name`. Under another name, the intl rules can't see whether it reads the browser's language (scripts/lint/intl.readme.md).",
     },
     schema: [],
   },
@@ -347,7 +347,7 @@ export const noDefaultTimeZone: Rule = {
         "`{{name}}` reads the runtime's default time zone when its options name none. Take the time zone as an argument from the root that builds this code, and pass it as `timeZone` (core and shell, docs/engineering/code-design-principles.md). A plain date or time reads the same in any zone, so pass it 'UTC'. A `Temporal.ZonedDateTime` carries its own zone and throws when given one, so disable this rule on its line, saying so.",
       now: "`{{name}}` reads the runtime's time zone when it's given none. Take the time zone as an argument from the root that builds this code, and pass it here (core and shell, docs/engineering/code-design-principles.md). A test passes a fixed one.",
       temporalAliased:
-        "Use `Temporal` only as `Temporal.Name`, and call `Temporal.Now`'s methods where they're named, as `Temporal.Now.instant()`. Under another name, the intl rules can't see whether it reads the runtime's time zone (scripts/lint/intl.md).",
+        "Use `Temporal` only as `Temporal.Name`, and call `Temporal.Now`'s methods where they're named, as `Temporal.Now.instant()`. Under another name, the intl rules can't see whether it reads the runtime's time zone (scripts/lint/intl.readme.md).",
     },
     schema: [],
   },

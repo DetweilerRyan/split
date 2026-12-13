@@ -1,6 +1,6 @@
 # `useBuiltFor`: reasons and sources
 
-Why [`useBuiltFor`](useBuiltFor.ts) keeps what it builds the way it does, the sources behind it, and the options not taken. Read this only when changing or questioning the hook. [`useBuiltFor.md`](useBuiltFor.md) says what the hook is for and how to use it.
+Why [`useBuiltFor`](useBuiltFor.ts) keeps what it builds the way it does, the sources behind it, and the options not taken. Read this only when changing or questioning the hook. [`useBuiltFor.readme.md`](useBuiltFor.readme.md) says what the hook is for and how to use it.
 
 The owner asked for these documents on [#389](https://github.com/DetweilerRyan/split/pull/389) ([comment](https://github.com/DetweilerRyan/split/pull/389#issuecomment-7676245946)): "do the same for useBuiltFor", as for [`useRetained`](useRetained.meta.md).
 
@@ -36,4 +36,4 @@ Open options and known limits, as #389 left the hook on 2026-12-13. None is plan
 - **Moving it to `src/hooks/`:** open once a second folder imports it. On 2026-12-13, `RoomRoot` was its only user, and `check-shared-folders` fails a module in `src/hooks/` that fewer than two folders import.
 - **Comparing by `===` only:** a source that's equal in value but new in identity rebuilds. No caller needed another comparison on 2026-12-13.
 - **No cleanup for what it replaced:** a result built for an old source is dropped, not disposed of. On 2026-12-13 the root's wiring held nothing to close, and closing a provider was the rooms' cache's job. A result that needs closing would need an effect, which the hook doesn't have.
-- **A discarded first build:** under Strict Mode, React calls the state initializer twice and keeps one result. That's harmless only because `build` is pure, which `useBuiltFor.md` asks of callers.
+- **A discarded first build:** under Strict Mode, React calls the state initializer twice and keeps one result. That's harmless only because `build` is pure, which `useBuiltFor.readme.md` asks of callers.

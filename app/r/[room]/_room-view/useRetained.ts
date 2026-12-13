@@ -13,7 +13,8 @@ export type RetainedValues<Key, Value> = {
 
 /**
  * The value at `key` in `values`, suspending until it loads, and retained while the component shows
- * it. useRetained.md beside it says what it guarantees, how to use it, and the rules for callers.
+ * it. useRetained.readme.md beside it says what it guarantees, how to use it, and the rules for
+ * callers.
  */
 export function useRetained<Key, Value>(values: RetainedValues<Key, Value>, key: Key): Value {
   const { read, retain } = values;

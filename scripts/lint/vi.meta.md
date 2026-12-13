@@ -1,6 +1,6 @@
 # `vi/by-name`: reasons
 
-The reasons for [`vi/by-name`](vi.md). Read this only when changing or questioning the rule.
+The reasons for [`vi/by-name`](vi.readme.md). Read this only when changing or questioning the rule.
 
 Each description of the rule and the repository's config below is as [#306](https://github.com/DetweilerRyan/split/pull/306) left it on 2026-12-09.
 

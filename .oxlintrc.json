@@ -182,17 +182,17 @@
     // #299: `vi` only under its own name, so the bans on vi.stubGlobal, vi.useFakeTimers and
     // vi.stubEnv above see every call. no-restricted-properties follows only the name `vi`, so it misses a renamed
     // import, vitest's `vitest` export, a namespace import and `const w = vi`. No override sets
-    // this rule, so it holds everywhere. scripts/lint/vi.md says what it reports.
+    // this rule, so it holds everywhere. scripts/lint/vi.readme.md says what it reports.
     "vi/by-name": "error",
     // #370: nothing gives every file a type with no import for rev-dep's rules to check. On in every
     // file, since a declaration in any file reaches them all. A file that must augment a package
     // disables it with a next-line comment, not a list, as the owner decided on #377.
-    // scripts/lint/ambient.md says what it reports.
+    // scripts/lint/ambient.readme.md says what it reports.
     "ambient/no-global-declarations": "error",
     // Core and shell (#300): the runtime's default locale and time zone are read only in a
     // composition root, which passes them down, as the override for roots below allows. An Intl
-    // format or a toLocale* call given no locale reads the default, and a date format given no
-    // time zone does too. Tests and stories pass fixed ones. scripts/lint/intl.md says what each
+    // format or a toLocale* call given no locale reads the default, and a date format given no time
+    // zone does too. Tests and stories pass fixed ones. scripts/lint/intl.readme.md says what each
     // reports.
     "intl/no-default-locale": "error",
     "intl/no-default-time-zone": "error",
@@ -264,7 +264,7 @@
   "overrides": [
     {
       // Honest types (#183): a component or hook takes values already parsed, and never parses
-      // while it renders (docs/engineering/react.md). scripts/lint/render.md says what the
+      // while it renders (docs/engineering/react.md). scripts/lint/render.readme.md says what the
       // rule reports, and the owner's decision limits it to app/.
       "files": ["app/**"],
       "rules": { "render/no-parse": "error" }
@@ -523,7 +523,8 @@
     },
     {
       // #155: property tests are checked for the mistakes that make one pass without testing
-      // anything, or fail where it can't be replayed. scripts/lint/property.md lists the rules.
+      // anything, or fail where it can't be replayed. scripts/lint/property.readme.md lists the
+      // rules.
       "files": ["**/*.property.test.ts"],
       "rules": {
         "property/asserted": "error",
