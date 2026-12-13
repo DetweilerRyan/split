@@ -28,7 +28,6 @@ describe('isListed', () => {
     'src/instrumentation-client.ts',
     'src/instrumentation-client.js',
     'src/polyfills/temporal.ts',
-    'src/polyfills/dialogClosedBy.ts',
   ])('lists %s, which may load before the polyfill', (path) => {
     expect(isListed(path)).toBe(true);
   });
@@ -92,10 +91,7 @@ describe('lazyRule', () => {
     const loader = app('src/polyfills/temporal.ts');
 
     expect(lazyRule(loader, pkg('temporal-polyfill'), false)).toBe('polyfill');
-    expect(
-      lazyRule(app('src/polyfills/dialogClosedBy.ts'), pkg('dialog-closedby-polyfill'), false),
-    ).toBe('polyfill');
-    expect(lazyRule(loader, pkg('dialog-closedby-polyfill'), false)).toBe('refused');
+    expect(lazyRule(loader, pkg('lucide-react'), false)).toBe('refused');
     expect(lazyRule(loader, app('app/RoomApp.root.tsx'), false)).toBe('refused');
   });
 });

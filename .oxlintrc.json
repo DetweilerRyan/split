@@ -579,7 +579,7 @@
           {
             "patterns": [
               {
-                "regex": "^(react|react-dom|next|lucide-react|yjs|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+|dialog-closedby-polyfill)(/.*)?$",
+                "regex": "^(react|react-dom|next|lucide-react|yjs|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
                 "message": "src/domain/ imports only src/domain/, src/utils/ and plain libraries such as zod: no UI, sync, browser storage or server packages (docs/engineering/code-layout.md)."
               }
             ]

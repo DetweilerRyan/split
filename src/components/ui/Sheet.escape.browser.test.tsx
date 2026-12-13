@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { Sheet } from './Sheet';
@@ -18,11 +18,11 @@ describe('Sheet on Escape, before any tap', () => {
     );
     const sheet = screen.getByRole('dialog', { name: title });
     await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
-    const dialog = sheet.element();
-    assert(dialog instanceof HTMLDialogElement);
+    const closeButton = sheet.getByRole('button', { name: 'Close' }).element();
     await userEvent.keyboard('{Escape}{Escape}');
-    // Read at once, with no retry: a sheet the browser closed itself would already be shut.
-    expect(dialog.open).toBe(true);
+    // Read at once, with no retry: a sheet the browser closed itself would already be hidden.
+    const box = closeButton.getBoundingClientRect();
+    expect(box.height > 0 && box.top < window.innerHeight).toBe(true);
     await expect.poll(() => onClose.mock.calls.length).toBe(1);
   });
 

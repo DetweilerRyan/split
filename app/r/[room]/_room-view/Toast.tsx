@@ -20,8 +20,8 @@ export const ToastContext = createContext<ToastState>({ message: '', pause: noop
 
 /**
  * Shows the room's toast message. An open sheet makes the rest of the page inert and covers it with
- * its scrim, so `Sheet` renders one inside itself, and the room renders its own only while no sheet
- * is open.
+ * its scrim, so each of the room's sheets shows one in front of itself, through `Sheet`'s `inFront`,
+ * and the room renders its own only while no sheet is open.
  *
  * The status region is always there, empty while there's no message, so a screen reader is
  * listening before a message arrives, and reads all of each one.

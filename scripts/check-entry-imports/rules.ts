@@ -12,9 +12,8 @@ export const TEMPORAL_POLYFILL = 'src/polyfills/temporal.ts';
  * held to the same rules. Add one only when it can't reach `Temporal`, and say why here.
  */
 export const ALLOWED: readonly string[] = [
-  // The polyfill loaders: each imports its polyfill with `import()`, and nothing else.
+  // The polyfill loader: it imports its polyfill with `import()`, and nothing else.
   TEMPORAL_POLYFILL,
-  'src/polyfills/dialogClosedBy.ts',
 ];
 
 /** The module whose `next/dynamic` loaders install the polyfill before they import app code. */
@@ -32,7 +31,6 @@ const ROOT_FILES: readonly string[] = [
 /** The package each module in ALLOWED installs, which only that module may import with `import()`. */
 const POLYFILL_PACKAGES: Readonly<Record<string, string>> = {
   [TEMPORAL_POLYFILL]: 'temporal-polyfill',
-  'src/polyfills/dialogClosedBy.ts': 'dialog-closedby-polyfill',
 };
 
 /**

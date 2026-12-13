@@ -3,7 +3,6 @@ import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cdp, page, userEvent, type Locator } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { type DiscardWarning, Sheet } from './Sheet';
-import { ToastContext } from './Toast';
 
 const title = 'There’s already a Bob on this receipt. Is that you?';
 
@@ -29,6 +28,15 @@ function now() {
 function middle(locator: Locator) {
   const box = locator.element().getBoundingClientRect();
   return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) };
+}
+
+/**
+ * Whether an element shows on screen now, read at once, with no retry: laid out, and with its top
+ * above the screen's bottom edge.
+ */
+function onScreen(element: { readonly getBoundingClientRect: () => DOMRect }) {
+  const box = element.getBoundingClientRect();
+  return box.height > 0 && box.top < window.innerHeight;
 }
 
 /**
@@ -82,6 +90,8 @@ async function untilStill(locator: Locator) {
 
 type PageProps = {
   readonly onClose: () => void;
+  /** Called on a tap on the page's own button, with whether the sheet was still rendered. */
+  readonly onTapBehind: (sheetShown: boolean) => void;
   /** Where focus goes when the sheet closes: the name field, or by default what opened it. */
   readonly focus: 'name' | 'opener';
   readonly applies: 'nothing' | 'atOnce';
@@ -93,13 +103,14 @@ type PageProps = {
  * A page that opens the sheet from a button, beside a field the sheet may send focus to. The sheet
  * closes itself from one of its answers, and the page closes it from the other.
  */
-function Page({ onClose, focus, applies, discardWarning, content }: PageProps) {
+function Page({ onClose, onTapBehind, focus, applies, discardWarning, content }: PageProps) {
   const [open, setOpen] = useState(false);
   const name = useRef<HTMLInputElement>(null);
   return (
     <>
       <button onClick={() => setOpen(true)}>Join</button>
       <input ref={name} aria-label="Your name" />
+      <button onClick={() => onTapBehind(open)}>Claim the fries</button>
       {open && (
         <Sheet
           title={title}
@@ -131,11 +142,15 @@ async function openSheet({
   discardWarning,
   content = <p>Bob joined 5 minutes ago.</p>,
   mode = 'plain',
-}: Partial<Omit<PageProps, 'onClose'>> & { readonly mode?: 'plain' | 'strict' } = {}) {
+}: Partial<Omit<PageProps, 'onClose' | 'onTapBehind'>> & {
+  readonly mode?: 'plain' | 'strict';
+} = {}) {
   const onClose = vi.fn();
+  const onTapBehind = vi.fn<(sheetShown: boolean) => void>();
   const pageElement = (
     <Page
       onClose={onClose}
+      onTapBehind={onTapBehind}
       focus={focus}
       applies={applies}
       discardWarning={discardWarning}
@@ -152,7 +167,7 @@ async function openSheet({
   const openTop = await untilStill(heading);
   const close = sheet.getByRole('button', { name: applies === 'atOnce' ? 'Done' : 'Close' });
   await expect.element(close).toBeInViewport({ ratio: 1 });
-  return { screen, opener, onClose, sheet, heading, openTop };
+  return { screen, opener, onClose, onTapBehind, sheet, heading, openTop };
 }
 
 /** Expects the sheet still open, its heading still where it was when it opened. */
@@ -206,13 +221,16 @@ describe('Sheet', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('shows the room’s toast inside itself', async () => {
+  it('shows what it’s given in front of itself, in its layer, where it can be seen and heard', async () => {
     const screen = await render(
-      <ToastContext value={{ message: 'Room link copied.', pause: vi.fn(), resume: vi.fn() }}>
-        <Sheet title={title} applies="nothing" onClose={vi.fn()}>
-          <p>Bob joined 5 minutes ago.</p>
-        </Sheet>
-      </ToastContext>,
+      <Sheet
+        title={title}
+        applies="nothing"
+        onClose={vi.fn()}
+        inFront={<output className="fixed right-4 bottom-4">Room link copied.</output>}
+      >
+        <p>Bob joined 5 minutes ago.</p>
+      </Sheet>,
     );
     const status = screen.getByRole('dialog', { name: title }).getByRole('status');
     await expect.element(status).toHaveTextContent('Room link copied.');
@@ -240,9 +258,10 @@ describe('Sheet', () => {
     const dialog = sheet.element();
     assert(dialog instanceof HTMLDialogElement);
     // `requestClose` asks as the back gesture does, through the dialog's `cancel`.
+    const closeButton = sheet.getByRole('button', { name: 'Close' }).element();
     dialog.requestClose();
-    // Read at once, with no retry: a sheet the browser closed itself would already be shut.
-    expect(dialog.open).toBe(true);
+    // Read at once, with no retry: a sheet the browser closed itself would already be hidden.
+    expect(onScreen(closeButton)).toBe(true);
     await expect.element(sheet).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalledOnce();
     await expect.element(opener).toHaveFocus();
@@ -389,6 +408,43 @@ describe('Sheet', () => {
     const contentRegion = sheet.getByRole('region', { name: title });
     expect(contentRegion.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(360);
     await expect.element(nickname).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('lets the page behind take a tap while it slides away', async () => {
+    const { screen, sheet, onClose, onTapBehind } = await openSheet();
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the fries' }));
+    // The tap landed while the sheet was still on its way out, not after it had gone.
+    expect(onTapBehind).toHaveBeenCalledExactlyOnceWith(true);
+    await expect.element(sheet).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('finishes closing when the page grows while it slides away, as a phone’s keyboard goes', async () => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(414, 500);
+    const { sheet, onClose } = await openSheet();
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await page.viewport(414, 896);
+    await expect.element(sheet).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('rises again, rather than closing, when something sends it back out of sight mid-rise', async () => {
+    const onClose = vi.fn();
+    const screen = await render(
+      <Sheet title={title} applies="nothing" onClose={onClose}>
+        <p>Bob joined 5 minutes ago.</p>
+      </Sheet>,
+    );
+    const sheet = screen.getByRole('dialog', { name: title });
+    const dialog = sheet.element();
+    // Once it has started to rise, jump it back out of sight, as a snap does when the content's
+    // layout changes mid-scroll.
+    await expect.poll(() => dialog.scrollTop).toBeGreaterThan(0);
+    dialog.scrollTo({ top: 0, behavior: 'instant' });
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
     expect(onClose).not.toHaveBeenCalled();
   });
 

@@ -2,7 +2,6 @@
 // polyfills, a phone's viewport and the accessibility check. docs/engineering/stories.md says how
 // stories are written.
 import type { Preview } from '@storybook/nextjs-vite';
-import { loadDialogClosedByPolyfill } from '../src/polyfills/dialogClosedBy';
 import { loadTemporalPolyfill } from '../src/polyfills/temporal';
 import '../app/index.css';
 
@@ -35,11 +34,11 @@ const preview: Preview = {
     },
   },
   initialGlobals: { viewport: { value: 'phone', isRotated: false } },
-  // Safari has neither Temporal nor `<dialog closedby>` yet, so each story waits for the polyfills
-  // instrumentation-client.ts loads for the app.
+  // Safari has no Temporal yet, so each story waits for the polyfill instrumentation-client.ts
+  // loads for the app.
   loaders: [
     async () => {
-      await Promise.all([loadTemporalPolyfill(), loadDialogClosedByPolyfill()]);
+      await loadTemporalPolyfill();
       return {};
     },
   ],

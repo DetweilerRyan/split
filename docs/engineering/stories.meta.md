@@ -29,6 +29,7 @@ The coordinator's brief for #305 asked for stories of the room view's presentati
 - **Stories opened at a phone's width on 2026-12-09,** 390px, with 320px and desktop in the toolbar, as the [owner chose](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562559516). The app is designed for phones first.
 - **AppBar's "Long text" story showed a bug on 2026-12-09,** a long name covering the title. [#308](https://github.com/DetweilerRyan/split/issues/308) fixed it in its own pull request, as the owner chose, that same day.
 - **The preview loaded the `<dialog closedby>` polyfill on 2026-12-09,** beside Temporal's, as `instrumentation-client.ts` did, so the modal stories closed on a tap outside in Safari.
+  - **#393 removed it on 2026-12-13,** with the package, as the owner chose ([decision](https://github.com/DetweilerRyan/split/pull/393#issuecomment-7677287340)). The room's dialogs had become sheets that close themselves, so nothing set `closedby`.
 - **The toast kept 1rem from both edges on 2026-12-09,** as the [owner chose](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7563762957) in review round 2. It had had only a right inset, so the offline-rate message touched a phone's left edge. A maximum width of the screen less 2rem kept it right-aligned and one line wide on a desktop.
 - **The `RestaurantModal` story found an axe violation on 2026-12-09:** each detail's `<dt>` and `<dd>` sat inside a nested `<div>` beside the icon, which a `<dl>` doesn't allow. The fix moved the icon into the `<dt>`, and the dialog looked the same.
 

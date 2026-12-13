@@ -37,7 +37,7 @@ describe('check-shared-folders', () => {
     const result = check({});
     expect(result.stderr).toBe('');
     expect(result.stdout).toContain(
-      'Every module in src/components and src/hooks is used from two or more folders.',
+      'Every module in src/components and src/hooks, outside src/components/ui, is used from two or more folders.',
     );
     expect(result.status).toBe(0);
   });
@@ -112,5 +112,32 @@ describe('check-shared-folders', () => {
     });
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
+  });
+
+  it('passes a primitive in src/components/ui/ with one user', () => {
+    const result = check({
+      'src/components/ui/Sheet.tsx': component,
+      'app/RoomApp.tsx': viaAlias.replace('components/Shared', 'components/ui/Sheet'),
+    });
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('still fails a feature component with one user beside src/components/ui/', () => {
+    const result = check({
+      'src/components/ui/Sheet.tsx': component,
+      'src/components/RoomEntry.tsx': component,
+      'app/RoomApp.tsx': [
+        "import { Shared as Sheet } from '@/components/ui/Sheet';",
+        "import { Shared as RoomEntry } from '@/components/RoomEntry';",
+        'export const parts = [Sheet, RoomEntry];',
+        '',
+      ].join('\n'),
+    });
+    expect(result.stderr).toContain(
+      'src/components/RoomEntry.tsx is used only from app/. Move it into that folder, beside its one user',
+    );
+    expect(result.stderr).not.toContain('Sheet.tsx');
+    expect(result.status).toBe(1);
   });
 });

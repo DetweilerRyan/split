@@ -7,7 +7,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Toast } from './Toast';
 
 /** A ref to what can take focus, such as `useRef<HTMLInputElement>(null)`'s. */
 type FocusTarget = { readonly current: { readonly focus: () => void } | null };
@@ -31,9 +30,8 @@ type SheetProps = {
   /** The sheet's heading, which also names it. */
   readonly title: string;
   /**
-   * When the sheet's changes apply, which decides its visible close, as
-   * docs/user-experience/feedback-and-states.md says: a close button when it has nothing to apply,
-   * or "Done" when its changes apply as they're made.
+   * When the sheet's changes apply, which decides its visible close: a close button when it has
+   * nothing to apply, or "Done" when its changes apply as they're made.
    */
   readonly applies: 'nothing' | 'atOnce';
   /** Called once the sheet has closed, whichever way the person closed it. */
@@ -48,27 +46,27 @@ type SheetProps = {
    * person would lose. The sheet stays open, or returns to open, if they say no.
    */
   readonly discardWarning?: DiscardWarning | undefined;
+  /**
+   * What shows in front of the sheet, in its layer, such as the page's toast. The sheet makes the
+   * page behind it inert, so a status the page shows can't be seen or heard while it's open.
+   */
+  readonly inFront?: ReactNode;
   /** The sheet's content, or a function that renders it given a way to close the sheet. */
   readonly children: ReactNode | RenderContent;
 };
 
 /**
- * A modal sheet that rises from the bottom edge, open while it's rendered.
+ * A modal sheet that rises from the bottom edge, open while it's rendered, and that a swipe down,
+ * a tap outside, Escape or its visible close dismisses, all through one path that asks
+ * `discardWarning`'s question. Sheet.readme.md beside it says what it guarantees, how to use it,
+ * and the rules for callers.
  *
- * It's built on the page's own scrolling, as docs/user-experience/layout-and-motion.md asks. The
- * `<dialog>` covers the screen and scrolls, snapping either to its start, an empty space as tall as
- * the screen where the sheet is out of sight below, or to its end, where the sheet is open. So a
- * swipe down scrolls the sheet away under the finger, with the browser's own momentum and snapping,
- * and the sheet closes once it's out of sight with no finger on it. A swipe that starts by
- * scrolling the sheet's content scrolls only that content, since the browser keeps a gesture on the
- * scroller it started on.
- *
- * Its close button or "Done", Escape, a tap outside the sheet, and its content's `close` scroll it
- * closed the same way, smoothly, or at once under reduced motion, which `app/index.css` sets. Every
- * way it closes, a swipe included, first asks `discardWarning`'s question, if there is one. The
- * browser keeps focus inside it and makes the page behind it inert. Focus moves to the sheet's
- * first control when it opens, and returns to what opened it when it closes, unless `focusOnClose`
- * says where it goes.
+ * How it works: the `<dialog>` covers the screen and scrolls, snapping either to its start, an
+ * empty space as tall as the screen where the sheet is out of sight below, or to its end, where the
+ * sheet is open. So a swipe down scrolls the sheet away under the finger, with the browser's own
+ * momentum and snapping, and the sheet closes once it's out of sight with no finger on it. Every
+ * other way to close scrolls it there the same way, smoothly, or at once under reduced motion,
+ * which the stylesheet's `sheet` utility sets.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `.oxlintrc.json` allows React's `ReactNode` by name, which a union with a render function no longer carries; the function is as readonly as the node.
 export function Sheet({
@@ -77,10 +75,11 @@ export function Sheet({
   onClose,
   focusOnClose,
   discardWarning,
+  inFront,
   children,
 }: SheetProps) {
   const ref = useRiseWhileMounted(focusOnClose);
-  const closing = useClosing(discardWarning);
+  const closing = useClosing(discardWarning, onClose);
   const titleId = useId();
 
   function close() {
@@ -102,6 +101,7 @@ export function Sheet({
         closing.leave(event.currentTarget);
       }}
       onScroll={(event) => closing.scrolled(event.currentTarget)}
+      onScrollEnd={(event) => closing.scrollEnded(event.currentTarget)}
       onTouchStart={(event) => closing.touched(event.currentTarget, event.touches.length)}
       onTouchEnd={(event) => closing.touched(event.currentTarget, event.touches.length)}
       onTouchCancel={(event) => closing.touched(event.currentTarget, event.touches.length)}
@@ -116,7 +116,7 @@ export function Sheet({
       onClose={(event) => {
         if (event.currentTarget.open) return;
         focusOnClose?.current?.focus();
-        onClose();
+        closing.closed(event.currentTarget);
       }}
     >
       {/* The space above the sheet, part of the scrim; hidden from a screen reader, as above. */}
@@ -159,7 +159,7 @@ export function Sheet({
           {typeof children === 'function' ? <Content render={children} close={close} /> : children}
         </section>
       </div>
-      <Toast />
+      {inFront}
     </dialog>
   );
 }
@@ -207,62 +207,114 @@ function useRiseWhileMounted(focusOnClose: FocusTarget | undefined) {
 }
 
 /**
- * Closes the sheet the one way every close takes. `leave` asks `discardWarning`'s question, if
- * there is one, and scrolls the sheet out of sight if the person agrees. The sheet then closes once
- * it's out of sight with no finger on it: when a scroll reaches there, or a finger that dragged it
- * there lifts. A swipe that leaves it there asks the question then, and scrolls it back open if the
- * person keeps what it holds. A browser's own momentum or smooth scroll ends there, since it's the
- * scroll's edge. It reads scrolling rather than `scrollend`, which Safari lacks before 26.2.
+ * Closes the sheet the one way every close takes, and calls `onClose` once it has.
  *
- * Only once the sheet has risen: opening's own jump out of sight, before it rises, isn't a close.
+ * `leave` asks `discardWarning`'s question, if there is one. If the person agrees, the sheet stops
+ * being modal at once, so the page behind takes taps and focus returns, and it slides out of sight
+ * as a picture nothing can touch. `onClose` follows once it's out of sight, or once its scroll ends.
+ *
+ * A swipe moves the sheet itself, so it closes once it's out of sight with no finger on it: when a
+ * scroll reaches there, or a finger that dragged it there lifts. The question is asked then, and the
+ * sheet scrolls back open if the person keeps what it holds. A browser's own momentum ends there,
+ * since it's the scroll's edge, which matters where Safari lacks `scrollend`, before 26.2.
+ *
+ * Not on its way up, before it's fully open or a finger takes it: opening's own jump out of sight
+ * isn't a close, and nor is a snap back there as the content's layout changes mid-rise. The sheet
+ * carries on rising instead.
  */
-function useClosing(discardWarning: DiscardWarning | undefined) {
-  const risen = useRef(false);
-  const fingerDown = useRef(false);
-  // The person kept what the sheet holds, and it's on its way back up from out of sight.
-  const returning = useRef(false);
-  const mayClose = useAgreeToClose(discardWarning);
-
-  function closeIfOutOfSight(dialog: SheetScroller) {
-    if (!risen.current || fingerDown.current || returning.current || !atTop(dialog)) return;
-    if (mayClose()) {
-      dialog.close();
-    } else {
-      returning.current = true;
-      dialog.scrollTo({ top: dialog.scrollHeight });
-    }
+function useClosing(discardWarning: DiscardWarning | undefined, onClose: () => void) {
+  const finish = useOnce(onClose);
+  function mayClose() {
+    return agreesToClose(discardWarning);
   }
+  const swipe = useSwipe(mayClose, finish);
 
   return {
     leave(dialog: SheetScroller | null) {
-      if (dialog !== null && mayClose()) scrollClosed(dialog);
+      if (dialog === null || leaving(dialog) || !mayClose()) return;
+      if (atTop(dialog)) dialog.close();
+      else slideAway(dialog);
     },
-    scrolled(dialog: SheetScroller) {
-      if (!atTop(dialog)) {
-        risen.current = true;
-        returning.current = false;
-      }
-      closeIfOutOfSight(dialog);
+    scrolled: swipe.scrolled,
+    touched: swipe.touched,
+    scrollEnded(dialog: SheetScroller) {
+      if (leaving(dialog)) finish();
     },
-    touched(dialog: SheetScroller, fingers: number) {
-      fingerDown.current = fingers > 0;
-      closeIfOutOfSight(dialog);
+    closed(dialog: SheetScroller) {
+      if (!leaving(dialog)) finish();
     },
   };
 }
 
 /**
- * Gives a function that says whether the sheet may close: always, with no `discardWarning`, and
- * otherwise once the person agrees to its question. Once they have, it doesn't ask again, so the
- * sheet asks only once on its way out.
+ * Follows the sheet's scrolling and the fingers on it. Out of sight, a sheet on its way out
+ * finishes closing; one on its way up carries on rising; and one a swipe left there asks
+ * `mayClose`, then closes, or rises back open if the person keeps what it holds.
  */
-function useAgreeToClose(discardWarning: DiscardWarning | undefined) {
-  const agreed = useRef(false);
-  return () => {
-    if (agreed.current || discardWarning === undefined) return true;
-    agreed.current = discardWarning.confirm(discardWarning.question);
-    return agreed.current;
+function useSwipe(mayClose: () => boolean, finish: () => void) {
+  // The sheet is on its way up, as it opens or after the person keeps what it holds, until it's
+  // fully open or a finger takes it.
+  const rising = useRef(true);
+  const fingerDown = useRef(false);
+
+  function closeIfOutOfSight(dialog: SheetScroller) {
+    if (!atTop(dialog)) return;
+    if (leaving(dialog)) {
+      finish();
+      return;
+    }
+    if (fingerDown.current) return;
+    if (rising.current || !mayClose()) {
+      rising.current = true;
+      dialog.scrollTo({ top: dialog.scrollHeight });
+    } else {
+      dialog.close();
+    }
+  }
+
+  return {
+    scrolled: (dialog: SheetScroller) => {
+      if (fullyOpen(dialog)) rising.current = false;
+      closeIfOutOfSight(dialog);
+    },
+    touched: (dialog: SheetScroller, fingers: number) => {
+      fingerDown.current = fingers > 0;
+      if (fingerDown.current) rising.current = false;
+      closeIfOutOfSight(dialog);
+    },
   };
+}
+
+/** Gives a function that calls `action` the first time it's called, and does nothing after. */
+function useOnce(action: () => void) {
+  const done = useRef(false);
+  return () => {
+    if (done.current) return;
+    done.current = true;
+    action();
+  };
+}
+
+/** Whether the person lets the sheet close: always, with no `discardWarning`, or if they agree. */
+function agreesToClose(discardWarning: DiscardWarning | undefined) {
+  return discardWarning === undefined || discardWarning.confirm(discardWarning.question);
+}
+
+/**
+ * Ends the sheet's modal state and slides it out of sight. `inert` lets taps through to the page
+ * and keeps focus out; the stylesheet's `sheet` utility keeps an inert sheet showing, fixed in
+ * front of the page, with no snapping, so nothing can stop it on its way out, such as the page
+ * growing as a phone's keyboard goes. Closing the dialog returns focus to what opened it.
+ */
+function slideAway(dialog: SheetScroller) {
+  dialog.toggleAttribute('inert', true);
+  dialog.close();
+  dialog.scrollTo({ top: 0 });
+}
+
+/** Whether the sheet is on its way out, after `slideAway`. */
+function leaving(dialog: SheetScroller) {
+  return dialog.hasAttribute('inert');
 }
 
 /**
@@ -302,17 +354,16 @@ function scrollsDialog(target: EventTarget) {
 type SheetScroller = {
   readonly scrollTop: number;
   readonly scrollHeight: number;
+  readonly clientHeight: number;
   readonly scrollTo: (options: { readonly top: number }) => void;
   readonly close: () => void;
+  readonly toggleAttribute: (name: string, force: boolean) => boolean;
+  readonly hasAttribute: (name: string) => boolean;
 };
 
-/**
- * Scrolls the sheet out of sight, smoothly or at once as `app/index.css` says, and reaching there
- * closes it. A sheet already out of sight has nowhere to scroll, so it closes now.
- */
-function scrollClosed(dialog: SheetScroller) {
-  if (atTop(dialog)) dialog.close();
-  else dialog.scrollTo({ top: 0 });
+/** Whether the sheet is fully open: the dialog scrolled to its end. */
+function fullyOpen(dialog: SheetScroller) {
+  return dialog.scrollTop + dialog.clientHeight >= dialog.scrollHeight - 1;
 }
 
 /** Whether a scroller is at its top. For the dialog, that's with the sheet out of sight. */
