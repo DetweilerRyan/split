@@ -11,10 +11,6 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: '#4f46e5',
-  // The on-screen keyboard shrinks the page rather than covering it, where the browser lets it,
-  // such as Chrome on Android. A sheet as tall as the screen then ends above the keyboard, so the
-  // field being typed in stays in sight.
-  interactiveWidget: 'resizes-content',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

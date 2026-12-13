@@ -125,6 +125,12 @@ body {
     background: transparent;
   }
 
+  /* On its way out, after Sheet closes the dialog: still shown, fixed in front of the page, but
+     inert, so taps reach the page behind while it slides away. No snapping, so nothing stops it. */
+  &[inert] {
+    @apply fixed z-50 block snap-none;
+  }
+
   /* Where the browser can tie an animation to scrolling, the scrim fades with the sheet's rise. */
   @supports (animation-timeline: scroll()) {
     animation: sheet-scrim linear both;

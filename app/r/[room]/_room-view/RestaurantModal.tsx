@@ -1,5 +1,6 @@
 import { CalendarDays, Globe, MapPin, Phone, Utensils } from 'lucide-react';
-import { Sheet } from './Sheet';
+import { Sheet } from '@/components/ui/Sheet';
+import { Toast } from './Toast';
 import { UnreadableNote } from './UnreadableNote';
 import { purchaseTimeText } from '@/domain/receipt/mealInfo';
 import { mapsLink, phoneLink } from '@/domain/receipt/restaurantLinks';
@@ -84,7 +85,7 @@ export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModal
   const rows = detailRows(details, locale);
 
   return (
-    <Sheet title={details.title} applies="nothing" onClose={onClose}>
+    <Sheet title={details.title} applies="nothing" onClose={onClose} inFront={<Toast />}>
       {rows.length > 0 ? (
         <dl className="mt-2 space-y-3">
           {rows.map(({ icon: Icon, label, value, link, unreadable }) => (
@@ -102,7 +103,7 @@ export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModal
               <dd className="text-sm wrap-break-word text-slate-900">
                 {link !== null ? (
                   <a
-                    className="text-indigo-600 underline"
+                    className="inline-flex min-h-11 items-center text-indigo-600 underline"
                     href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"

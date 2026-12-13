@@ -1,0 +1,57 @@
+# `Sheet`: reasons and sources
+
+Why [`Sheet`](Sheet.tsx) works the way it does, the sources behind it, the options not taken, and its known limits. Read this only when changing or questioning the sheet. [`Sheet.readme.md`](Sheet.readme.md) says what it's for and how to use it.
+
+The sheet was built on [#361](https://github.com/DetweilerRyan/split/issues/361), merged in [#367](https://github.com/DetweilerRyan/split/pull/367), and became the room's dialogs on [#348](https://github.com/DetweilerRyan/split/issues/348), in [#393](https://github.com/DetweilerRyan/split/pull/393). Each description below is as #393 left the sheet on 2026-12-13.
+
+## Where it lives
+
+- **On 2026-12-11 the owner had it built beside its first users,** recorded on #361: "build the sheet in `app/r/[room]/_room-view/`, not `src/components/`. Both of its first users are in that folder."
+- **On 2026-12-13 the owner moved it,** on #393 ([comment](https://github.com/DetweilerRyan/split/pull/393#issuecomment-7677092536)): "sheet should be moved into src/components and given a readme". The shared-folder check failed a module with one user there. The owner chose "Exempt design-system parts", so `src/components/ui/` holds generic UI primitives, as [code layout's sidecar](../../../docs/engineering/code-layout.meta.md#generic-ui-primitives-in-srccomponentsui) records.
+- **To be generic, it stopped rendering the room's toast itself.** #367 rendered `Toast`, which reads the room's toast context, inside the sheet. #393 gave the sheet an `inFront` slot, which each room sheet fills with `<Toast />`. Not taken: a status prop holding only a message, which would have moved the toast's hold-on-hover into the sheet.
+
+## Built on the page's own scrolling
+
+- **[Layout and motion](../../../docs/user-experience/layout-and-motion.md#gestures) prefers a drag built on scrolling,** so the browser tracks the finger, carries a flick on with its own momentum, and snaps. The `<dialog>` covers the screen and scrolls, snapping either to an empty space as tall as the screen, where the sheet is out of sight, or to its end, where it's open.
+- **Not taken on #361: pointer tracking with a spring on release.** It would need its own velocity estimate and its own spring, and it would fight the content's scrolling. No dependency was needed either way.
+- **It closes on a `scroll` that reaches out of sight with no finger down, or a finger lifting there,** not on `scrollend`, which Safari has only since 26.2. A sheet waiting on `scrollend` would stay modal and invisible on an older iPhone (#367's review).
+- **Opening and closing scroll smoothly, at the browser's timing,** not with a spring token, as [layout and motion](../../../docs/user-experience/layout-and-motion.md#animation) says for a scroll-snapped sheet. Under reduced motion they're instant, and the sheet fades in with the fast effects spring.
+- **The scrim darkens as the sheet rises,** through a scroll-driven animation. A browser without them, such as Firefox on 2026-12-11, shows a still scrim.
+
+## One way to dismiss
+
+- **The owner asked for it on #348,** chosen on 2026-12-10: "a swipe goes through the same discard question as tapping outside and Escape (`discardWarning`), so a half-typed price isn't lost." [Feedback and states](../../../docs/user-experience/feedback-and-states.md#controls) says the sheet returns to open if the person keeps their text.
+- **#393 gave every way out one function, `useClosing`'s `leave`.** It asks first, then slides the sheet out of sight. A swipe has already moved the sheet out of sight when it's asked, so a "no" scrolls it back open.
+- **A decided close ends the modal state at once,** found by #393's review on 2026-12-13. The first version kept the dialog modal until the slide ended, so the page stayed inert, and a quick "pick Sam, then tap an item" lost the second tap. That broke _Calm_'s invariant "Never block a tap while something animates". Now `slideAway` marks the dialog `inert` and closes it, which returns focus and frees the page. The stylesheet keeps an inert sheet showing, fixed in front of the page, while it scrolls away, and `onClose` follows once it's out of sight. Not taken: keeping the dialog open and dropping only the scrim's pointer capture, since a modal dialog keeps the rest of the page inert whatever its own styles say.
+- **Nothing remembers a "yes".** Once the person agrees, the sheet is already on its way out and can't be grabbed, so there's nothing to ask again. The first version kept the answer in a ref that never reset, which #393's review found.
+- **A snap back out of sight mid-rise doesn't close it,** found on 2026-12-13 while checking #393's review fixes. The sheet counted as risen from its first frame up, so when something sent it back to the spacer during the smooth scroll, it read that as a swipe and closed itself. A browser test failed about one run in seven that way. Chrome re-snaps when the content's layout changes mid-scroll, which a phone can do as fonts load. Now the sheet is on its way up until it's fully open or a finger takes it, and while it is, reaching the top makes it carry on rising.
+- **Nothing can stop the slide away.** A sheet on its way out doesn't snap, so a page that grows mid-scroll, as when a phone's keyboard goes after a tap on Join, can't re-snap it open. A `scrollend` finishes the close too, where the browser has it. Neither case was tried on a phone on 2026-12-13; a browser test grows the page mid-slide.
+- **Not taken: asking only once the sheet is out of sight, for every way.** For the ✕ or Escape, the sheet would slide away, ask, and slide back.
+- **Not taken on #367: one path for the button-like ways and another for the swipe.** #367 noted that a `discardWarning` would then need two places. #393 merged them before adding it.
+- **No room sheet passes a `discardWarning` on 2026-12-13.** None holds text that takes long to type again: the identity sheet's name is a few letters. #393 asked the owner whether that sheet should ask anyway.
+
+## "Done" or a close button
+
+- **`applies: 'nothing' | 'atOnce'`** picks the close, as feedback and states asks: a ✕ when there's nothing to apply, and "Done" when changes apply as they're made. #393 made it a union, not a boolean, as [_honest types_](../../../docs/engineering/code-design-principles.md#6-honest-types-let-the-types-rule-out-states-that-cant-happen) asks. "Save" and "Cancel", the third case, waits for a sheet that applies only on Save.
+- **Content closes the sheet through `close`, from a render function,** added on #393 so the identity sheet slides away after a pick. #367 had left it out, since no caller needed it then. The function is rendered through a small `Content` component, so the React Compiler doesn't see `close`, which reads a ref, called during render.
+
+## `ModalDialog`'s removal
+
+- **#393 deleted `ModalDialog`,** the centred card the room's dialogs used before. Every dialog became a sheet, so it had no caller left, and keeping it would leave two ways to show one modal layer.
+- **Its `discardWarning` moved here, and its tests became the sheet's,** including the second Escape on a fresh page.
+- **`dialog-closedby-polyfill` went with it,** since the sheet closes itself rather than through `closedby`. The owner chose to remove it in #393 on 2026-12-13 ([decision](https://github.com/DetweilerRyan/split/pull/393#issuecomment-7677287340)). A later modal needs it back only if it uses native `closedby` while Safari lacks it; one built like this sheet, which handles the scrim tap in its own close path, doesn't.
+
+## Focus
+
+- **Focus moves to the first control when it opens,** its ✕ or "Done", as `showModal` does. Not taken on #367: focusing the dialog itself, since Chrome ignores `autofocus` on a `<dialog>`.
+- **`focusOnClose` takes a ref, not a callback,** so it works whether the sheet closes itself or its caller unmounts it.
+- **Arrow Up, Page Up and Home do nothing when they'd scroll the dialog itself.** One press scrolled the sheet away and closed it, which #367's review found.
+
+## Known limits
+
+- **The keyboard on an iPhone is unverified.** On 2026-12-13, the room's layout asked for `interactive-widget=resizes-content`, which Chrome and Firefox on Android honour, so a screen-tall sheet ends above the keyboard. #393's review scoped it to the room, since Next merges a segment's viewport into the root's key by key. iOS Safari ignores it, so whether the identity sheet's name field stays above the keyboard on an iPhone is untested. The owner has no iPhone ("i don't have an iphone", in a Claude Code session on 2026-12-13), so nobody could check. No `visualViewport` workaround was added: with no device to prove it on, it would be complexity no check had earned. A follow-up issue is to verify it on a real iPhone or a device cloud.
+- **A caller that unmounts the sheet closes it at once,** with no motion and no question. `close` is the way to close it with both.
+- **Closing under reduced motion has no fade out:** the sheet is gone as soon as it's out of sight. A fade would need the close held until an animation ends.
+- **A close request the browser won't let the page cancel closes it at once, without asking `discardWarning`'s question.** Chrome sends such a `cancel` for Android's back gesture when the page has had no user activation since its last cancellable one. #393's review found it on 2026-12-13. It's harmless while no sheet sets a `discardWarning`, and `ModalDialog` had the same limit.
+- **The content region shares the dialog's name.** The scrolling content is a `<section>` named by the title, so a screen reader that reaches it by focus or by landmark names what it reached. A screen reader then hears the title twice, once for the dialog and once for the region. #393's review raised it as a nit, and it was kept: dropping the name leaves a focusable region that says nothing when reached.
+- **Whether a module in `src/components/ui/` stays generic is checked by review, not a tool,** as code layout's sidecar records.

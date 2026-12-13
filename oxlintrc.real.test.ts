@@ -101,13 +101,7 @@ const sync = [
   '@liveblocks/client/internal',
 ];
 const storage = ['idb', 'idb-keyval', 'localforage', 'dexie/dist/dexie.mjs'];
-const server = [
-  'next/server',
-  '@vercel/functions',
-  'mcp-handler',
-  '@modelcontextprotocol/server',
-  'dialog-closedby-polyfill',
-];
+const server = ['next/server', '@vercel/functions', 'mcp-handler', '@modelcontextprotocol/server'];
 // Names that only start like a banned package, and relative paths with a banned package's name.
 const lookalikes = ['zod', 'reactive', 'next-intl', 'yjs-helpers', './y-axis', '../react/b'];
 

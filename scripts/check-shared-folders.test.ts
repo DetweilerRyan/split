@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isChecked, isTestOrStory, problems, usingFolders } from './check-shared-folders.ts';
+import {
+  isChecked,
+  isPrimitive,
+  isTestOrStory,
+  problems,
+  usingFolders,
+} from './check-shared-folders.ts';
 
 const file = 'src/components/RoomEntry.tsx';
 
@@ -53,6 +59,22 @@ describe('isChecked', () => {
     expect(isChecked('_room-entry/Part.tsx')).toBe(false);
     expect(isChecked('room-entry/_part/Part.tsx')).toBe(false);
     expect(isChecked('_Part.tsx')).toBe(true);
+  });
+});
+
+describe('isPrimitive', () => {
+  it('counts a module in src/components/ui/, or a folder below it, as a primitive', () => {
+    expect(isPrimitive('src/components/ui/Sheet.tsx')).toBe(true);
+    expect(isPrimitive('src/components/ui/sheet/Sheet.tsx')).toBe(true);
+  });
+
+  it.each([
+    'src/components/RoomEntry.tsx',
+    'src/components/uix/Sheet.tsx',
+    'src/components/room/ui/Sheet.tsx',
+    'src/hooks/ui/useSheet.ts',
+  ])('counts %s as a feature module, which the check covers', (path) => {
+    expect(isPrimitive(path)).toBe(false);
   });
 });
 

@@ -12,6 +12,7 @@ Which folder under `src/` a module belongs in. Its rules serve [_core and shell_
 | `src/sync/`                     | The Yjs store, the sync providers, and persistence                                         |
 | `app/`                          | Routes, and each route's own UI in a private folder beside it                              |
 | `src/components/`, `src/hooks/` | UI that more than one route uses. A `.gitkeep` keeps a folder with nothing shared yet      |
+| `src/components/ui/`            | Generic UI primitives, which may have one user                                             |
 
 The last two rows are UI. What UI below a composition root may import is in [Composition roots](composition-roots.md#the-strict-import-rule). Folders not in the table have no layer rule.
 
@@ -27,6 +28,14 @@ The last two rows are UI. What UI below a composition root may import is in [Com
   - **Code that routes or modules in one folder share stays in that folder.**
   - **Move it to `src/components/` or `src/hooks/`** when a second route needs it, not before. `npm run lint` fails a module there that isn't imported from two or more folders, not counting tests and test helpers, through [`scripts/check-shared-folders.ts`](../../scripts/check-shared-folders.ts).
   - **From `app/`, import `src/` through the `@/` alias,** such as `@/domain/<subject>/<module>`. Within a folder, import relatively.
+- **A generic UI primitive goes in `src/components/ui/`, even while one folder uses it.** `npm run lint` skips that folder.
+  - **A primitive would fit any app unchanged,** such as a bottom sheet or a button.
+  - **It imports nothing that knows the app:** no domain type, store, service, nor module from `app/`.
+  - **It names nothing of the app in its code or its words,** such as a receipt, a room or the room's toast.
+  - **Its caller passes in what the app adds,** as a prop or a slot, such as the toast a sheet shows in front of itself.
+  - **Everything else in `src/components/` and `src/hooks/` is a feature module,** which must have two users, as the rule above says.
+  - Wrong: putting the room's joining card in `src/components/ui/` so its one user passes the check. It shows the room's people and words, so it lives beside its user.
+  - Wrong: a sheet in `src/components/ui/` that renders the room's `Toast` itself. It takes the toast from its caller.
 - **A component's stories go beside it,** in `<Component>.stories.tsx`, as [Stories](stories.md#where-a-story-lives) says. A story doesn't count as a user of a module in `src/components/` or `src/hooks/`.
 - **Keep a React component or hook out of any module a `unit` test loads,** directly or through another import. Give it a module of its own. The `unit` project builds code without the React Compiler, so such a file's coverage would split in two.
 - **Display code is UI,** so it goes beside the UI that uses it, by the rule above, not in `src/utils/` or `src/domain/`.

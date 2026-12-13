@@ -145,7 +145,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - **Add a prop, variant or slot when a current caller needs it,** not one you expect.
   - **Render the real components until a collaboration test earns slots,** as [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says.
   - **Take an element, or `children`, for content a component only places,** such as an editor it shows between two of its parts. That's plain composition, not a seam a collaboration test must earn.
-  - **Keep a component beside its one user,** and move it only as [Code layout](code-layout.md) says.
+  - **Keep a component beside its one user,** unless it's a generic UI primitive, and move it only as [Code layout](code-layout.md#where-a-module-goes) says.
 - **[Deep modules](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour):**
   - **A component's interface is its props, the contexts it reads, and what the user sees and does.** Test it through those.
   - **Give each value a component reads a prop of its own,** such as a title, or a count it shows. A component that reads most of the snapshot, such as to compute the receipt's totals, takes the whole snapshot.

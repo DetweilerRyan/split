@@ -32,11 +32,7 @@ type Story = StoryObj<typeof meta>;
 // review. IdentityModal's browser tests pin both.
 
 /** Several people, one of them chosen. Each change applies at once, so it closes with Done. */
-export const Chosen: Story = {
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Done' })).toBeVisible();
-  },
-};
+export const Chosen: Story = {};
 
 /** Several people, one of them chosen, on a small phone. */
 export const ChosenSmallPhone: Story = {

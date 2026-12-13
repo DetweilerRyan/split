@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { X } from 'lucide-react';
-import { Sheet } from './Sheet';
+import { Sheet } from '@/components/ui/Sheet';
+import { Toast } from './Toast';
 import type { Scheduler } from '@/utils/scheduler';
 import { type Participant, type ParticipantId, participantId } from '@/domain/receipt/roomSnapshot';
 
@@ -88,7 +89,7 @@ export function IdentityModal({
   }
 
   return (
-    <Sheet title="Who are you on this bill?" applies="atOnce" onClose={onClose}>
+    <Sheet title="Who are you on this bill?" applies="atOnce" onClose={onClose} inFront={<Toast />}>
       {({ close }) => (
         <>
           <div className="mb-4 grid grid-cols-2 gap-2">

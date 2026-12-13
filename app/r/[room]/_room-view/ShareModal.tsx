@@ -1,5 +1,6 @@
 import { Copy } from 'lucide-react';
-import { Sheet } from './Sheet';
+import { Sheet } from '@/components/ui/Sheet';
+import { Toast } from './Toast';
 import { qrSvgPath } from '@/utils/qr';
 
 type ShareModalProps = {
@@ -13,7 +14,7 @@ export function ShareModal({ url, onClose, onCopy }: ShareModalProps) {
   const qr = qrSvgPath(url);
 
   return (
-    <Sheet title="Share this room" applies="nothing" onClose={onClose}>
+    <Sheet title="Share this room" applies="nothing" onClose={onClose} inFront={<Toast />}>
       <p className="text-xs text-slate-500">Scan the code or copy the link to join.</p>
       <svg
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The QR code is drawn as an SVG path; role="img" names it as one image.

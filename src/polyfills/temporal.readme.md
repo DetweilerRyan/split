@@ -32,7 +32,7 @@ Remove the polyfill once every browser the app supports ships `Temporal`. Delete
 - the `without-temporal` project in `playwright.config.ts`, the `@no-browser` tags, and their rules in [end-to-end testing](../../docs/engineering/testing/end-to-end-testing.md);
 - `temporal-polyfill` in `package.json`, and its entry in the check's `ALLOWED`.
 
-Keep the `RoomApp` loaders, which then only import their chunks. Keep [the entry imports check](../../scripts/check-entry-imports/README.md) while `dialogClosedBy` needs a polyfill.
+Keep the `RoomApp` loaders, which then only import their chunks. Remove [the entry imports check](../../scripts/check-entry-imports/README.md) too, since it guards only Temporal.
 
 ## Changing this document
 

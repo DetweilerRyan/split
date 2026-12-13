@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Fails when a module in src/components/ or src/hooks/ is used from fewer than two folders. Those
 // folders hold UI that more than one route uses, and code one route or module uses lives beside
-// it, as docs/engineering/code-layout.md says. rev-dep finds each module's importers, through `@/`
+// it, as docs/engineering/code-layout.md says. src/components/ui/ is skipped: it holds generic UI
+// primitives, which may have one user. rev-dep finds each module's importers, through `@/`
 // aliases and relative paths; imports from tests, test helpers and stories don't count. `npm run lint` runs
 // it from the repository root. Why it works this way is in docs/engineering/code-layout.meta.md,
 // under "Shared folders are checked"; read that only when changing or questioning the script.
@@ -16,6 +17,17 @@ import { fileURLToPath } from 'node:url';
 
 /** The folders that hold only shared code, from the repository root. */
 export const SHARED_FOLDERS: readonly string[] = ['src/components', 'src/hooks'];
+
+/**
+ * The subfolder of src/components/ that holds generic UI primitives, which code layout lets have
+ * one user, so the check skips it.
+ */
+export const PRIMITIVES_FOLDER = 'src/components/ui';
+
+/** Whether a file, by its path from the repository root, is in the primitives' folder. */
+export function isPrimitive(file: string): boolean {
+  return file.startsWith(`${PRIMITIVES_FOLDER}/`);
+}
 
 /** A module in a shared folder, and the files that import it, by path from the root. */
 export type Use = { readonly file: string; readonly importers: readonly string[] };
@@ -76,6 +88,7 @@ function checkedFiles(root: string): readonly string[] {
       .map((path) => path.split('\\').join('/'))
       .filter((path) => isChecked(path) && statSync(join(dir, path)).isFile())
       .map((path) => `${folder}/${path}`)
+      .filter((file) => !isPrimitive(file))
       .sort();
   });
 }
@@ -115,7 +128,10 @@ function run(): number {
   const errors = problems(uses);
   for (const error of errors) console.error(error);
   if (errors.length > 0) return 1;
-  console.log(`Every module in ${SHARED_FOLDERS.join(' and ')} is used from two or more folders.`);
+  console.log(
+    `Every module in ${SHARED_FOLDERS.join(' and ')}, outside ${PRIMITIVES_FOLDER}, is used from ` +
+      'two or more folders.',
+  );
   return 0;
 }
 

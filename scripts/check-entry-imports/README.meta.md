@@ -156,3 +156,7 @@ The descriptions of the check below are as [#318](https://github.com/DetweilerRy
   - **It proves the corrupt cache crashes Next's own analysis,** by running it after the check. Next crashes on its first read only, then marks the cache invalid (`__turbo_tasks_invalidated_db`) and drops it. So a run before the check would leave it nothing stale to meet.
   - **It failed with the check from 4fdfec2,** which crashed with the panic, and passes with this one.
   - **It runs three analyses in a row,** so the real test takes 11 to 22 s, against 9 s, measured on 2026-12-09 in a sandbox.
+
+## One polyfill loader, since #393
+
+- **`ALLOWED` lost `src/polyfills/dialogClosedBy.ts` on 2026-12-13,** with its entry in the polyfill packages. [#393](https://github.com/DetweilerRyan/split/pull/393) removed `dialog-closedby-polyfill`, as the owner chose ([decision](https://github.com/DetweilerRyan/split/pull/393#issuecomment-7677287340)), once no dialog set `closedby`. The check stayed, since it guards Temporal. The rules test that a loader refuses another package now names `lucide-react`.

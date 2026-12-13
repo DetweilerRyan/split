@@ -78,8 +78,23 @@ Choices #118 didn't settle, as the check stood on 2026-12-09:
 - **Each file below the two folders is checked,** in any subfolder, except `.gitkeep`, tests, test helpers, and the parts in a private `_` folder there. A component with private parts gets such a folder, by the rule in code layout, and its parts have one user by design. Not taken: checking only the files directly in the two folders, which a plain subfolder would get around.
 - **The folder is the importer's own folder,** not its route, so a file directly in `app/` and one in a route's private folder count as two, as #118 expected.
 - **rev-dep finds the importers,** one `rev-dep imported-by --file` per module, so imports resolve as [dependency direction](dependency-direction.md)'s rules do: through `@/`, relative paths, type-only imports, re-exports and dynamic `import()`. Reading rev-dep's whole graph instead would be one call, but each call took only about a tenth of a second on 2026-11-24, when the check was written. A rev-dep error fails the check with its output, rather than passing a module it couldn't look at.
+- **`src/components/ui/` is skipped** from 2026-12-13, as [Generic UI primitives in `src/components/ui/`](#generic-ui-primitives-in-srccomponentsui) says. The check stays strict for the rest of `src/components/` and for `src/hooks/`. #393 added a test of each: a primitive with one user passes, and a feature component with one user beside it still fails.
 - **No sidecar of its own:** the script's reasons are this rule's, so they live here.
 - **Its tests:** on 2026-11-24, [`check-shared-folders.test.ts`](../../scripts/check-shared-folders.test.ts) covered which files are checked and what counts as a user. [`check-shared-folders.real.test.ts`](../../scripts/check-shared-folders.real.test.ts) ran the script with the real rev-dep on throwaway projects. Each failing case was checked to fail with its rule broken: counting one folder as enough, and counting tests.
+
+### Generic UI primitives in `src/components/ui/`
+
+- **Asked for by the owner on [#393](https://github.com/DetweilerRyan/split/pull/393#issuecomment-7677092536),** in a Claude Code session on 2026-12-13: "sheet should be moved into src/components and given a readme". Only the room's folder imported `Sheet`, so the shared-folder check failed it there.
+- **The owner chose "Exempt design-system parts"** from the options offered that day. `src/components/` may hold generic UI primitives with one user, and the check applies only to feature components. A subfolder the check skips tells the two apart.
+- **The subfolder is `src/components/ui/`,** the coordinator's default on #393, on 2026-12-13. "ui" is the name shadcn/ui and many React codebases give the same folder, so a reader knows what it holds. Not taken: `primitives/` and `design-system/`, which say the same at more length.
+- **Why primitives may have one user:** a primitive knows nothing of the app, so keeping it beside its one user buys nothing, and finding it by its place helps the next screen that needs one. A feature component knows the app, and two users still earn its move, as #118 decided.
+- **The definition is what a primitive imports and names,** not how general it looks. On 2026-12-13, `Sheet` rendered the room's `Toast` itself. #393 lifted that out to an `inFront` slot its three callers fill, so the sheet names nothing of the room.
+- **The wrong examples are the case the owner's choice could be stretched to:** a room-specific component placed in `ui/` to pass the check.
+- **Not taken:**
+  - a list of exempt files in the script, which grows with every primitive and says nothing about why;
+  - a folder outside `src/components/`, such as `src/ui/`, which would need a layer rule of its own;
+  - exempting `src/hooks/` too: no generic hook needed it on 2026-12-13.
+- **Not checked by a tool:** whether a module in `ui/` really is generic. On 2026-12-13, review checked it, as it does any rule `npm run lint` can't. A lint rule refusing imports of `@/domain`, `@/sync`, `@/services` and `app/` from `src/components/ui/` would check part of it, and none was added.
 
 ### Server-only code beside its route
 
