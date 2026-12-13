@@ -35,7 +35,9 @@ const meta = {
       website: 'trattoriadaenzo.it',
     }),
     roomId: roomIdSchema.parse('split-enzo'),
+    open: true,
     onClose: fn(),
+    onGone: fn(),
   },
 } satisfies Meta<typeof RestaurantModal>;
 

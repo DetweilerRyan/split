@@ -3,8 +3,9 @@ import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cdp, page, userEvent, type Locator } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { type DiscardWarning, Sheet } from './Sheet';
+import { CallerOfSheet } from './Sheet.testing';
 
-const title = 'There’s already a Bob on this receipt. Is that you?';
+const title = 'There’s already an account named Bob. Is that you?';
 
 /** Sends one touch event through the browser's own input, at `timestamp` seconds since the epoch. */
 async function touch(
@@ -37,6 +38,26 @@ function middle(locator: Locator) {
 function onScreen(element: { readonly getBoundingClientRect: () => DOMRect }) {
   const box = element.getBoundingClientRect();
   return box.height > 0 && box.top < window.innerHeight;
+}
+
+/** How many dialogs the browser's accessibility tree holds, as a screen reader would find them. */
+async function dialogsInAccessibilityTree() {
+  // The test runs in a frame of the browser's page, so read every frame's tree.
+  const { frameTree } = await cdp().send('Page.getFrameTree');
+  type FrameTree = {
+    readonly frame: { readonly id: string };
+    readonly childFrames?: readonly FrameTree[] | undefined;
+  };
+  function ids(tree: FrameTree): readonly string[] {
+    return [tree.frame.id, ...(tree.childFrames ?? []).flatMap(ids)];
+  }
+  const frameIds = ids(frameTree);
+  const trees = await Promise.all(
+    frameIds.map((frameId) => cdp().send('Accessibility.getFullAXTree', { frameId })),
+  );
+  return trees
+    .flatMap(({ nodes }) => nodes)
+    .filter((node) => !node.ignored && node.role?.value === 'dialog').length;
 }
 
 /**
@@ -90,6 +111,7 @@ async function untilStill(locator: Locator) {
 
 type PageProps = {
   readonly onClose: () => void;
+  readonly onGone: () => void;
   /** Called on a tap on the page's own button, with whether the sheet was still rendered. */
   readonly onTapBehind: (sheetShown: boolean) => void;
   /** Where focus goes when the sheet closes: the name field, or by default what opened it. */
@@ -101,32 +123,45 @@ type PageProps = {
 
 /**
  * A page that opens the sheet from a button, beside a field the sheet may send focus to. The sheet
- * closes itself from one of its answers, and the page closes it from the other.
+ * closes itself from one of its answers, and the page unmounts it at once from the other.
  */
-function Page({ onClose, onTapBehind, focus, applies, discardWarning, content }: PageProps) {
-  const [open, setOpen] = useState(false);
+function Page({
+  onClose,
+  onGone,
+  onTapBehind,
+  focus,
+  applies,
+  discardWarning,
+  content,
+}: PageProps) {
+  const [sheet, setSheet] = useState<'none' | 'open' | 'leaving'>('none');
   const name = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button onClick={() => setOpen(true)}>Join</button>
+      <button onClick={() => setSheet('open')}>Join</button>
       <input ref={name} aria-label="Your name" />
-      <button onClick={() => onTapBehind(open)}>Claim the fries</button>
-      {open && (
+      <button onClick={() => onTapBehind(sheet !== 'none')}>Save draft</button>
+      {sheet !== 'none' && (
         <Sheet
           title={title}
+          open={sheet === 'open'}
           applies={applies}
           focusOnClose={focus === 'name' ? name : undefined}
           discardWarning={discardWarning}
           onClose={() => {
             onClose();
-            setOpen(false);
+            setSheet('leaving');
+          }}
+          onGone={() => {
+            onGone();
+            setSheet('none');
           }}
         >
           {({ close }) => (
             <>
               {content}
               <button onClick={close}>Yes, I’m Bob</button>
-              <button onClick={() => setOpen(false)}>No, I’m a different Bob</button>
+              <button onClick={() => setSheet('none')}>No, I’m someone else</button>
             </>
           )}
         </Sheet>
@@ -142,14 +177,16 @@ async function openSheet({
   discardWarning,
   content = <p>Bob joined 5 minutes ago.</p>,
   mode = 'plain',
-}: Partial<Omit<PageProps, 'onClose' | 'onTapBehind'>> & {
+}: Partial<Omit<PageProps, 'onClose' | 'onGone' | 'onTapBehind'>> & {
   readonly mode?: 'plain' | 'strict';
 } = {}) {
   const onClose = vi.fn();
+  const onGone = vi.fn();
   const onTapBehind = vi.fn<(sheetShown: boolean) => void>();
   const pageElement = (
     <Page
       onClose={onClose}
+      onGone={onGone}
       onTapBehind={onTapBehind}
       focus={focus}
       applies={applies}
@@ -167,7 +204,7 @@ async function openSheet({
   const openTop = await untilStill(heading);
   const close = sheet.getByRole('button', { name: applies === 'atOnce' ? 'Done' : 'Close' });
   await expect.element(close).toBeInViewport({ ratio: 1 });
-  return { screen, opener, onClose, onTapBehind, sheet, heading, openTop };
+  return { screen, opener, onClose, onGone, onTapBehind, sheet, heading, openTop };
 }
 
 /** Expects the sheet still open, its heading still where it was when it opened. */
@@ -175,12 +212,12 @@ async function expectStillOpen(heading: Locator, openTop: number | undefined) {
   expect(await untilStill(heading)).toBe(openTop);
 }
 
-/** Forty dishes, taller than the screen. */
-const dishes = (
+/** Forty rows, taller than the screen. */
+const rows = (
   <ul>
     {Array.from({ length: 40 }, (_, index) => (
       <li key={index} className="py-2">
-        Dish {index + 1}
+        Row {index + 1}
       </li>
     ))}
   </ul>
@@ -191,6 +228,7 @@ describe('Sheet', () => {
     const { sheet, heading } = await openSheet();
     await expect.element(heading).toBeInViewport({ ratio: 1 });
     await expect.element(sheet.getByRole('button', { name: 'Close' })).toHaveFocus();
+    expect(await dialogsInAccessibilityTree()).toBe(1);
   });
 
   it('keeps the page behind it from being reached, by tap or by Tab', async () => {
@@ -198,9 +236,9 @@ describe('Sheet', () => {
     const screen = await render(
       <>
         <button onClick={onClick}>Behind the sheet</button>
-        <Sheet title={title} applies="nothing" onClose={vi.fn()}>
+        <CallerOfSheet title={title} applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
           <button>Yes, I’m Bob</button>
-        </Sheet>
+        </CallerOfSheet>
       </>,
     );
     const behind = screen.getByRole('button', { name: 'Behind the sheet' });
@@ -223,18 +261,23 @@ describe('Sheet', () => {
 
   it('shows what it’s given in front of itself, in its layer, where it can be seen and heard', async () => {
     const screen = await render(
-      <Sheet
+      <CallerOfSheet
         title={title}
         applies="nothing"
         onClose={vi.fn()}
-        inFront={<output className="fixed right-4 bottom-4">Room link copied.</output>}
+        onGone={vi.fn()}
+        inFront={<output className="fixed right-4 bottom-4">Link copied.</output>}
       >
         <p>Bob joined 5 minutes ago.</p>
-      </Sheet>,
+      </CallerOfSheet>,
     );
-    const status = screen.getByRole('dialog', { name: title }).getByRole('status');
-    await expect.element(status).toHaveTextContent('Room link copied.');
+    const sheet = screen.getByRole('dialog', { name: title });
+    const status = sheet.getByRole('status');
+    await expect.element(status).toHaveTextContent('Link copied.');
     await expect.element(status).toBeVisible();
+    // Once it's leaving, the page is live again and shows its own, so the sheet stops showing it.
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    expect(screen.getByText('Link copied.').query()).toBeNull();
   });
 
   it('closes with its close button, and returns focus to what opened it', async () => {
@@ -276,11 +319,11 @@ describe('Sheet', () => {
   });
 
   it('scrolls its content to the top on Home, and stays open on the next press', async () => {
-    const { sheet, heading, openTop, onClose } = await openSheet({ content: dishes });
-    const first = sheet.getByText('Dish 1', { exact: true });
-    await drag(sheet.getByText('Dish 5', { exact: true }), -300);
+    const { sheet, heading, openTop, onClose } = await openSheet({ content: rows });
+    const first = sheet.getByText('Row 1', { exact: true });
+    await drag(sheet.getByText('Row 5', { exact: true }), -300);
     await expect.element(first).not.toBeInViewport();
-    await userEvent.click(sheet.getByText('Dish 12', { exact: true }));
+    await userEvent.click(sheet.getByText('Row 12', { exact: true }));
     await userEvent.keyboard('{Home}');
     await expect.element(first).toBeInViewport({ ratio: 1 });
     await userEvent.keyboard('{Home}{ArrowUp}');
@@ -328,21 +371,21 @@ describe('Sheet', () => {
   });
 
   it('scrolls content taller than the screen inside itself, keeping its heading in view', async () => {
-    const { sheet, heading, openTop } = await openSheet({ content: dishes });
-    await expect.element(sheet.getByText('Dish 40')).not.toBeInViewport();
-    await drag(sheet.getByText('Dish 5', { exact: true }), -300);
-    await expect.element(sheet.getByText('Dish 1', { exact: true })).not.toBeInViewport();
+    const { sheet, heading, openTop } = await openSheet({ content: rows });
+    await expect.element(sheet.getByText('Row 40')).not.toBeInViewport();
+    await drag(sheet.getByText('Row 5', { exact: true }), -300);
+    await expect.element(sheet.getByText('Row 1', { exact: true })).not.toBeInViewport();
     await expectStillOpen(heading, openTop);
   });
 
   it('scrolls its content back, rather than closing, when a swipe down starts by scrolling it', async () => {
-    const { sheet, heading, openTop, onClose } = await openSheet({ content: dishes });
-    const first = sheet.getByText('Dish 1', { exact: true });
-    await drag(sheet.getByText('Dish 5', { exact: true }), -150);
+    const { sheet, heading, openTop, onClose } = await openSheet({ content: rows });
+    const first = sheet.getByText('Row 1', { exact: true });
+    await drag(sheet.getByText('Row 5', { exact: true }), -150);
     await expect.element(first).not.toBeInViewport({ ratio: 1 });
     // The swipe is far longer than the content has to scroll back. If the rest of it carried on to
     // the sheet, it would close it.
-    await drag(sheet.getByText('Dish 8', { exact: true }), 400);
+    await drag(sheet.getByText('Row 8', { exact: true }), 400);
     await expect.element(first).toBeInViewport({ ratio: 1 });
     await expectStillOpen(heading, openTop);
     expect(onClose).not.toHaveBeenCalled();
@@ -357,7 +400,7 @@ describe('Sheet', () => {
 
   it('sends focus where the caller asks when the caller closes it', async () => {
     const { screen, sheet, onClose } = await openSheet({ focus: 'name' });
-    await userEvent.click(sheet.getByRole('button', { name: 'No, I’m a different Bob' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'No, I’m someone else' }));
     await expect.element(sheet).not.toBeInTheDocument();
     await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveFocus();
     expect(onClose).not.toHaveBeenCalled();
@@ -365,7 +408,7 @@ describe('Sheet', () => {
 
   it('returns focus to what opened it when the caller closes it', async () => {
     const { sheet, opener } = await openSheet();
-    await userEvent.click(sheet.getByRole('button', { name: 'No, I’m a different Bob' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'No, I’m someone else' }));
     await expect.element(sheet).not.toBeInTheDocument();
     await expect.element(opener).toHaveFocus();
   });
@@ -393,7 +436,7 @@ describe('Sheet', () => {
     onTestFinished(() => page.viewport(414, 896));
     const content = (
       <>
-        {dishes}
+        {rows}
         <input aria-label="Bob’s nickname" />
       </>
     );
@@ -414,11 +457,40 @@ describe('Sheet', () => {
   it('lets the page behind take a tap while it slides away', async () => {
     const { screen, sheet, onClose, onTapBehind } = await openSheet();
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Claim the fries' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     // The tap landed while the sheet was still on its way out, not after it had gone.
     expect(onTapBehind).toHaveBeenCalledExactlyOnceWith(true);
     await expect.element(sheet).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('hands the page back as soon as it starts to slide away', async () => {
+    const { screen, sheet, heading, opener, onGone } = await openSheet({ content: rows });
+    const headingElement = heading.element();
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    // Each read at once, with no retry, while the sheet is still on screen.
+    expect(document.activeElement).toBe(opener.element());
+    expect(await dialogsInAccessibilityTree()).toBe(0);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Your name' }).element(),
+    );
+    expect(onScreen(headingElement)).toBe(true);
+    expect(onGone).not.toHaveBeenCalled();
+  });
+
+  it('rises again from where it is when its opener is tapped as it slides away', async () => {
+    const { sheet, heading, opener, openTop, onGone } = await openSheet({ content: rows });
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await expect
+      .poll(() => heading.element().getBoundingClientRect().top)
+      .toBeGreaterThan((openTop ?? 0) + 20);
+    await userEvent.click(opener);
+    // Read at once: it carries on from part way down, rather than jumping open.
+    expect(heading.element().getBoundingClientRect().top).toBeGreaterThan((openTop ?? 0) + 5);
+    await expectStillOpen(heading, openTop);
+    expect(onGone).not.toHaveBeenCalled();
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toHaveFocus();
   });
 
   it('finishes closing when the page grows while it slides away, as a phone’s keyboard goes', async () => {
@@ -434,9 +506,9 @@ describe('Sheet', () => {
   it('rises again, rather than closing, when something sends it back out of sight mid-rise', async () => {
     const onClose = vi.fn();
     const screen = await render(
-      <Sheet title={title} applies="nothing" onClose={onClose}>
+      <CallerOfSheet title={title} applies="nothing" onClose={onClose} onGone={vi.fn()}>
         <p>Bob joined 5 minutes ago.</p>
-      </Sheet>,
+      </CallerOfSheet>,
     );
     const sheet = screen.getByRole('dialog', { name: title });
     const dialog = sheet.element();
@@ -451,9 +523,9 @@ describe('Sheet', () => {
   it('takes a tap on a control inside it while it’s still rising', async () => {
     const onTap = vi.fn();
     const screen = await render(
-      <Sheet title={title} applies="nothing" onClose={vi.fn()}>
+      <CallerOfSheet title={title} applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
         <button onClick={onTap}>Yes, I’m Bob</button>
-      </Sheet>,
+      </CallerOfSheet>,
     );
     const heading = screen.getByRole('heading', { name: title });
     const button = screen.getByRole('button', { name: 'Yes, I’m Bob' });

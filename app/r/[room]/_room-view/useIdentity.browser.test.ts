@@ -38,31 +38,18 @@ describe('useIdentity', () => {
     expect(hook.current().you).toBeNull();
   });
 
-  it('opens and closes the identity picker', async () => {
-    const hook = await setup(['Alex']);
-    expect(hook.current().pickerOpen).toBe(false);
-    await hook.act(() => hook.current().openPicker());
-    expect(hook.current().pickerOpen).toBe(true);
-    await hook.act(() => hook.current().closePicker());
-    expect(hook.current().pickerOpen).toBe(false);
-  });
-
-  it('makes you the participant you choose, leaving the picker to close itself', async () => {
+  it('makes you the participant you choose', async () => {
     const hook = await setup(['Alex', 'Sam']);
-    await hook.act(() => hook.current().openPicker());
     await hook.act(() => hook.current().choose(participantIdSchema.parse('p-sam')));
     expect(hook.current().activeId).toBe('p-sam');
     expect(hook.current().you?.name).toBe('Sam');
-    expect(hook.current().pickerOpen).toBe(true);
   });
 
-  it('adds the name you join with, and makes you that participant, leaving the picker to close itself', async () => {
+  it('adds the name you join with, and makes you that participant', async () => {
     const hook = await setup(['Alex']);
-    await hook.act(() => hook.current().openPicker());
     await hook.act(() => hook.current().add('Jamie'));
     expect(hook.participantNames()).toEqual(['Alex', 'Jamie']);
     expect(hook.current().activeId).toBe('p-jamie');
-    expect(hook.current().pickerOpen).toBe(true);
   });
 
   it('makes you the participant already on the bill when you join with their name', async () => {
@@ -73,13 +60,13 @@ describe('useIdentity', () => {
   });
 
   it.each(['   ', '!!!'])(
-    'adds nobody, and keeps the picker open, when you join as %j, which names nobody',
+    'adds nobody, and leaves who you are, when you join as %j, which names nobody',
     async (name) => {
       const hook = await setup(['Alex']);
-      await hook.act(() => hook.current().openPicker());
+      const before = hook.current().activeId;
       await hook.act(() => hook.current().add(name));
       expect(hook.participantNames()).toEqual(['Alex']);
-      expect(hook.current().pickerOpen).toBe(true);
+      expect(hook.current().activeId).toBe(before);
     },
   );
 

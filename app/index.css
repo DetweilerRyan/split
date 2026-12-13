@@ -131,6 +131,12 @@ body {
     @apply fixed z-50 block snap-none;
   }
 
+  /* Rising back from part way out, after its opener was tapped again: no snapping until it's fully
+     open, since a snap would jump it there. */
+  &[data-rising-back] {
+    @apply snap-none;
+  }
+
   /* Where the browser can tie an animation to scrolling, the scrim fades with the sheet's rise. */
   @supports (animation-timeline: scroll()) {
     animation: sheet-scrim linear both;

@@ -6,7 +6,9 @@ const meta = {
   component: ShareModal,
   args: {
     url: 'https://split.example/r/split-enzo',
+    open: true,
     onClose: fn(),
+    onGone: fn(),
     onCopy: fn(),
   },
 } satisfies Meta<typeof ShareModal>;

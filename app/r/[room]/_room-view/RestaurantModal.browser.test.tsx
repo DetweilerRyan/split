@@ -29,7 +29,9 @@ async function renderModal(details: Partial<typeof noDetails> = {}, locale = 'en
     <RestaurantModal
       {...{ title, address, phone, website, purchasedAt, mealType }}
       roomId={roomId}
+      open
       onClose={onClose}
+      onGone={vi.fn()}
     />,
     { wrapper: fakeViewerLocale({ locale }).wrapper },
   );

@@ -90,6 +90,7 @@ Choices #118 didn't settle, as the check stood on 2026-12-09:
 - **Why primitives may have one user:** a primitive knows nothing of the app, so keeping it beside its one user buys nothing, and finding it by its place helps the next screen that needs one. A feature component knows the app, and two users still earn its move, as #118 decided.
 - **The definition is what a primitive imports and names,** not how general it looks. On 2026-12-13, `Sheet` rendered the room's `Toast` itself. #393 lifted that out to an `inFront` slot its three callers fill, so the sheet names nothing of the room.
 - **The wrong examples are the case the owner's choice could be stretched to:** a room-specific component placed in `ui/` to pass the check.
+- **The rule's examples are made up,** as the review of #393 asked on 2026-12-13, so they don't go stale as the code changes. The real cases behind them: the room's joining card stands for the feature component placed in `ui/`, and `Sheet` rendering the room's `Toast` stands for a primitive that renders an app thing itself.
 - **Not taken:**
   - a list of exempt files in the script, which grows with every primitive and says nothing about why;
   - a folder outside `src/components/`, such as `src/ui/`, which would need a layer rule of its own;

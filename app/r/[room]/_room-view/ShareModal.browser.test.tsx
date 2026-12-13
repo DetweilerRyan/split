@@ -7,7 +7,9 @@ const url = 'https://split.example/r/split-r1';
 
 async function renderModal(props: Partial<Parameters<typeof ShareModal>[0]> = {}) {
   const handlers = { onClose: vi.fn(), onCopy: vi.fn() };
-  const screen = await render(<ShareModal url={url} {...handlers} {...props} />);
+  const screen = await render(
+    <ShareModal url={url} open onGone={vi.fn()} {...handlers} {...props} />,
+  );
   return { screen, ...handlers };
 }
 
