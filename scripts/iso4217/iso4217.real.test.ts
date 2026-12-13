@@ -177,7 +177,7 @@ describe('iso4217', () => {
       status: 1,
       stdout: '',
       stderr:
-        "https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml couldn't be reached: fetch failed. Download it in a browser, then pass both files as arguments.\n",
+        '"https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml" couldn\'t be reached: fetch failed. Download it in a browser, then pass both files as arguments.\n',
     });
   });
 
@@ -193,7 +193,7 @@ describe('iso4217', () => {
       status: 1,
       stdout: '',
       stderr:
-        'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml answered 403. Download it in a browser, then pass both files as arguments.\n',
+        '"https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml" answered "403". Download it in a browser, then pass both files as arguments.\n',
     });
   });
 });

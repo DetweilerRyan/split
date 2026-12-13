@@ -126,7 +126,7 @@ describe('parse', () => {
 
   it('throws a ParseError naming the file when the code doesn’t parse', () => {
     expect(() => parse('broken.ts', 'function (')).toThrow(ParseError);
-    expect(() => parse('broken.ts', 'function (')).toThrow("Couldn't parse broken.ts");
+    expect(() => parse('broken.ts', 'function (')).toThrow('Couldn\'t parse "broken.ts"');
   });
 
   it('names the ParseError for its class', () => {

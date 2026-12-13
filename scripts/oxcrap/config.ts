@@ -62,10 +62,10 @@ function describe(error: ErrorObject, path: string) {
     // Ajv names the extra key in `additionalProperty`, which its types declare only as any.
     const name = String(error.params.additionalProperty);
     return option !== ''
-      ? `${path}: "${option}" has no option "${name}".`
-      : `${path} has no option "${name}". The options are ${OPTIONS.join(', ')}.`;
+      ? `"${path}": "${option}" has no option "${name}".`
+      : `"${path}" has no option "${name}". The options are ${OPTIONS.join(', ')}.`;
   }
-  return option !== '' ? `${path}: "${option}" ${error.message}.` : `${path} ${error.message}.`;
+  return option !== '' ? `"${path}": "${option}" ${error.message}.` : `"${path}" ${error.message}.`;
 }
 
 /** The options a config file sets, checked against the schema. */
@@ -75,7 +75,7 @@ export function parseConfig(text: string, path: string): Partial<Config> {
   const [first] = errors;
   if (first !== undefined) {
     throw new ConfigError(
-      `${path} isn't valid JSON at ${lineAndColumn(text, first.offset)}: ${printParseErrorCode(first.error)}.`,
+      `"${path}" isn't valid JSON at ${lineAndColumn(text, first.offset)}: ${printParseErrorCode(first.error)}.`,
     );
   }
   // jsonc-parser assigns a "__proto__" key, which sets the object's prototype instead, so the
@@ -87,7 +87,7 @@ export function parseConfig(text: string, path: string): Partial<Config> {
     },
   });
   if (proto !== undefined) {
-    throw new ConfigError(`${path} has no option "__proto__", at ${lineAndColumn(text, proto)}.`);
+    throw new ConfigError(`"${path}" has no option "__proto__", at ${lineAndColumn(text, proto)}.`);
   }
   if (!validate(data)) {
     // Ajv always sets `errors` when validation fails; its types allow null.

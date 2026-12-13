@@ -8,7 +8,7 @@ Feature: Reading the coverage report
     Then Dana's check fails
     And Dana sees:
       """
-      No coverage report at coverage.json. Run the tests with coverage first; a run whose tests fail may write none.
+      No coverage report at "coverage.json". Run the tests with coverage first; a run whose tests fail may write none.
       """
 
   Scenario: A report older than the code is refused
@@ -18,14 +18,17 @@ Feature: Reading the coverage report
     Then Dana's check fails
     And Dana sees:
       """
-      The coverage report at coverage.json is older than src/keep.ts. Run the tests again, so it covers the code as it is.
+      The coverage report at "coverage.json" is older than "src/keep.ts". Run the tests again, so it covers the code as it is.
       """
 
   Scenario: A report older than a test file is refused, though tests aren't scored
     Given Dana has a file "src/keep.ts" with no functions, which the tests ran none of
     And Dana has added a file "src/keep.test.ts" with no functions since the tests ran
     When Dana runs "oxcrap --coverage coverage.json src"
-    Then Dana sees "The coverage report at coverage.json is older than src/keep.test.ts."
+    Then Dana sees:
+      """
+      The coverage report at "coverage.json" is older than "src/keep.test.ts".
+      """
 
   Scenario: A report that covers none of the files being scored is refused
     Given Dana has a function "grade" with complexity 12 in "src/grade.ts"
@@ -33,14 +36,17 @@ Feature: Reading the coverage report
     When Dana runs "oxcrap --coverage coverage.json src"
     Then Dana sees:
       """
-      The coverage report at coverage.json covers none of the 1 files being scored. Is it the report for this code, written from this folder?
+      The coverage report at "coverage.json" covers none of the 1 files being scored. Is it the report for this code, written from this folder?
       """
 
   Scenario: A report missing a part the scoring reads is refused
     Given Dana has a file "src/keep.ts" with no functions
     And Dana's coverage report for "src/keep.ts" has statements but no functions
     When Dana runs "oxcrap --coverage coverage.json src"
-    Then Dana sees "coverage.json isn't an istanbul JSON coverage report, such as coverage-final.json."
+    Then Dana sees:
+      """
+      "coverage.json" isn't an istanbul JSON coverage report, such as coverage-final.json.
+      """
 
   Scenario: Coverage is matched to files reached through a symlink, as the test run saw them
     Given Dana has a function "grade" with complexity 6 in "src/grade.ts", which the tests ran all of

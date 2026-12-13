@@ -205,7 +205,7 @@ describe('listPropertyOnlyMutants', () => {
         { log: () => undefined, error: () => undefined },
       ),
     ).toThrow(
-      `${join(root, 'reports/mutation/property-only/with.json')} isn't a Stryker JSON report.`,
+      `"${join(root, 'reports/mutation/property-only/with.json')}" isn't a Stryker JSON report.`,
     );
     expect(leftovers(root)).toEqual([]);
   });

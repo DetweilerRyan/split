@@ -34,9 +34,11 @@ async function download(name: string): Promise<string> {
   const url = `${SIX}/${name}`;
   const response = await fetch(url).catch((error: unknown) => {
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`${url} couldn't be reached: ${reason}. ${BY_HAND}`);
+    throw new Error(`"${url}" couldn't be reached: ${reason}. ${BY_HAND}`, { cause: error });
   });
-  if (!response.ok) throw new Error(`${url} answered ${response.status}. ${BY_HAND}`);
+  if (!response.ok) {
+    throw new Error(`"${url}" answered "${String(response.status)}". ${BY_HAND}`);
+  }
   return response.text();
 }
 

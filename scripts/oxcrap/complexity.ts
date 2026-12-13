@@ -27,7 +27,7 @@ export function isNamed(value: unknown): value is Named {
 /** The error for a value where oxc-parser always puts something else. */
 function unexpected(expected: string, value: unknown) {
   return new TypeError(
-    `oxCrap expected ${expected} from oxc-parser, but found ${typeof value}. The parser's AST has changed shape: run oxCrap's tests against the installed oxc-parser, and fix what they find.`,
+    `oxCrap expected ${expected} from oxc-parser, but found "${typeof value}". The parser's AST has changed shape: run oxCrap's tests against the installed oxc-parser, and fix what they find.`,
   );
 }
 

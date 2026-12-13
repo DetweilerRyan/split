@@ -81,7 +81,7 @@ describe('readTemporalUses', () => {
   it("fails a module that doesn't parse, naming it", () => {
     // The rest of the message is oxc-parser's own.
     expect(() => readTemporalUses('app/page.tsx', 'export const {')).toThrow(
-      /^app\/page\.tsx doesn't parse: .+$/,
+      /^"app\/page\.tsx" doesn't parse: .+$/,
     );
   });
 });

@@ -210,7 +210,7 @@ describe('readLoaders', () => {
   it("fails a module that doesn't parse, naming it", () => {
     // The rest of the message is oxc-parser's own.
     expect(() => readLoaders('app/RoomApp.root.tsx', 'import {')).toThrow(
-      /^app\/RoomApp\.root\.tsx doesn't parse: .+$/,
+      /^"app\/RoomApp\.root\.tsx" doesn't parse: .+$/,
     );
   });
 });

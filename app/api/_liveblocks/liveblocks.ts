@@ -53,7 +53,7 @@ export class RoomServiceError extends Error {
 
   /** `answer` is what the service said, such as the body of its answer or its error's message. */
   constructor(status: number, answer: string, options?: Readonly<ErrorOptions>) {
-    super(`Liveblocks answered "${String(status)}": ${answer}`, options);
+    super(`Liveblocks answered "${String(status)}" with "${answer}".`, options);
     this.#status = status;
   }
 

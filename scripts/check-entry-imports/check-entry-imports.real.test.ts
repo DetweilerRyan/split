@@ -465,7 +465,7 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
         status: 1,
         stdout: '',
         stderr: formatRefusal(
-          "the server entry of the route line for '/' has no list of objects `client_references`",
+          'the server entry of the route line for "/" has no list of objects `client_references`',
         ),
       });
     });
@@ -475,7 +475,7 @@ describe.concurrent('check-entry-imports', { timeout: TIMEOUT }, () => {
 
       expect({ status, stdout }).toEqual({ status: 1, stdout: '' });
       expect(stderr).toMatch(
-        /under the root \[@packages\].*run the check with --package-root @packages/,
+        /under the root "\[@packages\]".*run the check with --package-root @packages/,
       );
     });
   });

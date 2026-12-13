@@ -137,9 +137,16 @@ describe('parseReport', () => {
   });
 
   it('refuses text that isn’t JSON, and JSON that isn’t an istanbul report', () => {
-    expect(() => parseReport('<html>', 'c.json')).toThrow("c.json isn't a JSON coverage report");
+    expect(() => parseReport('<html>', 'c.json')).toThrow('"c.json" isn\'t a JSON coverage report');
+    let thrown: unknown;
+    try {
+      parseReport('<html>', 'c.json');
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toHaveProperty('cause.name', 'SyntaxError');
     expect(() => parseReport('{"total": {"lines": {"pct": 90}}}', 'c.json')).toThrow(
-      "c.json isn't an istanbul JSON coverage report, such as coverage-final.json.",
+      '"c.json" isn\'t an istanbul JSON coverage report, such as coverage-final.json.',
     );
   });
 
@@ -148,7 +155,7 @@ describe('parseReport', () => {
     (part) => {
       const { [part]: _, ...entry } = report([[2, true]], [[9, true]]);
       expect(() => parseReport(JSON.stringify({ '/repo/src/a.ts': entry }), 'c.json')).toThrow(
-        "c.json isn't an istanbul JSON coverage report, such as coverage-final.json.",
+        '"c.json" isn\'t an istanbul JSON coverage report, such as coverage-final.json.',
       );
     },
   );
@@ -160,13 +167,13 @@ describe('parseReport', () => {
   )('refuses a file entry whose %s is %s, which isn’t an object', (part, value) => {
     const entry = { ...report([[2, true]], [[9, true]]), [part]: value };
     expect(() => parseReport(JSON.stringify({ '/repo/src/a.ts': entry }), 'c.json')).toThrow(
-      "c.json isn't an istanbul JSON coverage report, such as coverage-final.json.",
+      '"c.json" isn\'t an istanbul JSON coverage report, such as coverage-final.json.',
     );
   });
 
   it('refuses a report whose file entry is null', () => {
     expect(() => parseReport('{"/repo/src/a.ts": null}', 'c.json')).toThrow(
-      "c.json isn't an istanbul JSON coverage report, such as coverage-final.json.",
+      '"c.json" isn\'t an istanbul JSON coverage report, such as coverage-final.json.',
     );
   });
 
@@ -174,14 +181,14 @@ describe('parseReport', () => {
     'refuses a report whose file entry is %s, which isn’t an object',
     (entry) => {
       expect(() => parseReport(`{"/repo/src/a.ts": ${entry}}`, 'c.json')).toThrow(
-        "c.json isn't an istanbul JSON coverage report, such as coverage-final.json.",
+        '"c.json" isn\'t an istanbul JSON coverage report, such as coverage-final.json.',
       );
     },
   );
 
   it.each(['null', '5', '"x"', 'true', '[]'])('refuses %s, which isn’t a report at all', (text) => {
     expect(() => parseReport(text, 'c.json')).toThrow(
-      "c.json isn't an istanbul JSON coverage report, such as coverage-final.json.",
+      '"c.json" isn\'t an istanbul JSON coverage report, such as coverage-final.json.',
     );
   });
 });

@@ -122,7 +122,7 @@ describe("Liveblocks' rooms", () => {
 
     await expect(refusal).rejects.toStrictEqual(
       new ServerNotSetUpError(
-        `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403": ${KEY_REFUSED}`,
+        `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403" with "${KEY_REFUSED}".`,
         { cause: new RoomServiceError(403, KEY_REFUSED, { cause: expect.any(LiveblocksError) }) },
       ),
     );
@@ -185,7 +185,7 @@ describe("Liveblocks' tokens", () => {
 
     await expect(refusal).rejects.toStrictEqual(
       new ServerNotSetUpError(
-        `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403": {"error":"Forbidden","message":"${KEY_REFUSED}"}`,
+        `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403" with "{"error":"Forbidden","message":"${KEY_REFUSED}"}".`,
         {
           cause: new RoomServiceError(403, `{"error":"Forbidden","message":"${KEY_REFUSED}"}`),
         },

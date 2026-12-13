@@ -289,7 +289,7 @@ export function parse(
 ): Parsed {
   const result = parseSync(file, source);
   const [error] = result.errors;
-  if (error !== undefined) throw new ParseError(`Couldn't parse ${file}: ${error.message}`);
+  if (error !== undefined) throw new ParseError(`Couldn't parse "${file}": ${error.message}`);
   const program = parseNode(result.program);
   const position = positions(source);
   const tables = tablesIn(program, imported).readable;

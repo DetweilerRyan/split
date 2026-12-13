@@ -274,7 +274,7 @@ describe('readListOne', () => {
         const pair = index === 0 ? [other, unitsOf(ccy)] : [unitsOf(ccy), other];
         expect(() => readListOne(xml)).toThrow(
           new Error(
-            `List One gives ${ccy} different minor units in different entries: ${pair.join(' and ')}. Check SIX's list, then decide which the app uses.`,
+            `List One gives "${ccy}" different minor units in different entries: ${pair.map((units) => `"${String(units)}"`).join(' and ')}. Check SIX's list, then decide which the app uses.`,
           ),
         );
       }),

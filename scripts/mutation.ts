@@ -73,7 +73,9 @@ export function diffArgs(base: string) {
 
 function git(args: readonly string[], cwd: string) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr.trim()}`);
+  if (result.status !== 0) {
+    throw new Error(`"git ${args.join(' ')}" failed: ${result.stderr.trim()}`);
+  }
   return result.stdout.trim();
 }
 
@@ -106,7 +108,9 @@ function stryker(root: string, args: readonly string[]) {
     cwd: root,
     stdio: 'inherit',
   });
-  if (result.error !== undefined) throw new Error(`Couldn't run Stryker: ${result.error.message}`);
+  if (result.error !== undefined) {
+    throw new Error(`Couldn't run Stryker: ${result.error.message}`, { cause: result.error });
+  }
   return result.status ?? 1;
 }
 

@@ -11,7 +11,7 @@ Feature: Pointing to help
     Then Dana's check fails
     And Dana sees:
       """
-      No help file at docs/help.md, which "helpUrl" in .oxcraprc.json names.
+      No help file at "docs/help.md", which "helpUrl" in ".oxcraprc.json" names.
       """
 
   Scenario: A helpUrl that is a web address is printed as it is, without checking it

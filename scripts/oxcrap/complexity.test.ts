@@ -236,7 +236,7 @@ describe('isNamed', () => {
 
 /** What a parse throws when oxc-parser gives back something it never does. */
 function unexpected(expected: string, found: string) {
-  return `oxCrap expected ${expected} from oxc-parser, but found ${found}. The parser's AST has changed shape: run oxCrap's tests against the installed oxc-parser, and fix what they find.`;
+  return `oxCrap expected ${expected} from oxc-parser, but found "${found}". The parser's AST has changed shape: run oxCrap's tests against the installed oxc-parser, and fix what they find.`;
 }
 
 describe('parsing a field oxc-parser always fills', () => {

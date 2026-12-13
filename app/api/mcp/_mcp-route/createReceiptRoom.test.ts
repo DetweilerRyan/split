@@ -175,7 +175,7 @@ describe('creating a receipt room', () => {
   it('answers with a setup error, and makes no room, when Liveblocks refuses the secret key', async () => {
     const { docs, provisioner } = fakeProvisioner({
       create: new ServerNotSetUpError(
-        'Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403": Invalid secret key',
+        'Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403" with "Invalid secret key".',
       ),
     });
 
@@ -186,7 +186,7 @@ describe('creating a receipt room', () => {
       content: [
         {
           type: 'text',
-          text: "SplitSmart's server isn't set up to create rooms: Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered \"403\": Invalid secret key. No link was made. Tell the user, and don't retry.",
+          text: 'SplitSmart\'s server isn\'t set up to create rooms: Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403" with "Invalid secret key". No link was made. Tell the user, and don\'t retry.',
         },
       ],
     });
@@ -211,7 +211,9 @@ describe('creating a receipt room', () => {
   });
 
   it('adds no second full stop to a reason that already ends a sentence', async () => {
-    const { provisioner } = fakeProvisioner({ create: 'Liveblocks answered "409": Room exists.' });
+    const { provisioner } = fakeProvisioner({
+      create: 'Liveblocks answered "409" with "Room exists".',
+    });
 
     expect(
       await createReceiptRoom({ provisioner, randomUUID: aUUID }, origin, seedUpdate(seed)),
@@ -220,7 +222,7 @@ describe('creating a receipt room', () => {
       content: [
         {
           type: 'text',
-          text: 'The room could not be created: Liveblocks answered "409": Room exists. No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can\'t create rooms right now.',
+          text: 'The room could not be created: Liveblocks answered "409" with "Room exists". No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can\'t create rooms right now.',
         },
       ],
     });
@@ -292,7 +294,7 @@ describe('creating a receipt room', () => {
       content: [
         {
           type: 'text',
-          text: `The receipt could not be written into a new room: Request timed out. The empty room ${roomId} could not be deleted either: Forbidden. No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can't create rooms right now.`,
+          text: `The receipt could not be written into a new room: Request timed out. The empty room "${roomId}" could not be deleted either: Forbidden. No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can't create rooms right now.`,
         },
       ],
     });

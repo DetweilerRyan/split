@@ -65,7 +65,10 @@ Feature: Configuring the check
   Scenario: A folder given as the config is refused
     Given Dana has a file "src/keep.ts" with no functions, which the tests ran none of
     When Dana runs "oxcrap -c src"
-    Then Dana sees "src is a folder, not a config file."
+    Then Dana sees:
+      """
+      "src" is a folder, not a config file.
+      """
 
   Scenario: A config's files can't reach outside its folder
     Given Dana has a function "grade" with complexity 12 in "src/grade.ts", which the tests ran none of
@@ -76,14 +79,17 @@ Feature: Configuring the check
     When Dana runs "oxcrap -c web/crap.json"
     Then Dana sees:
       """
-      web/crap.json: "files" can't reach outside the config's folder, as "../src/**/*.ts" does.
+      "web/crap.json": "files" can't reach outside the config's folder, as "../src/**/*.ts" does.
       """
 
   Scenario: A path outside the folder the check runs in is refused
     Given Dana has a file "web/keep.ts" with no functions
     And Dana has a function "grade" with complexity 12 in "src/grade.ts", which the tests ran none of
     When Dana runs "oxcrap --coverage ../coverage.json ../src" in "web"
-    Then Dana sees "../src is outside ., the folder oxCrap scores."
+    Then Dana sees:
+      """
+      "../src" is outside ".", the folder oxCrap scores.
+      """
 
   Scenario: The config's limits and ignorePatterns are used
     Given Dana has these functions, which the tests ran none of:
@@ -114,7 +120,10 @@ Feature: Configuring the check
   Scenario: A config file that doesn't exist is an error
     Given Dana has a file "src/keep.ts" with no functions, which the tests ran none of
     When Dana runs "oxcrap -c nope.json"
-    Then Dana sees "No config file at nope.json."
+    Then Dana sees:
+      """
+      No config file at "nope.json".
+      """
 
   Scenario: An option the config doesn't have is an error that lists the ones it does
     Given Dana has a file "src/keep.ts" with no functions, which the tests ran none of
@@ -125,7 +134,7 @@ Feature: Configuring the check
     When Dana runs "oxcrap"
     Then Dana sees:
       """
-      .oxcraprc.json has no option "limit". The options are files, ignorePatterns, limits, counting, coverage, helpUrl.
+      ".oxcraprc.json" has no option "limit". The options are files, ignorePatterns, limits, counting, coverage, helpUrl.
       """
 
   Scenario: Files that match nothing are an error
@@ -138,5 +147,5 @@ Feature: Configuring the check
     Then Dana's check fails
     And Dana sees:
       """
-      No files to score: nothing matches "files" in .oxcraprc.json that "ignorePatterns" leaves in.
+      No files to score: nothing matches "files" in ".oxcraprc.json" that "ignorePatterns" leaves in.
       """

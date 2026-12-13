@@ -94,7 +94,7 @@ const KNOWN_ROOTS: ReadonlySet<string> = new Set(['externals']);
 export function sourceOf(path: string, packageRoots: ReadonlySet<string>): Source {
   const match = /^\[([^\]/]+)\]\/(.+)$/.exec(path);
   if (match === null)
-    throw formatError(`the module path '${path}' has no root, such as [project]/`);
+    throw formatError(`the module path "${path}" has no root, such as [project]/`);
   const [, root = '', rest = ''] = match;
   if (root !== 'project' && !KNOWN_ROOTS.has(root) && !packageRoots.has(root))
     throw rootError(root, path);
@@ -106,7 +106,7 @@ export function sourceOf(path: string, packageRoots: ReadonlySet<string>): Sourc
 /** An error saying the export names a module under `root`, which the caller didn't list. */
 function rootError(root: string, path: string): Error {
   return new Error(
-    `next analyze export names the module '${path}' under the root [${root}], which scripts/check-entry-imports/graph.ts doesn't read. ` +
+    `next analyze export names the module "${path}" under the root "[${root}]", which scripts/check-entry-imports/graph.ts doesn't read. ` +
       `If it holds only packages, as a Turbopack additional root does, run the check with --package-root ${root}. ` +
       `Otherwise update graph.ts to read it. Keep the check failing until then, since a misread root could pass a module that breaks the app in Safari.`,
   );
@@ -121,12 +121,12 @@ function isDynamicEntry(ident: string): boolean {
 /** A module line's identifier and what it holds. */
 function moduleOf(line: Line, packageRoots: ReadonlySet<string>): readonly [string, GraphModule] {
   const ident = text(line, 'ident', 'a module line');
-  const where = `the module line for '${ident}'`;
+  const where = `the module line for "${ident}"`;
   const dependencies = line.dependencies;
   if (!isLine(dependencies)) throw formatError(`${where} has no object \`dependencies\``);
   const unknown = Object.keys(dependencies).find((kind) => !EDGE_KINDS.has(kind));
   if (unknown !== undefined) {
-    throw formatError(`${where} has a \`dependencies\` key '${unknown}' it doesn't know`);
+    throw formatError(`${where} has a \`dependencies\` key "${unknown}" it doesn't know`);
   }
   return [
     ident,
@@ -147,7 +147,7 @@ function moduleOf(line: Line, packageRoots: ReadonlySet<string>): readonly [stri
  */
 function rootsOf(line: Line): readonly Root[] {
   const route = text(line, 'route', 'a route line');
-  const where = `the route line for '${route}'`;
+  const where = `the route line for "${route}"`;
   const { coverage } = line;
   if (!isLine(coverage) || coverage.entries !== 'exact')
     throw formatError(`${where} has no \`coverage\` whose \`entries\` are 'exact'`);
@@ -207,6 +207,6 @@ export function readGraph(jsonl: string, packageRoots: ReadonlySet<string> = new
     ...[...modules.values()].flatMap(({ sync, async }) => [...sync, ...async]),
   ].find((ident) => !modules.has(ident));
   if (missing !== undefined)
-    throw formatError(`it names '${missing}' but has no module line for it`);
+    throw formatError(`it names "${missing}" but has no module line for it`);
   return { roots, modules };
 }

@@ -87,7 +87,7 @@ export function liveblocksAuthEndpoint(deps: LiveblocksAuthEndpointDeps) {
     }
     if (!response.ok) {
       throw new Error(
-        `The token route answered ${String(response.status)}: ${await response.text()}`,
+        `The token route answered "${String(response.status)}" with "${await response.text()}".`,
       );
     }
     return issuedToken.parse(await response.json());

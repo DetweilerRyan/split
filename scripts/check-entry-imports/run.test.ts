@@ -109,7 +109,7 @@ describe('run', () => {
       status: 1,
       stdout: [],
       // The rest of the line is oxc-parser's own message.
-      stderr: [expect.stringMatching(/^app\/RoomApp\.root\.tsx doesn't parse: .+$/)],
+      stderr: [expect.stringMatching(/^"app\/RoomApp\.root\.tsx" doesn't parse: .+$/)],
     });
   });
 
@@ -146,7 +146,7 @@ describe('run', () => {
     ).toEqual({
       status: 1,
       stdout: [],
-      stderr: ["Next's module graph has app/area/page.tsx, but the check can't read it."],
+      stderr: ['Next\'s module graph has "app/area/page.tsx", but the check can\'t read it.'],
     });
   });
 });

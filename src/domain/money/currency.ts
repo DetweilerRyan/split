@@ -76,7 +76,7 @@ export function currencyExponent(code: CurrencyCode): number {
   const exponent = MINOR_UNITS.get(code);
   if (exponent === undefined) {
     throw new Error(
-      `iso4217.json gives ${code} no minor units. Run scripts/iso4217/iso4217.ts again, as its README says.`,
+      `iso4217.json gives "${code}" no minor units. Run scripts/iso4217/iso4217.ts again, as its README says.`,
     );
   }
   return exponent;

@@ -46,7 +46,7 @@ export function children(node: AstNode): readonly (readonly [string, AstNode])[]
 export function parse(file: string, source: string): ParseResult {
   const result = parseSync(file, source);
   const [error] = result.errors;
-  if (error !== undefined) throw new Error(`${file} doesn't parse: ${error.message}`);
+  if (error !== undefined) throw new Error(`"${file}" doesn't parse: ${error.message}`);
   return result;
 }
 

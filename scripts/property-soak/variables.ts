@@ -47,7 +47,7 @@ function readInteger(env: Env, name: string): number | undefined {
 function readPositive(env: Env, name: string): number | undefined {
   const value = readInteger(env, name);
   if (value !== undefined && value <= 0) {
-    throw new Error(`${name} must be more than 0, not ${String(value)}.`);
+    throw new Error(`${name} must be more than 0, not "${String(value)}".`);
   }
   return value;
 }

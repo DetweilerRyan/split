@@ -40,11 +40,16 @@ function sightings(): Sighting {
 
 /**
  * The log line for `error`, which a request threw on the server: one line of JSON with its name,
- * message, stack and digest, each cause it wraps in order, and where it happened. It holds the
+ * message, stack and digest, each cause it wraps in order, where it happened, and the `details`
+ * a route that handles the error knows about the request, such as the IDs it named. It holds the
  * request's path without its query, and no header, which can carry a token. An error it has
  * already logged ends a chain, so a cycle can't loop. It never throws, whatever was thrown.
  */
-export function requestErrorLine(error: unknown, route: ErrorRoute): string {
+export function requestErrorLine(
+  error: unknown,
+  route: ErrorRoute,
+  details?: Readonly<Record<string, string>>,
+): string {
   const isNew = sightings();
   isNew(error);
   return JSON.stringify({
@@ -55,6 +60,7 @@ export function requestErrorLine(error: unknown, route: ErrorRoute): string {
     routePath: route.routePath,
     routeType: route.routeType,
     method: route.method,
+    details,
   });
 }
 

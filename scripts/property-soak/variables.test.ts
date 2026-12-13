@@ -71,7 +71,7 @@ describe('readSoak', () => {
     ['PROPERTY_RUNS', '0'],
   ])('refuses %s of %s', (name, value) => {
     expect(() => readSoak({ PROPERTY_SEED: '1', [name]: value })).toThrow(
-      `${name} must be more than 0, not ${value}.`,
+      `${name} must be more than 0, not "${value}".`,
     );
   });
 

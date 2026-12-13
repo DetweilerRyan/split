@@ -163,7 +163,7 @@ export function runsTheCheck(
   return (actor) => {
     const [program, ...args] = commandLine.split(/\s+/).filter(Boolean);
     if (program !== 'oxcrap')
-      throw new Error(`Expected a command starting "oxcrap": ${commandLine}`);
+      throw new Error(`Expected a command starting "oxcrap", not "${commandLine}".`);
     const cwd =
       where.inTheOtherFolder === true
         ? actor.recall('otherFolder')

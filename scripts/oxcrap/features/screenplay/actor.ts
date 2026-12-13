@@ -113,7 +113,7 @@ export function createActor(name: string): Actor {
   }
 
   function recall<K extends keyof Notes>(key: K): Notes[K] {
-    if (!notes.has(key)) throw new Error(`${name} doesn't remember a ${key}.`);
+    if (!notes.has(key)) throw new Error(`"${name}" doesn't remember a "${key}".`);
     return notes.get(key) as Notes[K];
   }
 
