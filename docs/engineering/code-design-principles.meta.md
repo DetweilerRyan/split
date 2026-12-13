@@ -398,6 +398,24 @@ Researched on [agentpatterns.ai](https://agentpatterns.ai/instructions/) on 2026
 - **Every vague word given a test.** A fresh-context review of the first draft found "a thin shell" and "as few decisions as it can" with nothing to check them against. So the shell was then defined by _core and shell_'s own test, which a later round changed to keeping decisions out of the shell where it can, with a machinery-only decision written as a pure function beside its shell code. The same review found two false claims, about oxCrap and about doubles, and five restated rules, which were cut or became links. A second review found that the new "don't store what you can compute" rule contradicted `ReceiptStore`'s cached snapshot, so it now allows a cached copy that a reader needs stable.
 - **Reasons in the document, a clause each.** [Single source of truth](../prose/single-source-of-truth.md#reasons-live-in-a-metamd-sidecar) keeps reasons in sidecars, "beyond a clause where a rule would be unclear without one". A principle is that case: Altitude's point is that the stated reason is what lets a model apply it to a new case.
 
+### Standing on their own (#347)
+
+- **The direction:** on [#345](https://github.com/DetweilerRyan/split/pull/345), on 2026-12-10, the owner wrote that design principles "should be treated as axioms and should not reference other docs in order to better explain the principles", and asked for this document to follow.
+- **Narrowed for the code principles** in a Claude Code session on 2026-12-12, [recorded on #347](https://github.com/DetweilerRyan/split/issues/347): "keep the goal that the code principles read on their own, and allow links to the docs that hold their detailed rules". So, unlike the user-experience principles, these keep their links down.
+- **What changed on 2026-12-13,** in the pull request that closed #347:
+  - The intro says the principles are axioms that read on their own, and that the documents holding their detailed rules link up to them.
+  - Where a sentence needed its link to be understood, it gained a short gloss. Each link stays, and its target still holds the full rule. The glosses say:
+    - which layers and libraries implement an effect;
+    - what a root passes down;
+    - what a collaboration test may fake;
+    - when code stops living beside its one user;
+    - when a collaboration test is earned.
+  - _Contained state_ states its immutability rule as a bullet, where it had only a pointer to [Types and schemas](types-and-schemas.md#readonly-by-default).
+  - [Code layout](code-layout.md), and the readonly and values-with-rules sections of [Types and schemas](types-and-schemas.md), now link up to the principle they serve. The other documents the principles link to already did.
+- **No rule changed meaning.** Each gloss names a rule its link target already holds, and the link stays as the full statement.
+- **Not adopted from the user-experience principles:** "when a topic document and a principle seem to disagree, follow the principle and fix the topic document". It would be a new rule, so it waits for the owner.
+- **[Wording](../user-experience/wording.md#messages) doesn't link up to _deep modules_.** Its messages rules serve the user-experience principles, and _deep modules_ only defers to them for words on screen.
+
 ## Functions, not classes or `this`
 
 - **The owner's reason,** on [#81](https://github.com/DetweilerRyan/split/pull/81#discussion_r4671675741), 2026-11-23: "i'm not a big fan of using stateful OOP when largely pure functional approaches result in simpler and less dynamic and therefore less error prone runtime execution." oxCrap's walks became functions on that pull request; [`oxcrap.meta.md`](../../scripts/oxcrap/oxcrap.meta.md) records what that cost.
