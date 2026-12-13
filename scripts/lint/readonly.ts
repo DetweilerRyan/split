@@ -1,7 +1,6 @@
 // A local oxlint JS plugin that makes the types we declare readonly by default. `.oxlintrc.json`
 // loads it through "jsPlugins" and turns on its rule as `readonly/types`. What the rule asks of
-// code, and what it doesn't check, is in readonly.readme.md beside this file; why it works as it
-// does is in readonly.meta.md. Read the sidecar only when changing or questioning the rule.
+// code, and what it doesn't check, is in readonly.readme.md beside this file.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
 import type { NodeOf, Rule } from './rule.ts';

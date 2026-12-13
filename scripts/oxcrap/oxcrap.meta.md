@@ -69,7 +69,7 @@ Checked 2026-11-22. Most sources are practitioner posts, vendor posts, tool docu
 
 ### The Stop hook
 
-On 2026-12-11, the project's Claude Code Stop hook ran `npm run oxcrap:app` or `npm run oxcrap:tooling`, for what changed, and passed their findings to Claude. It's the project's own script, not part of oxCrap: its README is [`../stop-hook.readme.md`](../stop-hook.readme.md), and its reasons are in [`../stop-hook.meta.md`](../stop-hook.meta.md).
+On 2026-12-11, the project's Claude Code Stop hook ran `npm run oxcrap:app` or `npm run oxcrap:tooling`, for what changed, and passed their findings to Claude. It's the project's own script, not part of oxCrap: it has [a README](../stop-hook.readme.md), and its reasons are in [`../stop-hook.meta.md`](../stop-hook.meta.md).
 
 ### Our own complexity count
 
