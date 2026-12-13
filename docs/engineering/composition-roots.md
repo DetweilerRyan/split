@@ -14,7 +14,7 @@ What a composition root passes down to the code below it, and what that code may
   - **For a child component, take the child in first,** as [_earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it)'s "pass a child in rather than a dependency through" says.
   - **Where a component must still carry a child's dependency, pass on what it was given,** typed in its own terms. Don't build the child's object.
 - **In a hook or effect, depend on a `config` or `deps` object's members, never on its identity.** Destructure it, and list the members in an effect's dependencies. Wrong: `useEffect(…, [deps])`.
-- **Pass an environment setting that isn't a configuration value, such as a server's URL, as plain data.** A root reads it, as [Next.js](nextjs.md#composition-roots) says. Such a value from the environment is still configuration.
+- **Pass an environment setting that isn't a configuration value, such as a server's URL, as plain data.** A root reads it, as [Next.js](nextjs.md#composition-roots) says. A configuration value read from the environment is still configuration.
 
 ### Configuration: `config`
 
