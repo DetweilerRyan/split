@@ -23,7 +23,6 @@ import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 import { UnreadableAmount } from './AmountText';
 import {
   DecimalInput,
-  type FieldCommit,
   type FieldRefusal,
   type ChargeTerm,
   commitTyped,
@@ -33,6 +32,12 @@ import { UnreadableNote } from './UnreadableNote';
 import { NO_RATE_MESSAGE, type RefreshStatus } from './exchangeRateState';
 import { useViewerLocale } from './viewerLocale';
 import type { Locale, TimeZone } from '@/domain/locale/locale';
+
+/**
+ * What committing a field's text did, in the drawer's own terms: accepted it, whether or not that
+ * wrote anything, or refused it, and why.
+ */
+type CommitOutcome = 'accepted' | FieldRefusal;
 
 /**
  * A tip, tax or service charge as its field shows it: its value, 0 when there's none, and blank
@@ -52,7 +57,7 @@ function commitAmount(
   text: string,
   currency: CurrencyCode,
   write: (amount: Amount) => void,
-): FieldCommit {
+): CommitOutcome {
   return commitTyped(amountFromField(text, currency), 'amount', (amount) =>
     write(amount ?? zeroAmount),
   );
@@ -68,7 +73,7 @@ function commitTip(
   currency: CurrencyCode,
   write: (tip: Amount) => void,
   charge?: ChargeTerm,
-): FieldCommit {
+): CommitOutcome {
   const typed = tipFromField(text, currency);
   if (typed.kind === 'negative')
     return charge === undefined ? 'negativeTip' : { negativeCharge: charge };
@@ -86,7 +91,7 @@ function commitOptionalAmount(
   text: string,
   currency: CurrencyCode,
   write: (amount: Amount | null) => void,
-): FieldCommit {
+): CommitOutcome {
   return commitTyped(amountFromField(text, currency), 'amount', write);
 }
 
@@ -94,7 +99,7 @@ function commitOptionalAmount(
  * Writes the rate a person typed, through `write`: no rate for a blank field or 0, the rate for a
  * number above 0. Writes nothing, and says why, when the text isn't a rate or is past the limit.
  */
-function commitRate(text: string, write: (rate: Rate | null) => void): FieldCommit {
+function commitRate(text: string, write: (rate: Rate | null) => void): CommitOutcome {
   return commitTyped(rateFromField(text), 'rate', write);
 }
 
@@ -144,7 +149,7 @@ type AmountFieldProps = {
   /** The amount's currency, whose decimals the field shows at least. */
   readonly currency: CurrencyCode;
   /** Writes what the person typed, as `commitAmount` or `commitOptionalAmount` does. */
-  readonly onCommit: (text: string) => FieldCommit;
+  readonly onCommit: (text: string) => CommitOutcome;
 };
 
 /**

@@ -5,14 +5,12 @@ import {
   findParticipant,
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import {
-  type IdentityAnnouncer,
-  type IdentityMemory,
-  useActiveIdentity,
-} from './useActiveIdentity';
+import { useActiveIdentity } from './useActiveIdentity';
 
 /** What `useIdentity` needs of the room: it adds and removes participants, and sets who you are. */
-export type ParticipantRegistrar = IdentityAnnouncer & {
+export type ParticipantRegistrar = {
+  /** Tells the room's peers who you are, or `null` before you choose or once you're removed. */
+  readonly setIdentity: (identity: Participant | null) => void;
   readonly store: {
     /** Adds a participant with this name, and returns it, or `null` when it adds nobody. */
     readonly addParticipant: (name: string) => Participant | null;
@@ -23,7 +21,14 @@ export type ParticipantRegistrar = IdentityAnnouncer & {
 /** What `useIdentity` changes the room through, and where it reads and saves who you were. */
 export type UseIdentityDeps = {
   readonly registrar: ParticipantRegistrar;
-  readonly savedIdentity: IdentityMemory;
+  /** The identity you last used in each room, kept on this device: read, followed and saved. */
+  readonly savedIdentity: {
+    /** The participant saved for the room, or `null` when none is. */
+    readonly read: (roomId: RoomId) => ParticipantId | null;
+    readonly save: (roomId: RoomId, id: ParticipantId) => void;
+    /** Calls `onChange` when the room's saved identity changes. Returns a function that stops. */
+    readonly subscribe: (roomId: RoomId, onChange: () => void) => () => void;
+  };
 };
 
 /**
