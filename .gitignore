@@ -14,6 +14,9 @@ coverage-tooling/
 .claude/worktrees/
 # Storybook's static build, which `npm run build-storybook` writes (docs/engineering/stories.md)
 storybook-static/
+# Storybook's static build on a Vercel preview, which `npm run build:vercel` moves here
+# (docs/engineering/deployment.md)
+/public/storybook/
 # Playwright e2e output: the tests playwright-bdd generates from e2e/features, and run results
 .features-gen/
 test-results/

@@ -16,6 +16,14 @@ Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](..
 
 - **Keep `main` deploying when you change the patterns.** A branch deploys when any pattern that matches it is `true`.
 
+## Storybook on previews
+
+A preview serves the app's [Storybook](stories.md) beside the app, at `/storybook/index.html` on the preview's host. [`vercel.json`](../../vercel.json)'s `buildCommand` runs `npm run build:vercel`, which builds Storybook into `public/storybook/` before `next build` when `VERCEL_ENV` is `preview`.
+
+- **Keep Storybook out of production, local builds and CI.** Only a preview's build writes it, and every `build:vercel` deletes an older copy first. `.gitignore` lists `public/storybook/`.
+- **Give its address with `index.html`.** `/storybook/` redirects to `/storybook`, which isn't found.
+- **Don't let `next.config.ts` or a `proxy.ts` rewrite, redirect or block `/storybook/` and what's under it.** Storybook loads its files by paths relative to its page.
+
 ## The environment's variables
 
 These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How the app reads and checks each variable is in [Types and schemas](types-and-schemas.md#the-environment).
