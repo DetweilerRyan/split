@@ -1,6 +1,8 @@
 # Code design principles
 
-Six principles for deciding how code is shaped here. Each says how to decide, with the reason, so it applies to cases nothing below names. The rules that enforce parts of them live in the documents each one links to.
+Six principles for deciding how code is shaped here. Each says how to decide, with the reason, so it applies to cases nothing below names.
+
+The principles are axioms: each reads on its own, without following a link. A principle may link to the documents that hold its detailed rules. Those documents link up to the principle each rule serves.
 
 Apply them to the code your task writes or changes. Don't reshape other code to fit them unless the task asks. Existing code may not follow them, so follow the principle, not the nearest example.
 
@@ -21,7 +23,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 
 - **Write essential logic as pure functions over plain data, in `src/domain/`,** named in the domain's own words, such as receipt, item, claim, participant and share.
 - **Keep effects in the shell, and decisions out of it where you can.** The shell reads and writes the outside world, and passes plain values to the code that decides. A decision that exists only because of the machinery, such as whether a dialog is open, stays out of `src/domain/`. If it's more than wiring, write it as a pure function beside the shell code that uses it.
-- **Pass effects into the code that decides as arguments.** Pure logic then needs no fakes. The rest fakes, with plain objects, only the effects that can't run in a test, and what [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) allow. [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says how.
+- **Pass effects into the code that decides as arguments.** Pure logic then needs no fakes. The rest fakes, with plain objects, only the effects that can't run in a test, and the collaborators and services a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) may fake. [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says how.
 - **Declare each dependency the code receives as an interface in its own terms** (dependency inversion), such as `{ readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }`.
   - **Code inverts a dependency when it declares the dependency's interface in its own terms and imports nothing that implements it.**
   - **Write it in domain types.**
@@ -31,8 +33,8 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **A `Pick` of a type that implements the dependency, or one of its members by index, segregates without inverting.** Don't count it as inverted.
   - **Use a library's vocabulary types as the code's own terms.** They're its framework's or language's terms, such as an element, an event, a date or a schema's inferred type.
   - **Use a stable web-platform interface as the code's own terms too,** such as `Storage`, `Clipboard` or `Performance`, though it does I/O. A library's interface isn't exempt.
-- **For an effect, store or service, [Composition roots](composition-roots.md#our-own-layers-and-libraries) says which layers and libraries count as implementing it.**
-- **Below a composition root, receive what the code needs from the root,** as [Composition roots](composition-roots.md) says.
+- **For an effect, store or service, [Composition roots](composition-roots.md#our-own-layers-and-libraries) says which layers and libraries count as implementing it.** They're our own layers, which hold state or do I/O, and libraries that do I/O, storage, network, time or randomness.
+- **Below a composition root, receive what the code needs from the root,** such as its configuration and services, as [Composition roots](composition-roots.md) says.
 - **For a collaborator the code receives, import no value or type that implements it, from any module.** A collaborator is a module the code hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
   - **Receive a collaborator as a parameter only where a [seam that swaps a whole collaborator](#when-two-principles-pull-apart) is earned.** Otherwise call it directly.
   - **Don't import a component the code receives to render.** Declare the props it renders the component with in the code's own terms, with or without a collaboration test.
@@ -83,14 +85,13 @@ Where code goes is in [Code layout](code-layout.md), and what each layer may imp
 Out of the Tar Pit argues that state is the biggest remaining cause of complexity in most large systems, so keep as little of it as the task allows, and keep the rest apart.
 
 - **Don't store a value you can compute from other state.** Derive it where it's read. Keep a cached copy only when a reader needs a stable value or deriving it is too slow. Rebuild it from its source whenever the source changes.
+- **Build a changed copy of a value rather than changing it in place.** [Types and schemas](types-and-schemas.md#readonly-by-default) says how each type is kept readonly and how to build the copy. It also says which values may change in place, such as a working value a function declares for itself.
 - **Write functions over plain data, not classes.** Keep state in a function's parameters, or in a factory that closes over it and returns an object of functions. An `Error` subclass may be a class. Any other class needs the owner's approval. Use `this` only inside those classes. `npm run lint` enforces this through the local oxlint plugin [`scripts/lint/functional.ts`](../../scripts/lint/functional.ts).
 - **Keep the room's data, which is persisted and shared between peers, in the shell's storage and sync code,** under `src/sync/`. Hand the core plain, immutable snapshots of it. The receipt's data is essential; only how it's stored and synced belongs to the shell. A service's cache stays beside its service. UI state, such as whether a dialog is open, stays in the component or hook that uses it.
 - **Keep no mutable state at module level outside `src/sync/`, unless every caller is meant to share it.** That covers a module-level `let`, and a module-level `const` holding a `Map`, `Set`, array or object that a function changes. Every caller shares it, so a call's result depends on calls it can't see.
   - **Test it by asking whether one call could see what another call left behind.**
   - **Say so in a comment beside state that every caller is meant to share,** such as a connection pool every request reuses.
   - **On the server, keep a request's data in arguments, or in React's `cache` in a Server Component.** Every request and every user shares a server module's state.
-
-How each type is kept readonly, how to build a changed value, and the working value a function may change in place are in [Types and schemas](types-and-schemas.md#readonly-by-default).
 
 ## 3. Least power: use the least powerful construct that does the job
 
@@ -134,7 +135,7 @@ function reduce(state: State, action: Action): State {
 An abstraction is a bet on how its uses will change. When a use stops fitting, putting the duplication back costs less than bending the abstraction to fit.
 
 - **Add a layer, folder, option, parameter or [seam that swaps a whole collaborator](#when-two-principles-pull-apart) when a current use needs it:** a second caller that needs the same behaviour, not only similar code, or a test that can't run without it. Don't add one for a use you expect; refactoring code for a current use isn't one. One implementation behind a seam is a guess at one; two make it real, and a fake a test needs counts as one.
-- **Keep code beside its one user.** [Code layout](code-layout.md) says where that is, and when the code moves. Two similar pieces of code are cheaper than the wrong shared one.
+- **Keep code beside its one user,** until a second user needs it. [Code layout](code-layout.md) says where that is, and when the code moves. Two similar pieces of code are cheaper than the wrong shared one.
 - **Share code between two places only when it holds the same knowledge.** Test it by asking whether both copies would change for the same reason, at the same time. If not, keep both, however alike they read.
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
 - **Don't build a module's interface from that of a child it renders, or what a hook it calls declares for what it receives.** A helper in the same file is part of the code, not a receiver. Its types are the module's own, but may not be built from what another file's child or hook declares for what it receives.
@@ -267,7 +268,7 @@ type Rate =
   - **The interface the code declares for it is a type the code owns.** Neither earned complexity nor deep modules counts that type as a seam, even with one implementation.
 - **When code below a root passes a store, service or collaborator to a module in another file, earned complexity's ban wins.** It wins over core and shell's same-layer types. [_Earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says where the ban applies.
 - **Of seams, earned complexity counts only one that swaps a whole collaborator.** A container's slots for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) are one. So is a pure function inverted within a layer.
-  - **Add one only when _earned complexity_'s test is met.** For a collaboration test, that's [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost).
+  - **Add one only when _earned complexity_'s test is met.** For a collaboration test, that's when a test of wiring code through its real collaborators would repeat their own tests. [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) gives the full test.
 
 ## Changing this document
 

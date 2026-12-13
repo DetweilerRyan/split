@@ -35,6 +35,8 @@ How to write TypeScript types and zod schemas: where each is defined, how codecs
 
 ## Values with rules
 
+Serves [_honest types_](code-design-principles.md#6-honest-types-let-the-types-rule-out-states-that-cant-happen).
+
 A value has rules when a business rule decides if it's valid, such as an id, a date, a currency, a URL or an amount.
 
 - **Give each value with rules a domain codec,** in `src/domain/<subject>/` beside the rules about it. [Codecs](#codecs) says how to write one.
@@ -108,6 +110,8 @@ A generic schema is a function that takes a schema and returns one built on it. 
 - **Put a generic schema in `src/utils/schemas/<name>Generic.ts`,** such as `pagedGeneric.ts`, with its tests beside it.
 
 ## Readonly by default
+
+Serves [_contained state_](code-design-principles.md#2-contained-state-keep-state-minimal-immutable-and-contained).
 
 `npm run lint` checks readonly types in `app/`, `src/`, `scripts/` and `e2e/`, tests included, with two rules that [`.oxlintrc.json`](../../.oxlintrc.json) turns on:
 
