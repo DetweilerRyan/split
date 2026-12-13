@@ -4,9 +4,13 @@ import { type RetainedCacheConfig, createRetainedCache } from '@/utils/retainedC
 /** Opens the room at `roomId`, such as by connecting to its peers. */
 export type RoomLoader<Room> = (roomId: RoomId) => Promise<Room>;
 
-/** An open room, and how to disconnect it for a while, connect it again, and leave it for good. */
+/**
+ * An open room, and how to disconnect it for a while, connect it again, and leave it for good.
+ * `whenIdle` calls back once the server has every edit this phone made, so it's safe to disconnect.
+ */
 export type OpenedRoom<Room> = {
   readonly value: Room;
+  readonly whenIdle: (done: () => void) => () => void;
   readonly rest: () => void;
   readonly wake: () => void;
   readonly dispose: () => void;
@@ -23,6 +27,12 @@ export type RoomLoads<Room> = {
 
 /** What times the rooms' delays: it calls `done` after `ms` milliseconds, unless cancelled. */
 export type RoomTimer = { readonly after: (ms: number, done: () => void) => () => void };
+
+/** What the rooms' cache reaches outside itself for. */
+export type RoomLoadsDeps<Room> = {
+  readonly load: RoomLoader<OpenedRoom<Room>>;
+  readonly scheduler: RoomTimer;
+};
 
 /** The room at `roomId` couldn't be opened. Its `cause` is what its loader rejected with. */
 export class RoomLoadError extends Error {
@@ -41,24 +51,27 @@ export class RoomLoadError extends Error {
 }
 
 /**
- * Makes the cache of the rooms this tab opens, timed by `scheduler`. A room the app shows is
- * retained while it shows it, and kept for `config`'s delays after, so coming back is quick. Then
- * it's rested and, later, disposed of: `load` says how. React's `use()` needs the same promise on
- * every render, so each room keeps one load while it's cached. A failed load rejects with the
- * room's `RoomLoadError`, and is dropped after the rest delay, so opening the room again retries.
- * Make one where every caller shares it.
+ * Makes the cache of the rooms this tab opens, timed by `deps.scheduler`. A room the app shows is
+ * retained while it shows it. Once nothing shows it and the server has every edit this phone made,
+ * it's disconnected after `config.restAfterMs`, and left after `config.evictAfterMs`, so coming
+ * back within that time is quick. React's `use()` needs the same promise on every render, so each
+ * room keeps one load while it's cached. A failed load rejects with the room's `RoomLoadError`, and
+ * is dropped after `config.restAfterMs`, so opening the room again retries. Make one where every
+ * caller shares it.
  */
 export function createRoomLoads<Room>(
-  load: RoomLoader<OpenedRoom<Room>>,
+  deps: RoomLoadsDeps<Room>,
   config: RetainedCacheConfig,
-  scheduler: RoomTimer,
 ): RoomLoads<Room> {
+  const { load, scheduler } = deps;
   return createRetainedCache(
-    (roomId: RoomId) =>
-      load(roomId).catch((cause: unknown) => {
-        throw new RoomLoadError(roomId, { cause });
-      }),
+    {
+      load: (roomId: RoomId) =>
+        load(roomId).catch((cause: unknown) => {
+          throw new RoomLoadError(roomId, { cause });
+        }),
+      scheduler,
+    },
     config,
-    scheduler,
   );
 }

@@ -5,6 +5,7 @@ import { type RoomViewDeps, RoomView } from './RoomView';
 import { type RoomSlotsConfig, type RoomSlotsDeps, roomSlots } from './RoomView.slots';
 import { createScheduler } from '@/utils/scheduler';
 import { type RoomLoads, createRoomLoads } from './roomLoads';
+import { useBuiltFor } from './useBuiltFor';
 import { useRetained } from './useRetained';
 import { createItemId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
@@ -22,7 +23,11 @@ import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
 
 /**
  * How long the tab keeps a room it no longer shows, such as after moving to another room or to `/`
- * (#378). The delays run from when the room stops showing.
+ * (#378). The delays run from when the room stops showing and Liveblocks has every edit this phone
+ * made, so a phone that left with edits not yet sent stays connected until they are: the owner's
+ * "Wait for sync" (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666754622). The
+ * owner chose these delays: "5 s disconnect, 2 min cache"
+ * (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666673403).
  */
 const roomsConfig: RetainedCacheConfig = {
   // Disconnects soon, so the other phones stop showing this one as here within a few seconds of it
@@ -31,9 +36,7 @@ const roomsConfig: RetainedCacheConfig = {
   // back, such as a tap on the wrong link, keeps the connection. The same delay drops a failed
   // load, long enough for React to show its error, so opening the room again retries.
   restAfterMs: 5000,
-  // Keeps the room's document for a while longer, so coming back shows it at once. Two minutes is
-  // the owner's past choice for such a cache (#378); TanStack Query and Relay keep 5 minutes, and
-  // Apollo 30 seconds.
+  // Keeps the room's document for a while longer, so coming back shows it at once.
   evictAfterMs: 2 * 60 * 1000,
 };
 
@@ -123,18 +126,23 @@ function browserServices() {
     roomDeps,
     slotsDeps,
     origin: location.origin,
+    // Made by the first `RoomRoot` this page loads, and kept: Fast Refresh keeps it too, so an
+    // edit to `roomsConfig`, or to the loader and the modules it calls, shows only after a reload.
     rooms: (cache.__splitRooms ??= createRoomLoads(
-      async (roomId: RoomId) => {
-        const room = await openRoom(roomId, env.liveblocksBaseUrl, providerDeps);
-        return {
-          value: room.provider,
-          rest: room.disconnect,
-          wake: room.reconnect,
-          dispose: room.leave,
-        };
+      {
+        load: async (roomId: RoomId) => {
+          const room = await openRoom(roomId, env.liveblocksBaseUrl, providerDeps);
+          return {
+            value: room.provider,
+            whenIdle: room.whenSynced,
+            rest: room.disconnect,
+            wake: room.reconnect,
+            dispose: room.leave,
+          };
+        },
+        scheduler,
       },
       roomsConfig,
-      scheduler,
     )),
     viewer,
     pageHide: createPageHide({ document, window }),
@@ -166,15 +174,10 @@ function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   // built again only for a new provider, which `useRetained` gives if the room was dropped between
   // a render and its commit. Fast Refresh keeps this state too, so an edit to `slotsConfig` shows
   // only after a reload.
-  function wire() {
-    return {
-      provider,
-      deps: { ...services.roomDeps, connection: provider } satisfies RoomViewDeps,
-      slots: roomSlots(roomId, { ...services.slotsDeps, store: provider.store }, slotsConfig),
-    };
-  }
-  const [wiring, setWiring] = useState(wire);
-  if (wiring.provider !== provider) setWiring(wire());
+  const wiring = useBuiltFor(provider, (shown) => ({
+    deps: { ...services.roomDeps, connection: shown } satisfies RoomViewDeps,
+    slots: roomSlots(roomId, { ...services.slotsDeps, store: shown.store }, slotsConfig),
+  }));
   return (
     <PageHideContext value={services.pageHide}>
       <ViewerLocaleContext value={services.viewer}>

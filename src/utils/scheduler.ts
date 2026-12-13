@@ -37,7 +37,7 @@ export const MAX_DELAY_MS = 2_147_483_647;
 export function timerDelay(ms: number): number {
   if (!Number.isInteger(ms) || ms < 0 || ms > MAX_DELAY_MS) {
     throw new RangeError(
-      `A timer's delay must be a whole number of milliseconds from 0 to ${MAX_DELAY_MS}, not ${ms}.`,
+      `A timer's delay must be a whole number of milliseconds from 0 to ${MAX_DELAY_MS}, not "${ms}".`,
     );
   }
   return ms;

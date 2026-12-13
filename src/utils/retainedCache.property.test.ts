@@ -29,6 +29,11 @@ const step = fc.oneof(
     weight: 2,
   },
   { arbitrary: fc.record({ kind: fc.constant('advance'), ms: fc.nat({ max: 60 }) }), weight: 3 },
+  // The nth loaded value not yet disposed of gets work in flight, such as a room's edits, or a
+  // change of its sync status just after it stopped showing.
+  { arbitrary: fc.record({ kind: fc.constant('busy'), nth: fc.nat() }), weight: 1 },
+  // The nth busy value finishes its work, as a room's edits reach the server.
+  { arbitrary: fc.record({ kind: fc.constant('idle'), nth: fc.nat() }), weight: 1 },
 );
 
 /** Delays shorter, equal and longer than each other, and than the steps' advances. */
@@ -52,7 +57,7 @@ function outcomeOf(promise: Promise<string>): Handed['outcome'] {
 }
 
 describe('createRetainedCache', () => {
-  it('never disposes of a retained value, disposes of each at most once, and leaves nothing once all is released and the delays pass', async () => {
+  it('never disposes of a retained or busy value, disposes of each at most once, and leaves nothing once all is released and the delays pass', async () => {
     await fc.assert(
       fc.asyncProperty(
         delays,
@@ -60,11 +65,12 @@ describe('createRetainedCache', () => {
         async (config, steps) => {
           const { load, calls } = controlledLoads<Key>();
           const scheduler = fakeScheduler();
-          const cache = createRetainedCache(load, config, scheduler);
+          const cache = createRetainedCache({ load, scheduler }, config);
           const retains: { readonly load: number; readonly retained: Retained<string> }[] = [];
           const released = new Set<number>();
           const handed: Handed[] = [];
           const settledLoads = new Map<number, 'resolved' | 'rejected'>();
+          const busy = new Set<number>();
 
           /** The load the cache's entry at `key` came from: the key's latest. */
           function latestFor(key: Key) {
@@ -92,6 +98,8 @@ describe('createRetainedCache', () => {
           }
 
           for (const action of steps) {
+            const busyBefore = new Set(busy);
+            const eventsBefore = calls.map((call) => call.events.length);
             switch (action.kind) {
               case 'read': {
                 const { result, load: from } = open(action.key, () => cache.read(action.key));
@@ -126,6 +134,27 @@ describe('createRetainedCache', () => {
               case 'advance':
                 scheduler.advance(action.ms);
                 break;
+              case 'busy': {
+                const live = calls.flatMap((_, index) =>
+                  settledLoads.get(index) === 'resolved' &&
+                  calls[index]?.events.includes('dispose') !== true
+                    ? [index]
+                    : [],
+                );
+                if (live.length === 0) break;
+                const index = live[action.nth % live.length] ?? 0;
+                calls[index]?.busy();
+                busy.add(index);
+                break;
+              }
+              case 'idle': {
+                const working = [...busy];
+                if (working.length === 0) break;
+                const index = working[action.nth % working.length] ?? 0;
+                busy.delete(index);
+                calls[index]?.idle();
+                break;
+              }
               default: {
                 const unhandled: never = action;
                 throw new Error(`Unknown step ${JSON.stringify(unhandled)}`);
@@ -139,9 +168,15 @@ describe('createRetainedCache', () => {
                 expect(call.events.at(-1) ?? 'wake').toBe('wake');
               }
               if (settledLoads.get(index) !== 'resolved') expect(call.events).toEqual([]);
+              // A value with work in flight is neither rested nor disposed of.
+              if (busyBefore.has(index) && busy.has(index)) {
+                expect(call.events.slice(eventsBefore[index])).not.toContain('rest');
+                expect(call.events.slice(eventsBefore[index])).not.toContain('dispose');
+              }
             }
           }
 
+          for (const index of busy) calls[index]?.idle();
           for (const [nth, { retained }] of retains.entries()) {
             retained.release();
             released.add(nth);
@@ -173,6 +208,22 @@ describe('createRetainedCache', () => {
           expect(calls.length - loadsBefore).toBe(keys.length);
         },
       ),
+      {
+        examples: [
+          // Found by a soak run on #389.
+          [
+            { restAfterMs: 1, evictAfterMs: 0 },
+            [
+              { kind: 'retain', key: 'a' },
+              { kind: 'settle', nth: 0, fails: false },
+              { kind: 'release', nth: 0 },
+              { kind: 'busy', nth: 0 },
+              { kind: 'advance', ms: 1 },
+              { kind: 'idle', nth: 0 },
+            ],
+          ],
+        ],
+      },
     );
   });
 });

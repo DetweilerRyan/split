@@ -3,13 +3,19 @@
 // releases it when it stops. An entry nothing retains is rested, then disposed and dropped, each
 // after a delay its config sets. An entry starts unretained, so one a render reads but never
 // commits, as React's Suspense can leave behind, is dropped too. Its delays start once its load
-// settles, so a slow load isn't dropped while it's still awaited.
+// settles and its value says it's idle, so a slow load isn't dropped while it's still awaited, and
+// a value with work in flight, such as edits not yet sent, isn't rested before the work is done.
 
 import type { Scheduler } from './scheduler';
 
 /** What a load gives the cache: the value, and what the cache calls as the value goes unused. */
 export type Retainable<Value> = {
   readonly value: Value;
+  /**
+   * Calls `done` once the value has no work in flight that resting it would cut short, at once if
+   * it has none, and at most once. Returns a function that stops waiting.
+   */
+  readonly whenIdle: (done: () => void) => () => void;
   /** Lets the value go quiet while nothing retains it, such as by closing its connection. */
   readonly rest: () => void;
   /** Brings a rested value back, when something retains it again. */
@@ -19,8 +25,9 @@ export type Retainable<Value> = {
 };
 
 /**
- * How long, in milliseconds, the cache keeps an entry nothing retains, counted from when it went
- * unretained or, if later, from when its load settled.
+ * How long, in milliseconds, the cache keeps an entry nothing retains, counted from when its value
+ * was last idle with nothing retaining it, or, for a failed load, from when it failed or was last
+ * released.
  */
 export type RetainedCacheConfig = {
   /** When to rest the entry, or to drop it if its load failed, so the next read loads it again. */
@@ -50,6 +57,12 @@ export type RetainedCache<Key, Value> = {
   readonly retain: (key: Key) => Retained<Value>;
 };
 
+/** An entry: its value, and how to retain it. */
+type Entry<Value> = {
+  readonly value: Promise<Value>;
+  readonly retain: () => Retained<Value>;
+};
+
 /** Where an entry's load is, and, once loaded, whether it's resting. */
 type Outcome<Value> =
   | { readonly status: 'loading' }
@@ -57,115 +70,207 @@ type Outcome<Value> =
   | { readonly status: 'resting'; readonly held: Retainable<Value> }
   | { readonly status: 'failed' };
 
-function doNothing() {
-  // A timer that was never set, or has already been cancelled, has nothing to cancel.
+/** What the cache reaches outside itself for. */
+export type RetainedCacheDeps<Key, Value> = {
+  /** Loads the value at `key`. */
+  readonly load: (key: Key) => Promise<Retainable<Value>>;
+  readonly scheduler: Pick<Scheduler, 'after'>;
+};
+
+/**
+ * Runs `action` once `held` is idle, unless the returned function stops it first, even if the
+ * value calls back late, as an event emitter that calls a copy of its listeners can. A value
+ * that throws when asked is treated as idle, so it's still let go, and the error is thrown on.
+ */
+function afterIdle(held: Pick<Retainable<unknown>, 'whenIdle'>, action: () => void) {
+  let stopped = false;
+  let ran = false;
+  // Read through a function: the type checker can't see the callback set it.
+  function hasRun() {
+    return ran;
+  }
+  try {
+    const stopWaiting = held.whenIdle(() => {
+      if (stopped) return;
+      ran = true;
+      action();
+    });
+    return () => {
+      stopped = true;
+      stopWaiting();
+    };
+  } catch (error) {
+    // Only when asking threw: an error from the action itself has already done its part.
+    if (!hasRun()) action();
+    throw error;
+  }
+}
+
+/** Cancel functions gathered as they start, to cancel all at once. */
+function cancellations() {
+  let cancels: readonly (() => void)[] = [];
+  return {
+    track: (cancel: () => void) => {
+      cancels = [...cancels, cancel];
+    },
+    cancelAll: () => {
+      const started = cancels;
+      cancels = [];
+      for (const cancel of started) cancel();
+    },
+  };
 }
 
 /**
- * A cache that loads each key's value through `load`, and keeps it while something retains it and
- * for `config`'s delays after, timed by `scheduler`. Make one where every user that should share
- * its values can reach it.
+ * The value `loading` gives, telling `settle` how it settled. It resolves whenever the load does:
+ * an error `settle` throws then is thrown on from a timer, where the platform reports it as
+ * uncaught.
+ */
+function loadedValue<Value>(
+  loading: Promise<Retainable<Value>>,
+  settle: (settled: Outcome<Value>) => void,
+  scheduler: Pick<Scheduler, 'after'>,
+): Promise<Value> {
+  return loading.then(
+    (held) => {
+      try {
+        settle({ status: 'loaded', held });
+      } catch (error) {
+        scheduler.after(0, () => {
+          throw error;
+        });
+      }
+      return held.value;
+    },
+    (error: unknown) => {
+      settle({ status: 'failed' });
+      throw error;
+    },
+  );
+}
+
+/**
+ * The entry at `key`: its value, loading, and how it's retained, rested and, through `drop`,
+ * dropped from its cache.
+ */
+function openEntry<Key, Value>(
+  key: Key,
+  deps: RetainedCacheDeps<Key, Value>,
+  config: RetainedCacheConfig,
+  drop: () => void,
+): Entry<Value> {
+  const { load, scheduler } = deps;
+  let outcome: Outcome<Value> = { status: 'loading' };
+  let holders = 0;
+  // What cancels each timer and wait the entry has started while nothing retains it.
+  const { track, cancelAll } = cancellations();
+
+  function rest(held: Retainable<Value>) {
+    outcome = { status: 'resting', held };
+    held.rest();
+  }
+
+  function evict(held: Retainable<Value>) {
+    cancelAll();
+    drop();
+    held.dispose();
+  }
+
+  /**
+   * Starts the rest and eviction delays of an idle value nothing retains. Each waits again, when
+   * it ends, for a value that has turned busy since.
+   */
+  function startDelays(held: Retainable<Value>) {
+    track(scheduler.after(config.restAfterMs, () => track(afterIdle(held, () => rest(held)))));
+    track(scheduler.after(config.evictAfterMs, () => track(afterIdle(held, () => evict(held)))));
+  }
+
+  /** Starts the delays of an entry nothing retains, once its load has settled. */
+  function goUnretained() {
+    switch (outcome.status) {
+      case 'loading':
+        return;
+      case 'failed':
+        track(scheduler.after(config.restAfterMs, drop));
+        return;
+      // Never resting here: an entry rests only while its delays run, and retaining it wakes it
+      // before its last release can start them again.
+      case 'resting':
+      case 'loaded': {
+        const { held } = outcome;
+        track(afterIdle(held, () => startDelays(held)));
+        return;
+      }
+      default: {
+        const unhandled: never = outcome;
+        return unhandled;
+      }
+    }
+  }
+
+  function settle(settled: Outcome<Value>) {
+    outcome = settled;
+    if (holders === 0) goUnretained();
+  }
+
+  const value = loadedValue(load(key), settle, scheduler);
+
+  /** Wakes a resting value. If waking throws, its delays start again, so it's still let go. */
+  function wake() {
+    if (outcome.status !== 'resting') return;
+    const { held } = outcome;
+    outcome = { status: 'loaded', held };
+    try {
+      held.wake();
+    } catch (error) {
+      goUnretained();
+      throw error;
+    }
+  }
+
+  function retain(): Retained<Value> {
+    cancelAll();
+    // Woken before it's counted, so a wake that throws counts no holder nobody can release.
+    wake();
+    holders += 1;
+    let released = false;
+    return {
+      value,
+      release() {
+        if (released) return;
+        released = true;
+        holders -= 1;
+        if (holders === 0) goUnretained();
+      },
+    };
+  }
+
+  return { value, retain };
+}
+
+/**
+ * A cache that loads each key's value through `deps.load`, and keeps it while something retains it
+ * and for `config`'s delays after, timed by `deps.scheduler`. Make one where every user that should
+ * share its values can reach it. A value's `whenIdle`, `rest`, `wake` or `dispose` that throws
+ * leaves the cache as if it hadn't: the entry counts no holder it failed to wake, and is still
+ * rested and disposed of on time. The error is thrown on to whoever called the cache, or to the
+ * scheduler's caller, or, when a load settles, from a timer of its own.
  */
 export function createRetainedCache<Key, Value>(
-  load: (key: Key) => Promise<Retainable<Value>>,
+  deps: RetainedCacheDeps<Key, Value>,
   config: RetainedCacheConfig,
-  scheduler: Pick<Scheduler, 'after'>,
 ): RetainedCache<Key, Value> {
-  const entries = new Map<Key, ReturnType<typeof openEntry>>();
-
-  /** The entry at `key`: its value, loading, and how it's retained, rested and dropped. */
-  function openEntry(key: Key) {
-    let outcome: Outcome<Value> = { status: 'loading' };
-    let holders = 0;
-    let cancelTimers = doNothing;
-
-    function drop() {
-      entries.delete(key);
-    }
-
-    function rest(held: Retainable<Value>) {
-      outcome = { status: 'resting', held };
-      held.rest();
-    }
-
-    function evict(held: Retainable<Value>, cancelRest: () => void) {
-      cancelRest();
-      drop();
-      held.dispose();
-    }
-
-    /** Starts the delays of an entry nothing retains, once its load has settled. */
-    function goUnretained() {
-      switch (outcome.status) {
-        case 'loading':
-          return;
-        case 'failed':
-          cancelTimers = scheduler.after(config.restAfterMs, drop);
-          return;
-        // Never resting here: an entry rests only while its delays run, and retaining it wakes it
-        // before its last release can start them again.
-        case 'resting':
-        case 'loaded': {
-          const { held } = outcome;
-          const cancelRest = scheduler.after(config.restAfterMs, () => rest(held));
-          const cancelEvict = scheduler.after(config.evictAfterMs, () => evict(held, cancelRest));
-          cancelTimers = () => {
-            cancelRest();
-            cancelEvict();
-          };
-          return;
-        }
-        default: {
-          const unhandled: never = outcome;
-          return unhandled;
-        }
-      }
-    }
-
-    function settle(settled: Outcome<Value>) {
-      outcome = settled;
-      if (holders === 0) goUnretained();
-    }
-
-    const value = load(key).then(
-      (held) => {
-        settle({ status: 'loaded', held });
-        return held.value;
-      },
-      (error: unknown) => {
-        settle({ status: 'failed' });
-        throw error;
-      },
-    );
-
-    function retain(): Retained<Value> {
-      holders += 1;
-      cancelTimers();
-      cancelTimers = doNothing;
-      if (outcome.status === 'resting') {
-        outcome = { status: 'loaded', held: outcome.held };
-        outcome.held.wake();
-      }
-      let released = false;
-      return {
-        value,
-        release() {
-          if (released) return;
-          released = true;
-          holders -= 1;
-          if (holders === 0) goUnretained();
-        },
-      };
-    }
-
-    return { value, retain };
-  }
+  const entries = new Map<Key, Entry<Value>>();
 
   function entryAt(key: Key) {
     let entry = entries.get(key);
     if (entry === undefined) {
-      entry = openEntry(key);
-      entries.set(key, entry);
+      const opened = openEntry(key, deps, config, () => {
+        // A later entry may hold the key by now; this entry drops only itself.
+        if (entries.get(key) === opened) entries.delete(key);
+      });
+      entries.set(key, opened);
+      entry = opened;
     }
     return entry;
   }

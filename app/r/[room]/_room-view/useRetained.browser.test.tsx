@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, startTransition, useState } from 'react';
+import { StrictMode, Suspense, startTransition, useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -44,7 +44,7 @@ function Switcher({ values }: { readonly values: RetainedValues<Room, string> })
 function cacheUnderTest() {
   const loads = controlledLoads<Room>();
   const scheduler = fakeScheduler();
-  const values = createRetainedCache(loads.load, config, scheduler);
+  const values = createRetainedCache({ load: loads.load, scheduler }, config);
   return { values, scheduler, calls: loads.calls };
 }
 
@@ -130,5 +130,54 @@ describe('useRetained', () => {
     await expect.element(screen.getByText('Showing lupa#2')).toBeVisible();
     await screen.unmount();
     expect(release).toHaveBeenCalledTimes(2);
+  });
+
+  it('forgets the value it retained in place of a dropped one once its key changes, so a key that comes back reads the cache again', async () => {
+    const readings = new Map<Room, Promise<string>>([
+      ['lupa', Promise.resolve('lupa#1')],
+      ['joes', Promise.resolve('joes#1')],
+    ]);
+    function read(room: Room) {
+      return readings.get(room) ?? Promise.reject(new Error(`Nothing read for ${room}.`));
+    }
+    let lupaRetains = 0;
+    const values: RetainedValues<Room, string> = {
+      read,
+      retain: (room) => {
+        // Lupa's first retain finds the entry its render read dropped, and loads it again.
+        if (room === 'lupa' && ++lupaRetains === 1) readings.set('lupa', Promise.resolve('lupa#2'));
+        return { value: read(room), release: () => {} };
+      },
+    };
+    const shown: string[] = [];
+    function Recorded({ room }: { readonly room: Room }) {
+      const value = useRetained(values, room);
+      useEffect(() => {
+        shown.push(value);
+      }, [value]);
+      return <p>Showing {value}</p>;
+    }
+    const screen = await render(
+      <Suspense fallback={<p>Opening…</p>}>
+        <Recorded room="lupa" />
+      </Suspense>,
+    );
+    await expect.element(screen.getByText('Showing lupa#2')).toBeVisible();
+    await screen.rerender(
+      <Suspense fallback={<p>Opening…</p>}>
+        <Recorded room="joes" />
+      </Suspense>,
+    );
+    await expect.element(screen.getByText('Showing joes#1')).toBeVisible();
+    readings.set('lupa', Promise.resolve('lupa#3'));
+
+    await screen.rerender(
+      <Suspense fallback={<p>Opening…</p>}>
+        <Recorded room="lupa" />
+      </Suspense>,
+    );
+
+    await expect.element(screen.getByText('Showing lupa#3')).toBeVisible();
+    expect(shown).toEqual(['lupa#1', 'lupa#2', 'joes#1', 'lupa#3']);
   });
 });
