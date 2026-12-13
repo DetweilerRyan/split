@@ -402,16 +402,17 @@ Researched on [agentpatterns.ai](https://agentpatterns.ai/instructions/) on 2026
 
 - **The direction:** on [#345](https://github.com/DetweilerRyan/split/pull/345), on 2026-12-10, the owner wrote that design principles "should be treated as axioms and should not reference other docs in order to better explain the principles", and asked for this document to follow.
 - **Narrowed for the code principles** in a Claude Code session on 2026-12-12, [recorded on #347](https://github.com/DetweilerRyan/split/issues/347): "keep the goal that the code principles read on their own, and allow links to the docs that hold their detailed rules". So, unlike the user-experience principles, these keep their links down.
-- **What changed on 2026-12-13,** in the pull request that closed #347:
+- **What changed on 2026-12-13,** in [#386](https://github.com/DetweilerRyan/split/pull/386):
   - The intro says the principles are axioms that read on their own, and that the documents holding their detailed rules link up to them.
   - Where a sentence needed its link to be understood, it gained a short gloss. Each link stays, and its target still holds the full rule. The glosses say:
     - which layers and libraries implement an effect;
     - what a root passes down;
     - what a collaboration test may fake;
     - when code stops living beside its one user;
-    - when a collaboration test is earned.
+    - when a collaboration test is earned;
+    - what an error's message says, in the words of the owner's decision 2 on [#380](https://github.com/DetweilerRyan/split/issues/380#issuecomment-7657600344).
   - _Contained state_ states its immutability rule as a bullet, where it had only a pointer to [Types and schemas](types-and-schemas.md#readonly-by-default).
-  - [Code layout](code-layout.md), and the readonly and values-with-rules sections of [Types and schemas](types-and-schemas.md), now link up to the principle they serve. The other documents the principles link to already did.
+  - [Code layout](code-layout.md), the readonly and values-with-rules sections of [Types and schemas](types-and-schemas.md), and [Error handling](error-handling.md#what-its-message-says)'s message rules now link up to the principle they serve. The other documents the principles link to already did.
 - **No rule changed meaning.** Each gloss names a rule its link target already holds, and the link stays as the full statement.
 - **Not adopted from the user-experience principles:** "when a topic document and a principle seem to disagree, follow the principle and fix the topic document". It would be a new rule, so it waits for the owner.
 - **[Wording](../user-experience/wording.md#messages) doesn't link up to _deep modules_.** Its messages rules serve the user-experience principles, and _deep modules_ only defers to them for words on screen.

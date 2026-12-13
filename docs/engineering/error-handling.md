@@ -69,6 +69,8 @@ export class SeatTakenError extends Error {
 
 ### What its message says
 
+Serves [_deep modules_](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour), since an error is part of a module's interface.
+
 - **Say what went wrong, naming each value in quotes,** such as `Could not read the fare table "summer".`
 - **Say what to do only where a person, an agent or the screen acts on the error.** A route's answer and an MCP tool's error are such places; an unexpected failure that wraps a `cause` may say only what went wrong.
 
