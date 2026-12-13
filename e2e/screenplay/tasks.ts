@@ -299,12 +299,16 @@ function opening(
   }
 }
 
-/** Opens one of the room's windows, and waits until it's showing. */
+/**
+ * Opens one of the room's windows, and waits until it's showing: it rises from the bottom of the
+ * screen, so it's showing once its heading is all on screen.
+ */
 export function OpenWindow(window: RoomWindow): Task {
   return async (actor) => {
     const { open, title } = opening(window, actor);
     await open(actor);
-    await expect(actor.page.getByRole('dialog', { name: title })).toBeVisible();
+    const shown = actor.page.getByRole('dialog', { name: title });
+    await expect(shown.getByRole('heading', { name: title })).toBeInViewport({ ratio: 1 });
   };
 }
 

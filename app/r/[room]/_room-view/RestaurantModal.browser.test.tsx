@@ -111,7 +111,7 @@ describe('RestaurantModal', () => {
 
   it('closes from its close button', async () => {
     const { screen, onClose } = await renderModal();
-    await userEvent.click(screen.getByRole('button', { name: 'Close restaurant details' }));
-    expect(onClose).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await expect.poll(() => onClose.mock.calls.length).toBe(1);
   });
 });

@@ -28,21 +28,31 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Several people, one of them chosen. */
+// Picking someone or joining closes the sheet, so no story here does either, to stay open for
+// review. IdentityModal's browser tests pin both.
+
+/** Several people, one of them chosen. Each change applies at once, so it closes with Done. */
 export const Chosen: Story = {
-  play: async ({ canvas, userEvent, args }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Jo' }));
-    await expect(args.onSelect).toHaveBeenCalledWith(jo.id);
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Done' })).toBeVisible();
   },
+};
+
+/** Several people, one of them chosen, on a small phone. */
+export const ChosenSmallPhone: Story = {
+  globals: { viewport: { value: 'smallPhone', isRotated: false } },
 };
 
 /** No one has joined yet. */
 export const NoParticipants: Story = {
   args: { participants: [], activeId: null },
-  play: async ({ canvas, userEvent, args }) => {
+};
+
+/** A name typed, ready to join. */
+export const NameTyped: Story = {
+  args: { participants: [], activeId: null },
+  play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Alex');
-    await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
-    await expect(args.onAdd).toHaveBeenCalledWith('Alex');
   },
 };
 

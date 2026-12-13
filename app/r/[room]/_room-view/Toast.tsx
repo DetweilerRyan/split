@@ -19,9 +19,9 @@ type Pointer = Readonly<Pick<PointerEvent, 'pointerType'>>;
 export const ToastContext = createContext<ToastState>({ message: '', pause: noop, resume: noop });
 
 /**
- * Shows the room's toast message. An open modal dialog makes the rest of the page inert and covers
- * it with its backdrop, so `ModalDialog` renders one inside itself, and the room renders its own
- * only while no dialog is open.
+ * Shows the room's toast message. An open sheet makes the rest of the page inert and covers it with
+ * its scrim, so `Sheet` renders one inside itself, and the room renders its own only while no sheet
+ * is open.
  *
  * The status region is always there, empty while there's no message, so a screen reader is
  * listening before a message arrives, and reads all of each one.

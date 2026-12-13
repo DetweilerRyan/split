@@ -111,18 +111,6 @@ body {
   @apply block space-y-1 text-xs font-semibold text-slate-600;
 }
 
-/* A modal <dialog>, which the browser scrolls when it's taller than the screen. Tailwind's preflight
-   zeroes a dialog's margin, so m-auto centres it again. Its width keeps a 1rem gutter on a phone,
-   so there is always an outside to tap. Overscroll stays inside it, so scrolling to its end doesn't
-   carry on to the page behind. */
-@utility modal-card {
-  @apply m-auto w-[calc(100%-2rem)] max-w-lg overscroll-contain rounded-3xl border border-slate-200 bg-white p-5 text-inherit shadow-2xl;
-
-  &::backdrop {
-    @apply bg-slate-900/60 backdrop-blur-xs;
-  }
-}
-
 /* A bottom sheet, `Sheet`: a modal <dialog> as big as the screen, which scrolls and snaps either to
    its start, where the sheet is out of sight below, or to its end, where it's open. Scrolling,
    which a swipe or Sheet's own `scrollTo` drives, moves the sheet. Its background is the scrim,

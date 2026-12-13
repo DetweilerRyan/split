@@ -47,22 +47,22 @@ describe('useIdentity', () => {
     expect(hook.current().pickerOpen).toBe(false);
   });
 
-  it('makes you the participant you choose, and closes the picker', async () => {
+  it('makes you the participant you choose, leaving the picker to close itself', async () => {
     const hook = await setup(['Alex', 'Sam']);
     await hook.act(() => hook.current().openPicker());
     await hook.act(() => hook.current().choose(participantIdSchema.parse('p-sam')));
     expect(hook.current().activeId).toBe('p-sam');
     expect(hook.current().you?.name).toBe('Sam');
-    expect(hook.current().pickerOpen).toBe(false);
+    expect(hook.current().pickerOpen).toBe(true);
   });
 
-  it('adds the name you join with, and makes you that participant', async () => {
+  it('adds the name you join with, and makes you that participant, leaving the picker to close itself', async () => {
     const hook = await setup(['Alex']);
     await hook.act(() => hook.current().openPicker());
     await hook.act(() => hook.current().add('Jamie'));
     expect(hook.participantNames()).toEqual(['Alex', 'Jamie']);
     expect(hook.current().activeId).toBe('p-jamie');
-    expect(hook.current().pickerOpen).toBe(false);
+    expect(hook.current().pickerOpen).toBe(true);
   });
 
   it('makes you the participant already on the bill when you join with their name', async () => {

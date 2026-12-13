@@ -32,6 +32,6 @@ describe('ShareModal', () => {
   it('closes from its close button', async () => {
     const { screen, onClose } = await renderModal();
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(onClose).toHaveBeenCalledOnce();
+    await expect.poll(() => onClose.mock.calls.length).toBe(1);
   });
 });

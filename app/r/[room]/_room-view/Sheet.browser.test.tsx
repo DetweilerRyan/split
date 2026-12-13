@@ -2,7 +2,7 @@ import { StrictMode, useRef, useState, type ReactNode } from 'react';
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cdp, page, userEvent, type Locator } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { Sheet } from './Sheet';
+import { type DiscardWarning, Sheet } from './Sheet';
 import { ToastContext } from './Toast';
 
 const title = 'There’s already a Bob on this receipt. Is that you?';
@@ -84,11 +84,16 @@ type PageProps = {
   readonly onClose: () => void;
   /** Where focus goes when the sheet closes: the name field, or by default what opened it. */
   readonly focus: 'name' | 'opener';
+  readonly applies: 'nothing' | 'atOnce';
+  readonly discardWarning: DiscardWarning | undefined;
   readonly content: ReactNode;
 };
 
-/** A page that opens the sheet from a button, beside a field the sheet may send focus to. */
-function Page({ onClose, focus, content }: PageProps) {
+/**
+ * A page that opens the sheet from a button, beside a field the sheet may send focus to. The sheet
+ * closes itself from one of its answers, and the page closes it from the other.
+ */
+function Page({ onClose, focus, applies, discardWarning, content }: PageProps) {
   const [open, setOpen] = useState(false);
   const name = useRef<HTMLInputElement>(null);
   return (
@@ -98,14 +103,21 @@ function Page({ onClose, focus, content }: PageProps) {
       {open && (
         <Sheet
           title={title}
+          applies={applies}
           focusOnClose={focus === 'name' ? name : undefined}
+          discardWarning={discardWarning}
           onClose={() => {
             onClose();
             setOpen(false);
           }}
         >
-          {content}
-          <button onClick={() => setOpen(false)}>No, I’m a different Bob</button>
+          {({ close }) => (
+            <>
+              {content}
+              <button onClick={close}>Yes, I’m Bob</button>
+              <button onClick={() => setOpen(false)}>No, I’m a different Bob</button>
+            </>
+          )}
         </Sheet>
       )}
     </>
@@ -115,11 +127,21 @@ function Page({ onClose, focus, content }: PageProps) {
 /** Opens the sheet from its button, and waits until it has risen fully into view. */
 async function openSheet({
   focus = 'opener',
+  applies = 'nothing',
+  discardWarning,
   content = <p>Bob joined 5 minutes ago.</p>,
   mode = 'plain',
 }: Partial<Omit<PageProps, 'onClose'>> & { readonly mode?: 'plain' | 'strict' } = {}) {
   const onClose = vi.fn();
-  const pageElement = <Page onClose={onClose} focus={focus} content={content} />;
+  const pageElement = (
+    <Page
+      onClose={onClose}
+      focus={focus}
+      applies={applies}
+      discardWarning={discardWarning}
+      content={content}
+    />
+  );
   const screen = await render(
     mode === 'strict' ? <StrictMode>{pageElement}</StrictMode> : pageElement,
   );
@@ -128,7 +150,8 @@ async function openSheet({
   const sheet = screen.getByRole('dialog', { name: title });
   const heading = sheet.getByRole('heading', { name: title });
   const openTop = await untilStill(heading);
-  await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+  const close = sheet.getByRole('button', { name: applies === 'atOnce' ? 'Done' : 'Close' });
+  await expect.element(close).toBeInViewport({ ratio: 1 });
   return { screen, opener, onClose, sheet, heading, openTop };
 }
 
@@ -160,7 +183,7 @@ describe('Sheet', () => {
     const screen = await render(
       <>
         <button onClick={onClick}>Behind the sheet</button>
-        <Sheet title={title} onClose={vi.fn()}>
+        <Sheet title={title} applies="nothing" onClose={vi.fn()}>
           <button>Yes, I’m Bob</button>
         </Sheet>
       </>,
@@ -186,7 +209,7 @@ describe('Sheet', () => {
   it('shows the room’s toast inside itself', async () => {
     const screen = await render(
       <ToastContext value={{ message: 'Room link copied.', pause: vi.fn(), resume: vi.fn() }}>
-        <Sheet title={title} onClose={vi.fn()}>
+        <Sheet title={title} applies="nothing" onClose={vi.fn()}>
           <p>Bob joined 5 minutes ago.</p>
         </Sheet>
       </ToastContext>,
@@ -328,10 +351,51 @@ describe('Sheet', () => {
     await expect.element(opener).toHaveFocus();
   });
 
+  it('closes with Done in place of its close button when its changes apply at once', async () => {
+    const { sheet, opener, onClose } = await openSheet({ applies: 'atOnce' });
+    const done = sheet.getByRole('button', { name: 'Done' });
+    await expect.element(done).toHaveFocus();
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await userEvent.click(done);
+    await expect.element(sheet).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+    await expect.element(opener).toHaveFocus();
+  });
+
+  it('closes the way its close button does when its content closes it', async () => {
+    const { sheet, opener, onClose } = await openSheet();
+    await userEvent.click(sheet.getByRole('button', { name: 'Yes, I’m Bob' }));
+    await expect.element(sheet).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+    await expect.element(opener).toHaveFocus();
+  });
+
+  it('stays open, ending above the keyboard, when the keyboard shortens the screen', async () => {
+    onTestFinished(() => page.viewport(414, 896));
+    const content = (
+      <>
+        {dishes}
+        <input aria-label="Bob’s nickname" />
+      </>
+    );
+    const { sheet, heading, onClose } = await openSheet({ content });
+    const nickname = sheet.getByRole('textbox', { name: 'Bob’s nickname' });
+    await userEvent.click(nickname);
+    // A phone's keyboard, where the browser shrinks the page for it, as the app asks. The browser
+    // then scrolls the focused field into sight within the sheet's content, which must end above it.
+    await page.viewport(414, 360);
+    await untilStill(heading);
+    await expect.element(heading).toBeInViewport({ ratio: 1 });
+    const contentRegion = sheet.getByRole('region', { name: title });
+    expect(contentRegion.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(360);
+    await expect.element(nickname).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('takes a tap on a control inside it while it’s still rising', async () => {
     const onTap = vi.fn();
     const screen = await render(
-      <Sheet title={title} onClose={vi.fn()}>
+      <Sheet title={title} applies="nothing" onClose={vi.fn()}>
         <button onClick={onTap}>Yes, I’m Bob</button>
       </Sheet>,
     );
@@ -346,5 +410,84 @@ describe('Sheet', () => {
     // The sheet was still moving when the button was tapped.
     expect(tappedAt).not.toBe(restedAt);
     expect(onTap).toHaveBeenCalledOnce();
+  });
+});
+
+/** A discard warning whose question the person answers with `answer`, every time. */
+function discardWarning(answer: boolean) {
+  return {
+    question: 'Discard the name you typed?',
+    confirm: vi.fn<(question: string) => boolean>(() => answer),
+  };
+}
+
+/** Each way a person closes the sheet, other than a swipe, which the tests below take in turn. */
+const waysToClose: readonly (readonly [string, (sheet: Locator) => Promise<void> | void])[] = [
+  ['its close button', (sheet) => userEvent.click(sheet.getByRole('button', { name: 'Close' }))],
+  ['Escape', () => userEvent.keyboard('{Escape}')],
+  [
+    'a tap on the scrim',
+    (sheet) => userEvent.click(sheet, { position: { x: 8, y: 8 }, force: true }),
+  ],
+  ['its content', (sheet) => userEvent.click(sheet.getByRole('button', { name: 'Yes, I’m Bob' }))],
+  [
+    'another request to close',
+    (sheet) => {
+      const dialog = sheet.element();
+      assert(dialog instanceof HTMLDialogElement);
+      dialog.requestClose();
+    },
+  ],
+];
+
+describe('Sheet holding something the person would lose', () => {
+  it.each(waysToClose)(
+    'asks before %s closes it, and stays open when the person says no',
+    async (_, close) => {
+      const warning = discardWarning(false);
+      const { sheet, heading, openTop, onClose } = await openSheet({ discardWarning: warning });
+      await close(sheet);
+      expect(warning.confirm).toHaveBeenCalledExactlyOnceWith('Discard the name you typed?');
+      await expectStillOpen(heading, openTop);
+      expect(onClose).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(waysToClose)('closes from %s once the person agrees', async (_, close) => {
+    const warning = discardWarning(true);
+    const { sheet, opener, onClose } = await openSheet({ discardWarning: warning });
+    await close(sheet);
+    await expect.element(sheet).not.toBeInTheDocument();
+    expect(warning.confirm).toHaveBeenCalledExactlyOnceWith('Discard the name you typed?');
+    expect(onClose).toHaveBeenCalledOnce();
+    await expect.element(opener).toHaveFocus();
+  });
+
+  it('asks once a swipe down takes it out of sight, and rises back open when the person says no', async () => {
+    const warning = discardWarning(false);
+    const { heading, openTop, onClose } = await openSheet({ discardWarning: warning });
+    await drag(heading, 300);
+    await expect.poll(() => warning.confirm.mock.calls.length).toBe(1);
+    await expectStillOpen(heading, openTop);
+    expect(warning.confirm).toHaveBeenCalledExactlyOnceWith('Discard the name you typed?');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes on a swipe down once the person agrees', async () => {
+    const warning = discardWarning(true);
+    const { sheet, heading, onClose } = await openSheet({ discardWarning: warning });
+    await drag(heading, 300);
+    await expect.element(sheet).not.toBeInTheDocument();
+    expect(warning.confirm).toHaveBeenCalledExactlyOnceWith('Discard the name you typed?');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('asks nothing when a slow drag lets it settle back open', async () => {
+    const warning = discardWarning(false);
+    const { sheet, heading, openTop } = await openSheet({ discardWarning: warning });
+    const close = sheet.getByRole('button', { name: 'Close' }).element().getBoundingClientRect();
+    await drag(heading, Math.round((window.innerHeight - close.top) / 3), 600);
+    await expectStillOpen(heading, openTop);
+    expect(warning.confirm).not.toHaveBeenCalled();
   });
 });

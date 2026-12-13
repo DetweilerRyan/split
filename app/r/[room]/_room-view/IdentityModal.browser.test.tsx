@@ -36,19 +36,21 @@ describe('IdentityModal', () => {
     await expect.element(dialog.getByRole('button', { name: 'Sam', exact: true })).toBeVisible();
   });
 
-  it('selects the person you pick', async () => {
-    const { screen, onSelect } = await renderModal();
+  it('selects the person you pick, then closes', async () => {
+    const { screen, onSelect, onClose } = await renderModal();
     await userEvent.click(screen.getByRole('button', { name: 'Sam', exact: true }));
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('p-sam');
+    await expect.poll(() => onClose.mock.calls.length).toBe(1);
   });
 
-  it('adds the name you type and clears the field', async () => {
-    const { screen, onAdd } = await renderModal();
+  it('adds the name you type and clears the field, then closes', async () => {
+    const { screen, onAdd, onClose } = await renderModal();
     const field = screen.getByRole('textbox', { name: 'Your name' });
     await userEvent.fill(field, 'Jamie');
     await userEvent.click(screen.getByRole('button', { name: 'Join' }));
     expect(onAdd).toHaveBeenCalledExactlyOnceWith('Jamie');
     await expect.element(field).toHaveValue('');
+    await expect.poll(() => onClose.mock.calls.length).toBe(1);
   });
 
   it.each([
@@ -135,15 +137,30 @@ describe('IdentityModal', () => {
     await expect.element(screen.getByText('Add the first person to this receipt.')).toBeVisible();
   });
 
-  it('closes from its close button or from outside the dialog, not from inside it', async () => {
+  it('closes with Done, since each change applies at once', async () => {
     const { screen, onClose } = await renderModal();
+    const sheet = screen.getByRole('dialog', { name: 'Who are you on this bill?' });
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await userEvent.click(sheet.getByRole('button', { name: 'Done' }));
+    await expect.poll(() => onClose.mock.calls.length).toBe(1);
+  });
+
+  it('stays open on a tap inside it, and closes on a tap outside it', async () => {
+    const { screen, onClose, onSelect } = await renderModal();
+    const sheet = screen.getByRole('dialog', { name: 'Who are you on this bill?' });
     await userEvent.click(screen.getByRole('heading', { name: 'Who are you on this bill?' }));
     expect(onClose).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(onClose).toHaveBeenCalledTimes(1);
-    // Outside the dialog is its backdrop, which Playwright sees as the page; `force` taps it anyway.
-    await userEvent.click(screen.getByRole('dialog'), { position: { x: -8, y: -8 }, force: true });
-    // The browser fires `close` in a task after the tap, so retry until it has.
-    await expect.poll(() => onClose.mock.calls.length).toBe(2);
+    // The scrim above the sheet is the dialog's own top; `force` taps it without waiting.
+    await userEvent.click(sheet, { position: { x: 8, y: 8 }, force: true });
+    await expect.poll(() => onClose.mock.calls.length).toBe(1);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('keeps the sheet open while a person is removed', async () => {
+    const { screen, onClose, onRemove } = await renderModal();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Alex' }));
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith('p-alex');
+    await expect.element(screen.getByRole('dialog')).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

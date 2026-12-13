@@ -107,8 +107,23 @@ function FakeIdentityModal(props: PropsOf<'identityModal'>) {
       <FakeToast />
       <p>Picking among {props.participants.length} people</p>
       <input aria-label="Name" />
-      <button onClick={() => props.onSelect(participantIdSchema.parse('p-sam'))}>Pick Sam</button>
-      <button onClick={() => props.onAdd('Jamie')}>Join as Jamie</button>
+      {/* The real sheet closes itself after a pick or a join, so the fake does too. */}
+      <button
+        onClick={() => {
+          props.onSelect(participantIdSchema.parse('p-sam'));
+          props.onClose();
+        }}
+      >
+        Pick Sam
+      </button>
+      <button
+        onClick={() => {
+          props.onAdd('Jamie');
+          props.onClose();
+        }}
+      >
+        Join as Jamie
+      </button>
       <button onClick={() => props.onRemove(participantIdSchema.parse('p-sam'))}>Remove Sam</button>
       <button onClick={props.onClose}>Close identity</button>
     </dialog>
