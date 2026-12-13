@@ -128,6 +128,12 @@ describe('parse', () => {
     expect(() => parse('broken.ts', 'function (')).toThrow(ParseError);
     expect(() => parse('broken.ts', 'function (')).toThrow("Couldn't parse broken.ts");
   });
+
+  it('names the ParseError for its class', () => {
+    expect(() => parse('broken.ts', 'function (')).toThrow(
+      expect.objectContaining({ name: 'ParseError' }),
+    );
+  });
 });
 
 describe('positions', () => {

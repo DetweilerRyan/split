@@ -55,14 +55,14 @@ export async function createReceiptRoom(
     // A call that timed out may still have created the room, and deleting one that doesn't exist
     // succeeds, so delete it either way.
     return toolError(
-      `The room could not be created: ${reason(error)}.${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
+      `The room could not be created: ${reason(error)}${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
     );
   }
   try {
     await provisioner.write(roomId, seedUpdate);
   } catch (error) {
     return toolError(
-      `The receipt could not be written into a new room: ${reason(error)}.${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
+      `The receipt could not be written into a new room: ${reason(error)}${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
     );
   }
   const roomUrl = `${origin}${roomPath(roomId)}`;
@@ -78,7 +78,7 @@ async function deleted(provisioner: RoomHost, roomId: RoomId): Promise<string> {
     await provisioner.delete(roomId);
     return '';
   } catch (error) {
-    return ` The empty room ${roomId} could not be deleted either: ${reason(error)}.`;
+    return ` The empty room ${roomId} could not be deleted either: ${reason(error)}`;
   }
 }
 
@@ -89,8 +89,10 @@ function notSetUp(error: unknown): CallToolResult {
   );
 }
 
+/** What `error` says, as a sentence: ending in a full stop, unless it already ends a sentence. */
 function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  const text = error instanceof Error ? error.message : String(error);
+  return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
 function toolError(text: string): CallToolResult {

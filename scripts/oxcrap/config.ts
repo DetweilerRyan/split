@@ -43,7 +43,9 @@ export const DEFAULTS: Config = {
 /** The options a config may set, as the schema lists them, leaving out `$schema`. */
 export const OPTIONS = Object.keys(schema.properties).filter((name) => name !== '$schema');
 
-export class ConfigError extends Error {}
+export class ConfigError extends Error {
+  override readonly name = 'ConfigError';
+}
 
 const validate = new Ajv({ allErrors: true }).compile<File>(schema);
 

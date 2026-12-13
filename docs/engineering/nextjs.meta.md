@@ -36,6 +36,7 @@ Why [nextjs.md](nextjs.md)'s rules are as they are. Read it only when changing o
 ## Composition roots
 
 - **Added for [#299](https://github.com/DetweilerRyan/split/issues/299),** whose rule names the roots: a `route.ts`, `page.tsx`, `layout.tsx` or `*.root.tsx`, or an entry point a tool runs. _Core and shell_ stays framework-agnostic and points here, as the owner asked. The [code design principles' sidecar](code-design-principles.meta.md#only-a-composition-root-names-a-global-299) has the decision and its sources.
+- **`instrumentation.ts`** joined the list on #380's pull request, 2026-12-12, when it first exported `onRequestError`, which binds `console`.
 - **Why those files:** Seemann puts a composition root "as close as possible to the application's entry point". Next runs a page, a layout or a route handler as an entry, and a container's `.root.tsx` is its only caller.
 - **Browser globals are bound in a client root,** since a server page can't reach the browser. Next says "Props passed to Client Components need to be serializable" (`01-app/01-getting-started/05-server-and-client-components.md`, Next 16.4.5), so a server page can't pass a client component a function either.
 - **Inside a function the root runs, not on load:** a root loaded with `ssr: false` runs only in the browser, so it needs no `typeof window` check. On 2026-12-09, the room's root was loaded with `ssr: false`, so it needed no such check. Binding a global when the module loads would be an import-time effect, which _least power_ refuses.

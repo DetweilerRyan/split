@@ -733,6 +733,11 @@ The third pull request migrated the last two files on 2026-12-09, and deleted th
 - **Prop drilling grows,** so that a service other than a page lifecycle capability passes through two or more components that don't use it.
 - **A global the lists miss** starts to be named below a root.
 
+## An error's words (#380)
+
+- **_Deep modules_ said, until #380, that "an error code raises says what went wrong and what to do about it."** The owner's decision 2 on [#380](https://github.com/DetweilerRyan/split/issues/380#issuecomment-7657600344), 2026-12-12, narrowed that: "a message names what to do only where a person, an agent or the screen acts on the error."
+- **The rule moved to [Error handling](error-handling.md#error-classes-and-messages),** whose sidecar holds the reasons. The principle keeps a pointer, since an interface's errors are part of it.
+
 ## No type assertions
 
 - **Lint enforced part of _honest types_ from 2026-11-24,** when [#117](https://github.com/DetweilerRyan/split/issues/117) made `typescript/consistent-type-assertions` report `x as T` outside tests. An assertion claims a type without the parse the principle asks for. [Types and schemas](types-and-schemas.md#checked-not-asserted) owns what to write instead, and [its sidecar](types-and-schemas.meta.md#checked-not-asserted) the decisions.
