@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import type { Scheduler } from '../scheduler';
 
 /**
  * The status to announce: `status` once it has stayed the same for `settlesMs` milliseconds, timed
@@ -7,7 +6,17 @@ import type { Scheduler } from '../scheduler';
  * screen reader doesn't read it out. Each change restarts the wait, and a change back to what was
  * last announced cancels it, so only a status that lasts is announced, and only once.
  */
-export function useSettledStatus(status: string, scheduler: Scheduler, settlesMs: number) {
+export function useSettledStatus(
+  status: string,
+  scheduler: {
+    /**
+     * Calls `done` after `ms` milliseconds, a whole number from 0 to `MAX_DELAY_MS`. Returns a
+     * function that cancels it, if it hasn't run.
+     */
+    readonly after: (ms: number, done: () => void) => () => void;
+  },
+  settlesMs: number,
+) {
   const [settled, setSettled] = useState(status);
   useEffect(() => {
     if (status === settled) return undefined;
