@@ -291,8 +291,8 @@ function score(host: Host, args: readonly string[]): Outcome {
   const given = positionals.length > 0 ? pathsFor(host, root, positionals) : undefined;
   const config = merge(fromFile, { files: given?.globs });
   const coverage = coveragePath(host, optionValue(values.coverage), config.coverage, root);
-  // Stryker disable next-line StringLiteral: only a config file can give `helpUrl`, so with no config file this name is never shown.
   const named =
+    // Stryker disable next-line StringLiteral: only a config file can give `helpUrl`, so with no config file this name is never shown.
     configPath !== undefined ? `"helpUrl" in "${shown(host, configPath)}"` : 'the config';
   const help = helpFrom(host, optionValue(values['help-url']), config.helpUrl, root, named);
   const files = host.findFiles(root, config.files, config.ignorePatterns, given?.named ?? []);
