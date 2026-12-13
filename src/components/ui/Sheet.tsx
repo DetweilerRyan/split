@@ -354,12 +354,13 @@ function agreesToClose(discardWarning: DiscardWarning | undefined) {
 
 /**
  * Ends the sheet's modal state and slides it out of sight. `inert` lets taps through to the page
- * and keeps focus out; the stylesheet's `sheet` utility keeps an inert sheet showing, fixed in
+ * and keeps focus out; the stylesheet's `sheet` utility keeps a leaving sheet showing, fixed in
  * front of the page, with no snapping, so nothing can stop it on its way out, such as the page
  * growing as a phone's keyboard goes. Closing the dialog returns focus to what opened it. A sheet
  * already out of sight, as after a swipe, has nowhere to scroll, so it's gone at once.
  */
 function slideAway(dialog: SheetScroller, gone: () => void) {
+  dialog.toggleAttribute(LEAVING, true);
   dialog.toggleAttribute('inert', true);
   dialog.close();
   dialog.scrollTo({ top: 0 });
@@ -374,6 +375,7 @@ function slideAway(dialog: SheetScroller, gone: () => void) {
 function riseBack(dialog: SheetScroller) {
   const from = dialog.scrollTop;
   dialog.toggleAttribute(RISING_BACK, true);
+  dialog.toggleAttribute(LEAVING, false);
   dialog.toggleAttribute('inert', false);
   dialog.showModal();
   dialog.scrollTo({ top: from, behavior: 'instant' });
@@ -383,9 +385,15 @@ function riseBack(dialog: SheetScroller) {
 /** The attribute a sheet carries while it rises back, which the stylesheet's `sheet` utility reads. */
 const RISING_BACK = 'data-rising-back';
 
+/**
+ * The attribute a sheet carries on its way out, after `slideAway`, which the stylesheet's `sheet`
+ * utility reads. It's not `inert` itself, which is about input, not looks.
+ */
+const LEAVING = 'data-leaving';
+
 /** Whether the sheet is on its way out, after `slideAway`. */
 function leaving(dialog: SheetScroller) {
-  return dialog.hasAttribute('inert');
+  return dialog.hasAttribute(LEAVING);
 }
 
 /**

@@ -37,7 +37,8 @@ The sheet was built on [#361](https://github.com/DetweilerRyan/split/issues/361)
   - **The page's status:** the room shows its own toast while no sheet is up, and a leaving sheet stops showing its `inFront`, so a status raised mid-slide is in a live region that isn't inert.
   - **The same opener:** `open` turning `true` before the sheet is gone brings it back up from where it is, as [layout and motion](../../../docs/user-experience/layout-and-motion.md#animation) asks: "Let a new tap redirect the motion from where it is". It doesn't snap until it's fully open, since a mandatory snap would jump it there.
   - **Another opener:** the room keeps one sheet, a union of which one and whether it's up, so showing another replaces a leaving one at once, which unmounts it mid-slide. Not taken: waiting for the leaving one to go before showing the other, which would need a queue and delay the person's tap.
-- **Focus moves once.** A sheet unmounted mid-slide sent focus back when its dialog closed, so unmounting it doesn't send it again; it would pull focus from what the person did since.
+- **Focus moves once.** A sheet unmounted mid-slide sent focus back when its dialog closed, so unmounting it doesn't send it again; it would pull focus from what the person did since. The third review of #393 asked for a test that fails without that guard. A drop from a focused button can't show it, since React gives focus back to that button after the commit; a drop with nothing focused, after a tap on something that isn't a control, does.
+- **A leaving sheet's looks hang on `data-leaving`, not on `inert`,** from the third review of #393 on 2026-12-13. The room's toast was covered by the leaving sheet, fixed at `z-50`, and now sits at `z-[60]`. A browser's hit test passes through an inert element, so a test of what's on top lifts `inert` for one synchronous read, which a style keyed on `inert` would have dropped with it.
 
 ## "Done" or a close button
 

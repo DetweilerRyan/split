@@ -11,6 +11,9 @@ A phone's modal view should enter from the edge it belongs to and follow the fin
 ## How to use it
 
 ```tsx
+import { useState, type ReactNode } from 'react';
+import { Sheet } from '@/components/ui/Sheet';
+
 type NicknameSheetProps = {
   readonly open: boolean;
   readonly onRename: (nickname: string) => void;
@@ -18,9 +21,11 @@ type NicknameSheetProps = {
   readonly onGone: () => void;
   /** The browser's `confirm`, which the composition root passes. */
   readonly confirm: (question: string) => boolean;
+  /** The page's status, shown in front of the sheet while it's up. */
+  readonly status: ReactNode;
 };
 
-function NicknameSheet({ open, onRename, onClose, onGone, confirm }: NicknameSheetProps) {
+function NicknameSheet({ open, onRename, onClose, onGone, confirm, status }: NicknameSheetProps) {
   const [nickname, setNickname] = useState('');
   return (
     <Sheet
@@ -29,7 +34,7 @@ function NicknameSheet({ open, onRename, onClose, onGone, confirm }: NicknameShe
       applies="atOnce"
       onClose={onClose}
       onGone={onGone}
-      inFront={<StatusBanner />}
+      inFront={status}
       discardWarning={
         nickname === '' ? undefined : { question: 'Discard the nickname you typed?', confirm }
       }
@@ -54,16 +59,24 @@ function NicknameSheet({ open, onRename, onClose, onGone, confirm }: NicknameShe
   );
 }
 
-// The caller keeps the sheet's state: up, on its way out, or gone.
-{
-  sheet !== 'gone' && (
-    <NicknameSheet
-      open={sheet === 'open'}
-      onRename={rename}
-      onClose={() => setSheet('leaving')}
-      onGone={() => setSheet('gone')}
-      confirm={confirm}
-    />
+/** The caller holds the sheet's state: up, on its way out, or gone. */
+type SheetState = 'open' | 'leaving' | 'gone';
+
+function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'onGone'>) {
+  const [sheet, setSheet] = useState<SheetState>('gone');
+  return (
+    <>
+      {/* Tapped while the sheet is leaving, it brings it back up from where it is. */}
+      <button onClick={() => setSheet('open')}>Change nickname</button>
+      {sheet !== 'gone' && (
+        <NicknameSheet
+          {...props}
+          open={sheet === 'open'}
+          onClose={() => setSheet('leaving')}
+          onGone={() => setSheet('gone')}
+        />
+      )}
+    </>
   );
 }
 ```
@@ -104,10 +117,15 @@ function NicknameSheet({ open, onRename, onClose, onGone, confirm }: NicknameShe
 
 ## Rules for callers
 
-- **Keep its three states,** up, leaving and gone: set `open` to `false` in `onClose`, and stop rendering it in `onGone`. A tap on its opener while it's leaving sets `open` back to `true`.
+- **Keep its three states,** up, leaving and gone: set `open` to `false` in `onClose`, and stop rendering it in `onGone`. A tap on its opener while it's leaving sets `open` back to `true`. What happens otherwise:
+  - **`onClose` ignored,** with `open` left `true`: the sheet stays up and modal, and it doesn't call `onClose` again. After a swipe it stays out of sight, still modal, so the page can't be reached.
+  - **`onGone` ignored:** the sheet stays mounted out of sight, closed and inert, so it doesn't block the page. Its content stays in the page, and setting `open` to `true` brings it back.
+  - **Mounted with `open={false}`:** don't. It opens and closes at once, moving focus in and back, and calls `onGone`.
+  - **Unmounted while it's leaving,** such as to show another sheet: it vanishes at once and gets no `onGone`. Focus stays where the person left it.
 - **Pass `applies` for what the sheet's changes do,** never "Cancel" in its place.
 - **Close it from inside through `close`,** not by unmounting it, so it slides away. Unmounting closes it at once, with no motion and no discard question.
 - **Ask before discarding typed text as [Feedback and states](../../../docs/user-experience/feedback-and-states.md#interrupting) says,** by passing a `discardWarning` while the sheet holds such text.
+- **Put the page's own status above `z-50`,** such as at `z-[60]`, so it shows in front of a sheet sliding away, which is fixed at `z-50`. An open sheet is in the browser's top layer, above it whatever its z-index.
 - **Pass the page's status, such as its status banner, through `inFront`.** Don't import an app's own component into `Sheet`, which stays generic, as [code layout](../../../docs/engineering/code-layout.md#where-a-module-goes) says for `src/components/ui/`.
 - **Show one sheet at a time,** as [Feedback and states](../../../docs/user-experience/feedback-and-states.md#controls) says. If another opener is tapped while one sheet is leaving, unmount the leaving one at once, then show the other.
 - **On a page whose sheets hold a field, ask the browser to shrink the page for the keyboard,** with the viewport's `interactiveWidget: 'resizes-content'`. Safari ignores it.

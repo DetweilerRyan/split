@@ -31,9 +31,9 @@ export type UseIdentityDeps = {
 };
 
 /**
- * Who you are in the room: choosing, adding and removing a participant. Who you were is read from and saved to `deps.savedIdentity`. Pass the
- * same `registrar` and `savedIdentity` on every render, since `useActiveIdentity` tells the
- * registrar the identity again whenever either changes.
+ * Who you are in the room: choosing, adding and removing a participant. Who you were is read from
+ * and saved to `deps.savedIdentity`. Pass the same `registrar` and `savedIdentity` on every render,
+ * since `useActiveIdentity` tells the registrar the identity again whenever either changes.
  */
 export function useIdentity(
   deps: UseIdentityDeps,

@@ -125,9 +125,10 @@ body {
     background: transparent;
   }
 
-  /* On its way out, after Sheet closes the dialog: still shown, fixed in front of the page, but
-     inert, so taps reach the page behind while it slides away. No snapping, so nothing stops it. */
-  &[inert] {
+  /* On its way out, after Sheet closes the dialog: still shown, fixed in front of the page, while
+     Sheet keeps it inert, so taps reach the page behind as it slides away. No snapping, so nothing
+     stops it. The page's toast sits above it, at z-[60]. */
+  &[data-leaving] {
     @apply fixed z-50 block snap-none;
   }
 

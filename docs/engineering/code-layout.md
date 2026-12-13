@@ -14,7 +14,7 @@ Which folder under `src/` a module belongs in. Its rules serve [_core and shell_
 | `src/components/`, `src/hooks/` | UI that more than one route uses. A `.gitkeep` keeps a folder with nothing shared yet      |
 | `src/components/ui/`            | Generic UI primitives, which may have one user                                             |
 
-The `app/`, `src/components/` and `src/components/ui/` rows are UI. What UI below a composition root may import is in [Composition roots](composition-roots.md#the-strict-import-rule). Folders not in the table have no layer rule.
+The `app/`, `src/components/`, `src/hooks/` and `src/components/ui/` rows are UI. What UI below a composition root may import is in [Composition roots](composition-roots.md#the-strict-import-rule). Folders not in the table have no layer rule.
 
 ## Where a module goes
 

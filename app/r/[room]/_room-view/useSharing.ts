@@ -8,11 +8,11 @@ import { useViewerLocale } from './viewerLocale';
 export type CopyTarget = Pick<Clipboard, 'writeText'> | undefined;
 
 /**
- * Sharing the room: the room's link on the site at `origin`, and copying the
- * link or the receipt's summary to `clipboard`. `origin` is the deployment serving the page, such
- * as `https://split.example`. A preview's own address keeps a shared link on that preview, whose
- * rooms are in a separate Liveblocks project. The summary's amounts are written in the viewer's
- * locale, which the root provides.
+ * Sharing the room: the room's link on the site at `origin`, and copying the link or the receipt's
+ * summary to `clipboard`. `origin` is the deployment serving the page, such as
+ * `https://split.example`. A preview's own address keeps a shared link on that preview, whose rooms
+ * are in a separate Liveblocks project. The summary's amounts are written in the viewer's locale,
+ * which the root provides.
  */
 export function useSharing(
   roomId: RoomId,

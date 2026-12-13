@@ -1,9 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
 import { ShareModal } from './ShareModal';
+import { useSheetCaller } from '@/components/ui/Sheet.testing';
 
 const meta = {
   component: ShareModal,
+  // The story holds the sheet as its caller must, so its close, Escape and swipe work: it leaves,
+  // then it's gone. `open` below is only where it starts.
+  render: function Render(args) {
+    const caller = useSheetCaller(args);
+    if (!caller.shown) return <></>;
+    return (
+      <ShareModal {...args} open={caller.open} onClose={caller.onClose} onGone={caller.onGone} />
+    );
+  },
   args: {
     url: 'https://split.example/r/split-enzo',
     open: true,
