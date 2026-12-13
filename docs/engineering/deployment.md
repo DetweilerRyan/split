@@ -18,11 +18,11 @@ Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](..
 
 ## Storybook on previews
 
-A preview serves the app's [Storybook](stories.md) beside the app, at `/storybook/index.html` on the preview's host. [`vercel.json`](../../vercel.json)'s `buildCommand` runs `npm run build:vercel`, which builds Storybook into `public/storybook/` before `next build` when `VERCEL_ENV` is `preview`.
+A preview serves the app's [Storybook](stories.md) beside the app, at `/storybook/index.html` on the preview's host.
 
-- **Keep Storybook out of production, local builds and CI.** Only a preview's build writes it, and every `build:vercel` deletes an older copy first. `.gitignore` lists `public/storybook/`.
+- **Build Storybook only when `VERCEL_ENV` is `preview`, and delete any older copy before every build.** Production, local builds and CI then never serve one.
 - **Give its address with `index.html`.** `/storybook/` redirects to `/storybook`, which isn't found.
-- **Don't let `next.config.ts` or a `proxy.ts` rewrite, redirect or block `/storybook/` and what's under it.** Storybook loads its files by paths relative to its page.
+- **Don't let `next.config.ts` or a `proxy.ts` rewrite, redirect or block `/storybook/` and what's under it, or set a header there that stops framing.** Storybook's page shows each story in an iframe from the same host. An app-wide Content Security Policy, or `X-Frame-Options: DENY`, would leave that iframe blank. A rewrite or redirect would break the paths to its own files, which are relative to its page.
 
 ## The environment's variables
 

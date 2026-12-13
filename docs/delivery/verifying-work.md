@@ -52,7 +52,7 @@ Reach a preview only through the bypass secret the sandbox proxy adds, as [Sandb
 5. **Send the placeholder as the `x-vercel-protection-bypass` header to the preview's host only.**
 6. **In a browser, add the header with a route that matches the host.** A page also calls third-party services, and they mustn't get the header.
 7. **Confirm access first.** The preview's home page answers 200. A 401, or a redirect to Vercel, means the header isn't reaching it.
-8. **Open Storybook at `/storybook/index.html` on the same host,** to check a component's stories, as [Deployment](../engineering/deployment.md#storybook-on-previews) says. The same header reaches it.
+8. **Open Storybook on the same host,** at the address [Deployment](../engineering/deployment.md#storybook-on-previews) gives, to check a component's stories. The same header reaches it.
 
 ## Running the checks
 
