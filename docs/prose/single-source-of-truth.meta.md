@@ -37,3 +37,11 @@ The reasons for [Single source of truth](single-source-of-truth.md)'s rules. The
 - **Why it's allowed:** a reader starting out needs the steps where they land first, without the reasons. The full document stays the owner of what each step does and why.
 - **Option not taken:** a link alone from the README. It kept one copy, but left the reader no steps to follow there.
 - **Reopen when:** the two copies drift apart, or the README's steps grow past what gets a reader running.
+
+## A principle's gist beside its link
+
+- **The owner's decision,** given in a Claude Code session on 2026-12-13 and [recorded on #386](https://github.com/DetweilerRyan/split/pull/386#issuecomment-7666598182): "Allow a gist, with a rule". A principle may state the gist of a rule that a topic doc owns, beside its link, and whoever changes that rule updates the gist.
+- **Why:** [#347](https://github.com/DetweilerRyan/split/issues/347) asked for the code design principles to read on their own, while keeping their links to the documents that hold their detailed rules. A bare link left some principles unreadable without following it.
+- **The cost:** a gist is a second copy, so it can drift. The rule that a change updates the gist is what keeps them in step. [#386](https://github.com/DetweilerRyan/split/pull/386)'s first review found two gists that already read differently from their rules.
+- **Option not taken:** a link alone. It kept one copy, but the principle didn't read on its own.
+- **Reopen when:** a gist is found out of step with its rule after a change to that rule.
