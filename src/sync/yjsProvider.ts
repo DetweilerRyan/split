@@ -35,18 +35,36 @@ export function indexedDbName(roomId: RoomId): IndexedDbName {
 }
 
 /**
- * Where the room providers and the Liveblocks client are kept, set on first use. The composition
- * root passes `globalThis`, so they survive Next's Fast Refresh, as it says beside its call.
+ * An open room: its provider, and how to close its connection for a while or leave it for good.
+ * Each open enters the room once, so each must be left once.
+ */
+export type OpenRoom = {
+  readonly provider: RoomProvider;
+  /**
+   * Closes the room's connection, so the other phones stop seeing this one, and keeps its
+   * document, so `reconnect` picks up where it left off.
+   */
+  readonly disconnect: () => void;
+  /** Opens the room's connection again after `disconnect`. */
+  readonly reconnect: () => void;
+  /**
+   * Leaves the room for good. Once every open of it has left, Liveblocks closes its connection and
+   * destroys its Yjs provider and document, which closes its IndexedDB persistence.
+   */
+  readonly leave: () => void;
+};
+
+/**
+ * Where the Liveblocks client is kept, set on first use. The composition root passes `globalThis`,
+ * so it survives Next's Fast Refresh, as it says beside its call.
  */
 export type RoomCache = {
-  // oxlint-disable-next-line readonly/types -- a cache, set on first use, that getRoomProvider adds to and removes from in place.
-  __splitRoomProviders?: Map<RoomId, Promise<RoomProvider>>;
   // oxlint-disable-next-line readonly/types -- a slot, set on first use, so every room shares one Liveblocks client.
   __splitLiveblocksClient?: ReturnType<typeof createClient>;
 };
 
 /** What a room's provider reaches outside itself for. The composition root passes the real ones. */
-export type GetRoomProviderDeps = {
+export type OpenRoomDeps = {
   readonly cache: RoomCache;
   /** Liveblocks' auth callback, which gets each room's token. */
   readonly auth: ReturnType<typeof liveblocksAuthEndpoint>;
@@ -77,20 +95,16 @@ const participantColors = [
  * The room's Liveblocks room, entered without connecting, and the Yjs provider over it. Every room
  * shares one Liveblocks client, which gets each room's token from the app's token route.
  */
-function enterLiveblocksRoom(
-  roomId: RoomId,
-  liveblocksBaseUrl: string | null,
-  deps: GetRoomProviderDeps,
-) {
+function enterLiveblocksRoom(roomId: RoomId, liveblocksBaseUrl: string | null, deps: OpenRoomDeps) {
   deps.cache.__splitLiveblocksClient ??= createClient({
     authEndpoint: deps.auth,
     ...(liveblocksBaseUrl !== null ? { baseUrl: liveblocksBaseUrl } : {}),
   });
-  const { room } = deps.cache.__splitLiveblocksClient.enterRoom(roomId, {
+  const { room, leave } = deps.cache.__splitLiveblocksClient.enterRoom(roomId, {
     autoConnect: false,
     initialPresence: { user: null },
   });
-  return { room, yjs: getYjsProviderForRoom(room) };
+  return { room, leave, yjs: getYjsProviderForRoom(room) };
 }
 
 /** What the room reads and sets of Liveblocks' awareness. */
@@ -174,15 +188,25 @@ function followWhoIsHere(
   awareness.on('change', () => update({ kind: 'awarenessChanged' }));
 }
 
-async function createProvider(
+/**
+ * The room at `roomId`, restored from IndexedDB and then connected, through the Liveblocks server
+ * at `liveblocksBaseUrl`, such as the local dev server, or Liveblocks' own when it's `null`. Each
+ * call enters the room afresh, so its caller keeps one open per room, and leaves it once done. A
+ * setup that fails leaves the room before it rejects, so the next call starts again.
+ */
+export async function openRoom(
   roomId: RoomId,
   liveblocksBaseUrl: string | null,
-  deps: GetRoomProviderDeps,
-): Promise<RoomProvider> {
+  deps: OpenRoomDeps,
+): Promise<OpenRoom> {
   const liveblocks = enterLiveblocksRoom(roomId, liveblocksBaseUrl, deps);
   const doc = liveblocks.yjs.getYDoc();
-  const persistence = new IndexeddbPersistence(indexedDbName(roomId), doc);
-  await persistence.whenSynced;
+  try {
+    await new IndexeddbPersistence(indexedDbName(roomId), doc).whenSynced;
+  } catch (error) {
+    liveblocks.leave();
+    throw error;
+  }
 
   const store = new ReceiptStore(doc, deps.newItemId);
   const { awareness } = liveblocks.yjs;
@@ -190,41 +214,23 @@ async function createProvider(
   liveblocks.room.connect();
 
   return {
-    doc,
-    store,
-    setIdentity: (identity) => {
-      awareness.setLocalStateField(
-        'user',
-        identity !== null
-          ? {
-              ...identity,
-              color: participantColors[identity.colorIdx % participantColors.length],
-            }
-          : null,
-      );
+    provider: {
+      doc,
+      store,
+      setIdentity: (identity) => {
+        awareness.setLocalStateField(
+          'user',
+          identity !== null
+            ? {
+                ...identity,
+                color: participantColors[identity.colorIdx % participantColors.length],
+              }
+            : null,
+        );
+      },
     },
+    disconnect: () => liveblocks.room.disconnect(),
+    reconnect: () => liveblocks.room.connect(),
+    leave: liveblocks.leave,
   };
-}
-
-/**
- * The provider of the room at `roomId`, made on first use through `deps`, and kept in its cache.
- * It connects to the Liveblocks server at `liveblocksBaseUrl`, such as the local dev server, or to
- * Liveblocks' own when it's `null`. A setup that fails is dropped from the cache, so the next call
- * tries again.
- */
-export function getRoomProvider(
-  roomId: RoomId,
-  liveblocksBaseUrl: string | null,
-  deps: GetRoomProviderDeps,
-): Promise<RoomProvider> {
-  const providers = (deps.cache.__splitRoomProviders ??= new Map<RoomId, Promise<RoomProvider>>());
-  let provider = providers.get(roomId);
-  if (provider === undefined) {
-    provider = createProvider(roomId, liveblocksBaseUrl, deps).catch((error: unknown) => {
-      providers.delete(roomId);
-      throw error;
-    });
-    providers.set(roomId, provider);
-  }
-  return provider;
 }

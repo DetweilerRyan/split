@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { X } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
-import type { Scheduler } from './scheduler';
+import type { Scheduler } from '@/utils/scheduler';
 import { type Participant, type ParticipantId, participantId } from '@/domain/receipt/roomSnapshot';
 
 type IdentityModalProps = {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Scheduler } from './scheduler';
+import type { Scheduler } from '@/utils/scheduler';
 
 /**
  * The room's toast message, `''` while there is none; the function that shows one; and the

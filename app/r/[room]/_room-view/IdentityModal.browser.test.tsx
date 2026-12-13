@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { IdentityModal } from './IdentityModal';
-import { fakeScheduler } from './scheduler.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 
 const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
 const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 } as const;

@@ -12,7 +12,7 @@ import { ReceiptSummary } from './ReceiptSummary';
 import { RestaurantModal } from './RestaurantModal';
 import { RoomBackground } from './RoomBackground';
 import { RoomFull, type RoomFullConfig } from './RoomFull';
-import type { Scheduler } from './scheduler';
+import type { Scheduler } from '@/utils/scheduler';
 import { type ItemsStore, RoomItems } from './RoomItems';
 import type { RoomSlots } from './RoomView';
 import { ShareModal } from './ShareModal';

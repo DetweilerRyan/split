@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { IdentityModal } from './IdentityModal';
-import { fakeScheduler } from './scheduler.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 
 const ryan = participantNamed('Ryan', 0);
 const sam = participantNamed('Sam', 1);
