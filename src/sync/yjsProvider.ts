@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { liveblocksAuthEndpoint } from './liveblocksAuth';
 import type { RoomId } from '../domain/room/roomId';
 import { storedTextSchema } from '@/utils/schemas/storedText';
-import type { Scheduler } from '@/utils/scheduler';
+import { type Scheduler, timerDelay } from '@/utils/scheduler';
 import { ReceiptStore } from './receiptStore';
 import type { ItemId, ParticipantId, Person } from '../domain/receipt/roomSnapshot';
 import {
@@ -71,7 +71,7 @@ export type RoomCache = {
   __splitLiveblocksClient?: ReturnType<typeof createClient>;
 };
 
-/** What a room's provider reaches outside itself for. The composition root passes the real ones. */
+/** The values the composition root sets for opening a room. */
 export type OpenRoomConfig = {
   /** Liveblocks' address, or `null` for its hosted service. */
   readonly liveblocksBaseUrl: string | null;
@@ -79,6 +79,7 @@ export type OpenRoomConfig = {
   readonly restoreWithinMs: number;
 };
 
+/** What a room's provider reaches outside itself for. The composition root passes the real ones. */
 export type OpenRoomDeps = {
   readonly cache: RoomCache;
   /** Times restoring the room from IndexedDB. */
@@ -313,6 +314,8 @@ export async function openRoom(
   config: OpenRoomConfig,
   deps: OpenRoomDeps,
 ): Promise<OpenRoom> {
+  // Checked before entering the room, so a delay no timer keeps fails before anything is opened.
+  timerDelay(config.restoreWithinMs);
   const liveblocks = enterLiveblocksRoom(roomId, config.liveblocksBaseUrl, deps);
   const doc = liveblocks.yjs.getYDoc();
   try {
