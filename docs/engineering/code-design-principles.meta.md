@@ -415,11 +415,12 @@ Researched on [agentpatterns.ai](https://agentpatterns.ai/instructions/) on 2026
     - whether a type derived from a library's function is allowed;
     - when a collaboration test earns its cost, with all three conditions and the simple-collaborator exception;
     - what an error's message says, quoting the rule that carries the owner's decision 2 on [#380](https://github.com/DetweilerRyan/split/issues/380#issuecomment-7657600344): what to do "only where a person, an agent or the screen acts on the error".
-  - _Contained state_ states its immutability rule as a bullet, where it had only a pointer to [Types and schemas](types-and-schemas.md#readonly-by-default). It names that document's exceptions, so it reads no broader than the rule.
+  - _Contained state_ states its immutability rule as a bullet, where it had only a pointer to [Types and schemas](types-and-schemas.md#readonly-by-default). It names that document's exceptions in its own words, so it reads no broader than the rule: a working value declared inside a function, and a type that must stay mutable, with a disable and a reason.
   - [Code layout](code-layout.md), the readonly and values-with-rules sections of [Types and schemas](types-and-schemas.md), and [Error handling](error-handling.md#what-its-message-says)'s message rules now link up to the principles they serve. The other documents the principles link to already did.
 - **The session's calls,** which the owner can overrule:
   - a gist beside each link, rather than a copy of the rule or a bare link (later allowed by the owner's "Allow a gist, with a rule");
   - _contained state_'s immutability bullet, since "immutable" was in its name but in none of its bullets;
+  - the fixes from the second review of 06fb015, on 2026-12-13: the immutability bullet's exceptions in Types and schemas' words, and the library-type gist's wording;
   - "Serves [_principle_]" as the form of an up-link, as the user-experience documents write it, and a clause in Code layout's intro;
   - no up-link from [Wording](../user-experience/wording.md#messages) to _deep modules_. Its messages rules serve the user-experience principles, and _deep modules_ only defers to them for words on screen.
 - **The review round on 8982f10,** on 2026-12-13, asked for by the session's coordinator and run by a reviewer who didn't write the change. It compared each gist with the rule it stands for, and found:
