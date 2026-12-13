@@ -7,7 +7,7 @@ import { type ReceiptSeed, receiptSeedSchema } from '../domain/receipt/receiptSe
 import { createRoomId, roomIdSchema } from '../domain/room/roomId';
 import { encodeRoomId, roomPath } from '../domain/room/roomPath';
 import { savedIdentityKey, type SavedIdentityKey } from './savedIdentity';
-import { type OpenRoomDeps, openRoom, indexedDbName } from './yjsProvider';
+import { type OpenRoomConfig, type OpenRoomDeps, openRoom, indexedDbName } from './yjsProvider';
 import { itemIdsInTurn, storeOver } from './receiptStore.testing';
 
 /** A seed as an agent writes it. */
@@ -272,12 +272,14 @@ describe('RoomId at compile time', () => {
     expectTypeOf(roomPath).toBeCallableWith('split-k3x9');
     const deps: OpenRoomDeps = {
       cache: {},
+      scheduler: { after: () => () => {} },
       auth: () => Promise.reject(new Error('A type check calls no auth callback.')),
       newItemId: itemIdsInTurn(),
     };
-    expectTypeOf(openRoom).toBeCallableWith(roomId, null, deps);
+    const config: OpenRoomConfig = { liveblocksBaseUrl: null, restoreWithinMs: 30_000 };
+    expectTypeOf(openRoom).toBeCallableWith(roomId, config, deps);
     // @ts-expect-error the encoded URL segment is not a RoomId
-    expectTypeOf(openRoom).toBeCallableWith(encodedSegment, null, deps);
+    expectTypeOf(openRoom).toBeCallableWith(encodedSegment, config, deps);
     // @ts-expect-error a plain string is not a RoomId
     expectTypeOf(savedIdentityKey).toBeCallableWith('split-k3x9');
     // @ts-expect-error a plain string is not a RoomId

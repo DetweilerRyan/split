@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { liveblocksAuthEndpoint } from './liveblocksAuth';
 import type { RoomId } from '../domain/room/roomId';
 import { storedTextSchema } from '@/utils/schemas/storedText';
+import type { Scheduler } from '@/utils/scheduler';
 import { ReceiptStore } from './receiptStore';
 import type { ItemId, ParticipantId, Person } from '../domain/receipt/roomSnapshot';
 import {
@@ -41,16 +42,18 @@ export function indexedDbName(roomId: RoomId): IndexedDbName {
 export type OpenRoom = {
   readonly provider: RoomProvider;
   /**
-   * Calls `done` once Liveblocks has every edit this phone made to the room's document, at once if
-   * it has, and at most once. Returns a function that stops waiting.
+   * Calls `done` once the room's connection has nothing left to do: once Liveblocks has every edit
+   * this phone made to the room's document, or has given up connecting, such as when it turned this
+   * phone away from a full room. It calls it at once if so, and at most once. Returns a function
+   * that stops waiting.
    */
-  readonly whenSynced: (done: () => void) => () => void;
+  readonly whenIdle: (done: () => void) => () => void;
   /**
    * Closes the room's connection, so the other phones stop seeing this one, and keeps its
    * document, so `reconnect` picks up where it left off.
    */
   readonly disconnect: () => void;
-  /** Opens the room's connection again after `disconnect`. */
+  /** Opens the room's connection again after `disconnect`, or after Liveblocks gave up on it. */
   readonly reconnect: () => void;
   /**
    * Leaves the room for good. Once every open of it has left, Liveblocks closes its connection and
@@ -69,8 +72,17 @@ export type RoomCache = {
 };
 
 /** What a room's provider reaches outside itself for. The composition root passes the real ones. */
+export type OpenRoomConfig = {
+  /** Liveblocks' address, or `null` for its hosted service. */
+  readonly liveblocksBaseUrl: string | null;
+  /** How long restoring the room from IndexedDB may take before opening the room fails. */
+  readonly restoreWithinMs: number;
+};
+
 export type OpenRoomDeps = {
   readonly cache: RoomCache;
+  /** Times restoring the room from IndexedDB. */
+  readonly scheduler: Pick<Scheduler, 'after'>;
   /** Liveblocks' auth callback, which gets each room's token. */
   readonly auth: ReturnType<typeof liveblocksAuthEndpoint>;
   /** Makes each new item's id. */
@@ -141,7 +153,7 @@ type LiveblocksRoomError = {
 type LiveblocksRoom = {
   readonly getStatus: () => LiveblocksStatus;
   readonly subscribe: {
-    (event: 'status', listener: (status: LiveblocksStatus) => void): unknown;
+    (event: 'status', listener: (status: LiveblocksStatus) => void): () => void;
     (event: 'lost-connection', listener: (event: LostConnectionEvent) => void): unknown;
     (event: 'error', listener: (error: LiveblocksRoomError) => void): unknown;
   };
@@ -194,19 +206,58 @@ function followWhoIsHere(
 }
 
 /**
- * Restores the room's document from its IndexedDB database. It rejects if the database can't be
+ * Waits for `persistence` to restore the room's document. It rejects if the database can't be
  * opened, such as in a private window that refuses IndexedDB: y-indexeddb's `whenSynced` only ever
- * resolves, so a failure to open would otherwise leave the room loading for good.
+ * resolves, so a failure to open would otherwise leave the room loading for good. lib0's `openDB`
+ * rejects with an `Error` whose message is the browser's error, which becomes the cause.
  */
-async function restoreFromIndexedDb(roomId: RoomId, doc: Y.Doc) {
-  const name = indexedDbName(roomId);
-  const persistence = new IndexeddbPersistence(name, doc);
+async function restored(
+  persistence: Readonly<Pick<IndexeddbPersistence, '_db' | 'whenSynced'>>,
+  name: IndexedDbName,
+) {
   try {
     await persistence._db;
   } catch (cause) {
     throw new Error(`Could not open the room's IndexedDB database "${name}".`, { cause });
   }
   await persistence.whenSynced;
+}
+
+/**
+ * Restores the room's document from its IndexedDB database. It rejects if that fails, or takes
+ * longer than `withinMs`, such as when another tab blocks the database or a transaction never
+ * finishes. Then it stops the persistence, so the database closes if it opens later.
+ */
+async function restoreInTime(
+  roomId: RoomId,
+  doc: Y.Doc,
+  withinMs: number,
+  scheduler: Pick<Scheduler, 'after'>,
+) {
+  const name = indexedDbName(roomId);
+  const persistence = new IndexeddbPersistence(name, doc);
+  let stopTimer: (() => void) | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    stopTimer = scheduler.after(withinMs, () => {
+      reject(
+        new Error(
+          `The room's IndexedDB database "${name}" didn't restore within "${String(withinMs)}" ms.`,
+        ),
+      );
+    });
+  });
+  try {
+    await Promise.race([restored(persistence, name), late]);
+  } catch (error) {
+    // Destroyed here rather than with the doc, so its promise is one we hold. It rejects only with
+    // the database's own failure: thrown on below as the cause, or, after a timeout, reported by the
+    // unhandled rejection y-indexeddb's constructor leaves on the same promise, which nothing can
+    // catch. A second report would say nothing new.
+    persistence.destroy().catch(() => {});
+    throw error;
+  } finally {
+    stopTimer?.();
+  }
 }
 
 /** What the room reads of the Yjs provider's sync status. */
@@ -221,18 +272,33 @@ type YjsSyncStatus = {
  * room that has never synced since it opened is `loading`, and may hold edits made offline, so it
  * waits too. Returns a function that stops waiting.
  */
-function whenSynced(yjs: YjsSyncStatus, done: () => void): () => void {
-  if (yjs.getStatus() === 'synchronized') {
+function whenIdle(
+  room: Pick<LiveblocksRoom, 'getStatus' | 'subscribe'>,
+  yjs: YjsSyncStatus,
+  done: () => void,
+): () => void {
+  // `disconnected` is Liveblocks giving up for good, as `whoIsHere.ts` says; this module's own
+  // `disconnect` leaves the room `initial`.
+  function idle() {
+    return yjs.getStatus() === 'synchronized' || room.getStatus() === 'disconnected';
+  }
+  if (idle()) {
     done();
     return () => {};
   }
-  function listener(status: string) {
-    if (status !== 'synchronized') return;
-    yjs.off('status', listener);
+  let unsubscribe: (() => void) | undefined;
+  function stop() {
+    yjs.off('status', check);
+    unsubscribe?.();
+  }
+  function check() {
+    if (!idle()) return;
+    stop();
     done();
   }
-  yjs.on('status', listener);
-  return () => yjs.off('status', listener);
+  yjs.on('status', check);
+  unsubscribe = room.subscribe('status', check);
+  return stop;
 }
 
 /**
@@ -244,13 +310,13 @@ function whenSynced(yjs: YjsSyncStatus, done: () => void): () => void {
  */
 export async function openRoom(
   roomId: RoomId,
-  liveblocksBaseUrl: string | null,
+  config: OpenRoomConfig,
   deps: OpenRoomDeps,
 ): Promise<OpenRoom> {
-  const liveblocks = enterLiveblocksRoom(roomId, liveblocksBaseUrl, deps);
+  const liveblocks = enterLiveblocksRoom(roomId, config.liveblocksBaseUrl, deps);
   const doc = liveblocks.yjs.getYDoc();
   try {
-    await restoreFromIndexedDb(roomId, doc);
+    await restoreInTime(roomId, doc, config.restoreWithinMs, deps.scheduler);
   } catch (error) {
     liveblocks.leave();
     throw error;
@@ -277,7 +343,7 @@ export async function openRoom(
         );
       },
     },
-    whenSynced: (done) => whenSynced(liveblocks.yjs, done),
+    whenIdle: (done) => whenIdle(liveblocks.room, liveblocks.yjs, done),
     disconnect: () => liveblocks.room.disconnect(),
     reconnect: () => liveblocks.room.connect(),
     leave: liveblocks.leave,

@@ -6,7 +6,7 @@
 // settles and its value says it's idle, so a slow load isn't dropped while it's still awaited, and
 // a value with work in flight, such as edits not yet sent, isn't rested before the work is done.
 
-import type { Scheduler } from './scheduler';
+import { type Scheduler, timerDelay } from './scheduler';
 
 /** What a load gives the cache: the value, and what the cache calls as the value goes unused. */
 export type Retainable<Value> = {
@@ -25,14 +25,19 @@ export type Retainable<Value> = {
 };
 
 /**
- * How long, in milliseconds, the cache keeps an entry nothing retains, counted from when its value
- * was last idle with nothing retaining it, or, for a failed load, from when it failed or was last
- * released.
+ * How long, in milliseconds, the cache keeps an entry nothing retains. Each delay counts from when
+ * nothing retains the entry and its load has settled.
  */
 export type RetainedCacheConfig = {
-  /** When to rest the entry, or to drop it if its load failed, so the next read loads it again. */
+  /**
+   * When to rest the entry, counted from when its value is also idle, or to drop it if its load
+   * failed, so the next read loads it again.
+   */
   readonly restAfterMs: number;
-  /** When to dispose of the entry and drop it. */
+  /**
+   * When to dispose of the entry and drop it, resting it first if it isn't resting, whether or not
+   * its value is idle by then. So a value that never turns idle is still let go.
+   */
   readonly evictAfterMs: number;
 };
 
@@ -150,6 +155,17 @@ function loadedValue<Value>(
 }
 
 /**
+ * Ends `held`: rests it unless it's `resting` already, then disposes of it, even if resting throws.
+ */
+function end(held: Retainable<unknown>, resting: boolean) {
+  try {
+    if (!resting) held.rest();
+  } finally {
+    held.dispose();
+  }
+}
+
+/**
  * The entry at `key`: its value, loading, and how it's retained, rested and, through `drop`,
  * dropped from its cache.
  */
@@ -170,19 +186,20 @@ function openEntry<Key, Value>(
     held.rest();
   }
 
+  /** Disposes of the value, rested first as it always is, and drops it. */
   function evict(held: Retainable<Value>) {
     cancelAll();
     drop();
-    held.dispose();
+    end(held, outcome.status === 'resting');
   }
 
   /**
-   * Starts the rest and eviction delays of an idle value nothing retains. Each waits again, when
-   * it ends, for a value that has turned busy since.
+   * Starts the rest delay of an idle value nothing retains. When it ends, it waits again for a
+   * value that has turned busy since. That catches a value whose `whenIdle` lags its work only if
+   * the lag is well under `restAfterMs`.
    */
-  function startDelays(held: Retainable<Value>) {
+  function startRest(held: Retainable<Value>) {
     track(scheduler.after(config.restAfterMs, () => track(afterIdle(held, () => rest(held)))));
-    track(scheduler.after(config.evictAfterMs, () => track(afterIdle(held, () => evict(held)))));
   }
 
   /** Starts the delays of an entry nothing retains, once its load has settled. */
@@ -198,7 +215,9 @@ function openEntry<Key, Value>(
       case 'resting':
       case 'loaded': {
         const { held } = outcome;
-        track(afterIdle(held, () => startDelays(held)));
+        // Eviction doesn't wait for the value to be idle, so one that never is still goes.
+        track(scheduler.after(config.evictAfterMs, () => evict(held)));
+        track(afterIdle(held, () => startRest(held)));
         return;
       }
       default: {
@@ -260,6 +279,9 @@ export function createRetainedCache<Key, Value>(
   deps: RetainedCacheDeps<Key, Value>,
   config: RetainedCacheConfig,
 ): RetainedCache<Key, Value> {
+  // Checked now, so a delay no timer keeps fails where the cache is made, not when it's first used.
+  timerDelay(config.restAfterMs);
+  timerDelay(config.evictAfterMs);
   const entries = new Map<Key, Entry<Value>>();
 
   function entryAt(key: Key) {
