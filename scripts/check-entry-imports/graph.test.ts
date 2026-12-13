@@ -65,7 +65,7 @@ describe('sourceOf', () => {
     ],
   ])('refuses %s, naming it and saying to list it', (_kind, path, named, root) => {
     expect(() => sourceOf(path, named)).toThrow(
-      `next analyze export names the module '${path}' under the root [${root}], which ` +
+      `next analyze export names the module "${path}" under the root "[${root}]", which ` +
         "scripts/check-entry-imports/graph.ts doesn't read. If it holds only packages, as a " +
         `Turbopack additional root does, run the check with --package-root ${root}. Otherwise ` +
         'update graph.ts to read it. Keep the check failing until then, since a misread root ' +
@@ -82,7 +82,7 @@ describe('sourceOf', () => {
 
   it('refuses a path with no root', () => {
     expect(() => sourceOf('app/page.tsx', roots)).toThrow(
-      refused("the module path 'app/page.tsx' has no root, such as [project]/"),
+      refused('the module path "app/page.tsx" has no root, such as [project]/'),
     );
   });
 });
@@ -184,22 +184,22 @@ describe('readGraph', () => {
     [
       'a route whose entries Next could not read in full',
       { type: 'route', route: '/', coverage: { entries: 'unknown' }, entries: [] },
-      "the route line for '/' has no `coverage` whose `entries` are 'exact'",
+      'the route line for "/" has no `coverage` whose `entries` are \'exact\'',
     ],
     [
       'a route line with no coverage',
       { type: 'route', route: '/', entries: [] },
-      "the route line for '/' has no `coverage` whose `entries` are 'exact'",
+      'the route line for "/" has no `coverage` whose `entries` are \'exact\'',
     ],
     [
       'a route line with no entries',
       { type: 'route', route: '/', coverage: EXACT },
-      "the route line for '/' has no list of objects `entries`",
+      'the route line for "/" has no list of objects `entries`',
     ],
     [
       'an entry with no module',
       { type: 'route', route: '/', coverage: EXACT, entries: [{ entry_kind: 'client_bootstrap' }] },
-      "an entry of the route line for '/' has no string `module_ident`",
+      'an entry of the route line for "/" has no string `module_ident`',
     ],
     [
       "a page's server entry with no client components",
@@ -212,7 +212,7 @@ describe('readGraph', () => {
           { module_ident: 'server', entry_kind: 'server', clientReferences: [] },
         ],
       },
-      "the server entry of the route line for '/' has no list of objects `client_references`",
+      'the server entry of the route line for "/" has no list of objects `client_references`',
     ],
     [
       'a client component with no module',
@@ -222,7 +222,7 @@ describe('readGraph', () => {
         route: '/',
         entries: [{ module_ident: 'server', entry_kind: 'server', client_references: [{}] }],
       },
-      "a client reference of the route line for '/' has no string `module_ident`",
+      'a client reference of the route line for "/" has no string `module_ident`',
     ],
   ])('refuses %s', (_kind, line, detail) => {
     expect(() => readGraph(exportOf(line))).toThrow(refused(detail));
@@ -233,22 +233,22 @@ describe('readGraph', () => {
     [
       'a module line with no path',
       { type: 'module', ident: 'x', dependencies: { sync: [], async: [] } },
-      "the module line for 'x' has no string `path`",
+      'the module line for "x" has no string `path`',
     ],
     [
       'a module line with no dependencies',
       { type: 'module', ident: 'x', path: '[project]/x' },
-      "the module line for 'x' has no object `dependencies`",
+      'the module line for "x" has no object `dependencies`',
     ],
     [
       'dependencies with no static imports',
       { type: 'module', ident: 'x', path: '[project]/x', dependencies: { async: [] } },
-      "the module line for 'x''s dependencies has no list of strings `sync`",
+      'the module line for "x"\'s dependencies has no list of strings `sync`',
     ],
     [
       'dependencies whose import() list holds something other than strings',
       { type: 'module', ident: 'x', path: '[project]/x', dependencies: { sync: [], async: [1] } },
-      "the module line for 'x''s dependencies has no list of strings `async`",
+      'the module line for "x"\'s dependencies has no list of strings `async`',
     ],
     [
       'dependencies with a kind of edge it does not know',
@@ -258,7 +258,7 @@ describe('readGraph', () => {
         path: '[project]/x',
         dependencies: { sync: [], async: [], traced: [], worker: [] },
       },
-      "the module line for 'x' has a `dependencies` key 'worker' it doesn't know",
+      'the module line for "x" has a `dependencies` key "worker" it doesn\'t know',
     ],
   ])('refuses %s', (_kind, line, detail) => {
     expect(() => readGraph(exportOf(line))).toThrow(refused(detail));
@@ -266,10 +266,10 @@ describe('readGraph', () => {
 
   it('refuses a module it has no line for, whether a route or another module names it', () => {
     expect(() => readGraph(exportOf(pageRoute('/', [page])))).toThrow(
-      refused(`it names '${page}' but has no module line for it`),
+      refused(`it names "${page}" but has no module line for it`),
     );
     expect(() => readGraph(exportOf(moduleLine(page, [], [inPackage('zod/index.js')])))).toThrow(
-      refused(`it names '${inPackage('zod/index.js')}' but has no module line for it`),
+      refused(`it names "${inPackage('zod/index.js')}" but has no module line for it`),
     );
   });
 });

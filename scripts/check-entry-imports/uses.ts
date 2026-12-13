@@ -125,7 +125,7 @@ export function temporalUses(program: AstNode, allowed: readonly Span[]): readon
 /** The lines of `source` that read `Temporal`, each once. */
 export function readTemporalUses(file: string, source: string): readonly number[] {
   const { program } = parse(file, source);
-  if (!isNode(program)) throw new Error(`${file} parsed to no program.`);
+  if (!isNode(program)) throw new Error(`"${file}" parsed to no program.`);
   return linesOf(source, temporalUses(program, []));
 }
 

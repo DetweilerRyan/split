@@ -54,5 +54,11 @@ const guardDeps: GuardLiveblocksAuthDeps = {
 export async function POST(request: Request): Promise<Response> {
   const guarded = await guardLiveblocksAuth(request, guardDeps, guardConfig);
   if (guarded.status === 'refused') return guarded.response;
-  return issueRoomToken(tokenIssuer, guarded.body);
+  // The route as Next names it to onRequestError, so this route's own error lines read alike.
+  return issueRoomToken(tokenIssuer, guarded.body, {
+    path: new URL(request.url).pathname,
+    routePath: '/api/liveblocks-auth',
+    routeType: 'route',
+    method: request.method,
+  });
 }

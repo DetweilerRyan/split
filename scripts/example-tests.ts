@@ -176,8 +176,9 @@ if (import.meta.main) {
     root,
     (args) => {
       const result = spawnSync(vitest, args, { cwd: root, stdio: 'inherit' });
-      if (result.error !== undefined)
-        throw new Error(`Couldn't run Vitest: ${result.error.message}`);
+      if (result.error !== undefined) {
+        throw new Error(`Couldn't run Vitest: ${result.error.message}`, { cause: result.error });
+      }
       return result.status ?? 1;
     },
     console,

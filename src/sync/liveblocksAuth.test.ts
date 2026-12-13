@@ -166,7 +166,7 @@ describe('liveblocksAuthEndpoint', () => {
         liveblocksAuthEndpoint({ fetch: fetcher, storage: () => fakeStorage(), randomUUID })(
           roomId,
         ),
-      ).rejects.toThrow(`The token route answered ${String(status)}: Try again`);
+      ).rejects.toThrow(`The token route answered "${String(status)}" with "Try again".`);
     },
   );
 });

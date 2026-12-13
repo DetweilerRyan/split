@@ -136,7 +136,7 @@ describe('liveblocksRoomProvisioner', () => {
 
       expect(error).toStrictEqual(
         new ServerNotSetUpError(
-          `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "${String(status)}": Invalid secret key`,
+          `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "${String(status)}" with "Invalid secret key".`,
           { cause: new RoomServiceError(status, 'Invalid secret key', { cause: refused }) },
         ),
       );
@@ -191,7 +191,7 @@ describe('RoomServiceError', () => {
     const error = new RoomServiceError(502, 'Bad gateway');
 
     expect(error).toHaveProperty('name', 'RoomServiceError');
-    expect(error).toHaveProperty('message', 'Liveblocks answered "502": Bad gateway');
+    expect(error).toHaveProperty('message', 'Liveblocks answered "502" with "Bad gateway".');
     expect(() => {
       Object.assign(error, { status: 200 });
     }).toThrow(TypeError);
@@ -268,7 +268,7 @@ describe('liveblocksRoomTokenIssuer', () => {
 
       expect(error).toStrictEqual(
         new ServerNotSetUpError(
-          `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "${String(status)}": {"error":"Forbidden"}`,
+          `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "${String(status)}" with "{"error":"Forbidden"}".`,
           { cause: new RoomServiceError(status, '{"error":"Forbidden"}') },
         ),
       );

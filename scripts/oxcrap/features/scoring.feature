@@ -72,7 +72,10 @@ Feature: Scoring functions
     Given Dana has a file "src/keep.ts" with no functions, which the tests ran none of
     When Dana runs "oxcrap --coverage coverage.json lib"
     Then Dana's check fails
-    And Dana sees "No file or folder at lib."
+    And Dana sees:
+      """
+      No file or folder at "lib".
+      """
     And Dana sees nothing on standard output
 
   Scenario: With no coverage report given, the check says how to give one

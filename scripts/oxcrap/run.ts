@@ -87,8 +87,8 @@ function pathKey(host: Host, path: string) {
 function configFile(host: Host, given: string | undefined) {
   if (given === undefined) return CONFIG_NAMES.map((name) => here(host, name)).find(host.exists);
   const path = here(host, given);
-  if (!host.exists(path)) throw new Error(`No config file at ${given}.`);
-  if (host.isDirectory(path)) throw new Error(`${given} is a folder, not a config file.`);
+  if (!host.exists(path)) throw new Error(`No config file at "${given}".`);
+  if (host.isDirectory(path)) throw new Error(`"${given}" is a folder, not a config file.`);
   return path;
 }
 
@@ -99,7 +99,7 @@ function readConfig(host: Host, path: string | undefined): Partial<Config> {
   const escaping = options.files?.find(outside);
   if (escaping !== undefined) {
     throw new Error(
-      `${shown(host, path)}: "files" can't reach outside the config's folder, as "${escaping}" does. Move the config up to a folder that holds the files.`,
+      `"${shown(host, path)}": "files" can't reach outside the config's folder, as "${escaping}" does. Move the config up to a folder that holds the files.`,
     );
   }
   return options;
@@ -124,14 +124,14 @@ function pathsFor(host: Host, root: string, paths: readonly string[]) {
 /** One command-line path, from `root`, refused when it's missing, outside, or a glob. */
 function pathFrom(host: Host, root: string, path: string) {
   const absolute = here(host, path);
-  if (!host.exists(absolute)) throw new Error(`No file or folder at ${path}.`);
+  if (!host.exists(absolute)) throw new Error(`No file or folder at "${path}".`);
   const from = toPosix(relative(root, absolute));
   if (outside(from)) {
-    throw new Error(`${path} is outside ${shown(host, root)}, the folder oxCrap scores.`);
+    throw new Error(`"${path}" is outside "${shown(host, root)}", the folder oxCrap scores.`);
   }
   // Node's glob has no way to escape these that works on every platform.
   if (host.isDirectory(absolute) && /[*?[\]{}()!+@]/.test(from)) {
-    throw new Error(`${path} has a glob character in its name; list it in "files" instead.`);
+    throw new Error(`"${path}" has a glob character in its name; list it in "files" instead.`);
   }
   return from;
 }
@@ -167,7 +167,7 @@ function helpFrom(
   const path = given !== undefined ? here(host, given) : resolve(root, value);
   if (!host.exists(path)) {
     throw new Error(
-      `No help file at ${shown(host, path)}, which ${given !== undefined ? '--help-url' : from} names.`,
+      `No help file at "${shown(host, path)}", which ${given !== undefined ? '--help-url' : from} names.`,
     );
   }
   return shown(host, path);
@@ -177,7 +177,7 @@ function helpFrom(
 function readReport(host: Host, path: string, files: readonly string[]): Report {
   if (!host.exists(path)) {
     throw new Error(
-      `No coverage report at ${shown(host, path)}. Run the tests with coverage first; a run whose tests fail may write none.`,
+      `No coverage report at "${shown(host, path)}". Run the tests with coverage first; a run whose tests fail may write none.`,
     );
   }
   const times = files.map((file) => ({ file: shown(host, file), time: host.modified(file) }));
@@ -185,7 +185,7 @@ function readReport(host: Host, path: string, files: readonly string[]): Report 
   if (stale.length > 0) {
     const more = stale.length > 1 ? ` and ${stale.length - 1} more` : '';
     throw new Error(
-      `The coverage report at ${shown(host, path)} is older than ${stale[0]}${more}. Run the tests again, so it covers the code as it is.`,
+      `The coverage report at "${shown(host, path)}" is older than "${stale[0]}"${more}. Run the tests again, so it covers the code as it is.`,
     );
   }
   return parseReport(host.read(path), shown(host, path));
@@ -203,7 +203,7 @@ function coverageByPath(
   // `score` has stopped already when there are no files to score.
   if (covered === 0) {
     throw new Error(
-      `The coverage report at ${shown(host, reportPath)} covers none of the ${sources.length} files being scored. Is it the report for this code, written from this folder?`,
+      `The coverage report at "${shown(host, reportPath)}" covers none of the ${sources.length} files being scored. Is it the report for this code, written from this folder?`,
     );
   }
   return byPath;
@@ -292,12 +292,13 @@ function score(host: Host, args: readonly string[]): Outcome {
   const config = merge(fromFile, { files: given?.globs });
   const coverage = coveragePath(host, optionValue(values.coverage), config.coverage, root);
   // Stryker disable next-line StringLiteral: only a config file can give `helpUrl`, so with no config file this name is never shown.
-  const named = configPath !== undefined ? `"helpUrl" in ${shown(host, configPath)}` : 'the config';
+  const named =
+    configPath !== undefined ? `"helpUrl" in "${shown(host, configPath)}"` : 'the config';
   const help = helpFrom(host, optionValue(values['help-url']), config.helpUrl, root, named);
   const files = host.findFiles(root, config.files, config.ignorePatterns, given?.named ?? []);
   if (files.scored.length === 0) {
     const where =
-      configPath !== undefined ? `"files" in ${shown(host, configPath)}` : 'the paths given';
+      configPath !== undefined ? `"files" in "${shown(host, configPath)}"` : 'the paths given';
     throw new Error(`No files to score: nothing matches ${where} that "ignorePatterns" leaves in.`);
   }
   function absolute(file: string) {

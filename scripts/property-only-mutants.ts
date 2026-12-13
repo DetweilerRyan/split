@@ -179,7 +179,7 @@ export function isReport(value: unknown): value is Report {
 /** The JSON object in the file at `path`, or an error saying what's wrong with it. */
 function readJson<T>(path: string, is: (value: unknown) => value is T, what: string): T {
   const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
-  if (!is(value)) throw new Error(`${path} isn't ${what}.`);
+  if (!is(value)) throw new Error(`"${path}" isn't ${what}.`);
   return value;
 }
 
@@ -275,7 +275,7 @@ if (import.meta.main) {
     (configFile) => {
       const result = spawnSync(stryker, ['run', configFile], { cwd: root, stdio: 'inherit' });
       if (result.error !== undefined) {
-        throw new Error(`Couldn't run Stryker: ${result.error.message}`);
+        throw new Error(`Couldn't run Stryker: ${result.error.message}`, { cause: result.error });
       }
       return result.status ?? 1;
     },

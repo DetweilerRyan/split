@@ -84,6 +84,6 @@ async function answering(url: string): Promise<void> {
     }
   }
   throw new Error(
-    `Liveblocks' dev server didn't answer at ${url} within ${String(STARTUP_TIMEOUT_MS / 1_000)} s.`,
+    `Liveblocks' dev server didn't answer at "${url}" within ${String(STARTUP_TIMEOUT_MS / 1_000)} s.`,
   );
 }

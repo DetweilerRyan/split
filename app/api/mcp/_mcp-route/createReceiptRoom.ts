@@ -78,7 +78,7 @@ async function deleted(provisioner: RoomHost, roomId: RoomId): Promise<string> {
     await provisioner.delete(roomId);
     return '';
   } catch (error) {
-    return ` The empty room ${roomId} could not be deleted either: ${reason(error)}`;
+    return ` The empty room "${roomId}" could not be deleted either: ${reason(error)}`;
   }
 }
 

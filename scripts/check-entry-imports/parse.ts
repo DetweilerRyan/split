@@ -189,7 +189,7 @@ function loaders(
  */
 export function readLoaders(file: string, source: string): LoaderSource {
   const { program, module } = parse(file, source);
-  if (!isNode(program)) throw new Error(`${file} parsed to no program.`);
+  if (!isNode(program)) throw new Error(`"${file}" parsed to no program.`);
   const importStarts = module.dynamicImports.map(({ start }) => start);
   const found = loaders(file, program, importStarts);
   return {

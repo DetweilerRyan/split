@@ -237,14 +237,14 @@ describe('run', () => {
       oxcrap([...args, '--help-url', 'https://example.com/crap'], files, times).stdout.at(-1),
     ).toBe('\nGet help: https://example.com/crap');
     expect(oxcrap([...args, '--help-url', 'NOPE.md'], files, times).stderr).toEqual([
-      'No help file at NOPE.md, which --help-url names.',
+      'No help file at "NOPE.md", which --help-url names.',
     ]);
   });
 
   it.each([
-    [['-c', 'nope.json'], {}, 'No config file at nope.json.'],
-    [['-c', 'src'], {}, 'src is a folder, not a config file.'],
-    [['--coverage', 'coverage.json', 'lib'], {}, 'No file or folder at lib.'],
+    [['-c', 'nope.json'], {}, 'No config file at "nope.json".'],
+    [['-c', 'src'], {}, '"src" is a folder, not a config file.'],
+    [['--coverage', 'coverage.json', 'lib'], {}, 'No file or folder at "lib".'],
     [
       ['src'],
       {},
@@ -253,12 +253,12 @@ describe('run', () => {
     [
       [],
       { '/repo/.oxcraprc.json': '{ "coverage": "coverage.json", "files": ["../x/*.ts"] }' },
-      '.oxcraprc.json: "files" can\'t reach outside the config\'s folder, as "../x/*.ts" does. Move the config up to a folder that holds the files.',
+      '".oxcraprc.json": "files" can\'t reach outside the config\'s folder, as "../x/*.ts" does. Move the config up to a folder that holds the files.',
     ],
     [
       [],
       { '/repo/.oxcraprc.json': '{ "coverage": "coverage.json", "helpUrl": "docs/help.md" }' },
-      'No help file at docs/help.md, which "helpUrl" in .oxcraprc.json names.',
+      'No help file at "docs/help.md", which "helpUrl" in ".oxcraprc.json" names.',
     ],
   ] as const)('stops with %j: %s', (args, extra, message) => {
     const { files, times } = project(extra);
@@ -271,13 +271,13 @@ describe('run', () => {
       ...host(files, times),
       cwd: '/repo/web',
     });
-    expect(scored.stderr).toEqual(['../src is outside ., the folder oxCrap scores.']);
+    expect(scored.stderr).toEqual(['"../src" is outside ".", the folder oxCrap scores.']);
   });
 
   it('refuses a folder with a glob character in its name', () => {
     const { files, times } = project({ '/repo/src/[old]/a.ts': 'export {};\n' });
     expect(oxcrap(['--coverage', 'coverage.json', 'src/[old]'], files, times).stderr).toEqual([
-      'src/[old] has a glob character in its name; list it in "files" instead.',
+      '"src/[old]" has a glob character in its name; list it in "files" instead.',
     ]);
   });
 
@@ -312,7 +312,7 @@ describe('run', () => {
     const args = ['--coverage', 'coverage.json', 'src'];
     const { '/repo/coverage.json': _, ...noReport } = files;
     expect(oxcrap(args, noReport).stderr[0]).toBe(
-      'No coverage report at coverage.json. Run the tests with coverage first; a run whose tests fail may write none.',
+      'No coverage report at "coverage.json". Run the tests with coverage first; a run whose tests fail may write none.',
     );
     expect(
       oxcrap(
@@ -321,10 +321,10 @@ describe('run', () => {
         { ...times, '/repo/src/grade.ts': 3, '/repo/src/rank.ts': 3 },
       ).stderr[0],
     ).toBe(
-      'The coverage report at coverage.json is older than src/grade.ts and 1 more. Run the tests again, so it covers the code as it is.',
+      'The coverage report at "coverage.json" is older than "src/grade.ts" and 1 more. Run the tests again, so it covers the code as it is.',
     );
     expect(oxcrap(args, { ...files, '/repo/coverage.json': '{}' }, times).stderr[0]).toBe(
-      'The coverage report at coverage.json covers none of the 1 files being scored. Is it the report for this code, written from this folder?',
+      'The coverage report at "coverage.json" covers none of the 1 files being scored. Is it the report for this code, written from this folder?',
     );
   });
 
@@ -348,7 +348,7 @@ describe('run', () => {
       '/repo/coverage.json': '{}',
     };
     expect(oxcrap([], files).stderr).toEqual([
-      'No files to score: nothing matches "files" in .oxcraprc.json that "ignorePatterns" leaves in.',
+      'No files to score: nothing matches "files" in ".oxcraprc.json" that "ignorePatterns" leaves in.',
     ]);
   });
 
@@ -415,7 +415,7 @@ describe('run', () => {
       caseInsensitive: true,
     });
     expect(scored.stderr).toEqual([
-      'The coverage report at coverage.json covers none of the 1 files being scored. Is it the report for this code, written from this folder?',
+      'The coverage report at "coverage.json" covers none of the 1 files being scored. Is it the report for this code, written from this folder?',
     ]);
   });
 
@@ -436,7 +436,7 @@ describe('run', () => {
       oxcrap(['--coverage', 'coverage.json', 'src'], files, { ...times, '/repo/src/grade.ts': 3 })
         .stderr,
     ).toEqual([
-      'The coverage report at coverage.json is older than src/grade.ts. Run the tests again, so it covers the code as it is.',
+      'The coverage report at "coverage.json" is older than "src/grade.ts". Run the tests again, so it covers the code as it is.',
     ]);
   });
 

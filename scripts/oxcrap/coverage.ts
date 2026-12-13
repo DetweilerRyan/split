@@ -36,10 +36,12 @@ export function parseReport(text: string, path: string): Report {
     report = JSON.parse(text);
   } catch (error) {
     // JSON.parse throws only a SyntaxError, which reads as its name and message.
-    throw new Error(`${path} isn't a JSON coverage report: ${String(error)}`);
+    throw new Error(`"${path}" isn't a JSON coverage report: ${String(error)}`, { cause: error });
   }
   if (!isReport(report)) {
-    throw new Error(`${path} isn't an istanbul JSON coverage report, such as coverage-final.json.`);
+    throw new Error(
+      `"${path}" isn't an istanbul JSON coverage report, such as coverage-final.json.`,
+    );
   }
   return report;
 }

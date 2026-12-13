@@ -41,7 +41,7 @@ describe('parseConfig', () => {
     ['{ "limits": { "crap": 1_0 } }', 'a numeric separator'],
     ['{ "files": ', 'unfinished JSON'],
   ])('refuses JSON5 and JavaScript syntax that oxlint refuses too: %s', (text) => {
-    expect(() => parseConfig(text, 'c.json')).toThrow(/^c\.json isn't valid JSON at 1:\d+: /);
+    expect(() => parseConfig(text, 'c.json')).toThrow(/^"c\.json" isn't valid JSON at 1:\d+: /);
   });
 
   it('throws a ConfigError, named for its class, on a config it can’t read', () => {
@@ -53,26 +53,26 @@ describe('parseConfig', () => {
 
   it('says where the JSON goes wrong, by line and column', () => {
     expect(() => parseConfig('{\n  "files": [\n    "a" "b"\n  ]\n}', 'c.json')).toThrow(
-      "c.json isn't valid JSON at 3:9: CommaExpected.",
+      '"c.json" isn\'t valid JSON at 3:9: CommaExpected.',
     );
   });
 
   it.each([
     [
       '{ "file": ["src/**"] }',
-      'c.json has no option "file". The options are files, ignorePatterns, limits, counting, coverage, helpUrl.',
+      '"c.json" has no option "file". The options are files, ignorePatterns, limits, counting, coverage, helpUrl.',
     ],
-    ['{ "limits": { "score": 30 } }', 'c.json: "limits" has no option "score".'],
-    ['[]', 'c.json must be object.'],
-    ['{ "files": "src/**" }', 'c.json: "files" must be array.'],
-    ['{ "files": [] }', 'c.json: "files" must NOT have fewer than 1 items.'],
-    ['{ "ignorePatterns": [1] }', 'c.json: "ignorePatterns.0" must be string.'],
-    ['{ "limits": 30 }', 'c.json: "limits" must be object.'],
-    ['{ "limits": { "crap": 0 } }', 'c.json: "limits.crap" must be > 0.'],
-    ['{ "limits": { "complexity": "10" } }', 'c.json: "limits.complexity" must be number.'],
-    ['{ "coverage": "" }', 'c.json: "coverage" must NOT have fewer than 1 characters.'],
-    ['{ "$schema": 1 }', 'c.json: "$schema" must be string.'],
-    ['{\n  "__proto__": { "helpUrl": "x" }\n}', 'c.json has no option "__proto__", at 2:3.'],
+    ['{ "limits": { "score": 30 } }', '"c.json": "limits" has no option "score".'],
+    ['[]', '"c.json" must be object.'],
+    ['{ "files": "src/**" }', '"c.json": "files" must be array.'],
+    ['{ "files": [] }', '"c.json": "files" must NOT have fewer than 1 items.'],
+    ['{ "ignorePatterns": [1] }', '"c.json": "ignorePatterns.0" must be string.'],
+    ['{ "limits": 30 }', '"c.json": "limits" must be object.'],
+    ['{ "limits": { "crap": 0 } }', '"c.json": "limits.crap" must be > 0.'],
+    ['{ "limits": { "complexity": "10" } }', '"c.json": "limits.complexity" must be number.'],
+    ['{ "coverage": "" }', '"c.json": "coverage" must NOT have fewer than 1 characters.'],
+    ['{ "$schema": 1 }', '"c.json": "$schema" must be string.'],
+    ['{\n  "__proto__": { "helpUrl": "x" }\n}', '"c.json" has no option "__proto__", at 2:3.'],
   ])('checks %s against the schema', (text, message) => {
     expect(() => parseConfig(text, 'c.json')).toThrow(message);
   });
@@ -93,11 +93,11 @@ describe('parseConfig', () => {
   it.each([
     [
       '{ "counting": { "nestedFunctions": "inner" } }',
-      'c.json: "counting.nestedFunctions" must be equal to one of the allowed values.',
+      '"c.json": "counting.nestedFunctions" must be equal to one of the allowed values.',
     ],
     [
       '{ "counting": { "defaultValues": "yes" } }',
-      'c.json: "counting.defaultValues" must be boolean.',
+      '"c.json": "counting.defaultValues" must be boolean.',
     ],
   ])('checks counting %s against the schema', (text, message) => {
     expect(() => parseConfig(text, 'c.json')).toThrow(message);
@@ -108,9 +108,9 @@ describe('parseConfig', () => {
       parseConfig('{ "file": 1, "limits": { "crap": 0, "complexity": -1 } }', 'c.json'),
     ).toThrow(
       [
-        'c.json has no option "file". The options are files, ignorePatterns, limits, counting, coverage, helpUrl.',
-        'c.json: "limits.crap" must be > 0.',
-        'c.json: "limits.complexity" must be > 0.',
+        '"c.json" has no option "file". The options are files, ignorePatterns, limits, counting, coverage, helpUrl.',
+        '"c.json": "limits.crap" must be > 0.',
+        '"c.json": "limits.complexity" must be > 0.',
       ].join('\n'),
     );
   });

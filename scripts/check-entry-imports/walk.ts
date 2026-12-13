@@ -45,7 +45,7 @@ export function walk(graph: Graph): Walk {
   function at(ident: string): GraphModule {
     const found = graph.modules.get(ident);
     // readGraph checks that every module the graph names has a line, so this can't happen.
-    if (found === undefined) throw new Error(`No module line for '${ident}'.`);
+    if (found === undefined) throw new Error(`No module line for "${ident}".`);
     return found;
   }
   // oxlint-disable-next-line readonly/types -- the modules the walk has yet to visit.

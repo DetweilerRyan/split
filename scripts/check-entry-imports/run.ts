@@ -52,7 +52,7 @@ function temporalUses(
     ...others.flatMap((path) => {
       const source = read(path);
       if (source === null)
-        throw new Error(`Next's module graph has ${path}, but the check can't read it.`);
+        throw new Error(`Next's module graph has "${path}", but the check can't read it.`);
       return readTemporalUses(path, source).map((line) => ({ path, line }));
     }),
   ];

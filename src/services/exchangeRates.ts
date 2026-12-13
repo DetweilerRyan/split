@@ -211,7 +211,11 @@ async function requestRate(
   now: number,
 ): Promise<ExchangeRate> {
   const response = await fetchRate(`${API}?base=${base}&symbols=${quote}`);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) {
+    throw new Error(
+      `The rate provider answered "${String(response.status)}" for "${base}" to "${quote}".`,
+    );
+  }
   const data = rateResponseSchema.safeParse(await response.json());
   if (!data.success) throw new Error('No rate');
   const given = data.data.rates[quote];

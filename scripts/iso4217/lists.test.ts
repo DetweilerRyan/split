@@ -130,7 +130,7 @@ describe('readListOne', () => {
     const xml = LIST_ONE.replace('<CcyNm IsFund="true">', '<CcyNm IsFund="ja">');
     expect(() => readListOne(xml)).toThrow(
       new Error(
-        `List One marks CLF IsFund="ja", which is neither true nor false. Check SIX's list, then teach isFund in scripts/iso4217/lists.ts the new value.`,
+        `List One marks "CLF" IsFund="ja", which is neither true nor false. Check SIX's list, then teach isFund in scripts/iso4217/lists.ts the new value.`,
       ),
     );
   });
@@ -186,7 +186,7 @@ describe('readListOne', () => {
     const xml = LIST_ONE.replace('<CcyMnrUnts>N.A.</CcyMnrUnts>', '<CcyMnrUnts>n/a</CcyMnrUnts>');
     expect(() => readListOne(xml)).toThrow(
       new Error(
-        `List One gives XAU the minor units "n/a", which is neither a number nor N.A. Check SIX's list, then teach entryMinorUnits in scripts/iso4217/lists.ts the new value.`,
+        `List One gives "XAU" the minor units "n/a", which is neither a number nor N.A. Check SIX's list, then teach entryMinorUnits in scripts/iso4217/lists.ts the new value.`,
       ),
     );
   });
@@ -198,7 +198,7 @@ describe('readListOne', () => {
     );
     expect(() => readListOne(xml)).toThrow(
       new Error(
-        "List One gives EUR different minor units in different entries: 2 and 3. Check SIX's list, then decide which the app uses.",
+        `List One gives "EUR" different minor units in different entries: "2" and "3". Check SIX's list, then decide which the app uses.`,
       ),
     );
   });
@@ -365,7 +365,7 @@ describe('generate', () => {
   it("refuses a historic table naming codes it doesn't know", () => {
     expect(() => generate(one, three, { DEM: 0, ZZZ: 0, QQQ: 3 }, knew([]))).toThrow(
       new Error(
-        'scripts/iso4217/historic-minor-units.json gives minor units to ZZZ QQQ, which neither list nor the current file knows. Check the code.',
+        'scripts/iso4217/historic-minor-units.json gives minor units to "ZZZ", "QQQ", which neither list nor the current file knows. Check the code.',
       ),
     );
   });
@@ -389,7 +389,7 @@ describe('readHistoric', () => {
     const entry = { code: 'ITL', minorUnits: 0, source: 'https://example.com/a1.xml' };
     expect(() => readHistoric(table([entry, { ...entry, code: 'ESP' }, entry]))).toThrow(
       new Error(
-        'scripts/iso4217/historic-minor-units.json lists ITL more than once. Keep one entry each.',
+        'scripts/iso4217/historic-minor-units.json lists "ITL" more than once. Keep one entry each.',
       ),
     );
   });

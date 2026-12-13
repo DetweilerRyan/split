@@ -184,6 +184,20 @@ describe('requestErrorLine', () => {
     expect(JSON.parse(line)).toMatchObject({ path: '/orders/42' });
   });
 
+  it('logs the details a route that handles the error gives', () => {
+    const line = requestErrorLine(new Error('Pricing failed.'), route, {
+      orderId: '42',
+      coupon: 'SPRING',
+    });
+
+    expect(line).not.toContain('\n');
+    expect(JSON.parse(line)).toMatchObject({
+      message: 'Pricing failed.',
+      path: '/orders/42',
+      details: { orderId: '42', coupon: 'SPRING' },
+    });
+  });
+
   it('logs each of an AggregateError’s equal primitive errors, and each equal primitive cause', () => {
     const error = withStack(new AggregateError(['x', 'x'], 'Two refusals.'), 'at a');
     const first = withStack(new Error('First.', { cause: 'x' }), 'at b');
