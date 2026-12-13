@@ -402,20 +402,34 @@ Researched on [agentpatterns.ai](https://agentpatterns.ai/instructions/) on 2026
 
 - **The direction:** on [#345](https://github.com/DetweilerRyan/split/pull/345), on 2026-12-10, the owner wrote that design principles "should be treated as axioms and should not reference other docs in order to better explain the principles", and asked for this document to follow.
 - **Narrowed for the code principles** in a Claude Code session on 2026-12-12, [recorded on #347](https://github.com/DetweilerRyan/split/issues/347): "keep the goal that the code principles read on their own, and allow links to the docs that hold their detailed rules". So, unlike the user-experience principles, these keep their links down.
-- **What changed on 2026-12-13,** in [#386](https://github.com/DetweilerRyan/split/pull/386):
-  - The intro says the principles are axioms that read on their own, and that the documents holding their detailed rules link up to them.
-  - Where a sentence needed its link to be understood, it gained a short gloss. Each link stays, and its target still holds the full rule. The glosses say:
-    - which layers and libraries implement an effect;
+- **The owner's decisions on [#386](https://github.com/DetweilerRyan/split/pull/386#issuecomment-7666598182),** given in a Claude Code session on 2026-12-13, on the first review of 8982f10:
+  - **"Allow a gist, with a rule".** A principle may state the gist of a rule a topic document owns, beside its link. Whoever changes that rule updates the gist. [Single source of truth](../prose/single-source-of-truth.md#allowed-repetition) lists it as allowed repetition.
+  - **"Topic doc wins, raise it".** When a topic document and a principle seem to disagree, follow the topic document's rule for the case it names, and raise the conflict with the owner. The intro says so. This is the reverse of the user-experience principles' rule.
+- **What changed on 2026-12-13,** in #386:
+  - The intro says the principles are axioms that read on their own, that the documents holding their detailed rules link up to them, and the owner's rule for a disagreement.
+  - Where a sentence needed its link to be understood, it gained a gist, under the owner's "Allow a gist, with a rule". Each link stays, and its target owns the rule. The gists say:
+    - which layers and libraries implement an effect, naming the folders [Composition roots](composition-roots.md#our-own-layers-and-libraries) names;
     - what a root passes down;
     - what a collaboration test may fake;
     - when code stops living beside its one user;
-    - when a collaboration test is earned;
-    - what an error's message says, in the words of the owner's decision 2 on [#380](https://github.com/DetweilerRyan/split/issues/380#issuecomment-7657600344).
-  - _Contained state_ states its immutability rule as a bullet, where it had only a pointer to [Types and schemas](types-and-schemas.md#readonly-by-default).
-  - [Code layout](code-layout.md), the readonly and values-with-rules sections of [Types and schemas](types-and-schemas.md), and [Error handling](error-handling.md#what-its-message-says)'s message rules now link up to the principle they serve. The other documents the principles link to already did.
-- **No rule changed meaning.** Each gloss names a rule its link target already holds, and the link stays as the full statement.
-- **Not adopted from the user-experience principles:** "when a topic document and a principle seem to disagree, follow the principle and fix the topic document". It would be a new rule, so it waits for the owner.
-- **[Wording](../user-experience/wording.md#messages) doesn't link up to _deep modules_.** Its messages rules serve the user-experience principles, and _deep modules_ only defers to them for words on screen.
+    - whether a type derived from a library's function is allowed;
+    - when a collaboration test earns its cost, with all three conditions and the simple-collaborator exception;
+    - what an error's message says, quoting the rule that carries the owner's decision 2 on [#380](https://github.com/DetweilerRyan/split/issues/380#issuecomment-7657600344): what to do "only where a person, an agent or the screen acts on the error".
+  - _Contained state_ states its immutability rule as a bullet, where it had only a pointer to [Types and schemas](types-and-schemas.md#readonly-by-default). It names that document's exceptions, so it reads no broader than the rule.
+  - [Code layout](code-layout.md), the readonly and values-with-rules sections of [Types and schemas](types-and-schemas.md), and [Error handling](error-handling.md#what-its-message-says)'s message rules now link up to the principles they serve. The other documents the principles link to already did.
+- **The session's calls,** which the owner can overrule:
+  - a gist beside each link, rather than a copy of the rule or a bare link (later allowed by the owner's "Allow a gist, with a rule");
+  - _contained state_'s immutability bullet, since "immutable" was in its name but in none of its bullets;
+  - "Serves [_principle_]" as the form of an up-link, as the user-experience documents write it, and a clause in Code layout's intro;
+  - no up-link from [Wording](../user-experience/wording.md#messages) to _deep modules_. Its messages rules serve the user-experience principles, and _deep modules_ only defers to them for words on screen.
+- **The review round on 8982f10,** on 2026-12-13, asked for by the session's coordinator and run by a reviewer who didn't write the change. It compared each gist with the rule it stands for, and found:
+  - **two gists that changed a rule's meaning:**
+    - "our own layers, which hold state or do I/O" dropped `src/sync/`'s pure modules and took in hooks and components that do I/O. It now names the folders;
+    - principle 5's gist, "what to do only where something acts on it", didn't keep the rule's words, though the pull request said it did. It now quotes them;
+  - _contained state_'s bullet read broader than its rule, and seemed to contradict the module-level state every caller is meant to share. It now names the exceptions;
+  - the description's and this entry's claim that no rule changed meaning was wrong, for the two gists above;
+  - polish: principle 5's link pointed at the section above the message rules, the intro's "the principle each rule serves", a bare pointer for a type derived from a library's function, a "may fake" gist that needed its link, unmarked session's calls here, and an "earns its cost" gist that gave one of three conditions.
+- **Every gist was then checked against its rule's current text,** on 2026-12-13.
 
 ## Functions, not classes or `this`
 

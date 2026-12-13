@@ -2,7 +2,7 @@
 
 Six principles for deciding how code is shaped here. Each says how to decide, with the reason, so it applies to cases nothing below names.
 
-The principles are axioms: each reads on its own, without following a link. A principle may link to the documents that hold its detailed rules. Those documents link up to the principle each rule serves.
+The principles are axioms: each reads on its own, without following a link. A principle may link to the documents that hold its detailed rules. Those documents link up to the principles they serve. When a topic document and a principle seem to disagree, follow the topic document's rule for the case it names, and raise the conflict with the owner.
 
 Apply them to the code your task writes or changes. Don't reshape other code to fit them unless the task asks. Existing code may not follow them, so follow the principle, not the nearest example.
 
@@ -23,7 +23,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 
 - **Write essential logic as pure functions over plain data, in `src/domain/`,** named in the domain's own words, such as receipt, item, claim, participant and share.
 - **Keep effects in the shell, and decisions out of it where you can.** The shell reads and writes the outside world, and passes plain values to the code that decides. A decision that exists only because of the machinery, such as whether a dialog is open, stays out of `src/domain/`. If it's more than wiring, write it as a pure function beside the shell code that uses it.
-- **Pass effects into the code that decides as arguments.** Pure logic then needs no fakes. The rest fakes, with plain objects, only the effects that can't run in a test, and the collaborators and services a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) may fake. [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says how.
+- **Pass effects into the code that decides as arguments.** Pure logic then needs no fakes. The rest fakes, with plain objects, only the effects that can't run in a test. A [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) may also fake a collaborator that has contract tests, and a store or service that opens its effects itself. [Testing conventions](testing/testing-conventions.md#replacing-external-dependencies) says how.
 - **Declare each dependency the code receives as an interface in its own terms** (dependency inversion), such as `{ readonly moveBooking: (id: BookingId, slot: TimeSlot) => void }`.
   - **Code inverts a dependency when it declares the dependency's interface in its own terms and imports nothing that implements it.**
   - **Write it in domain types.**
@@ -33,7 +33,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **A `Pick` of a type that implements the dependency, or one of its members by index, segregates without inverting.** Don't count it as inverted.
   - **Use a library's vocabulary types as the code's own terms.** They're its framework's or language's terms, such as an element, an event, a date or a schema's inferred type.
   - **Use a stable web-platform interface as the code's own terms too,** such as `Storage`, `Clipboard` or `Performance`, though it does I/O. A library's interface isn't exempt.
-- **For an effect, store or service, [Composition roots](composition-roots.md#our-own-layers-and-libraries) says which layers and libraries count as implementing it.** They're our own layers, which hold state or do I/O, and libraries that do I/O, storage, network, time or randomness.
+- **For an effect, store or service, [Composition roots](composition-roots.md#our-own-layers-and-libraries) says which layers and libraries count as implementing it.** They're our own layers, `src/sync/`, `src/services/` and `app/api/_<name>/`, and libraries that do I/O, storage, network, time or randomness.
 - **Below a composition root, receive what the code needs from the root,** such as its configuration and services, as [Composition roots](composition-roots.md) says.
 - **For a collaborator the code receives, import no value or type that implements it, from any module.** A collaborator is a module the code hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
   - **Receive a collaborator as a parameter only where a [seam that swaps a whole collaborator](#when-two-principles-pull-apart) is earned.** Otherwise call it directly.
@@ -85,7 +85,11 @@ Where code goes is in [Code layout](code-layout.md), and what each layer may imp
 Out of the Tar Pit argues that state is the biggest remaining cause of complexity in most large systems, so keep as little of it as the task allows, and keep the rest apart.
 
 - **Don't store a value you can compute from other state.** Derive it where it's read. Keep a cached copy only when a reader needs a stable value or deriving it is too slow. Rebuild it from its source whenever the source changes.
-- **Build a changed copy of a value rather than changing it in place.** [Types and schemas](types-and-schemas.md#readonly-by-default) says how each type is kept readonly and how to build the copy. It also says which values may change in place, such as a working value a function declares for itself.
+- **Build a changed copy of a value rather than changing it in place.** [Types and schemas](types-and-schemas.md#readonly-by-default) says how each type is kept readonly and how to build the copy. It also says which values may change in place, such as:
+  - a function's own working value;
+  - a library's type;
+  - a cache every caller shares;
+  - a list a recursive walk fills in place.
 - **Write functions over plain data, not classes.** Keep state in a function's parameters, or in a factory that closes over it and returns an object of functions. An `Error` subclass may be a class. Any other class needs the owner's approval. Use `this` only inside those classes. `npm run lint` enforces this through the local oxlint plugin [`scripts/lint/functional.ts`](../../scripts/lint/functional.ts).
 - **Keep the room's data, which is persisted and shared between peers, in the shell's storage and sync code,** under `src/sync/`. Hand the core plain, immutable snapshots of it. The receipt's data is essential; only how it's stored and synced belongs to the shell. A service's cache stays beside its service. UI state, such as whether a dialog is open, stays in the component or hook that uses it.
 - **Keep no mutable state at module level outside `src/sync/`, unless every caller is meant to share it.** That covers a module-level `let`, and a module-level `const` holding a `Map`, `Set`, array or object that a function changes. Every caller shares it, so a call's result depends on calls it can't see.
@@ -140,7 +144,7 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
 - **Count repetition the compiler checks toward keeping both copies, not toward merging them.** When the compiler checks two copies against each other, such as a parent's props and its child's, they can't drift apart unnoticed.
 - **Don't build a module's interface from that of a child it renders, or what a hook it calls declares for what it receives.** A helper in the same file is part of the code, not a receiver. Its types are the module's own, but may not be built from what another file's child or hook declares for what it receives.
   - **Apply it below a composition root.**
-  - **Don't apply it inside [one of our own layers](composition-roots.md#our-own-layers-and-libraries).** There, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s same-layer types stand. An adapter may pass them to its library, or derive types from that library.
+  - **Don't apply it inside [one of our own layers](composition-roots.md#our-own-layers-and-libraries):** `src/sync/`, `src/services/` or `app/api/_<name>/`. There, [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it)'s same-layer types stand. An adapter may pass them to its library, or derive types from that library.
   - **Count a deep module's internal layers once a current use needs them,** as this principle's first bullet says. Each then exempts only code inside that deep module, the way one of our own layers does. An internal layer never exempts UI code.
   - **A root may type what it passes by the types its receivers declare,** since fitting implementations to them is its job.
   - **So may the module that renders the real components into a container's slots for its root,** as [React](react.md#containers) says. Only a route, page, layout, `*.root.tsx` or story imports it.
@@ -164,7 +168,7 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **Apply it where the bullet above applies.**
   - **Apply it to the props, parameters and returns of what the code exports.** A local variable's type inside a body is the code's own.
   - **A same-file helper isn't exported, so this rule doesn't reach it.**
-  - **A type derived from a library's function falls outside this rule;** [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) and [Composition roots](composition-roots.md#our-own-layers-and-libraries) say whether it's allowed.
+  - **A type derived from a library's function falls outside this rule;** [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) and [Composition roots](composition-roots.md#our-own-layers-and-libraries) say whether it's allowed. A library's vocabulary type, such as a schema's inferred type, is allowed. A type that implements an effect, store or service the code receives isn't, except in the adapter that implements that effect.
   - **Count a component of ours in another file that the code doesn't render as a function here.** Use its named props type, as for any function's named type. `ComponentProps<typeof X>`, `Parameters<typeof X>` and an indexed member of its props type are derived forms.
   - **Derive a type from a function's or hook's signature only in a wrapper that forwards to it.** That covers `Parameters`, `ReturnType` and an indexed member of either.
   - **An alias the code declares doesn't make a derived form its own.**
@@ -236,7 +240,7 @@ A module earns its place by carrying complexity its callers would otherwise carr
 - **Its interface is everything a caller relies on:** its exports and types, and also the invariants it keeps and the errors it can raise. Test it through that interface. A test of the module that has to reach past its interface means the module has the wrong shape. A module inside it is tested through its own interface, which isn't reaching past.
 - **Anything that implements an interface keeps the contract its callers rely on,** not only its types: the invariants and errors the interface promises (Liskov substitution). A fake in a test keeps the part the code under test relies on.
 - **Put a stable interface where variation is real,** and pass the implementation in (open-closed, read as protected variation, narrowed to variation that's there). Variation is real when there are two or more implementations, a test's fake among them. Move a closed set from _least power_'s `switch` to an interface when the same `switch` over the same union recurs in two or more modules, or when a second implementation of those cases lives outside the module. A payment gateway can show both sides: its callers each declare the interface it fits, which tests fake. Inside its one module, a `switch` on one closed choice picks the card processor.
-- **Word an error code raises as [Error classes and messages](error-handling.md#error-classes-and-messages) says.** It says what went wrong, and what to do only where something acts on it. An agent or a log reads it.
+- **Word an error code raises as [Error handling](error-handling.md#what-its-message-says) says.** It says what went wrong, naming each value in quotes, and what to do only where a person, an agent or the screen acts on the error. An agent or a log reads it.
 - **Word a message a person sees on screen as [Wording](../user-experience/wording.md#messages) says.**
 
 ## 6. Honest types: let the types rule out states that can't happen
@@ -268,7 +272,12 @@ type Rate =
   - **The interface the code declares for it is a type the code owns.** Neither earned complexity nor deep modules counts that type as a seam, even with one implementation.
 - **When code below a root passes a store, service or collaborator to a module in another file, earned complexity's ban wins.** It wins over core and shell's same-layer types. [_Earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) says where the ban applies.
 - **Of seams, earned complexity counts only one that swaps a whole collaborator.** A container's slots for a [collaboration test](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) are one. So is a pure function inverted within a layer.
-  - **Add one only when _earned complexity_'s test is met.** For a collaboration test, that's when a test of wiring code through its real collaborators would repeat their own tests. [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) gives the full test.
+  - **Add one only when _earned complexity_'s test is met.** For a collaboration test, that's when all three hold:
+    - the code's job is wiring;
+    - most of its collaborators have tests of their own;
+    - a test through them would repeat what those tests check.
+
+    Even then, test through the real collaborators when every one is simple. [When a collaboration test earns its cost](testing/collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) owns the test.
 
 ## Changing this document
 
