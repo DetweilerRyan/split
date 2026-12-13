@@ -1,5 +1,3 @@
-// Why this hook retains the way it does, its sources and the options not taken are in
-// useRetained.meta.md beside it; read that only when changing or questioning the hook.
 import { use, useEffect, useState } from 'react';
 
 /** Values kept while something retains them: what `useRetained` reads and retains. */
@@ -14,10 +12,8 @@ export type RetainedValues<Key, Value> = {
 };
 
 /**
- * The value at `key` in `values`, suspending until it loads. The value is retained from when the
- * component commits until it unmounts or `key` changes, never during a render: a render that
- * suspends, or that React throws away, has no cleanup to release it. If `values` dropped what the
- * render read before it committed, the component renders again with the value it retained.
+ * The value at `key` in `values`, suspending until it loads, and retained while the component shows
+ * it. useRetained.md beside it says what it guarantees, how to use it, and the rules for callers.
  */
 export function useRetained<Key, Value>(values: RetainedValues<Key, Value>, key: Key): Value {
   const { read, retain } = values;
