@@ -256,7 +256,7 @@ Researched on 2026-11-24, at the owner's request, "do some web reserach on the p
   - **The case:** on 2026-12-11, on #363, a list component typed its props through its row's type. The owner [had it declare its own props again](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
   - **Why:** the list composes the rows, so it states its own contract. A change to the row's props fails the list's typecheck, so the copies can't drift apart unnoticed.
 - **The `roundMinutes` and `TripCard` "wrong" examples are merges the owner rejected on #363,** with made-up names. One is [a mode option](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626056386) added only to merge two functions. The other is [props stated in another component's terms](https://github.com/DetweilerRyan/split/pull/363#issuecomment-7626583408).
-- **The `BookingPanel` "wrong" example comes from the owner's compose-first decision,** and the `FeeBadge` one from the function decision, both below.
+- **The `BookingPanel` "wrong" example comes from the owner's compose-first decision,** and the `FeeBadge` one from the function decision, both below. The `TripLegend` one is the session's call on #375, also below.
 
 ### Not building on a used module's interface: the owner's decisions
 
@@ -298,20 +298,30 @@ All were given in Claude Code sessions on 2026-12-11, and recorded on [#371](htt
 The session made these on #371 on 2026-12-11, applying the owner's decisions. The owner hasn't ruled on them.
 
 - **Kind 2 covers an interface another module of ours declares,** reading the owner's "from our own layers". On 2026-12-11, `Scheduler` and `Clock` were declared in app modules, and the owner's sort list had them banned. "Another" keeps the code's own declared interface allowed.
-- **_Core and shell_ sends a dependency passed on to another file below a root through "When two principles pull apart", to _earned complexity_.** _Earned complexity_ doesn't send it back. A dependency the code only calls follows _core and shell_.
+- **_Core and shell_ sends a dependency passed on to another file to _earned complexity_.** _Earned complexity_ doesn't send it back. A dependency the code only calls follows _core and shell_.
+  - **Its link goes straight to principle 4,** the session's call on [#375](https://github.com/DetweilerRyan/split/issues/375) on 2026-12-13. Through "When two principles pull apart", a reader needed two links to learn that code inside our own layers is exempt. #371's final review found it.
 - **The same-layer exemption covers [our own layers](composition-roots.md#our-own-layers-and-libraries),** linked rather than named. The owner had already decided that `app/api/_<name>/` service modules are among them.
 - **A value or vocabulary type stays allowed when a child or hook uses it too, unless that child or hook declares it.** This keeps the plain-data line under kinds. "For what it receives" keeps a hook's own return type allowed. It sorts `DecimalInput`'s own `FieldCommit` as banned, and keeps `children: ReactNode` allowed.
 - **The function rule's scope,** the session's calls after #371's reviews on 2026-12-11:
   - **Both banned kinds still win,** or a hook's own receiving type would pass as a function's vocabulary. On 2026-12-11, `IdentityMemory` and `FieldCommit` were such types.
+    - **The rule's lead says so,** the session's call on #375 on 2026-12-13. Before, a reader met "use the named value types it declares" as a permission for a hook's, which a later bullet withdrew.
   - **The code's own module is exempt,** since its types change with it. On 2026-12-11, `amount.ts`, `roomSnapshot.ts` and `receiptSeed.ts` in `src/domain/` derived types from their own module.
   - **Roots, tests and code inside our own layers are exempt,** because the exemption is about where the code is. It applies the owner's "within a layer, the layer's types stand". On 2026-12-11, `purchasedAt.test.ts` used `Parameters<typeof …>`.
-  - **A type derived from a library's function falls outside it,** and _core and shell_ decides whether it's vocabulary. On 2026-12-11, `scripts/lint/rule.ts` derived `Rule` and `Context` from oxlint's `RuleTester`. They're framework vocabulary for a lint plugin, under _core and shell_'s library vocabulary bullet.
+  - **A type derived from a library's function falls outside it,** and _core and shell_ and [Composition roots](composition-roots.md#our-own-layers-and-libraries) decide whether it's allowed.
+    - **Composition roots joined in 19f33d8 on 2026-12-11,** after #371's review of 0374482. It bans types from a library that does I/O, for an effect, store or service. _Core and shell_ leaves to it which libraries count as implementing one.
+    - **A pure library data type stays allowed,** as vocabulary.
+    - **On 2026-12-11, `scripts/lint/rule.ts` derived `Rule` and `Context` from oxlint's `RuleTester`.** They're framework vocabulary for a lint plugin, under _core and shell_'s library vocabulary bullet.
+    - **Until #375, on 2026-12-13, this entry named _core and shell_ alone.** #371's final review found the gap.
   - **On 2026-12-11, `yjsProvider.ts` typed a cache as `ReturnType<typeof createClient>`.** It's allowed because it's inside `src/sync/`.
   - **Only the props, parameters and returns of what a module exports count,** as principle 4's headline is about a module's interface. On 2026-12-11, `scripts/check-entry-imports/run.ts` had `let found: ReturnType<typeof walk>`, a local variable, so it isn't a breaker.
   - **Every derived form counts:** `Parameters`, `ReturnType` and an indexed member. Each would otherwise reopen the private interface the owner's rule closes.
   - **"A wrapper that forwards to it"** keeps that wrapper apart from the is-a wrapper.
+  - **A component counts as a function, whether or not the code renders it,** the session's call on #375 on 2026-12-13. #371's final review found the case unclear: exported props typed `SiblingProps['x']`, where the code doesn't render the sibling. Nothing on `main` did it that day.
+    - **Decided by principle 4's headline:** don't build a module's interface from another module's interface for what it receives. A component's props are that interface, whether or not the code renders it. Rendering only makes the coupling checked; not rendering makes it one no use needs.
+    - **It sits in the function rule, not in a third banned kind,** so the owner's two kinds stay as decided. Kind 1 keeps the owner's "a child it renders".
+    - **So the sibling's props, whole or by a member, are a derived form.** Only a wrapper that forwards to that component may use them, which the is-a wrapper already allows.
 - **A type written out in the code's own words is its own.** The compiler checks the fit, which is what the owner's compose-first decision asks.
-- **A helper in the same file, whether a component, hook or function, is part of the code, not a receiver,** the session's call. Principle 4's headline says it once, and both kinds link there. This applies the owner's "a helper in the same module is still the code's own". On 2026-12-11, `useExchangeRate` passed `rateFetcher.get` to `showIn`, a function in the same file.
+- **A helper in the same file, whether a component, hook or function, is part of the code, not a receiver,** the session's call. Principle 4's headline says it once, and both kinds point there. Since #375, on 2026-12-13, they name it by its opening words, "Don't build a module's interface". "This bullet's headline" could read as the kind's own lead. This applies the owner's "a helper in the same module is still the code's own". On 2026-12-11, `useExchangeRate` passed `rateFetcher.get` to `showIn`, a function in the same file.
   - **Its types still may not be built from what another file's child or hook declares for what it receives,** matching kind 1. An earlier wording, "a type declared in the code's own module is its own", let in a local alias of a child's props.
   - **It replaces "a helper component in the same file counts as a child".** That came after the review the [owner's plain-data comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7633709203) answers.
 - **An alias the code declares doesn't make a derived form its own,** the session's call. Otherwise `export type Code = Parameters<typeof formatFee>[0]` would reopen every derived form the function rule closes.

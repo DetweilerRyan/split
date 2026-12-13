@@ -36,7 +36,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
 - **For a collaborator the code receives, import no value or type that implements it, from any module.** A collaborator is a module the code hands part of its job to, as [collaboration tests](testing/collaboration-testing-conventions.md#collaboration-and-contract-tests) define it. Its own type, such as `typeof InvoiceTable`, doesn't count as inverted.
   - **Receive a collaborator as a parameter only where a [seam that swaps a whole collaborator](#when-two-principles-pull-apart) is earned.** Otherwise call it directly.
   - **Don't import a component the code receives to render.** Declare the props it renders the component with in the code's own terms, with or without a collaboration test.
-- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. Below a root, a store, service or collaborator passed on to another file is the exception, as [When two principles pull apart](#when-two-principles-pull-apart) says.
+- **Invert across layers only, unless a collaboration test fakes a peer.** Within one layer, use its own types directly, such as `Pick<BookingStore, 'getSnapshot'>` beside the booking store. A store, service or collaborator passed on to another file is the exception, where [_earned complexity_'s interface ban](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) applies.
   - **Within a layer, import a pure function directly, unless a [seam](#when-two-principles-pull-apart) is earned to invert it.** Then take it as a parameter declared in the code's own terms.
 - **Treat a deep module's internal layers as layers too,** once [_earned complexity_](#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) counts them.
 - **Only a composition root names a global.** A root is where a program starts: an entry point, a request handler, a page the framework runs, or a [`*.root.tsx`](react.md#containers), the name React gives a container's root and the rest of a root's wiring.
@@ -147,8 +147,8 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **Pass a child in rather than a dependency through.** When a component passes a store, service or collaborator on to a child, take the child in instead, even if it also calls the dependency. Take it as an element or `children`, as [React](react.md#code-design-principles) says, or through `slots` if it's a container.
   - **If it must carry the dependency, declare its type in its own terms,** not by an interface another module of ours declares. That holds whether it passes the dependency to a child, a hook or a function in another file. The compiler checks the fit.
   - **Banned, outside an is-a wrapper:**
-    - **a receiver's own interface:** anything a child it renders or a hook it calls declares for what it receives, in any form. That covers a `Pick`, `&`, `Omit`, `ComponentProps`, an indexed member, and its exported name. A same-file helper falls under this bullet's headline. A type written out in the code's own words is its own, even when it matches the child's exactly;
-    - **a dependency's interface the code passes on:** an interface another module of ours declares for a store, service or collaborator, in any form. It's banned when the code passes that dependency to a module in another file: a child, a hook or a plain function. That holds even if it also calls the dependency. Passing a member that is itself a dependency, such as `store.cancel`, counts as passing it. A same-file helper falls under this bullet's headline.
+    - **a receiver's own interface:** anything a child it renders or a hook it calls declares for what it receives, in any form. That covers a `Pick`, `&`, `Omit`, `ComponentProps`, an indexed member, and its exported name. "Don't build a module's interface" above says how a same-file helper counts. A type written out in the code's own words is its own, even when it matches the child's exactly;
+    - **a dependency's interface the code passes on:** an interface another module of ours declares for a store, service or collaborator, in any form. It's banned when the code passes that dependency to a module in another file: a child, a hook or a plain function. That holds even if it also calls the dependency. Passing a member that is itself a dependency, such as `store.cancel`, counts as passing it. "Don't build a module's interface" above says how a same-file helper counts.
   - **Allowed: every other kind,** such as:
     - **values:** domain types, plain data, and immutable value objects such as a Temporal value or a read-only URL;
     - **the platform and library vocabulary _core and shell_ lets code use as its own terms;**
@@ -159,12 +159,12 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **Test for a wrapper by asking whether it forwards its remaining props to one element, and is that element, with extras.**
   - **A component that composes the child among unrelated content isn't a wrapper, and declares its own props.** A card that forwards a map's props and adds a title isn't the map's wrapper.
   - **The examples below illustrate the kinds; they don't list them.**
-- **For a function or hook of ours in another file, use the named value types it declares.** A function's named value types are shared vocabulary, not its private interface.
+- **For a function or hook of ours in another file, use the named value types it declares that neither kind banned above covers.** So what a hook the code calls declares for what it receives stays banned. A function's named value types are shared vocabulary, not its private interface.
   - **Apply it where the bullet above applies.**
   - **Apply it to the props, parameters and returns of what the code exports.** A local variable's type inside a body is the code's own.
   - **A same-file helper isn't exported, so this rule doesn't reach it.**
   - **A type derived from a library's function falls outside this rule;** [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) and [Composition roots](composition-roots.md#our-own-layers-and-libraries) say whether it's allowed.
-  - **The two kinds banned above stay banned.**
+  - **Count a component of ours in another file as a function here, whether or not the code renders it.** Its props are its signature, so typing by them, whole or by a member, derives from it.
   - **Derive a type from a function's or hook's signature only in a wrapper that forwards to it.** That covers `Parameters`, `ReturnType` and an indexed member of either.
   - **An alias the code declares doesn't make a derived form its own.**
   - **When a function or hook names no type, declare your own, or give it a named type.**
@@ -218,6 +218,9 @@ type FeeBadgeProps = { readonly code: Code };
 // Right: it uses the type the function names.
 import type { FeeCode } from '@/domain/fees/fee';
 type FeeBadgeProps = { readonly code: FeeCode };
+
+// Wrong: a legend the page shows beside the map types its prop by the map's props, though it doesn't render the map.
+type TripLegendProps = { readonly zoom: TripMapProps['zoom'] };
 ```
 
 ## 5. Deep modules: give each module a small interface over a lot of behaviour
