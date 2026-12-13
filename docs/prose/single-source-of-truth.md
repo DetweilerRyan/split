@@ -80,7 +80,7 @@ This applies to the same **fact**, not to similar-looking **text**. Two passages
 - **Quick-start steps in `README.md`** may repeat steps that another document, such as the sandbox kit, the dev container or sandbox secrets document, explains. Keep them to what gets a reader running, and link to that document.
 - **Error text in troubleshooting notes** is quoted exactly so a search lands there.
 - **A skill or prompt used outside this repository,** such as one served by the MCP server, may carry a copy of a rule it can't link to. Mark the copy as derived from its owner.
-- **A principle may state the gist of a rule a topic document owns,** beside its link to that rule. Whoever changes the rule updates the gist in the same change.
+- **A principle may state the gist of a rule a topic document owns,** beside its link to that rule. Whoever changes the rule updates the gist.
 - **Pull request and issue descriptions** link to files rather than restating content that will keep changing.
 
 ## Changing this document

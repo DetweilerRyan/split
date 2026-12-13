@@ -85,11 +85,9 @@ Where code goes is in [Code layout](code-layout.md), and what each layer may imp
 Out of the Tar Pit argues that state is the biggest remaining cause of complexity in most large systems, so keep as little of it as the task allows, and keep the rest apart.
 
 - **Don't store a value you can compute from other state.** Derive it where it's read. Keep a cached copy only when a reader needs a stable value or deriving it is too slow. Rebuild it from its source whenever the source changes.
-- **Build a changed copy of a value rather than changing it in place.** [Types and schemas](types-and-schemas.md#readonly-by-default) says how each type is kept readonly and how to build the copy. It also says which values may change in place, such as:
-  - a function's own working value;
-  - a library's type;
-  - a cache every caller shares;
-  - a list a recursive walk fills in place.
+- **Build a changed copy of a value rather than changing it in place.** [Types and schemas](types-and-schemas.md#readonly-by-default) says how each type is kept readonly and how to build the copy. It also says which values may change in place:
+  - a mutable working value in a variable declared inside a function;
+  - a type that must stay mutable, such as a library's type, a global cache or a list a recursive walk fills in place. Disable the rule on that line, with a reason.
 - **Write functions over plain data, not classes.** Keep state in a function's parameters, or in a factory that closes over it and returns an object of functions. An `Error` subclass may be a class. Any other class needs the owner's approval. Use `this` only inside those classes. `npm run lint` enforces this through the local oxlint plugin [`scripts/lint/functional.ts`](../../scripts/lint/functional.ts).
 - **Keep the room's data, which is persisted and shared between peers, in the shell's storage and sync code,** under `src/sync/`. Hand the core plain, immutable snapshots of it. The receipt's data is essential; only how it's stored and synced belongs to the shell. A service's cache stays beside its service. UI state, such as whether a dialog is open, stays in the component or hook that uses it.
 - **Keep no mutable state at module level outside `src/sync/`, unless every caller is meant to share it.** That covers a module-level `let`, and a module-level `const` holding a `Map`, `Set`, array or object that a function changes. Every caller shares it, so a call's result depends on calls it can't see.
@@ -168,7 +166,7 @@ An abstraction is a bet on how its uses will change. When a use stops fitting, p
   - **Apply it where the bullet above applies.**
   - **Apply it to the props, parameters and returns of what the code exports.** A local variable's type inside a body is the code's own.
   - **A same-file helper isn't exported, so this rule doesn't reach it.**
-  - **A type derived from a library's function falls outside this rule;** [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) and [Composition roots](composition-roots.md#our-own-layers-and-libraries) say whether it's allowed. A library's vocabulary type, such as a schema's inferred type, is allowed. A type that implements an effect, store or service the code receives isn't, except in the adapter that implements that effect.
+  - **A type derived from a library's function falls outside this rule;** [_core and shell_](#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) and [Composition roots](composition-roots.md#our-own-layers-and-libraries) say whether it's allowed. A library's vocabulary type, such as a schema's inferred type, is allowed. A type that implements an effect, store or service the code receives isn't allowed, except in that effect's own adapter.
   - **Count a component of ours in another file that the code doesn't render as a function here.** Use its named props type, as for any function's named type. `ComponentProps<typeof X>`, `Parameters<typeof X>` and an indexed member of its props type are derived forms.
   - **Derive a type from a function's or hook's signature only in a wrapper that forwards to it.** That covers `Parameters`, `ReturnType` and an indexed member of either.
   - **An alias the code declares doesn't make a derived form its own.**
