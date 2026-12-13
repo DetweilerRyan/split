@@ -275,7 +275,9 @@ describe('createRetainedCache', () => {
     calls[0]?.resolve();
     await settled();
     calls[0]?.busy();
+    calls[0]?.ignoreStops();
 
+    // Evicted while it waits to rest; the wait it stopped is still called back.
     scheduler.advance(10);
     calls[0]?.idle();
     scheduler.advance(10);

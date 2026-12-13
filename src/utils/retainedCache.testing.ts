@@ -20,6 +20,11 @@ export type ControlledLoad<Key> = {
   readonly idle: () => void;
   /** Makes the value's `callback` throw from now on, after recording its event. */
   readonly throwFrom: (callback: Throwing) => void;
+  /**
+   * Makes stopping a wait do nothing from now on, so `idle` still calls it back, as an event
+   * emitter that calls a copy of its listeners can, after one of them stops another.
+   */
+  readonly ignoreStops: () => void;
 };
 
 /**
@@ -39,6 +44,7 @@ export function controlledLoads<Key extends string>(): {
     const throwing = new Set<Throwing>();
     const waiting = new Set<() => void>();
     let isIdle = true;
+    let stopsIgnored = false;
 
     function happen(event: LoadEvent) {
       events.push(event);
@@ -55,7 +61,7 @@ export function controlledLoads<Key extends string>(): {
         }
         waiting.add(done);
         return () => {
-          waiting.delete(done);
+          if (!stopsIgnored) waiting.delete(done);
         };
       },
       rest: () => happen('rest'),
@@ -81,6 +87,9 @@ export function controlledLoads<Key extends string>(): {
         },
         throwFrom: (callback) => {
           throwing.add(callback);
+        },
+        ignoreStops: () => {
+          stopsIgnored = true;
         },
       });
     });

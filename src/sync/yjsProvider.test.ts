@@ -563,6 +563,20 @@ describe('room sync provider selection', () => {
     },
   );
 
+  it('refuses a restore time no timer keeps, before it enters the room', async () => {
+    mockLiveblocks();
+
+    await expect(
+      openRoom(roomIdSchema.parse('split-tm'), { ...roomConfig, restoreWithinMs: 1.5 }, roomDeps()),
+    ).rejects.toThrow(
+      new RangeError(
+        'A timer\'s delay must be a whole number of milliseconds from 0 to 2147483647, not "1.5".',
+      ),
+    );
+    expect(mocks.createClient).not.toHaveBeenCalled();
+    expect(mocks.IndexeddbPersistence).not.toHaveBeenCalled();
+  });
+
   it('stops timing the restore once the room is restored', async () => {
     mockLiveblocks();
     const scheduler = fakeScheduler();
