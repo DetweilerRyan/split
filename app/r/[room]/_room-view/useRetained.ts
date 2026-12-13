@@ -1,3 +1,5 @@
+// Why this hook retains the way it does, its sources and the options not taken are in
+// useRetained.meta.md beside it; read that only when changing or questioning the hook.
 import { use, useEffect, useState } from 'react';
 
 /** Values kept while something retains them: what `useRetained` reads and retains. */
