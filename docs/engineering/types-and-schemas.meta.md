@@ -70,7 +70,7 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - **Why:** it had read as `''`, hiding what a peer stored until someone wrote over it. The owner's [decision](https://github.com/DetweilerRyan/split/issues/183#issuecomment-7294551530) of 2026-11-30, above, is that a peer's value isn't hidden and then overwritten.
   - **Found by** an independent review of #183's first pull request.
   - **On 2026-12-01, that generic schema only read.** Its transform ran one way, so a write went through the bare codec.
-- **The never-parse-in-render rule lives in [React](react.md#code-design-principles),** which owns how a component handles values; this document points to it. [`render/no-parse`](../../scripts/lint/render.md) has checked it since 2026-12-01.
+- **The never-parse-in-render rule lives in [React](react.md#code-design-principles),** which owns how a component handles values; this document points to it. [`render/no-parse`](../../scripts/lint/render.readme.md) has checked it since 2026-12-01.
 - **What would reopen it:** a free-text field whose raw text the UI can't show. Or an enum-like field whose stored value a person needs to see.
 
 ### The environment

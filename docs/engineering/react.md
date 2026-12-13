@@ -162,7 +162,7 @@ How each of the [code design principles](code-design-principles.md) applies to a
   - **Take an amount or a rate in a text field with `inputMode="decimal"`,** not `<input type="number">`.
   - _(client)_ **Use a [`DecimalInput`](../../app/r/[room]/_room-view/DecimalInput.tsx) for one written as soon as the person leaves it.** A field in a form that's submitted reads its text on submit.
   - _(client)_ **Decode what's typed with `amountFromField` or `rateFromField`.**
-  - **Never parse a value while a component or hook renders.** Take the value already decoded, from a prop or the snapshot. [`render/no-parse`](../../scripts/lint/render.md) reports a parse call there.
+  - **Never parse a value while a component or hook renders.** Take the value already decoded, from a prop or the snapshot. [`render/no-parse`](../../scripts/lint/render.readme.md) reports a parse call there.
   - **Show a value that didn't decode as its text, followed by [`UnreadableNote`](../../app/r/[room]/_room-view/UnreadableNote.tsx),** naming what it should have been, such as a website.
     - **Where space is tight, show the text alone.**
   - **Don't link or format a value that didn't decode.**

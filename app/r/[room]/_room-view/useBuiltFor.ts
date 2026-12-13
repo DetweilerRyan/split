@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 /**
  * What `build` makes from `source`, kept while `source` stays the same and built again when it
- * changes. useBuiltFor.md beside it says what it guarantees, how to use it, and the rules for
- * callers.
+ * changes. useBuiltFor.readme.md beside it says what it guarantees, how to use it, and the rules
+ * for callers.
  */
 export function useBuiltFor<Source, Built>(
   source: Source,

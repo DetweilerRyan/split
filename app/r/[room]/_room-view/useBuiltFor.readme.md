@@ -25,7 +25,7 @@ function InboxRoot({ mailbox }: InboxRootProps) {
   - the result keeps one identity for as long as the source is the same, compared with `===`;
   - when the source changes, it builds again in the same render, so no render shows a result built for the old source;
   - `build` is called only on the first render and when the source changes. A new `build` function on each render doesn't rebuild.
-- **Pair it with [`useRetained`](useRetained.md)** when the source is a retained value. `useRetained` can replace the value its render read, and `useBuiltFor` then builds for the new one.
+- **Pair it with [`useRetained`](useRetained.readme.md)** when the source is a retained value. `useRetained` can replace the value its render read, and `useBuiltFor` then builds for the new one.
 - **Use `key` instead** when the whole subtree should start afresh for each source, such as one component per room. Use `useBuiltFor` when the component's own state, or its children's, should survive the change. The room's root uses both: `key={roomId}` for each room, and `useBuiltFor` for a provider replaced within one room.
 
 ## Rules

@@ -1,6 +1,6 @@
 /**
  * Installs `temporal-polyfill`'s global `Temporal` where the browser has none, and resolves once it's
- * there. temporal.md says who loads it, and the rules for using it.
+ * there. temporal.readme.md says who loads it, and the rules for using it.
  */
 export async function loadTemporalPolyfill(
   global: object = globalThis,

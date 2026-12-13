@@ -66,6 +66,6 @@ A property's predicate is the function passed as the last argument of `fc.proper
 - **Whether a helper a predicate calls asserts anything.**
 - **An `fc.assert` on an async property that isn't awaited.** A type-aware linter's `typescript/no-floating-promises` reports it.
 
-## Changing it
+## Changing this document
 
 Why the rules work as they do is in [property.meta.md](property.meta.md). Read it only when changing or questioning a rule.

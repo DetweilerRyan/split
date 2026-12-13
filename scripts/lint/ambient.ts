@@ -1,6 +1,7 @@
 // A local oxlint JS plugin that keeps types from being published to every file. Its one rule,
 // `ambient/no-global-declarations`, reports each way a file can give every file a type with no
-// import for rev-dep to check. ambient.md beside this file says what it reports and how to fix it.
+// import for rev-dep to check. ambient.readme.md beside this file says what it reports and how to
+// fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
 import type { NodeOf, Rule } from './rule.ts';

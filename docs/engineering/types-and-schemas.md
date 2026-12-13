@@ -120,7 +120,7 @@ Serves [_contained state_](code-design-principles.md#2-contained-state-keep-stat
 
 To meet both:
 
-- **Write each type readonly, level by level, as `readonly/types` requires.** [Its README](../../scripts/lint/readonly.md) lists what it reports and what to write instead, and allows a mutable working value in a variable declared inside a function.
+- **Write each type readonly, level by level, as `readonly/types` requires.** [Its README](../../scripts/lint/readonly.readme.md) lists what it reports and what to write instead, and allows a mutable working value in a variable declared inside a function.
 - **Don't change a readonly value in place.** Build a new one with `map`, `filter`, spread or a sorted copy.
 - **Give a zod schema that owns a type `.readonly()`** on each object and array, so `z.infer` gives a readonly type.
 - **Clear the `readOnly` that `.readonly()` adds where a schema's JSON Schema is served,** as an MCP tool's input is, with `.meta({ readOnly: undefined })`. A client told a field is `readOnly` leaves it out.

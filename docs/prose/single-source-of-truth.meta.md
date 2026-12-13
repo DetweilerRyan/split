@@ -45,3 +45,16 @@ The reasons for [Single source of truth](single-source-of-truth.md)'s rules. The
 - **The cost:** a gist is a second copy, so it can drift. The rule that a change updates the gist is what keeps them in step. [#386](https://github.com/DetweilerRyan/split/pull/386)'s first review found two gists that already read differently from their rules.
 - **Option not taken:** a link alone. It kept one copy, but the principle didn't read on its own.
 - **Reopen when:** a gist is found out of step with its rule after a change to that rule.
+
+## A module's usage document
+
+- **Asked for by the owner** in a Claude Code session on 2026-12-13, recorded on [#391](https://github.com/DetweilerRyan/split/issues/391): "would it be more clear if we named these usage sidecars as <module>.readme.md?" The owner then chose to make the change in its own pull request, after [#389](https://github.com/DetweilerRyan/split/pull/389) merged. **(house choice)**
+- **Why `.readme.md`:**
+  - the name says what the file is at a glance;
+  - it matches the repository's dotted role suffixes, such as `.test.ts`, `.stories.tsx` and `.meta.md`;
+  - a check can find every usage document by its name.
+- **What it replaced:** on 2026-12-13, eleven modules' usage documents were named `<module>.md`, an unwritten form, and no rule named them. Seven were the lint plugins' under `scripts/lint/`; the others were `scripts/stop-hook.md`, `src/polyfills/temporal.md`, and #389's `useRetained.md` and `useBuiltFor.md`. #391 renamed them all.
+- **A folder's overview stays `README.md`,** as #391 set. It describes a folder rather than one module, and GitHub shows it on the folder's page.
+- **Option not taken:** keeping `<module>.md`, the unwritten form until then. It didn't say what the file is.
+- **Left out:** a lint check that every usage document links its sidecar, which #391 kept out of its scope.
+- **Reopen when:** a usage document is wanted for something that isn't one module, such as a group of modules without a folder of their own.

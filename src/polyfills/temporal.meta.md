@@ -1,6 +1,6 @@
 # Temporal polyfill: reasons
 
-The reasons for [the Temporal polyfill](temporal.md).
+The reasons for [the Temporal polyfill](temporal.readme.md).
 
 Each description of the polyfill's code below is as [#215](https://github.com/DetweilerRyan/split/pull/215), #183's second pull request, left it on 2026-12-01. On 2026-12-11, `package.json` still pinned `temporal-polyfill` 1.0.8.
 

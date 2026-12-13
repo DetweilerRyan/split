@@ -1,6 +1,6 @@
 # `readonly/types`: reasons
 
-Why the [`readonly/types`](readonly.md) rule works the way it does, and what it doesn't do. Read this only when changing or questioning the rule. Using it needs nothing from this file.
+Why the [`readonly/types`](readonly.readme.md) rule works the way it does, and what it doesn't do. Read this only when changing or questioning the rule. Using it needs nothing from this file.
 
 Each description of the rule below is as it stood on 2026-11-25, when [#134](https://github.com/DetweilerRyan/split/pull/134) merged.
 
