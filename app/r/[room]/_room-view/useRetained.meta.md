@@ -1,8 +1,8 @@
 # `useRetained`: reasons and sources
 
-Why [`useRetained`](useRetained.ts) retains a cache entry the way it does, the sources behind it, and the options not taken. Read this only when changing or questioning the hook. Using it needs nothing from this file.
+Why [`useRetained`](useRetained.ts) retains a cache entry the way it does, the sources behind it, and the options not taken. Read this only when changing or questioning the hook. [`useRetained.md`](useRetained.md) says what the hook is for and how to use it.
 
-The owner asked for this sidecar on [#389](https://github.com/DetweilerRyan/split/pull/389) ([comment](https://github.com/DetweilerRyan/split/pull/389#discussion_r4905068365)): "write an md side car for this file."
+The owner asked for this sidecar on [#389](https://github.com/DetweilerRyan/split/pull/389) ([comment](https://github.com/DetweilerRyan/split/pull/389#discussion_r4905068365)): "write an md side car for this file." Then clarified ([comment](https://github.com/DetweilerRyan/split/pull/389#issuecomment-7676123644)): "I meant for a useRetained.md sidecar that documents what problem it exsits to solve and how to use it and possibly what code design principles it enableds or uses. the meta.md sidecar is likely also relevant to add especially if there are plans for improving it or generalizing it further in the future."
 
 Each description of the hook below is as #389 left it on 2026-12-13. The hook came from [#378](https://github.com/DetweilerRyan/split/issues/378), which the owner opened after calling the room cache's growth a memory leak on #377 ([comment](https://github.com/DetweilerRyan/split/pull/377#discussion_r4899625758)): "we will need a generalized solution to this problem if not for this benign memory leak but for use cases in the future."
 
@@ -27,7 +27,6 @@ Each case below is one of [`useRetained.browser.test.tsx`](useRetained.browser.t
 
 ## Holding the replaced value in state
 
-- **The case:** the cache can drop an entry between the render that read it and the commit that retains it, such as when its delay ends just then. The retain then loads it afresh, and the hook must show that value, not the dropped one.
 - **On 2026-12-13, `useRetained` kept the retained value in state, keyed by the key it was retained for.** The first version on #389 forced a re-render instead. Its browser test showed the re-render got the dropped promise back: the React Compiler memoizes `read(key)` until `read` or `key` changes, and neither had.
 - **Not taken: a forced re-render that calls `read(key)` again,** for that reason.
 - **The root rebuilds its wiring for the new value** with [`useBuiltFor`](useBuiltFor.ts), whose browser test drives this case through the real cache.
@@ -47,4 +46,13 @@ Each case below is one of [`useRetained.browser.test.tsx`](useRetained.browser.t
 
 - **On 2026-12-13, the room's root was `useRetained`'s only user.** [Code layout](../../../../docs/engineering/code-layout.md) keeps code beside its one user, and the lint check `check-shared-folders` fails a module in `src/hooks/` that fewer than two folders import.
 - **Only the cache is shared:** `createRetainedCache` is in `src/utils/` from the start, as the owner decided on #378: "a reusable, generalized solution, in `src/utils/` from the start." It has no React in it.
-- **What would move the hook:** a second route or folder that retains a cached value while it shows it. It would then move to `src/hooks/`.
+
+## Improving or generalizing it
+
+Open options and known limits, as #389 left the hook and its cache on 2026-12-13. None is planned.
+
+- **Moving it to `src/hooks/`:** open once a second folder retains a cached value while it shows it, such as a second route. `check-shared-folders` then allows it there, and code layout's rule moves it.
+- **Other kinds of value:** open. `createRetainedCache` took any value whose load says how to rest, wake and dispose of it, and when it's idle. A second kind, such as another live subscription, would need its own cache from a root, and could share this hook.
+- **One replacement at a time:** on 2026-12-13, `useRetained` held at most one replaced value, for the key it last read. A key that changed and came back read the cache again, at the cost of a render. No caller changed its key, so nothing measured that cost.
+- **A full room reopened within 5 s isn't reconnected:** on 2026-12-13, the cache woke only a resting value, and a room rests 5 s after nothing shows it. A room Liveblocks turned away as full, shown again sooner, stayed turned away until a reload or until it was let go again. Not taken on #389: waking on every retain, which calls `wake` on values that never rested.
+- **Retaining several keys at once:** not considered on #389. A screen that shows a list of cached values would need a hook over many keys, or one component per key.
