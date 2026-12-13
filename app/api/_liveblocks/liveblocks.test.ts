@@ -268,7 +268,7 @@ describe('liveblocksRoomTokenIssuer', () => {
 
       expect(error).toStrictEqual(
         new ServerNotSetUpError(
-          `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "${String(status)}" with "{"error":"Forbidden"}".`,
+          `Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "${String(status)}" with "{\\"error\\":\\"Forbidden\\"}".`,
           { cause: new RoomServiceError(status, '{"error":"Forbidden"}') },
         ),
       );

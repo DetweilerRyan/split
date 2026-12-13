@@ -15,6 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { requireStarted } from './spawned.ts';
 
 /** A module's test files beside it, by path from the repository root, by kind. */
 export type ModuleTests = {
@@ -176,9 +177,7 @@ if (import.meta.main) {
     root,
     (args) => {
       const result = spawnSync(vitest, args, { cwd: root, stdio: 'inherit' });
-      if (result.error !== undefined) {
-        throw new Error(`Couldn't run Vitest: ${result.error.message}`, { cause: result.error });
-      }
+      requireStarted('Vitest', result.error);
       return result.status ?? 1;
     },
     console,
