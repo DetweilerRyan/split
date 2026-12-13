@@ -141,6 +141,10 @@ function Page({
       <button onClick={() => setSheet('open')}>Join</button>
       <input ref={name} aria-label="Your name" />
       <button onClick={() => onTapBehind(sheet !== 'none')}>Save draft</button>
+      {/* Like a tap on something that isn't a control, it leaves focus where it is. */}
+      <button onMouseDown={(event) => event.preventDefault()} onClick={() => setSheet('none')}>
+        Drop the sheet
+      </button>
       {sheet !== 'none' && (
         <Sheet
           title={title}
@@ -465,9 +469,12 @@ describe('Sheet', () => {
   });
 
   it('hands the page back as soon as it starts to slide away', async () => {
-    const { screen, sheet, heading, opener, onGone } = await openSheet({ content: rows });
+    const { screen, sheet, heading, opener, openTop, onGone } = await openSheet({ content: rows });
     const headingElement = heading.element();
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await expect
+      .poll(() => headingElement.getBoundingClientRect().top)
+      .toBeGreaterThan((openTop ?? 0) + 20);
     // Each read at once, with no retry, while the sheet is still on screen.
     expect(document.activeElement).toBe(opener.element());
     expect(await dialogsInAccessibilityTree()).toBe(0);
@@ -477,6 +484,23 @@ describe('Sheet', () => {
     );
     expect(onScreen(headingElement)).toBe(true);
     expect(onGone).not.toHaveBeenCalled();
+  });
+
+  it('moves focus only once when its caller drops it mid-slide', async () => {
+    const { screen, sheet, heading, openTop, onGone } = await openSheet({ focus: 'name' });
+    const name = screen.getByRole('textbox', { name: 'Your name' });
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await expect.element(name).toHaveFocus();
+    await expect
+      .poll(() => heading.element().getBoundingClientRect().top)
+      .toBeGreaterThan((openTop ?? 0) + 20);
+    // The person taps somewhere that isn't a control, which leaves nothing focused, then the page
+    // drops the sheet on its way out. Focusing the field again would open a phone's keyboard.
+    name.element().blur();
+    await userEvent.click(screen.getByRole('button', { name: 'Drop the sheet' }));
+    await expect.element(sheet).not.toBeInTheDocument();
+    expect(onGone).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('rises again from where it is when its opener is tapped as it slides away', async () => {

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { IdentityModal } from './IdentityModal';
+import { useSheetCaller } from '@/components/ui/Sheet.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 const ryan = participantNamed('Ryan', 0);
@@ -13,6 +14,15 @@ const scheduler = fakeScheduler();
 
 const meta = {
   component: IdentityModal,
+  // The story holds the sheet as its caller must, so its close, Escape and swipe work: it leaves,
+  // then it's gone. `open` below is only where it starts.
+  render: function Render(args) {
+    const caller = useSheetCaller(args);
+    if (!caller.shown) return <></>;
+    return (
+      <IdentityModal {...args} open={caller.open} onClose={caller.onClose} onGone={caller.onGone} />
+    );
+  },
   args: {
     participants: [ryan, sam, jo],
     activeId: sam.id,

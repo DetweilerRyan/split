@@ -1,11 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { fn } from 'storybook/test';
 import { Sheet } from './Sheet';
+import { useSheetCaller } from './Sheet.testing';
 
 const smallPhone = { viewport: { value: 'smallPhone', isRotated: false } } as const;
 
 const meta = {
   component: Sheet,
+  // The story holds the sheet as its caller must, so its close, Escape and swipe work: it leaves,
+  // then it's gone. `open` below is only where it starts.
+  render: function Render(args) {
+    const caller = useSheetCaller(args);
+    if (!caller.shown) return <></>;
+    return <Sheet {...args} open={caller.open} onClose={caller.onClose} onGone={caller.onGone} />;
+  },
   args: {
     title: 'There’s already an account named Bob. Is that you?',
     applies: 'nothing',

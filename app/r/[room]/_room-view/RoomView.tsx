@@ -12,10 +12,6 @@ import type {
 import type { RoomId } from '@/domain/room/roomId';
 import { useReceiptStore } from './useReceiptStore';
 
-/**
- * What a dialog's slot is given. The room renders it only while it's open, so its state resets when
- * it closes. Its dialog also shows the toast, which the page hides meanwhile.
- */
 /** What each sheet the room shows is given: `Sheet`'s `open`, `onClose` and `onGone`. */
 type DialogProps = {
   readonly open: boolean;
@@ -235,7 +231,7 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
       <ToastContext value={toast}>
         {sheets.shown === 'identity' &&
           slots.identityModal({
-            ...sheets.props('identity'),
+            ...sheets.props,
             participants: snapshot.participants,
             activeId: identity.activeId,
             onSelect: identity.choose,
@@ -244,7 +240,7 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
           })}
         {sheets.shown === 'details' &&
           slots.restaurantModal({
-            ...sheets.props('details'),
+            ...sheets.props,
             title: snapshot.title,
             purchasedAt: snapshot.purchasedAt,
             mealType: snapshot.mealType,
@@ -254,7 +250,7 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
           })}
         {sheets.shown === 'share' &&
           slots.shareModal({
-            ...sheets.props('share'),
+            ...sheets.props,
             url: sharing.url,
             onCopy: sharing.copyLink,
           })}
@@ -276,24 +272,23 @@ type RoomSheet = { readonly name: SheetName; readonly open: boolean } | null;
 /**
  * Which sheet the room shows. Showing a sheet that's on its way out brings it back up from where it
  * is. Showing another replaces it at once, so the one leaving goes without finishing its slide.
+ *
+ * Only the sheet shown is mounted, and a sheet calls `onClose` and `onGone` only while it's mounted,
+ * so a call always comes from the sheet shown, and none checks which sheet it came from. Each sheet
+ * is given the same `props`. Its state resets once it's gone, since the room unmounts it.
  */
 function useRoomSheet() {
   const [sheet, setSheet] = useState<RoomSheet>(null);
-
-  function update(name: SheetName, next: (sheet: NonNullable<RoomSheet>) => RoomSheet) {
-    setSheet((current) => (current?.name === name ? next(current) : current));
-  }
-
   return {
     shown: sheet?.name,
     /** Whether a sheet is up, and makes the page behind it inert. */
     up: sheet?.open === true,
     show: (name: SheetName) => setSheet({ name, open: true }),
-    /** What the sheet named `name` is given to open and close it. */
-    props: (name: SheetName): DialogProps => ({
-      open: sheet?.name === name && sheet.open,
-      onClose: () => update(name, (current) => ({ ...current, open: false })),
-      onGone: () => update(name, () => null),
-    }),
+    /** What the sheet shown is given to open and close it. */
+    props: {
+      open: sheet?.open === true,
+      onClose: () => setSheet((current) => (current === null ? null : { ...current, open: false })),
+      onGone: () => setSheet(null),
+    } satisfies DialogProps,
   };
 }

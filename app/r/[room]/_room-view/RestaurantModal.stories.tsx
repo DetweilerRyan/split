@@ -3,6 +3,7 @@ import { expect, fn } from 'storybook/test';
 import { roomSnapshotOf } from '@/sync/receiptStore.testing';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { RestaurantModal } from './RestaurantModal';
+import { useSheetCaller } from '@/components/ui/Sheet.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** The restaurant's details in a room that stores `meta`, as the room stores them. */
@@ -19,6 +20,20 @@ const { wrapper: ViewerLocale } = fakeViewerLocale();
 
 const meta = {
   component: RestaurantModal,
+  // The story holds the sheet as its caller must, so its close, Escape and swipe work: it leaves,
+  // then it's gone. `open` below is only where it starts.
+  render: function Render(args) {
+    const caller = useSheetCaller(args);
+    if (!caller.shown) return <></>;
+    return (
+      <RestaurantModal
+        {...args}
+        open={caller.open}
+        onClose={caller.onClose}
+        onGone={caller.onGone}
+      />
+    );
+  },
   decorators: [
     (Story) => (
       <ViewerLocale>
