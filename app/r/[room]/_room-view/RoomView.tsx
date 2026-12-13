@@ -139,7 +139,10 @@ export type RoomViewDeps = {
   readonly scheduler: {
     /** The time in milliseconds on a monotonic clock, which only measures how long passed. */
     readonly now: () => number;
-    /** Calls `done` after `ms` milliseconds. Returns a function that cancels it, if it hasn't run. */
+    /**
+     * Calls `done` after `ms` milliseconds, a whole number from 0 to `MAX_DELAY_MS`. Returns a
+     * function that cancels it, if it hasn't run.
+     */
     readonly after: (ms: number, done: () => void) => () => void;
   };
   /** The identity you last used in each room, kept on this device. */

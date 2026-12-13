@@ -9,7 +9,7 @@ import { useReceiptStore } from './useReceiptStore';
 
 /**
  * Gets the rate from `base` to `quote`, and the day it's from, or `null` for the day when the
- * provider named none. `null` when it gave none.
+ * provider named none or it didn't decode. `null` when it gave none.
  */
 type GetRate = (
   base: CurrencyCode,
