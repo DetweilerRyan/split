@@ -1,5 +1,5 @@
-import { CalendarDays, Globe, MapPin, Phone, Utensils, X } from 'lucide-react';
-import { ModalDialog } from './ModalDialog';
+import { CalendarDays, Globe, MapPin, Phone, Utensils } from 'lucide-react';
+import { Sheet } from './Sheet';
 import { UnreadableNote } from './UnreadableNote';
 import { purchaseTimeText } from '@/domain/receipt/mealInfo';
 import { mapsLink, phoneLink } from '@/domain/receipt/restaurantLinks';
@@ -78,26 +78,15 @@ function detailRows(details: RestaurantDetails, locale: Locale) {
   return rows;
 }
 
+/** What the receipt says about the restaurant, in a sheet named after it. */
 export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModalProps) {
   const { locale } = useViewerLocale();
   const rows = detailRows(details, locale);
 
   return (
-    <ModalDialog labelledBy="restaurant-title" onClose={onClose}>
-      <div className="flex items-start justify-between gap-2">
-        <h2 id="restaurant-title" className="text-lg font-extrabold">
-          {details.title}
-        </h2>
-        <button
-          aria-label="Close restaurant details"
-          className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-          onClick={onClose}
-        >
-          <X size={18} />
-        </button>
-      </div>
+    <Sheet title={details.title} applies="nothing" onClose={onClose}>
       {rows.length > 0 ? (
-        <dl className="mt-3 space-y-3">
+        <dl className="mt-2 space-y-3">
           {rows.map(({ icon: Icon, label, value, link, unreadable }) => (
             // A <dl>'s row may hold only its <dt> and <dd>s, so the icon sits inside the <dt>,
             // placed in the row's left padding.
@@ -133,11 +122,11 @@ export function RestaurantModal({ roomId, onClose, ...details }: RestaurantModal
           ))}
         </dl>
       ) : (
-        <p className="mt-3 text-sm text-slate-500">
+        <p className="mt-2 text-sm text-slate-500">
           No restaurant details were found on this receipt.
         </p>
       )}
       <p className="mt-4 truncate font-mono text-xs text-slate-500">room: {roomId}</p>
-    </ModalDialog>
+    </Sheet>
   );
 }

@@ -1,5 +1,5 @@
-import { Copy, X } from 'lucide-react';
-import { ModalDialog } from './ModalDialog';
+import { Copy } from 'lucide-react';
+import { Sheet } from './Sheet';
 import { qrSvgPath } from '@/utils/qr';
 
 type ShareModalProps = {
@@ -8,26 +8,13 @@ type ShareModalProps = {
   readonly onCopy: () => void;
 };
 
+/** The room's link, in a sheet: as a code to scan, and as text to copy. */
 export function ShareModal({ url, onClose, onCopy }: ShareModalProps) {
   const qr = qrSvgPath(url);
 
   return (
-    <ModalDialog labelledBy="share-title" onClose={onClose}>
-      <div className="flex items-start justify-between">
-        <div>
-          <h2 id="share-title" className="text-lg font-extrabold">
-            Share this room
-          </h2>
-          <p className="text-xs text-slate-500">Scan the code or copy the link to join.</p>
-        </div>
-        <button
-          aria-label="Close"
-          className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-          onClick={onClose}
-        >
-          <X size={18} />
-        </button>
-      </div>
+    <Sheet title="Share this room" applies="nothing" onClose={onClose}>
+      <p className="text-xs text-slate-500">Scan the code or copy the link to join.</p>
       <svg
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The QR code is drawn as an SVG path; role="img" names it as one image.
         role="img"
@@ -40,15 +27,15 @@ export function ShareModal({ url, onClose, onCopy }: ShareModalProps) {
         <path d={qr.path} fill="#0f172a" />
       </svg>
       <input
-        className="input font-mono text-xs"
+        className="min-h-11 input font-mono text-xs"
         readOnly
         value={url}
         aria-label="Room link"
         onFocus={(event) => event.currentTarget.select()}
       />
-      <button className="mt-3 button-primary w-full justify-center" onClick={onCopy}>
+      <button className="mt-3 button-primary min-h-11 w-full justify-center" onClick={onCopy}>
         <Copy size={14} /> Copy link
       </button>
-    </ModalDialog>
+    </Sheet>
   );
 }

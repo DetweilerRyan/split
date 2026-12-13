@@ -11,7 +11,7 @@ describe('Sheet with reduced motion', () => {
     await commands.emulateReducedMotion(true);
     onTestFinished(() => commands.emulateReducedMotion(false));
     const screen = await render(
-      <Sheet title={title} onClose={vi.fn()}>
+      <Sheet title={title} applies="nothing" onClose={vi.fn()}>
         <button>Yes, I’m Bob</button>
       </Sheet>,
     );
@@ -25,7 +25,7 @@ describe('Sheet with reduced motion', () => {
     onTestFinished(() => commands.emulateReducedMotion(false));
     const onClose = vi.fn();
     const screen = await render(
-      <Sheet title={title} onClose={onClose}>
+      <Sheet title={title} applies="nothing" onClose={onClose}>
         <button>Yes, I’m Bob</button>
       </Sheet>,
     );

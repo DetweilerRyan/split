@@ -58,13 +58,14 @@ export function useIdentity(
     setPickerOpen(false);
   }
 
+  // Choosing leaves the picker open: the picker closes itself, so it can leave the screen the way
+  // it came, and then calls `closePicker`.
   function choose(id: ParticipantId) {
     setActiveId(id);
-    setPickerOpen(false);
   }
 
   // Adding a name already on the bill chooses that person instead. A name that names nobody adds
-  // nobody and leaves the picker open: the picker says why beside its field before it gets here.
+  // nobody: the picker says why beside its field before it gets here.
   function add(name: string) {
     const participant = registrar.store.addParticipant(name) ?? findParticipant(participants, name);
     if (participant !== undefined) choose(participant.id);

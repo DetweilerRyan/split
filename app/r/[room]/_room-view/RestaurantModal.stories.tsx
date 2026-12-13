@@ -44,10 +44,8 @@ type Story = StoryObj<typeof meta>;
 
 /** Every detail the receipt can have, each linked where it can be. */
 export const AllDetails: Story = {
-  play: async ({ canvas, userEvent, args }) => {
+  play: async ({ canvas }) => {
     await expect(canvas.getByRole('link', { name: '+39 06 581 2260' })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Close restaurant details' }));
-    await expect(args.onClose).toHaveBeenCalledOnce();
   },
 };
 

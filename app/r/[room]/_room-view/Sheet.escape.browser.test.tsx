@@ -12,7 +12,7 @@ describe('Sheet on Escape, before any tap', () => {
   it('scrolls closed on Escape, rather than vanishing at once, even pressed twice', async () => {
     const onClose = vi.fn();
     const screen = await render(
-      <Sheet title={title} onClose={onClose}>
+      <Sheet title={title} applies="nothing" onClose={onClose}>
         <p>Bob joined 5 minutes ago.</p>
       </Sheet>,
     );
@@ -24,5 +24,24 @@ describe('Sheet on Escape, before any tap', () => {
     // Read at once, with no retry: a sheet the browser closed itself would already be shut.
     expect(dialog.open).toBe(true);
     await expect.poll(() => onClose.mock.calls.length).toBe(1);
+  });
+
+  it('asks again on a second Escape, and stays open when the person says no both times', async () => {
+    const onClose = vi.fn();
+    const warning = {
+      question: 'Discard the name you typed?',
+      confirm: vi.fn<(question: string) => boolean>(() => false),
+    };
+    const screen = await render(
+      <Sheet title={title} applies="nothing" onClose={onClose} discardWarning={warning}>
+        <p>Bob joined 5 minutes ago.</p>
+      </Sheet>,
+    );
+    const sheet = screen.getByRole('dialog', { name: title });
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+    await userEvent.keyboard('{Escape}{Escape}');
+    expect(warning.confirm).toHaveBeenCalledTimes(2);
+    await expect.element(sheet).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

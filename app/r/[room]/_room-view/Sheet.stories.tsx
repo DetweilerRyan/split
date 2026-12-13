@@ -8,6 +8,7 @@ const meta = {
   component: Sheet,
   args: {
     title: 'There’s already a Bob on this receipt. Is that you?',
+    applies: 'nothing',
     onClose: fn(),
     children: (
       <div className="space-y-3">
@@ -27,6 +28,18 @@ export const Open: Story = {};
 
 /** Open on a small phone, where the title wraps. */
 export const OpenSmallPhone: Story = { globals: smallPhone };
+
+/** A sheet whose changes apply as they're made, which closes with Done. */
+export const ClosesWithDone: Story = {
+  args: {
+    title: 'Who are you on this bill?',
+    applies: 'atOnce',
+    children: <p className="text-sm text-slate-600">Pick your name, or add it.</p>,
+  },
+};
+
+/** The same on a small phone. */
+export const ClosesWithDoneSmallPhone: Story = { ...ClosesWithDone, globals: smallPhone };
 
 const people = [
   'Ana',
