@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
 /**
- * What `build` makes from `source`, made on the first render and kept, so it keeps one identity
- * while `source` does. It's built again only when `source` changes, such as a room's provider that
- * `useRetained` replaced because the cache dropped the one a render read before it committed.
+ * What `build` makes from `source`, kept while `source` stays the same and built again when it
+ * changes. useBuiltFor.md beside it says what it guarantees, how to use it, and the rules for
+ * callers.
  */
 export function useBuiltFor<Source, Built>(
   source: Source,
