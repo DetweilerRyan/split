@@ -26,7 +26,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 - **Put each motion test in its module's motion file.** The technique decides, not the feature.
 - **Keep a test that checks only the outcome in the module's other browser test.** Do so even when motion produces the outcome, such as a gap held until the person scrolls.
-- **Waiting for animations to finish, then checking only the outcome, doesn't make a test a motion test.** [Component and hook testing](component-and-hook-testing.md#writing-one) owns that wait.
+- **Waiting for animations to start or to finish, then checking only the outcome, doesn't make a test a motion test.** [Component and hook testing](component-and-hook-testing.md#writing-one) owns that wait.
 
   ```ts
   // ✅ In VoucherList.motion.browser.test.tsx: it records what the change plays
@@ -42,9 +42,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   // ✅ In VoucherList.browser.test.tsx: it waits for the animations, then checks only where the vouchers end up
   it('closes the gap a redeemed voucher left at a tap', async () => {
     await expect.element(screen.getByText('SPRING10')).not.toBeInTheDocument();
-    await expect
-      .poll(() => document.getAnimations().filter(({ playState }) => playState === 'running'))
-      .toStrictEqual([]);
+    await animationsEnd(); // as component and hook testing says
     await userEvent.click(screen.getByRole('heading', { name: 'Vouchers' }));
     await expect.poll(() => voucherTop('AUTUMN5')).toBe(120);
   });
@@ -75,10 +73,10 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **Ask the page which animations it plays, through `document.getAnimations()`.**
   - It returns CSS animations and transitions, and a view transition's animations on its pseudo-elements.
   - No event announces a view transition's animations, so read the page at every frame.
-- **Record what a change plays over a fixed window, started before the change.** A view transition starts a few frames after the change, so one look can miss it.
+- **Record what a change plays over a fixed window, started before the change.** One look can miss a view transition's animations, which start after the change, as [component and hook testing](component-and-hook-testing.md#writing-one) says.
   - **[Component and hook testing](component-and-hook-testing.md#writing-one) lists this window among the exceptions to its ban on waits of your own.**
   - **Make the window long enough for any animation the change could play to start and finish.**
-  - **The window doesn't extend to sleeping before an assertion,** as [component and hook testing](component-and-hook-testing.md#writing-one) says.
+  - **You may rely on the window in an assertion after it.** Don't start a window only to wait.
 - **Read each token from the page's computed style,** so the test follows the stylesheet.
   - **Compare a `linear()` easing by its stops' outputs.** The browser may write in where each stop falls. This holds while the tokens' stops are evenly spaced, as they are.
 
@@ -101,7 +99,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **When a test needs a particular frame, seek to it: pause each animation and set its `currentTime`.** Fake clocks don't drive CSS animations or view transitions, and a sleep lands on a different frame each run.
 
   ```ts
-  // ✅ The slide, held at its middle
+  // ✅ The slide, held at its middle, once it has started (component and hook testing says how to wait for that)
   for (const animation of document.getAnimations()) {
     animation.pause();
     animation.currentTime = Number(animation.effect?.getTiming().duration) / 2;
