@@ -59,14 +59,25 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 - **Give a test that needs a fresh page a file of its own,** named `<Component>.<topic>.browser.test.tsx`. Vitest runs a file's tests in one page, so a page's state, such as user activation, carries from test to test. Cleanup doesn't reset it.
 - **Rely on the browser project's setup file for the app's stylesheet,** which runs before every test, so visibility reflects the real styles. Don't import the stylesheet in a test.
 - **Interact with `userEvent` from `vitest/browser`.** Don't add `@testing-library/user-event`, and don't dispatch DOM events by hand.
-- **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own. Two exceptions: waiting for animations to finish, below, and [Motion testing](motion-testing.md#writing-one)'s recording window.
-- **Wait for animations to finish before asserting on what they leave, not for time to pass.** Await each animation's `finished`, or poll until none is running. An assertion made while a change plays sees a valid in-between state, and flakes.
+- **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own. Two exceptions: waiting for animations to start or to finish, below, and [Motion testing](motion-testing.md#writing-one)'s recording window.
+- **Wait for animations to start or to finish, not for time to pass.**
+  - **Start the wait once the change has shown,** such as after `expect.element` sees its outcome. A view transition starts a few frames after the change, so a poll straight after it can pass before anything plays.
+  - **Wait for an animation to start when the test needs one running,** such as to pause or seek it.
+  - **Wait for them to finish before asserting on what they leave.** Await each animation's `finished`, or poll until none is running. An assertion made while a change plays sees a valid in-between state, and flakes.
 
   ```ts
-  // ✅ Waits for what plays
+  // ✅ Once the change shows, waits for what plays to finish
+  await expect.element(screen.getByText('SPRING10')).not.toBeInTheDocument();
   await expect
     .poll(() => document.getAnimations().filter(({ playState }) => playState === 'running'))
     .toStrictEqual([]);
+
+  // ✅ Waits for a slide to start, to pause it
+  await expect.poll(() => document.getAnimations().length).toBeGreaterThan(0);
+
+  // ❌ Polls straight after the change, which passes before the transition starts
+  redeemElsewhere('SPRING10');
+  await expect.poll(() => document.getAnimations().length).toBe(0);
 
   // ❌ Waits for a guess at how long it plays
   await new Promise((resolve) => setTimeout(resolve, 1000));
