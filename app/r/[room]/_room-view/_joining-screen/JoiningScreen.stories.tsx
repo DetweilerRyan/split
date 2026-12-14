@@ -19,6 +19,14 @@ const carol = participantNamed('Carol', 2);
 /** Stands still until a story lets a refusal's gap pass. */
 const scheduler = fakeScheduler();
 
+/**
+ * Once the screen has started its waits, so a story lets them pass only then. Storybook can run a
+ * story's play before the screen's effects have.
+ */
+async function screenWaiting() {
+  await waitFor(() => expect(scheduler.pending()).toBeGreaterThan(0));
+}
+
 // Times are written in the viewer's locale and time zone, which the room's root provides. The story
 // provides fixed ones, en-US and UTC, in their place.
 const { wrapper: ViewerLocale } = fakeViewerLocale();
@@ -60,6 +68,7 @@ type Story = StoryObj<typeof meta>;
 export const Opening: Story = {
   args: { room: { status: 'opening' } },
   play: async ({ canvas, args }) => {
+    await screenWaiting();
     scheduler.advance(args.config.progressAfterMs);
     await waitFor(() =>
       expect(canvas.getByRole('status')).toHaveTextContent('Opening the receipt…'),
@@ -142,6 +151,7 @@ export const OfflineLongListSmallPhone: Story = { ...OfflineLongList, globals: s
 export const OfflineFromTheStart: Story = {
   args: { room: { status: 'connecting', receipt, people: [alice, bob, carol] } },
   play: async ({ canvas, args }) => {
+    await screenWaiting();
     scheduler.advance(args.config.offlineAfterMs);
     await waitFor(() =>
       expect(canvas.getByRole('status')).toHaveTextContent(/^We can't reach the receipt/u),

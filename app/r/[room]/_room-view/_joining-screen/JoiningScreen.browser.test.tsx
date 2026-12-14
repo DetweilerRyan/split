@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
@@ -301,31 +301,86 @@ describe('JoiningScreen', () => {
     await expect.element(status).toHaveTextContent('');
   });
 
-  it.each([320, 390])(
-    'pins the note to the bottom of a %ipx screen, never over the last name at the end of a long list',
-    async (width) => {
-      const { innerWidth, innerHeight } = window;
-      await page.viewport(width, 568);
-      onTestFinished(() => page.viewport(innerWidth, innerHeight));
-      const people = Array.from({ length: 14 }, (_, index) =>
-        participantNamed(`Guest number ${index + 1}`, index),
-      );
-      const { screen } = await renderScreen({ status: 'offline', receipt, people });
-      const note = screen.getByTestId('connection-note');
-      await expect
-        .element(note)
-        .toHaveTextContent(
-          "You're offline, so we can't see who's here now. You can still choose your name.",
-        );
-      const last = screen.getByRole('button', { name: 'Guest number 14', exact: true });
-      // Scrolled to the end of the page, where the last name is.
-      window.scrollTo(0, document.documentElement.scrollHeight);
-      await expect.element(last).toBeInViewport();
-      const box = note.element().querySelector('p')?.getBoundingClientRect();
-      expect(box?.bottom).toBeLessThanOrEqual(window.innerHeight);
-      expect(last.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(box?.top ?? 0);
+  /** A list longer than a small phone's screen. */
+  const longList = Array.from({ length: 14 }, (_, index) =>
+    participantNamed(`Guest number ${index + 1}`, index),
+  );
+
+  /** At `width` by 568px, the browser's own size again once the test ends. */
+  async function sizedTo(width: number) {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(width, 568);
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  }
+
+  /** The long list, saying `words` in the pinned note, offline or once it can't reach the room. */
+  async function longListSaying(words: string) {
+    const status = words.startsWith('We') ? 'connecting' : 'offline';
+    const rendered = await renderScreen({ status, receipt, people: longList });
+    rendered.wait(OFFLINE_AFTER_MS);
+    const note = rendered.screen.getByTestId('connection-note');
+    await expect.element(note).toHaveTextContent(words);
+    // The screen has opened, and its heading has taken focus, before a test scrolls.
+    await expect
+      .element(rendered.screen.getByRole('heading', { name: 'Who are you?' }))
+      .toHaveFocus();
+    return { ...rendered, note };
+  }
+
+  /** Where the pinned note's box is on the screen. */
+  function boxOf(note: Locator) {
+    const box = note.element().querySelector('p')?.getBoundingClientRect();
+    if (box === undefined) throw new Error('The pinned note has no box.');
+    return box;
+  }
+
+  const offlineWords =
+    "You're offline, so we can't see who's here now. You can still choose your name.";
+  const unreachableWords =
+    "We can't reach the receipt right now, so we can't see who's here. You can still choose your name.";
+
+  describe.each([320, 390])('on a %ipx screen', (width) => {
+    it.each([offlineWords, unreachableWords])(
+      'pins "%s" to the bottom, never over the last name at the end of a long list',
+      async (words) => {
+        await sizedTo(width);
+        const { screen, note } = await longListSaying(words);
+        const last = screen.getByRole('button', { name: 'Guest number 14', exact: true });
+        // Scrolled to the end of the page, where the last name is.
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        await expect.element(last).toBeInViewport();
+        const box = boxOf(note);
+        expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+        expect(last.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
+      },
+    );
+  });
+
+  it.each([offlineWords, unreachableWords])(
+    'keeps a name in the middle of a long list clear of "%s" as it takes focus on a 320px screen',
+    async (words) => {
+      await sizedTo(320);
+      const { screen, note } = await longListSaying(words);
+      const middle = screen.getByRole('button', { name: 'Guest number 7', exact: true });
+      // Scrolled so the name ends just above the bottom of the screen, behind the note, where the
+      // browser counts it as in view and wouldn't scroll to it.
+      const { bottom } = middle.element().getBoundingClientRect();
+      window.scrollBy(0, bottom - (window.innerHeight - 8));
+      // Tabbed to from the name before it.
+      const before = screen.getByRole('button', { name: 'Guest number 6', exact: true });
+      before.element().focus({ preventScroll: true });
+      await userEvent.tab();
+      await expect.element(middle).toHaveFocus();
+      expect(middle.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(boxOf(note).top);
     },
   );
+
+  it('fits a 303px window, as a 320px one with a scrollbar beside the page leaves', async () => {
+    await sizedTo(303);
+    await renderScreen({ status: 'offline', receipt, people: longList });
+    const pageBox = document.documentElement;
+    expect(pageBox.scrollWidth).toBeLessThanOrEqual(pageBox.clientWidth);
+  });
 
   it('moves neither the field nor any name as the connection comes and goes', async () => {
     const { screen, wait, show } = await renderScreen();
