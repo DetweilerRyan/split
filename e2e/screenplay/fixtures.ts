@@ -25,16 +25,34 @@ async function scanWhereActorsEnded(cast: readonly Actor[], attach: AttachJson):
 /** The options a project in playwright.config.ts may set for every scenario it runs. */
 export type CastOptions = { readonly browserLacksTemporal: boolean };
 
+/** The fixtures every scenario has. */
+type CastFixtures = {
+  /** The scenario's actors so far, by name. */
+  // oxlint-disable-next-line readonly/types -- the cast grows as `actorCalled` meets each new name.
+  readonly cast: Map<string, Actor>;
+  readonly actorCalled: (name: string) => Actor;
+  /** The other actors in the scenario so far who have opened a page, besides `name`. */
+  readonly othersBrowsingBesides: (name: string) => readonly Actor[];
+};
+
 /**
  * The scenario's cast: the same name always gives the same actor within one scenario. A project
  * in playwright.config.ts sets `browserLacksTemporal` to run every scenario without `Temporal`.
  */
-export const test = base.extend<{ readonly actorCalled: (name: string) => Actor }, CastOptions>({
+export const test = base.extend<CastFixtures, CastOptions>({
   browserLacksTemporal: [false, { option: true, scope: 'worker' }],
-  actorCalled: async ({ browser, baseURL, browserLacksTemporal }, use, testInfo) => {
+  // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from its first parameter's pattern, and this one has none.
+  cast: async ({}, use) => {
+    await use(new Map<string, Actor>());
+  },
+  othersBrowsingBesides: async ({ cast }, use) => {
+    await use((name) =>
+      [...cast.values()].filter((actor) => actor.name !== name && actor.hasBrowsed()),
+    );
+  },
+  actorCalled: async ({ browser, baseURL, browserLacksTemporal, cast }, use, testInfo) => {
     if (baseURL === undefined || baseURL === '')
       throw new Error('playwright.config.ts must set use.baseURL.');
-    const cast = new Map<string, Actor>();
     await use((name) => {
       let actor = cast.get(name);
       if (actor === undefined) {
