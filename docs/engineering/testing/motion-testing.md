@@ -10,7 +10,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 [Testing conventions](testing-conventions.md) apply as written, with these for motion tests:
 
-- **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For an animation, check its name, duration and easing against the tokens, as [Writing one](#writing-one) says:
+- **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For an animation, check its name, and its duration and easing against the tokens ([Writing one](#writing-one) says how to read them):
 
   ```ts
   // ✅ Specific: the slide that played, against its tokens
@@ -39,6 +39,16 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   // ✅ In VoucherList.browser.test.tsx: it checks only where the vouchers end up
   it('keeps the next voucher in place until the person scrolls', async () => {});
 
+  // ✅ In VoucherList.browser.test.tsx: it waits for the animations, then checks only where the vouchers end up
+  it('closes the gap a redeemed voucher left at a tap', async () => {
+    await expect.element(screen.getByText('SPRING10')).not.toBeInTheDocument();
+    await expect
+      .poll(() => document.getAnimations().filter(({ playState }) => playState === 'running'))
+      .toStrictEqual([]);
+    await userEvent.click(screen.getByRole('heading', { name: 'Vouchers' }));
+    await expect.poll(() => voucherTop('AUTUMN5')).toBe(120);
+  });
+
   // ❌ In VoucherList.browser.test.tsx: it records animations, so it belongs in the motion file
   it('slides the vouchers below up', async () => {
     const played = animationsWithin(SETTLES_MS);
@@ -66,9 +76,9 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - It returns CSS animations and transitions, and a view transition's animations on its pseudo-elements.
   - No event announces a view transition's animations, so read the page at every frame.
 - **Record what a change plays over a fixed window, started before the change.** A view transition starts a few frames after the change, so one look can miss it.
-  - **This window is an exception to [component and hook testing](component-and-hook-testing.md#writing-one)'s ban on waits, sleeps and retry loops of your own.**
+  - **[Component and hook testing](component-and-hook-testing.md#writing-one) lists this window among the exceptions to its ban on waits of your own.**
   - **Make the window long enough for any animation the change could play to start and finish.**
-  - **Never sleep before asserting on the page's state.** Wait for the animations to finish, as [component and hook testing](component-and-hook-testing.md#writing-one) says.
+  - **The window doesn't extend to sleeping before an assertion,** as [component and hook testing](component-and-hook-testing.md#writing-one) says.
 - **Read each token from the page's computed style,** so the test follows the stylesheet.
   - **Compare a `linear()` easing by its stops' outputs.** The browser may write in where each stop falls. This holds while the tokens' stops are evenly spaced, as they are.
 
@@ -88,7 +98,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   expect(couponTop()).toBe(120);
   ```
 
-- **Seek to a frame mid-animation: pause each animation and set its `currentTime`.** Fake clocks don't drive CSS animations or view transitions, and a sleep lands on a different frame each run.
+- **When a test needs a particular frame, seek to it: pause each animation and set its `currentTime`.** Fake clocks don't drive CSS animations or view transitions, and a sleep lands on a different frame each run.
 
   ```ts
   // ✅ The slide, held at its middle
