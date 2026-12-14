@@ -42,7 +42,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   // ✅ In VoucherList.browser.test.tsx: it waits for the animations, then checks only where the vouchers end up
   it('closes the gap a redeemed voucher left at a tap', async () => {
     await expect.element(screen.getByText('SPRING10')).not.toBeInTheDocument();
-    await animationsEnd(); // as component and hook testing says
+    await animationsEnd(); // made up: waits as component and hook testing says
     await userEvent.click(screen.getByRole('heading', { name: 'Vouchers' }));
     await expect.poll(() => voucherTop('AUTUMN5')).toBe(120);
   });
@@ -76,7 +76,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **Record what a change plays over a fixed window, started before the change.** One look can miss a view transition's animations, which start after the change, as [component and hook testing](component-and-hook-testing.md#writing-one) says.
   - **[Component and hook testing](component-and-hook-testing.md#writing-one) lists this window among the exceptions to its ban on waits of your own.**
   - **Make the window long enough for any animation the change could play to start and finish.**
-  - **You may rely on the window in an assertion after it.** Don't start a window only to wait.
+  - **After the window, assert on the page without waiting again:** the window is long enough for what the change plays to finish.
 - **Read each token from the page's computed style,** so the test follows the stylesheet.
   - **Compare a `linear()` easing by its stops' outputs.** The browser may write in where each stop falls. This holds while the tokens' stops are evenly spaced, as they are.
 
@@ -126,7 +126,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
-- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts`, which the examples above use, for a list `usePeopleInPlace` lays out.**
+- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts` for a list `usePeopleInPlace` lays out.** The examples above use made-up helpers in their style.
 - **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change. Update the rule above with its path.
 
 ### Screenshots and pixels

@@ -10,7 +10,7 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
 - **`expect.element` instead of waits.** Kent: "use `find*` any time you want to query for something that may not be available right away", and "put side-effects outside `waitFor` callbacks and reserve the callback for assertions only." `expect.element` retries the way `find*` and `waitFor` do, so the rule becomes: no waits of your own, and actions outside the assertion.
 - **Waiting for animations to start or finish, not for time, is an exception to it.** View-transition flakiness is usually a test asserting during a valid in-between state ([BrowserSlack](https://browserslack.com/why-playwright-tests-flake-when-the-app-uses-css-view-transitions-and-animated-route-changes/), checked 2026-12-14, from #400's research). It moved here from motion testing on #402, on 2026-12-14, since outcome tests wait for animations too.
   - **Waiting for an animation to start** was added on #402, on 2026-12-14, after a re-check of the rule. #399's note test polled until a slide had started so it could pause it, and that wait was neither exception. Seeking needs a running animation too.
-  - **Starting the wait once the change shows, and waiting on `document.activeViewTransition`,** were added on #402, on 2026-12-14, after a second re-check. It claimed a poll of running animations could pass inside a view transition, and an experiment confirmed it.
+  - **Starting the wait once the change shows, and waiting on `document.activeViewTransition`,** were added on #402, on 2026-12-14, after a second re-check. The second re-check claimed a poll of running animations could pass inside a view transition, and an experiment confirmed it.
   - **The experiment, on 2026-12-14,** in Chromium 158 (Playwright 1.65) with React 19.3.1, in a scratch Vitest browser test since deleted. A list of three rows, each in a `<ViewTransition>`, gained a row at the top through `startTransition`. Over 20 runs:
     - when the list changed in the DOM, seen by a `MutationObserver`, no animation was running, in 20 of 20, and `document.activeViewTransition` was set;
     - a task later, still none ran, in 20 of 20;
@@ -18,6 +18,15 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
     - the row below the new one measured at its final place, 80 px from 40, from the DOM change on, in 20 of 20, while only the snapshots moved.
 
     So the window is real, though `expect.element`'s retry interval never landed in it in these runs. `document.activeViewTransition` covers it, and TypeScript's DOM types knew it on 2026-12-14.
+
+  - **Starting the wait once the change shows is reasoning, not a measurement.** React commits a transition after the call that starts it. A poll straight after the call may then run before React has started the view transition. The experiment didn't measure that gap.
+  - **Measuring the live page without waiting, during a view transition,** rests on the experiment's last finding: the live layout was final from the DOM change on. It covered view transitions only.
+  - **What needs a wait,** added on #402, on 2026-12-14, after a third re-check:
+    - pixels show the snapshots, not the live layout, while a view transition plays;
+    - a tap or hit-test at a point goes to the transition's overlay: hit-testing a view-transition snapshot returns the document element, as the pixel exception's sources in [motion testing's sidecar](motion-testing.meta.md) say;
+    - a CSS animation or transition moves or restyles the element itself, so its measurements change as it plays;
+    - code that runs once animations end hasn't run before they do.
+  - **#399's `settled()` lagged this rule on 2026-12-14.** It polled only for running animations, not `document.activeViewTransition`, and its call sites waited only for running animations. [#406](https://github.com/DetweilerRyan/split/issues/406) covers updating them.
 - **Absence with `not.toBeInTheDocument()`.** Kent: "Only use the `query*` variants for asserting that an element cannot be found." Vitest's locators are lazy, so there's no `query*` variant; the negated assertion does that job.
 - **No `act`.** Kent: "Learn when `act` is necessary and don't wrap things in `act` unnecessarily." `vitest-browser-react` wraps `render`, `rerender`, `unmount` and `cleanup` in its own `act`. `userEvent` doesn't call `act`; `expect.element` polls until the update shows, so no wrapping is needed. `renderHook` returns its own `act` for calling a hook's functions. Checked on vitest-browser-react 2.3.0 on #162, on 2026-12-01, which corrected an earlier claim that `userEvent` handled it.
 - **Await `render` and the rest.** In vitest-browser-react 2.3.0, `render`, `renderHook`, `rerender`, `unmount` and `cleanup` all return promises. The rule was added on #162, on 2026-12-01; the example already awaited `render`.
