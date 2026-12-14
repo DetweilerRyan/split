@@ -67,7 +67,7 @@ export type PeopleInPlaceOptions = {
  *   store isn't one, and only a transition animates a `<ViewTransition>`. So someone added fades in,
  *   and the rows below make room.
  * - **Someone another phone removed leaves a gap,** as `placeRows` says, so their row fades out and
- *   nothing moves. The gap closes as `closeGapsWhenDue` says. Someone removed on this phone, in
+ *   nothing moves, unless no one is left. The gap closes as `closeGapsWhenDue` says. Someone removed on this phone, in
  *   `removedHere`, leaves none: the rows below slide up as their row fades out.
  * - **A change waits while a sheet is on the page, or the page scrolls,** as `useHeld` says, then
  *   plays once it's gone or the scroll ends. A view transition draws over everything on the page,
@@ -92,9 +92,13 @@ export function usePeopleInPlace<Person extends { readonly id: string }>(
   }));
   if (placed.from !== shown) {
     const quiet = shown.quiet;
+    // With everyone gone, the gaps they left go too, so the list can say it's empty.
     setPlaced({
       from: shown,
-      rows: placeRows(placed.rows, shown.people, (id) => !quiet && !removedHere.includes(id)),
+      rows:
+        shown.people.length === 0
+          ? []
+          : placeRows(placed.rows, shown.people, (id) => !quiet && !removedHere.includes(id)),
     });
   }
   // What a person's row shows changes in place, from `people`, at once.
