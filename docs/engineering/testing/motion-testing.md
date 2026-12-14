@@ -1,0 +1,159 @@
+# Motion testing
+
+## What this kind of test is
+
+A test that records, seeks or times the animations a page plays, or emulates reduced motion. Its file is `<module>.motion.browser.test.tsx`, beside the module it covers, or `.ts` when it holds no JSX. It runs in Vitest's `browser` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it.
+
+A motion test is a [component or hook test](component-and-hook-testing.md) too, and follows that document's rules as well as this one's. [React](../react.md#motion) says how motion is written, and [Layout and motion](../../user-experience/layout-and-motion.md#animation) says which motion to use.
+
+## How the conventions apply
+
+[Testing conventions](testing-conventions.md) apply as written, with these for motion tests:
+
+- **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For an animation, its name, duration and easing, against the tokens:
+
+  ```ts
+  // ✅ Specific: the slide that played, against its tokens
+  expect(slide?.duration).toBe(millisecondsOf('--duration-spring-default-spatial'));
+
+  // ❌ Vague: something played
+  expect(played.length).toBeGreaterThan(0);
+  ```
+
+- **Run it in a real browser.** It reads the page's animations, which only a browser plays.
+
+## Rules of its own
+
+### When to write one
+
+- **Put a test in the module's `<module>.motion.browser.test.tsx` when it records, seeks or times animations, or emulates reduced motion.** The technique decides, not the feature.
+- **Keep a test that checks only the outcome in the module's other browser test.** Do so even when motion produces the outcome, such as a gap held until the person scrolls.
+
+  ```ts
+  // ✅ In VoucherList.motion.browser.test.tsx: it records what the change plays
+  it('fades out a voucher another phone redeems', async () => {
+    const played = animationsWithin(SETTLES_MS);
+    redeemElsewhere('SPRING10');
+    expect(fades(await played)).toStrictEqual(['voucher-fade-out']);
+  });
+
+  // ✅ In VoucherList.browser.test.tsx: it checks only where the vouchers end up
+  it('keeps the next voucher in place until the person scrolls', async () => {});
+
+  // ❌ In VoucherList.browser.test.tsx: it records animations, so it belongs in the motion file
+  it('slides the vouchers below up', async () => {
+    const played = animationsWithin(SETTLES_MS);
+  });
+
+  // ❌ In VoucherList.motion.browser.test.tsx: it checks only the outcome, so it belongs in the other file
+  it('keeps the next voucher in place until the person scrolls', async () => {});
+  ```
+
+- **Test that a view transition starts, or doesn't, for each kind of change the component handles.** React starts one only for a Transition, a Suspense reveal or `useDeferredValue`.
+  - **Check that nothing plays where nothing should move,** with `expect(await played).toStrictEqual([])`.
+
+  ```ts
+  // ✅ One test for each kind of change
+  it('slides the coupons below up when another phone removes one', async () => {});
+  it("changes a coupon's amount in place, playing nothing", async () => {});
+
+  // ❌ One test, for the one change built to animate
+  it('animates the coupon list', async () => {});
+  ```
+
+### Writing one
+
+- **Ask the page which animations it plays, through `document.getAnimations()`.**
+  - It returns CSS animations and transitions, and a view transition's animations on its pseudo-elements.
+  - No event announces a view transition's animations, so read the page at every frame.
+- **Record what a change plays over a fixed window, started before the change.** A view transition starts a few frames after the change, so one look can miss it.
+  - **This window is the one exception to [component and hook testing](component-and-hook-testing.md#writing-one)'s ban on waits, sleeps and retry loops of your own.**
+  - **Make the window long enough for any animation the change could play to start and finish.**
+  - **Never sleep before asserting on the page's state.** Await the animations, as below.
+- **Check which animations play by name, and their duration and easing against the tokens.** Read each token from the page's computed style, so the test follows the stylesheet.
+  - **Compare a `linear()` easing by its stops' outputs.** The browser may write in where each stop falls. This holds while the tokens' stops are evenly spaced, as they are.
+
+  ```ts
+  // ✅ What the change played, recorded over a window started before it, against the tokens
+  const played = animationsWithin(SETTLES_MS);
+  await removeCoupon('10% off');
+  const [slide] = moves(await played);
+  expect(slide?.duration).toBe(millisecondsOf('--duration-spring-default-spatial'));
+  expect(stopsOf(slide?.easing ?? '')).toStrictEqual(
+    stopsOf(tokenOf('--ease-spring-default-spatial')),
+  );
+
+  // ❌ Sleeps, then checks only where the coupon ended up
+  await removeCoupon('10% off');
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(couponTop()).toBe(120);
+  ```
+
+- **Seek to a frame mid-animation: pause each animation and set its `currentTime`.** Fake clocks don't drive CSS animations or view transitions, and a sleep lands on a different frame each run.
+
+  ```ts
+  // ✅ The slide, held at its middle
+  for (const animation of document.getAnimations()) {
+    animation.pause();
+    animation.currentTime = Number(animation.effect?.getTiming().duration) / 2;
+  }
+
+  // ❌ Hopes the slide is halfway after 200 ms
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  ```
+
+- **Wait for animations to finish before asserting on what they leave, not for time to pass.** Await each animation's `finished`, or poll until none is running. An assertion made while a change plays sees a valid in-between state, and flakes.
+
+  ```ts
+  // ✅ Waits for what plays
+  await expect
+    .poll(() => document.getAnimations().filter(({ playState }) => playState === 'running'))
+    .toStrictEqual([]);
+
+  // ❌ Waits for a guess at how long it plays
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  ```
+
+- **Test reduced motion on its own, with `commands.emulateReducedMotion(true)`.** Turn it off in `onTestFinished`. Check each animation's duration and easing under it, against the tokens.
+
+  ```ts
+  // ✅ The fade under reduced motion, against its token
+  await commands.emulateReducedMotion(true);
+  onTestFinished(() => commands.emulateReducedMotion(false));
+  const played = animationsWithin(SETTLES_MS);
+  await addCoupon('10% off');
+  const fade = (await played).find(({ name }) => name === 'coupon-fade-in');
+  expect(fade?.duration).toBe(millisecondsOf('--duration-spring-fast-effects'));
+
+  // ❌ Checks only that the coupon shows in the end
+  await expect.element(screen.getByText('10% off')).toBeVisible();
+  ```
+
+- **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
+  - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
+- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts`, which the examples above use, for a list `usePeopleInPlace` lays out.**
+- **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change. Update the rule above with its path.
+
+### Screenshots and pixels
+
+- **When a review finds a bug that shows only mid-animation, or the owner asks, show the owner a seeked screenshot of it.** The owner looks at it; no test compares it.
+  - List each under the pull request's Verification.
+  - Keep them out of the repository, as [Verifying work](../../delivery/verifying-work.md#running-the-checks) says.
+  - Wrong: a test that compares that screenshot's pixels with a stored image of the frame.
+- **Compare pixels in a test only to check that one thing stays drawn over another as it moves.**
+  - Take a screenshot before the change.
+  - Pause the animations once the movement has started, and take another.
+  - Take both in the same run.
+  - Compare the two at chosen points on a solid area of the thing that stays drawn, never against a stored baseline.
+  - Wrong: comparing the whole screenshot, or a whole region, to check that a bar is "drawn over" the list.
+- **Never loosen a screenshot comparison's threshold to stop it flaking.** Find what moved, and seek or wait for it.
+  - Wrong: raising a comparison's `threshold` or allowed different pixels until the flaky test passes.
+- **Freeze the animations in a screenshot that isn't about motion, with `page.screenshot({ animations: 'disabled' })`.** By default a screenshot lets them play. Don't emulate reduced motion to keep it still.
+
+### When one fails
+
+[Fixing a bug](testing-conventions.md#fixing-a-bug) in testing conventions applies as written. When one flakes, look for an assertion made while a change plays, and wait for the animations, as [Writing one](#writing-one) says.
+
+## Changing this document
+
+The reasons for these rules, their sources, and the options not taken are in [motion-testing.meta.md](motion-testing.meta.md). Read it only when changing or questioning a rule here.
