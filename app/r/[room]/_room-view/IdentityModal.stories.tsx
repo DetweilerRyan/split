@@ -106,7 +106,7 @@ const secondSam = participantNamed('Sam', 3, 2);
 
 /**
  * Two people share a name: the second is shown as "Sam 2", the number at the name's size, in
- * regular weight and slate, a shade darker on the chosen card's tint.
+ * regular weight and slate-600.
  */
 export const SharedName: Story = {
   args: { participants: [ryan, sam, jo, secondSam], activeId: secondSam.id },

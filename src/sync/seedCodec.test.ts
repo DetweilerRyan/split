@@ -162,7 +162,7 @@ describe("a new room's details", () => {
       cashTipEur: 0,
       bankUsd: 0,
       currency: 'EUR',
-      exchange: { currency: 'USD', rate: 1.08, date: '2026-11-30' },
+      exchange: { base: 'EUR', currency: 'USD', rate: 1.08, date: '2026-11-30' },
     });
     expect(doc.getMap('items').toJSON()).toStrictEqual({
       'item-0': { name: 'Pane', en: 'Bread', eur: 2 },
@@ -188,7 +188,12 @@ describe("a new room's details", () => {
   it('stores a display currency with no rate as rate 0 and no date', () => {
     const meta = roomFrom({ ...written, displayCurrency: 'eur' }).getMap('meta');
 
-    expect(meta.get('exchange')).toStrictEqual({ currency: 'EUR', rate: 0, date: '' });
+    expect(meta.get('exchange')).toStrictEqual({
+      base: 'USD',
+      currency: 'EUR',
+      rate: 0,
+      date: '',
+    });
   });
 
   it('stores no exchange when the seed has no display currency', () => {

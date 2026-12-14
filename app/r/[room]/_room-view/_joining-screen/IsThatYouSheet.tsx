@@ -2,13 +2,11 @@ import { Sheet } from '@/components/ui/Sheet';
 import { type Participant, shownName } from '@/domain/receipt/roomSnapshot';
 import { SameNameAdvice } from '../SameNameAdvice';
 
-/** The sheet asking whether the person joining is `person`: up, or on its way out. */
-export type Asking = {
-  readonly person: Participant;
-  /** Who they'd join as instead, as another person with that name. */
-  readonly another: Pick<Participant, 'name' | 'number'>;
-  readonly open: boolean;
-};
+/**
+ * The sheet asking whether the person joining is `person`, as they were when it was asked: up, or
+ * on its way out.
+ */
+export type Asking = { readonly person: Participant; readonly open: boolean };
 
 /** A ref to what can take focus, such as the name field's. */
 type FocusTarget = { readonly current: { readonly focus: () => void } | null };

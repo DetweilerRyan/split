@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { type Participant, shownName } from '@/domain/receipt/roomSnapshot';
-import { SameNameAdvice } from '../SameNameAdvice';
 import { ShownName } from '../ShownName';
 import { type Here, PersonCircle, hereWords, initial } from './NameRow';
 
@@ -10,16 +9,10 @@ import { type Here, PersonCircle, hereWords, initial } from './NameRow';
  * - **`newName`:** nobody on the receipt has it, so yes joins with it.
  * - **`onReceipt`:** `person` on the receipt is shown by it, so the screen asks whether that's
  *   them, and shows them as the names on "Who are you?" do, marked when someone is using them.
- *   `another` is who joining as someone else with the name makes them.
  */
 export type RememberedOnReceipt =
   | { readonly kind: 'newName'; readonly name: string }
-  | {
-      readonly kind: 'onReceipt';
-      readonly person: Participant;
-      readonly here: Here;
-      readonly another: Pick<Participant, 'name' | 'number'>;
-    };
+  | { readonly kind: 'onReceipt'; readonly person: Participant; readonly here: Here };
 
 type JoinAsRememberedProps = {
   readonly remembered: RememberedOnReceipt;
@@ -27,10 +20,11 @@ type JoinAsRememberedProps = {
   readonly receiptLine: ReactNode;
   /** Joins with the name: as the person on the receipt who has it, or as a new name. */
   readonly onYes: () => void;
-  /** Joins as another person with the name on the receipt, `another`. */
-  readonly onJoinAsAnother: (another: Pick<Participant, 'name' | 'number'>) => void;
-  /** Goes to "Who are you?" to choose another name, from "Use a different name". */
-  readonly onDifferentName: () => void;
+  /**
+   * Goes to "Who are you?" to choose a name: from "Use a different name", with `null`, or from
+   * saying they're someone else than `person`, with them.
+   */
+  readonly onDifferentName: (notThem: Participant | null) => void;
 };
 
 /**
@@ -40,9 +34,9 @@ type JoinAsRememberedProps = {
  * - **A name nobody on the receipt has** asks "Join as Big Mac Mia?", with "Yes, join as Big Mac
  *   Mia", which joins with it, or "Use a different name".
  * - **A name already on the receipt** asks at once whether it's them: "Bob is already on this
- *   receipt. Is that you?", with Bob as the receipt shows him, and what they'd be shown as if
- *   they're someone else, such as "Bob 2". "Yes, I'm that Bob" joins as him; "No, join as another
- *   Bob" joins at once as another Bob; or "Use a different name".
+ *   receipt. Is that you?", with Bob as the receipt shows him. "Yes, I'm that Bob" joins as him;
+ *   "No, I'm a different Bob" goes to "Who are you?" with "Bob" in the field, to type a name
+ *   first; or "Use a different name".
  *
  * "Use a different name" goes to "Who are you?".
  */
@@ -50,7 +44,6 @@ export function JoinAsRemembered({
   remembered,
   receiptLine,
   onYes,
-  onJoinAsAnother,
   onDifferentName,
 }: JoinAsRememberedProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -77,7 +70,6 @@ export function JoinAsRemembered({
         {receiptLine}
       </header>
       <NameCard remembered={remembered} />
-      {remembered.kind === 'onReceipt' && <SameNameAdvice another={remembered.another} />}
       <div className="flex flex-col gap-2.5">
         {remembered.kind === 'onReceipt' ? (
           <>
@@ -86,10 +78,10 @@ export function JoinAsRemembered({
             </button>
             <button
               type="button"
-              onClick={() => onJoinAsAnother(remembered.another)}
+              onClick={() => onDifferentName(remembered.person)}
               className={answerStyles.other}
             >
-              No, join as another {remembered.another.name}
+              No, I'm a different {remembered.person.name}
             </button>
           </>
         ) : (
@@ -97,7 +89,7 @@ export function JoinAsRemembered({
             Yes, join as {remembered.name}
           </button>
         )}
-        <button type="button" onClick={onDifferentName} className={answerStyles.other}>
+        <button type="button" onClick={() => onDifferentName(null)} className={answerStyles.other}>
           Use a different name
         </button>
       </div>

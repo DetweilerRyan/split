@@ -23,7 +23,8 @@ export function personIdFor(label: string): ParticipantId {
 
 /**
  * `details`, written with the names the room reads them by, in the form the room stores them: the
- * currency shown, its rate and the rate's day together, as `exchange`, when any of them is given.
+ * currency shown, its rate and the rate's day together, as `exchange`, when any of them is given,
+ * from the receipt's currency `details` gives, or USD, the room's default, when it gives none.
  */
 export function storedDetails(
   details: Readonly<Record<string, unknown>>,
@@ -31,5 +32,8 @@ export function storedDetails(
   const { displayCurrency, rate, rateDate, ...rest } = details;
   return displayCurrency === undefined && rate === undefined && rateDate === undefined
     ? rest
-    : { ...rest, exchange: { currency: displayCurrency, rate, date: rateDate } };
+    : {
+        ...rest,
+        exchange: { base: rest.currency ?? 'USD', currency: displayCurrency, rate, date: rateDate },
+      };
 }

@@ -76,7 +76,12 @@ function snapshotOf(r: Receipt): RoomSnapshot {
       cashTipEur: 0,
       bankUsd: 0,
       currency: r.currency.code,
-      exchange: { currency: r.conversion.displayCurrency, rate: r.conversion.rate, date: '' },
+      exchange: {
+        base: r.currency.code,
+        currency: r.conversion.displayCurrency,
+        rate: r.conversion.rate,
+        date: '',
+      },
     }),
     copy: 'current',
     whoIsHere: { status: 'online', here: [] },

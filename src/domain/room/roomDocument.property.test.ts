@@ -20,6 +20,7 @@ import {
   readPeople,
   removePerson,
   setExchange,
+  setMeta,
   storedMeta,
   toggleClaim,
 } from './roomDocument';
@@ -33,6 +34,9 @@ const PHONES = 3;
 /** An exchange, as one phone writes it whole: a currency, a rate and its day, or none. */
 type Exchange = readonly [currency: string, rate: number, date: string] | null;
 
+/** An exchange as written, with the receipt's currency the writing phone had then. */
+type ExchangeWritten = { readonly base: string; readonly exchange: Exchange };
+
 /** What happens on the phones in a room, in turn. */
 type Happening =
   | { readonly kind: 'join'; readonly phone: number; readonly name: string }
@@ -45,6 +49,7 @@ type Happening =
     }
   | { readonly kind: 'exchange'; readonly phone: number; readonly exchange: Exchange }
   | { readonly kind: 'rate'; readonly phone: number; readonly rate: number }
+  | { readonly kind: 'currency'; readonly phone: number; readonly currency: string }
   | { readonly kind: 'addItem'; readonly phone: number }
   | { readonly kind: 'deleteItem'; readonly phone: number; readonly which: number }
   | { readonly kind: 'hear'; readonly phone: number; readonly from: number };
@@ -80,6 +85,22 @@ const exchangeHappenings = fc.array(
   ),
   { maxLength: 20 },
 );
+// The same, with the receipt's currency changing too, so one phone often changes it while another
+// writes a rate fetched for the one before.
+const receiptCurrency = fc.constantFrom('EUR', 'GBP', 'USD');
+const currencyHappenings = fc.array(
+  fc.oneof(
+    fc.record({ kind: fc.constant('exchange' as const), phone: twoPhones, exchange }),
+    fc.record({ kind: fc.constant('rate' as const), phone: twoPhones, rate }),
+    fc.record({
+      kind: fc.constant('currency' as const),
+      phone: twoPhones,
+      currency: receiptCurrency,
+    }),
+    fc.record({ kind: fc.constant('hear' as const), phone: twoPhones, from: twoPhones }),
+  ),
+  { maxLength: 20 },
+);
 
 /** What the phones did, to check the room against. */
 type Log = {
@@ -87,8 +108,8 @@ type Log = {
   readonly joined: readonly ParticipantId[];
   /** Each person's id, as each removal on any phone removed it. */
   readonly removed: readonly ParticipantId[];
-  /** Each exchange written, as written. */
-  readonly exchanges: readonly Exchange[];
+  /** Each exchange written, as written, with the receipt's currency it was written from. */
+  readonly exchanges: readonly ExchangeWritten[];
   /** Each item's id, as each phone added it. */
   readonly items: readonly ItemId[];
 };
@@ -151,16 +172,17 @@ function happen(phones: readonly Y.Doc[], what: Happening, record: Log): Log {
       return record;
     }
     case 'exchange':
-      writeExchange(doc, what.exchange);
-      return { ...record, exchanges: [...record.exchanges, what.exchange] };
+      return { ...record, exchanges: [...record.exchanges, writeExchange(doc, what.exchange)] };
     case 'rate': {
       // Changes only the rate, as refreshing it does, keeping the currency and day this phone has.
       const now = exchangeIn(doc);
       if (now === null) return record;
       const changed: Exchange = [now[0], what.rate, now[2]];
-      writeExchange(doc, changed);
-      return { ...record, exchanges: [...record.exchanges, changed] };
+      return { ...record, exchanges: [...record.exchanges, writeExchange(doc, changed)] };
     }
+    case 'currency':
+      setMeta(doc, 'currency', currencyCodeSchema.decode(what.currency));
+      return record;
     case 'addItem': {
       // Random on a real phone, so never the same twice.
       const id = itemIdSchema.parse(`item-${record.items.length + 1}`);
@@ -187,18 +209,26 @@ function settle(phones: readonly Y.Doc[]): void {
   phones.forEach((doc) => phones.forEach((other) => hear(doc, other)));
 }
 
-function writeExchange(doc: Y.Doc, written: Exchange): void {
+/**
+ * Writes `written` on `doc`, from the receipt's currency `doc` has now, as a phone writes a rate it
+ * fetched for it, and returns what it wrote.
+ */
+function writeExchange(doc: Y.Doc, written: Exchange): ExchangeWritten {
+  const base = roomMetaSchema.parse(storedMeta(doc)).currency;
   if (written === null) {
-    setExchange(doc, null, null, null);
-    return;
+    setExchange(doc, base, null, null, null);
+  } else {
+    const [currency, rate, date] = written;
+    setExchange(
+      doc,
+      base,
+      currencyCodeSchema.decode(currency),
+      rateSchema.decode(rate),
+      // A rate read as none, from another receipt currency, has no date.
+      date === '' ? null : rateDateSchema.decode(date),
+    );
   }
-  const [currency, rate, date] = written;
-  setExchange(
-    doc,
-    currencyCodeSchema.decode(currency),
-    rateSchema.decode(rate),
-    rateDateSchema.decode(date),
-  );
+  return { base: currencyCodeSchema.encode(base), exchange: written };
 }
 
 /** The exchange `doc` reads, in the form it was written. */
@@ -321,8 +351,31 @@ describe('a room several phones change at once', () => {
         const { phones, record } = runAndSettle(what);
 
         const asRead = exchangeIn(phones[0] ?? new Y.Doc());
-        const written = record.exchanges.length === 0 ? [null] : record.exchanges;
+        const written =
+          record.exchanges.length === 0 ? [null] : record.exchanges.map(({ exchange }) => exchange);
         expect(written).toContainEqual(asRead);
+      }),
+    );
+  });
+
+  // With the receipt's currency stored apart from the exchange, and no record of which currency the
+  // rate is from, as at a3154a6, one phone changing the receipt's currency while another wrote a
+  // rate fetched for the one before left that rate beside a currency it wasn't fetched for.
+  it("reads a rate only beside the receipt's currency it was written from", () => {
+    fc.assert(
+      fc.property(currencyHappenings, (what) => {
+        const { phones, record } = runAndSettle(what);
+
+        phones.forEach((doc) => {
+          const { currency, rate: rateRead } = roomMetaSchema.parse(storedMeta(doc));
+          if (rateRead === null) return;
+          const writtenFromIt = record.exchanges.filter(
+            ({ base, exchange: written }) =>
+              base === currencyCodeSchema.encode(currency) &&
+              written?.[1] === rateSchema.encode(rateRead),
+          );
+          expect(writtenFromIt).not.toHaveLength(0);
+        });
       }),
     );
   });

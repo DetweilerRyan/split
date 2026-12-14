@@ -44,7 +44,7 @@ describe('receipt currency math', () => {
         cashTipEur: 10,
         bankUsd: 154,
         currency: 'EUR',
-        exchange: { currency: 'USD', rate: 0, date: '' },
+        exchange: { base: 'EUR', currency: 'USD', rate: 0, date: '' },
       }),
       copy: 'current',
       whoIsHere: { status: 'online', here: [] },
@@ -98,7 +98,7 @@ describe('receipt currency math', () => {
         cashTipEur: 5,
         bankUsd: 0,
         currency: 'EUR',
-        exchange: { currency: 'USD', rate: 1.085, date: '2026-01-02' },
+        exchange: { base: 'EUR', currency: 'USD', rate: 1.085, date: '2026-01-02' },
       }),
       copy: 'current',
       whoIsHere: { status: 'online', here: [] },
@@ -136,7 +136,7 @@ function makeSnapshot(
   details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
 ): RoomSnapshot {
   const labels = ['a', 'b', 'c'] as const;
-  const meta = roomMetaSchema.parse({ title: 't', currency, ...storedDetails(details) });
+  const meta = roomMetaSchema.parse({ title: 't', ...storedDetails({ currency, ...details }) });
   // Each price is read against the receipt's currency, as the room reads it, with one schema.
   const itemFields = receiptItemFieldsSchema(meta.currency);
   return {

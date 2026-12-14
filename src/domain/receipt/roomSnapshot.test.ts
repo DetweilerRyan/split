@@ -166,9 +166,12 @@ describe('roomMetaSchema', () => {
     return roomMetaSchema.parse({ [key]: value });
   }
 
-  /** The room's details read from a `meta` map holding only an exchange of `fields`. */
+  /**
+   * The room's details read from a `meta` map holding only an exchange of `fields`, from USD, the
+   * receipt's currency when the map names none.
+   */
   function readExchange(fields: Readonly<Record<string, unknown>>) {
-    return roomMetaSchema.parse({ exchange: fields });
+    return roomMetaSchema.parse({ exchange: { base: 'USD', ...fields } });
   }
 
   it.each([['USD'], [1.08], [null], [['USD', 1.08, '2026-11-30']]])(

@@ -84,13 +84,13 @@ export function RoomBar({
   return (
     <header className={mergeClasses('border-b border-slate-200 bg-white/95', className)}>
       <div className="page-column flex items-center gap-1.5 py-2">
-        {/* A long name truncates; the button's accessible name is still the whole name. */}
+        {/* A long name truncates, keeping its number; the button's accessible name is still whole. */}
         <button
           type="button"
-          className="mr-auto min-h-10 max-w-[150px] min-w-0 truncate rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
+          className="mr-auto flex min-h-10 max-w-[150px] min-w-0 items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
           onClick={onIdentity}
         >
-          <ShownName person={you} />
+          <ShownName person={you} truncate />
         </button>
         {editing && (
           <button

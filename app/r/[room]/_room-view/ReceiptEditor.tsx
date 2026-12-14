@@ -24,6 +24,7 @@ export type ReceiptEditorDeps = {
     readonly getSnapshot: () => RoomSnapshot;
     readonly setMeta: <K extends keyof RoomMetaFields>(key: K, value: RoomMetaFields[K]) => void;
     readonly setExchangeRate: (
+      base: CurrencyCode,
       displayCurrency: CurrencyCode | null,
       rate: Rate | null,
       rateDate: RateDate | null,

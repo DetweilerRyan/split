@@ -185,6 +185,7 @@ function snapshotOf(r: Receipt): RoomSnapshot {
     bankUsd: r.bankUsd,
     currency: r.currency.written,
     exchange: {
+      base: r.currency.code,
       currency: typeof r.display === 'string' ? r.display : r.display.written,
       rate: r.rate,
       date: '',

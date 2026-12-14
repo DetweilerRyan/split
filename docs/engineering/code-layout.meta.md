@@ -17,11 +17,12 @@ Why [code layout](code-layout.md) puts code where it does, where its layers came
 - **Plain libraries such as `zod` stay allowed,** because on 2026-11-24 the receipt seed's schema and room ids were zod schemas. What's kept out is UI, the sync providers and browser storage, which #94's layers table names. #94 kept Yjs out too, until #401 let it in, as the next decision says.
 - **Which packages each layer keeps out, and why,** is in [dependency direction's sidecar](dependency-direction.meta.md#which-packages-each-override-keeps-out), with the package bans.
 
-### `src/domain/` may import `yjs`, but no provider
+### `src/domain/room/` may import `yjs`, but no provider
 
 - **The owner, in a Claude Code session on 2026-12-14,** [recorded on #401](https://github.com/DetweilerRyan/split/issues/401): "i'd prefer that the state and all of its mutation logic be in domain". Chosen: **"A: allow core yjs in domain"**.
 - **Why:** the room document's shape keeps its business rules, such as a removed person's claims never coming back, so the shape is a business rule. Before #401, the layout was spread across `src/sync/receiptStore.ts`, `src/domain/receipt/roomSnapshot.ts` and `src/sync/storedParticipants.ts`, and several rules broke after a merge.
-- **What stays out:** every provider, `y-*` and `@liveblocks/*`, so the domain still holds no connection, persistence or network. `src/sync/` keeps subscribing, the snapshot and the connection.
+- **What stays out:** every provider, `y-*` and `@liveblocks/*`, so the domain still holds no connection, persistence or network.
+- **Only `src/domain/room/`,** the session's call on 2026-12-14, after an independent review of [#403](https://github.com/DetweilerRyan/split/pull/403) found the allowance covered all of `src/domain/` while only the room document's layout needs it. The rest of the domain keeps #94's ban.
 - **Not taken:** immer-yjs, a binding that maps a plain object onto the document, which the owner considered and didn't choose; and leaving the layout in `src/sync/` with its rules spread across it.
 
 ### `src/store/` was split, not moved, and renamed `src/sync/`

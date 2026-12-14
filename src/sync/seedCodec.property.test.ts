@@ -226,6 +226,7 @@ describe("a new room's document as one update", () => {
           // A missing rate is stored as 0, and a missing date as no date.
           stored.displayCurrency !== undefined
             ? {
+                base: stored.currency ?? 'USD',
                 currency: stored.displayCurrency,
                 rate: stored.rate ?? 0,
                 date: stored.rateDate ?? '',
