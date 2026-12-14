@@ -152,7 +152,8 @@ When a test file fails to import, with "Failed to fetch dynamically imported mod
 - **Compare pixels in a test only to check that one thing stays drawn over another as it moves.**
   - Take a screenshot before the change.
   - Pause the animations once the movement has started, and take another.
-  - Compare the two at chosen points on the thing that stays drawn, never against a stored baseline.
+  - Take both in the same run.
+  - Compare the two at chosen points on a solid area of the thing that stays drawn, never against a stored baseline.
   - Wrong: comparing the whole screenshot, or a whole region, to check that a bar is "drawn over" the list.
 - **Never loosen a screenshot comparison's threshold to stop it flaking.** Find what moved, and seek or wait for it.
   - Wrong: raising a comparison's `threshold` or allowed different pixels until the flaky test passes.
