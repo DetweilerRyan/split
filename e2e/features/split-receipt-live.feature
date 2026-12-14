@@ -3,6 +3,10 @@ Feature: Split a receipt live
   I want to see what the others claim as they claim it,
   so I can see what I owe without waiting for anyone.
 
+  When I join a receipt with the name of someone who was removed from it,
+  I want to start with nothing claimed,
+  so I don't pay for what they had.
+
   Background:
     Given Claude has read a receipt from "Luigi's" for "Alice" and "Bob", totalling "16.00":
       | item   | price |
@@ -25,3 +29,10 @@ Feature: Split a receipt live
     Scenario: Everyone is told when the items no longer add up to the receipt's total
       When Alice removes "Fries" from the receipt
       Then Bob sees the items add up to "$12.00", not the receipt total of "$16.00"
+
+  Rule: Someone removed from the receipt never passes their claims on
+
+    Scenario: Joining with the name of someone removed doesn't bring back their claims
+      Given Bob claimed "Burger" without a connection while Alice removed "Bob", then got the connection back
+      When Rob joins the receipt room Claude created with a new name, "Bob"
+      Then Rob sees "$16.00" unclaimed
