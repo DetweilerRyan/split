@@ -27,7 +27,7 @@ const ringFor = {
 } as const;
 
 /** The first letter of a name, as its circle shows it, such as "B" for "bob". */
-function initial(name: string) {
+export function initial(name: string) {
   return (Array.from(name.trim())[0] ?? '').toUpperCase();
 }
 
