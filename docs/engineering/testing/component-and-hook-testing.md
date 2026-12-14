@@ -60,24 +60,43 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 - **Rely on the browser project's setup file for the app's stylesheet,** which runs before every test, so visibility reflects the real styles. Don't import the stylesheet in a test.
 - **Interact with `userEvent` from `vitest/browser`.** Don't add `@testing-library/user-event`, and don't dispatch DOM events by hand.
 - **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own. Two exceptions: waiting for animations to start or to finish, below, and [Motion testing](motion-testing.md#writing-one)'s recording window.
-- **Wait for animations to start or to finish, not for time to pass.**
-  - **Start the wait once the change has shown,** such as after `expect.element` sees its outcome. A view transition starts a few frames after the change, so a poll straight after it can pass before anything plays.
-  - **Wait for an animation to start when the test needs one running,** such as to pause or seek it.
-  - **Wait for them to finish before asserting on what they leave.** Await each animation's `finished`, or poll until none is running. An assertion made while a change plays sees a valid in-between state, and flakes.
+- **Wait for animations to start or to finish, not for time to pass,** apart from [Motion testing](motion-testing.md#writing-one)'s recording window.
+  - **During a view transition, measure the live page without waiting.** Its layout is already final; only the transition's snapshots move.
+  - **Wait for the change's animations to finish before checking what the person sees or taps.** That covers:
+    - pixels;
+    - a tap on a point;
+    - an element's own animated style;
+    - code that runs once the animations end.
+  - **Start the wait once the change has shown,** such as after `expect.element` sees its outcome. React may not have started the view transition before then.
+  - **Wait for a view transition to end with `document.activeViewTransition`, then for running animations.** The page changes a frame or more before the transition's animations exist, so a poll of running animations alone can pass too early.
+  - **Wait for the named animation to start when the test needs one running,** such as to pause or seek it.
 
   ```ts
-  // ✅ Once the change shows, waits for what plays to finish
+  // ✅ Once the change shows, waits for the transition, then for anything else, to finish
   await expect.element(screen.getByText('SPRING10')).not.toBeInTheDocument();
+  await expect.poll(() => document.activeViewTransition).toBeNull();
   await expect
     .poll(() => document.getAnimations().filter(({ playState }) => playState === 'running'))
     .toStrictEqual([]);
 
-  // ✅ Waits for a slide to start, to pause it
-  await expect.poll(() => document.getAnimations().length).toBeGreaterThan(0);
+  // ✅ Once the change shows, waits for the slide to start, to pause it
+  await expect.element(screen.getByText('SPRING10')).not.toBeInTheDocument();
+  await expect
+    .poll(() =>
+      document
+        .getAnimations()
+        .some(
+          (animation) =>
+            animation instanceof CSSAnimation && animation.animationName === 'voucher-slide',
+        ),
+    )
+    .toBe(true);
 
-  // ❌ Polls straight after the change, which passes before the transition starts
+  // ❌ Polls straight after the change, which can pass before anything plays
   redeemElsewhere('SPRING10');
-  await expect.poll(() => document.getAnimations().length).toBe(0);
+  await expect
+    .poll(() => document.getAnimations().filter(({ playState }) => playState === 'running'))
+    .toStrictEqual([]);
 
   // ❌ Waits for a guess at how long it plays
   await new Promise((resolve) => setTimeout(resolve, 1000));
