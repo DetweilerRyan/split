@@ -234,6 +234,11 @@ export type Person = {
   readonly name: string;
   /** The colour they chose to be shown in, when they gave one. */
   readonly color?: string;
+  /**
+   * Who they are on the receipt, when their phone says so. Optional rather than `| undefined`,
+   * since the room spreads it in only when it's there, as it does `color`.
+   */
+  readonly participantId?: ParticipantId;
 };
 
 /**
