@@ -55,3 +55,36 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
   - **Dropping `force`.** Runs would still collide whenever one rebuilt the cache, and #290's reload would return.
   - **A lock that makes a second run wait.** It would slow every concurrent run to fix a cache two runs can simply keep apart.
   - **Folders under the system's temporary folder.** Those outlive the checkout, and a removed worktree would leave its caches behind.
+
+## Testing motion
+
+- **Asked for on [#400](https://github.com/DetweilerRyan/split/issues/400),** filed after web research on testing animations. The owner's decision, given in a Claude Code session on 2026-12-14: "yes, file the issue". Before it, no testing document said how to test motion, and [#399](https://github.com/DetweilerRyan/split/pull/399) (people order, [#397](https://github.com/DetweilerRyan/split/issues/397)) invented its own helpers.
+- **The case:** #399's first review found motion bugs that show only mid-animation. Rows slid over an open sheet, and a slide's snapshots froze mid-scroll. Tests that checked only before and after passed them.
+- **The rules turn #400's six research findings into instructions.** The sources, checked on 2026-12-14, with what each supports:
+  - **`document.getAnimations()` in a real browser:** it covers CSS animations, transitions and view-transition pseudo-elements, and jsdom has no `startViewTransition` ([DEV](https://dev.to/dmytroshyshko/how-i-test-css-animations-with-playwright-and-getanimations-4bnl), [just-web-foundation#94](https://github.com/justland/just-web-foundation/issues/94), [funstack-ui#18](https://github.com/uhyo/funstack-ui/issues/18)).
+  - **Pausing and seeking, not sleeping or faking timers:** fake clocks don't drive CSS animations ([artifact-studio#81](https://github.com/MehdiMamas/artifact-studio/issues/81)). The repository already refuses `vi.useFakeTimers`, as [testing conventions](testing-conventions.md#replacing-external-dependencies) says.
+  - **Waiting for animations, not time:** view-transition flakiness is usually a test asserting during a valid in-between state ([BrowserSlack](https://browserslack.com/why-playwright-tests-flake-when-the-app-uses-css-view-transitions-and-animated-route-changes/)).
+  - **Screenshots freeze animations, reduced motion is emulated separately, and thresholds aren't loosened** ([camoa](https://camoa.github.io/dev-guides/testing/visual-regression/playwright/pw-vr-stability-controls/), [Argos](https://argos-ci.com/blog/fix-flaky-visual-tests)).
+  - **Real durations:** zeroing every duration hides timing regressions ([Vitest, visual regression testing](https://v4.vitest.dev/guide/browser/visual-regression-testing)).
+  - **A view transition starts only for a Transition, a Suspense reveal or `useDeferredValue`** ([sanity-io/sanity#16043](https://github.com/sanity-io/sanity/pull/16043)). So a change outside them animates nothing, and each kind of change needs its own test.
+- **Watching for a fixed time to see that nothing plays is allowed,** though the rules otherwise wait for animations. An animation that never starts has no `finished` to await. On 2026-12-14, #399's tests watched for 600 ms, long enough for any of the list's animations to start and finish.
+- **Where a frame mid-animation is checked follows the owner's decision on #399** ([comment](https://github.com/DetweilerRyan/split/pull/399#issuecomment-7708873877)), on 2026-12-14: "pass it to 399". It chose, beside the behaviour tests, one seeked mid-transition screenshot of each case for the owner to look at, not an automated pixel comparison. #399's description listed them under Verification.
+  - **The exception, on 2026-12-14:** #399's test that a pinned note stays drawn over sliding names compared pixels. It paused the slide mid-way, then compared chosen points of a screenshot with the frame before. It needs no stored baseline, so nothing in it can be loosened.
+  - **Reopen when:** the owner wants frames mid-animation checked automatically, such as by stored baselines.
+- **The helpers stay beside `usePeopleInPlace`.** On 2026-12-14, the two animated lists, the people's cards and the joining screen's names, both used `usePeopleInPlace`. Their tests imported `usePeopleInPlace.testing.ts`, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) places a helper that one module's tests share. #400 asked to move them only if a second animated list existed.
+  - **Not counted as a second list,** on 2026-12-14: the room bar's stack of faces. Its keyframes predate #399, and its tests checked computed styles, not the page's animations.
+  - **Reopen when:** a test of motion outside `usePeopleInPlace`'s lists needs them.
+
+### A WebKit project for motion tests
+
+- **Not added now: the session's call on #400, on 2026-12-14.** #400 noted that motion was tested only in Chromium, so iOS Safari behaviour, such as scroll anchoring, was never checked. Adding a WebKit instance needs no new package, since Playwright already ships WebKit. It isn't small:
+  - **The sandbox can't run it.** The kit installs only headless Chromium and its libraries ([`scripts/prepare-dependencies.sh`](../../../scripts/prepare-dependencies.sh)). On 2026-12-14, `sudo npx playwright install-deps webkit` failed in the sandbox in about 3 seconds. Its image's Docker Hardened Images packages, such as `libglvnd0`, `libpango-1.0-0` and `libcairo2`, conflicted with the versions WebKit's libraries need, so apt installed nothing. A WebKit build, `webkit-2388`, was in the browser cache from an earlier manual download, but couldn't launch: `ldd` found GTK 4, GStreamer and others missing.
+  - **The dev container doesn't have it.** Its Dockerfile installs only Chromium's libraries, so adding WebKit means a rebuild with `install-deps webkit` too.
+  - **CI could run it at no install cost.** The job's image, `mcr.microsoft.com/playwright:v1.65.0-noble`, ships every Playwright browser with its libraries.
+  - **Several motion tests are Chromium's only.** On 2026-12-14, #399's joining-screen tests scrolled with the wheel and touched rows through `cdp()`, the Chrome DevTools Protocol. A WebKit run would have to skip or rewrite them.
+  - **Run time, estimated, not measured:** on 2026-12-14, the two people-in-place files ran 36 tests in about 24 seconds in Chromium. Their time is mostly fixed watch windows, so WebKit would likely add about as much again. WebKit couldn't launch here, and pulling CI's image to measure it ran out of room on the sandbox's Docker disk.
+  - **Playwright's WebKit on Linux isn't iOS Safari.** It's WebKit's GTK or WPE port, so a pass there wouldn't settle what a phone does.
+- **Options not taken:**
+  - **A WebKit instance in CI only,** where it costs no install. Local runs, which the definition of done relies on, would then differ from CI's.
+  - **Fixing the sandbox's apt conflicts in the kit.** It would change the image's hardened packages for one browser.
+- **Reopen when:** the sandbox image can install WebKit's libraries, or a motion bug turns up that only Safari shows.

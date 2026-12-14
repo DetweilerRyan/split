@@ -78,6 +78,88 @@ When a test file fails to import, with "Failed to fetch dynamically imported mod
 - **Look for `[browser test server]` lines in the output before rerunning.** There's one for each request the test server answered with an error, cut off, or didn't answer.
 - **Open an issue with those lines,** and with what else was running at the time. A 504 for a file under `node_modules/.vite/` means a dependency cache changed under the run.
 
+### Testing motion
+
+[React](../react.md#motion) says how motion is written, and [Layout and motion](../../user-experience/layout-and-motion.md#animation) says which motion to use. These rules say how to test it.
+
+- **Test motion in a real browser, in a component or hook test, by asking the page which animations it plays.** Read them from `document.getAnimations()`.
+  - It returns CSS animations and transitions, and a view transition's animations on its pseudo-elements.
+  - Start reading before the change, since no event announces a view transition's animations.
+- **Check which animations play by name, and their duration and easing against the tokens.** Read each token from the page's computed style, so the test follows the stylesheet.
+  - **Compare a `linear()` easing by its stops' outputs.** The browser may write in where each stop falls.
+
+  ```ts
+  // ✅ What played, against the tokens
+  expect(played.map(({ name }) => name)).toStrictEqual(['coupon-fade-in']);
+  expect(slide.duration).toBe(tokenMs('--duration-spring-default-spatial'));
+
+  // ❌ Sleeps, then checks only where the coupon ended up
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(couponTop()).toBe(120);
+  ```
+
+- **Test that a view transition starts, or doesn't, for each kind of change the component handles.** React starts one only for a Transition, a Suspense reveal or `useDeferredValue`.
+  - **Check that nothing plays where nothing should move,** with `expect(played).toStrictEqual([])`.
+
+  ```ts
+  // ✅ One test for each kind of change
+  it('slides the coupons below up when another phone removes one', async () => {});
+  it("changes a coupon's amount in place, playing nothing", async () => {});
+
+  // ❌ One test, for the one change built to animate
+  it('animates the coupon list', async () => {});
+  ```
+
+- **Seek to a frame mid-animation: pause each animation and set its `currentTime`.** Fake clocks don't drive CSS animations or view transitions, and a sleep lands on a different frame each run.
+
+  ```ts
+  // ✅ The slide, held at its middle
+  for (const animation of document.getAnimations()) {
+    animation.pause();
+    animation.currentTime = Number(animation.effect?.getTiming().duration) / 2;
+  }
+
+  // ❌ Hopes the slide is halfway after 200 ms
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  ```
+
+- **Wait for animations to finish, not for time to pass.** Await each animation's `finished`, or poll until none is running. An assertion made while a change plays sees a valid in-between state, and flakes.
+  - **You may watch for a fixed time to check that nothing plays.** No event announces an animation that never starts.
+  - **Make that time long enough for any animation the change could play to start and finish.**
+
+  ```ts
+  // ✅ Waits for what plays
+  await expect
+    .poll(() => document.getAnimations().filter(({ playState }) => playState === 'running'))
+    .toStrictEqual([]);
+
+  // ❌ Waits for a guess at how long it plays
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  ```
+
+- **Show the owner a seeked screenshot of a frame mid-animation for each case a change animates.** List them under the pull request's Verification. Keep them out of the repository, as [Verifying work](../../delivery/verifying-work.md#running-the-checks) says.
+- **Compare pixels in a test only to check that one thing stays drawn over another as it moves.** Compare chosen points of a frame seeked mid-animation with the frame before it.
+  - Wrong: a stored baseline screenshot of a frame mid-animation.
+- **Never loosen a screenshot comparison's threshold to stop it flaking.** Find what moved, and seek or wait for it.
+- **Let a screenshot that isn't about motion freeze its animations.** Don't emulate reduced motion to keep it still.
+- **Test reduced motion on its own, with `commands.emulateReducedMotion(true)`.** Turn it off in `onTestFinished`. Check each animation's duration and easing under it, against the tokens.
+
+  ```ts
+  // ✅ The fade under reduced motion, against its token
+  await commands.emulateReducedMotion(true);
+  onTestFinished(() => commands.emulateReducedMotion(false));
+  // ...the change, watched as above, then:
+  expect(fade.duration).toBe(tokenMs('--duration-spring-fast-effects'));
+
+  // ❌ Checks only that the coupon shows in the end
+  await expect.element(screen.getByText('10% off')).toBeVisible();
+  ```
+
+- **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
+  - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
+- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts` for a list `usePeopleInPlace` lays out.**
+- **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change. Update the rule above with its path.
+
 ## Changing this document
 
 The reasons for these rules, their sources, and the options not taken are in [component-and-hook-testing.meta.md](component-and-hook-testing.meta.md). Read it only when changing or questioning a rule here.
