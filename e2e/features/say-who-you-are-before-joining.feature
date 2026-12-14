@@ -15,10 +15,6 @@ Feature: Say who you are before joining a receipt
   I want to see who is here now,
   so I can tell whether that name is me before I pick it.
 
-  When someone on the receipt has the same name as me,
-  I want to be told the others may mix us up, and still join with my name if I choose,
-  so I'm called what I'm called at the table.
-
   When I come back to a receipt I've already joined on this phone,
   I want to go straight in,
   so I can carry on where I left off.
@@ -79,24 +75,6 @@ Feature: Say who you are before joining a receipt
     Scenario: Joining with a name already on the receipt asks whether it's you
       When Bob joins the receipt room Claude created with a new name, "Bob"
       Then Bob is asked whether they're the "Bob" on the receipt
-
-  Rule: Two people may share a name, though a newcomer is advised against it
-
-    Scenario: Someone who isn't the person on the receipt is advised against the same name
-      When Rob says they're a different "Bob", joining the receipt room Claude created
-      Then Rob is advised against choosing the same name as the other "Bob"
-
-    Scenario: Someone else with the same name can still join with it
-      Given Alice joined the receipt room Claude created
-      When Rob joins the receipt room Claude created as a different "Bob", keeping the name
-      Then Alice sees "Bob" twice among the people on the receipt
-
-    Scenario: Two people joining with the same name at the same moment stay two people
-      Given Caroline opened the room link Claude was given, then lost the connection
-      And Carol joined the receipt room Claude created with a new name, "Carol"
-      And Caroline joined the receipt room Claude created with a new name, "Carol", without a connection
-      When Caroline's phone gets its connection back
-      Then Carol sees "Carol" twice among the people on the receipt
 
   Rule: A phone that has joined goes straight in
 
