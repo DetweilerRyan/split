@@ -92,7 +92,8 @@ function refusals(folder: string, packages: readonly string[]) {
 }
 
 const ui = ['react', 'react/jsx-runtime', 'react-dom/client', 'next', 'next/link', 'lucide-react'];
-// Yjs itself, which src/domain/ may import since #401, and the sync providers, which it may not.
+// Yjs itself, which only src/domain/room/ in the domain may import since #401, and the sync
+// providers, which no folder of it may.
 const yjs = ['yjs', 'yjs/dist/yjs.mjs'];
 const providers = [
   'y-indexeddb',
@@ -108,8 +109,8 @@ const server = ['next/server', '@vercel/functions', 'mcp-handler', '@modelcontex
 const lookalikes = ['zod', 'reactive', 'next-intl', 'yjs-helpers', './y-axis', '../react/b'];
 
 describe('.oxlintrc.json’s package bans', () => {
-  it('refuses UI, sync-provider, browser-storage and server packages in src/domain/', () => {
-    const banned = [...ui, ...providers, ...storage, ...server];
+  it('refuses UI, Yjs, sync-provider, browser-storage and server packages in src/domain/', () => {
+    const banned = [...ui, ...sync, ...storage, ...server];
 
     expect(lint(importsOf('src/domain', banned))).toEqual({
       status: 1,
@@ -155,8 +156,20 @@ describe('.oxlintrc.json’s package bans', () => {
     expect(lint(importsOf('src/domain', lookalikes))).toEqual({ status: 0, problems: [] });
   });
 
-  it('lets src/domain/ import yjs itself, the room document’s types (#401)', () => {
-    expect(lint(importsOf('src/domain', yjs))).toEqual({ status: 0, problems: [] });
+  it('lets src/domain/room/ import yjs itself, the room document’s types (#401)', () => {
+    expect(lint(importsOf('src/domain/room', [...yjs, ...lookalikes]))).toEqual({
+      status: 0,
+      problems: [],
+    });
+  });
+
+  it('refuses UI, sync-provider, browser-storage and server packages in src/domain/room/', () => {
+    const banned = [...ui, ...providers, ...storage, ...server];
+
+    expect(lint(importsOf('src/domain/room', banned))).toEqual({
+      status: 1,
+      problems: refusals('src/domain/room', banned),
+    });
   });
 
   it('refuses UI and sync packages in src/services/', () => {

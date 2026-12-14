@@ -325,6 +325,19 @@ describe('items', () => {
     });
   });
 
+  it("deletes an item's claims with it, and keeps the claims on an item whose id starts with its own", () => {
+    const doc = new Y.Doc();
+    addPerson(doc, 'Alice', person(1));
+    addItem(doc, item('soup'), { name: 'Soup', en: '', eur: amount(4) });
+    addItem(doc, item('soup::2'), { name: 'Soup', en: '', eur: amount(4) });
+    toggleClaim(doc, item('soup'), person(1));
+    toggleClaim(doc, item('soup::2'), person(1));
+
+    deleteItem(doc, item('soup'));
+
+    expect([...doc.getMap('claims').keys()]).toStrictEqual([claimKey(item('soup::2'), person(1))]);
+  });
+
   it('deletes an item from the items and their order, and lists one added after it last', () => {
     const doc = new Y.Doc();
     ['soup', 'bread', 'wine'].forEach((id) =>
@@ -358,6 +371,68 @@ describe('items', () => {
   });
 });
 
+describe('a value no phone of ours writes', () => {
+  it.each(['joinOrder', 'itemOrder'] as const)(
+    'reads the room with an object and a list holding a bigint, a number and null in %s, warning once for each',
+    (order) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const doc = new Y.Doc();
+      addPerson(doc, 'Alice', person(1));
+      addItem(doc, item('bread'), { name: 'Bread', en: '', eur: amount(4) });
+      doc.getArray(order).push([{ a: BigInt(1) }, [BigInt(1)], { a: BigInt(1) }, 7, null]);
+
+      expect(namesIn(doc)).toStrictEqual(['Alice']);
+      expect(itemsIn(doc).map(({ id }) => id)).toStrictEqual(['bread']);
+      expect(namesIn(doc)).toStrictEqual(['Alice']);
+      const what = order === 'joinOrder' ? 'person' : 'item';
+      const article = order === 'joinOrder' ? 'a person' : 'an item';
+      expect(warn.mock.calls).toStrictEqual([
+        [`SplitSmart left out the ${what} listed as an object: that isn't ${article} id.`],
+        [`SplitSmart left out the ${what} listed as a list: that isn't ${article} id.`],
+        [`SplitSmart left out the ${what} listed as 7: that isn't ${article} id.`],
+        [`SplitSmart left out the ${what} listed as null: that isn't ${article} id.`],
+      ]);
+    },
+  );
+
+  it('reads the room with a bigint in a name, an item, a claim and its details', () => {
+    const doc = new Y.Doc();
+    addPerson(doc, 'Alice', person(1));
+    addItem(doc, item('bread'), { name: 'Bread', en: '', eur: amount(4) });
+    doc.getMap<Y.Map<unknown>>('persons').get(person(1))?.set('name', BigInt(1));
+    doc
+      .getMap<Y.Map<unknown>>('items')
+      .get(item('bread'))
+      ?.set('eur', { a: BigInt(1) });
+    doc.getMap('claims').set(claimKey(item('bread'), person(1)), BigInt(1));
+    doc.getMap('meta').set('total', BigInt(1));
+    doc.getMap('meta').set('currency', BigInt(1));
+    doc.getMap('meta').set('exchange', {
+      base: BigInt(1),
+      currency: BigInt(1),
+      rate: BigInt(1),
+      date: { a: BigInt(1) },
+    });
+
+    expect(namesIn(doc)).toStrictEqual(['Friend']);
+    expect(itemsIn(doc)).toStrictEqual([
+      {
+        id: 'bread',
+        name: 'Bread',
+        en: '',
+        eur: { kind: 'invalid', raw: '[object Object]' },
+        claims: { [person(1)]: false },
+      },
+    ]);
+    expect(roomMetaSchema.parse(storedMeta(doc))).toMatchObject({
+      total: { kind: 'invalid', raw: '1' },
+      currency: defaultCurrencyCode,
+      displayCurrency: null,
+      rate: null,
+    });
+  });
+});
+
 describe("the room's details", () => {
   it('stores an amount as its number, a total of none as empty text, and a currency as its code', () => {
     const doc = new Y.Doc();
@@ -370,9 +445,11 @@ describe("the room's details", () => {
 
   it("stores no exchange as one value of '', 0 and ''", () => {
     const doc = new Y.Doc();
-    setExchange(doc, null, null, null);
+    setExchange(doc, defaultCurrencyCode, null, null, null);
 
-    expect(storedMeta(doc)).toStrictEqual({ exchange: { currency: '', rate: 0, date: '' } });
+    expect(storedMeta(doc)).toStrictEqual({
+      exchange: { base: 'USD', currency: '', rate: 0, date: '' },
+    });
     expect(roomMetaSchema.parse(storedMeta(doc))).toMatchObject({
       displayCurrency: null,
       rate: null,
@@ -382,18 +459,41 @@ describe("the room's details", () => {
 
   it('stores an exchange as one value: its currency as its code, its rate as a number, its date as YYYY-MM-DD', () => {
     const doc = new Y.Doc();
+    setMeta(doc, 'currency', currencyCodeSchema.decode('EUR'));
     setExchange(
       doc,
+      currencyCodeSchema.decode('EUR'),
       currencyCodeSchema.decode('USD'),
       rateSchema.decode(1.08),
       rateDateSchema.decode('2026-11-30'),
     );
 
     expect(storedMeta(doc)).toStrictEqual({
-      exchange: { currency: 'USD', rate: 1.08, date: '2026-11-30' },
+      currency: 'EUR',
+      exchange: { base: 'EUR', currency: 'USD', rate: 1.08, date: '2026-11-30' },
     });
     const read = roomMetaSchema.parse(storedMeta(doc));
     assert(read.rateDate.kind === 'valid', 'the date reads');
     expect([read.displayCurrency, read.rate]).toStrictEqual(['USD', 1.08]);
+  });
+
+  it("reads no rate, and no date, once the receipt's currency isn't the one the rate is from", () => {
+    const doc = new Y.Doc();
+    setMeta(doc, 'currency', currencyCodeSchema.decode('EUR'));
+    setExchange(
+      doc,
+      currencyCodeSchema.decode('EUR'),
+      currencyCodeSchema.decode('USD'),
+      rateSchema.decode(1.08),
+      rateDateSchema.decode('2026-11-30'),
+    );
+    setMeta(doc, 'currency', currencyCodeSchema.decode('GBP'));
+
+    expect(roomMetaSchema.parse(storedMeta(doc))).toMatchObject({
+      currency: 'GBP',
+      displayCurrency: 'USD',
+      rate: null,
+      rateDate: { kind: 'empty' },
+    });
   });
 });

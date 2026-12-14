@@ -268,7 +268,7 @@ const secondSam = participantNamed('Sam', 3, 2);
 /**
  * Two people share a name: the second Sam is shown as "Sam 2" in the bar, on the claim chips,
  * where an item is split, and on the totals, the number at the name's size, in regular weight and
- * slate, a shade darker on a claimed chip's tint. Sam 2's view.
+ * slate-600. Sam 2's view.
  */
 export const SharedName: Story = {
   args: {

@@ -222,8 +222,9 @@
             "package": "react",
             "name": ["ReactNode", "SubmitEvent", "KeyboardEvent"]
           },
-          // Yjs's shared types, which change in place by design: Y.Doc, and Y.Map, declared YMap.
-          { "from": "package", "package": "yjs", "name": ["Doc", "YMap"] },
+          // Yjs's shared types, which change in place by design: Y.Doc, and Y.Map and Y.Array,
+          // declared YMap and YArray.
+          { "from": "package", "package": "yjs", "name": ["Doc", "YMap", "YArray"] },
           // Where the Liveblocks client is kept, which openRoom sets in place on first use. The
           // composition root passes globalThis, so it survives Fast Refresh (#299).
           { "from": "file", "name": ["RoomCache"], "path": "src/sync/yjsProvider.ts" },
@@ -569,8 +570,8 @@
     // dependency-direction.md lists both. Each regex matches a package and its subpaths, not a
     // relative path such as './y-axis', which a gitignore-style "y-*" group would.
     {
-      // #94: no React, Next, icons, sync providers, browser storage or server packages in the
-      // domain. #401 lets it import yjs itself, the room document's types, but no provider.
+      // #94: no React, Next, icons, Yjs, sync providers, browser storage or server packages in the
+      // domain. The next override lets src/domain/room/ import yjs itself (#401).
       // jsx-filename-extension with no extensions refuses JSX in every file: JSX imports
       // react/jsx-runtime with no import statement for no-restricted-imports to see.
       "files": ["src/domain/**"],
@@ -580,8 +581,8 @@
           {
             "patterns": [
               {
-                "regex": "^(react|react-dom|next|lucide-react|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
-                "message": "src/domain/ imports only src/domain/, src/utils/, yjs and plain libraries such as zod: no UI, sync provider, browser storage or server packages (docs/engineering/code-layout.md)."
+                "regex": "^(react|react-dom|next|lucide-react|yjs|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
+                "message": "src/domain/ imports only src/domain/, src/utils/ and plain libraries such as zod: no UI, Yjs, sync provider, browser storage or server packages. Only src/domain/room/ may import yjs (docs/engineering/code-layout.md)."
               }
             ]
           }
@@ -600,6 +601,24 @@
               "disconnected",
               "liveblocks",
               "yjs"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // #401: the room document's layout imports yjs itself, the document's types, but no
+      // provider. The same ban as the override above, without yjs; it replaces that one here.
+      "files": ["src/domain/room/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(react|react-dom|next|lucide-react|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
+                "message": "src/domain/room/ imports only src/domain/, src/utils/, yjs and plain libraries such as zod: no UI, sync provider, browser storage or server packages (docs/engineering/code-layout.md)."
+              }
             ]
           }
         ]

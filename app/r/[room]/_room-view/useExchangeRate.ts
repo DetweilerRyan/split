@@ -26,7 +26,9 @@ export type UseExchangeRateDeps = {
     /** The room's rate now, which a refresh starts from, and checks a reply against. */
     readonly getSnapshot: () => RoomRate;
     readonly setMeta: (key: 'currency', value: CurrencyCode) => void;
+    /** Writes the exchange, with `base`, the receipt's currency its rate is from. */
     readonly setExchangeRate: (
+      base: CurrencyCode,
       displayCurrency: CurrencyCode | null,
       rate: Rate | null,
       rateDate: RateDate | null,
@@ -60,12 +62,12 @@ export function useExchangeRate(
   // Shows the receipt in `code`, at the rate `fetchRate` gets from `base`.
   async function showIn(code: CurrencyCode | null, base: CurrencyCode, fetchRate: FetchRate) {
     if (!convertsTo(base, code)) {
-      store.setExchangeRate(null, null, null);
+      store.setExchangeRate(base, null, null, null);
       return;
     }
-    store.setExchangeRate(code, null, null);
+    store.setExchangeRate(base, code, null, null);
     const result = await fetchRate(base, code);
-    if (result !== null) store.setExchangeRate(code, result.rate, result.date);
+    if (result !== null) store.setExchangeRate(base, code, result.rate, result.date);
     else showToast(NO_RATE_MESSAGE);
   }
 
@@ -97,7 +99,7 @@ export function useExchangeRate(
     }
     const end = refreshEnded(started, rateState(store.getSnapshot()), reply);
     if (end === null) return;
-    if (end.status === 'updated') store.setExchangeRate(code, end.reply.rate, end.reply.date);
+    if (end.status === 'updated') store.setExchangeRate(base, code, end.reply.rate, end.reply.date);
     if (end.status !== 'failed') setChecked({ at: now(), about: end.about });
     setEnded(end);
   }
@@ -112,7 +114,12 @@ export function useExchangeRate(
   // A rate typed by hand is dated today in the person's time zone, as the owner chose on #183; no
   // rate has no date.
   function setRate(rate: Rate | null) {
-    store.setExchangeRate(snapshot.displayCurrency, rate, typedRateDate(rate, now(), timeZone));
+    store.setExchangeRate(
+      snapshot.currency,
+      snapshot.displayCurrency,
+      rate,
+      typedRateDate(rate, now(), timeZone),
+    );
   }
 
   return { refresh, changeDisplayCurrency, refreshRate, changeCurrency, setRate } as const;

@@ -160,6 +160,8 @@ const storedDisplayCurrencySchema = currencyCodeSchema.nullable().catch(null);
 /** The exchange's fields, each read with its fallback. */
 const exchangeFieldsSchema = z
   .object({
+    // The receipt's currency the rate is from: `null`, none, when it's missing or doesn't decode.
+    base: currencyCodeSchema.nullable().catch(null),
     currency: storedDisplayCurrencySchema,
     rate: rateSchema.nullable().catch(null),
     date: parsedFieldGenericSchema(rateDateSchema),
@@ -167,10 +169,10 @@ const exchangeFieldsSchema = z
   .readonly();
 
 /**
- * The currency the receipt is shown in, the rate to it and the day of that rate, read from the one
- * plain object the room stores them in under `exchange`, so they're always written together and
- * never mix two phones' writes (#401). Each field reads with its fallback, and a value that isn't
- * an object reads as no exchange.
+ * The currency the receipt is shown in, the rate to it, the day of that rate and the receipt's
+ * currency the rate is from, read from the one plain object the room stores them in under
+ * `exchange`, so they're always written together and never mix two phones' writes. Each field reads
+ * with its fallback, and a value that isn't an object reads as no exchange.
  */
 const storedExchangeSchema = exchangeFieldsSchema.catch(() => exchangeFieldsSchema.parse({}));
 
@@ -216,13 +218,19 @@ function roomMetaInSchema(code: CurrencyCode) {
  *   decimals. A negative tip, tax or service charge reads as `invalid` too.
  * - **A currency** falls back: to USD for the receipt's, to `null`, none, for the display one.
  * - **The display currency, rate and rate date** are read from the one `exchange` object. The rate
- *   is `null` when there's none, or it doesn't decode.
+ *   is `null` when there's none, when it doesn't decode, or when it's from another currency than
+ *   the receipt's now, as when a phone changes the receipt's currency while another writes a rate;
+ *   its date is then empty too.
  * - **Other text** falls back to its default.
  */
 export const roomMetaSchema = z
   .looseObject({ currency: storedCurrencySchema, exchange: storedExchangeSchema })
   .transform((stored) => {
-    const { currency: displayCurrency, rate, date: rateDate } = stored.exchange;
+    const { base, currency: displayCurrency } = stored.exchange;
+    // A rate from another currency than the receipt's now is no rate for it.
+    const fromReceipt = base === stored.currency;
+    const rate = fromReceipt ? stored.exchange.rate : null;
+    const rateDate = fromReceipt ? stored.exchange.date : ({ kind: 'empty' } as const);
     const charged = bankChargeCurrency({ currency: stored.currency, displayCurrency });
     return Object.freeze({
       ...roomMetaInSchema(stored.currency).parse(stored),

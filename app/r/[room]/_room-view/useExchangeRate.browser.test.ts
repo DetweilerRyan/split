@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { rateSchema } from '@/domain/money/amount';
-import { currencyCodeSchema } from '@/domain/money/currency';
+import { type CurrencyCode, currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import { useReceiptStore } from './useReceiptStore';
 import type { FetchRate, RateFetcher, RefreshStatus } from './exchangeRateState';
@@ -23,9 +23,18 @@ const eur = currencyCodeSchema.decode('EUR');
 const usd = currencyCodeSchema.decode('USD');
 const gbp = currencyCodeSchema.decode('GBP');
 
-/** A display currency, a rate to it and the rate's day, decoded as the store takes them. */
-function exchangeRate(code: string, rate: number, date: string) {
+/**
+ * A display currency, a rate to it and the rate's day, decoded as `store` takes them, from the
+ * receipt's currency `store` has now, as a rate fetched for it is.
+ */
+function exchangeRate(
+  store: { readonly getSnapshot: () => { readonly currency: CurrencyCode } },
+  code: string,
+  rate: number,
+  date: string,
+) {
   return [
+    store.getSnapshot().currency,
     currencyCodeSchema.decode(code),
     rateSchema.decode(rate),
     rateDateSchema.decode(date),
@@ -89,12 +98,13 @@ async function setup(rateFetcher: RateFetcher, timeZone = 'UTC') {
   function peerSetsRate(displayCurrency: string, rate: number, rateDate: string) {
     const peerDoc = new Y.Doc();
     Y.applyUpdate(peerDoc, Y.encodeStateAsUpdate(doc));
-    storeOver(peerDoc).setExchangeRate(...exchangeRate(displayCurrency, rate, rateDate));
+    const peer = storeOver(peerDoc);
+    peer.setExchangeRate(...exchangeRate(peer, displayCurrency, rate, rateDate));
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(peerDoc));
   }
   // Shows the receipt in dollars at 1.08, and has a refresh of that rate fail.
   async function failRefresh() {
-    await hook.act(() => store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() => store.setExchangeRate(...exchangeRate(store, 'USD', 1.08, '2026-11-20')));
     await hook.act(() => current().refreshRate());
     expect(current().refresh).toEqual(failed);
   }
@@ -132,7 +142,9 @@ describe('useExchangeRate', () => {
     const get = fetchesRate(1.08, '2026-11-20');
     const refresh = fetchesRate(1.09, '2026-11-21');
     const hook = await setup({ get, refresh });
-    await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() =>
+      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+    );
     await hook.act(() => hook.current().refreshRate());
     expect(refresh).toHaveBeenCalledExactlyOnceWith('EUR', 'USD');
     expect(get).not.toHaveBeenCalled();
@@ -148,7 +160,9 @@ describe('useExchangeRate', () => {
     const get = fetchesRate(1.08, '2026-11-20');
     const refresh = vi.fn<FetchRate>(() => Promise.resolve(null));
     const hook = await setup({ get, refresh });
-    await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() =>
+      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+    );
     await hook.act(() => hook.current().refreshRate());
     expect(hook.current().refresh).toEqual(failed);
     expect(hook.rate()).toEqual({
@@ -166,7 +180,9 @@ describe('useExchangeRate', () => {
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce(rateReply(1.09, '2026-11-21'));
     const hook = await setup({ get: fetchesRate(1.08, '2026-11-20'), refresh });
-    await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() =>
+      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+    );
     await hook.act(() => hook.current().refreshRate());
     expect(hook.current().refresh).toEqual(failed);
     expect(hook.rate().rate).toBe(1.08);
@@ -183,7 +199,9 @@ describe('useExchangeRate', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(rateReply(1.09, '2026-11-21'));
     const hook = await setup({ get, refresh });
-    await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() =>
+      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+    );
     await hook.act(() => hook.current().refreshRate());
     expect(hook.current().refresh).toEqual(failed);
     await hook.act(() => hook.current().refreshRate());
@@ -225,7 +243,9 @@ describe('useExchangeRate', () => {
     it('ignores a refresh that fails after the receipt currency changed', async () => {
       const { refresh, answer } = refreshAnsweredLater();
       const hook = await setup({ get: fetchesRate(1.27, '2026-11-21'), refresh });
-      await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+      await hook.act(() =>
+        hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+      );
       let refreshing = Promise.resolve();
       await hook.act(() => {
         refreshing = hook.current().refreshRate();
@@ -242,7 +262,9 @@ describe('useExchangeRate', () => {
     it('ignores a refresh that succeeds after the receipt currency changed', async () => {
       const { refresh, answer } = refreshAnsweredLater();
       const hook = await setup({ get: fetchesRate(1.27, '2026-11-21'), refresh });
-      await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+      await hook.act(() =>
+        hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+      );
       let refreshing = Promise.resolve();
       await hook.act(() => {
         refreshing = hook.current().refreshRate();
@@ -267,7 +289,9 @@ describe('useExchangeRate', () => {
     async function refreshOut() {
       const { refresh, answer } = refreshAnsweredLater();
       const hook = await setup({ get: fetchesRate(0.86, '2026-11-20'), refresh });
-      await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+      await hook.act(() =>
+        hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+      );
       let refreshing = Promise.resolve();
       await hook.act(() => {
         refreshing = hook.current().refreshRate();
@@ -425,7 +449,9 @@ describe('useExchangeRate', () => {
         .mockResolvedValueOnce(rateReply(1.09, '2026-11-21'))
         .mockReturnValueOnce(later.promise);
       const hook = await setup({ get: fetchesRate(1.08, '2026-11-20'), refresh });
-      await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+      await hook.act(() =>
+        hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+      );
       hook.clock.set(answeredAt);
       await hook.act(() => hook.current().refreshRate());
       let refreshing = Promise.resolve();
@@ -480,10 +506,14 @@ describe('useExchangeRate', () => {
   it('stops converting, without fetching, when the display currency is cleared or is the receipt currency', async () => {
     const fetchRate = fetchesRate(1.08, '2026-11-20');
     const hook = await setup(getsOnly(fetchRate));
-    await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() =>
+      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+    );
     await hook.act(() => hook.current().changeDisplayCurrency(eur));
     expect(hook.rate()).toEqual({ currency: 'EUR', displayCurrency: '', rate: 0, rateDate: '' });
-    await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() =>
+      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+    );
     await hook.act(() => hook.current().changeDisplayCurrency(null));
     expect(hook.rate()).toEqual({ currency: 'EUR', displayCurrency: '', rate: 0, rateDate: '' });
     expect(fetchRate).not.toHaveBeenCalled();
@@ -492,7 +522,9 @@ describe('useExchangeRate', () => {
   it('fetches the rate from the new receipt currency when the receipt currency changes', async () => {
     const fetchRate = fetchesRate(1.27, '2026-11-21');
     const hook = await setup(getsOnly(fetchRate));
-    await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() =>
+      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+    );
     await hook.act(() => hook.current().changeCurrency(gbp));
     expect(fetchRate).toHaveBeenCalledExactlyOnceWith('GBP', 'USD');
     await expect.poll(hook.rate).toEqual({
@@ -513,7 +545,9 @@ describe('useExchangeRate', () => {
 
   it('uses the rate typed in, dated today', async () => {
     const hook = await setup(getsOnly(fetchesRate(1.08, '2026-11-20')));
-    await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() =>
+      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+    );
     await hook.act(() => hook.current().setRate(rateSchema.decode(1.1)));
     expect(hook.rate()).toEqual({
       currency: 'EUR',
@@ -526,7 +560,9 @@ describe('useExchangeRate', () => {
   it("dates a rate typed in with the person's own day, which may not be the UTC day", async () => {
     // 12:00 UTC on 24 November is 02:00 on 25 November in Kiritimati, fourteen hours ahead.
     const hook = await setup(getsOnly(fetchesRate(1.08, '2026-11-20')), 'Pacific/Kiritimati');
-    await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() =>
+      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+    );
     await hook.act(() => hook.current().setRate(rateSchema.decode(1.1)));
     expect(hook.rate().rateDate).toBe('2026-11-25');
   });
@@ -549,7 +585,9 @@ describe('useExchangeRate', () => {
 
   it('writes no rate and no date when the rate typed in is cleared', async () => {
     const hook = await setup(getsOnly(fetchesRate(1.08, '2026-11-20')));
-    await hook.act(() => hook.store.setExchangeRate(...exchangeRate('USD', 1.08, '2026-11-20')));
+    await hook.act(() =>
+      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
+    );
     await hook.act(() => hook.current().setRate(null));
     expect(hook.rate()).toEqual({
       currency: 'EUR',

@@ -180,7 +180,7 @@ function ItemClaimer({
               aria-pressed={claimants.has(person.id)}
               onClick={() => onClaim(item.id, person.id)}
             >
-              <ShownName person={person} on={claimants.has(person.id) ? 'tint' : 'plain'} />
+              <ShownName person={person} />
             </button>
           ))}
           <button

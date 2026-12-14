@@ -83,7 +83,7 @@ export function NameRow({ person, here, sameName, onChoose }: NameRowProps) {
         )}
       </PersonCircle>
       <span className="min-w-0 flex-1 text-base font-bold break-words text-slate-900">
-        <ShownName person={person} on={sameName ? 'tint' : 'plain'} />
+        <ShownName person={person} />
       </span>
       {sameName && (
         <span id={sameNameId} hidden>

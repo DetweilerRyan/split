@@ -63,8 +63,7 @@ export function IdentityModal({
   refusalGapMs,
 }: IdentityModalProps) {
   const [name, setName] = useState('');
-  // The person on the receipt shown by the name joined with, asked about until the name changes.
-  const [sameAs, setSameAs] = useState<Participant | null>(null);
+  const { sameAs, ask, fieldRef } = useAskedAbout(participants);
   const { refused, refuse } = useRefusal(scheduler, refusalGapMs);
   const messageId = useId();
 
@@ -81,7 +80,7 @@ export function IdentityModal({
     if (why !== null) return;
     const person = findParticipant(participants, name);
     if (person !== undefined) {
-      setSameAs(person);
+      ask(person.id);
       return;
     }
     join(name, close);
@@ -105,13 +104,13 @@ export function IdentityModal({
                 className={`flex items-center justify-between rounded-xl border pl-2 ${person.id === activeId ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200'}`}
               >
                 <button
-                  className="min-h-11 flex-1 truncate text-left text-sm font-bold"
+                  className="flex min-h-11 min-w-0 flex-1 items-center text-left text-sm font-bold"
                   onClick={() => {
                     onSelect(person.id);
                     close();
                   }}
                 >
-                  <ShownName person={person} on={person.id === activeId ? 'tint' : 'plain'} />
+                  <ShownName person={person} truncate />
                 </button>
                 {participants.length > 1 && (
                   <button
@@ -137,6 +136,7 @@ export function IdentityModal({
           >
             <div className="flex gap-2">
               <input
+                ref={fieldRef}
                 className="min-h-11 input flex-1"
                 aria-label="Your name"
                 aria-invalid={refused !== null}
@@ -145,7 +145,7 @@ export function IdentityModal({
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value);
-                  setSameAs(null);
+                  ask(null);
                   refuse(null);
                 }}
               />
@@ -161,7 +161,7 @@ export function IdentityModal({
             >
               {refused}
             </p>
-            {sameAs !== null && (
+            {sameAs !== undefined && (
               <SameNameQuestion
                 person={sameAs}
                 another={joiningAsAnother(participants, sameAs, name)}
@@ -177,6 +177,23 @@ export function IdentityModal({
       )}
     </Sheet>
   );
+}
+
+/**
+ * The person on the receipt shown by the name joined with, asked about until the name changes, read
+ * from the receipt as it is now. If they're removed meanwhile, the question goes, and focus moves
+ * to the name field, `fieldRef`'s, which it would otherwise lose.
+ */
+function useAskedAbout(participants: readonly Participant[]) {
+  const [askedId, ask] = useState<ParticipantId | null>(null);
+  const sameAs =
+    askedId === null ? undefined : participants.find((person) => person.id === askedId);
+  const gone = askedId !== null && sameAs === undefined;
+  const fieldRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (gone) fieldRef.current?.focus();
+  }, [gone]);
+  return { sameAs, ask, fieldRef };
 }
 
 type SameNameQuestionProps = {

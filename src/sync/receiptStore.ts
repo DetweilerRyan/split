@@ -105,13 +105,17 @@ export class ReceiptStore {
     setMeta(this.ydoc, key, value);
   }
 
-  /** Writes the currency shown, its rate and the rate's day, as one value, as `setExchange` does. */
+  /**
+   * Writes the currency shown, its rate from `base`, the receipt's currency the rate is for, and the
+   * rate's day, as one value, as `setExchange` does.
+   */
   setExchangeRate(
+    base: CurrencyCode,
     displayCurrency: CurrencyCode | null,
     rate: Rate | null,
     rateDate: RateDate | null,
   ): void {
-    setExchange(this.ydoc, displayCurrency, rate, rateDate);
+    setExchange(this.ydoc, base, displayCurrency, rate, rateDate);
   }
 
   /**

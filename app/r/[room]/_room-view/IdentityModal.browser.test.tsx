@@ -14,19 +14,32 @@ async function renderModal(props: Partial<Parameters<typeof IdentityModal>[0]> =
   const handlers = { onClose: vi.fn(), onSelect: vi.fn(), onAdd: vi.fn(), onRemove: vi.fn() };
   // It stands still until a test lets the refusal's gap pass.
   const scheduler = fakeScheduler();
-  const screen = await render(
-    <IdentityModal
-      participants={[alex, sam]}
-      activeId={null}
-      open
-      onGone={vi.fn()}
-      {...handlers}
-      scheduler={scheduler}
-      refusalGapMs={REFUSAL_GAP_MS}
-      {...props}
-    />,
-  );
-  return { screen, scheduler, ...handlers, gapPasses: () => scheduler.advance(REFUSAL_GAP_MS) };
+  const onGone = vi.fn();
+  /** The sheet listing `participants`, with the same handlers each time. */
+  function modalOf(participants: Parameters<typeof IdentityModal>[0]['participants']) {
+    return (
+      <IdentityModal
+        participants={participants}
+        activeId={null}
+        open
+        onGone={onGone}
+        {...handlers}
+        scheduler={scheduler}
+        refusalGapMs={REFUSAL_GAP_MS}
+        {...props}
+      />
+    );
+  }
+  const screen = await render(modalOf([alex, sam]));
+  return {
+    screen,
+    scheduler,
+    ...handlers,
+    gapPasses: () => scheduler.advance(REFUSAL_GAP_MS),
+    /** Lists `participants` now, as the room does when someone joins or is removed. */
+    show: (participants: Parameters<typeof IdentityModal>[0]['participants']) =>
+      screen.rerender(modalOf(participants)),
+  };
 }
 
 describe('IdentityModal', () => {
@@ -92,6 +105,25 @@ describe('IdentityModal', () => {
       expect(onAdd).toHaveBeenCalledExactlyOnceWith('sam');
       expect(onSelect).not.toHaveBeenCalled();
       await expect.poll(() => onClose.mock.calls.length).toBe(1);
+    });
+
+    it('says what you would show as again when someone else with the name joins while it asks', async () => {
+      const { screen, show, onAdd } = await joinAs('Sam');
+      const secondSam = { ...sam, id: personIdFor('second sam'), number: 2, colorIdx: 2 };
+      await show([alex, sam, secondSam]);
+      const question = screen.getByRole('group');
+      await expect
+        .element(question.getByText(/^If you're someone else/))
+        .toHaveTextContent("If you're someone else, you'll show as Sam 3.");
+      await userEvent.click(question.getByRole('button', { name: 'No, join as another Sam' }));
+      expect(onAdd).toHaveBeenCalledExactlyOnceWith('Sam');
+    });
+
+    it('stops asking, moving focus to the field, when the person it asks about is removed', async () => {
+      const { screen, show } = await joinAs('Sam');
+      await show([alex]);
+      await expect.element(screen.getByRole('group')).not.toBeInTheDocument();
+      await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveFocus();
     });
 
     it('stops asking once you change the name', async () => {

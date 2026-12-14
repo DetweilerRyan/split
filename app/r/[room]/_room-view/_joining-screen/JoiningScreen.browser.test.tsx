@@ -199,6 +199,29 @@ describe('JoiningScreen', () => {
     expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'forget');
   });
 
+  it('says the name you would show as again when someone else with the name joins while it asks', async () => {
+    const { screen, joinWith, show, onJoinWithNewName } = await renderScreen();
+    await joinWith('Bob');
+    const secondBob = { ...participantNamed('Bob', 2), id: personIdFor('second bob'), number: 2 };
+    await show({ ...online, people: [alice, bob, secondBob] });
+    const sheet = screen.getByRole('dialog');
+    await expect
+      .element(sheet.getByText(/^If you're someone else/))
+      .toHaveTextContent("If you're someone else, you'll show as Bob 3.");
+    await userEvent.click(sheet.getByRole('button', { name: 'No, join as another Bob' }));
+    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'forget');
+  });
+
+  it('closes, moving focus to the field, when the person it asks about is removed', async () => {
+    const { screen, joinWith, show, onJoinAs } = await renderScreen();
+    await joinWith('Bob');
+    await expect.element(screen.getByRole('dialog')).toBeVisible();
+    await show({ ...online, people: [alice] });
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveFocus();
+    expect(onJoinAs).not.toHaveBeenCalled();
+  });
+
   it('closes on ✕ without joining, moving focus to the field to change the name', async () => {
     const { screen, joinWith, onJoinAs, onJoinWithNewName } = await renderScreen();
     await joinWith('Bob');
@@ -582,14 +605,22 @@ describe('JoiningScreen', () => {
       await expect.element(screen.getByText('Alice, here now', { exact: true })).toBeVisible();
     });
 
-    it('says what you would be shown as if you are someone else, and joins as them on no, remembering the name', async () => {
+    it('goes to "Who are you?" on "No, I\'m a different Bob", with the name in the field and focus on it, joining nobody', async () => {
       const { screen, onJoinAs, onJoinWithNewName } = await renderScreen(online, 'Bob');
-      await expect
-        .element(screen.getByText(/^If you're someone else/))
-        .toHaveTextContent("If you're someone else, you'll show as Bob 2.");
-      await userEvent.click(screen.getByRole('button', { name: 'No, join as another Bob' }));
-      expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'remember');
+      await userEvent.click(screen.getByRole('button', { name: "No, I'm a different Bob" }));
+      const field = screen.getByRole('textbox', { name: 'Your name' });
+      await expect.element(field).toHaveFocus();
+      await expect.element(field).toHaveValue('Bob');
+      expect(onJoinWithNewName).not.toHaveBeenCalled();
       expect(onJoinAs).not.toHaveBeenCalled();
+    });
+
+    it('asks again in the sheet when the name is kept, then joins as another Bob on no', async () => {
+      const { screen, onJoinWithNewName } = await renderScreen(online, 'Bob');
+      await userEvent.click(screen.getByRole('button', { name: "No, I'm a different Bob" }));
+      await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No, join as another Bob' }));
+      expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'forget');
     });
 
     it('goes to "Who are you?" on "Use a different name", with focus on its heading, the field empty and the box unticked', async () => {
@@ -666,7 +697,7 @@ describe('JoiningScreen', () => {
       const long = participantNamed('Maximiliana Konstantinopoulou-Papadimitriou', 2);
       await renderScreen({ ...online, people: [alice, bob, long] }, long.name);
       await expect
-        .element(page.getByRole('button', { name: `No, join as another ${long.name}` }))
+        .element(page.getByRole('button', { name: `No, I'm a different ${long.name}` }))
         .toBeVisible();
       const pageBox = document.documentElement;
       expect(pageBox.scrollWidth).toBeLessThanOrEqual(pageBox.clientWidth);

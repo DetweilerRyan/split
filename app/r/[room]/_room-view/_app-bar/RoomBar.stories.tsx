@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
@@ -161,6 +161,27 @@ export const LongNameSmallPhone: Story = {
     whoIsHere: online(9),
   },
   globals: smallPhone,
+};
+
+/**
+ * A long name shown with a number: the name truncates in its chip, and the number stays whole
+ * beside it, on a 320px phone. A screen reader still hears the whole name and number.
+ */
+export const LongNameWithANumberSmallPhone: Story = {
+  args: {
+    you: participantNamed('Maximiliana Konstantinopoulou', 1, 2),
+    editing: true,
+    whoIsHere: online(9),
+  },
+  globals: smallPhone,
+  play: async ({ canvas }) => {
+    const chip = canvas.getByRole('button', { name: 'Maximiliana Konstantinopoulou 2' });
+    await expect(chip).toBeVisible();
+    const number = within(chip).getByText('2');
+    await expect(number.getBoundingClientRect().right).toBeLessThanOrEqual(
+      chip.getBoundingClientRect().right,
+    );
+  },
 };
 
 /** What the bar does when tapped, which the people story only records. */

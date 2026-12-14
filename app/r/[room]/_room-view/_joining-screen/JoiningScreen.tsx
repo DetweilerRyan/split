@@ -1,4 +1,5 @@
 import {
+  type ComponentProps,
   type ReactNode,
   ViewTransition,
   useEffect,
@@ -13,6 +14,7 @@ import {
   type ParticipantId,
   type RoomSnapshot,
   findParticipant,
+  shownName,
 } from '@/domain/receipt/roomSnapshot';
 import type { Scheduler } from '@/utils/scheduler';
 import { UnreadableNote } from '../UnreadableNote';
@@ -125,10 +127,15 @@ export type JoiningScreenConfig = {
 };
 
 /**
- * How the person came to "Who are you?": as the screen opened, or from "Use a different name".
- * Either way, focus moves to the heading, as a screen opening.
+ * How the person came to "Who are you?": as the screen opened, from "Use a different name", or from
+ * saying they aren't the person on the receipt shown by the name this phone remembers, `name`.
+ * Focus moves to the heading, as a screen opening, except after saying they aren't that person,
+ * when the field holds `name` and takes focus, so they type the name they'll join with first.
  */
-type Arrival = { readonly kind: 'opened' } | { readonly kind: 'differentName' };
+type Arrival =
+  | { readonly kind: 'opened' }
+  | { readonly kind: 'differentName' }
+  | { readonly kind: 'notThem'; readonly name: string };
 
 /**
  * Which question the screen asks: whether to join as the name this phone remembers, or who you
@@ -191,7 +198,9 @@ export function JoiningScreen({
       {choosing && arrived !== null && presence !== null ? (
         <Question
           step={step}
-          onDifferentName={() => setStep({ kind: 'whoAreYou', arrival: { kind: 'differentName' } })}
+          onDifferentName={(notThem) =>
+            setStep({ kind: 'whoAreYou', arrival: arrivalAfter(notThem) })
+          }
           receipt={arrived.receipt}
           people={arrived.people}
           presence={presence}
@@ -220,13 +229,23 @@ export function JoiningScreen({
   );
 }
 
+/**
+ * How the person comes to "Who are you?" from "Join as …?": from "Use a different name", with
+ * `null`, or from saying they aren't `notThem`.
+ */
+function arrivalAfter(notThem: Participant | null): Arrival {
+  return notThem === null
+    ? { kind: 'differentName' }
+    : { kind: 'notThem', name: shownName(notThem) };
+}
+
 type QuestionProps = Pick<
   JoiningScreenProps,
   'roomAnswered' | 'onJoinAs' | 'onJoinWithNewName' | 'scheduler'
 > & {
   readonly step: Step;
   /** Goes on to "Who are you?" from "Join as …?", as `JoinAsRemembered` says. */
-  readonly onDifferentName: () => void;
+  readonly onDifferentName: (notThem: Participant | null) => void;
   readonly refusalGapMs: number;
   readonly receipt: ReceiptToJoin;
   readonly people: readonly Participant[];
@@ -512,7 +531,7 @@ function Choosing({
   scheduler,
   refusalGapMs,
 }: ChoosingProps) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => (arrival.kind === 'notThem' ? arrival.name : ''));
   const [asking, setAsking] = useState<Asking | null>(null);
   const [remember, setRemember] = useState(false);
   const remembering = rememberingFor(remember);
@@ -520,8 +539,11 @@ function Choosing({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
 
-  // The screen has opened, however the person arrived, so focus moves to its heading.
-  useEffect(() => headingRef.current?.focus(), [arrival.kind]);
+  // The screen has opened, so focus moves to its heading; or the person said they aren't someone
+  // on the receipt, so it moves to the field, holding their name, to type the name they'll join
+  // with. How they arrived never changes while it shows.
+  const notThem = arrival.kind === 'notThem';
+  useEffect(() => (notThem ? fieldRef : headingRef).current?.focus(), [notThem]);
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -531,11 +553,7 @@ function Choosing({
       case 'refused':
         return;
       case 'isThatYou':
-        setAsking({
-          person: answer.person,
-          another: joiningAsAnother(people, answer.person, name),
-          open: true,
-        });
+        setAsking({ person: answer.person, open: true });
         return;
       case 'newName':
         onJoinWithNewName(answer.name, remembering);
@@ -576,18 +594,56 @@ function Choosing({
         onJoinAs={(id) => onJoinAs(id, remembering)}
       />
       {asking !== null && (
-        <IsThatYouSheet
-          person={asking.person}
-          another={asking.another}
-          open={asking.open}
+        <AskedSheet
+          asking={asking}
+          people={people}
+          typed={name}
           onClose={() => setAsking({ ...asking, open: false })}
           onGone={() => setAsking(null)}
-          onYes={() => onJoinAs(asking.person.id, remembering)}
-          onJoinAsAnother={() => onJoinWithNewName(asking.another.name, remembering)}
+          onYes={(id) => onJoinAs(id, remembering)}
+          onJoinAsAnother={(another) => onJoinWithNewName(another, remembering)}
           focusOnClose={fieldRef}
         />
       )}
     </>
+  );
+}
+
+type AskedSheetProps = Pick<
+  ComponentProps<typeof IsThatYouSheet>,
+  'onClose' | 'onGone' | 'focusOnClose'
+> & {
+  readonly asking: Asking;
+  readonly people: readonly Participant[];
+  /** The name typed, which "No" joins with. */
+  readonly typed: string;
+  readonly onYes: (id: ParticipantId) => void;
+  readonly onJoinAsAnother: (name: string) => void;
+};
+
+/**
+ * "Is that you?" about the person asked about, as the receipt has them now: their shown name, and
+ * what joining as someone else would show the person as, both worked out again as people join or
+ * leave. If they're removed while it's up, it closes, and focus goes back to the field.
+ */
+function AskedSheet({ asking, people, typed, onYes, onJoinAsAnother, ...sheet }: AskedSheetProps) {
+  const now = people.find((person) => person.id === asking.person.id);
+  const person = now ?? asking.person;
+  const another = joiningAsAnother(people, person, typed);
+  return (
+    <IsThatYouSheet
+      {...sheet}
+      person={person}
+      another={another}
+      open={asking.open && now !== undefined}
+      // A sheet closed this way can be gone before the browser's own close moves focus on.
+      onGone={() => {
+        if (now === undefined) sheet.focusOnClose.current?.focus();
+        sheet.onGone();
+      }}
+      onYes={() => onYes(person.id)}
+      onJoinAsAnother={() => onJoinAsAnother(another.name)}
+    />
   );
 }
 
@@ -607,24 +663,16 @@ function rememberedOnReceipt(
 ): RememberedOnReceipt {
   const person = findParticipant(people, name);
   if (person === undefined) return { kind: 'newName', name };
-  return {
-    kind: 'onReceipt',
-    person,
-    here: hereOf(presence, person),
-    another: joiningAsAnother(people, person, name),
-  };
+  return { kind: 'onReceipt', person, here: hereOf(presence, person) };
 }
 
 type RememberedQuestionProps = Pick<JoiningScreenProps, 'onJoinAs' | 'onJoinWithNewName'> & {
   readonly remembered: RememberedOnReceipt;
   readonly receiptLine: ReactNode;
-  readonly onDifferentName: () => void;
+  readonly onDifferentName: (notThem: Participant | null) => void;
 };
 
-/**
- * Asks whether to join with the name this phone remembers. Yes, or joining as another person with
- * the name, keeps it remembered.
- */
+/** Asks whether to join with the name this phone remembers. Yes keeps it remembered. */
 function RememberedQuestion({
   remembered,
   receiptLine,
@@ -641,7 +689,6 @@ function RememberedQuestion({
       remembered={remembered}
       receiptLine={receiptLine}
       onYes={yes}
-      onJoinAsAnother={(another) => onJoinWithNewName(another.name, 'remember')}
       onDifferentName={onDifferentName}
     />
   );
