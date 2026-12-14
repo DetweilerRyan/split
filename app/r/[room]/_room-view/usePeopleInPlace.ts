@@ -3,6 +3,7 @@ import {
   startTransition,
   useDeferredValue,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import type { Scheduler } from '@/utils/scheduler';
@@ -104,7 +105,7 @@ export function usePeopleInPlace<Person extends { readonly id: string }>(
   const rows = placed.rows.map((row) =>
     row.kind === 'person' ? { ...row, person: now.get(row.person.id) ?? row.person } : row,
   );
-  useGapsClosing(gapsIn(rows), sheet ? null : list, setPlaced, scheduler);
+  useGapsClosing(gapsIn(rows), list, sheet, setPlaced, scheduler);
   return {
     rows,
     // A quiet lineup shows outside a transition, so nothing would animate it anyway. A row's exit
@@ -191,27 +192,45 @@ function useGapsClosing<Person extends { readonly id: string }>(
   gaps: string,
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the list is a DOM element, whose rows it measures and whose document it listens to.
   list: HTMLElement | null,
+  sheet: boolean,
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the rule can't tell a function over a type parameter is readonly; it's React's state setter.
   setPlaced: (update: (last: Placed<Person>) => Placed<Person>) => void,
   scheduler: Pick<Scheduler, 'after'>,
 ): void {
+  // The fingers, presses and scrolls it follows outlast any one gap, so a gesture that closes one
+  // gap off the screen is still followed as it goes on.
+  const [closer, setCloser] = useState<GapCloser | null>(null);
+  const sheetShows = useRef(sheet);
   useEffect(() => {
-    if (gaps === '' || list === null) return undefined;
+    sheetShows.current = sheet;
+  });
+  useEffect(() => {
+    if (list === null) return undefined;
     function closeGaps(ids: readonly string[]) {
       function closes(id: string) {
         return ids.includes(id);
       }
       setPlaced((last) => ({ ...last, rows: withoutGaps(last.rows, closes) }));
     }
-    return closeGapsWhenDue(
+    const following = closeGapsWhenDue(
       list,
       (slide, ids) => {
+        if (sheetShows.current) return;
         if (slide) startTransition(() => closeGaps(ids));
         else closeGaps(ids);
       },
       scheduler,
     );
-  }, [gaps, list, setPlaced, scheduler]);
+    setCloser(following);
+    return () => {
+      following.stop();
+      setCloser(null);
+    };
+  }, [list, setPlaced, scheduler]);
+  // A gap that shows up off the screen closes at once, and so does one a sheet held meanwhile.
+  useEffect(() => {
+    if (gaps !== '' && !sheet) closer?.closeOffScreen();
+  }, [gaps, sheet, closer]);
 }
 
 /** What holds a list's changes back: a sheet on the page, or the page scrolling. */
@@ -243,6 +262,7 @@ function useHeld(list: HTMLElement | null, scheduler: Pick<Scheduler, 'after'>):
     return () => {
       sheets.disconnect();
       stopScrolls();
+      setScrolling(false);
     };
   }, [list, scheduler]);
   return { sheet, scrolling };
@@ -300,28 +320,71 @@ function settleScrolls(
   ended: () => void,
   scheduler: Pick<Scheduler, 'after'>,
 ) {
-  let fingers = 0;
+  let down = false;
   let cancel: (() => void) | undefined;
   function wait() {
     cancel?.();
     cancel = scheduler.after(SCROLL_SETTLES_MS, () => {
-      if (fingers === 0) ended();
+      if (!down) ended();
     });
   }
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a touch event's touches are a DOM list, which a readonly type can't describe.
-  function touched({ touches }: Readonly<TouchEvent>) {
-    fingers = touches.length;
-    if (fingers === 0) wait();
-  }
-  const touches = ['touchstart', 'touchend', 'touchcancel'] as const;
-  touches.forEach((type) => page.addEventListener(type, touched, { capture: true, passive: true }));
+  const stopFingers = followFingers(page, (fingers) => {
+    down = fingers > 0;
+    if (!down) wait();
+  });
   return {
     wait,
     stop() {
       cancel?.();
-      touches.forEach((type) => page.removeEventListener(type, touched, true));
+      stopFingers();
     },
   };
+}
+
+/**
+ * Calls `changed` with how many fingers are on `page` each time that changes. A finger lifts from
+ * the element it went down on, even once that's gone from the page, as a row someone removed is,
+ * so each finger's element is followed too. Returns what stops following.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
+function followFingers(page: Document, changed: (fingers: number) => void): () => void {
+  let fingers = 0;
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a touch event's touches are a DOM list, which a readonly type can't describe.
+  function counted({ touches }: Readonly<TouchEvent>) {
+    if (touches.length === fingers) return;
+    fingers = touches.length;
+    changed(fingers);
+  }
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a touch event's target is a DOM node, which a readonly type can't describe.
+  function started(event: Readonly<TouchEvent>) {
+    counted(event);
+    if (event.target instanceof HTMLElement) followLift(event.target, counted);
+  }
+  const options = { capture: true, passive: true } as const;
+  page.addEventListener('touchstart', started, options);
+  LIFTS.forEach((type) => page.addEventListener(type, counted, options));
+  return () => {
+    page.removeEventListener('touchstart', started, true);
+    LIFTS.forEach((type) => page.removeEventListener(type, counted, true));
+  };
+}
+
+/** The events a finger lifts with. */
+const LIFTS = ['touchend', 'touchcancel'] as const;
+
+/** Calls `lifted` as the finger that went down on `element` lifts, once. */
+function followLift(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the element is a DOM node, which a readonly type can't describe.
+  element: HTMLElement,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a touch event's touches are a DOM list, which a readonly type can't describe.
+  lifted: (event: TouchEvent) => void,
+) {
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a touch event's touches are a DOM list, which a readonly type can't describe.
+  function once(event: TouchEvent) {
+    lifted(event);
+    LIFTS.forEach((type) => element.removeEventListener(type, once));
+  }
+  LIFTS.forEach((type) => element.addEventListener(type, once, { passive: true }));
 }
 
 /** The keys that scroll a page. */
@@ -336,35 +399,64 @@ const SCROLL_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Follows whether the person has scrolled `page` themselves since `forget` was last called: with
- * the wheel, a finger, or a key that scrolls. The page also scrolls itself, such as when scroll
- * anchoring keeps the reader's place as a name lands above, which doesn't count.
+ * How soon after the person's input a scroll must start to count as theirs. A scroll starts
+ * within a frame or two of a wheel, a finger's move or a key; input that scrolls nothing, such as
+ * a wheel at the end of the page, is forgotten after this.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
-function followOwnScrolls(page: Document) {
+const OWN_SCROLL_STARTS_MS = 250;
+
+/**
+ * Follows whether the person has scrolled `page` themselves since `forget` was last called: a
+ * scroll that starts soon after the wheel, a finger's move, or a key that scrolls. The page also
+ * scrolls itself, such as when scroll anchoring keeps the reader's place as a name lands above,
+ * which doesn't count. A key pressed in a field, or one something else has handled, scrolls
+ * nothing, as in `Sheet.tsx`'s `scrollsDialog`.
+ */
+function followOwnScrolls(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
+  page: Document,
+  scheduler: Pick<Scheduler, 'after'>,
+) {
   let own = false;
+  let soon: (() => void) | undefined;
   function moved() {
-    own = true;
+    soon?.();
+    soon = scheduler.after(OWN_SCROLL_STARTS_MS, () => {
+      soon = undefined;
+    });
   }
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a keyboard event's target is a DOM node, which a readonly type can't describe.
-  function pressedKey({ key }: Readonly<KeyboardEvent>) {
-    if (SCROLL_KEYS.has(key)) own = true;
+  function pressedKey({ key, target, defaultPrevented }: Readonly<KeyboardEvent>) {
+    if (defaultPrevented || !SCROLL_KEYS.has(key) || inAField(target)) return;
+    moved();
+  }
+  function scrolled() {
+    if (soon !== undefined) own = true;
   }
   const options = { capture: true, passive: true } as const;
   page.addEventListener('wheel', moved, options);
   page.addEventListener('touchmove', moved, options);
-  page.addEventListener('keydown', pressedKey, options);
+  // After the page's own handlers, so one that handles the key has said so.
+  page.addEventListener('keydown', pressedKey);
+  page.addEventListener('scroll', scrolled, options);
   return {
     own: () => own,
     forget() {
       own = false;
     },
     stop() {
+      soon?.();
       page.removeEventListener('wheel', moved, true);
       page.removeEventListener('touchmove', moved, true);
-      page.removeEventListener('keydown', pressedKey, true);
+      page.removeEventListener('keydown', pressedKey);
+      page.removeEventListener('scroll', scrolled, true);
     },
   };
+}
+
+/** Whether `target` is in a field, which takes the keys that would scroll the page. */
+function inAField(target: EventTarget | null): boolean {
+  return isElement(target) && target.closest('input, textarea, select, [contenteditable]') !== null;
 }
 
 /** Whether `a` and `b` list the same people, in the same order. */
@@ -402,14 +494,14 @@ function onARow(list: HTMLElement, target: EventTarget | null): boolean {
  * - **never while a finger is down.** A scroll meanwhile closes them once the finger lifts and the
  *   scroll ends; until then, only a gap off the screen closes, unless the finger is on a row.
  *
- * Returns what stops listening.
+ * Returns what closes those off the screen now, as when one shows up, and what stops listening.
  */
 function closeGapsWhenDue(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the list is a DOM element, whose rows it measures and whose document it listens to.
   list: HTMLElement,
   close: (slide: boolean, ids: readonly string[]) => void,
   scheduler: Pick<Scheduler, 'after'>,
-): () => void {
+): GapCloser {
   const page = list.ownerDocument;
   let scrolling = false;
   function closeOffScreen() {
@@ -429,7 +521,7 @@ function closeGapsWhenDue(
     if (presses.now() !== 'onARow') closeOffScreen();
   }
   // A scroll the page makes itself closes only the gaps it takes off the screen.
-  const ownScrolls = followOwnScrolls(page);
+  const ownScrolls = followOwnScrolls(page, scheduler);
   const stopScrolls = followScrolls(
     page,
     (now) => {
@@ -440,15 +532,20 @@ function closeGapsWhenDue(
     },
     scheduler,
   );
-  closeOffScreen();
   page.addEventListener('scroll', scrolled, { passive: true });
-  return () => {
-    stopScrolls();
-    ownScrolls.stop();
-    presses.stop();
-    page.removeEventListener('scroll', scrolled);
+  return {
+    closeOffScreen,
+    stop() {
+      stopScrolls();
+      ownScrolls.stop();
+      presses.stop();
+      page.removeEventListener('scroll', scrolled);
+    },
   };
 }
+
+/** What follows a list's gaps: closes those off the screen now, and stops following. */
+type GapCloser = { readonly closeOffScreen: () => void; readonly stop: () => void };
 
 /** The ids of the gaps in `list`, each marked `data-gap` with its person's id, on the screen or not. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the list is a DOM element, whose gaps it measures.
@@ -482,11 +579,13 @@ function followPresses(list: HTMLElement, due: () => void) {
     pressing = 'no';
     if (scrolledMeanwhile || tapped) due();
   }
-  // A touch that starts scrolling cancels its pointer while the finger is still down, so the finger
-  // lifts on `touchend`, not on `pointercancel`.
-  const lifts = ['pointerup', 'touchend', 'touchcancel'] as const;
+  // A touch that starts scrolling cancels its pointer while the finger is still down, so a finger
+  // lifts once no finger is down, not on `pointercancel`.
   page.addEventListener('pointerdown', pressed, true);
-  lifts.forEach((lift) => page.addEventListener(lift, lifted, true));
+  page.addEventListener('pointerup', lifted, true);
+  const stopFingers = followFingers(page, (fingers) => {
+    if (fingers === 0) lifted();
+  });
   return {
     now: () => pressing,
     scrolled() {
@@ -494,7 +593,8 @@ function followPresses(list: HTMLElement, due: () => void) {
     },
     stop() {
       page.removeEventListener('pointerdown', pressed, true);
-      lifts.forEach((lift) => page.removeEventListener(lift, lifted, true));
+      page.removeEventListener('pointerup', lifted, true);
+      stopFingers();
     },
   };
 }

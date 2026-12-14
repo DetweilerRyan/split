@@ -1,7 +1,7 @@
 import type { DataTable } from 'playwright-bdd';
 import { Given, Then, When } from '../screenplay/fixtures';
 import { expect } from '../screenplay/matchers';
-import { NamesInOrder, PeopleNamed, PeopleOnTheReceipt } from '../screenplay/questions';
+import { NamesInOrder, PeopleOnTheReceipt } from '../screenplay/questions';
 import {
   GetTheConnectionBack,
   JoinHereWithNewName,
@@ -59,7 +59,7 @@ Then(
 Then(
   '{word} sees {string} and {string} among the people on the receipt',
   async ({ actorCalled }, person: string, name: string, other: string) => {
-    await expect(actorCalled(person).answer(PeopleNamed(name, other))).toHaveCount(2);
+    await expect(actorCalled(person).answer(PeopleOnTheReceipt)).toListEachOnce([name, other]);
   },
 );
 
