@@ -35,6 +35,7 @@ export type PeopleInPlace<Person> = {
   /** Spread on each gap's `<ViewTransition>`. */
   readonly gapMotion: RowMotion;
   /** Pass to the list element, whose rows are the gaps' neighbours and the taps' targets. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the list is a DOM element, which React's ref gives as mutable.
   readonly listRef: (list: HTMLElement | null) => void;
 };
 
@@ -109,6 +110,7 @@ function isElement(target: EventTarget | null): target is Element {
  * outside the list's rows. A press on a row holds them until the finger lifts, and closes them
  * then only if the page scrolled meanwhile. Returns what stops listening.
  */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the list is a DOM element, whose rows it measures and whose document it listens to.
 function closeGapsWhenDue(list: HTMLElement, close: (slide: boolean) => void): () => void {
   const page = list.ownerDocument;
   let fingerOnRow = false;
@@ -127,6 +129,7 @@ function closeGapsWhenDue(list: HTMLElement, close: (slide: boolean) => void): (
     if (fingerOnRow) scrolledMeanwhile = true;
     else closeNow();
   }
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an event's target is a DOM node, which a readonly type can't describe.
   function pressed({ target }: Readonly<PointerEvent>) {
     if (isElement(target) && list.contains(target) && target.closest('[data-gap]') === null) {
       fingerOnRow = true;

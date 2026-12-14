@@ -112,6 +112,7 @@ export const NoParticipants: Story = {
  * The cards for `before`, until another phone's change arrives, which leaves `after`. It arrives
  * as a change from the room does, not as a transition, once its story lets `arrives` pass.
  */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a fake scheduler's `advance` moves its own time on.
 function ChangingCards({
   before,
   after,
@@ -127,6 +128,7 @@ function ChangingCards({
 }
 
 /** Lets another phone's change arrive in a `ChangingCards` story, once it's waiting for it. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a fake scheduler's `advance` moves its own time on.
 async function letItArrive(arrives: ReturnType<typeof fakeScheduler>) {
   await waitFor(() => expect(arrives.pending()).toBeGreaterThan(0));
   arrives.advance(1);

@@ -563,6 +563,7 @@ type ChangingRoomProps = Omit<Parameters<typeof JoiningScreen>[0], 'room'> & {
  * The screen online, with `before` on the receipt until another phone's change arrives, which
  * leaves `after`. It arrives as a change from the room does, not as a transition.
  */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a fake scheduler's `advance` moves its own time on.
 function ChangingRoom({ before, after, arrives, ...props }: ChangingRoomProps) {
   const [people, setPeople] = useState(before);
   useEffect(() => arrives.after(1, () => setPeople(after)), [arrives, after]);
@@ -571,6 +572,7 @@ function ChangingRoom({ before, after, arrives, ...props }: ChangingRoomProps) {
 }
 
 /** Lets another phone's change arrive in a `ChangingRoom` story, once the screen is waiting for it. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a fake scheduler's `advance` moves its own time on.
 async function letItArrive(arrives: ReturnType<typeof fakeScheduler>) {
   await screenWaiting(arrives);
   arrives.advance(1);

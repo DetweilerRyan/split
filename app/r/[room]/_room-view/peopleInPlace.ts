@@ -31,6 +31,8 @@ export function placeRows<Person extends { readonly id: string }>(
 }
 
 /** `rows` with their gaps closed. */
-export function withoutGaps<Person>(rows: readonly PlacedRow<Person>[]): readonly PlacedRow<Person>[] {
+export function withoutGaps<Person>(
+  rows: readonly PlacedRow<Person>[],
+): readonly PlacedRow<Person>[] {
   return rows.filter((row) => row.kind === 'person');
 }

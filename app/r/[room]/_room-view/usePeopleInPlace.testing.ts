@@ -82,4 +82,3 @@ export function stopsOf(easing: string) {
     .split(',')
     .map((stop) => Number.parseFloat(stop));
 }
-

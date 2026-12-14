@@ -119,11 +119,13 @@ function phonesOpening(roster: readonly string[]): readonly Phone[] {
 }
 
 /** Has `phone` hear everything `from` holds. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a phone holds a Yjs document, which an update changes.
 function hear(phone: Phone, from: Phone): void {
   Y.applyUpdate(phone.doc, Y.encodeStateAsUpdate(from.doc));
 }
 
 /** Makes `what` happen on `phones`. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a phone holds a Yjs document, which what happens changes.
 function happen(phones: readonly Phone[], what: Happening): void {
   const on = phones[what.phone];
   if (on === undefined) throw new Error(`There is no phone ${what.phone}.`);
@@ -175,7 +177,8 @@ describe('listing the people on a receipt that several phones change at once', (
 
           const joined = store.addParticipant(name);
 
-          if (joined !== null) expect(store.getSnapshot().participants.at(-1)).toStrictEqual(joined);
+          if (joined !== null)
+            expect(store.getSnapshot().participants.at(-1)).toStrictEqual(joined);
         },
       ),
     );

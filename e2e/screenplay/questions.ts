@@ -304,3 +304,20 @@ export function RestaurantDetails(title: string): Question<Locator> {
 export function BarriersOnScreen({ page }: Actor): Promise<Scan> {
   return scanForBarriers(page);
 }
+
+/**
+ * The names of the people on the receipt, in the order the actor's screen lists them: the names to
+ * choose from before joining, or the people's cards in the room. The room a removed name leaves
+ * while it closes holds no name.
+ */
+export function PeopleOnTheReceipt({ page }: Actor): Locator {
+  return page
+    .getByRole('region', { name: 'Or choose your name on the receipt' })
+    .getByRole('button')
+    .or(page.getByRole('region', { name: 'Per-person totals' }).getByRole('heading', { level: 3 }));
+}
+
+/** The names in a table's order. Rows are a data table's, with a "name" column. */
+export function NamesInOrder(rows: readonly TableRow[]): readonly string[] {
+  return rows.map((row) => cell(row, 'name', 'people in order'));
+}
