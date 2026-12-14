@@ -14,6 +14,7 @@ import { mergeClasses } from '@/utils/mergeClasses';
 import { AmountText, UnreadableAmount } from '../AmountText';
 import { DecimalInput, commitTyped } from '../DecimalInput';
 import { useViewerLocale } from '../viewerLocale';
+import { ShownName } from '../ShownName';
 import type { Locale } from '@/domain/locale/locale';
 
 type ItemRowProps = {
@@ -179,7 +180,7 @@ function ItemClaimer({
               aria-pressed={claimants.has(person.id)}
               onClick={() => onClaim(item.id, person.id)}
             >
-              {person.name}
+              <ShownName person={person} on={claimants.has(person.id) ? 'tint' : 'plain'} />
             </button>
           ))}
           <button
@@ -225,7 +226,7 @@ function Sharing({
       <Fragment key={participant.id}>
         {index > 0 && <span aria-hidden="true"> · </span>}
         <span className="whitespace-nowrap">
-          {participant.name} {money(minor)}
+          <ShownName person={participant} /> {money(minor)}
         </span>
       </Fragment>
     ));

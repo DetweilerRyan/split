@@ -1,5 +1,6 @@
 import { Pencil, Share2, Store, UserRound } from 'lucide-react';
-import type { Participant, WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
+import { type Participant, type WhoIsHereLetIn, shownName } from '@/domain/receipt/roomSnapshot';
+import { ShownName } from '../ShownName';
 import { mergeClasses } from '@/utils/mergeClasses';
 import { MoreMenu } from './MoreMenu';
 import { ShareButton } from './ShareButton';
@@ -74,7 +75,7 @@ export function RoomBar({
     {
       key: 'identity',
       label: 'Change who you are',
-      hint: `You’re ${you.name}`,
+      hint: `You’re ${shownName(you)}`,
       icon: <UserRound size={16} aria-hidden="true" />,
       onSelect: onIdentity,
     },
@@ -89,7 +90,7 @@ export function RoomBar({
           className="mr-auto min-h-10 max-w-[150px] min-w-0 truncate rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
           onClick={onIdentity}
         >
-          {you.name}
+          <ShownName person={you} />
         </button>
         {editing && (
           <button

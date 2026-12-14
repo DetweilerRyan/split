@@ -61,7 +61,12 @@ export function useActiveIdentity(
     const identity = participants.find((person) => person.id === activeId);
     announcer.setIdentity(
       identity !== undefined
-        ? { id: identity.id, name: identity.name, colorIdx: identity.colorIdx }
+        ? {
+            id: identity.id,
+            name: identity.name,
+            number: identity.number,
+            colorIdx: identity.colorIdx,
+          }
         : null,
     );
     if (identity !== undefined) savedIdentity.save(roomId, identity.id);

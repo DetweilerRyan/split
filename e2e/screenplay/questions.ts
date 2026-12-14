@@ -41,6 +41,14 @@ export function YouInTheBar(name: string): Question<Locator> {
   return ({ page }) => page.getByRole('banner').getByRole('button', { name, exact: true });
 }
 
+/**
+ * What joining with a name already on the receipt says the actor would be shown as, if they're
+ * someone else, such as "If you're someone else, you'll show as Bob 2."
+ */
+export function ShownIfSomeoneElse({ page }: Actor): Locator {
+  return page.getByText(/^If you're someone else, you'll show as /);
+}
+
 /** The joining screen, which asks who you are before you're in the room. */
 export function JoiningScreen({ page }: Actor): Locator {
   return page

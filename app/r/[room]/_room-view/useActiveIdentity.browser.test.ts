@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
-import { type ParticipantId, participantIdSchema } from '@/domain/receipt/roomSnapshot';
+import { type Participant, participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { roomIdSchema } from '@/domain/room/roomId';
@@ -8,10 +8,10 @@ import { type IdentityAnnouncer, useActiveIdentity } from './useActiveIdentity';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 
 type Identity = Parameters<IdentityAnnouncer['setIdentity']>[0];
-type Person = { readonly id: ParticipantId; readonly name: string; readonly colorIdx: number };
+type Person = Participant;
 
-const alex = { id: personIdFor('alex'), name: 'Alex', colorIdx: 0 } as const;
-const sam = { id: personIdFor('sam'), name: 'Sam', colorIdx: 1 } as const;
+const alex = { id: personIdFor('alex'), name: 'Alex', number: null, colorIdx: 0 } as const;
+const sam = { id: personIdFor('sam'), name: 'Sam', number: null, colorIdx: 1 } as const;
 const roomId = roomIdSchema.parse('split-r1');
 const storageKey = 'splitsmart-user-split-r1';
 

@@ -1,5 +1,6 @@
 import { ViewTransition, useId } from 'react';
-import type { ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import { ShownName } from './ShownName';
 import { formatRate } from '@/domain/money/amount';
 import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
@@ -55,7 +56,9 @@ function AddedChargePart({ term, amount, part, currency, format }: AddedChargePa
 }
 
 type PersonCardProps = {
-  readonly name: string;
+  readonly name: Participant['name'];
+  /** The number shown after their name, as `ShownName` shows it, or `null` for none. */
+  readonly number: Participant['number'];
   readonly totals: PersonTotal;
   readonly snapshot: RoomSnapshot;
   readonly math: ReceiptMath;
@@ -66,7 +69,7 @@ type PersonCardProps = {
  * room's own values, never one made for it, so it renders again only when they change. A render
  * inside a `<ViewTransition>` during a transition counts as an update, which plays.
  */
-function PersonCard({ name, totals, snapshot, math }: PersonCardProps) {
+function PersonCard({ name, number, totals, snapshot, math }: PersonCardProps) {
   const { locale } = useViewerLocale();
   function fmt(amount: number) {
     return formatMoney(amount, math.currency, locale);
@@ -75,7 +78,9 @@ function PersonCard({ name, totals, snapshot, math }: PersonCardProps) {
     <article className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-bold text-slate-900">{name}</h3>
+          <h3 className="font-bold text-slate-900">
+            <ShownName person={{ name, number }} />
+          </h3>
           <p className="text-xs text-slate-500">
             Items {fmt(totals.itemsSubtotal)}
             <AddedChargePart
@@ -126,9 +131,9 @@ export function ParticipantCards({ snapshot, removedHere, scheduler }: Participa
   const { locale } = useViewerLocale();
   const math = computeReceiptMath(snapshot);
   const headingId = useId();
-  const people = snapshot.participants.flatMap(({ id, name }) => {
+  const people = snapshot.participants.flatMap(({ id, name, number }) => {
     const totals = math.perPerson[id];
-    return totals === undefined ? [] : [{ id, name, totals }];
+    return totals === undefined ? [] : [{ id, name, number, totals }];
   });
   // What arrives before the room's first answer counts as the screen loading.
   const { rows, motion, gapMotion, listRef } = usePeopleInPlace(people, {
@@ -151,6 +156,7 @@ export function ParticipantCards({ snapshot, removedHere, scheduler }: Participa
               <div>
                 <PersonCard
                   name={person.name}
+                  number={person.number}
                   totals={math.perPerson[person.id] ?? person.totals}
                   snapshot={snapshot}
                   math={math}
@@ -162,6 +168,7 @@ export function ParticipantCards({ snapshot, removedHere, scheduler }: Participa
               <div data-gap={person.id} inert className="invisible">
                 <PersonCard
                   name={person.name}
+                  number={person.number}
                   totals={person.totals}
                   snapshot={snapshot}
                   math={math}

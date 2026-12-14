@@ -54,11 +54,12 @@ describe('useIdentity', () => {
     expect(hook.current().activeId).toBe(second);
   });
 
-  it('makes you the participant already on the bill when you join with their name', async () => {
+  it('adds another person with a name already on the bill, and makes you them', async () => {
     const hook = await setup(['Alex', 'Sam']);
     await hook.act(() => hook.current().add(' SAM '));
-    expect(hook.participantNames()).toEqual(['Alex', 'Sam']);
-    expect(hook.current().activeId).toBe(second);
+    expect(hook.participantNames()).toEqual(['Alex', 'Sam', 'SAM']);
+    expect(hook.current().activeId).toBe(third);
+    expect(hook.current().you?.number).toBe(2);
   });
 
   it.each(['   ', '!!!'])(

@@ -262,6 +262,31 @@ export const PartlyClaimed: Story = {};
 /** The same on a 320px phone. */
 export const PartlyClaimedSmallPhone: Story = { globals: smallPhone };
 
+/** A second Sam at the table, who joined after the first, so the room shows them as "Sam 2". */
+const secondSam = participantNamed('Sam', 3, 2);
+
+/**
+ * Two people share a name: the second Sam is shown as "Sam 2" in the bar, on the claim chips,
+ * where an item is split, and on the totals, the number at the name's size, in regular weight and
+ * slate, a shade darker on a claimed chip's tint. Sam 2's view.
+ */
+export const SharedName: Story = {
+  args: {
+    room: {
+      ...dinnerOf([
+        { name: 'Margherita', en: 'Tomato and mozzarella pizza', eur: 12, claimedBy: [sam] },
+        { name: 'Diavola', en: 'Spicy salami pizza', eur: 13.5, claimedBy: [secondSam] },
+        { name: 'Tiramisu', eur: 7.6, claimedBy: [sam, secondSam, ryan] },
+      ]),
+      participants: [ryan, sam, jo, secondSam],
+    },
+    saved: secondSam,
+  },
+};
+
+/** The same on a 320px phone. */
+export const SharedNameSmallPhone: Story = { ...SharedName, globals: smallPhone };
+
 /** Every item claimed, so each person's share is settled. */
 export const FullyClaimed: Story = {
   args: { room: dinnerOf(fullyClaimed) },

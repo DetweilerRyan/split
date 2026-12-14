@@ -3,7 +3,10 @@ import { Given, Then, When } from '../screenplay/fixtures';
 import { expect } from '../screenplay/matchers';
 import { NamesInOrder, PeopleOnTheReceipt } from '../screenplay/questions';
 import {
+  ChangeToAnother,
+  Claim,
   GetTheConnectionBack,
+  HearTheyWereRemoved,
   JoinHereWithNewName,
   JoinRoomWithNewName,
   LoseTheConnection,
@@ -36,6 +39,23 @@ Given(
   },
 );
 
+Given(
+  '{word} claimed {string} without a connection while {word} removed {string}, then got the connection back',
+  async ({ actorCalled }, person: string, item: string, remover: string, removed: string) => {
+    const claimer = actorCalled(person);
+    await claimer.attemptsTo(LoseTheConnection, Claim(item));
+    await actorCalled(remover).attemptsTo(RemoveFromTheReceipt(removed));
+    await claimer.attemptsTo(GetTheConnectionBack, HearTheyWereRemoved);
+  },
+);
+
+When(
+  '{word} changes who they are on the receipt to another {string}',
+  async ({ actorCalled }, person: string, name: string) => {
+    await actorCalled(person).attemptsTo(ChangeToAnother(name));
+  },
+);
+
 When("{word}'s phone gets its connection back", async ({ actorCalled }, person: string) => {
   await actorCalled(person).attemptsTo(GetTheConnectionBack);
 });
@@ -63,8 +83,8 @@ Then(
   },
 );
 
-// Which of two people who joined at the same moment is listed first depends on their ids, so this
-// checks only that both phones list everyone alike.
+// Which of two people who joined at the same moment is listed first depends on how their joins
+// merge, so this checks only that both phones list everyone alike.
 Then(
   '{word} sees the people on the receipt in the same order as {word}',
   async ({ actorCalled }, person: string, other: string) => {

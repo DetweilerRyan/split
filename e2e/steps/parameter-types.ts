@@ -26,10 +26,11 @@ defineWords('remembering', rememberings);
 
 /**
  * A person's name as the room shows it: one or more words, each starting with a capital, such as
- * "Big Mac Mia". It stops before a word in lower case, so "Alice on that phone" gives "Alice".
+ * "Big Mac Mia", and the number someone after the first with the name is shown with, such as
+ * "Bob 2". It stops before a word in lower case, so "Alice on that phone" gives "Alice".
  */
 defineParameterType({
   name: 'name',
-  regexp: /[A-Z][\w.]*(?: [A-Z][\w.]*)*/,
+  regexp: /[A-Z][\w.]*(?: [A-Z][\w.]*)*(?: [2-9]\d*| 1\d+)?/,
   transformer: (text: string): string => text,
 });

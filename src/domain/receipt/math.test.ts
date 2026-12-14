@@ -49,8 +49,8 @@ describe('receipt currency math', () => {
       copy: 'current',
       whoIsHere: { status: 'online', here: [] },
       participants: [
-        { id: ryan, name: 'Ryan', colorIdx: 0 },
-        { id: jameson, name: 'Jameson', colorIdx: 1 },
+        { id: ryan, name: 'Ryan', number: null, colorIdx: 0 },
+        { id: jameson, name: 'Jameson', number: null, colorIdx: 1 },
       ],
       items: [
         {
@@ -102,7 +102,7 @@ describe('receipt currency math', () => {
       }),
       copy: 'current',
       whoIsHere: { status: 'online', here: [] },
-      participants: [{ id: ryan, name: 'Ryan', colorIdx: 0 }],
+      participants: [{ id: ryan, name: 'Ryan', number: null, colorIdx: 0 }],
       items: [
         {
           id: item0,
@@ -143,7 +143,12 @@ function makeSnapshot(
     ...meta,
     copy: 'current',
     whoIsHere: { status: 'online', here: [] },
-    participants: labels.map((label, colorIdx) => ({ id: id(label), name: label, colorIdx })),
+    participants: labels.map((label, colorIdx) => ({
+      id: id(label),
+      name: label,
+      number: null,
+      colorIdx,
+    })),
     items: amounts.map((eur, order) => ({
       id: itemIdSchema.parse(`i${order}`),
       ...itemFields.parse({ name: 'x', en: '', eur, order }),

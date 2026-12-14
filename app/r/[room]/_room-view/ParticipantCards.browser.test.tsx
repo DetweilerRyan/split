@@ -43,8 +43,8 @@ function dinnerWith(
       }),
     ),
     participants: [
-      { id: ryan, name: 'Ryan', colorIdx: 0 },
-      { id: jameson, name: 'Jameson', colorIdx: 1 },
+      { id: ryan, name: 'Ryan', number: null, colorIdx: 0 },
+      { id: jameson, name: 'Jameson', number: null, colorIdx: 1 },
     ],
     items: [
       {

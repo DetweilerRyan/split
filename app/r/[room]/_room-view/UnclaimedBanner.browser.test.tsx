@@ -16,7 +16,7 @@ function price(stored: number) {
 
 const euro = currencyCodeSchema.decode('EUR');
 const yen = currencyCodeSchema.decode('JPY');
-const alex = { id: personIdFor('alex'), name: 'Alex', colorIdx: 0 } as const;
+const alex = { id: personIdFor('alex'), name: 'Alex', number: null, colorIdx: 0 } as const;
 const gone = personIdFor('gone');
 
 function item(id: string, eur: number, claimed: boolean): ReceiptItem {

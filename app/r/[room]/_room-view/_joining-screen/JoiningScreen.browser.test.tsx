@@ -3,6 +3,7 @@ import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
+import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
@@ -156,29 +157,56 @@ describe('JoiningScreen', () => {
       name: "There's already a Bob on this receipt. Is that you?",
     });
     await expect.element(sheet).toBeVisible();
-    await userEvent.click(sheet.getByRole('button', { name: 'Yes, join as Bob' }));
+    await userEvent.click(sheet.getByRole('button', { name: "Yes, I'm that Bob" }));
     expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id, 'forget');
     expect(onJoinWithNewName).not.toHaveBeenCalled();
   });
 
-  it('closes the question on "different person", moving focus to the field, which asks how to tell you apart', async () => {
+  it('says what you would be shown as if you are someone else, and advises an initial', async () => {
+    const { screen, joinWith } = await renderScreen();
+    await joinWith('bob');
+    const sheet = screen.getByRole('dialog');
+    await expect
+      .element(sheet.getByText(/^If you're someone else/))
+      .toHaveTextContent("If you're someone else, you'll show as bob 2.");
+    await expect
+      .element(sheet.getByText(/^Adding an initial/))
+      .toHaveTextContent('Adding an initial, like “bob M.”, helps everyone tell you apart.');
+  });
+
+  it('joins at once as another person with the name, as typed, on no', async () => {
+    const { screen, joinWith, onJoinAs, onJoinWithNewName } = await renderScreen();
+    await joinWith('bob');
+    await userEvent.click(screen.getByRole('button', { name: 'No, join as another bob' }));
+    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('bob', 'forget');
+    expect(onJoinAs).not.toHaveBeenCalled();
+  });
+
+  it('asks about the person shown with a number when their name and number are typed', async () => {
+    const secondBob = { ...participantNamed('Bob', 2), id: personIdFor('second bob'), number: 2 };
+    const { screen, joinWith, onJoinWithNewName } = await renderScreen({
+      ...online,
+      people: [alice, bob, secondBob],
+    });
+    await joinWith('Bob 2');
+    const sheet = screen.getByRole('dialog', {
+      name: "There's already a Bob 2 on this receipt. Is that you?",
+    });
+    await expect
+      .element(sheet.getByText(/^If you're someone else/))
+      .toHaveTextContent("If you're someone else, you'll show as Bob 3.");
+    await userEvent.click(sheet.getByRole('button', { name: 'No, join as another Bob' }));
+    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'forget');
+  });
+
+  it('closes on ✕ without joining, moving focus to the field to change the name', async () => {
     const { screen, joinWith, onJoinAs, onJoinWithNewName } = await renderScreen();
     await joinWith('Bob');
-    await userEvent.click(screen.getByRole('button', { name: "No, I'm a different Bob" }));
-    const field = screen.getByRole('textbox', {
-      name: 'How should we tell you apart from the other Bob?',
-    });
-    await expect.element(field).toHaveFocus();
-    await expect
-      .element(field)
-      .toHaveAccessibleDescription(
-        'Add a last initial or a nickname, so everyone can tell you apart.',
-      );
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
-    await userEvent.type(field, ' M.');
-    await userEvent.click(screen.getByRole('button', { name: 'Join' }));
-    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob M.', 'forget');
+    await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveFocus();
     expect(onJoinAs).not.toHaveBeenCalled();
+    expect(onJoinWithNewName).not.toHaveBeenCalled();
   });
 
   it('refuses a name that names nobody beside the field, keeping what was typed', async () => {
@@ -486,7 +514,7 @@ describe('JoiningScreen', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Bob', exact: true }));
       expect(onJoinAs).toHaveBeenLastCalledWith(bob.id, 'remember');
       await joinWith('Alice');
-      await userEvent.click(screen.getByRole('button', { name: 'Yes, join as Alice' }));
+      await userEvent.click(screen.getByRole('button', { name: "Yes, I'm that Alice" }));
       expect(onJoinAs).toHaveBeenLastCalledWith(alice.id, 'remember');
     });
 
@@ -554,17 +582,14 @@ describe('JoiningScreen', () => {
       await expect.element(screen.getByText('Alice, here now', { exact: true })).toBeVisible();
     });
 
-    it('goes to "Who are you?" on "different person", asking how to tell you apart, with focus in the field', async () => {
+    it('says what you would be shown as if you are someone else, and joins as them on no, remembering the name', async () => {
       const { screen, onJoinAs, onJoinWithNewName } = await renderScreen(online, 'Bob');
-      await userEvent.click(screen.getByRole('button', { name: "No, I'm a different Bob" }));
-      const field = screen.getByRole('textbox', {
-        name: 'How should we tell you apart from the other Bob?',
-      });
-      await expect.element(field).toHaveFocus();
-      await expect.element(field).toHaveValue('Bob');
-      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+      await expect
+        .element(screen.getByText(/^If you're someone else/))
+        .toHaveTextContent("If you're someone else, you'll show as Bob 2.");
+      await userEvent.click(screen.getByRole('button', { name: 'No, join as another Bob' }));
+      expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'remember');
       expect(onJoinAs).not.toHaveBeenCalled();
-      expect(onJoinWithNewName).not.toHaveBeenCalled();
     });
 
     it('goes to "Who are you?" on "Use a different name", with focus on its heading, the field empty and the box unticked', async () => {
@@ -641,7 +666,7 @@ describe('JoiningScreen', () => {
       const long = participantNamed('Maximiliana Konstantinopoulou-Papadimitriou', 2);
       await renderScreen({ ...online, people: [alice, bob, long] }, long.name);
       await expect
-        .element(page.getByRole('button', { name: `No, I'm a different ${long.name}` }))
+        .element(page.getByRole('button', { name: `No, join as another ${long.name}` }))
         .toBeVisible();
       const pageBox = document.documentElement;
       expect(pageBox.scrollWidth).toBeLessThanOrEqual(pageBox.clientWidth);
