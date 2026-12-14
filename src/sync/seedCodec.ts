@@ -72,8 +72,8 @@ function addItems(items: Y.Map<unknown>, seedItems: StoredSeed['items']): void {
 }
 
 /**
- * Adds each roster name as a participant, coloured by its place in the roster. Skips a name with
- * no letter or digit, and a name that stands for a participant an earlier name added.
+ * Adds each roster name as a participant, coloured and listed by its place in the roster. Skips a
+ * name with no letter or digit, and a name that stands for a participant an earlier name added.
  */
 function addRoster(participants: Y.Map<unknown>, roster: readonly string[]): void {
   roster.forEach((name, index) => {
@@ -83,6 +83,7 @@ function addRoster(participants: Y.Map<unknown>, roster: readonly string[]): voi
     participant.set('id', id);
     participant.set('name', name.trim());
     participant.set('colorIdx', index % 7);
+    participant.set('order', index);
     participants.set(id, participant);
   });
 }

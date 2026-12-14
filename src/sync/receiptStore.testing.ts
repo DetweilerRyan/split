@@ -59,6 +59,7 @@ export type StoredItem = {
 export type StoredRoom = {
   /** The room's details, as its `meta` map stores them; any left out read as their defaults. */
   readonly meta?: Readonly<Record<string, unknown>>;
+  /** The people on the receipt, in the order they were added. */
   readonly participants?: readonly Participant[];
   /** The items, in the receipt's order; the first is stored as `item-0`. */
   readonly items?: readonly StoredItem[];
@@ -88,8 +89,8 @@ export function storeHolding(stored: StoredRoom): ReceiptStore {
     const meta = ydoc.getMap<unknown>('meta');
     Object.entries(room.meta).forEach(([key, value]) => meta.set(key, value));
     const participants = ydoc.getMap<unknown>('participants');
-    room.participants.forEach(({ id, name, colorIdx }) => {
-      participants.set(id, mapOf({ id, name, colorIdx }));
+    room.participants.forEach(({ id, name, colorIdx }, order) => {
+      participants.set(id, mapOf({ id, name, colorIdx, order }));
     });
     const items = ydoc.getMap<unknown>('items');
     const claims = ydoc.getMap<unknown>('claims');

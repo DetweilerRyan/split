@@ -315,6 +315,84 @@ describe('adding a participant', () => {
   });
 });
 
+/** A phone holding its own copy of the room in `doc`, as it stands now. */
+function phoneWith(doc: Y.Doc): Y.Doc {
+  const phone = new Y.Doc();
+  Y.applyUpdate(phone, Y.encodeStateAsUpdate(doc));
+  return phone;
+}
+
+/** The names a store lists, in its order. */
+function namesListed(store: ReceiptStore): readonly string[] {
+  return store.getSnapshot().participants.map(({ name }) => name);
+}
+
+describe('listing the people on the receipt', () => {
+  it('lists someone added after a removal after everyone still on the receipt', () => {
+    const store = storeOver();
+    ['Alice', 'Bob', 'Zed'].forEach((name) => store.addParticipant(name));
+    store.removeParticipant(participantIdSchema.parse('p-bob'));
+
+    store.addParticipant('Ann');
+
+    expect(namesListed(store)).toStrictEqual(['Alice', 'Zed', 'Ann']);
+  });
+
+  it('lists a second join heard later above the first, when both joined before hearing of each other', () => {
+    // The table in #397: Zoe and Dana each join on their own phone before either hears of the
+    // other, and an onlooker hears Zoe first, then Dana.
+    const room = new Y.Doc();
+    const host = storeOver(room);
+    host.addParticipant('Alice');
+    host.addParticipant('Bob');
+    const zoes = phoneWith(room);
+    const danas = phoneWith(room);
+    const onlookers = phoneWith(room);
+    const onlooker = storeOver(onlookers);
+    storeOver(zoes).addParticipant('Zoe');
+    storeOver(danas).addParticipant('Dana');
+
+    Y.applyUpdate(onlookers, Y.encodeStateAsUpdate(zoes));
+    expect(namesListed(onlooker)).toStrictEqual(['Alice', 'Bob', 'Zoe']);
+    Y.applyUpdate(onlookers, Y.encodeStateAsUpdate(danas));
+    expect(namesListed(onlooker)).toStrictEqual(['Alice', 'Bob', 'Dana', 'Zoe']);
+  });
+
+  it('lists people by their order, an order that is not a number as 0, and by id when orders tie', () => {
+    const doc = new Y.Doc();
+    const participants = doc.getMap<Y.Map<unknown>>('participants');
+    [
+      { id: 'p-di', order: 1 },
+      { id: 'p-cy', order: 'first' },
+      { id: 'p-bo', order: 0 },
+      { id: 'p-al', order: 1 },
+    ].forEach(({ id, order }) => {
+      participants.set(id, new Y.Map<unknown>(Object.entries({ id, colorIdx: 0, order })));
+    });
+
+    expect(
+      storeOver(doc)
+        .getSnapshot()
+        .participants.map(({ id }) => id),
+    ).toStrictEqual(['p-bo', 'p-cy', 'p-al', 'p-di']);
+  });
+
+  it('lists people stored before they had an order by colour, then id, and a newcomer after them', () => {
+    const doc = new Y.Doc();
+    const participants = doc.getMap<Y.Map<unknown>>('participants');
+    [
+      { id: 'p-cy', name: 'Cy', colorIdx: 1 },
+      { id: 'p-bo', name: 'Bo', colorIdx: 0 },
+      { id: 'p-al', name: 'Al', colorIdx: 1 },
+    ].forEach((stored) => participants.set(stored.id, new Y.Map(Object.entries(stored))));
+    const store = storeOver(doc);
+
+    store.addParticipant('Ann');
+
+    expect(namesListed(store)).toStrictEqual(['Bo', 'Al', 'Cy', 'Ann']);
+  });
+});
+
 describe('removing a participant', () => {
   it("deletes their claims from the room, and keeps everyone else's", () => {
     const doc = new Y.Doc();
@@ -487,7 +565,7 @@ describe('ids stored in the document', () => {
     expect([...doc.getMap<unknown>('claims').keys()]).toStrictEqual([]);
   });
 
-  it('reads a participant with no name as Friend, and orders participants by colour, then id', () => {
+  it('reads a participant with no name as Friend, and one with no order by colour, then id', () => {
     const doc = new Y.Doc();
     const participants = doc.getMap<Y.Map<unknown>>('participants');
     [
