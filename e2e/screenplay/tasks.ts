@@ -2,7 +2,16 @@ import { expect } from '@playwright/test';
 import type { Actor, Notes, Task } from './actor';
 import { liveblocksDevServerUrl } from '../liveblocksDevServer';
 import { parseRoomPath } from '../../src/domain/room/roomPath';
-import { ItemRow, ReceiptHeading, RoomLinkFrom, RoomStatus, ShareInTheBar } from './questions';
+import {
+  ItemRow,
+  JoiningScreen,
+  NameToChoose,
+  ReceiptHeading,
+  RoomLinkFrom,
+  RoomStatus,
+  ShareInTheBar,
+  YouInTheBar,
+} from './questions';
 import { readPrintedTime } from './receipts';
 import { cell, type TableRow } from './tables';
 
@@ -153,8 +162,9 @@ export async function BeRefusedAReceiptRoom(actor: Actor): Promise<void> {
 }
 
 /**
- * Opens the link another actor's tool call returned, waits for the room to load, and remembers
- * the room's id.
+ * Opens the link another actor's tool call returned, remembers the room's id, and waits until the
+ * receipt has arrived: the joining screen asks who they are, or, on a phone that joined before, the
+ * room shows.
  */
 export function OpenRoomLinkFrom(assistant: Actor): Task {
   return async (actor) => {
@@ -164,7 +174,64 @@ export function OpenRoomLinkFrom(assistant: Actor): Task {
     const roomId = parseRoomPath(new URL(page.url()).pathname);
     if (roomId === null) throw new Error(`No room is open at ${page.url()}.`);
     actor.remember('roomId', roomId);
+    await expect(actor.answer(JoiningScreen).or(page.getByRole('banner'))).toBeVisible();
   };
+}
+
+/** Waits until the room shows, with the actor in it as `name`. */
+function BeInTheRoomAs(name: string): Task {
+  return async (actor) => {
+    await expect(actor.answer(YouInTheBar)).toHaveAccessibleName(name);
+  };
+}
+
+/** Chooses `name` from the names on the receipt the joining screen offers, and joins as them. */
+export function JoinAs(name: string): Task {
+  return async (actor) => {
+    await actor.answer(NameToChoose(name)).click();
+    await BeInTheRoomAs(name)(actor);
+  };
+}
+
+/** Chooses their own name on the joining screen, as someone on the receipt joining as themselves. */
+export async function JoinAsThemselves(actor: Actor): Promise<void> {
+  await JoinAs(actor.name)(actor);
+}
+
+/** Types `name` in the joining screen's field, and taps Join. */
+function TypeNameAndJoin(name: string): Task {
+  return async (actor) => {
+    const { page } = actor;
+    await page.getByRole('textbox', { name: 'Your name' }).fill(name);
+    await page.getByRole('button', { name: 'Join', exact: true }).click();
+  };
+}
+
+/** Joins with a name typed in the joining screen's field, rather than one chosen from the list. */
+export function JoinWithNewName(name: string): Task {
+  return TypeNameAndJoin(name);
+}
+
+/**
+ * Joins with `name`, which someone on the receipt already has, says they're someone else when
+ * asked, and joins as `apart`, which tells them apart.
+ */
+export function JoinAsADifferent(name: string, apart: string): Task {
+  return async (actor) => {
+    const { page } = actor;
+    await TypeNameAndJoin(name)(actor);
+    await page.getByRole('button', { name: `No, I'm a different ${name}`, exact: true }).click();
+    await page
+      .getByRole('textbox', { name: `How should we tell you apart from the other ${name}?` })
+      .fill(apart);
+    await page.getByRole('button', { name: 'Join', exact: true }).click();
+    await BeInTheRoomAs(apart)(actor);
+  };
+}
+
+/** The name an actor goes by when `person` opens the room on another phone of theirs. */
+export function otherPhoneOf(person: string): string {
+  return `${person}, on another phone`;
 }
 
 /** Opens the app's home page, with no link. */
@@ -223,6 +290,7 @@ export function JoinRoomOf(host: Actor): Task {
   return async (actor) => {
     const page = await actor.browseTheWeb();
     await page.goto(host.page.url());
+    await JoinAsThemselves(actor);
     await expect(actor.answer(RoomStatus)).toHaveText('2 people here');
     await expect(host.answer(RoomStatus)).toHaveText('2 people here');
   };
@@ -273,7 +341,6 @@ function opening(
   window: RoomWindow,
   actor: Actor,
 ): { readonly open: Task; readonly title: RegExp } {
-  const bar = actor.page.getByRole('banner');
   switch (window) {
     case 'share':
       return {
@@ -286,10 +353,8 @@ function opening(
         title: /.+/,
       };
     case "who's at the table":
-      // The bar names whoever the room knows you as, or asks who you are.
       return {
-        open: async () =>
-          bar.getByRole('button', { name: new RegExp(`^(${actor.name}|Who are you\\?)$`) }).click(),
+        open: async () => actor.answer(YouInTheBar).click(),
         title: /^Who are you on this bill\?$/,
       };
     default: {
