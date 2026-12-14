@@ -86,21 +86,7 @@ export function usePeopleInPlace<Person extends { readonly id: string }>(
   // A quiet lineup shows at once; any other, as a transition.
   const deferred = useDeferredValue(lineup);
   const shown = lineup.quiet ? lineup : deferred;
-  const [placed, setPlaced] = useState<Placed<Person>>(() => ({
-    from: shown,
-    rows: placeRows([], shown.people, () => false),
-  }));
-  if (placed.from !== shown) {
-    const quiet = shown.quiet;
-    // With everyone gone, the gaps they left go too, so the list can say it's empty.
-    setPlaced({
-      from: shown,
-      rows:
-        shown.people.length === 0
-          ? []
-          : placeRows(placed.rows, shown.people, (id) => !quiet && !removedHere.includes(id)),
-    });
-  }
+  const [placed, setPlaced] = usePlaced(shown, removedHere);
   // What a person's row shows changes in place, from `people`, at once.
   const now = new Map(people.map((person) => [person.id, person]));
   const rows = placed.rows.map((row) =>
@@ -115,6 +101,29 @@ export function usePeopleInPlace<Person extends { readonly id: string }>(
     gapMotion: loading ? still : gapAnimated,
     listRef: setList,
   };
+}
+
+/**
+ * The rows placed for `shown`, each time it changes, after the rows placed before, as `placeRows`
+ * says: someone removed leaves a gap, unless `shown` is quiet, they were removed here, or no one is
+ * left, so the list can say it's empty. Also returns what changes them, as closing a gap does.
+ */
+function usePlaced<Person extends { readonly id: string }>(
+  shown: Lineup<Person>,
+  removedHere: readonly string[],
+) {
+  const [placed, setPlaced] = useState<Placed<Person>>(() => ({
+    from: shown,
+    rows: placeRows([], shown.people, () => false),
+  }));
+  if (placed.from !== shown) {
+    const rows =
+      shown.people.length === 0
+        ? []
+        : placeRows(placed.rows, shown.people, (id) => !shown.quiet && !removedHere.includes(id));
+    setPlaced({ from: shown, rows });
+  }
+  return [placed, setPlaced] as const;
 }
 
 /**
