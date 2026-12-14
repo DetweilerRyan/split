@@ -461,8 +461,13 @@ describe('JoiningScreen', () => {
     }
 
     it('sits under the name field, unticked, so joining forgets any name remembered before', async () => {
-      const { joinWith, onJoinWithNewName } = await renderScreen();
+      const { screen, joinWith, onJoinWithNewName } = await renderScreen();
       await expect.element(box()).not.toBeChecked();
+      const field = screen.getByRole('textbox', { name: 'Your name' }).element();
+      const firstName = screen.getByRole('button', { name: 'Alice, here now' }).element();
+      const { top } = box().element().getBoundingClientRect();
+      expect(top).toBeGreaterThan(field.getBoundingClientRect().bottom);
+      expect(top).toBeLessThan(firstName.getBoundingClientRect().top);
       await joinWith('Carol');
       expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Carol', 'forget');
     });
@@ -492,22 +497,6 @@ describe('JoiningScreen', () => {
       const { width, height } = label.element().getBoundingClientRect();
       expect(width).toBeGreaterThanOrEqual(44);
       expect(height).toBeGreaterThanOrEqual(44);
-    });
-
-    it('moves neither the field nor any name as it is ticked', async () => {
-      const { screen } = await renderScreen();
-      const names = screen.getByRole('region', { name: 'Or choose your name on the receipt' });
-      function where() {
-        return [
-          screen.getByRole('textbox', { name: 'Your name' }),
-          names.getByRole('button').first(),
-          names.getByRole('button').last(),
-        ].map((control) => control.element().getBoundingClientRect().top);
-      }
-      const before = where();
-      await userEvent.click(box());
-      await expect.element(box()).toBeChecked();
-      expect(where()).toEqual(before);
     });
   });
 
@@ -562,12 +551,11 @@ describe('JoiningScreen', () => {
       expect(onJoinWithNewName).not.toHaveBeenCalled();
     });
 
-    it('goes to "Who are you?" on "Use a different name", with focus in the empty field and the box unticked', async () => {
+    it('goes to "Who are you?" on "Use a different name", with focus on its heading, the field empty and the box unticked', async () => {
       const { screen, joinWith, onJoinWithNewName } = await renderScreen(online, 'Big Mac Mia');
       await userEvent.click(screen.getByRole('button', { name: 'Use a different name' }));
-      const field = screen.getByRole('textbox', { name: 'Your name' });
-      await expect.element(field).toHaveFocus();
-      await expect.element(field).toHaveValue('');
+      await expect.element(screen.getByRole('heading', { name: 'Who are you?' })).toHaveFocus();
+      await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveValue('');
       await expect
         .element(screen.getByRole('checkbox', { name: 'Remember my name on this phone' }))
         .not.toBeChecked();
@@ -619,25 +607,22 @@ describe('JoiningScreen', () => {
       await expect.element(status).not.toHaveTextContent('marked');
     });
 
-    it('moves neither answer as the connection comes and goes', async () => {
+    it('says at once which names are marked on going on to "Who are you?" while reconnecting', async () => {
       const { screen, wait, show } = await renderScreen(online, 'Big Mac Mia');
-      function where() {
-        return ['Yes, join as Big Mac Mia', 'Use a different name'].map(
-          (name) => screen.getByRole('button', { name }).element().getBoundingClientRect().top,
-        );
-      }
-      const before = where();
-      await show({ status: 'reconnecting', receipt, people: [alice, bob], hereAMomentAgo: [] });
+      await show({
+        status: 'reconnecting',
+        receipt,
+        people: [alice, bob],
+        hereAMomentAgo: [alice.id],
+      });
       wait(STATUS_SETTLES_MS);
-      await expect.element(screen.getByRole('status')).toHaveTextContent('Reconnecting.');
-      expect(where()).toEqual(before);
-      await show({ status: 'offline', receipt, people: [alice, bob] });
+      const status = screen.getByRole('status');
+      await expect.element(status).toHaveTextContent('Reconnecting.');
+      await expect.element(status).not.toHaveTextContent('marked');
+      await userEvent.click(screen.getByRole('button', { name: 'Use a different name' }));
       await expect
-        .element(screen.getByRole('status'))
-        .toHaveTextContent(
-          "You're offline, so we can't see who's here now. You can still choose your name.",
-        );
-      expect(where()).toEqual(before);
+        .element(status)
+        .toHaveTextContent('Reconnecting. The names marked were here when this phone lost touch.');
     });
 
     it('fits a long name in a 303px window, as a 320px one with a scrollbar beside the page leaves', async () => {

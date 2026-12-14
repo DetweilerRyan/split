@@ -180,11 +180,13 @@ function FakeJoining(props: PropsOf<'joining'>) {
       )}
       {room.status !== 'opening' &&
         room.people.map((person) => (
-          <button key={person.id} onClick={() => props.onJoinAs(person.id)}>
+          <button key={person.id} onClick={() => props.onJoinAs(person.id, 'forget')}>
             Join as {person.name}
           </button>
         ))}
-      <button onClick={() => props.onJoinWithNewName('Jamie')}>Join with a new name</button>
+      <button onClick={() => props.onJoinWithNewName('Jamie', 'forget')}>
+        Join with a new name
+      </button>
     </main>
   );
 }

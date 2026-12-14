@@ -4,11 +4,8 @@ import {
   type ParticipantId,
   findParticipant,
 } from '@/domain/receipt/roomSnapshot';
-import { IsThatYouSheet } from './IsThatYouSheet';
+import { type Asking, IsThatYouSheet } from './IsThatYouSheet';
 import { initial } from './NameRow';
-
-/** The sheet asking whether the person joining is `person`: up, or on its way out. */
-type Asking = { readonly person: Participant; readonly open: boolean };
 
 type JoinAsRememberedProps = {
   /** The name this phone remembers for the person joining. */

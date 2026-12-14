@@ -11,7 +11,7 @@ import type {
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { useReceiptStore } from './useReceiptStore';
-import type { JoiningRoom } from './_joining-screen/JoiningScreen';
+import type { JoiningRoom, Remembering } from './_joining-screen/JoiningScreen';
 import { joiningRoom } from './joiningRoom';
 
 /** What each sheet the room shows is given: `Sheet`'s `open`, `onClose` and `onGone`. */
@@ -110,10 +110,10 @@ export type RoomSlots = {
    */
   readonly joining: (props: {
     readonly room: JoiningRoom;
-    /** Joins as someone already on the receipt. */
-    readonly onJoinAs: (id: ParticipantId) => void;
-    /** Joins with a name nobody on the receipt has, adding them. */
-    readonly onJoinWithNewName: (name: string) => void;
+    /** Joins as someone already on the receipt, remembering their name on this phone or not. */
+    readonly onJoinAs: (id: ParticipantId, remembering: Remembering) => void;
+    /** Joins with a name nobody on the receipt has, adding them, remembering it or not. */
+    readonly onJoinWithNewName: (name: string, remembering: Remembering) => void;
   }) => ReactNode;
   /** What the room shows in place of everything else once a full room has turned your phone away. */
   readonly full: ReactNode;

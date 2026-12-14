@@ -12,7 +12,7 @@ import { nameRefusal } from '../nameRefusal';
 import { useRefusal } from '../useRefusal';
 import { useSettledStatus } from '../useSettledStatus';
 import { useViewerLocale } from '../viewerLocale';
-import { IsThatYouSheet } from './IsThatYouSheet';
+import { type Asking, IsThatYouSheet } from './IsThatYouSheet';
 import { JoinAsRemembered } from './JoinAsRemembered';
 import { NameField } from './NameField';
 import { type Here, NameRow } from './NameRow';
@@ -70,7 +70,9 @@ type JoiningScreenProps = {
   readonly room: JoiningRoom;
   /**
    * The name this phone remembers for the person joining, from joining another receipt, or `null`
-   * when it remembers none. The screen offers it before asking who they are.
+   * when it remembers none. The screen offers it before asking who they are. It's read once, as the
+   * screen opens: a change after that changes nothing. A name `nameRefusal` refuses isn't offered;
+   * once wiring reads it from storage, that check belongs in the root, where storage is read.
    */
   readonly rememberedName: string | null;
   /** Joins as someone already on the receipt, remembering their name or forgetting it. */
@@ -107,12 +109,11 @@ export type JoiningScreenConfig = {
   readonly statusSettlesMs: number;
 };
 
-/** The sheet asking whether the person joining is `person`: up, or on its way out. */
-type Asking = { readonly person: Participant; readonly open: boolean };
-
 /**
  * How the person came to "Who are you?": as the screen opened, from "Use a different name", or
- * from saying they aren't the `person` on the receipt with the name this phone remembers.
+ * from saying they aren't the `person` on the receipt with the name this phone remembers. Focus
+ * moves to the heading, as a screen opening, except after saying they aren't `person`, when it
+ * moves to the field, which asks how to tell them apart, as after "Is that you?" on this screen.
  */
 type Arrival =
   | { readonly kind: 'opened' }
@@ -140,7 +141,8 @@ function firstStep(rememberedName: string | null): Step {
  * names on the receipt to choose from. Nothing of the room shows until a name is chosen.
  *
  * When this phone remembers a name, the screen first asks whether to join with it, as
- * `JoinAsRemembered` says. "Use a different name" goes on to "Who are you?", with focus in the field.
+ * `JoinAsRemembered` says. "Use a different name" goes on to "Who are you?", with focus on its
+ * heading.
  * Saying yes there keeps the name remembered; "Who are you?" remembers what joins only when its box
  * is ticked, and otherwise forgets the name remembered before.
  *
@@ -326,9 +328,10 @@ const noNote: ConnectionNote = { kind: 'none', text: '' };
 /**
  * What the screen says of the connection when it can't show who's here now. Offline, and while it
  * can't reach the room, it says so at once. Reconnecting, it says the names marked are as of when
- * this phone lost touch, as the room's bar does, when `namesListed` and some are marked: only once
- * that has lasted `settlesMs`, so a brief drop says nothing, and until being back online has lasted
- * as long, so a connection that comes and goes doesn't say it again.
+ * this phone lost touch, as the room's bar does: only once that has lasted `settlesMs`, so a brief
+ * drop says nothing, and until being back online has lasted as long, so a connection that comes and
+ * goes doesn't say it again. Where no names are listed, it says only that it's reconnecting. What
+ * settles doesn't depend on whether they're listed, so going on to the list says the rest at once.
  */
 function useConnectionNote(
   presence: Presence | null,
@@ -336,17 +339,19 @@ function useConnectionNote(
   scheduler: Pick<Scheduler, 'after'>,
   settlesMs: number,
 ): ConnectionNote {
-  const settled = useSettledStatus(reconnectingWords(presence, namesListed), scheduler, settlesMs);
-  return noteFor(presence, settled);
+  const settled = useSettledStatus(reconnectingWords(presence), scheduler, settlesMs);
+  return noteFor(presence, namesListed ? settled : unlisted(settled));
 }
 
-/**
- * What reconnecting says, or nothing while not reconnecting. It speaks of names marked only where
- * the names are listed, with some marked.
- */
-function reconnectingWords(presence: Presence | null, namesListed: boolean): string {
+/** What reconnecting says, or nothing while not reconnecting. */
+function reconnectingWords(presence: Presence | null): string {
   if (presence?.status !== 'reconnecting') return '';
-  return namesListed && presence.here.length > 0 ? reconnectingMarkedWords : 'Reconnecting.';
+  return presence.here.length === 0 ? 'Reconnecting.' : reconnectingMarkedWords;
+}
+
+/** What reconnecting says, `settled`, where no names are listed to be marked. */
+function unlisted(settled: string): string {
+  return settled === '' ? '' : 'Reconnecting.';
 }
 
 /**
@@ -508,10 +513,11 @@ function Choosing({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
 
-  // The screen has opened, so focus moves to its heading; or the person asked for another name, so
-  // it moves to the field. How they arrived never changes while it shows.
-  const opened = arrival.kind === 'opened';
-  useEffect(() => (opened ? headingRef : fieldRef).current?.focus(), [opened]);
+  // The screen has opened, so focus moves to its heading; or the person said they aren't someone on
+  // the receipt, so it moves to the field, which asks how to tell them apart. How they arrived never
+  // changes while it shows.
+  const toldApart = arrival.kind === 'apartFrom';
+  useEffect(() => (toldApart ? fieldRef : headingRef).current?.focus(), [toldApart]);
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
