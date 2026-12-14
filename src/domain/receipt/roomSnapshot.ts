@@ -106,6 +106,15 @@ export const participantFieldsSchema = z
   .object({ name: storedTextSchema('Friend'), colorIdx: colorIdxSchema })
   .readonly();
 
+/**
+ * Where a participant is listed: after everyone with a lower order, and by id among those with the
+ * same one, as two people who joined at the same moment on different phones may have. Read through
+ * `numberOrZeroSchema`, so numeric text reads as its number, and anything else as 0. A missing or
+ * null one, as a room stored before people had an order holds, reads as `null`, so the room can list
+ * them by their colour, as it did then (#397).
+ */
+export const participantOrderSchema = numberOrZeroSchema.nullish().transform((order) => order ?? null);
+
 /** Someone splitting the bill. */
 export type Participant = z.infer<typeof participantFieldsSchema> & { readonly id: ParticipantId };
 

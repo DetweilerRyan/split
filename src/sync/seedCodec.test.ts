@@ -214,12 +214,12 @@ describe("a new room's details", () => {
 });
 
 describe("a new room's roster", () => {
-  it('adds each name as a participant, coloured by its place in the roster', () => {
+  it('adds each name as a participant, coloured and listed by its place in the roster', () => {
     const doc = roomFrom({ ...written, roster: [' Ana ', 'Bo'] });
 
     expect(doc.getMap('participants').toJSON()).toStrictEqual({
-      'p-ana': { id: 'p-ana', name: 'Ana', colorIdx: 0 },
-      'p-bo': { id: 'p-bo', name: 'Bo', colorIdx: 1 },
+      'p-ana': { id: 'p-ana', name: 'Ana', colorIdx: 0, order: 0 },
+      'p-bo': { id: 'p-bo', name: 'Bo', colorIdx: 1, order: 1 },
     });
   });
 
@@ -254,8 +254,8 @@ describe("a new room's roster", () => {
     const doc = roomFrom({ ...written, roster: ['Ana', ' ANA', 'Bo'] });
 
     expect(doc.getMap('participants').toJSON()).toStrictEqual({
-      'p-ana': { id: 'p-ana', name: 'Ana', colorIdx: 0 },
-      'p-bo': { id: 'p-bo', name: 'Bo', colorIdx: 2 },
+      'p-ana': { id: 'p-ana', name: 'Ana', colorIdx: 0, order: 0 },
+      'p-bo': { id: 'p-bo', name: 'Bo', colorIdx: 2, order: 2 },
     });
   });
 });

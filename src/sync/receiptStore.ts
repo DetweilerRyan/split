@@ -17,6 +17,7 @@ import {
   parseItemId,
   participantFieldsSchema,
   participantId,
+  participantOrderSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from '../domain/receipt/roomSnapshot';
@@ -55,16 +56,38 @@ function storedItemId(value: unknown, key: string): ItemId | null {
   return id;
 }
 
+/** A participant as the room stores them, with where they're listed. */
+type ListedParticipant = { readonly participant: Participant; readonly order: number };
+
 /**
  * The participant stored in the room's `participants` map under `key`, with a fallback for each
- * field. `null` when the entry isn't a map, or when its id doesn't parse, as `storedParticipantId`
- * says.
+ * field, and where they're listed: their stored order, or, in a room stored before people had one,
+ * their colour, which is how such a room listed them. `null` when the entry isn't a map, or when its
+ * id doesn't parse, as `storedParticipantId` says.
  */
-function storedParticipant(map: unknown, key: string): Participant | null {
+function storedParticipant(map: unknown, key: string): ListedParticipant | null {
   if (!(map instanceof Y.Map)) return null;
   const stored = map.toJSON();
   const id = storedParticipantId(stored.id, key);
-  return id === null ? null : { id, ...participantFieldsSchema.parse(stored) };
+  if (id === null) return null;
+  const participant = { id, ...participantFieldsSchema.parse(stored) };
+  const order = participantOrderSchema.parse(stored.order) ?? participant.colorIdx;
+  return { participant, order };
+}
+
+/**
+ * Each participant stored in the room's `participants` map, in the order the room lists them: by
+ * their order, then by id, so every phone holding the same document lists them alike.
+ */
+function listedParticipants(participants: Y.Map<unknown>): readonly ListedParticipant[] {
+  const listed: ListedParticipant[] = [];
+  participants.forEach((map, key) => {
+    const participant = storedParticipant(map, key);
+    if (participant !== null) listed.push(participant);
+  });
+  return listed.sort((a, b) =>
+    a.order !== b.order ? a.order - b.order : compareIds(a.participant.id, b.participant.id),
+  );
 }
 
 /**
@@ -231,6 +254,9 @@ export class ReceiptStore {
     participant.set('id', id);
     participant.set('name', trimmed);
     participant.set('colorIdx', colorIdx);
+    // After everyone on this phone's receipt. Someone joining at the same moment on another phone
+    // may get the same order; the ids then decide, alike on every phone (#397).
+    participant.set('order', (listedParticipants(this.participants).at(-1)?.order ?? -1) + 1);
     this.participants.set(id, participant);
     return { id, name: trimmed, colorIdx };
   }
@@ -302,13 +328,8 @@ export class ReceiptStore {
   }
 
   private createSnapshot(): RoomSnapshot {
-    const participants: Participant[] = [];
-    this.participants.forEach((map, key) => {
-      const participant = storedParticipant(map, key);
-      if (participant !== null) participants.push(participant);
-    });
-    participants.sort((a, b) =>
-      a.colorIdx !== b.colorIdx ? a.colorIdx - b.colorIdx : compareIds(a.id, b.id),
+    const participants = listedParticipants(this.participants).map(
+      ({ participant }) => participant,
     );
 
     // Items' prices are read against the room's currency.
