@@ -4,6 +4,7 @@
 import { RoomBar } from './_app-bar/RoomBar';
 import type { Clock, RateFetcher } from './exchangeRateState';
 import { IdentityModal } from './IdentityModal';
+import { JoiningScreen, type JoiningScreenConfig } from './_joining-screen/JoiningScreen';
 import { InviteCard } from './InviteCard';
 import { ParticipantCards } from './ParticipantCards';
 import { type ReceiptEditorDeps, ReceiptEditor } from './ReceiptEditor';
@@ -24,8 +25,10 @@ export type RoomSlotsConfig = {
   readonly full: RoomFullConfig;
   /** How long, in milliseconds, the bar waits for the room's status to settle before announcing it. */
   readonly statusSettlesMs: number;
-  /** How long, in milliseconds, the joining field's refusal stays empty before it's said again. */
+  /** How long, in milliseconds, the identity sheet's refusal stays empty before it's said again. */
   readonly refusalGapMs: number;
+  /** The joining screen's waits. */
+  readonly joining: JoiningScreenConfig;
   /** How many characters of the room's segment the invite card's short link shows. */
   readonly shortLinkKeeps: number;
 };
@@ -33,7 +36,7 @@ export type RoomSlotsConfig = {
 /**
  * What the slots' components reach outside the room for: the store the items and the editor read
  * and change, the editor's rates and clock, and the scheduler that times the bar's status
- * announcement and the joining field's refusals.
+ * announcement, the joining fields' refusals and the joining screen's wait before progress.
  */
 export type RoomSlotsDeps = {
   readonly store: ItemsStore & ReceiptEditorDeps['store'];
@@ -69,6 +72,7 @@ export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlots
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast />,
+    joining: (props) => <JoiningScreen {...props} scheduler={scheduler} config={config.joining} />,
     full: <RoomFull config={config.full} className="mx-auto max-w-xl" />,
   };
 }

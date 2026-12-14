@@ -148,40 +148,6 @@ describe('ItemRow', () => {
         .toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('shows the item as not pressed, and unavailable, before you choose who you are', async () => {
-      const { screen } = await renderRow({
-        activeId: null,
-        shares: [{ participant: sam, minor: 1200 }],
-      });
-      const claim = screen.getByRole('button', { name: 'Tortilla', exact: true });
-      await expect.element(claim).toHaveAttribute('aria-pressed', 'false');
-      await expect.element(claim).toHaveAttribute('aria-disabled', 'true');
-    });
-
-    it('keeps the item reachable by keyboard before you choose who you are', async () => {
-      const { screen } = await renderRow({ activeId: null });
-      await userEvent.tab();
-      await expect
-        .element(screen.getByRole('button', { name: 'Tortilla', exact: true }))
-        .toHaveFocus();
-    });
-
-    it('offers the item to claim once you’ve chosen who you are', async () => {
-      const { screen } = await renderRow();
-      await expect
-        .element(screen.getByRole('button', { name: 'Tortilla', exact: true }))
-        .toHaveAttribute('aria-disabled', 'false');
-    });
-
-    it('claims nothing when you tap the item before choosing who you are', async () => {
-      const { screen, onClaim } = await renderRow({ activeId: null });
-      // It's aria-disabled, which Playwright won't click unless forced; a person still can.
-      await userEvent.click(screen.getByRole('button', { name: 'Tortilla', exact: true }), {
-        force: true,
-      });
-      expect(onClaim).not.toHaveBeenCalled();
-    });
-
     it('claims the item for the person whose name you tap', async () => {
       const { screen, onClaim } = await renderRow();
       await userEvent.click(screen.getByRole('button', { name: 'Sam', exact: true }));
@@ -275,7 +241,7 @@ describe('ItemRow', () => {
     });
 
     it('doesn’t show All as done when nobody is on the bill', async () => {
-      const { screen, onClaimAll } = await renderRow({ participants: [], activeId: null });
+      const { screen, onClaimAll } = await renderRow({ participants: [] });
       const all = screen.getByRole('button', { name: 'All', exact: true });
       await expect.element(all).toHaveAttribute('aria-pressed', 'false');
       await userEvent.click(all);

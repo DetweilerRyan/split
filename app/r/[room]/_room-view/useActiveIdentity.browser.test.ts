@@ -64,11 +64,11 @@ describe('useActiveIdentity', () => {
     expect(hook.identities.at(-1)).toBeNull();
   });
 
-  it('falls back to the first participant when nothing is saved', async () => {
+  it('has no identity, and tells the others nobody, when nothing is saved', async () => {
     const hook = await setup([alex, sam]);
-    expect(hook.current()).toBe('p-alex');
-    expect(hook.identities.at(-1)).toEqual({ id: 'p-alex', name: 'Alex', colorIdx: 0 });
-    expect(hook.saved()).toBe('p-alex');
+    expect(hook.current()).toBeNull();
+    expect(hook.identities.at(-1)).toBeNull();
+    expect(hook.saved()).toBeUndefined();
   });
 
   it('restores the participant saved for the room', async () => {
@@ -78,13 +78,13 @@ describe('useActiveIdentity', () => {
 
   it('ignores a saved id that is not a participant', async () => {
     const hook = await setup([alex, sam], fakeDevice({ [storageKey]: 'p-gone' }));
-    expect(hook.current()).toBe('p-alex');
+    expect(hook.current()).toBeNull();
   });
 
   it('ignores a saved id that is no participant id, such as p-, with a warning', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const hook = await setup([alex, sam], fakeDevice({ [storageKey]: 'p-' }));
-    expect(hook.current()).toBe('p-alex');
+    expect(hook.current()).toBeNull();
     expect(warn).toHaveBeenCalledWith(
       `SplitSmart left out the identity saved for room split-r1 as "p-": that isn't a participant id.`,
     );
@@ -106,12 +106,12 @@ describe('useActiveIdentity', () => {
     expect(hook.current()).toBe('p-sam');
   });
 
-  it('falls back to the first participant when the chosen one leaves', async () => {
+  it('has no identity once the chosen one leaves, and tells the others nobody', async () => {
     const hook = await setup([alex, sam]);
     await hook.choose('p-sam');
     await hook.rerender([alex]);
-    expect(hook.current()).toBe('p-alex');
-    expect(hook.identities.at(-1)).toEqual({ id: 'p-alex', name: 'Alex', colorIdx: 0 });
+    expect(hook.current()).toBeNull();
+    expect(hook.identities.at(-1)).toBeNull();
   });
 
   it('follows the participant another tab saves for the room, while none is chosen here', async () => {
@@ -127,9 +127,9 @@ describe('useActiveIdentity', () => {
     expect(hook.current()).toBe('p-alex');
   });
 
-  it('has the fallback identity on the first render, with no empty render first', async () => {
-    const hook = await setup([alex, sam]);
-    expect(hook.renders[0]).toBe('p-alex');
+  it('has the saved identity on the first render, with no empty render first', async () => {
+    const hook = await setup([alex, sam], fakeDevice({ [storageKey]: 'p-sam' }));
+    expect(hook.renders[0]).toBe('p-sam');
     expect(hook.renders).not.toContain(null);
   });
 });

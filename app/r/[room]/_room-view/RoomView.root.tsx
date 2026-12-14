@@ -63,14 +63,22 @@ const TOAST_MS = 5000;
 /** How long, in milliseconds, a cached exchange rate is used without asking the provider again. */
 const RATE_FRESH_FOR_MS = 12 * 60 * 60 * 1000;
 
+/** Long enough for a screen reader to hear a refusal go, so it hears the same one again. */
+const REFUSAL_GAP_MS = 100;
+
 /** The values the room's plan and design set for its slots' components. */
 const slotsConfig: RoomSlotsConfig = {
   full: { mostPhones: MOST_PHONES_IN_A_ROOM },
   // Long enough that a face that leaves and comes back, or a connection that drops for a moment,
   // says nothing; short enough that a lasting change is heard while it's still news.
   statusSettlesMs: 2000,
-  // Long enough for a screen reader to hear the refusal go, so it hears the same one again.
-  refusalGapMs: 100,
+  refusalGapMs: REFUSAL_GAP_MS,
+  joining: {
+    refusalGapMs: REFUSAL_GAP_MS,
+    // The wait before showing progress that docs/user-experience/sync-and-collaboration.md asks
+    // for, so a receipt that arrives at once shows no flash of it.
+    progressAfterMs: 400,
+  },
   // Enough of the room's segment to tell two rooms apart at a glance.
   shortLinkKeeps: 8,
 };

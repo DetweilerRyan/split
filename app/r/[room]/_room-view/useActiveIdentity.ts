@@ -24,7 +24,8 @@ export type UseActiveIdentityDeps = {
 
 /**
  * Who you are in the room: the participant chosen, else the one `deps.savedIdentity` holds for
- * the room, else the first. It tells `deps.announcer` whenever that changes, and saves it.
+ * the room, else nobody, until you say who you are on the joining screen. It tells
+ * `deps.announcer` whenever that changes, and saves it.
  */
 export function useActiveIdentity(
   deps: UseActiveIdentityDeps,
@@ -47,19 +48,14 @@ export function useActiveIdentity(
     () => null,
   );
 
-  // The active identity is the one chosen, else the one saved for this room, else the first
-  // participant. It is worked out during render from React's own values, so no render goes by
-  // without one.
+  // The active identity is the one chosen, else the one saved for this room, else none. It is
+  // worked out during render from React's own values, so a saved identity shows on the first render.
   function isParticipant(id: ParticipantId | null) {
     return id !== null && participants.some((person) => person.id === id);
   }
-  const [firstParticipant] = participants;
   let activeId: ParticipantId | null = null;
-  if (isParticipant(chosenId)) {
-    activeId = chosenId;
-  } else if (firstParticipant !== undefined) {
-    activeId = isParticipant(savedId) ? savedId : firstParticipant.id;
-  }
+  if (isParticipant(chosenId)) activeId = chosenId;
+  else if (isParticipant(savedId)) activeId = savedId;
 
   useEffect(() => {
     const identity = participants.find((person) => person.id === activeId);

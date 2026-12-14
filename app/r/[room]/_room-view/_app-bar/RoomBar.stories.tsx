@@ -153,12 +153,6 @@ export const Reconnecting: Story = {
   },
 };
 
-/** Before the person has said who they are, on a 320px phone, while offline. */
-export const NotChosen: Story = {
-  args: { you: null, whoIsHere: { status: 'offline', wereHere: theTable.slice(0, 2) } },
-  globals: smallPhone,
-};
-
 /** A long name, which truncates in its chip, while editing with ten people here, on a 320px phone. */
 export const LongNameSmallPhone: Story = {
   args: {

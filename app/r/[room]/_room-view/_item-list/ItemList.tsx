@@ -15,7 +15,7 @@ type ItemListProps = {
   /** All of the receipt's items, in the receipt's order, which their shares turn on. */
   readonly items: readonly ReceiptItem[];
   readonly participants: readonly Participant[];
-  readonly activeId: ParticipantId | null;
+  readonly activeId: ParticipantId;
   readonly editing: boolean;
   readonly currency: CurrencyCode;
   /** The items' total, in major units of the currency, as the receipt rounds it. */

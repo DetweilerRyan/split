@@ -33,7 +33,7 @@ function FakeBar(props: PropsOf<'bar'>) {
   return (
     <header className={props.className}>
       <p>Bar sees {props.whoIsHere.status}</p>
-      <p>You are {props.you?.id ?? 'nobody'}</p>
+      <p>You are {props.you.id}</p>
       <p>{props.editing ? 'Editing' : 'Not editing'}</p>
       <button onClick={props.onIdentity}>Who am I</button>
       <button onClick={props.onEdit}>Edit</button>
@@ -72,8 +72,7 @@ function FakeItems(props: PropsOf<'items'>) {
   return (
     <section aria-label="Items">
       <p>
-        Items for {props.you?.id ?? 'nobody'},{' '}
-        {props.mode.kind === 'editing' ? 'editing' : 'not editing'}
+        Items for {props.you.id}, {props.mode.kind === 'editing' ? 'editing' : 'not editing'}
       </p>
       {props.mode.kind === 'editing' && props.mode.editor}
     </section>
@@ -169,6 +168,26 @@ function shareSheet() {
   return document.querySelector('dialog[aria-label="Share"]');
 }
 
+/** The joining screen: what the room tells it, and a way to take each way in. */
+function FakeJoining(props: PropsOf<'joining'>) {
+  const { room } = props;
+  return (
+    <main aria-label="Joining">
+      <p>Joining while {room.status}</p>
+      {room.status === 'online' && (
+        <p>Here now: {room.hereNow.length === 0 ? 'nobody' : room.hereNow.join(', ')}</p>
+      )}
+      {room.status !== 'opening' &&
+        room.people.map((person) => (
+          <button key={person.id} onClick={() => props.onJoinAs(person.id)}>
+            Join as {person.name}
+          </button>
+        ))}
+      <button onClick={() => props.onJoinWithNewName('Jamie')}>Join with a new name</button>
+    </main>
+  );
+}
+
 function FakeToast() {
   const { message, pause, resume } = use(ToastContext);
   return (
@@ -193,10 +212,18 @@ const fakeSlots: RoomSlots = {
   restaurantModal: (props) => <FakeRestaurantModal {...props} />,
   shareModal: (props) => <FakeShareModal {...props} />,
   toast: <FakeToast />,
+  joining: (props) => <FakeJoining {...props} />,
   full: <p>The room is full</p>,
 };
 
-async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
+/**
+ * The room over a receipt for `names`, on a phone that saved `saved` as who it is in the room, or
+ * nothing when it's `null`.
+ */
+async function renderRoom(
+  names: readonly string[] = ['Alex', 'Sam'],
+  saved: string | null = 'p-alex',
+) {
   // The heading's details have no setter, as only an assistant writes them, so they go straight
   // into the room's document, as the assistant's room holds them.
   const doc = new Y.Doc();
@@ -217,7 +244,9 @@ async function renderRoom(names: readonly string[] = ['Alex', 'Sam']) {
     connection: { store, setIdentity: vi.fn() },
     clipboard,
     scheduler,
-    savedIdentity: createSavedIdentity({ device: fakeDevice() }),
+    savedIdentity: createSavedIdentity({
+      device: fakeDevice(saved === null ? {} : { [`splitsmart-user-${roomId}`]: saved }),
+    }),
   };
   // A German viewer, so a test sees the copied summary isn't in the test browser's own locale.
   const screen = await render(
@@ -276,10 +305,47 @@ describe('RoomView', () => {
     await expect.element(screen.getByText('Cards for 2 people')).toBeVisible();
   });
 
-  it('gives the bar and the items nobody while there are no participants', async () => {
-    const { screen } = await renderRoom([]);
-    await expect.element(screen.getByText('You are nobody')).toBeVisible();
-    await expect.element(screen.getByText('Items for nobody, not editing')).toBeVisible();
+  it("shows only the joining screen while this phone hasn't said who it is", async () => {
+    const { screen } = await renderRoom(['Alex', 'Sam'], null);
+    const joining = screen.getByRole('main', { name: 'Joining' });
+    await expect.element(joining.getByText('Joining while opening')).toBeVisible();
+    await expect.element(screen.getByRole('banner')).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByText('Background sees', { exact: false }))
+      .not.toBeInTheDocument();
+  });
+
+  it('gives the joining screen the people on the receipt, and who of them is here now', async () => {
+    const { screen, store } = await renderRoom(['Alex', 'Sam'], null);
+    store.setWhoIsHere({
+      status: 'online',
+      here: [{ id: '9', name: 'Sam', participantId: participantIdSchema.parse('p-sam') }],
+    });
+    await expect.element(screen.getByText('Here now: p-sam')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Join as Alex' })).toBeVisible();
+  });
+
+  it('joins as the person chosen on the joining screen, then shows the room as them', async () => {
+    const { screen, store } = await renderRoom(['Alex', 'Sam'], null);
+    store.setWhoIsHere({ status: 'online', here: [] });
+    await userEvent.click(screen.getByRole('button', { name: 'Join as Sam' }));
+    await expect.element(screen.getByText('You are p-sam')).toBeVisible();
+    await expect.element(screen.getByRole('main', { name: 'Joining' })).not.toBeInTheDocument();
+  });
+
+  it('joins with a new name from the joining screen, adding them to the receipt', async () => {
+    const { screen, store } = await renderRoom(['Alex', 'Sam'], null);
+    store.setWhoIsHere({ status: 'online', here: [] });
+    await userEvent.click(screen.getByRole('button', { name: 'Join with a new name' }));
+    await expect.element(screen.getByText('You are p-jamie')).toBeVisible();
+    await expect.element(screen.getByText('Cards for 3 people')).toBeVisible();
+  });
+
+  it('shows the joining screen again once who you are is removed from the receipt', async () => {
+    const { screen, button } = await renderRoom(['Alex', 'Sam'], 'p-sam');
+    await button('Who am I');
+    await button('Remove Sam');
+    await expect.element(screen.getByRole('main', { name: 'Joining' })).toBeVisible();
   });
 
   it('gives the bar and the items who you are', async () => {

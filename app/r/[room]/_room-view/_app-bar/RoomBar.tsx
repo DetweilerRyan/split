@@ -7,8 +7,8 @@ import { useSettledStatus } from './useSettledStatus';
 import { OFFLINE_MESSAGE, whoIsHereDisplay } from './whoIsHereDisplay';
 
 type RoomBarProps = {
-  /** Who you are in the room, or `null` before you choose. */
-  readonly you: Participant | null;
+  /** Who you are in the room. */
+  readonly you: Participant;
   readonly whoIsHere: WhoIsHereLetIn;
   readonly editing: boolean;
   readonly onIdentity: () => void;
@@ -74,7 +74,7 @@ export function RoomBar({
     {
       key: 'identity',
       label: 'Change who you are',
-      hint: you === null ? undefined : `You’re ${you.name}`,
+      hint: `You’re ${you.name}`,
       icon: <UserRound size={16} aria-hidden="true" />,
       onSelect: onIdentity,
     },
@@ -89,7 +89,7 @@ export function RoomBar({
           className="mr-auto min-h-10 max-w-[150px] min-w-0 truncate rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
           onClick={onIdentity}
         >
-          {you?.name ?? 'Who are you?'}
+          {you.name}
         </button>
         {editing && (
           <button

@@ -40,7 +40,7 @@ type ItemsProps = {
   /** What the room holds, as peers store it. */
   readonly room: StoredRoom;
   /** Who you are, or `null` before you choose. */
-  readonly you: Participant | null;
+  readonly you: Participant;
   /** Whether the receipt is being edited, with the editor above the items. */
   readonly editing: boolean;
   /** What the editor tells the person, such as that a rate is unavailable. */
@@ -141,11 +141,6 @@ export const OnlyMine: Story = {
     await expect(canvas.getByRole('button', { name: /^Diavola/ })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: /^Margherita/ })).toBeNull();
   },
-};
-
-/** Before you've said who you are: no item is checked as yours. */
-export const NotChosen: Story = {
-  args: { you: null },
 };
 
 /** Editing: the editor above the items, which show their fields. */

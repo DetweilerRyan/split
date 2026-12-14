@@ -126,11 +126,6 @@ describe('ItemList', () => {
     await expect.element(screen.getByText('No items match this filter.')).toBeVisible();
   });
 
-  it('shows no items under the mine filter before you choose who you are', async () => {
-    const { screen } = await renderList({ filter: 'mine', activeId: null });
-    await expect.element(screen.getByText('No items match this filter.')).toBeVisible();
-  });
-
   it('still counts and totals every item while a filter hides some', async () => {
     const { screen } = await renderList({ filter: 'unclaimed' });
     await expect.element(screen.getByText('3 items · tap to claim')).toBeVisible();

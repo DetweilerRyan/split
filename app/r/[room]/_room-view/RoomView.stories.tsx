@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
@@ -41,6 +41,7 @@ const slotsConfig: RoomSlotsConfig = {
   full: { mostPhones: 10 },
   statusSettlesMs: 2000,
   refusalGapMs: 100,
+  joining: { refusalGapMs: 100, progressAfterMs: 400 },
   shortLinkKeeps: 8,
 };
 
@@ -102,8 +103,8 @@ const details = {
 const whoIsHere = {
   status: 'online',
   here: [
-    { id: 'peer-1', name: 'Ryan' },
-    { id: 'peer-2', name: 'Jo' },
+    { id: 'peer-1', name: 'Ryan', participantId: ryan.id },
+    { id: 'peer-2', name: 'Jo', participantId: jo.id },
   ],
 } as const;
 
@@ -230,17 +231,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A new room: the receipt's items, and no one on the bill yet, so you haven't said who you are. */
-export const NotChosen: Story = {
-  args: { room: newRoom, saved: null },
+/**
+ * A phone that hasn't said who it is: the joining screen, in place of the room, with Ryan and Jo
+ * here now.
+ */
+export const NotJoinedYet: Story = {
+  args: { room: dinnerOf(partlyClaimed), saved: null },
 };
 
-/** Saying who you are: the picker, over a room no one has joined yet. */
-export const ChoosingWhoYouAre: Story = {
+/** A new room, with no one on the bill yet: joining with a new name shows the room as them. */
+export const JoiningWithANewName: Story = {
   args: { room: newRoom, saved: null },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Who are you?' }));
-    await expect(await canvas.findByRole('dialog')).toBeVisible();
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Priya');
+    await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
+    const bar = await canvas.findByRole('banner');
+    await expect(within(bar).getByRole('button', { name: 'Priya' })).toBeVisible();
   },
 };
 

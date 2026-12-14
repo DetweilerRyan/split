@@ -51,10 +51,23 @@ type JoiningScreenProps = {
   readonly onJoinAs: (id: ParticipantId) => void;
   /** Joins with a name nobody on the receipt has, as typed. */
   readonly onJoinWithNewName: (name: string) => void;
-  /** What times the gap before a refusal is said again, as `useRefusal` says. */
+  /**
+   * What times the wait before opening shows its progress, and the gap before a refusal is said
+   * again, as `useRefusal` says. Pass the same one on every render.
+   */
   readonly scheduler: Pick<Scheduler, 'after'>;
+  readonly config: JoiningScreenConfig;
+};
+
+/** The waits the joining screen's design sets. */
+export type JoiningScreenConfig = {
   /** How long, in milliseconds, the refusal beside the field stays empty before it's said. */
   readonly refusalGapMs: number;
+  /**
+   * How long, in milliseconds, opening waits before showing its progress, so a receipt that
+   * arrives at once shows no flash of it.
+   */
+  readonly progressAfterMs: number;
 };
 
 /** The sheet asking whether the person joining is `person`: up, or on its way out. */
@@ -76,9 +89,11 @@ export function JoiningScreen({
   onJoinAs,
   onJoinWithNewName,
   scheduler,
-  refusalGapMs,
+  config,
 }: JoiningScreenProps) {
-  if (room.status === 'opening') return <Opening />;
+  if (room.status === 'opening') {
+    return <Opening scheduler={scheduler} progressAfterMs={config.progressAfterMs} />;
+  }
   return (
     <Choosing
       receipt={room.receipt}
@@ -88,15 +103,31 @@ export function JoiningScreen({
       onJoinAs={onJoinAs}
       onJoinWithNewName={onJoinWithNewName}
       scheduler={scheduler}
-      refusalGapMs={refusalGapMs}
+      refusalGapMs={config.refusalGapMs}
     />
   );
 }
 
-/** While nothing about the receipt has arrived: the screen's shape, and what it's doing. */
-function Opening() {
+type OpeningProps = {
+  readonly scheduler: Pick<Scheduler, 'after'>;
+  readonly progressAfterMs: number;
+};
+
+/**
+ * While nothing about the receipt has arrived: after `progressAfterMs`, the screen's shape and what
+ * it's doing fade in. The status's region is there from the start, so a screen reader hears it
+ * once it's said.
+ */
+function Opening({ scheduler, progressAfterMs }: OpeningProps) {
+  const [waited, setWaited] = useState(false);
+  useEffect(
+    () => scheduler.after(progressAfterMs, () => setWaited(true)),
+    [scheduler, progressAfterMs],
+  );
   return (
-    <main className="page-column flex min-h-screen flex-col gap-3.5 py-7">
+    <main
+      className={`page-column flex min-h-screen flex-col gap-3.5 py-7 transition-opacity duration-150 ${waited ? 'opacity-100' : 'opacity-0'}`}
+    >
       <div aria-hidden="true" className="flex flex-col gap-3.5">
         <div className="h-7.5 w-[55%] rounded-lg bg-slate-200" />
         <div className="h-7.5 w-[85%] rounded-lg bg-slate-200" />
@@ -104,13 +135,14 @@ function Opening() {
       </div>
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is what the screen is doing. */}
       <p role="status" className="mt-6 text-[15px] font-semibold text-slate-600">
-        Opening the receipt…
+        {waited ? 'Opening the receipt…' : ''}
       </p>
     </main>
   );
 }
 
-type ChoosingProps = Omit<JoiningScreenProps, 'room'> & {
+type ChoosingProps = Omit<JoiningScreenProps, 'room' | 'config'> & {
+  readonly refusalGapMs: number;
   readonly receipt: ReceiptToJoin;
   readonly people: readonly Participant[];
   readonly hereNow: readonly ParticipantId[];

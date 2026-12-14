@@ -39,8 +39,8 @@ type ItemsMode =
 type RoomItemsProps = {
   /** The room's receipt. Pass the same one on every render. */
   readonly store: ItemsStore;
-  /** Who you are in the room, whose claims a tap makes, or `null` before you choose. */
-  readonly you: Participant | null;
+  /** Who you are in the room, whose claims a tap makes. */
+  readonly you: Participant;
   /** Claiming the items, or editing them with the editor shown between the progress and the list. */
   readonly mode: ItemsMode;
 };
@@ -65,7 +65,7 @@ export function RoomItems({ store, you, mode }: RoomItemsProps) {
         <ItemList
           items={snapshot.items}
           participants={snapshot.participants}
-          activeId={you?.id ?? null}
+          activeId={you.id}
           editing={mode.kind === 'editing'}
           currency={math.currency}
           total={math.itemsSubtotal}

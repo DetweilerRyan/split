@@ -10,25 +10,29 @@ import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { storeOver } from '@/sync/receiptStore.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
+/** Adds `name` to the bill in `store`, and the participant it added. */
+function added(
+  store: { readonly addParticipant: (name: string) => Participant | null },
+  name: string,
+) {
+  const participant = store.addParticipant(name);
+  if (participant === null) throw new Error(`"${name}" added nobody.`);
+  return participant;
+}
+
 // RoomItems renders its real banner and list over a real store, so these tests check what a
 // person sees and does with the room's items. The banner and the list have tests of their own.
-async function renderItems({
-  editing = false,
-  signedIn = true,
-  editor = null as ReactNode,
-  locale = 'en-US',
-} = {}) {
+async function renderItems({ editing = false, editor = null as ReactNode, locale = 'en-US' } = {}) {
   const store = storeOver();
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
   store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
   store.addItem('Bread', '', amountSchema(defaultCurrencyCode).decode(3));
-  const alex = store.addParticipant('Alex');
+  const alex = added(store, 'Alex');
   store.addParticipant('Sam');
-  const you: Participant | null = signedIn ? alex : null;
   const screen = await render(
     <RoomItems
       store={store}
-      you={you}
+      you={alex}
       mode={editing ? { kind: 'editing', editor } : { kind: 'claiming' }}
     />,
     { wrapper: fakeViewerLocale({ locale, within: fakePageHide().wrapper }).wrapper },
@@ -67,7 +71,7 @@ describe('RoomItems', () => {
     store.setMeta('cashTipEur', amountSchema(defaultCurrencyCode).decode(1));
     store.addItem('Coupon', '', amountSchema(defaultCurrencyCode).decode(-5));
     store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
-    const alex = store.addParticipant('Alex');
+    const alex = added(store, 'Alex');
     const screen = await render(
       <RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} />,
       { wrapper: fakeViewerLocale({ within: fakePageHide().wrapper }).wrapper },
@@ -84,8 +88,9 @@ describe('RoomItems', () => {
     store.setMeta('currency', currencyCodeSchema.decode('JPY'));
     store.addItem('Gum', '', amountSchema(defaultCurrencyCode).decode(1.5));
     store.addItem('Mint', '', amountSchema(defaultCurrencyCode).decode(1.5));
+    const alex = added(store, 'Alex');
     const screen = await render(
-      <RoomItems store={store} you={null} mode={{ kind: 'claiming' }} />,
+      <RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} />,
       { wrapper: fakeViewerLocale({ within: fakePageHide().wrapper }).wrapper },
     );
     const list = screen.getByRole('region', { name: 'Receipt items' });
@@ -98,15 +103,6 @@ describe('RoomItems', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pizza', exact: true }));
     await expect.element(item('Pizza').getByText('Solo')).toBeVisible();
     await expect.element(screen.getByText('€3.00 unclaimed')).toBeVisible();
-  });
-
-  it('claims nothing when you tap an item before choosing who you are', async () => {
-    const { screen } = await renderItems({ signedIn: false });
-    // It's aria-disabled, which Playwright won't click unless forced; a person still can.
-    await userEvent.click(screen.getByRole('button', { name: 'Pizza', exact: true }), {
-      force: true,
-    });
-    await expect.element(screen.getByText('€13.00 unclaimed')).toBeVisible();
   });
 
   it('claims an item for everyone', async () => {
