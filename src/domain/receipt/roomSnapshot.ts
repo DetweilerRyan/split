@@ -9,16 +9,17 @@ import {
 import { rateDateSchema } from '../money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
 import { phoneSchema, websiteSchema } from './restaurantLinks';
-import { numberOrZeroSchema } from '@/utils/schemas/numberOrZero';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 import { storedTextSchema } from '@/utils/schemas/storedText';
 
-// A participant id in the form participantId mints, since #100: `p-` and one or more words of
-// letters, combining marks and digits, in any script, joined by `-`. Ids stored under the older
-// ASCII-only rule, such as `p-jos`, have the same form. `p-` on its own, which that rule gave a
-// name with no ASCII letter or digit, doesn't, and nor does any other string. The owner chose
-// "Only today's format" on #124.
-const participantIdPattern = /^p-[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*$/u;
+// A person's id, `urn:split:person:<uuid>`, made once, when the person is added, in the session
+// id's format. It's random rather than made from the name, so two people may share a name, and
+// someone joining with the name of a person removed is someone new. The owner chose "Own random id
+// per person" on #401.
+const participantIdPattern =
+  /^urn:split:person:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const PARTICIPANT_ID_PREFIX = 'urn:split:person:';
 
 export const participantIdSchema = z
   .string()
@@ -26,8 +27,16 @@ export const participantIdSchema = z
   .regex(participantIdPattern)
   .brand<'ParticipantId'>();
 
-/** A participant id that has been checked. Only parsing, or `participantId`, produces one. */
+/** A participant id that has been checked. Only parsing, or `createParticipantId`, produces one. */
 export type ParticipantId = z.infer<typeof participantIdSchema>;
+
+/**
+ * A new person's id, from the version 4 UUID `randomUUID` makes, such as
+ * `() => crypto.randomUUID()` in the shell. Throws when it makes anything else.
+ */
+export function createParticipantId(randomUUID: () => string): ParticipantId {
+  return participantIdSchema.parse(`${PARTICIPANT_ID_PREFIX}${randomUUID()}`);
+}
 
 /** The participant id in `value`, or `null` when it isn't one. */
 export function parseParticipantId(value: unknown): ParticipantId | null {
@@ -60,16 +69,12 @@ export function createItemId(now: number, random: number): ItemId {
   return itemIdSchema.parse(`item-${now}-${random.toString(36).slice(2, 7)}`);
 }
 
-/** Where an item with no stored order sorts: after the items the app has numbered. */
-const UNORDERED = 999;
-
 /**
  * An item's fields besides its id and claims, in a room whose currency is `code`, read from what a
  * device stored, each with its fallback, so reading never fails. Its price reads as `invalid` when it's
- * past `code`'s limit, as when the room's currency changes to one with more decimals. Its `order`
- * reads through `numberOrZeroSchema`, so numeric text reads as its number, and anything else as 0. A
- * missing or null one reads as 999, which sorts it last. Each call builds the schema afresh, so
- * reading a room's items builds it once and reuses it.
+ * past `code`'s limit, as when the room's currency changes to one with more decimals. Where it's
+ * listed isn't one of its fields: the room's `itemOrder` says. Each call builds the schema afresh,
+ * so reading a room's items builds it once and reuses it.
  */
 export function receiptItemFieldsSchema(code: CurrencyCode) {
   return z
@@ -77,7 +82,6 @@ export function receiptItemFieldsSchema(code: CurrencyCode) {
       name: storedTextSchema('Item'),
       en: storedTextSchema(''),
       eur: storedAmountSchema(code),
-      order: numberOrZeroSchema.nullish().transform((order) => order ?? UNORDERED),
     })
     .readonly();
 }
@@ -96,29 +100,21 @@ export type ItemFields = {
 };
 
 /**
- * Which of the participant colours a participant is shown in: a whole number of at least 0, read
- * through `numberOrZeroSchema`, so text such as `'3'` reads as 3. Anything else reads as 0.
+ * A participant's stored fields, read from what a device stored, each with its fallback: only
+ * their name, as they typed it. Where they're listed, and their colour, come from the room's
+ * `joinOrder`, not from their row.
  */
-const colorIdxSchema = numberOrZeroSchema.pipe(z.number().int().min(0)).catch(0);
+export const participantFieldsSchema = z.object({ name: storedTextSchema('Friend') }).readonly();
 
-/** A participant's fields besides its id, read from what a device stored, each with its fallback. */
-export const participantFieldsSchema = z
-  .object({ name: storedTextSchema('Friend'), colorIdx: colorIdxSchema })
-  .readonly();
-
-/**
- * Where a participant is listed: after everyone with a lower order, and by id among those with the
- * same one, as two people who joined at the same moment on different phones may have. Read through
- * `numberOrZeroSchema`, so numeric text reads as its number, and anything else as 0. A missing or
- * null one, as a room stored before people had an order holds, reads as `null`, so the room can list
- * them by their colour, as it did then (#397).
- */
-export const participantOrderSchema = numberOrZeroSchema
-  .nullish()
-  .transform((order) => order ?? null);
+/** How many colours people are shown in, in turn, by where they joined. */
+export const PARTICIPANT_COLOURS = 7;
 
 /** Someone splitting the bill. */
-export type Participant = z.infer<typeof participantFieldsSchema> & { readonly id: ParticipantId };
+export type Participant = z.infer<typeof participantFieldsSchema> & {
+  readonly id: ParticipantId;
+  /** Which of the participant colours they're shown in: where they joined, wrapped after 7. */
+  readonly colorIdx: number;
+};
 
 /** The currency a bank charge is in, which totals show in when the room names no other. */
 const BANK_CURRENCY = currencyCodeSchema.decode('USD');
@@ -151,6 +147,23 @@ const storedCurrencySchema = currencyCodeSchema.catch(defaultCurrencyCode);
 /** The display currency, read from what a device stored: `null`, none, when it doesn't decode. */
 const storedDisplayCurrencySchema = currencyCodeSchema.nullable().catch(null);
 
+/** The exchange's fields, each read with its fallback. */
+const exchangeFieldsSchema = z
+  .object({
+    currency: storedDisplayCurrencySchema,
+    rate: rateSchema.nullable().catch(null),
+    date: parsedFieldGenericSchema(rateDateSchema),
+  })
+  .readonly();
+
+/**
+ * The currency the receipt is shown in, the rate to it and the day of that rate, read from the one
+ * plain object the room stores them in under `exchange`, so they're always written together and
+ * never mix two phones' writes (#401). Each field reads with its fallback, and a value that isn't
+ * an object reads as no exchange.
+ */
+const storedExchangeSchema = exchangeFieldsSchema.catch(() => exchangeFieldsSchema.parse({}));
+
 /**
  * The room's details besides its bank charge, in a room whose currency is `code`, as
  * `roomMetaSchema` reads them.
@@ -177,9 +190,6 @@ function roomMetaInSchema(code: CurrencyCode) {
       cardTipEur: tip,
       cashTipEur: tip,
       currency: storedCurrencySchema,
-      displayCurrency: storedDisplayCurrencySchema,
-      rate: rateSchema.nullable().catch(null),
-      rateDate: parsedFieldGenericSchema(rateDateSchema),
     })
     .readonly();
 }
@@ -195,17 +205,23 @@ function roomMetaInSchema(code: CurrencyCode) {
  *   past that currency's limit reads as `invalid`, as when the currency changes to one with more
  *   decimals. A negative tip, tax or service charge reads as `invalid` too.
  * - **A currency** falls back: to USD for the receipt's, to `null`, none, for the display one.
- * - **The rate** is `null` when there's none, or it doesn't decode.
+ * - **The display currency, rate and rate date** are read from the one `exchange` object. The rate
+ *   is `null` when there's none, or it doesn't decode.
  * - **Other text** falls back to its default.
  */
 export const roomMetaSchema = z
-  .looseObject({ currency: storedCurrencySchema, displayCurrency: storedDisplayCurrencySchema })
-  .transform((stored) =>
-    Object.freeze({
+  .looseObject({ currency: storedCurrencySchema, exchange: storedExchangeSchema })
+  .transform((stored) => {
+    const { currency: displayCurrency, rate, date: rateDate } = stored.exchange;
+    const charged = bankChargeCurrency({ currency: stored.currency, displayCurrency });
+    return Object.freeze({
       ...roomMetaInSchema(stored.currency).parse(stored),
-      bankUsd: storedAmountSchema(bankChargeCurrency(stored)).parse(stored.bankUsd),
-    }),
-  );
+      displayCurrency,
+      rate,
+      rateDate,
+      bankUsd: storedAmountSchema(charged).parse(stored.bankUsd),
+    });
+  });
 
 /** The room's details, decoded. */
 export type RoomMeta = z.output<typeof roomMetaSchema>;
@@ -315,42 +331,37 @@ export type RoomSnapshot = RoomMeta & {
 };
 
 /**
- * The id of the participant with this name, or `null` when the name has no letter or digit in any
- * script, so it names nobody.
+ * What makes two names the same name, or `null` when the name has no letter or digit in any script,
+ * so it names nobody.
  *
- * The id is `p-` and the name's words joined by hyphens. The name is first put in Unicode's NFKC
- * form and lower-cased, so the ways a keyboard can write the same letters (`é` as one character or
- * as `e` and an accent, fullwidth `Ｊ` or `J`, upper or lower case) give the same id. A word is a
- * letter or digit, in any script, and the letters, digits and combining marks that follow it, so
- * accents and the vowel signs of scripts such as Devanagari stay in their word. Every other
- * character separates words. So two names with the same words in the same order are the same
- * participant, whatever their case and whichever of those other characters sit between, before or
- * after the words.
- *
- * A participant stored before this rule keeps the id it was stored with, which may differ from
- * this; `findParticipant` still finds it by its name. One stored as `p-` isn't read at all, since
- * `participantIdSchema` refuses it.
+ * It's the name's words, lower-cased and joined by hyphens. The name is first put in Unicode's NFKC
+ * form, so the ways a keyboard can write the same letters (`é` as one character or as `e` and an
+ * accent, fullwidth `Ｊ` or `J`, upper or lower case) give the same key. A word is a letter or
+ * digit, in any script, and the letters, digits and combining marks that follow it, so accents and
+ * the vowel signs of scripts such as Devanagari stay in their word. Every other character separates
+ * words. So two names with the same words in the same order are the same name, whatever their case
+ * and whichever of those other characters sit between, before or after the words.
  */
-export function participantId(name: string): ParticipantId | null {
+export function nameKey(name: string): string | null {
   const words = name
     .normalize('NFKC')
     .toLowerCase()
     .match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu);
-  return words !== null ? parseParticipantId(`p-${words.join('-')}`) : null;
+  return words !== null ? words.join('-') : null;
 }
 
 /**
- * The participant this name stands for, if one is on the bill: the one whose id is the name's, or
- * whose own name gives the same id, which finds a participant stored under an older id rule.
+ * The first participant on the bill with this name, written any way `nameKey` counts as the same,
+ * or `undefined` when nobody has it, or the name has no letter or digit.
  */
-export function findParticipant<P extends Pick<Participant, 'id' | 'name'>>(
+export function findParticipant<P extends Pick<Participant, 'name'>>(
   participants: Iterable<P>,
   name: string,
 ): P | undefined {
-  const id = participantId(name);
-  if (id === null) return undefined;
+  const key = nameKey(name);
+  if (key === null) return undefined;
   for (const participant of participants) {
-    if (participant.id === id || participantId(participant.name) === id) return participant;
+    if (nameKey(participant.name) === key) return participant;
   }
   return undefined;
 }

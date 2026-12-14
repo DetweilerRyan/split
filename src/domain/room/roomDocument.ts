@@ -1,0 +1,399 @@
+import * as Y from 'yjs';
+import { type Rate, encodeAmount, rateSchema } from '../money/amount';
+import { type CurrencyCode, currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
+import { type RateDate, rateDateSchema } from '../money/rateDate';
+import { type ReceiptSeed, receiptSeedSchema } from '../receipt/receiptSeed';
+import {
+  type ItemFields,
+  type ItemId,
+  type Participant,
+  type ParticipantId,
+  type ReceiptItem,
+  type RoomMetaFields,
+  PARTICIPANT_COLOURS,
+  findParticipant,
+  nameKey,
+  parseItemId,
+  parseParticipantId,
+  participantFieldsSchema,
+} from '../receipt/roomSnapshot';
+import { shownNames } from './shownNames';
+
+// The room's document is a small star schema (#401). Each table is a top-level shared type:
+//
+//   persons:   Y.Map    personId → Y.Map { name }             dimension
+//   joinOrder: Y.Array  [personId, …]  → persons              order; colour = position % 7
+//   items:     Y.Map    itemId → Y.Map { name, en, eur }      dimension
+//   itemOrder: Y.Array  [itemId, …]    → items                order
+//   claims:    Y.Map    "<itemId>::<personId>" → boolean      fact
+//   meta:      Y.Map    title, total, …, exchange: { currency, rate, date }
+//
+// Each business rule is kept by this shape, not by conflict resolution of our own: docs/engineering/
+// sync.md's "The room document" lists each rule and how it's kept. Any phone can write anything
+// under any key, so every read checks what it finds and skips a foreign key whose row is missing.
+
+/** The room's details, such as its title and total, and its exchange. */
+function metaOf(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap<unknown>('meta');
+}
+
+/** The people on the receipt, by id: each a map holding their name, as they typed it. */
+function personsOf(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap<unknown>('persons');
+}
+
+/** Each person's id, in the order they were added, kept after they're removed. */
+function joinOrderOf(doc: Y.Doc): Y.Array<unknown> {
+  return doc.getArray<unknown>('joinOrder');
+}
+
+/** The receipt's items, by id: each a map holding its name, English name and price. */
+function itemsOf(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap<unknown>('items');
+}
+
+/** Each item's id, in the order the receipt lists them; a deleted item's goes with it. */
+function itemOrderOf(doc: Y.Doc): Y.Array<unknown> {
+  return doc.getArray<unknown>('itemOrder');
+}
+
+/** Who claims what: `true` under a claim's key when the person claims the item. */
+function claimsOf(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap<unknown>('claims');
+}
+
+/** The key of a participant's claim on an item in the room's `claims` map. */
+export type ClaimKey = `${ItemId}::${ParticipantId}`;
+
+export function claimKey(itemId: ItemId, participantId: ParticipantId): ClaimKey {
+  return `${itemId}::${participantId}` as const;
+}
+
+/**
+ * Calls `listener` after each change to the room's document, from this phone or another, and
+ * returns a function that stops it.
+ */
+export function followRoom(doc: Y.Doc, listener: () => void): () => void {
+  const tables = [
+    metaOf(doc),
+    personsOf(doc),
+    joinOrderOf(doc),
+    itemsOf(doc),
+    itemOrderOf(doc),
+    claimsOf(doc),
+  ];
+  tables.forEach((table) => table.observeDeep(listener));
+  return () => tables.forEach((table) => table.unobserveDeep(listener));
+}
+
+// Reading
+
+/** The room's details as stored, for `roomMetaSchema` to read. */
+export function storedMeta(doc: Y.Doc): Readonly<Record<string, unknown>> {
+  return metaOf(doc).toJSON();
+}
+
+/**
+ * Each distinct value in `order` that `parse` reads as an id, with its position, the first time it
+ * appears. A value that isn't an id is left out with a console warning naming it, as the owner
+ * chose on #124, and still holds its position, so the rest keep theirs.
+ */
+function idsInOrder<Id extends string>(
+  order: readonly unknown[],
+  parse: (value: unknown) => Id | null,
+  what: string,
+): readonly { readonly id: Id; readonly position: number }[] {
+  const ids = order.map((value) => {
+    const id = parse(value);
+    if (id === null) {
+      console.warn(
+        `SplitSmart left out the ${what} listed as ${String(JSON.stringify(value))}: that isn't ${what === 'item' ? 'an item' : 'a person'} id.`,
+      );
+    }
+    return id;
+  });
+  return ids.flatMap((id, position) =>
+    id === null || ids.indexOf(id) !== position ? [] : [{ id, position }],
+  );
+}
+
+/**
+ * The people on the receipt, in the order they joined, each shown in the colour of their place in
+ * `joinOrder`, and by the name `shownNames` gives them. An id in `joinOrder` whose row is gone, as
+ * a removed person's is, is skipped but keeps its place, so nobody else's colour shifts. A row with
+ * no place in `joinOrder` isn't listed. A row that isn't a map is skipped.
+ */
+export function readPeople(doc: Y.Doc): readonly Participant[] {
+  const persons = personsOf(doc);
+  const people = idsInOrder(joinOrderOf(doc).toArray(), parseParticipantId, 'person').flatMap(
+    ({ id, position }) => {
+      const row = persons.get(id);
+      if (!(row instanceof Y.Map)) return [];
+      const { name } = participantFieldsSchema.parse(row.toJSON());
+      return [{ id, name, colorIdx: position % PARTICIPANT_COLOURS }];
+    },
+  );
+  const names = shownNames(people.map(({ name }) => name));
+  return people.map((person, index) => ({ ...person, name: names[index] ?? person.name }));
+}
+
+/**
+ * The receipt's items, in `itemOrder`'s order, each with its fields as `readFields` reads them and
+ * whether each of `people` claims it. An id whose row is gone, or a row that isn't a map, is
+ * skipped; so is a claim whose item or person is gone, since only `people`'s claims are read.
+ */
+export function readItems(
+  doc: Y.Doc,
+  readFields: (stored: unknown) => Omit<ReceiptItem, 'id' | 'claims'>,
+  people: readonly Participant[],
+): readonly ReceiptItem[] {
+  const items = itemsOf(doc);
+  const claims = claimsOf(doc);
+  return idsInOrder(itemOrderOf(doc).toArray(), parseItemId, 'item').flatMap(({ id }) => {
+    const row = items.get(id);
+    if (!(row instanceof Y.Map)) return [];
+    const claimed: Record<ParticipantId, boolean> = {};
+    people.forEach((person) => {
+      claimed[person.id] = claims.get(claimKey(id, person.id)) === true;
+    });
+    return [{ id, ...readFields(row.toJSON()), claims: claimed }];
+  });
+}
+
+// Changing
+
+/**
+ * How each detail is stored: through its codec, or as written, for plain text. A printed total of
+ * none is stored as `''`, since 0 is a total.
+ */
+const META_ENCODERS: {
+  readonly [K in keyof RoomMetaFields]: (value: RoomMetaFields[K]) => string | number;
+} = {
+  title: (title) => title,
+  total: (amount) => (amount === null ? '' : encodeAmount(amount)),
+  tax: (amount) => encodeAmount(amount),
+  serviceCharge: (amount) => encodeAmount(amount),
+  cardTipEur: (amount) => encodeAmount(amount),
+  cashTipEur: (amount) => encodeAmount(amount),
+  bankUsd: (amount) => encodeAmount(amount),
+  currency: (code) => currencyCodeSchema.encode(code),
+};
+
+/** How each of an item's fields is stored. */
+const ITEM_ENCODERS: {
+  readonly [K in keyof ItemFields]: (value: ItemFields[K]) => string | number;
+} = {
+  name: (name) => name,
+  en: (en) => en,
+  eur: (amount) => encodeAmount(amount),
+};
+
+/** Writes one of the room's details, encoded through its codec. */
+export function setMeta<K extends keyof RoomMetaFields>(
+  doc: Y.Doc,
+  key: K,
+  value: RoomMetaFields[K],
+): void {
+  const encode: (value: RoomMetaFields[K]) => string | number = META_ENCODERS[key];
+  metaOf(doc).set(key, encode(value));
+}
+
+/** The exchange as the room stores it: one plain object, none written as `''`, 0 and `''`. */
+type StoredExchange = {
+  readonly currency: string;
+  readonly rate: number | string;
+  readonly date: string;
+};
+
+function storedExchange(
+  currency: string | null,
+  rate: number | string | null,
+  date: string | null,
+): StoredExchange {
+  return { currency: currency ?? '', rate: rate ?? 0, date: date ?? '' };
+}
+
+/**
+ * Writes the currency the receipt is shown in, the rate to it, and the day of that rate, as one
+ * plain object under `exchange`. Yjs keeps a plain object as one value, so two phones writing it at
+ * once never mix one's currency with the other's rate: the last write wins whole (#401).
+ */
+export function setExchange(
+  doc: Y.Doc,
+  displayCurrency: CurrencyCode | null,
+  rate: Rate | null,
+  rateDate: RateDate | null,
+): void {
+  metaOf(doc).set(
+    'exchange',
+    storedExchange(
+      displayCurrency === null ? null : currencyCodeSchema.encode(displayCurrency),
+      rate === null ? null : rateSchema.encode(rate),
+      rateDate === null ? null : rateDateSchema.encode(rateDate),
+    ),
+  );
+}
+
+/**
+ * Adds a person named `name`, trimmed, with the id `id`, at the end of `joinOrder`, and returns
+ * them as the room lists them. Returns `null`, and adds nobody, when the name has no letter or
+ * digit. A name someone already has is added too, as a person of its own (#401).
+ */
+export function addPerson(doc: Y.Doc, name: string, id: ParticipantId): Participant | null {
+  const trimmed = name.trim();
+  if (nameKey(trimmed) === null) return null;
+  const joinOrder = joinOrderOf(doc);
+  doc.transact(() => {
+    personsOf(doc).set(id, new Y.Map<unknown>([['name', trimmed]]));
+    joinOrder.push([id]);
+  });
+  return readPeople(doc).find((person) => person.id === id) ?? null;
+}
+
+/**
+ * Removes the person `id`: deletes their row and their claims. Their id stays in `joinOrder`, so
+ * nobody else's colour shifts, and a claim they make on another phone at the same moment is never
+ * read, since their row is gone and nobody else ever gets their id.
+ */
+export function removePerson(doc: Y.Doc, id: ParticipantId): void {
+  const claims = claimsOf(doc);
+  doc.transact(() => {
+    personsOf(doc).delete(id);
+    claims.forEach((_value, key) => {
+      if (key.endsWith(`::${id}`)) claims.delete(key);
+    });
+  });
+}
+
+/** Claims the item for the person, or takes their claim back if they have one. */
+export function toggleClaim(doc: Y.Doc, itemId: ItemId, personId: ParticipantId): void {
+  if (!(itemsOf(doc).get(itemId) instanceof Y.Map)) return;
+  const claims = claimsOf(doc);
+  const key = claimKey(itemId, personId);
+  claims.set(key, claims.get(key) !== true);
+}
+
+/** Claims the item for each of the people, or takes each one's claim back. */
+export function setClaims(
+  doc: Y.Doc,
+  itemId: ItemId,
+  personIds: readonly ParticipantId[],
+  selected: boolean,
+): void {
+  const claims = claimsOf(doc);
+  doc.transact(() => {
+    personIds.forEach((id) => claims.set(claimKey(itemId, id), selected));
+  });
+}
+
+/** Writes one of an item's fields, encoded through its codec. */
+export function updateItem<K extends keyof ItemFields>(
+  doc: Y.Doc,
+  id: ItemId,
+  field: K,
+  value: ItemFields[K],
+): void {
+  const encode: (value: ItemFields[K]) => string | number = ITEM_ENCODERS[field];
+  const item = itemsOf(doc).get(id);
+  if (item instanceof Y.Map) item.set(field, encode(value));
+}
+
+/** Adds an item with the id `id` at the end of the receipt. */
+export function addItem(doc: Y.Doc, id: ItemId, fields: ItemFields): void {
+  doc.transact(() => {
+    itemsOf(doc).set(id, itemRow(fields.name, fields.en, encodeAmount(fields.eur)));
+    itemOrderOf(doc).push([id]);
+  });
+}
+
+function itemRow(name: string, en: string, eur: unknown): Y.Map<unknown> {
+  return new Y.Map<unknown>([
+    ['name', name],
+    ['en', en],
+    ['eur', eur],
+  ]);
+}
+
+/** Deletes the item `id` from the receipt and from its order. */
+export function deleteItem(doc: Y.Doc, id: ItemId): void {
+  const itemOrder = itemOrderOf(doc);
+  doc.transact(() => {
+    itemsOf(doc).delete(id);
+    // From the end, so each delete leaves the places still to check where they were.
+    for (let index = itemOrder.length - 1; index >= 0; index -= 1) {
+      if (itemOrder.get(index) === id) itemOrder.delete(index, 1);
+    }
+  });
+}
+
+/** A seed in its stored form, as the room's document holds it. */
+type StoredSeed = ReturnType<typeof receiptSeedSchema.encode>;
+
+/**
+ * Fills a new room's document with `seed`: its details, its items in the seed's order, and a person
+ * for each roster name, in the roster's order, each with an id `newPersonId` makes. A roster name
+ * with no letter or digit adds nobody, and a name an earlier one already gave adds nobody more. The
+ * seed is already decoded, so nothing here checks it again.
+ */
+export function seedRoom(doc: Y.Doc, seed: ReceiptSeed, newPersonId: () => ParticipantId): void {
+  const stored = receiptSeedSchema.encode(seed);
+  doc.transact(() => {
+    seedDetails(doc, stored);
+    seedItems(doc, stored.items);
+    seedRoster(doc, stored.roster, newPersonId);
+  });
+}
+
+/**
+ * Stores the seed's details of the room in its `meta` map: its title, address and the rest, total,
+ * tax, service charge, tips and currencies. A tax or service charge the seed leaves out is left
+ * out, which the room reads as none. A blank address, phone, website, time or meal type is left
+ * out. A missing currency is stored as USD. The exchange is stored only when the seed has a display
+ * currency, with a missing rate as 0 and a missing date as `''`.
+ */
+function seedDetails(doc: Y.Doc, seed: StoredSeed): void {
+  const meta = metaOf(doc);
+  for (const [key, value] of Object.entries({
+    title: seed.title,
+    ...Object.fromEntries(
+      (['address', 'phone', 'website', 'purchasedAt', 'mealType'] as const)
+        .map((key) => [key, seed[key]?.trim() ?? ''] as const)
+        .filter(([, value]) => value !== ''),
+    ),
+    total: seed.total,
+    ...(seed.tax !== undefined ? { tax: seed.tax } : {}),
+    ...(seed.serviceCharge !== undefined ? { serviceCharge: seed.serviceCharge } : {}),
+    cardTipEur: seed.cardTipEur,
+    cashTipEur: seed.cashTipEur,
+    bankUsd: seed.bankUsd,
+    currency: seed.currency ?? currencyCodeSchema.encode(defaultCurrencyCode),
+    ...(seed.displayCurrency !== undefined
+      ? {
+          exchange: storedExchange(seed.displayCurrency, seed.rate ?? null, seed.rateDate ?? null),
+        }
+      : {}),
+  })) {
+    meta.set(key, value);
+  }
+}
+
+/**
+ * Stores each of the seed's items under its id, which decoding filled in when it was empty, in the
+ * seed's order. An item the receipt printed no name for is named "Receipt Item".
+ */
+function seedItems(doc: Y.Doc, items: StoredSeed['items']): void {
+  items.forEach((item) => {
+    itemsOf(doc).set(
+      item.id,
+      itemRow(item.name !== '' ? item.name : 'Receipt Item', item.en, item.eur),
+    );
+  });
+  itemOrderOf(doc).push(items.map((item) => item.id));
+}
+
+function seedRoster(doc: Y.Doc, roster: readonly string[], newPersonId: () => ParticipantId): void {
+  roster.forEach((name) => {
+    if (findParticipant(readPeople(doc), name) !== undefined) return;
+    addPerson(doc, name, newPersonId());
+  });
+}

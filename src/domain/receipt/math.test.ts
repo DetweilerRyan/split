@@ -6,7 +6,6 @@ import {
   type RoomMeta,
   type RoomSnapshot,
   itemIdSchema,
-  participantIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from './roomSnapshot';
@@ -19,15 +18,16 @@ import {
   shareItems,
   splitItemMinor,
 } from './math';
+import { personIdFor, storedDetails } from './roomSnapshot.testing';
 
-const ryan = participantIdSchema.parse('p-ryan');
-const jameson = participantIdSchema.parse('p-jameson');
+const ryan = personIdFor('ryan');
+const jameson = personIdFor('jameson');
 const item0 = itemIdSchema.parse('item-0');
 const item1 = itemIdSchema.parse('item-1');
 
 /** The id of the participant `makeSnapshot` names `label`. */
 function id(label: 'a' | 'b' | 'c') {
-  return participantIdSchema.parse(`p-${label}`);
+  return personIdFor(label);
 }
 
 describe('receipt currency math', () => {
@@ -44,9 +44,7 @@ describe('receipt currency math', () => {
         cashTipEur: 10,
         bankUsd: 154,
         currency: 'EUR',
-        displayCurrency: 'USD',
-        rate: 0,
-        rateDate: '',
+        exchange: { currency: 'USD', rate: 0, date: '' },
       }),
       copy: 'current',
       whoIsHere: { status: 'online', here: [] },
@@ -61,7 +59,6 @@ describe('receipt currency math', () => {
             name: 'Meal A',
             en: '',
             eur: 100,
-            order: 0,
           }),
           claims: { [ryan]: true },
         },
@@ -71,7 +68,6 @@ describe('receipt currency math', () => {
             name: 'Meal B',
             en: '',
             eur: 37,
-            order: 1,
           }),
           claims: { [jameson]: true },
         },
@@ -102,9 +98,7 @@ describe('receipt currency math', () => {
         cashTipEur: 5,
         bankUsd: 0,
         currency: 'EUR',
-        displayCurrency: 'USD',
-        rate: 1.085,
-        rateDate: '2026-01-02',
+        exchange: { currency: 'USD', rate: 1.085, date: '2026-01-02' },
       }),
       copy: 'current',
       whoIsHere: { status: 'online', here: [] },
@@ -116,7 +110,6 @@ describe('receipt currency math', () => {
             name: 'Meal',
             en: '',
             eur: 10,
-            order: 0,
           }),
           claims: { [ryan]: true },
         },
@@ -143,7 +136,7 @@ function makeSnapshot(
   details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
 ): RoomSnapshot {
   const labels = ['a', 'b', 'c'] as const;
-  const meta = roomMetaSchema.parse({ title: 't', currency, ...details });
+  const meta = roomMetaSchema.parse({ title: 't', currency, ...storedDetails(details) });
   // Each price is read against the receipt's currency, as the room reads it, with one schema.
   const itemFields = receiptItemFieldsSchema(meta.currency);
   return {
@@ -1229,7 +1222,7 @@ describe('shareItems', () => {
   });
 
   it('gives no share to someone no longer in the room', () => {
-    const gone = participantIdSchema.parse('p-gone');
+    const gone = personIdFor('gone');
     const items = [{ ...third, claims: { ...third.claims, [gone]: true } }];
     expect(shareItems(items, snap.participants, snap.currency)).toStrictEqual([
       {
@@ -1263,7 +1256,7 @@ describe('isClaimed', () => {
   });
 
   it('counts an item claimed only by someone no longer in the room as unclaimed', () => {
-    const gone = participantIdSchema.parse('p-gone');
+    const gone = personIdFor('gone');
     expect(isClaimed({ ...unclaimed, claims: { [gone]: true } }, snap.participants)).toBe(false);
   });
 });
@@ -1275,7 +1268,7 @@ describe('claimProgress', () => {
 
   it('adds up the items no participant claims, leaving out a claim by someone who left', () => {
     const snap = makeSnapshot('USD', [10, 4, 2.5], [['a'], [], []]);
-    const gone = participantIdSchema.parse('p-gone');
+    const gone = personIdFor('gone');
     const [first, second, third] = snap.items;
     assert(first !== undefined && second !== undefined && third !== undefined, 'three items');
     expect(

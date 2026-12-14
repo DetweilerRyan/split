@@ -5,7 +5,6 @@ import {
   type RoomSnapshot,
   type TipFallback,
   itemIdSchema,
-  participantIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from './roomSnapshot';
@@ -21,6 +20,7 @@ import {
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
 import { MAX_MINOR, MAX_RATE, maxAmount } from '../money/amount';
 import { MAX_ITEMS } from './receiptSeed';
+import { personIdFor } from './roomSnapshot.testing';
 
 /** A currency as a receipt might name it, with the code it stands for and its decimals. */
 type WrittenCurrency = {
@@ -71,7 +71,7 @@ const ids = ['a', 'b', 'c', 'd'] as const;
 
 /** The participant id of the participant, or the stranger, a claim names. */
 function idOf(label: string) {
-  return participantIdSchema.parse(`p-${label}`);
+  return personIdFor(label);
 }
 
 /** Whom an item's claims name: each participant claiming, unclaiming or absent, plus a stranger. */
@@ -184,9 +184,11 @@ function snapshotOf(r: Receipt): RoomSnapshot {
     cashTipEur: major(r.cashTipMinor, r.currency.exponent),
     bankUsd: r.bankUsd,
     currency: r.currency.written,
-    displayCurrency: typeof r.display === 'string' ? r.display : r.display.written,
-    rate: r.rate,
-    rateDate: '',
+    exchange: {
+      currency: typeof r.display === 'string' ? r.display : r.display.written,
+      rate: r.rate,
+      date: '',
+    },
   });
   // Each price is read against the receipt's currency, as the room reads it, with one schema.
   const itemFields = receiptItemFieldsSchema(meta.currency);

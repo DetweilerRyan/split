@@ -1,3 +1,4 @@
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn } from 'storybook/test';
@@ -35,7 +36,11 @@ type EditorProps = {
  * that stands still. Each story starts from a store of its own, so a play starts afresh.
  */
 function BoundEditor({ meta, rateFetcher, notify }: EditorProps) {
-  const [deps] = useState(() => ({ store: storeHolding({ meta }), rateFetcher, now }));
+  const [deps] = useState(() => ({
+    store: storeHolding({ meta: storedDetails(meta) }),
+    rateFetcher,
+    now,
+  }));
   return <ReceiptEditor deps={deps} notify={notify} />;
 }
 

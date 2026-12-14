@@ -7,9 +7,8 @@ import type { liveblocksAuthEndpoint } from './liveblocksAuth';
 import type { RoomId } from '../domain/room/roomId';
 import { storedTextSchema } from '@/utils/schemas/storedText';
 import { type Scheduler, timerDelay } from '@/utils/scheduler';
-import { ReceiptStore } from './receiptStore';
+import { type NewIds, ReceiptStore } from './receiptStore';
 import {
-  type ItemId,
   type ParticipantId,
   type Person,
   parseParticipantId,
@@ -91,9 +90,7 @@ export type OpenRoomDeps = {
   readonly scheduler: Pick<Scheduler, 'after'>;
   /** Liveblocks' auth callback, which gets each room's token. */
   readonly auth: ReturnType<typeof liveblocksAuthEndpoint>;
-  /** Makes each new item's id. */
-  readonly newItemId: () => ItemId;
-};
+} & NewIds;
 
 /**
  * The part of a peer's awareness state the peer list shows. A `null` user is a phone that hasn't
@@ -361,7 +358,7 @@ export async function openRoom(
     throw error;
   }
 
-  const store = new ReceiptStore(doc, deps.newItemId);
+  const store = new ReceiptStore(doc, deps);
   followCopy(doc, liveblocks.yjs, store);
   const { awareness } = liveblocks.yjs;
   followWhoIsHere(liveblocks.room, awareness, doc.clientID, store);

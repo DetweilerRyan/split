@@ -2,13 +2,14 @@ import * as Y from 'yjs';
 import {
   type ItemId,
   type Participant,
+  type ParticipantId,
   type RoomSnapshot,
   itemIdSchema,
-  participantFieldsSchema,
-  participantId,
+  participantIdSchema,
   roomMetaSchema,
 } from '../domain/receipt/roomSnapshot';
-import { ReceiptStore, claimKey } from './receiptStore';
+import { personIdFor } from '../domain/receipt/roomSnapshot.testing';
+import { type NewIds, ReceiptStore, claimKey } from './receiptStore';
 
 /**
  * Item ids made in turn, `new-item-1`, `new-item-2` and so on, in place of the shell's clock and
@@ -17,6 +18,28 @@ import { ReceiptStore, claimKey } from './receiptStore';
 export function itemIdsInTurn(): () => ItemId {
   let made = 0;
   return () => itemIdSchema.parse(`new-item-${++made}`);
+}
+
+/**
+ * Person ids made in turn, ending `…-000000000001`, `…-000000000002` and so on, in place of the
+ * shell's randomness. Each is a person id of the room's own form. Ids made for different `phone`s
+ * never match, as random ones from different phones never do.
+ */
+export function personIdsInTurn(phone = 0): () => ParticipantId {
+  let made = 0;
+  return () => personIdNumbered(++made, phone);
+}
+
+/** The person id `personIdsInTurn` makes `number`th. */
+export function personIdNumbered(number: number, phone = 0): ParticipantId {
+  const digits = number.toString(16).padStart(12, '0');
+  const from = phone.toString(16).padStart(3, '0');
+  return participantIdSchema.parse(`urn:split:person:00000000-0000-4000-8${from}-${digits}`);
+}
+
+/** Ids made in turn for the people and items a test store adds, on `phone`, as `personIdsInTurn`. */
+export function idsInTurn(phone = 0): NewIds {
+  return { newItemId: itemIdsInTurn(), newPersonId: personIdsInTurn(phone) };
 }
 
 /**
@@ -31,19 +54,18 @@ export const EMPTY_SNAPSHOT: RoomSnapshot = {
   whoIsHere: { status: 'opening' },
 };
 
-/** A store over `doc`, whose new items get the ids `itemIdsInTurn` makes. */
-export function storeOver(doc: Y.Doc = new Y.Doc()): ReceiptStore {
-  return new ReceiptStore(doc, itemIdsInTurn());
+/** A store over `doc`, whose new people and items get the ids `idsInTurn` makes for `phone`. */
+export function storeOver(doc: Y.Doc = new Y.Doc(), phone = 0): ReceiptStore {
+  return new ReceiptStore(doc, idsInTurn(phone));
 }
 
 /**
- * A participant called `name`, shown in colour `colorIdx`, as the room reads one it stores: with the
- * id the room mints for the name. `name` needs a letter or digit, as every participant's does.
+ * A participant called `name`, shown in colour `colorIdx`, as the room reads one it stores, with
+ * the id `personIdFor` gives the name. A room that `storeHolding` fills lists them in colour
+ * `colorIdx` when they're at that place, wrapped after 7, in its people.
  */
 export function participantNamed(name: string, colorIdx: number): Participant {
-  const id = participantId(name);
-  if (id === null) throw new Error(`"${name}" has no letter or digit, so it names nobody.`);
-  return { id, ...participantFieldsSchema.parse({ name, colorIdx }) };
+  return { id: personIdFor(name), name, colorIdx };
 }
 
 /** An item as a peer stores it: its fields as text or numbers, and who has claimed it. */
@@ -59,7 +81,10 @@ export type StoredItem = {
 export type StoredRoom = {
   /** The room's details, as its `meta` map stores them; any left out read as their defaults. */
   readonly meta?: Readonly<Record<string, unknown>>;
-  /** The people on the receipt, in the order they were added. */
+  /**
+   * The people on the receipt, in the order they were added; each is shown in the colour of their
+   * place, whatever `colorIdx` they're given.
+   */
   readonly participants?: readonly Participant[];
   /** The items, in the receipt's order; the first is stored as `item-0`. */
   readonly items?: readonly StoredItem[];
@@ -88,17 +113,18 @@ export function storeHolding(stored: StoredRoom): ReceiptStore {
   ydoc.transact(() => {
     const meta = ydoc.getMap<unknown>('meta');
     Object.entries(room.meta).forEach(([key, value]) => meta.set(key, value));
-    const participants = ydoc.getMap<unknown>('participants');
-    room.participants.forEach(({ id, name, colorIdx }, order) => {
-      participants.set(id, mapOf({ id, name, colorIdx, order }));
-    });
+    const persons = ydoc.getMap<unknown>('persons');
+    room.participants.forEach(({ id, name }) => persons.set(id, mapOf({ name })));
+    ydoc.getArray<unknown>('joinOrder').push(room.participants.map(({ id }) => id));
     const items = ydoc.getMap<unknown>('items');
     const claims = ydoc.getMap<unknown>('claims');
+    const ids = room.items.map((_item, order) => itemIdSchema.parse(`item-${order}`));
     room.items.forEach(({ claimedBy, ...item }, order) => {
-      const id = itemIdSchema.parse(`item-${order}`);
-      items.set(id, mapOf({ id, order, ...item }));
+      const id = ids[order] ?? itemIdSchema.parse(`item-${order}`);
+      items.set(id, mapOf(item));
       claimedBy.forEach((participant) => claims.set(claimKey(id, participant.id), true));
     });
+    ydoc.getArray<unknown>('itemOrder').push(ids);
   });
   store.setCopy(room.copy);
   store.setWhoIsHere(room.whoIsHere);

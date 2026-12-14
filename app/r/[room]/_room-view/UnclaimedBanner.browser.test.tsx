@@ -3,10 +3,11 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { amountSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
-import { type ReceiptItem, itemIdSchema, participantIdSchema } from '@/domain/receipt/roomSnapshot';
+import { type ReceiptItem, itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { UnclaimedBanner } from './UnclaimedBanner';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 import { fakeViewerLocale } from './viewerLocale.testing';
+import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 
 /** An item's price as the room reads it from the number stored. */
 function price(stored: number) {
@@ -15,8 +16,8 @@ function price(stored: number) {
 
 const euro = currencyCodeSchema.decode('EUR');
 const yen = currencyCodeSchema.decode('JPY');
-const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
-const gone = participantIdSchema.parse('p-gone');
+const alex = { id: personIdFor('alex'), name: 'Alex', colorIdx: 0 } as const;
+const gone = personIdFor('gone');
 
 function item(id: string, eur: number, claimed: boolean): ReceiptItem {
   return {
@@ -24,7 +25,6 @@ function item(id: string, eur: number, claimed: boolean): ReceiptItem {
     name: id,
     en: '',
     eur: price(eur),
-    order: 0,
     claims: claimed ? { [alex.id]: true } : {},
   };
 }

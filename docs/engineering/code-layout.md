@@ -7,9 +7,9 @@ Which folder under `src/` a module belongs in. Its rules serve [_core and shell_
 | Folder                          | Holds                                                                                      |
 | :------------------------------ | :----------------------------------------------------------------------------------------- |
 | `src/utils/`                    | Generic helpers with no business rules, indexed in [its README](../../src/utils/README.md) |
-| `src/domain/<subject>/`         | Business rules and the receipt's shape, one folder per subject                             |
+| `src/domain/<subject>/`         | Business rules, the receipt's shape and the room document's layout, one folder per subject |
 | `src/services/`                 | Code that talks to an outside service                                                      |
-| `src/sync/`                     | The Yjs store, the sync providers, and persistence                                         |
+| `src/sync/`                     | Subscribing to the room's document, the sync providers, and persistence                    |
 | `app/`                          | Routes, and each route's own UI in a private folder beside it                              |
 | `src/components/`, `src/hooks/` | UI that more than one route uses. A `.gitkeep` keeps a folder with nothing shared yet      |
 | `src/components/ui/`            | Generic UI primitives, which may have one user                                             |
@@ -19,6 +19,7 @@ The `app/`, `src/components/`, `src/hooks/` and `src/components/ui/` rows are UI
 ## Where a module goes
 
 - **A business rule, or a type it decides, goes in `src/domain/<subject>/`,** even when only one component uses it today. Add a subject folder when no existing one fits. [Types and schemas](types-and-schemas.md#where-a-type-lives) says where its type lives.
+- **The room document's layout, and every change to it, go in `src/domain/room/`,** which may import `yjs` itself, but no sync provider. [Sync](sync.md#the-room-document) says what the layout is. `src/sync/` keeps subscribing, the snapshot and the connection.
 - **A helper goes in `src/utils/` only if it knows nothing about receipts, money or rooms,** so it needs nothing [its rule](dependency-direction.md#the-rules) keeps out. One that does belongs in `src/domain/`. A generic zod schema, one that reads or refines a value without knowing what it's for, goes in `src/utils/schemas/`, one per file. A generic type helper goes in `src/utils/types/`, as [types and schemas](types-and-schemas.md#where-a-type-lives) says. Add a row for a new one to its folder's README.
 - **Code that fetches from or calls an outside service goes in `src/services/`.** Pass it what it needs from a layer [its rule](dependency-direction.md#the-rules) keeps out, rather than importing it.
 - **Server-only code goes beside its route under `app/api/`,** in the route's private folder, `app/api/<route>/_<route>-route/`. Server-only code two routes share goes in a private folder of `app/api/`, `app/api/_<name>/`, if it holds state or does I/O. That includes a call to an outside service that needs a secret, or a package `src/services/` keeps out. A pure module two routes share goes in `src/utils/` if it knows nothing about receipts, money or rooms, and otherwise in `src/domain/`, by the helper rule above. Nothing outside `app/api/` may import a module under `app/api/`, which [a rule](dependency-direction.md#the-rules) checks.

@@ -1,18 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
-import * as Y from 'yjs';
-import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { useReceiptStore } from './useReceiptStore';
 import { useIdentity } from './useIdentity';
-import { storeOver } from '@/sync/receiptStore.testing';
+import { personIdNumbered, storeOver } from '@/sync/receiptStore.testing';
+
+// The ids the store gives the people it adds, in turn.
+const second = personIdNumbered(2);
+const third = personIdNumbered(3);
 
 const roomId = roomIdSchema.parse('split-r1');
 
-async function setup(names: readonly string[], doc = new Y.Doc()) {
-  const store = storeOver(doc);
+async function setup(names: readonly string[]) {
+  const store = storeOver();
   names.forEach((name) => store.addParticipant(name));
   const deps = {
     registrar: { store, setIdentity: vi.fn() },
@@ -40,8 +42,8 @@ describe('useIdentity', () => {
 
   it('makes you the participant you choose', async () => {
     const hook = await setup(['Alex', 'Sam']);
-    await hook.act(() => hook.current().choose(participantIdSchema.parse('p-sam')));
-    expect(hook.current().activeId).toBe('p-sam');
+    await hook.act(() => hook.current().choose(second));
+    expect(hook.current().activeId).toBe(second);
     expect(hook.current().you?.name).toBe('Sam');
   });
 
@@ -49,14 +51,14 @@ describe('useIdentity', () => {
     const hook = await setup(['Alex']);
     await hook.act(() => hook.current().add('Jamie'));
     expect(hook.participantNames()).toEqual(['Alex', 'Jamie']);
-    expect(hook.current().activeId).toBe('p-jamie');
+    expect(hook.current().activeId).toBe(second);
   });
 
   it('makes you the participant already on the bill when you join with their name', async () => {
     const hook = await setup(['Alex', 'Sam']);
     await hook.act(() => hook.current().add(' SAM '));
     expect(hook.participantNames()).toEqual(['Alex', 'Sam']);
-    expect(hook.current().activeId).toBe('p-sam');
+    expect(hook.current().activeId).toBe(second);
   });
 
   it.each(['   ', '!!!'])(
@@ -70,32 +72,19 @@ describe('useIdentity', () => {
     },
   );
 
-  it('makes you a participant stored under an older id when you join with their name', async () => {
-    const doc = new Y.Doc();
-    const jose = new Y.Map<unknown>();
-    jose.set('id', 'p-jos');
-    jose.set('name', 'José');
-    jose.set('colorIdx', 0);
-    doc.getMap<Y.Map<unknown>>('participants').set('p-jos', jose);
-    const hook = await setup([], doc);
-    await hook.act(() => hook.current().add('José'));
-    expect(hook.participantNames()).toEqual(['José']);
-    expect(hook.current().activeId).toBe('p-jos');
-  });
-
   it('removes a participant, leaving you nobody when it was you', async () => {
     const hook = await setup(['Alex', 'Sam']);
-    await hook.act(() => hook.current().choose(participantIdSchema.parse('p-sam')));
-    await hook.act(() => hook.current().remove(participantIdSchema.parse('p-sam')));
+    await hook.act(() => hook.current().choose(second));
+    await hook.act(() => hook.current().remove(second));
     expect(hook.participantNames()).toEqual(['Alex']);
     expect(hook.current().activeId).toBeNull();
   });
 
   it('keeps you as you are when someone else is removed', async () => {
     const hook = await setup(['Alex', 'Sam', 'Jamie']);
-    await hook.act(() => hook.current().choose(participantIdSchema.parse('p-jamie')));
-    await hook.act(() => hook.current().remove(participantIdSchema.parse('p-sam')));
+    await hook.act(() => hook.current().choose(third));
+    await hook.act(() => hook.current().remove(second));
     expect(hook.participantNames()).toEqual(['Alex', 'Jamie']);
-    expect(hook.current().activeId).toBe('p-jamie');
+    expect(hook.current().activeId).toBe(third);
   });
 });

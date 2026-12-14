@@ -92,22 +92,24 @@ function refusals(folder: string, packages: readonly string[]) {
 }
 
 const ui = ['react', 'react/jsx-runtime', 'react-dom/client', 'next', 'next/link', 'lucide-react'];
-const sync = [
-  'yjs',
+// Yjs itself, which src/domain/ may import since #401, and the sync providers, which it may not.
+const yjs = ['yjs', 'yjs/dist/yjs.mjs'];
+const providers = [
   'y-indexeddb',
   'y-webrtc',
   'y-protocols/awareness',
   '@liveblocks/client',
   '@liveblocks/client/internal',
 ];
+const sync = [...yjs, ...providers];
 const storage = ['idb', 'idb-keyval', 'localforage', 'dexie/dist/dexie.mjs'];
 const server = ['next/server', '@vercel/functions', 'mcp-handler', '@modelcontextprotocol/server'];
 // Names that only start like a banned package, and relative paths with a banned package's name.
 const lookalikes = ['zod', 'reactive', 'next-intl', 'yjs-helpers', './y-axis', '../react/b'];
 
 describe('.oxlintrc.json’s package bans', () => {
-  it('refuses UI, sync, browser-storage and server packages in src/domain/', () => {
-    const banned = [...ui, ...sync, ...storage, ...server];
+  it('refuses UI, sync-provider, browser-storage and server packages in src/domain/', () => {
+    const banned = [...ui, ...providers, ...storage, ...server];
 
     expect(lint(importsOf('src/domain', banned))).toEqual({
       status: 1,
@@ -118,14 +120,14 @@ describe('.oxlintrc.json’s package bans', () => {
   it('refuses a banned package in src/domain/ however it’s imported', () => {
     const { status, problems } = lint({
       'src/domain/forms.ts': [
-        "import type { Doc } from 'yjs';",
+        "import type { Persistence } from 'y-indexeddb';",
         "export { useMemo } from 'react';",
         "export * from '@liveblocks/client';",
-        "export * as Y from 'yjs';",
+        "export * as Y from 'y-webrtc';",
         'export function load() {',
         "  return import('react-dom');",
         '}',
-        'export type D = Doc;',
+        'export type D = Persistence;',
         '',
       ].join('\n'),
     });
@@ -151,6 +153,10 @@ describe('.oxlintrc.json’s package bans', () => {
 
   it('lets src/domain/ import plain libraries and look-alike names', () => {
     expect(lint(importsOf('src/domain', lookalikes))).toEqual({ status: 0, problems: [] });
+  });
+
+  it('lets src/domain/ import yjs itself, the room document’s types (#401)', () => {
+    expect(lint(importsOf('src/domain', yjs))).toEqual({ status: 0, problems: [] });
   });
 
   it('refuses UI and sync packages in src/services/', () => {

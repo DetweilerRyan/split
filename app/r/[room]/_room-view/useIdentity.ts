@@ -51,11 +51,12 @@ export function useIdentity(
     setActiveId(id);
   }
 
-  // Adding a name already on the bill chooses that person instead. A name that names nobody adds
-  // nobody: the picker says why beside its field before it gets here. Returns who you are now, if
-  // anyone.
+  // Adding a name already on the bill chooses that person instead, until #401's "Is that you?"
+  // sheet asks first. A name that names nobody adds nobody: the picker says why beside its field
+  // before it gets here. Returns who you are now, if anyone.
   function add(name: string): Participant | undefined {
-    const participant = registrar.store.addParticipant(name) ?? findParticipant(participants, name);
+    const participant =
+      findParticipant(participants, name) ?? registrar.store.addParticipant(name) ?? undefined;
     if (participant !== undefined) choose(participant.id);
     return participant;
   }

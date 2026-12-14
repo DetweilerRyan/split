@@ -135,7 +135,7 @@ describe('someone another phone adds', () => {
     const bobsTop = topOf(row(screen, 'Bob'));
     const carols = new Y.Doc();
     Y.applyUpdate(carols, Y.encodeStateAsUpdate(doc));
-    storeOver(carols).addParticipant('Carol');
+    storeOver(carols, 1).addParticipant('Carol');
 
     const played = animationsWithin(SETTLES_MS);
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(carols));

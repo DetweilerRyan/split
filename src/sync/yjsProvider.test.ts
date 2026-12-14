@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { amountSchema } from '../domain/money/amount';
 import { defaultCurrencyCode } from '../domain/money/currency';
-import { participantIdSchema } from '../domain/receipt/roomSnapshot';
 import { type RoomId, roomIdSchema } from '../domain/room/roomId';
 import { createRetainedCache } from '../utils/retainedCache';
 import { settled } from '../utils/retainedCache.testing';
 import { fakeScheduler } from '../utils/scheduler.testing';
 import { ReceiptStore } from './receiptStore';
-import { itemIdsInTurn } from './receiptStore.testing';
+import { idsInTurn } from './receiptStore.testing';
 import { type OpenRoomConfig, type OpenRoomDeps, openRoom, indexedDbName } from './yjsProvider';
+import { personIdFor } from '../domain/receipt/roomSnapshot.testing';
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -32,7 +32,7 @@ function roomDeps(scheduler = fakeScheduler()) {
     cache: {},
     scheduler,
     auth: vi.fn<OpenRoomDeps['auth']>(),
-    newItemId: itemIdsInTurn(),
+    ...idsInTurn(),
   } satisfies OpenRoomDeps;
 }
 
@@ -240,13 +240,13 @@ describe('room sync provider selection', () => {
     onRoomStatus('disconnected');
     expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'offline', wereHere: [] });
     provider.setIdentity({
-      id: participantIdSchema.parse('p-person'),
+      id: personIdFor('person'),
       name: 'Person',
       colorIdx: 0,
     });
     expect(awareness.setLocalStateField).toHaveBeenCalledWith(
       'user',
-      expect.objectContaining({ id: 'p-person', name: 'Person', color: '#4f46e5' }),
+      expect.objectContaining({ id: personIdFor('person'), name: 'Person', color: '#4f46e5' }),
     );
     provider.setIdentity(null);
     expect(awareness.setLocalStateField).toHaveBeenLastCalledWith('user', null);
@@ -444,7 +444,7 @@ describe('room sync provider selection', () => {
   it("leaves out a phone that hasn't said who it is, and reads who a joined peer is on the receipt", async () => {
     const states = new Map<number, unknown>([
       [1, { user: null }],
-      [2, { user: { id: 'p-alice', name: 'Alice', color: '#4f46e5' } }],
+      [2, { user: { id: personIdFor('alice'), name: 'Alice', color: '#4f46e5' } }],
       [3, { user: { id: 'not an id', name: 'Odd' } }],
     ]);
     mockLiveblocks(new Y.Doc(), fakeAwareness(states), 'connected');
@@ -455,7 +455,7 @@ describe('room sync provider selection', () => {
     expect(provider.store.getSnapshot().whoIsHere).toEqual({
       status: 'online',
       here: [
-        { id: '2', name: 'Alice', color: '#4f46e5', participantId: 'p-alice' },
+        { id: '2', name: 'Alice', color: '#4f46e5', participantId: personIdFor('alice') },
         { id: '3', name: 'Odd' },
       ],
     });
@@ -469,13 +469,13 @@ describe('room sync provider selection', () => {
     const deps = roomDeps();
     const { provider } = await openRoom(roomIdSchema.parse('split-id'), roomConfig, deps);
     provider.setIdentity({
-      id: participantIdSchema.parse('p-eighth'),
+      id: personIdFor('eighth'),
       name: 'Eighth',
       colorIdx: 8,
     });
 
     expect(awareness.setLocalStateField).toHaveBeenCalledWith('user', {
-      id: 'p-eighth',
+      id: personIdFor('eighth'),
       name: 'Eighth',
       colorIdx: 8,
       color: '#059669',
@@ -842,7 +842,7 @@ describe('waiting for the room to sync', () => {
     expect(provider.doc.isDestroyed).toBe(true);
     const reopened = new Y.Doc();
     for (const update of saved) Y.applyUpdate(reopened, update);
-    expect(new ReceiptStore(reopened, itemIdsInTurn()).getSnapshot().title).toBe('Dinner at Lupa');
+    expect(new ReceiptStore(reopened, idsInTurn()).getSnapshot().title).toBe('Dinner at Lupa');
     expect(scheduler.pending()).toBe(0);
   });
 });

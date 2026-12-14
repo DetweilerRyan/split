@@ -1,18 +1,51 @@
 # Sync
 
-How the app reads and changes the room's shared Yjs document, in `src/sync/`. The schemas for its fields are in `src/domain/receipt/roomSnapshot.ts`. `src/sync/receiptStore.ts` holds the document's layout, and reads and writes the document.
+How the app reads and changes the room's shared Yjs document. Its layout, and every change to it, are in `src/domain/room/roomDocument.ts`, and the schemas for its fields in `src/domain/receipt/roomSnapshot.ts`. `src/sync/receiptStore.ts` subscribes to the document and keeps the snapshot the app reads.
+
+## The room document
+
+The document is a small star schema (#401): two tables of rows, an order for each, a table of facts that point at both, and the receipt's one-row details.
+
+| Shared type | Kind      | Holds                                                                  |
+| :---------- | :-------- | :--------------------------------------------------------------------- |
+| `persons`   | `Y.Map`   | Each person's id to a `Y.Map` of their `name`, as they typed it        |
+| `joinOrder` | `Y.Array` | Each person's id, in the order they joined, kept after they're removed |
+| `items`     | `Y.Map`   | Each item's id to a `Y.Map` of its `name`, `en` and `eur`              |
+| `itemOrder` | `Y.Array` | Each item's id, in the receipt's order                                 |
+| `claims`    | `Y.Map`   | `<itemId>::<personId>` to `true` when the person claims the item       |
+| `meta`      | `Y.Map`   | The receipt's details, such as `title` and `total`, and `exchange`     |
+
+A person's id is `urn:split:person:<uuid>`, made once, when they're added. `exchange` is one plain object, `{ currency, rate, date }`.
+
+Each business rule, and how it's kept:
+
+| Rule                                                                               | Kept                                                                                                                           |
+| :--------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
+| Every phone lists the people and items in the same order                           | By the shape: `joinOrder` and `itemOrder` are `Y.Array`s, which every phone merges alike                                       |
+| Someone joining is listed after everyone their phone already lists                 | By the shape: a join pushes its id to the end of `joinOrder`                                                                   |
+| A person's colour never changes once every phone has heard of them                 | By the shape: their colour is their place in `joinOrder`, wrapped after 7, and a removal keeps its id there                    |
+| No two people within seven places share a colour                                   | By the shape, as above. Two people who join at the same moment may swap places once, as each phone hears the other             |
+| Two people may share a name, and stay two people                                   | By the shape: each person's id is random, never made from their name                                                           |
+| Everyone after the first with a shared name is shown with a number                 | On read: `shownNames` numbers them by their place in `joinOrder`; the number goes once the name is no longer shared            |
+| A removed person's claims never come back, nor pass to anyone                      | By the shape: their row is deleted and their id is never made again, so a claim made for them at the same moment is never read |
+| The currency shown, its rate and the rate's day never mix two phones               | By the shape: `exchange` is one plain object, always written whole, which Yjs keeps as one value                               |
+| A deleted item stays deleted                                                       | Knowingly not kept: an edit made to it at the same moment on another phone is lost with its row                                |
+| An id in an order with no row, or a claim on someone or something gone, is skipped | On read: only the ids in an order with a row are listed, and only their claims read                                            |
+| A row with no place in its order isn't listed                                      | On read, knowingly: a phone only adds a row and its id together, in one transaction                                            |
+
+The property tests in `src/domain/room/roomDocument.property.test.ts` merge documents changed on several phones at once, and check each rule kept by the shape.
 
 ## Reading the document
 
 Any peer in a room can write any value into its Yjs document, so the document is read like any other input from outside the program.
 
-- **Get each of the document's maps as `getMap<unknown>`,** as [types and schemas](types-and-schemas.md#checked-not-asserted) asks.
+- **Get each of the document's maps as `getMap<unknown>`, and each array as `getArray<unknown>`,** as [types and schemas](types-and-schemas.md#checked-not-asserted) asks.
 - **Check an entry with `instanceof Y.Map` before reading it as a map,** and skip one that isn't.
 - **Read each Yjs map through a zod schema whose fields never fail,** with `schema.parse(map.toJSON())`. Each schema is `.readonly()`, as [types and schemas](types-and-schemas.md#readonly-by-default) asks.
 - **Read a field that has a codec through that codec,** as [types and schemas' values with rules](types-and-schemas.md#values-with-rules) says.
-- **Read a field with no codec through its fallback,** with `storedTextSchema(fallback)` for text and `numberOrZeroSchema` for a number.
+- **Read a field with no codec through its fallback,** such as `storedTextSchema(fallback)` for text.
 - **Give a key whose schema is `z.unknown()` `.optional()`,** before any `.transform()`. zod 4 otherwise makes the key required, and a map without it fails the whole parse.
-- **Parse an id on its own,** apart from the map's schema. Its fallback is the map's key, and a malformed one is left out with a warning.
+- **Parse an id where an order lists it,** apart from any row's schema. A value that isn't an id is left out with a warning, and keeps its place, so the rest keep theirs.
 - **Never write a repaired value back** into the document. A repair written back races the other peers under last-writer-wins, and can erase what they wrote. Repair it in the snapshot only.
 
 ## Changing the document's shape
@@ -21,7 +54,8 @@ Any peer in a room can write any value into its Yjs document, so the document is
 
 ## Writing the document
 
-- **Write a field through the store's method for it,** passing its decoded type, such as `setMeta('voucherValue', amount)`. The method encodes it as [Codecs](types-and-schemas.md#codecs) says.
+- **Write through the domain's change for it,** in `roomDocument.ts`, passing its decoded type, such as `setMeta(doc, 'voucherValue', amount)`. The change encodes it as [Codecs](types-and-schemas.md#codecs) says. The store passes each change on.
+- **Store fields that must agree as one plain object under one key,** always written whole, such as `exchange`. Yjs keeps a plain object as one value, so two phones writing it at once never mix. A transaction doesn't do this: it groups delivery, not how a conflict resolves.
 - **Write no value as `''` for text, and as 0 for a number whose 0 means none.**
 - **Write no value as `''` for a number whose 0 is a value,** not none. Read it through `parsedFieldGenericSchema`, which reads `''` as empty.
 
