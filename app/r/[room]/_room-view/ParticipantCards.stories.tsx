@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect } from 'storybook/test';
+import { useEffect, useState } from 'react';
+import { expect, waitFor } from 'storybook/test';
+import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 import { participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
 import { ParticipantCards } from './ParticipantCards';
 import { fakeViewerLocale } from './viewerLocale.testing';
@@ -103,4 +106,82 @@ export const LongNames: Story = {
 /** No one has joined yet. */
 export const NoParticipants: Story = {
   args: { snapshot: roomSnapshotOf({}) },
+};
+
+/**
+ * The cards for `before`, until another phone's change arrives, which leaves `after`. It arrives
+ * as a change from the room does, not as a transition, once its story lets `arrives` pass.
+ */
+function ChangingCards({
+  before,
+  after,
+  arrives,
+}: {
+  readonly before: RoomSnapshot;
+  readonly after: RoomSnapshot;
+  readonly arrives: ReturnType<typeof fakeScheduler>;
+}) {
+  const [snapshot, setSnapshot] = useState(before);
+  useEffect(() => arrives.after(1, () => setSnapshot(after)), [arrives, after]);
+  return <ParticipantCards snapshot={snapshot} />;
+}
+
+/** Lets another phone's change arrive in a `ChangingCards` story, once it's waiting for it. */
+async function letItArrive(arrives: ReturnType<typeof fakeScheduler>) {
+  await waitFor(() => expect(arrives.pending()).toBeGreaterThan(0));
+  arrives.advance(1);
+}
+
+const mia = participantNamed('Mia', 2);
+
+/** Dinner for `people`, with Ryan's and Jameson's meals. */
+function dinnerFor(people: readonly ReturnType<typeof participantNamed>[]) {
+  return roomSnapshotOf({
+    meta: { title: 'Dinner', currency: 'EUR', cardTipEur: 3, cashTipEur: 10 },
+    participants: people,
+    items: [
+      { name: 'Meal A', eur: 100, claimedBy: [ryan] },
+      { name: 'Meal B', eur: 37, claimedBy: [jameson] },
+    ],
+  });
+}
+
+/** The `SomeoneJoins` story's own scheduler. */
+const joins = fakeScheduler();
+
+/** Mia joins on another phone: her card fades in below the others. Rerun to watch it again. */
+export const SomeoneJoins: Story = {
+  render: () => (
+    <ChangingCards
+      before={dinnerFor([ryan, jameson])}
+      after={dinnerFor([ryan, jameson, mia])}
+      arrives={joins}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await letItArrive(joins);
+    await expect(await canvas.findByRole('heading', { name: 'Mia' })).toBeVisible();
+  },
+};
+
+/** The `SomeoneRemoved` story's own scheduler. */
+const removed = fakeScheduler();
+
+/**
+ * Someone on another phone removes Jameson: his card fades out, leaving its room, so Mia's doesn't
+ * move until a tap elsewhere or a scroll closes it. Rerun to watch it again.
+ */
+export const SomeoneRemoved: Story = {
+  render: () => (
+    <ChangingCards
+      before={dinnerFor([ryan, jameson, mia])}
+      after={dinnerFor([ryan, mia])}
+      arrives={removed}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await letItArrive(removed);
+    await waitFor(() => expect(canvas.queryByRole('heading', { name: 'Jameson' })).toBeNull());
+    await expect(canvas.getByRole('heading', { name: 'Mia' })).toBeVisible();
+  },
 };

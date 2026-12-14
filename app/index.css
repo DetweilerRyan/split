@@ -30,6 +30,44 @@
   );
   --duration-spring-fast-effects: 108ms;
 
+  /* The default effects spring, for part of the screen: damping 1, stiffness 1600, mass 1. Sampled
+     at 13 even steps of the time it takes to settle within 1%. */
+  --ease-spring-default-effects: linear(
+    0,
+    0.107,
+    0.303,
+    0.494,
+    0.649,
+    0.763,
+    0.844,
+    0.899,
+    0.935,
+    0.959,
+    0.974,
+    0.984,
+    1
+  );
+  --duration-spring-default-effects: 166ms;
+
+  /* The default spatial spring, for part of the screen: damping 0.9, stiffness 700, mass 1. Sampled
+     at 13 even steps of the time it takes to settle within 1%. Its 0.15% overshoot isn't visible. */
+  --ease-spring-default-spatial: linear(
+    0,
+    0.071,
+    0.22,
+    0.388,
+    0.542,
+    0.671,
+    0.772,
+    0.848,
+    0.902,
+    0.939,
+    0.964,
+    0.98,
+    1
+  );
+  --duration-spring-default-spatial: 194ms;
+
   @keyframes face-in {
     from {
       opacity: 0;
@@ -150,9 +188,64 @@ body {
   }
 }
 
+/* A person in a list of the people on a receipt, as React's <ViewTransition> animates them (#397):
+   someone added fades in, someone removed fades out, both with the default effects spring, and the
+   rows that move to make room, or to close a gap, slide with the default spatial spring. A row
+   whose content changes as it moves crossfades with the effects spring. */
+/* Only what a <ViewTransition> names animates, so the rest of the page never crossfades, and taps
+   and scrolls reach the page while a view transition plays, as React's docs ask of a page that keeps working while one plays. */
+:root {
+  view-transition-name: none;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-new(.person-enter):only-child {
+  animation: person-fade-in var(--duration-spring-default-effects)
+    var(--ease-spring-default-effects) both;
+}
+
+::view-transition-old(.person-exit):only-child {
+  animation: person-fade-out var(--duration-spring-default-effects)
+    var(--ease-spring-default-effects) both;
+}
+
+::view-transition-group(.person-move) {
+  animation-duration: var(--duration-spring-default-spatial);
+  animation-timing-function: var(--ease-spring-default-spatial);
+}
+
+::view-transition-old(.person-move),
+::view-transition-new(.person-move) {
+  animation-duration: var(--duration-spring-default-effects);
+  animation-timing-function: var(--ease-spring-default-effects);
+}
+
+@keyframes person-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes person-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
 /* Reduced motion, in one place, as docs/engineering/react.md asks. A sheet's own scroll still
-   follows the finger, but a button or Escape moves it at once, and it fades in instead. */
+   follows the finger, but a button or Escape moves it at once, and it fades in instead. A person
+   added to or removed from a list fades at the fast effects spring's speed, and nothing slides. */
 @media (prefers-reduced-motion: reduce) {
+  /* Moves are instant, and fades play with the fast effects spring. */
+  :root {
+    --duration-spring-default-spatial: 0ms;
+    --ease-spring-default-effects: var(--ease-spring-fast-effects);
+    --duration-spring-default-effects: var(--duration-spring-fast-effects);
+  }
+
   .sheet {
     scroll-behavior: auto;
     transition: opacity var(--duration-spring-fast-effects) var(--ease-spring-fast-effects);
