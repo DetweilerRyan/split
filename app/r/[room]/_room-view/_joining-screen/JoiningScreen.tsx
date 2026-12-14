@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import {
   type Participant,
@@ -9,6 +9,7 @@ import {
 import type { Scheduler } from '@/utils/scheduler';
 import { UnreadableNote } from '../UnreadableNote';
 import { useRefusal } from '../useRefusal';
+import { useSettledStatus } from '../useSettledStatus';
 import { useViewerLocale } from '../viewerLocale';
 import { IsThatYouSheet } from './IsThatYouSheet';
 import { NameField } from './NameField';
@@ -23,7 +24,8 @@ export type ReceiptToJoin = Pick<RoomSnapshot, 'title' | 'mealType' | 'purchased
  *
  * - **`opening`:** the link is open, but nothing about the receipt has arrived yet.
  * - **`connecting`:** the receipt and the names on it, from the copy this phone saved before, while
- *   the room hasn't answered yet. It shows as opening until `offlineAfterMs`, then as offline.
+ *   the room hasn't answered yet. It shows as opening until `offlineAfterMs`, then with the names,
+ *   saying the room can't be reached.
  * - **`online`:** the receipt and the names on it, and which of those someone is using on another
  *   phone right now. With no names, the newcomer will be the first.
  * - **`reconnecting`:** the same, while this phone has lost touch for a moment, with the names
@@ -83,6 +85,11 @@ export type JoiningScreenConfig = {
    * shows that copy as offline.
    */
   readonly offlineAfterMs: number;
+  /**
+   * How long, in milliseconds, reconnecting must last before the screen says so, as the room's bar
+   * waits, so a brief drop says nothing and moves nothing.
+   */
+  readonly statusSettlesMs: number;
 };
 
 /** The sheet asking whether the person joining is `person`: up, or on its way out. */
@@ -106,28 +113,60 @@ export function JoiningScreen({
   scheduler,
   config,
 }: JoiningScreenProps) {
-  const opening = <Opening scheduler={scheduler} progressAfterMs={config.progressAfterMs} />;
-  if (room.status === 'opening') return opening;
-  const choosing = (
-    <Choosing
-      receipt={room.receipt}
-      people={room.people}
-      presence={presenceIn(room)}
-      onJoinAs={onJoinAs}
-      onJoinWithNewName={onJoinWithNewName}
-      scheduler={scheduler}
-      refusalGapMs={config.refusalGapMs}
-    />
-  );
-  if (room.status !== 'connecting') return choosing;
+  const progressShows = useAfter(scheduler, config.progressAfterMs);
+  const gaveUpWaiting = useAfter(scheduler, config.offlineAfterMs);
+  // Once the names show, they stay, so a change in the connection never restarts the screen and
+  // loses what was typed or asked.
+  const [choosing, setChoosing] = useState(false);
+  if (!choosing && namesShow(room, gaveUpWaiting)) setChoosing(true);
+  const arrived = room.status === 'opening' ? null : room;
+  const presence = arrived === null ? null : presenceIn(arrived);
+  const note = useConnectionNote(presence, scheduler, config.statusSettlesMs);
+  const status = choosing
+    ? { style: noteStyles[note.kind], text: note.text }
+    : { style: openingStyle, text: progressShows ? 'Opening the receipt…' : '' };
   return (
-    <AfterWaiting scheduler={scheduler} ms={config.offlineAfterMs} before={opening}>
-      {choosing}
-    </AfterWaiting>
+    <main className="page-column flex min-h-screen flex-col gap-4 py-6">
+      {choosing && arrived !== null && presence !== null ? (
+        <Choosing
+          receipt={arrived.receipt}
+          people={arrived.people}
+          presence={presence}
+          onJoinAs={onJoinAs}
+          onJoinWithNewName={onJoinWithNewName}
+          scheduler={scheduler}
+          refusalGapMs={config.refusalGapMs}
+        />
+      ) : (
+        <Placeholder shown={progressShows} />
+      )}
+      {/* One status region from the start, at the end of the page, so a screen reader hears each
+          change, and a note that comes or goes moves nothing above it. */}
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is what the screen is doing. */}
+      <p role="status" className={status.style}>
+        {status.text}
+      </p>
+    </main>
   );
 }
 
-/** Who `room` can tell is here. A phone still connecting shows only once it's offline. */
+/**
+ * Whether the names show: once the receipt has arrived and the connection has said who's here, or
+ * the wait for it has passed.
+ */
+function namesShow(room: JoiningRoom, gaveUpWaiting: boolean): boolean {
+  if (room.status === 'opening') return false;
+  return room.status !== 'connecting' || gaveUpWaiting;
+}
+
+/** Whether `ms` has passed since the component first showed. */
+function useAfter(scheduler: Pick<Scheduler, 'after'>, ms: number): boolean {
+  const [passed, setPassed] = useState(false);
+  useEffect(() => scheduler.after(ms, () => setPassed(true)), [scheduler, ms]);
+  return passed;
+}
+
+/** Who `room` can tell is here. A phone still connecting, once the screen shows, can't reach it. */
 function presenceIn(room: Exclude<JoiningRoom, { readonly status: 'opening' }>): Presence {
   switch (room.status) {
     case 'online':
@@ -135,62 +174,95 @@ function presenceIn(room: Exclude<JoiningRoom, { readonly status: 'opening' }>):
     case 'reconnecting':
       return { status: 'reconnecting', here: room.hereAMomentAgo };
     case 'connecting':
+      return { status: 'unreachable' };
     case 'offline':
       return { status: 'offline' };
   }
 }
 
-/** What the joining screen can tell of who is here: now, a moment ago, or nothing while offline. */
+/**
+ * What the joining screen can tell of who is here: now, a moment ago, or nothing, offline or while
+ * it can't reach the room.
+ */
 type Presence =
   | { readonly status: 'online' | 'reconnecting'; readonly here: readonly ParticipantId[] }
-  | { readonly status: 'offline' };
+  | { readonly status: 'offline' | 'unreachable' };
 
-type AfterWaitingProps = {
-  readonly scheduler: Pick<Scheduler, 'after'>;
-  readonly ms: number;
-  /** What shows until `ms` has passed. */
-  readonly before: ReactNode;
-  /** What shows once it has. */
-  readonly children: ReactNode;
-};
+/** What the screen says of the connection, and how it looks. */
+type ConnectionNote = { readonly kind: 'none' | 'out' | 'reconnecting'; readonly text: string };
 
-/** Shows `before` until `ms` has passed since it first showed, then `children`. */
-function AfterWaiting({ scheduler, ms, before, children }: AfterWaitingProps) {
-  const [waited, setWaited] = useState(false);
-  useEffect(() => scheduler.after(ms, () => setWaited(true)), [scheduler, ms]);
-  return waited ? children : before;
-}
-
-type OpeningProps = {
-  readonly scheduler: Pick<Scheduler, 'after'>;
-  readonly progressAfterMs: number;
-};
+/** Saying nothing of the connection. */
+const noNote: ConnectionNote = { kind: 'none', text: '' };
 
 /**
- * While nothing about the receipt has arrived: after `progressAfterMs`, the screen's shape and what
- * it's doing fade in. The status's region is there from the start, so a screen reader hears it
- * once it's said.
+ * What the screen says of the connection when it can't show who's here now. Offline, and while it
+ * can't reach the room, it says so at once. Reconnecting, it says the names marked are as of when
+ * this phone lost touch, only once that has lasted `settlesMs`, as the room's bar does, so a brief
+ * drop says nothing.
  */
-function Opening({ scheduler, progressAfterMs }: OpeningProps) {
-  const [waited, setWaited] = useState(false);
-  useEffect(
-    () => scheduler.after(progressAfterMs, () => setWaited(true)),
-    [scheduler, progressAfterMs],
-  );
+function useConnectionNote(
+  presence: Presence | null,
+  scheduler: Pick<Scheduler, 'after'>,
+  settlesMs: number,
+): ConnectionNote {
+  const settled = useSettledStatus(reconnectingWords(presence), scheduler, settlesMs);
+  return noteFor(presence, settled);
+}
+
+/** What reconnecting says, or nothing while not reconnecting. */
+function reconnectingWords(presence: Presence | null): string {
+  if (presence?.status !== 'reconnecting') return '';
+  return presence.here.length === 0
+    ? 'Reconnecting.'
+    : 'Reconnecting. The names marked were here when this phone lost touch.';
+}
+
+/** The note for `presence`, given what reconnecting has said once it lasted: `settled`. */
+function noteFor(presence: Presence | null, settled: string): ConnectionNote {
+  switch (presence?.status) {
+    case 'offline':
+      return {
+        kind: 'out',
+        text: "You're offline, so we can't see who's here now. You can still choose your name.",
+      };
+    case 'unreachable':
+      return {
+        kind: 'out',
+        text: "We can't reach the receipt right now, so we can't see who's here. You can still choose your name.",
+      };
+    case 'reconnecting':
+      return settled === '' ? noNote : { kind: 'reconnecting', text: settled };
+    case 'online':
+    case undefined:
+      return noNote;
+  }
+}
+
+/** How the status looks while the receipt is on its way. */
+const openingStyle = 'mt-6 text-[15px] font-semibold text-slate-600';
+
+/** How each connection note looks: nothing, out of touch in slate, or reconnecting in amber. */
+const noteStyles = {
+  none: '',
+  out: 'rounded-xl border border-dashed border-slate-400 bg-slate-100 px-3 py-2.5 text-[13px] leading-snug font-semibold text-slate-700',
+  reconnecting:
+    'rounded-xl border border-dashed border-amber-400 bg-amber-50 px-3 py-2.5 text-[13px] leading-snug font-semibold text-amber-900',
+} as const;
+
+/**
+ * The screen's shape while nothing about the receipt has arrived, which fades in once `shown`, so
+ * a receipt that arrives at once shows no flash of it.
+ */
+function Placeholder({ shown }: { readonly shown: boolean }) {
   return (
-    <main
-      className={`page-column flex min-h-screen flex-col gap-3.5 py-7 transition-opacity duration-150 ${waited ? 'opacity-100' : 'opacity-0'}`}
+    <div
+      aria-hidden="true"
+      className={`flex flex-col gap-3.5 pt-1 transition-opacity duration-150 ${shown ? 'opacity-100' : 'opacity-0'}`}
     >
-      <div aria-hidden="true" className="flex flex-col gap-3.5">
-        <div className="h-7.5 w-[55%] rounded-lg bg-slate-200" />
-        <div className="h-7.5 w-[85%] rounded-lg bg-slate-200" />
-        <div className="h-4 w-[45%] rounded-md bg-slate-200" />
-      </div>
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is what the screen is doing. */}
-      <p role="status" className="mt-6 text-[15px] font-semibold text-slate-600">
-        {waited ? 'Opening the receipt…' : ''}
-      </p>
-    </main>
+      <div className="h-7.5 w-[55%] rounded-lg bg-slate-200" />
+      <div className="h-7.5 w-[85%] rounded-lg bg-slate-200" />
+      <div className="h-4 w-[45%] rounded-md bg-slate-200" />
+    </div>
   );
 }
 
@@ -238,7 +310,7 @@ function Choosing({
   }
 
   return (
-    <main className="page-column flex min-h-screen flex-col gap-4 py-6">
+    <>
       <header className="flex flex-col gap-2">
         <h1
           ref={headingRef}
@@ -249,7 +321,6 @@ function Choosing({
         </h1>
         <JoiningLine receipt={receipt} />
       </header>
-      <ConnectionNote presence={presence} />
       <form noValidate onSubmit={submit}>
         <NameField
           ref={fieldRef}
@@ -279,39 +350,21 @@ function Choosing({
           focusOnClose={apartFrom === null ? undefined : fieldRef}
         />
       )}
-    </main>
-  );
-}
-
-/**
- * What the screen says of the connection when it can't show who's here now: offline, that it can't
- * tell, and reconnecting, that the names marked are as of when this phone lost touch. Its status
- * region is always there, drawing no box of its own, so a screen reader hears each change.
- */
-function ConnectionNote({ presence }: { readonly presence: Presence }) {
-  return (
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is the connection's state.
-    <div role="status" className="contents">
-      {presence.status === 'offline' && (
-        <p className="rounded-xl border border-dashed border-slate-400 bg-slate-100 px-3 py-2.5 text-[13px] leading-snug font-semibold text-slate-700">
-          You're offline, so we can't see who's here now. You can still choose your name.
-        </p>
-      )}
-      {presence.status === 'reconnecting' && (
-        <p className="rounded-xl border border-dashed border-amber-400 bg-amber-50 px-3 py-2.5 text-[13px] leading-snug font-semibold text-amber-900">
-          {presence.here.length === 0
-            ? 'Reconnecting.'
-            : 'Reconnecting. The names marked were here when this phone lost touch.'}
-        </p>
-      )}
-    </div>
+    </>
   );
 }
 
 /** Whether someone is using `person` on another phone: now, a moment ago, or not as far as known. */
 function hereOf(presence: Presence, person: Participant): Here {
-  if (presence.status === 'offline' || !presence.here.includes(person.id)) return 'no';
-  return presence.status === 'online' ? 'now' : 'aMomentAgo';
+  switch (presence.status) {
+    case 'online':
+      return presence.here.includes(person.id) ? 'now' : 'no';
+    case 'reconnecting':
+      return presence.here.includes(person.id) ? 'aMomentAgo' : 'no';
+    case 'offline':
+    case 'unreachable':
+      return 'no';
+  }
 }
 
 type NameListProps = {
