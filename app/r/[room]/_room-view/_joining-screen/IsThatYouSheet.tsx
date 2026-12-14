@@ -1,6 +1,9 @@
 import { Sheet } from '@/components/ui/Sheet';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 
+/** The sheet asking whether the person joining is `person`: up, or on its way out. */
+export type Asking = { readonly person: Participant; readonly open: boolean };
+
 /** A ref to what can take focus, such as the name field's. */
 type FocusTarget = { readonly current: { readonly focus: () => void } | null };
 

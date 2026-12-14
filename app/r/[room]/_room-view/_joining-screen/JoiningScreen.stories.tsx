@@ -492,7 +492,8 @@ export const RememberedNameOnTheReceiptSmallPhone: Story = {
 
 /**
  * "No, I'm a different Bob" tapped after that: "Who are you?" asks how to tell you apart, with
- * "Bob" in the field and focus on it.
+ * "Bob" in the field and focus on it, as after "Is that you?" on "Who are you?", since typing is
+ * what comes next.
  */
 export const RememberedNameToldApart: Story = {
   args: { rememberedName: 'Bob' },
@@ -507,12 +508,16 @@ export const RememberedNameToldApart: Story = {
   },
 };
 
-/** "Use a different name" tapped: "Who are you?", with focus in the empty name field. */
+/**
+ * "Use a different name" tapped: "Who are you?" opens, with focus on its heading, so a phone's
+ * keyboard doesn't rise over the names to choose from.
+ */
 export const UseADifferentName: Story = {
   args: { rememberedName: 'Big Mac Mia' },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Use a different name' }));
-    await expect(canvas.getByRole('textbox', { name: 'Your name' })).toHaveFocus();
+    await expect(canvas.getByRole('heading', { level: 1, name: 'Who are you?' })).toHaveFocus();
+    await expect(canvas.getByRole('textbox', { name: 'Your name' })).toHaveValue('');
   },
 };
 
