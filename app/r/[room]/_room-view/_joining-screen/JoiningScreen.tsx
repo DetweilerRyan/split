@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import {
   type Participant,
@@ -124,12 +124,8 @@ export function JoiningScreen({
   const presence = arrived === null ? null : presenceIn(arrived);
   const note = useConnectionNote(presence, scheduler, config.statusSettlesMs);
   const status = statusOf(choosing, note, progressShows);
-  const noteSpace = useRef<HTMLDivElement>(null);
   return (
-    <main
-      className={`page-column flex min-h-screen flex-col gap-4 pt-6 ${choosing ? '' : 'pb-6'}`}
-      onFocusCapture={() => keepClearOfTheNote(noteSpace.current)}
-    >
+    <main className={`page-column flex min-h-screen flex-col gap-4 pt-6 ${choosing ? '' : 'pb-6'}`}>
       {choosing && arrived !== null && presence !== null ? (
         <Choosing
           receipt={arrived.receipt}
@@ -152,7 +148,7 @@ export function JoiningScreen({
       {choosing && (
         <>
           <PinnedNote note={note} />
-          <NoteSpace ref={noteSpace} />
+          <NoteSpace />
         </>
       )}
     </main>
@@ -272,7 +268,13 @@ function PinnedNote({ note }: { readonly note: ConnectionNote }) {
       className={`pointer-events-none fixed inset-x-0 bottom-4 z-40 transition-opacity duration-(--duration-spring-fast-effects) ease-(--ease-spring-fast-effects) ${note.kind === 'none' ? 'opacity-0' : 'opacity-100'}`}
     >
       <div className="page-column">
-        <p className={`shadow-lg ${noteStyles[shown.kind]}`}>{shown.text}</p>
+        {/* Only the note itself takes a tap, and only while it shows, so a tap on it never reaches
+            a name behind it, and one beside it or as it fades out still does. */}
+        <p
+          className={`shadow-lg ${noteStyles[shown.kind]} ${note.kind === 'none' ? '' : 'pointer-events-auto'}`}
+        >
+          {shown.text}
+        </p>
       </div>
     </div>
   );
@@ -292,17 +294,9 @@ function statusOf(choosing: boolean, note: ConnectionNote, progressShows: boolea
  * moves as it comes and goes. It's an invisible copy of each note the screen can pin, stacked, so
  * it's as tall as the tallest of them at any width or text size, with the note's own gap below.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React's `RefObject` holds a mutable `current` the space's ref is written to, which a readonly type can't be.
-function NoteSpace({ ref }: { readonly ref: RefObject<HTMLDivElement | null> }) {
-  // Leaves the page's scroll padding as it was once the names go.
-  useEffect(() => {
-    const page = ref.current?.ownerDocument.documentElement;
-    return () => {
-      page?.style.removeProperty('scroll-padding-bottom');
-    };
-  }, [ref]);
+function NoteSpace() {
   return (
-    <div ref={ref} aria-hidden="true" className="invisible grid pb-4">
+    <div ref={keepFocusClearOfTheNote} aria-hidden="true" className="invisible grid pb-4">
       {[offlineWords, unreachableWords, reconnectingMarkedWords].map((words) => (
         <p key={words} className={`col-start-1 row-start-1 ${noteStyles.out}`}>
           {words}
@@ -313,14 +307,23 @@ function NoteSpace({ ref }: { readonly ref: RefObject<HTMLDivElement | null> }) 
 }
 
 /**
- * Keeps whatever takes focus clear of the pinned note, at any width or text size: before the
- * browser scrolls to it, sets the page's scroll padding to the note's room at the end of the page,
- * and the gap above it. Focus events come before that scroll.
+ * Keeps whatever takes focus clear of the pinned note, at any width or text size, while `space`,
+ * the note's room at the end of the page, shows: as focus arrives, and so before the browser
+ * scrolls to it, sets the page's scroll padding to that room and the gap above it. It leaves the
+ * page's scroll padding as it was once the joining screen goes, on joining.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page's scroll padding is set through the element's document, which a readonly type can't reach.
-function keepClearOfTheNote(noteSpace: HTMLDivElement | null) {
-  if (noteSpace === null) return;
-  noteSpace.ownerDocument.documentElement.style.scrollPaddingBottom = `${noteSpace.offsetHeight + NOTE_GAP_PX}px`;
+function keepFocusClearOfTheNote(space: HTMLDivElement) {
+  const owner = space.ownerDocument;
+  const page = owner.documentElement;
+  function fitPadding() {
+    page.style.scrollPaddingBottom = `${space.offsetHeight + NOTE_GAP_PX}px`;
+  }
+  owner.addEventListener('focusin', fitPadding, true);
+  return () => {
+    owner.removeEventListener('focusin', fitPadding, true);
+    page.style.removeProperty('scroll-padding-bottom');
+  };
 }
 
 /** The gap between the page's content and the pinned note: the page's own gap, `gap-4`. */

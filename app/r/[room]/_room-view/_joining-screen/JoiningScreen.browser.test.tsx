@@ -375,6 +375,25 @@ describe('JoiningScreen', () => {
     },
   );
 
+  it('joins no one at a tap on the pinned note over a name on a 320px screen', async () => {
+    await sizedTo(320);
+    const { screen, note, onJoinAs } = await longListSaying(offlineWords);
+    window.scrollTo(0, 0);
+    const box = boxOf(note);
+    const behind = screen.getByRole('button', { name: /^Guest number/u }).all();
+    // A name lies behind the note's centre, which a tap there mustn't reach.
+    const middle = box.top + box.height / 2;
+    expect(
+      behind.some((row) => {
+        const { top, bottom } = row.element().getBoundingClientRect();
+        return top <= middle && middle <= bottom;
+      }),
+    ).toBe(true);
+    // Tapped at its centre without waiting for it to take taps, as a person would.
+    await userEvent.click(note.getByText(offlineWords), { force: true });
+    expect(onJoinAs).not.toHaveBeenCalled();
+  });
+
   it('fits a 303px window, as a 320px one with a scrollbar beside the page leaves', async () => {
     await sizedTo(303);
     await renderScreen({ status: 'offline', receipt, people: longList });
