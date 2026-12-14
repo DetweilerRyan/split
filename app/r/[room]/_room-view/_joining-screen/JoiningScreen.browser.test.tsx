@@ -44,6 +44,7 @@ async function renderScreen(room: JoiningRoom = online, rememberedName: string |
       <JoiningScreen
         room={shown}
         rememberedName={rememberedName}
+        roomAnswered
         {...handlers}
         scheduler={scheduler}
         config={{

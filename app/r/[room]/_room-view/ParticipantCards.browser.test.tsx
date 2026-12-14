@@ -73,7 +73,7 @@ function dinnerWith(
 const dinner = dinnerWith();
 
 async function renderCards(snapshot: RoomSnapshot, locale = 'en-US') {
-  const screen = await render(<ParticipantCards snapshot={snapshot} />, {
+  const screen = await render(<ParticipantCards snapshot={snapshot} removedHere={[]} />, {
     wrapper: fakeViewerLocale({ locale }).wrapper,
   });
   const region = screen.getByRole('region', { name: 'Per-person totals' });

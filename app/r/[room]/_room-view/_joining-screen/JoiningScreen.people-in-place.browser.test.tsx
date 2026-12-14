@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { assert, describe, expect, it, onTestFinished } from 'vitest';
 import { type Locator, cdp, commands, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
@@ -11,8 +11,10 @@ import {
   fades,
   millisecondsOf,
   moves,
+  scrollEnds,
   settled,
   stopsOf,
+  scrollDown,
   tokenOf,
 } from '../usePeopleInPlace.testing';
 import { useReceiptStore } from '../useReceiptStore';
@@ -44,15 +46,61 @@ function onlineWith(people: readonly Participant[]): JoiningRoom {
   return { status: 'online', receipt, people, hereNow: [] };
 }
 
-/** The joining screen showing `room`, and what shows it changed, as the room's store does. */
-async function renderScreen(room: JoiningRoom) {
+/** The room offline, from this phone's copy, with `people` on the receipt. */
+function offlineWith(people: readonly Participant[]): JoiningRoom {
+  return { status: 'offline', receipt, people };
+}
+
+/** The guests on the receipt but `name`. */
+function guestsBut(...names: readonly string[]) {
+  return guests.filter((guest) => !names.includes(guest.name));
+}
+
+/**
+ * The colour of the pixel at each of `points` on the screen, as the person sees it: read from one
+ * screenshot, since a view transition draws on pseudo-elements nothing else reads.
+ */
+async function pixelsAt(points: readonly { readonly x: number; readonly y: number }[]) {
+  const image = new Image();
+  image.src = `data:image/png;base64,${await page.screenshot({ save: false })}`;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext('2d');
+  assert(context !== null);
+  context.drawImage(image, 0, 0);
+  const scale = image.width / window.innerWidth;
+  return points.map(({ x, y }) => [
+    ...context.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data,
+  ]);
+}
+
+/** Holds every animation where it is, once a row starts to slide, so a screenshot sees it. */
+function pausedMidSlide() {
+  const animations = document.getAnimations();
+  const sliding = animations.some(
+    (animation) =>
+      animation instanceof CSSAnimation &&
+      animation.animationName.startsWith('-ua-view-transition-group-anim'),
+  );
+  if (sliding) animations.forEach((animation) => animation.pause());
+  return sliding;
+}
+
+/**
+ * The joining screen showing `room`, once the room has answered unless `answered` says it hasn't,
+ * and what shows it changed, as the room's store does.
+ */
+async function renderScreen(room: JoiningRoom, answered = true) {
   const scheduler = fakeScheduler();
   const { wrapper } = fakeViewerLocale();
-  function screenOf(shown: JoiningRoom) {
+  function screenOf(shown: JoiningRoom, answeredNow: boolean) {
     return (
       <JoiningScreen
         room={shown}
         rememberedName={null}
+        roomAnswered={answeredNow}
         onJoinAs={() => {}}
         onJoinWithNewName={() => {}}
         scheduler={scheduler}
@@ -65,10 +113,10 @@ async function renderScreen(room: JoiningRoom) {
       />
     );
   }
-  const screen = await render(screenOf(room), { wrapper });
+  const screen = await render(screenOf(room, answered), { wrapper });
   return {
     screen,
-    show: (shown: JoiningRoom) => screen.rerender(screenOf(shown)),
+    show: (shown: JoiningRoom, answeredNow = true) => screen.rerender(screenOf(shown, answeredNow)),
     wait: (ms: number) => scheduler.advance(ms),
   };
 }
@@ -122,6 +170,7 @@ describe('someone another phone adds', () => {
         <JoiningScreen
           room={onlineWith(people)}
           rememberedName={null}
+          roomAnswered
           onJoinAs={() => {}}
           onJoinWithNewName={() => {}}
           scheduler={scheduler}
@@ -191,18 +240,44 @@ describe('someone another phone adds', () => {
     expect(moves(await played)).toStrictEqual([]);
   });
 
-  it("shows a name that arrives while the phone can't reach the room at once, as part of loading", async () => {
+  it("shows a name that arrives before the room's first answer at once, as part of loading", async () => {
     const connecting: JoiningRoom = { status: 'connecting', receipt, people: [alice] };
-    const { screen, show, wait } = await renderScreen(connecting);
+    const { screen, show, wait } = await renderScreen(connecting, false);
     wait(5000);
     await expect.element(row(screen, 'Alice')).toBeVisible();
 
     const played = animationsWithin(SETTLES_MS);
-    await show({ ...connecting, people: [alice, bob, carol] });
+    // Online already, as the connection can say before the room's first answer arrives.
+    await show(onlineWith([alice, bob, carol]), false);
 
     await expect.element(row(screen, 'Bob')).toBeVisible();
     expect(fades(await played)).toStrictEqual([]);
     expect(moves(await played)).toStrictEqual([]);
+  });
+
+  it("shows a name that arrives with the room's first answer at once, as part of loading", async () => {
+    const connecting: JoiningRoom = { status: 'connecting', receipt, people: [bob] };
+    const { screen, show, wait } = await renderScreen(connecting, false);
+    wait(5000);
+    await expect.element(row(screen, 'Bob')).toBeVisible();
+
+    const played = animationsWithin(SETTLES_MS);
+    await show(onlineWith([alice, bob, carol]));
+
+    await expect.element(row(screen, 'Alice')).toBeVisible();
+    expect(fades(await played)).toStrictEqual([]);
+    expect(moves(await played)).toStrictEqual([]);
+  });
+
+  it("fades in a name that arrives after the room's first answer", async () => {
+    const { screen, show } = await renderScreen(onlineWith([alice]), false);
+    await show(onlineWith([alice]));
+
+    const played = animationsWithin(SETTLES_MS);
+    await show(onlineWith([alice, bob]));
+
+    await expect.element(row(screen, 'Bob')).toBeVisible();
+    expect(fades(await played)).toStrictEqual(['person-fade-in']);
   });
 });
 
@@ -264,6 +339,90 @@ describe('someone another phone removes', () => {
     await expect.poll(() => topOf(last) - topOf(first)).toBe(lastFromSecond);
   });
 
+  it('closes the room it left only once a scroll ends, so nothing slides as the page moves', async () => {
+    await onAPhone();
+    const { screen, show } = await renderScreen(onlineWith(guests));
+    await show(onlineWith(guestsBut('Guest number 2')));
+    await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
+    await settled();
+
+    const ended = scrollEnds();
+    const played = animationsWithin(2000);
+    await scrollDown(60);
+
+    // Each name below the room slides up, and only once the scroll has ended.
+    const slides = moves(await played);
+    expect(slides.length).toBeGreaterThan(0);
+    const endedAt = await ended;
+    expect(slides.filter(({ at }) => at < endedAt)).toStrictEqual([]);
+  });
+
+  it('closes the room it left at once, sliding nothing, as a scroll takes it off the screen', async () => {
+    await onAPhone();
+    const { screen, show } = await renderScreen(onlineWith(guests));
+    const first = row(screen, 'Guest number 1');
+    const third = row(screen, 'Guest number 3');
+    const firstToThird = topOf(third) - topOf(first);
+    await show(onlineWith(guestsBut('Guest number 2')));
+    await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
+    await settled();
+
+    const played = animationsWithin(SETTLES_MS);
+    row(screen, 'Guest number 12').element().scrollIntoView({ block: 'start' });
+
+    expect(moves(await played)).toStrictEqual([]);
+    // The third name now sits one row closer to the first.
+    await expect.poll(() => topOf(third) - topOf(first)).toBeLessThan(firstToThird);
+  });
+
+  it('closes a second room that opens off the screen at once, keeping the one on it', async () => {
+    await onAPhone();
+    const { screen, show } = await renderScreen(onlineWith(guests));
+    const third = row(screen, 'Guest number 3');
+    await show(onlineWith(guestsBut('Guest number 2')));
+    await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
+    await settled();
+    const thirdsTop = topOf(third);
+    const last = row(screen, 'Guest number 14');
+    const lastFromThird = topOf(last) - thirdsTop;
+
+    await show(onlineWith(guestsBut('Guest number 2', 'Guest number 13')));
+
+    await expect.element(row(screen, 'Guest number 13')).not.toBeInTheDocument();
+    await expect.poll(() => topOf(last) - topOf(third)).toBeLessThan(lastFromThird);
+    expect(topOf(third)).toBe(thirdsTop);
+  });
+
+  it('closes the room it left at a press on that room, which holds no name', async () => {
+    const { screen, show } = await renderScreen(onlineWith([alice, bob, carol]));
+    const bobsTop = topOf(row(screen, 'Bob'));
+    const room = row(screen, 'Bob').element().closest('li');
+    assert(room !== null);
+    const { left, width, top, height } = room.getBoundingClientRect();
+    await show(onlineWith([alice, carol]));
+    await expect.element(row(screen, 'Bob')).not.toBeInTheDocument();
+    await settled();
+
+    const point = { x: Math.round(left + width / 2), y: Math.round(top + height / 2) };
+    await cdp().send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+    await expect.poll(() => topOf(row(screen, 'Carol'))).toBe(bobsTop);
+  });
+
+  it("says no one's on the receipt once everyone is removed, with no room left under the heading", async () => {
+    const { screen, show } = await renderScreen(onlineWith([alice, bob]));
+
+    await show(onlineWith([]));
+
+    await expect
+      .element(screen.getByText("No one's on this receipt yet, so you'll be the first."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole('heading', { name: 'Or choose your name on the receipt' }))
+      .not.toBeInTheDocument();
+  });
+
   it('keeps the room it left while a finger is down on a name, and closes it once it lifts', async () => {
     await onAPhone();
     const { screen, show } = await renderScreen(onlineWith(guests));
@@ -283,6 +442,57 @@ describe('someone another phone removes', () => {
     await touch('touchEnd', next);
 
     await expect.poll(() => topOf(next)).toBe(leavingTop - 1);
+  });
+});
+
+describe('a change while the person scrolls', () => {
+  it('fades in a name that arrives mid-scroll only once the scroll ends', async () => {
+    await onAPhone();
+    const [first, ...rest] = guests;
+    assert(first !== undefined);
+    const { screen, show } = await renderScreen(onlineWith(guests));
+    const ended = scrollEnds();
+    const played = animationsWithin(2000);
+    const started = new Promise((resolve) => {
+      document.addEventListener('scroll', resolve, { once: true });
+    });
+
+    // Long enough that the name arrives while the page still scrolls.
+    const scrolling = scrollDown(300);
+    await started;
+    // Alice lands near the top, where the person is reading.
+    await show(onlineWith([first, alice, ...rest]));
+    await scrolling;
+
+    await expect.element(row(screen, 'Alice')).toBeInTheDocument();
+    const fadeIn = (await played).find(({ name }) => name === 'person-fade-in');
+    expect(fadeIn?.at).toBeGreaterThanOrEqual(await ended);
+  });
+});
+
+describe('what stays over the names', () => {
+  it('draws the pinned note over the names as they slide under it', async () => {
+    await onAPhone();
+    const { screen, show } = await renderScreen(offlineWith(guests));
+    const note = screen.getByTestId('connection-note');
+    await expect.poll(() => getComputedStyle(note.element()).opacity).toBe('1');
+    const box = note.element().querySelector('p')?.getBoundingClientRect();
+    assert(box !== undefined);
+    // Down the inside of the note, beside its words, over the names' rows and the space between.
+    const points = Array.from({ length: Math.floor(box.height / 4) - 1 }, (_, index) => ({
+      x: box.left + 6,
+      y: box.top + 4 * (index + 1),
+    }));
+    const before = await pixelsAt(points);
+    const [first, ...rest] = guests;
+    assert(first !== undefined);
+
+    await show(offlineWith([first, alice, ...rest]));
+    await expect.poll(pausedMidSlide).toBe(true);
+    const during = await pixelsAt(points);
+    document.getAnimations().forEach((animation) => animation.play());
+
+    expect(during).toStrictEqual(before);
   });
 });
 
