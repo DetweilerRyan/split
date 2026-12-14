@@ -34,19 +34,19 @@ Feature: Say who you are before joining a receipt
       And Alice sees no items until joining
 
     Scenario: The others don't see a newcomer who hasn't joined yet
-      Given Alice joined as "Alice"
+      Given Alice joined the receipt room Claude created
       When Bob opens the room link Claude was given
       Then Alice hears that no one else is here
 
   Rule: A newcomer joins as a name on the receipt, or adds their own
 
     Scenario: A newcomer joins as a name on the receipt
-      When Bob joins as "Bob"
+      When Bob joins the receipt room Claude created
       Then Bob is in the room as Bob
 
     Scenario: A newcomer adds a name the receipt doesn't have
-      Given Alice joined as "Alice"
-      When Carol joins with a new name, "Carol"
+      Given Alice joined the receipt room Claude created
+      When Carol joins the receipt room Claude created with a new name, "Carol"
       Then Alice sees "Carol" among the people on the receipt
 
   Rule: A newcomer sees everyone on the receipt and who is here now
@@ -59,31 +59,31 @@ Feature: Say who you are before joining a receipt
         | Bob    |
 
     Scenario: A newcomer sees who is already in the room
-      Given Alice joined as "Alice"
+      Given Alice joined the receipt room Claude created
       When Bob opens the room link Claude was given
       Then Bob sees "Alice" marked as here now
 
   Rule: A name someone is using now can still be chosen
 
     Scenario: Someone joins as their own name from another phone
-      Given Alice joined as "Alice"
-      When Alice joins as "Alice" on another phone
+      Given Alice joined the receipt room Claude created
+      When Alice joins the receipt room Claude created on another phone
       Then Alice is in the room as Alice on that phone
 
   Rule: A newcomer joining with a name on the receipt is asked if it's them
 
     Scenario: Joining with a name already on the receipt asks whether it's you
-      When Bob joins with a new name, "Bob"
+      When Bob joins the receipt room Claude created with a new name, "Bob"
       Then Bob is asked whether they're the "Bob" on the receipt
 
     Scenario: Someone else with the same name joins, told apart
-      Given Alice joined as "Alice"
-      When Rob joins as a different "Bob", told apart as "Bob M."
+      Given Alice joined the receipt room Claude created
+      When Rob joins the receipt room Claude created as a different "Bob", told apart as "Bob M."
       Then Alice sees "Bob M." among the people on the receipt
 
   Rule: A phone that has joined goes straight in
 
     Scenario: Someone coming back isn't asked again
-      Given Bob joined as "Bob"
+      Given Bob joined the receipt room Claude created
       When Bob opens the room link Claude was given again
       Then Bob is in the room as Bob

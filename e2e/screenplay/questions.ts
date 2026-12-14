@@ -36,9 +36,9 @@ export function ShareInTheBar({ page }: Actor): Locator {
   return page.getByRole('banner').getByRole('button', { name: 'Share', exact: true });
 }
 
-/** Who the room's bar says you are: the bar starts with your name, which opens who you are. */
-export function YouInTheBar({ page }: Actor): Locator {
-  return page.getByRole('banner').getByRole('button').first();
+/** The room's bar saying you're `name`, in the button that opens who you are. */
+export function YouInTheBar(name: string): Question<Locator> {
+  return ({ page }) => page.getByRole('banner').getByRole('button', { name, exact: true });
 }
 
 /** The joining screen, which asks who you are before you're in the room. */
@@ -73,6 +73,11 @@ export function IsThatYouQuestion({ page }: Actor): Locator {
   return page.getByRole('dialog');
 }
 
+/** The faces Share shows, one for each other person here, or who were here. */
+export function FacesOnShare(actor: Actor): Locator {
+  return actor.answer(ShareInTheBar).getByTestId('share-circle');
+}
+
 /** What a screen reader hears of the room's status, such as how many people are here. */
 export function RoomStatus({ page }: Actor): Locator {
   return page.getByRole('banner').getByRole('status');
@@ -99,7 +104,7 @@ function isOnScreen(control: Locator): Promise<boolean> {
 export async function ControlsOutOfReach(actor: Actor): Promise<readonly string[]> {
   const bar = actor.page.getByRole('banner');
   const controls: readonly (readonly [string, Locator])[] = [
-    ["who's at the table", actor.answer(YouInTheBar)],
+    ["who's at the table", actor.answer(YouInTheBar(actor.name))],
     ["the room's menu", bar.getByRole('button', { name: 'More actions', exact: true })],
     ['Share', actor.answer(ShareInTheBar)],
   ];
