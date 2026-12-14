@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
@@ -300,6 +300,32 @@ describe('JoiningScreen', () => {
     wait(STATUS_SETTLES_MS);
     await expect.element(status).toHaveTextContent('');
   });
+
+  it.each([320, 390])(
+    'pins the note to the bottom of a %ipx screen, never over the last name at the end of a long list',
+    async (width) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(width, 568);
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      const people = Array.from({ length: 14 }, (_, index) =>
+        participantNamed(`Guest number ${index + 1}`, index),
+      );
+      const { screen } = await renderScreen({ status: 'offline', receipt, people });
+      const note = screen.getByTestId('connection-note');
+      await expect
+        .element(note)
+        .toHaveTextContent(
+          "You're offline, so we can't see who's here now. You can still choose your name.",
+        );
+      const last = screen.getByRole('button', { name: 'Guest number 14', exact: true });
+      // Scrolled to the end of the page, where the last name is.
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await expect.element(last).toBeInViewport();
+      const box = note.element().querySelector('p')?.getBoundingClientRect();
+      expect(box?.bottom).toBeLessThanOrEqual(window.innerHeight);
+      expect(last.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(box?.top ?? 0);
+    },
+  );
 
   it('moves neither the field nor any name as the connection comes and goes', async () => {
     const { screen, wait, show } = await renderScreen();

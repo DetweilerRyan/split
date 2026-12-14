@@ -103,6 +103,38 @@ export const Offline: Story = {
 /** The same, on a small phone. */
 export const OfflineSmallPhone: Story = { ...Offline, globals: smallPhone };
 
+/** Ten more at the table, for a list longer than the screen. */
+const theRestOfTheTable = [
+  'Dmitri',
+  'Esther',
+  'Farah',
+  'Giulia',
+  'Hiroshi',
+  'Ingrid',
+  'Jamal',
+  'Kofi',
+  'Lucía',
+  'Mateus',
+].map((name, index) => participantNamed(name, index + 3));
+
+/**
+ * Offline with a list longer than the screen, scrolled to its end: the note stays pinned to the
+ * bottom of the screen, and the end of the page keeps room for it, so it never covers the last name.
+ */
+export const OfflineLongList: Story = {
+  args: {
+    room: { status: 'offline', receipt, people: [alice, bob, carol, ...theRestOfTheTable] },
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvasElement.ownerDocument.scrollingElement;
+    if (page !== null) page.scrollTop = page.scrollHeight;
+    await expect(canvas.getByRole('button', { name: 'Mateus' })).toBeVisible();
+  },
+};
+
+/** The same, on a small phone. */
+export const OfflineLongListSmallPhone: Story = { ...OfflineLongList, globals: smallPhone };
+
 /**
  * Opened offline on a phone that has held this receipt before: its saved copy shows once the room
  * hasn't answered in time, saying it can't reach the receipt. The story lets the wait pass.
