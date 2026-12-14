@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { X } from 'lucide-react';
 import { Sheet } from '@/components/ui/Sheet';
 import { Toast } from './Toast';
 import type { Scheduler } from '@/utils/scheduler';
-import { type Participant, type ParticipantId, participantId } from '@/domain/receipt/roomSnapshot';
+import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
+import { nameRefusal } from './nameRefusal';
+import { useRefusal } from './useRefusal';
 
 type IdentityModalProps = {
   readonly participants: readonly Participant[];
@@ -33,18 +35,6 @@ type IdentityModalProps = {
 };
 
 /**
- * Why `name` can't join the bill, as the field says it, or `null` when it can: it needs a letter
- * or number, in any script, since a name without one names nobody.
- */
-function refusal(name: string) {
-  if (name.trim() === '') return "There's no name yet. Type your name to join.";
-  if (participantId(name) === null) {
-    return 'A name needs a letter or a number. Add one to join.';
-  }
-  return null;
-}
-
-/**
  * Who you are on the bill, in a sheet: the people on it, to choose from or remove, and a field to
  * join under a new name. A name that names nobody is refused beside the field, keeping what was
  * typed. Each change applies at once, so the sheet closes with Done, and closes itself, the way
@@ -63,29 +53,12 @@ export function IdentityModal({
   refusalGapMs,
 }: IdentityModalProps) {
   const [name, setName] = useState('');
-  // Why the last name tried was refused, until the person changes it.
-  const [refused, setRefused] = useState<string | null>(null);
-  // What cancels a refusal waiting to be said.
-  const cancelRefusal = useRef<(() => void) | undefined>(undefined);
+  const { refused, refuse } = useRefusal(scheduler, refusalGapMs);
   const messageId = useId();
-
-  useEffect(() => () => cancelRefusal.current?.(), []);
-
-  /** Clears the refusal, and says `why` after the gap, if the name is refused. */
-  function refuse(why: string | null) {
-    cancelRefusal.current?.();
-    cancelRefusal.current = undefined;
-    setRefused(null);
-    if (why === null) return;
-    cancelRefusal.current = scheduler.after(refusalGapMs, () => {
-      cancelRefusal.current = undefined;
-      setRefused(why);
-    });
-  }
 
   function submit(event: SubmitEvent<HTMLFormElement>, close: () => void) {
     event.preventDefault();
-    const why = refusal(name);
+    const why = nameRefusal(name);
     refuse(why);
     if (why !== null) return;
     onAdd(name);
