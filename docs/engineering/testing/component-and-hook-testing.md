@@ -62,11 +62,10 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 - **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own. Two exceptions: waiting for animations to start or to finish, below, and [Motion testing](motion-testing.md#writing-one)'s recording window.
 - **Wait for animations to start or to finish, not for time to pass.**
   - **During a view transition, measure the live page without waiting.** Its layout is already final; only the transition's snapshots move.
-  - **A CSS animation or transition moves the element itself, so wait for it before measuring.**
   - **Wait for the change's animations to finish before checking what the person sees or taps.** That covers:
     - pixels;
     - a tap or hit-test at a point, which goes to the transition's overlay during a view transition;
-    - an element's own animated style or position, from a CSS animation or transition;
+    - an element's own style or position, from a CSS animation or transition on the element itself, not on a view transition's pseudo-elements;
     - code that runs once the animations end.
   - **Start the wait once the change has shown,** such as after `expect.element` sees its outcome. React may not have started the view transition before then.
   - **Wait for a view transition to end with `document.activeViewTransition`, then for running animations.** The page changes a task or more before the transition's animations exist, so a poll of running animations alone can pass too early.
