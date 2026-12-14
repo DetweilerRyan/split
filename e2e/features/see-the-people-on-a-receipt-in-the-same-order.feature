@@ -52,7 +52,8 @@ Feature: See the people on a receipt in the same order
       And Zoe joined the receipt room Claude created with a new name, "Zoe"
       And Dana joined the receipt room Claude created with a new name, "Dana", without a connection
       When Dana's phone gets its connection back
-      Then Dana and Zoe see the people on the receipt in the same order
+      Then Dana sees "Dana" and "Zoe" among the people on the receipt
+      And Zoe sees the people on the receipt in the same order as Dana
 
   Rule: Removing someone leaves everyone else in their place
 
