@@ -66,7 +66,12 @@ export function NameRow({ person, hereNow: here, sameName, onChoose }: NameRowPr
           <span className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-[2.5px] border-white bg-green-600" />
         )}
         {sameName && (
-          <span className="absolute -top-1.5 -left-1.5 grid size-5 place-items-center rounded-full border-2 border-white bg-indigo-600 text-[11px] leading-none font-extrabold before:content-['=']" />
+          // Two drawn bars rather than the "=" glyph, which sits off-centre in most fonts.
+          <span className="absolute -top-1.5 -left-1.5 grid size-5 place-items-center rounded-full border-2 border-white bg-indigo-600">
+            <svg viewBox="0 0 10 10" className="size-2.5" fill="none" stroke="currentColor">
+              <path d="M2 3.5h6M2 6.5h6" strokeWidth="1.75" strokeLinecap="round" />
+            </svg>
+          </span>
         )}
       </span>
       <span className="min-w-0 flex-1 text-base font-bold break-words text-slate-900">
