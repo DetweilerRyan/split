@@ -282,12 +282,24 @@ export function peopleHeldBy(whoIsHere: WhoIsHere): readonly Person[] {
 }
 
 /**
+ * Which copy of the receipt your phone holds:
+ *
+ * - **`none`:** none yet. Your phone has never held this room, and the room hasn't sent it.
+ * - **`saved`:** the copy your phone saved the last time it had the room, which the room hasn't
+ *   brought up to date since it opened.
+ * - **`current`:** the room's own, brought up to date since it opened.
+ */
+export type ReceiptCopy = 'none' | 'saved' | 'current';
+
+/**
  * Everything a room shows: its details, participants and items, read from the room's document,
- * and who's in the room with you, which the app tracks itself rather than storing.
+ * and which copy of it your phone holds and who's in the room with you, which the app tracks itself
+ * rather than storing.
  */
 export type RoomSnapshot = RoomMeta & {
   readonly participants: readonly Participant[];
   readonly items: readonly ReceiptItem[];
+  readonly copy: ReceiptCopy;
   readonly whoIsHere: WhoIsHere;
 };
 

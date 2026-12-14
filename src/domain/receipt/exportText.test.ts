@@ -44,6 +44,7 @@ function receipt(
       rateDate: '',
       ...details,
     }),
+    copy: 'current',
     whoIsHere: { status: 'online', here: [] },
     participants: names.map((name, colorIdx) => ({ id: idOf(name), name, colorIdx })),
     items: amounts.map((eur, order) => ({

@@ -65,6 +65,7 @@ function dinnerWith(
         claims: { [jameson]: true },
       },
     ],
+    copy: 'current',
     whoIsHere: { status: 'online', here: [] },
   };
 }

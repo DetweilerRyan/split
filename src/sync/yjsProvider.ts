@@ -1,5 +1,5 @@
 import { IndexeddbPersistence } from 'y-indexeddb';
-import type * as Y from 'yjs';
+import * as Y from 'yjs';
 import { type LiveblocksErrorContext, createClient } from '@liveblocks/client';
 import { getYjsProviderForRoom } from '@liveblocks/yjs';
 import { z } from 'zod';
@@ -280,6 +280,23 @@ async function restoreInTime(
   }
 }
 
+/**
+ * Keeps the store's `copy` in step with the room's document: `saved` when IndexedDB restored a copy
+ * this phone kept, and `current` once Liveblocks has synced it, which it never undoes. Liveblocks'
+ * Yjs provider is `loading` until its first sync since the room opened.
+ */
+function followCopy(doc: Y.Doc, yjs: YjsSyncStatus, store: Pick<ReceiptStore, 'setCopy'>): void {
+  // A document nothing was ever written to has an empty state vector, which encodes as one byte.
+  store.setCopy(Y.encodeStateVector(doc).byteLength > 1 ? 'saved' : 'none');
+  function check() {
+    if (yjs.getStatus() === 'loading') return;
+    yjs.off('status', check);
+    store.setCopy('current');
+  }
+  yjs.on('status', check);
+  check();
+}
+
 /** What the room reads of the Yjs provider's sync status. */
 type YjsSyncStatus = {
   readonly getStatus: () => 'loading' | 'synchronizing' | 'synchronized';
@@ -345,6 +362,7 @@ export async function openRoom(
   }
 
   const store = new ReceiptStore(doc, deps.newItemId);
+  followCopy(doc, liveblocks.yjs, store);
   const { awareness } = liveblocks.yjs;
   followWhoIsHere(liveblocks.room, awareness, doc.clientID, store);
   liveblocks.room.connect();

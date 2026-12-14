@@ -11,6 +11,7 @@ import {
   type RoomMeta,
   type RoomMetaFields,
   type RoomSnapshot,
+  type ReceiptCopy,
   type WhoIsHere,
   findParticipant,
   parseItemId,
@@ -146,6 +147,7 @@ export class ReceiptStore {
   private readonly claims: Y.Map<unknown>;
   private listeners = new Set<() => void>();
   private whoIsHere: WhoIsHere = { status: 'opening' };
+  private copy: ReceiptCopy = 'none';
   private snapshot: RoomSnapshot;
   /** The room's details as last read, kept while what's stored is unchanged. */
   private storedMeta:
@@ -176,6 +178,13 @@ export class ReceiptStore {
   };
 
   readonly getSnapshot = (): RoomSnapshot => this.snapshot;
+
+  /** Which copy of the receipt the phone holds, which the room's provider tracks. */
+  setCopy(copy: ReceiptCopy): void {
+    if (copy === this.copy) return;
+    this.copy = copy;
+    this.publish();
+  }
 
   /** Who's in the room with you now, which the room's provider works out from Liveblocks. */
   setWhoIsHere(whoIsHere: WhoIsHere): void {
@@ -327,6 +336,7 @@ export class ReceiptStore {
       ...meta,
       participants,
       items,
+      copy: this.copy,
       whoIsHere: this.whoIsHere,
     };
   }

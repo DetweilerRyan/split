@@ -192,6 +192,7 @@ function snapshotOf(r: Receipt): RoomSnapshot {
   const itemFields = receiptItemFieldsSchema(meta.currency);
   return {
     ...meta,
+    copy: 'current',
     whoIsHere: { status: 'online', here: [] },
     participants,
     items: r.items.map((item, order) => ({

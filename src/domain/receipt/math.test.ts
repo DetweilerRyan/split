@@ -48,6 +48,7 @@ describe('receipt currency math', () => {
         rate: 0,
         rateDate: '',
       }),
+      copy: 'current',
       whoIsHere: { status: 'online', here: [] },
       participants: [
         { id: ryan, name: 'Ryan', colorIdx: 0 },
@@ -105,6 +106,7 @@ describe('receipt currency math', () => {
         rate: 1.085,
         rateDate: '2026-01-02',
       }),
+      copy: 'current',
       whoIsHere: { status: 'online', here: [] },
       participants: [{ id: ryan, name: 'Ryan', colorIdx: 0 }],
       items: [
@@ -146,6 +148,7 @@ function makeSnapshot(
   const itemFields = receiptItemFieldsSchema(meta.currency);
   return {
     ...meta,
+    copy: 'current',
     whoIsHere: { status: 'online', here: [] },
     participants: labels.map((label, colorIdx) => ({ id: id(label), name: label, colorIdx })),
     items: amounts.map((eur, order) => ({
