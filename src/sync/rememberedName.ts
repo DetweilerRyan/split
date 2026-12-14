@@ -1,4 +1,4 @@
-import { participantId } from '../domain/receipt/roomSnapshot';
+import { nameKey } from '../domain/receipt/roomSnapshot';
 
 // The one name this phone remembers for whoever uses it, across every room, kept in the device's
 // storage so joining another receipt can offer it. Storage changes without React knowing, so
@@ -47,7 +47,7 @@ export function createRememberedName(deps: RememberedNameDeps) {
      */
     read(): string | null {
       const stored = device.storage().getItem(REMEMBERED_NAME_KEY);
-      return stored === null || participantId(stored) === null ? null : stored;
+      return stored === null || nameKey(stored) === null ? null : stored;
     },
 
     /** Remembers `name` in place of any name before, and tells this tab, unless it's the same. */

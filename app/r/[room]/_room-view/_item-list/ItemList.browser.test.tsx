@@ -4,10 +4,11 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { amountSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
-import { type ReceiptItem, itemIdSchema, participantIdSchema } from '@/domain/receipt/roomSnapshot';
+import { type ReceiptItem, itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { ItemList } from './ItemList';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 import { fakeViewerLocale } from '../viewerLocale.testing';
+import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 
 /** An item's price as the room reads it from the number stored. */
 function price(stored: number) {
@@ -16,16 +17,15 @@ function price(stored: number) {
 
 const euro = currencyCodeSchema.decode('EUR');
 const yen = currencyCodeSchema.decode('JPY');
-const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
-const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 } as const;
-const kim = { id: participantIdSchema.parse('p-kim'), name: 'Kim', colorIdx: 2 } as const;
+const alex = { id: personIdFor('alex'), name: 'Alex', colorIdx: 0 } as const;
+const sam = { id: personIdFor('sam'), name: 'Sam', colorIdx: 1 } as const;
+const kim = { id: personIdFor('kim'), name: 'Kim', colorIdx: 2 } as const;
 
 const tortilla: ReceiptItem = {
   id: itemIdSchema.parse('item-0'),
   name: 'Tortilla',
   en: '',
   eur: price(12),
-  order: 0,
   claims: { [alex.id]: true },
 };
 const bread: ReceiptItem = {
@@ -33,16 +33,14 @@ const bread: ReceiptItem = {
   name: 'Bread',
   en: '',
   eur: price(3),
-  order: 1,
   claims: { [sam.id]: true },
 };
-const gone = participantIdSchema.parse('p-gone');
+const gone = personIdFor('gone');
 const cake: ReceiptItem = {
   id: itemIdSchema.parse('item-3'),
   name: 'Cake',
   en: '',
   eur: price(5),
-  order: 3,
   claims: { [gone]: true },
 };
 const water: ReceiptItem = {
@@ -50,7 +48,6 @@ const water: ReceiptItem = {
   name: 'Water',
   en: '',
   eur: price(2),
-  order: 2,
   claims: {},
 };
 
@@ -161,7 +158,7 @@ describe('ItemList', () => {
   it("passes a row's claim on, for you", async () => {
     const { row, onClaim } = await renderList();
     await userEvent.click(row('Water'));
-    expect(onClaim).toHaveBeenCalledExactlyOnceWith('item-2', 'p-alex');
+    expect(onClaim).toHaveBeenCalledExactlyOnceWith('item-2', alex.id);
   });
 
   describe('saying how each row is shared', () => {
@@ -170,7 +167,6 @@ describe('ItemList', () => {
       name: 'Dessert',
       en: '',
       eur: price(10),
-      order: 4,
       claims: { [alex.id]: true, [sam.id]: true, [kim.id]: true },
     };
 

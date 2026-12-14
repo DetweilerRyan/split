@@ -1,3 +1,4 @@
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { defaultCurrencyCode } from '@/domain/money/currency';
 import { type Locator, page, userEvent } from 'vitest/browser';
@@ -13,19 +14,16 @@ import { EMPTY_SNAPSHOT } from '@/sync/receiptStore.testing';
 import { ReceiptSummary } from './ReceiptSummary';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
-// €15.50 of items and a €2 card tip: €17.50 on the card. Its details are written as the room
-// stores them, and `details` adds to them.
+// €15.50 of items and a €2 card tip: €17.50 on the card. Its details are written by the names
+// the room reads them by, and `details` adds to them.
 function receiptWith(
   details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
 ): RoomSnapshot {
   return {
     ...EMPTY_SNAPSHOT,
-    ...roomMetaSchema.parse({
-      title: 'Trattoria Da Enzo',
-      currency: 'EUR',
-      cardTipEur: 2,
-      ...details,
-    }),
+    ...roomMetaSchema.parse(
+      storedDetails({ title: 'Trattoria Da Enzo', currency: 'EUR', cardTipEur: 2, ...details }),
+    ),
     items: [
       {
         id: itemIdSchema.parse('item-0'),
@@ -33,7 +31,6 @@ function receiptWith(
           name: 'Pizza',
           en: '',
           eur: 10,
-          order: 0,
         }),
         claims: {},
       },
@@ -43,7 +40,6 @@ function receiptWith(
           name: 'Wine',
           en: '',
           eur: 5.5,
-          order: 1,
         }),
         claims: {},
       },

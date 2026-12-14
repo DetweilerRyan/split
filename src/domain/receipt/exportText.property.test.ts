@@ -4,19 +4,19 @@ import { describe, expect, it } from 'vitest';
 import {
   type RoomSnapshot,
   itemIdSchema,
-  participantIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from './roomSnapshot';
 import { buildExportText } from './exportText';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
 import { testLocale } from '@/domain/locale/locale.testing';
+import { personIdFor } from './roomSnapshot.testing';
 
 const names = ['Ana', 'Ben', 'Cy', 'Dee'] as const;
 
 /** The participant id of the participant named `name`. */
 function idOf(name: string) {
-  return participantIdSchema.parse(`p-${name.toLowerCase()}`);
+  return personIdFor(name.toLowerCase());
 }
 
 /** Currencies with 0, 2 and 3 decimals, which change how many minor units an amount has. */
@@ -76,9 +76,7 @@ function snapshotOf(r: Receipt): RoomSnapshot {
       cashTipEur: 0,
       bankUsd: 0,
       currency: r.currency.code,
-      displayCurrency: r.conversion.displayCurrency,
-      rate: r.conversion.rate,
-      rateDate: '',
+      exchange: { currency: r.conversion.displayCurrency, rate: r.conversion.rate, date: '' },
     }),
     copy: 'current',
     whoIsHere: { status: 'online', here: [] },

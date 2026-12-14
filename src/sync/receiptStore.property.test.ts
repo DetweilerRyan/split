@@ -5,7 +5,7 @@ import { maxAmount } from '../domain/money/amount';
 import { currencyCodeSchema, fromMinor, toMinor } from '../domain/money/currency';
 import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
 import { seedUpdate } from './seedCodec';
-import { storeOver } from './receiptStore.testing';
+import { personIdsInTurn, storeOver } from './receiptStore.testing';
 
 // Ids that never start `item-`, the form an empty id is stored as, so every id stays distinct.
 const itemId = fc.oneof(fc.constant(''), fc.stringMatching(/^[a-z0-9]{1,12}$/));
@@ -60,7 +60,7 @@ describe('reading back a room the server wrote from a seed', () => {
     fc.assert(
       fc.property(seed, (receiptSeed) => {
         const doc = new Y.Doc();
-        Y.applyUpdate(doc, seedUpdate(receiptSeed));
+        Y.applyUpdate(doc, seedUpdate(receiptSeed, personIdsInTurn()));
         const store = storeOver(doc);
 
         expect(store.getSnapshot().items.map(({ id, name }) => ({ id, name }))).toStrictEqual(
@@ -110,11 +110,13 @@ function phonesOpening(roster: readonly string[]): readonly Phone[] {
       roster,
       items: [{ id: 'item-0', name: 'Fries', en: 'Fries', eur: 4 }],
     }),
+    personIdsInTurn(),
   );
-  return Array.from({ length: PHONES }, () => {
+  return Array.from({ length: PHONES }, (_phone, index) => {
     const doc = new Y.Doc();
     Y.applyUpdate(doc, written);
-    return { doc, store: storeOver(doc) };
+    // The server is phone 0, so each of these makes ids of its own.
+    return { doc, store: storeOver(doc, index + 1) };
   });
 }
 

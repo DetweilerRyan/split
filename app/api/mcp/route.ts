@@ -2,6 +2,7 @@ import { createMcpHandler } from 'mcp-handler';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
+import { createParticipantId } from '@/domain/receipt/roomSnapshot';
 import { type GuardMcpConfig, guardMcp } from './_mcp-route/mcpGuard';
 import {
   type CreateReceiptRoomDeps,
@@ -49,6 +50,11 @@ const roomDeps: CreateReceiptRoomDeps = {
   randomUUID: () => crypto.randomUUID(),
 };
 
+/** Makes the id of each person a new room's roster adds. */
+function newPersonId() {
+  return createParticipantId(() => crypto.randomUUID());
+}
+
 const handler = createMcpHandler(
   (server) => {
     server.registerTool(
@@ -64,7 +70,7 @@ const handler = createMcpHandler(
         createReceiptRoom(
           roomDeps,
           new URL(ctx.http?.req?.url ?? 'https://split.detweiler.me').origin,
-          seedUpdate(seed),
+          seedUpdate(seed, newPersonId),
         ),
     );
 

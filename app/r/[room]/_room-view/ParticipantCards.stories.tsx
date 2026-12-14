@@ -1,3 +1,4 @@
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useEffect, useState } from 'react';
 import { expect, waitFor } from 'storybook/test';
@@ -12,11 +13,17 @@ const jameson = participantNamed('Jameson', 1);
 
 /**
  * Ryan ate €100 and Jameson €37 of a €140 card payment (€3 card tip), with a €10 cash tip. `meta`
- * adds to or changes the room's details, as the room stores them.
+ * adds to or changes the room's details, by the names the room reads them by.
  */
 function dinnerWith(meta: Readonly<Record<string, unknown>>) {
   return roomSnapshotOf({
-    meta: { title: 'Dinner', currency: 'EUR', cardTipEur: 3, cashTipEur: 10, ...meta },
+    meta: storedDetails({
+      title: 'Dinner',
+      currency: 'EUR',
+      cardTipEur: 3,
+      cashTipEur: 10,
+      ...meta,
+    }),
     participants: [ryan, jameson],
     items: [
       { name: 'Meal A', eur: 100, claimedBy: [ryan] },

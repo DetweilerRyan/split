@@ -1,3 +1,4 @@
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
 import { participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
@@ -6,10 +7,16 @@ import { fakeViewerLocale } from './viewerLocale.testing';
 
 const ryan = participantNamed('Ryan', 0);
 
-/** A €137 dinner with a €3 card tip. `meta` adds to or changes its details, as the room stores them. */
+/** A €137 dinner with a €3 card tip. `meta` adds to or changes its details, by the names the room reads them by. */
 function dinnerWith(meta: Readonly<Record<string, unknown>>) {
   return roomSnapshotOf({
-    meta: { title: 'Trattoria Da Enzo', currency: 'EUR', total: 137, cardTipEur: 3, ...meta },
+    meta: storedDetails({
+      title: 'Trattoria Da Enzo',
+      currency: 'EUR',
+      total: 137,
+      cardTipEur: 3,
+      ...meta,
+    }),
     participants: [ryan],
     items: [
       { name: 'Meal A', eur: 100, claimedBy: [ryan] },

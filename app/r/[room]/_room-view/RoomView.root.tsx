@@ -7,7 +7,7 @@ import { createScheduler } from '@/utils/scheduler';
 import { type RoomLoads, createRoomLoads } from './roomLoads';
 import { useBuiltFor } from './useBuiltFor';
 import { useRetained } from './useRetained';
-import { createItemId } from '@/domain/receipt/roomSnapshot';
+import { createItemId, createParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { decodeRoomParam } from '@/domain/room/roomPath';
 import { parsePublicEnv } from '@/env';
@@ -157,6 +157,7 @@ function browserServices() {
       randomUUID: () => crypto.randomUUID(),
     }),
     newItemId: () => createItemId(now(), Math.random()),
+    newPersonId: () => createParticipantId(() => crypto.randomUUID()),
   };
   const slotsDeps: Omit<RoomSlotsDeps, 'store'> = {
     rateFetcher: {

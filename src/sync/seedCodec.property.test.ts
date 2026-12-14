@@ -4,7 +4,9 @@ import * as Y from 'yjs';
 import { maxAmount } from '../domain/money/amount';
 import { currencyCodeSchema, fromMinor, toMinor } from '../domain/money/currency';
 import { type ReceiptSeed, receiptSeedSchema } from '../domain/receipt/receiptSeed';
-import { participantId } from '../domain/receipt/roomSnapshot';
+import { nameKey } from '../domain/receipt/roomSnapshot';
+import { readPeople } from '../domain/room/roomDocument';
+import { personIdsInTurn } from './receiptStore.testing';
 import { seedUpdate } from './seedCodec';
 
 // Ids that never start `item-`, the form an empty id is stored as, so every id stays distinct.
@@ -118,7 +120,7 @@ const constructorItem = receiptSeedSchema.parse({
 /** The room the server writes for `receipt`, as a browser that joins it reads it. */
 function roomFrom(receipt: ReceiptSeed): Y.Doc {
   const doc = new Y.Doc();
-  Y.applyUpdate(doc, seedUpdate(receipt));
+  Y.applyUpdate(doc, seedUpdate(receipt, personIdsInTurn()));
   return doc;
 }
 
@@ -136,12 +138,11 @@ describe("a new room's document as one update", () => {
 
         const { items } = receiptSeedSchema.encode(receipt);
         expect(doc.getMap('items').size).toBe(items.length);
-        items.forEach(({ id, name, en, eur }, order) => {
+        expect(doc.getArray('itemOrder').toArray()).toStrictEqual(items.map(({ id }) => id));
+        items.forEach(({ id, name, en, eur }) => {
           // toEqual, not toStrictEqual: an item id such as "constructor" is an own key of the
           // map's JSON, which toStrictEqual compares as the object's type.
           expect(storedJson(doc, 'items', id)).toEqual({
-            id,
-            order,
             // A receipt may print no name: the item is then stored as "Receipt Item".
             name: name !== '' ? name : 'Receipt Item',
             en,
@@ -159,15 +160,19 @@ describe("a new room's document as one update", () => {
     );
   });
 
-  it('holds one participant for each person the roster names, however often it names them', () => {
+  it('holds one person for each name the roster gives, however often, in its order, as first written', () => {
     fc.assert(
       fc.property(seed, (receipt) => {
         const doc = roomFrom(receipt);
 
-        const ids = receipt.roster.flatMap((name) => participantId(name) ?? []);
-        expect([...doc.getMap('participants').keys()].toSorted()).toStrictEqual(
-          [...new Set(ids)].toSorted(),
+        const named = receipt.roster.filter((name) => nameKey(name) !== null);
+        const firsts = named.filter(
+          (name, index) => named.findIndex((other) => nameKey(other) === nameKey(name)) === index,
         );
+        expect(readPeople(doc).map(({ name }) => name)).toStrictEqual(
+          firsts.map((name) => name.trim()),
+        );
+        expect(doc.getArray('joinOrder').length).toBe(firsts.length);
       }),
     );
   });
@@ -211,17 +216,21 @@ describe("a new room's document as one update", () => {
     );
   });
 
-  it('holds a display currency, rate and date only when the seed has a display currency', () => {
+  it('holds the exchange, as one value, only when the seed has a display currency', () => {
     fc.assert(
       fc.property(seed, (receipt) => {
         const meta = roomFrom(receipt).getMap('meta');
 
         const stored = receiptSeedSchema.encode(receipt);
-        expect(['displayCurrency', 'rate', 'rateDate'].map((key) => meta.get(key))).toStrictEqual(
+        expect(meta.get('exchange')).toStrictEqual(
           // A missing rate is stored as 0, and a missing date as no date.
           stored.displayCurrency !== undefined
-            ? [stored.displayCurrency, stored.rate ?? 0, stored.rateDate ?? '']
-            : [undefined, undefined, undefined],
+            ? {
+                currency: stored.displayCurrency,
+                rate: stored.rate ?? 0,
+                date: stored.rateDate ?? '',
+              }
+            : undefined,
         );
       }),
     );

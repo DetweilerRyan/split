@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { IdentityModal } from './IdentityModal';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 
-const alex = { id: participantIdSchema.parse('p-alex'), name: 'Alex', colorIdx: 0 } as const;
-const sam = { id: participantIdSchema.parse('p-sam'), name: 'Sam', colorIdx: 1 } as const;
+const alex = { id: personIdFor('alex'), name: 'Alex', colorIdx: 0 } as const;
+const sam = { id: personIdFor('sam'), name: 'Sam', colorIdx: 1 } as const;
 /** How long the refusal stays empty before it's said, as a test sets it. */
 const REFUSAL_GAP_MS = 100;
 
@@ -41,7 +41,7 @@ describe('IdentityModal', () => {
   it('selects the person you pick, then closes', async () => {
     const { screen, onSelect, onClose } = await renderModal();
     await userEvent.click(screen.getByRole('button', { name: 'Sam', exact: true }));
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith('p-sam');
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(sam.id);
     await expect.poll(() => onClose.mock.calls.length).toBe(1);
   });
 
@@ -123,7 +123,7 @@ describe('IdentityModal', () => {
   it('removes the person whose remove button you press', async () => {
     const { screen, onRemove } = await renderModal();
     await userEvent.click(screen.getByRole('button', { name: 'Remove Alex' }));
-    expect(onRemove).toHaveBeenCalledExactlyOnceWith('p-alex');
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith(alex.id);
   });
 
   it('offers no remove button when only one person is on the bill', async () => {
@@ -161,7 +161,7 @@ describe('IdentityModal', () => {
   it('keeps the sheet open while a person is removed', async () => {
     const { screen, onClose, onRemove } = await renderModal();
     await userEvent.click(screen.getByRole('button', { name: 'Remove Alex' }));
-    expect(onRemove).toHaveBeenCalledExactlyOnceWith('p-alex');
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith(alex.id);
     await expect.element(screen.getByRole('dialog')).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
   });

@@ -569,9 +569,10 @@
     // dependency-direction.md lists both. Each regex matches a package and its subpaths, not a
     // relative path such as './y-axis', which a gitignore-style "y-*" group would.
     {
-      // #94: no React, Next, icons, Yjs, sync providers, browser storage or server packages in
-      // the domain. jsx-filename-extension with no extensions refuses JSX in every file: JSX
-      // imports react/jsx-runtime with no import statement for no-restricted-imports to see.
+      // #94: no React, Next, icons, sync providers, browser storage or server packages in the
+      // domain. #401 lets it import yjs itself, the room document's types, but no provider.
+      // jsx-filename-extension with no extensions refuses JSX in every file: JSX imports
+      // react/jsx-runtime with no import statement for no-restricted-imports to see.
       "files": ["src/domain/**"],
       "rules": {
         "no-restricted-imports": [
@@ -579,8 +580,8 @@
           {
             "patterns": [
               {
-                "regex": "^(react|react-dom|next|lucide-react|yjs|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
-                "message": "src/domain/ imports only src/domain/, src/utils/ and plain libraries such as zod: no UI, sync, browser storage or server packages (docs/engineering/code-layout.md)."
+                "regex": "^(react|react-dom|next|lucide-react|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
+                "message": "src/domain/ imports only src/domain/, src/utils/, yjs and plain libraries such as zod: no UI, sync provider, browser storage or server packages (docs/engineering/code-layout.md)."
               }
             ]
           }

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { participantIdSchema } from '../domain/receipt/roomSnapshot';
 import { roomIdSchema } from '../domain/room/roomId';
 import { fakeDevice } from './deviceStorage.testing';
 import { createSavedIdentity, savedIdentityKey } from './savedIdentity';
+import { personIdFor } from '../domain/receipt/roomSnapshot.testing';
 
 const roomId = roomIdSchema.parse('split-k3x9');
-const sam = participantIdSchema.parse('p-sam');
+const sam = personIdFor('sam');
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -28,7 +28,7 @@ describe('reading the saved identity', () => {
   it('reads the participant id saved for the room', () => {
     const saved = createSavedIdentity({ device: fakeDevice() });
     saved.save(roomId, sam);
-    expect(saved.read(roomId)).toBe('p-sam');
+    expect(saved.read(roomId)).toBe(sam);
   });
 
   it('reads none when nothing is saved, with no warning', () => {
@@ -37,7 +37,7 @@ describe('reading the saved identity', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it.each(['p-', 'Sam', ''])(
+  it.each(['p-sam', 'Sam', ''])(
     'reads none for a saved %j, which is no participant id, with a warning, and leaves it saved',
     (saved) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -61,13 +61,13 @@ describe('saving an identity', () => {
 
     saved.save(roomId, sam);
 
-    expect(device.items.get('splitsmart-user-split-k3x9')).toBe('p-sam');
+    expect(device.items.get('splitsmart-user-split-k3x9')).toBe(sam);
     expect(onChange).toHaveBeenCalledOnce();
   });
 
   it('tells no one when the identity is saved already', () => {
     const saved = createSavedIdentity({
-      device: fakeDevice({ 'splitsmart-user-split-k3x9': 'p-sam' }),
+      device: fakeDevice({ 'splitsmart-user-split-k3x9': sam }),
     });
     const onChange = vi.fn();
     saved.subscribe(roomId, onChange);
@@ -94,7 +94,7 @@ describe('following the saved identity', () => {
     const onChange = vi.fn();
     createSavedIdentity({ device }).subscribe(roomId, onChange);
 
-    device.anotherTabWrites('splitsmart-user-split-k3x9', 'p-sam');
+    device.anotherTabWrites('splitsmart-user-split-k3x9', sam);
     device.anotherTabWrites(null);
 
     expect(onChange).toHaveBeenCalledTimes(2);
@@ -105,7 +105,7 @@ describe('following the saved identity', () => {
     const onChange = vi.fn();
     createSavedIdentity({ device }).subscribe(roomId, onChange);
 
-    device.anotherTabWrites('splitsmart-user-split-other', 'p-sam');
+    device.anotherTabWrites('splitsmart-user-split-other', sam);
 
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -117,7 +117,7 @@ describe('following the saved identity', () => {
     saved.subscribe(roomId, onChange)();
 
     saved.save(roomId, sam);
-    device.anotherTabWrites('splitsmart-user-split-k3x9', 'p-alex');
+    device.anotherTabWrites('splitsmart-user-split-k3x9', personIdFor('alex'));
 
     expect(onChange).not.toHaveBeenCalled();
   });

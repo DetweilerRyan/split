@@ -1,3 +1,4 @@
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { fakePageHide } from './pageHide.testing';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
@@ -52,7 +53,7 @@ async function renderDrawer(
   const screen = await render(
     <EditReceiptDrawer
       snapshot={{
-        ...roomMetaSchema.parse({ ...receipt, ...details }),
+        ...roomMetaSchema.parse(storedDetails({ ...receipt, ...details })),
         participants: [],
         items: [],
         copy: 'current',

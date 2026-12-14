@@ -1,15 +1,14 @@
 import fc from 'fast-check';
-import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
+import { currencyCodeSchema } from '../money/currency';
 import { amountOrZero, maxAmount } from '../money/amount';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_ITEM_ID,
   createItemId,
   parseItemId,
+  createParticipantId,
+  nameKey,
   parseParticipantId,
-  participantFieldsSchema,
-  participantId,
-  receiptItemFieldsSchema,
   roomMetaSchema,
 } from './roomSnapshot';
 import iso4217 from '../money/iso4217.json' with { type: 'json' };
@@ -41,12 +40,12 @@ function write(c: string, how: Writing): string {
 }
 
 /**
- * Characters an id keeps, each as its id writes it: Latin letters and digits, accented Latin
+ * Characters a name's key keeps, each as its key writes it: Latin letters and digits, accented Latin
  * letters, and letters and digits of other scripts, including an Arabic-Indic digit.
  */
 const kept = [...'abcdefghijklmnopqrstuvwxyz0123456789kéëøßñ李王мжبع٣'];
 
-/** A word of `letters`, from the characters an id keeps, written in any of those ways. */
+/** A word of `letters`, from the characters a key keeps, written in any of those ways. */
 function wordOf(letters: fc.Arbitrary<readonly string[]>) {
   return fc
     .tuple(
@@ -59,16 +58,8 @@ function wordOf(letters: fc.Arbitrary<readonly string[]>) {
     }));
 }
 
-/** A word of the characters an id keeps, written in any of those ways. */
+/** A word of the characters a key keeps, written in any of those ways. */
 const word = wordOf(fc.array(fc.constantFrom(...kept), { minLength: 1 }));
-
-/** A word whose id isn't `p`: two characters or more, or one that isn't `p`. */
-const notP = wordOf(
-  fc.oneof(
-    fc.array(fc.constantFrom(...kept), { minLength: 2 }),
-    fc.constantFrom(...kept.filter((c) => c !== 'p')).map((c) => [c]),
-  ),
-);
 
 /**
  * Characters with no letter or digit in them: spacing, punctuation, hyphens, symbols and emoji.
@@ -80,7 +71,7 @@ const separator = fc.string({
   minLength: 1,
 });
 
-/** A name as a person might type it, starting with a `first` word, with the id it should give. */
+/** A name as a person might type it, starting with a `first` word, with the key it should give. */
 function nameOf(first: typeof word) {
   return fc
     .record({
@@ -99,34 +90,39 @@ function nameOf(first: typeof word) {
         before +
         words.map((w) => w.written).reduce((acc, w, i) => acc + between[(i - 1) % 3] + w) +
         after,
-      id: `p-${words.map((w) => w.id).join('-')}`,
+      id: words.map((w) => w.id).join('-'),
     }));
 }
 
-/** A name as a person might type it, with the id it should give. */
+/** A name as a person might type it, with the key it should give. */
 const name = nameOf(word);
-
-/** A name whose first word isn't `p`, so that dropping its `p-` doesn't leave another id. */
-const notPName = nameOf(notP);
 
 /** A name with no letter or digit, including combining marks with nothing to attach to. */
 const nameless = fc.string({
   unit: fc.constantFrom(...symbols, '\u{1F389}', '́', '̈'),
 });
 
-describe('participantId', () => {
-  it('gives every way of writing a name the same id: its words, lower-cased, joined by hyphens', () => {
+describe('nameKey', () => {
+  it('gives every way of writing a name the same key: its words, lower-cased, joined by hyphens', () => {
     fc.assert(
       fc.property(name, ({ written, id }) => {
-        expect(participantId(written)).toBe(id);
+        expect(nameKey(written)).toBe(id);
       }),
     );
   });
 
-  it('gives no id for a name with no letter or digit', () => {
+  it('gives no key for a name with no letter or digit', () => {
     fc.assert(
       fc.property(nameless, (written) => {
-        expect(participantId(written)).toBeNull();
+        expect(nameKey(written)).toBeNull();
+      }),
+    );
+  });
+
+  it('gives a key for any text with a letter or digit in it, so it names someone', () => {
+    fc.assert(
+      fc.property(someone, (written) => {
+        expect(nameKey(written)).not.toBeNull();
       }),
     );
   });
@@ -148,51 +144,29 @@ const someone = fc
 /** One UTF-16 code unit, which is what an item id's 64-character limit counts. */
 const codeUnit = fc.integer({ min: 0, max: 0xffff }).map((code) => String.fromCharCode(code));
 
-/**
- * Strings that look like a participant id but aren't one: an id with another prefix, an empty
- * word, a word joined by something other than `-`, or `p-` on its own.
- */
+/** Strings that look like a person id but aren't one. */
 const notAnId = fc.oneof(
-  fc
-    .oneof(
-      {
-        arbitrary: fc.tuple(name, fc.constantFrom('P-', 'p_', 'p', 'q-', '-', ' p-', 'pp-', 'p–')),
-        weight: 8,
-      },
-      // Dropping the prefix of `p-p-a`, a name whose first word is "p", leaves `p-a`, an id, so
-      // with no prefix the first word is anything but "p".
-      { arbitrary: fc.tuple(notPName, fc.constant('')), weight: 1 },
-    )
-    .map(([{ id }, prefix]) => prefix + id.slice(2)),
-  name.map(({ id }) => `${id}-`),
-  name.map(({ id }) => id.replace('p-', 'p--')),
-  fc
-    .tuple(name, fc.constantFrom(' ', '_', '.', '/', '\n'), name)
-    .map(([first, join, second]) => first.id + join + second.id.slice(2)),
-  // `p` on its own, which no name's id less its prefix can be, now that none starts with "p".
-  fc.constantFrom('p-', 'p'),
+  fc.uuid({ version: 4 }).map((uuid) => `urn:split:user:session:${uuid}`),
+  fc.uuid({ version: 4 }).map((uuid) => `urn:split:person:${uuid}x`),
+  fc.uuid({ version: 4 }).map((uuid) => ` urn:split:person:${uuid}`),
+  fc.uuid({ version: 4 }),
+  fc.uuid({ version: 1 }).map((uuid) => `urn:split:person:${uuid}`),
+  name.map(({ id }) => `p-${id}`),
+  fc.string(),
 );
 
 describe('parseParticipantId', () => {
-  it('accepts every id participantId mints, for any name that has a letter or digit', () => {
+  it('accepts every id createParticipantId makes, as it is', () => {
     fc.assert(
-      fc.property(someone, (written) => {
-        const id = participantId(written);
-        expect(id).not.toBeNull();
+      fc.property(fc.uuid({ version: 4 }), (uuid) => {
+        const id = createParticipantId(() => uuid);
+        expect(id).toBe(`urn:split:person:${uuid}`);
         expect(parseParticipantId(id)).toBe(id);
       }),
     );
   });
 
-  it('accepts every id a name written any way gives', () => {
-    fc.assert(
-      fc.property(name, ({ id }) => {
-        expect(parseParticipantId(id)).toBe(id);
-      }),
-    );
-  });
-
-  it("refuses a string that isn't p- and words joined by -", () => {
+  it("refuses a string that isn't urn:split:person: and a version 4 UUID", () => {
     fc.assert(
       fc.property(notAnId, (value) => {
         expect(parseParticipantId(value)).toBeNull();
@@ -264,81 +238,6 @@ describe('createItemId', () => {
   });
 });
 
-/** Any finite number but minus zero, which reads as 0. */
-const finite = fc.double({ noNaN: true, noDefaultInfinity: true }).map((n) => (n === 0 ? 0 : n));
-
-/**
- * Anything a device could store: a value of any kind, a number of any kind, text that holds a
- * number, and text that doesn't.
- */
-const stored = fc.oneof(
-  fc.anything(),
-  fc.double(),
-  fc.double().map(String),
-  fc.string(),
-  fc.constantFrom(null, undefined, true, -0, '-0', ''),
-);
-
-describe("an item's order", () => {
-  it('reads a finite number, as itself or written as text, as itself', () => {
-    fc.assert(
-      fc.property(finite, fc.boolean(), (order, asText) => {
-        expect(
-          receiptItemFieldsSchema(defaultCurrencyCode).parse({
-            order: asText ? String(order) : order,
-          }).order,
-        ).toBe(order);
-      }),
-    );
-  });
-
-  it('reads anything stored as a finite number, so the items always sort', () => {
-    fc.assert(
-      fc.property(stored, (order) => {
-        expect(
-          Number.isFinite(receiptItemFieldsSchema(defaultCurrencyCode).parse({ order }).order),
-        ).toBe(true);
-      }),
-    );
-  });
-});
-
-describe("a participant's colour", () => {
-  it('reads a whole number of at least 0, as itself or written as text, as itself', () => {
-    fc.assert(
-      fc.property(fc.maxSafeNat(), fc.boolean(), (colorIdx, asText) => {
-        expect(
-          participantFieldsSchema.parse({ colorIdx: asText ? String(colorIdx) : colorIdx })
-            .colorIdx,
-        ).toBe(colorIdx);
-      }),
-    );
-  });
-
-  it('reads anything stored as a whole number of at least 0', () => {
-    fc.assert(
-      fc.property(stored, (colorIdx) => {
-        const read = participantFieldsSchema.parse({ colorIdx }).colorIdx;
-        expect(Number.isSafeInteger(read) && read >= 0 && !Object.is(read, -0)).toBe(true);
-      }),
-    );
-  });
-
-  it('reads a negative or fractional number as 0', () => {
-    fc.assert(
-      fc.property(
-        fc.oneof(
-          fc.double({ max: -Number.MIN_VALUE, noNaN: true }),
-          fc.integer().map((n) => n + 0.5),
-        ),
-        (colorIdx) => {
-          expect(participantFieldsSchema.parse({ colorIdx }).colorIdx).toBe(0);
-        },
-      ),
-    );
-  });
-});
-
 /** Every current and historic ISO 4217 code, which the room reads, in every runtime. */
 const KNOWN = new Set(iso4217.known);
 
@@ -363,9 +262,9 @@ describe("a room's currencies", () => {
       fc.property(storedCode, (written) => {
         const code = written.toUpperCase();
         const known = KNOWN.has(code);
-        expect(roomMetaSchema.parse({ currency: written, displayCurrency: written })).toMatchObject(
-          { currency: known ? code : 'USD', displayCurrency: known ? code : null },
-        );
+        expect(
+          roomMetaSchema.parse({ currency: written, exchange: { currency: written } }),
+        ).toMatchObject({ currency: known ? code : 'USD', displayCurrency: known ? code : null });
       }),
     );
   });

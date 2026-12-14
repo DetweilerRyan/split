@@ -6,40 +6,42 @@ import {
   type RoomMeta,
   type RoomSnapshot,
   itemIdSchema,
-  participantIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 import { ParticipantCards } from './ParticipantCards';
 import { fakeViewerLocale } from './viewerLocale.testing';
+import { personIdFor, storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 
-const ryan = participantIdSchema.parse('p-ryan');
-const jameson = participantIdSchema.parse('p-jameson');
+const ryan = personIdFor('ryan');
+const jameson = personIdFor('jameson');
 
 // Ryan ate €100 and Jameson €37 of a €140 card payment (€3 card tip) with a €10 cash tip, and the
-// bank charged $154: €1 = $1.1. Tips split by what each person ate. Its details are written as the
-// room stores them, and `details` changes them.
+// bank charged $154: €1 = $1.1. Tips split by what each person ate. Its details are written by the
+// names the room reads them by, and `details` changes them.
 function dinnerWith(
   details: Partial<Readonly<Record<keyof RoomMeta, unknown>>> = {},
 ): RoomSnapshot {
   return {
-    ...roomMetaSchema.parse({
-      title: 'Dinner',
-      address: '',
-      phone: '',
-      website: '',
-      purchasedAt: '',
-      mealType: '',
-      cardTipEur: 3,
-      cashTipEur: 10,
-      bankUsd: 154,
-      currency: 'EUR',
-      displayCurrency: 'USD',
-      rate: 0,
-      rateDate: '',
-      ...details,
-    }),
+    ...roomMetaSchema.parse(
+      storedDetails({
+        title: 'Dinner',
+        address: '',
+        phone: '',
+        website: '',
+        purchasedAt: '',
+        mealType: '',
+        cardTipEur: 3,
+        cashTipEur: 10,
+        bankUsd: 154,
+        currency: 'EUR',
+        displayCurrency: 'USD',
+        rate: 0,
+        rateDate: '',
+        ...details,
+      }),
+    ),
     participants: [
       { id: ryan, name: 'Ryan', colorIdx: 0 },
       { id: jameson, name: 'Jameson', colorIdx: 1 },
@@ -51,7 +53,6 @@ function dinnerWith(
           name: 'Meal A',
           en: '',
           eur: 100,
-          order: 0,
         }),
         claims: { [ryan]: true },
       },
@@ -61,7 +62,6 @@ function dinnerWith(
           name: 'Meal B',
           en: '',
           eur: 37,
-          order: 1,
         }),
         claims: { [jameson]: true },
       },

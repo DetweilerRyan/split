@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { ToastContext } from './Toast';
-import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { amountSchema } from '@/domain/money/amount';
@@ -13,8 +12,13 @@ import { fakeScheduler } from '@/utils/scheduler.testing';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import { REMEMBERED_NAME_KEY, createRememberedName } from '@/sync/rememberedName';
 import { createSavedIdentity } from '@/sync/savedIdentity';
-import { storeOver } from '@/sync/receiptStore.testing';
+import { personIdNumbered, storeOver } from '@/sync/receiptStore.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
+
+// The ids the room gives Alex and Sam, added in turn, and Jamie, who joins after them.
+const alexId = personIdNumbered(1);
+const samId = personIdNumbered(2);
+const jamieId = personIdNumbered(3);
 
 // Each fake shows what RoomView gives it, and offers a button for each callback it's handed, so
 // these tests check only how RoomView wires its slots and hooks together. Each slot's component
@@ -111,7 +115,7 @@ function FakeIdentityModal(props: PropsOf<'identityModal'>) {
       {/* The real sheet closes itself after a pick or a join, so the fake does too. */}
       <button
         onClick={() => {
-          props.onSelect(participantIdSchema.parse('p-sam'));
+          props.onSelect(samId);
           closeAtOnce(props);
         }}
       >
@@ -125,7 +129,7 @@ function FakeIdentityModal(props: PropsOf<'identityModal'>) {
       >
         Join as Jamie
       </button>
-      <button onClick={() => props.onRemove(participantIdSchema.parse('p-sam'))}>Remove Sam</button>
+      <button onClick={() => props.onRemove(samId)}>Remove Sam</button>
       <button onClick={() => closeAtOnce(props)}>Close identity</button>
     </dialog>
   );
@@ -238,7 +242,7 @@ const fakeSlots: RoomSlots = {
  */
 async function renderRoom(
   names: readonly string[] = ['Alex', 'Sam'],
-  saved: string | null = 'p-alex',
+  saved: string | null = alexId,
   remembered: string | null = null,
 ) {
   // The heading's details have no setter, as only an assistant writes them, so they go straight
@@ -341,9 +345,9 @@ describe('RoomView', () => {
     const { screen, store } = await renderRoom(['Alex', 'Sam'], null);
     store.setWhoIsHere({
       status: 'online',
-      here: [{ id: '9', name: 'Sam', participantId: participantIdSchema.parse('p-sam') }],
+      here: [{ id: '9', name: 'Sam', participantId: samId }],
     });
-    await expect.element(screen.getByText('Here now: p-sam')).toBeVisible();
+    await expect.element(screen.getByText(`Here now: ${samId}`)).toBeVisible();
     await expect.element(screen.getByRole('button', { name: 'Join as Alex' })).toBeVisible();
   });
 
@@ -351,7 +355,7 @@ describe('RoomView', () => {
     const { screen, store } = await renderRoom(['Alex', 'Sam'], null);
     store.setWhoIsHere({ status: 'online', here: [] });
     await userEvent.click(screen.getByRole('button', { name: 'Join as Sam' }));
-    await expect.element(screen.getByText('You are p-sam')).toBeVisible();
+    await expect.element(screen.getByText(`You are ${samId}`)).toBeVisible();
     await expect.element(screen.getByRole('main', { name: 'Joining' })).not.toBeInTheDocument();
   });
 
@@ -359,7 +363,7 @@ describe('RoomView', () => {
     const { screen, store } = await renderRoom(['Alex', 'Sam'], null);
     store.setWhoIsHere({ status: 'online', here: [] });
     await userEvent.click(screen.getByRole('button', { name: 'Join with a new name' }));
-    await expect.element(screen.getByText('You are p-jamie')).toBeVisible();
+    await expect.element(screen.getByText(`You are ${jamieId}`)).toBeVisible();
     await expect.element(screen.getByText('Cards for 3 people')).toBeVisible();
   });
 
@@ -379,7 +383,7 @@ describe('RoomView', () => {
     const { screen, store, device } = await renderRoom(['Alex', 'Sam'], null, 'Big Mac Mia');
     store.setWhoIsHere({ status: 'online', here: [] });
     await userEvent.click(screen.getByRole('button', { name: 'Join as Sam, remembering' }));
-    await expect.element(screen.getByText('You are p-sam')).toBeVisible();
+    await expect.element(screen.getByText(`You are ${samId}`)).toBeVisible();
     expect(device.items.get(REMEMBERED_NAME_KEY)).toBe('Sam');
   });
 
@@ -389,7 +393,7 @@ describe('RoomView', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Join with a new name, remembering' }),
     );
-    await expect.element(screen.getByText('You are p-jamie')).toBeVisible();
+    await expect.element(screen.getByText(`You are ${jamieId}`)).toBeVisible();
     expect(device.items.get(REMEMBERED_NAME_KEY)).toBe('Jamie');
   });
 
@@ -405,34 +409,34 @@ describe('RoomView', () => {
   );
 
   it('keeps the name remembered when the phone goes straight in, as who it was here', async () => {
-    const { screen, device } = await renderRoom(['Alex', 'Sam'], 'p-sam', 'Big Mac Mia');
-    await expect.element(screen.getByText('You are p-sam')).toBeVisible();
+    const { screen, device } = await renderRoom(['Alex', 'Sam'], samId, 'Big Mac Mia');
+    await expect.element(screen.getByText(`You are ${samId}`)).toBeVisible();
     await expect.element(screen.getByRole('main', { name: 'Joining' })).not.toBeInTheDocument();
     expect(device.items.get(REMEMBERED_NAME_KEY)).toBe('Big Mac Mia');
   });
 
   it('shows the joining screen again once you remove who you are, and joining again brings back nothing that was open', async () => {
-    const { screen, store, button, dialog } = await renderRoom(['Alex', 'Sam'], 'p-sam');
+    const { screen, store, button, dialog } = await renderRoom(['Alex', 'Sam'], samId);
     store.setWhoIsHere({ status: 'online', here: [] });
     await button('Edit');
     await button('Who am I');
     await button('Remove Sam');
     await expect.element(screen.getByRole('main', { name: 'Joining' })).toBeVisible();
     await button('Join as Alex');
-    await expect.element(screen.getByText('You are p-alex')).toBeVisible();
+    await expect.element(screen.getByText(`You are ${alexId}`)).toBeVisible();
     await expect.element(dialog('Identity')).not.toBeInTheDocument();
     await expect.element(screen.getByText('Not editing', { exact: true })).toBeVisible();
   });
 
   it('shows the joining screen once someone else removes who you are, closing the sheet you had open for good', async () => {
-    const { screen, store, button, dialog } = await renderRoom(['Alex', 'Sam'], 'p-sam');
+    const { screen, store, button, dialog } = await renderRoom(['Alex', 'Sam'], samId);
     store.setWhoIsHere({ status: 'online', here: [] });
     await button('Share');
     await expect.element(dialog('Share')).toBeVisible();
-    store.removeParticipant(participantIdSchema.parse('p-sam'));
+    store.removeParticipant(samId);
     await expect.element(screen.getByRole('main', { name: 'Joining' })).toBeVisible();
     await button('Join as Alex');
-    await expect.element(screen.getByText('You are p-alex')).toBeVisible();
+    await expect.element(screen.getByText(`You are ${alexId}`)).toBeVisible();
     await expect.element(dialog('Share')).not.toBeInTheDocument();
   });
 
@@ -458,8 +462,8 @@ describe('RoomView', () => {
 
   it('gives the bar and the items who you are', async () => {
     const { screen } = await renderRoom();
-    await expect.element(screen.getByText('You are p-alex')).toBeVisible();
-    await expect.element(screen.getByText('Items for p-alex, not editing')).toBeVisible();
+    await expect.element(screen.getByText(`You are ${alexId}`)).toBeVisible();
+    await expect.element(screen.getByText(`Items for ${alexId}, not editing`)).toBeVisible();
   });
 
   it('sticks the bar to the top of the page, above the content', async () => {
@@ -475,8 +479,8 @@ describe('RoomView', () => {
     await expect.element(dialog('Identity').getByText('Picking among 2 people')).toBeVisible();
     await button('Pick Sam');
     await expect.element(dialog('Identity')).not.toBeInTheDocument();
-    await expect.element(screen.getByText('You are p-sam')).toBeVisible();
-    await expect.element(screen.getByText('Items for p-sam, not editing')).toBeVisible();
+    await expect.element(screen.getByText(`You are ${samId}`)).toBeVisible();
+    await expect.element(screen.getByText(`Items for ${samId}, not editing`)).toBeVisible();
   });
 
   it("saves the identity picker's joins and removals to the room, and closes it", async () => {
@@ -557,7 +561,7 @@ describe('RoomView', () => {
     await button('Edit');
     await expect.element(screen.getByText('Editing', { exact: true })).toBeVisible();
     await expect.element(editor).toBeVisible();
-    await expect.element(screen.getByText('Items for p-alex, editing')).toBeVisible();
+    await expect.element(screen.getByText(`Items for ${alexId}, editing`)).toBeVisible();
     await button('Edit');
     await expect.element(screen.getByText('Not editing', { exact: true })).toBeVisible();
     await expect.element(editor).not.toBeInTheDocument();

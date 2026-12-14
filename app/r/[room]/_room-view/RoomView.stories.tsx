@@ -1,3 +1,4 @@
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, within } from 'storybook/test';
@@ -110,13 +111,16 @@ const whoIsHere = {
   ],
 } as const;
 
-/** The dinner holding `items`, which Ryan, Sam and Jo split. `meta` adds to or changes its details. */
+/**
+ * The dinner holding `items`, which Ryan, Sam and Jo split. `meta` adds to or changes its details,
+ * by the names the room reads them by.
+ */
 function dinnerOf(
   items: readonly StoredItem[],
   meta: Readonly<Record<string, unknown>> = {},
 ): StoredRoom {
   return {
-    meta: { ...details, ...meta },
+    meta: storedDetails({ ...details, ...meta }),
     participants: [ryan, sam, jo],
     items,
     whoIsHere,

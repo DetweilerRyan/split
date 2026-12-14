@@ -8,7 +8,7 @@ import { createRoomId, roomIdSchema } from '../domain/room/roomId';
 import { encodeRoomId, roomPath } from '../domain/room/roomPath';
 import { savedIdentityKey, type SavedIdentityKey } from './savedIdentity';
 import { type OpenRoomConfig, type OpenRoomDeps, openRoom, indexedDbName } from './yjsProvider';
-import { itemIdsInTurn, storeOver } from './receiptStore.testing';
+import { idsInTurn, personIdNumbered, personIdsInTurn, storeOver } from './receiptStore.testing';
 
 /** A seed as an agent writes it. */
 type WrittenSeed = z.input<typeof receiptSeedSchema>;
@@ -21,7 +21,7 @@ function decoded(written: WrittenSeed): ReceiptSeed {
 /** The new room's document the server writes for `written`, as a browser that joins it reads it. */
 function roomFrom(written: WrittenSeed): Y.Doc {
   const doc = new Y.Doc();
-  Y.applyUpdate(doc, seedUpdate(decoded(written)));
+  Y.applyUpdate(doc, seedUpdate(decoded(written), personIdsInTurn()));
   return doc;
 }
 
@@ -91,9 +91,14 @@ describe("a new room's items", () => {
         .getMap('items')
         .toJSON(),
     ).toStrictEqual({
-      soup: { id: 'soup', order: 0, name: 'Soup', en: 'Soup', eur: 4 },
-      bread: { id: 'bread', order: 1, name: 'Bread', en: 'Bread', eur: 2 },
+      soup: { name: 'Soup', en: 'Soup', eur: 4 },
+      bread: { name: 'Bread', en: 'Bread', eur: 2 },
     });
+    expect(
+      roomFrom({ ...written, total: 6, items })
+        .getArray('itemOrder')
+        .toArray(),
+    ).toStrictEqual(['soup', 'bread']);
   });
 
   it('stores an item whose id was empty under the id decoding gave it', () => {
@@ -115,7 +120,7 @@ describe("a new room's items", () => {
 
     const doc = roomFrom({ ...written, total: 4, items });
     expect(doc.getMap('items').toJSON()).toStrictEqual({
-      'item-0': { id: 'item-0', order: 0, name: 'Receipt Item', en: 'Soup', eur: 4 },
+      'item-0': { name: 'Receipt Item', en: 'Soup', eur: 4 },
     });
   });
 
@@ -132,8 +137,6 @@ describe("a new room's items", () => {
     const stored = items.get('constructor');
     assert(stored instanceof Y.Map, 'the item is stored as a map');
     expect(stored.toJSON()).toEqual({
-      id: 'constructor',
-      order: 0,
       name: 'Receipt Item',
       en: '',
       eur: 0,
@@ -159,12 +162,10 @@ describe("a new room's details", () => {
       cashTipEur: 0,
       bankUsd: 0,
       currency: 'EUR',
-      displayCurrency: 'USD',
-      rate: 1.08,
-      rateDate: '2026-11-30',
+      exchange: { currency: 'USD', rate: 1.08, date: '2026-11-30' },
     });
     expect(doc.getMap('items').toJSON()).toStrictEqual({
-      'item-0': { id: 'item-0', order: 0, name: 'Pane', en: 'Bread', eur: 2 },
+      'item-0': { name: 'Pane', en: 'Bread', eur: 2 },
     });
   });
 
@@ -187,20 +188,16 @@ describe("a new room's details", () => {
   it('stores a display currency with no rate as rate 0 and no date', () => {
     const meta = roomFrom({ ...written, displayCurrency: 'eur' }).getMap('meta');
 
-    expect([meta.get('displayCurrency'), meta.get('rate'), meta.get('rateDate')]).toEqual([
-      'EUR',
-      0,
-      '',
-    ]);
+    expect(meta.get('exchange')).toStrictEqual({ currency: 'EUR', rate: 0, date: '' });
   });
 
-  it('stores no display currency, rate or date when the seed has no display currency', () => {
+  it('stores no exchange when the seed has no display currency', () => {
     const meta = roomFrom({ ...written, rate: 1.08, rateDate: '2026-11-01' }).getMap('meta');
 
-    expect(['displayCurrency', 'rate', 'rateDate'].filter((key) => meta.has(key))).toEqual([]);
+    expect(meta.has('exchange')).toBe(false);
   });
 
-  it('stores no display currency, rate or date when the display currency is the receipt currency', () => {
+  it('stores no exchange when the display currency is the receipt currency', () => {
     const meta = roomFrom({
       ...written,
       currency: 'EUR',
@@ -209,18 +206,20 @@ describe("a new room's details", () => {
     }).getMap('meta');
 
     expect(meta.get('currency')).toBe('EUR');
-    expect(['displayCurrency', 'rate', 'rateDate'].filter((key) => meta.has(key))).toEqual([]);
+    expect(meta.has('exchange')).toBe(false);
   });
 });
 
 describe("a new room's roster", () => {
-  it('adds each name as a participant, coloured and listed by its place in the roster', () => {
+  it('adds each name as a person with an id of their own, listed by their place in the roster', () => {
     const doc = roomFrom({ ...written, roster: [' Ana ', 'Bo'] });
+    const [ana, bo] = [personIdNumbered(1), personIdNumbered(2)];
 
-    expect(doc.getMap('participants').toJSON()).toStrictEqual({
-      'p-ana': { id: 'p-ana', name: 'Ana', colorIdx: 0, order: 0 },
-      'p-bo': { id: 'p-bo', name: 'Bo', colorIdx: 1, order: 1 },
+    expect(doc.getMap('persons').toJSON()).toStrictEqual({
+      [ana]: { name: 'Ana' },
+      [bo]: { name: 'Bo' },
     });
+    expect(doc.getArray('joinOrder').toArray()).toStrictEqual([ana, bo]);
   });
 
   it('wraps the colours after the seventh participant', () => {
@@ -246,17 +245,21 @@ describe("a new room's roster", () => {
     expect(
       storeOver(doc)
         .getSnapshot()
-        .participants.map(({ id }) => id),
-    ).toEqual(['p-李', 'p-мария']);
+        .participants.map(({ name }) => name),
+    ).toEqual(['李', 'Мария']);
   });
 
   it('adds a name that stands for one already added only once, as the first name wrote it', () => {
     const doc = roomFrom({ ...written, roster: ['Ana', ' ANA', 'Bo'] });
 
-    expect(doc.getMap('participants').toJSON()).toStrictEqual({
-      'p-ana': { id: 'p-ana', name: 'Ana', colorIdx: 0, order: 0 },
-      'p-bo': { id: 'p-bo', name: 'Bo', colorIdx: 2, order: 2 },
-    });
+    expect(
+      storeOver(doc)
+        .getSnapshot()
+        .participants.map(({ name, colorIdx }) => [name, colorIdx]),
+    ).toStrictEqual([
+      ['Ana', 0],
+      ['Bo', 1],
+    ]);
   });
 });
 
@@ -274,7 +277,7 @@ describe('RoomId at compile time', () => {
       cache: {},
       scheduler: { after: () => () => {} },
       auth: () => Promise.reject(new Error('A type check calls no auth callback.')),
-      newItemId: itemIdsInTurn(),
+      ...idsInTurn(),
     };
     const config: OpenRoomConfig = { liveblocksBaseUrl: null, restoreWithinMs: 30_000 };
     expectTypeOf(openRoom).toBeCallableWith(roomId, config, deps);

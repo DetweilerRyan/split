@@ -4,16 +4,16 @@ import {
   type RoomMeta,
   type RoomSnapshot,
   itemIdSchema,
-  participantIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from './roomSnapshot';
 import { buildExportText } from './exportText';
 import { testLocale } from '@/domain/locale/locale.testing';
+import { personIdFor, storedDetails } from './roomSnapshot.testing';
 
 /** The participant id of the participant named `name`. */
 function idOf(name: string) {
-  return participantIdSchema.parse(`p-${name.toLowerCase()}`);
+  return personIdFor(name.toLowerCase());
 }
 
 /**
@@ -39,10 +39,8 @@ function receipt(
       cashTipEur: 0,
       bankUsd: 0,
       currency,
-      displayCurrency: '',
-      rate: 0,
-      rateDate: '',
-      ...details,
+      exchange: { currency: '', rate: 0, date: '' },
+      ...storedDetails(details),
     }),
     copy: 'current',
     whoIsHere: { status: 'online', here: [] },

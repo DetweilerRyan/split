@@ -1,3 +1,4 @@
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
 import { roomSnapshotOf } from '@/sync/receiptStore.testing';
@@ -8,10 +9,10 @@ import { fakeViewerLocale } from './viewerLocale.testing';
 /** 2026-03-06 at 19:45 UTC, when a story's rate was last checked. */
 const checkedAt = 1_772_826_300_000;
 
-/** A euro receipt shown in dollars. `meta` adds to or changes its details, as the room stores them. */
+/** A euro receipt shown in dollars. `meta` adds to or changes its details, by the names the room reads them by. */
 function receiptWith(meta: Readonly<Record<string, unknown>>) {
   return roomSnapshotOf({
-    meta: {
+    meta: storedDetails({
       title: 'Trattoria Da Enzo',
       currency: 'EUR',
       displayCurrency: 'USD',
@@ -20,7 +21,7 @@ function receiptWith(meta: Readonly<Record<string, unknown>>) {
       cardTipEur: 3,
       cashTipEur: 10,
       ...meta,
-    },
+    }),
   });
 }
 
