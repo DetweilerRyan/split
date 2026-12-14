@@ -27,6 +27,7 @@ export const EMPTY_SNAPSHOT: RoomSnapshot = {
   ...roomMetaSchema.parse({ title: 'Loading receipt…' }),
   participants: [],
   items: [],
+  copy: 'none',
   whoIsHere: { status: 'opening' },
 };
 
@@ -61,6 +62,8 @@ export type StoredRoom = {
   readonly participants?: readonly Participant[];
   /** The items, in the receipt's order; the first is stored as `item-0`. */
   readonly items?: readonly StoredItem[];
+  /** Which copy of the receipt the phone holds: the room's own, unless it says otherwise. */
+  readonly copy?: RoomSnapshot['copy'];
   readonly whoIsHere?: RoomSnapshot['whoIsHere'];
 };
 
@@ -96,6 +99,7 @@ export function storeHolding(stored: StoredRoom): ReceiptStore {
       claimedBy.forEach((participant) => claims.set(claimKey(id, participant.id), true));
     });
   });
+  store.setCopy(room.copy);
   store.setWhoIsHere(room.whoIsHere);
   return store;
 }
@@ -105,10 +109,11 @@ function mapOf(entries: Readonly<Record<string, unknown>>): Y.Map<unknown> {
   return new Y.Map(Object.entries(entries));
 }
 
-/** A connected room with nothing in it, which `storeHolding` fills from what it's given. */
+/** A connected, synced room with nothing in it, which `storeHolding` fills from what it's given. */
 const emptyRoom: Required<StoredRoom> = {
   meta: {},
   participants: [],
   items: [],
+  copy: 'current',
   whoIsHere: { status: 'online', here: [] },
 };

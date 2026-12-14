@@ -268,6 +268,42 @@ describe('room sync provider selection', () => {
     doc.destroy();
   });
 
+  it("has no copy of a room this phone never held until Liveblocks first syncs it, then the room's", async () => {
+    const doc = new Y.Doc();
+    const sync = fakeSyncStatus('loading');
+    mockLiveblocks(doc, fakeAwareness(), 'connecting', sync);
+
+    const { provider } = await openRoom(roomIdSchema.parse('split-cp'), roomConfig, roomDeps());
+
+    expect(provider.store.getSnapshot().copy).toBe('none');
+    sync.set('synchronizing');
+    expect(provider.store.getSnapshot().copy).toBe('current');
+    sync.set('loading');
+    expect(provider.store.getSnapshot().copy).toBe('current');
+    expect(sync.listening()).toBe(0);
+    doc.destroy();
+  });
+
+  it('has the copy this phone saved, as IndexedDB restores it, until Liveblocks first syncs it', async () => {
+    const doc = new Y.Doc();
+    const sync = fakeSyncStatus('loading');
+    mockLiveblocks(doc, fakeAwareness(), 'connecting', sync);
+    mocks.IndexeddbPersistence.mockImplementationOnce(function (_name: string, persisted: Y.Doc) {
+      persisted.getMap('meta').set('title', 'Saved on this phone');
+      return persistence();
+    });
+
+    const { provider } = await openRoom(roomIdSchema.parse('split-sv'), roomConfig, roomDeps());
+
+    expect(provider.store.getSnapshot()).toMatchObject({
+      title: 'Saved on this phone',
+      copy: 'saved',
+    });
+    sync.set('synchronized');
+    expect(provider.store.getSnapshot().copy).toBe('current');
+    doc.destroy();
+  });
+
   it.each([
     ['initial', { status: 'opening' }],
     ['connecting', { status: 'opening' }],
@@ -658,6 +694,8 @@ describe('waiting for the room to sync', () => {
     const open = await openRoom(roomIdSchema.parse('split-sy'), roomConfig, roomDeps());
     const done = vi.fn();
     const listeningBefore = room.statusListening();
+    // The room's copy follows the sync status too, until the first sync.
+    const syncListeningBefore = sync.listening();
 
     open.whenIdle(done);
     room.setStatus('initial');
@@ -665,7 +703,7 @@ describe('waiting for the room to sync', () => {
     room.setStatus('disconnected');
 
     expect(done).toHaveBeenCalledOnce();
-    expect(sync.listening()).toBe(0);
+    expect(sync.listening()).toBe(syncListeningBefore);
     expect(room.statusListening()).toBe(listeningBefore);
     open.provider.doc.destroy();
   });

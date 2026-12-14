@@ -80,6 +80,7 @@ function snapshotOf(r: Receipt): RoomSnapshot {
       rate: r.conversion.rate,
       rateDate: '',
     }),
+    copy: 'current',
     whoIsHere: { status: 'online', here: [] },
     participants: names
       .slice(0, r.participantCount)
