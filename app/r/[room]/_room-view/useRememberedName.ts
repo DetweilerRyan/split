@@ -3,7 +3,7 @@ import type { Remembering } from './_joining-screen/JoiningScreen';
 
 /**
  * The name this phone remembers across rooms, kept on the device: read, followed, saved and
- * forgotten. Its composition root reads only a name that can join, and `null` for anything else.
+ * forgotten. `read` gives only a name someone can join with, and `null` for anything else.
  */
 export type RememberedNameStore = {
   /** The name this phone remembers, or `null` when it remembers none that can join. */

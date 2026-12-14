@@ -7,6 +7,7 @@ import {
   JoiningScreen,
   NameToChoose,
   ReceiptHeading,
+  NameTheirPhoneRemembers,
   RememberedNameQuestion,
   RoomLinkFrom,
   RoomStatus,
@@ -248,7 +249,11 @@ function TypeNameAndJoin(name: string): Task {
 
 /** Joins with a name typed in the joining screen's field, rather than one chosen from the list. */
 export function JoinWithNewName(name: string): Task {
-  return TypeNameAndJoin(name);
+  return async (actor) => {
+    await TypeNameAndJoin(name)(actor);
+    // The box is left unticked, so the app forgets any name the phone remembered.
+    actor.remember('rememberedName', null);
+  };
 }
 
 /**
@@ -265,6 +270,7 @@ export function JoinAsADifferent(name: string, apart: string): Task {
       .fill(apart);
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await BeInTheRoomAs(apart)(actor);
+    actor.remember('rememberedName', null);
   };
 }
 
@@ -288,11 +294,6 @@ const ReadAnotherReceipt = ReadReceipt({
   total: '9.00',
   items: [{ item: 'Big Mac', price: '9.00' }],
 });
-
-/** The name the actor's phone remembers, as they last joined, or `null` for none. */
-function NameTheirPhoneRemembers(actor: Actor): string | null {
-  return actor.knows('rememberedName') ? actor.recall('rememberedName') : null;
-}
 
 /**
  * Has `assistant` make another receipt room, then opens it and joins as `name`, a name nobody
