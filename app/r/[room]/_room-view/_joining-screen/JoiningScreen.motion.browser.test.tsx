@@ -3,7 +3,7 @@ import { cdp, commands, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { type Participant } from '@/domain/receipt/roomSnapshot';
-import { storeOver } from '@/sync/receiptStore.testing';
+import { participantNamed, storeOver } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 import {
   SETTLES_MS,
@@ -24,7 +24,6 @@ import {
   alice,
   bob,
   carol,
-  dana,
   guests,
   guestsBut,
   liftTheFinger,
@@ -44,6 +43,8 @@ import {
 // Each test records, seeks or times the animations the browser plays, as the person would see
 // them, through usePeopleInPlace.testing.ts, or emulates reduced motion. Where the names end up is
 // in JoiningScreen.people-in-place.browser.test.tsx.
+
+const dana = participantNamed('Dana', 3);
 
 /** The room offline, from this phone's copy, with `people` on the receipt. */
 function offlineWith(people: readonly Participant[]): JoiningRoom {

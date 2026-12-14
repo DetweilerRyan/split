@@ -59,7 +59,19 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 - **Give a test that needs a fresh page a file of its own,** named `<Component>.<topic>.browser.test.tsx`. Vitest runs a file's tests in one page, so a page's state, such as user activation, carries from test to test. Cleanup doesn't reset it.
 - **Rely on the browser project's setup file for the app's stylesheet,** which runs before every test, so visibility reflects the real styles. Don't import the stylesheet in a test.
 - **Interact with `userEvent` from `vitest/browser`.** Don't add `@testing-library/user-event`, and don't dispatch DOM events by hand.
-- **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own. [Motion testing](motion-testing.md#writing-one) allows one exception.
+- **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own. Two exceptions: waiting for animations to finish, below, and [Motion testing](motion-testing.md#writing-one)'s recording window.
+- **Wait for animations to finish before asserting on what they leave, not for time to pass.** Await each animation's `finished`, or poll until none is running. An assertion made while a change plays sees a valid in-between state, and flakes.
+
+  ```ts
+  // ✅ Waits for what plays
+  await expect
+    .poll(() => document.getAnimations().filter(({ playState }) => playState === 'running'))
+    .toStrictEqual([]);
+
+  // ❌ Waits for a guess at how long it plays
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  ```
+
 - **Keep actions, such as clicks, outside the assertion.**
 - **Assert absence with `await expect.element(locator).not.toBeInTheDocument()`.**
 - **Don't wrap calls in React's `act`.** `vitest-browser-react` wraps rendering in `act`, and `expect.element` retries until React has updated. The one exception is the `act` that `renderHook` returns, which you use to call a hook's own functions.
@@ -73,6 +85,8 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 
 [Fixing a bug](testing-conventions.md#fixing-a-bug) in testing conventions applies as written.
 
+When a test flakes, look for an assertion made while a change plays. Wait for the animations first, as [Writing one](#writing-one) says.
+
 When a test file fails to import, with "Failed to fetch dynamically imported module":
 
 - **Look for `[browser test server]` lines in the output before rerunning.** There's one for each request the test server answered with an error, cut off, or didn't answer.
@@ -80,7 +94,7 @@ When a test file fails to import, with "Failed to fetch dynamically imported mod
 
 ### Testing motion
 
-A test that records, seeks or times animations, or emulates reduced motion, is a motion test: follow [Motion testing](motion-testing.md) for it.
+Follow [Motion testing](motion-testing.md) for a motion test.
 
 ## Changing this document
 
