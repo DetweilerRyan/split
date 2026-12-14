@@ -199,6 +199,16 @@ describe('someone another phone adds', () => {
     expect(topOf(row(screen, 'Bob'))).toBe(bobsTop);
   });
 
+  it("fades in the first name on the receipt, in place of saying no one's on it", async () => {
+    const { screen, show } = await renderScreen(onlineWith([]));
+
+    const played = animationsWithin(SETTLES_MS);
+    await show(onlineWith([alice]));
+
+    await expect.element(row(screen, 'Alice')).toBeVisible();
+    expect(fades(await played)).toStrictEqual(['person-fade-in']);
+  });
+
   it('fades in a name that lands above another, and slides the rows below it down', async () => {
     const { screen, show } = await renderScreen(onlineWith([alice, bob, dana]));
 

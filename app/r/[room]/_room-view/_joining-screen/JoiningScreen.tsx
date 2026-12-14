@@ -702,19 +702,20 @@ function NameList({ people, presence, roomAnswered, sameName, onJoinAs }: NameLi
     loading: !roomAnswered,
     removedHere: [],
   });
-  // With everyone gone, the gaps they left go too, rather than stand under the heading.
-  if (rows.every(({ kind }) => kind === 'gap')) {
-    return (
-      <p className="text-[15px] text-slate-600">
-        No one's on this receipt yet, so you'll be the first.
-      </p>
-    );
-  }
+  const empty = rows.length === 0;
+  // The list stays on the page while it's empty, since React fades in a name only into a list
+  // already there, as when the first name arrives.
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2.5">
-      <h2 id={headingId} className="text-sm font-bold text-slate-700">
-        Or choose your name on the receipt
-      </h2>
+    <section aria-labelledby={empty ? undefined : headingId} className="flex flex-col">
+      {empty ? (
+        <p className="text-[15px] text-slate-600">
+          No one's on this receipt yet, so you'll be the first.
+        </p>
+      ) : (
+        <h2 id={headingId} className="mb-2.5 text-sm font-bold text-slate-700">
+          Or choose your name on the receipt
+        </h2>
+      )}
       <ul ref={listRef} className="flex flex-col gap-2">
         {rows.map(({ kind, person }) =>
           kind === 'person' ? (
