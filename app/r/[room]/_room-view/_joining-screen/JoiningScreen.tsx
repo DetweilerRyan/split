@@ -12,7 +12,7 @@ import { useRefusal } from '../useRefusal';
 import { useViewerLocale } from '../viewerLocale';
 import { IsThatYouSheet } from './IsThatYouSheet';
 import { NameField } from './NameField';
-import { NameRow } from './NameRow';
+import { NameRow, type SameNameMark } from './NameRow';
 import { joinAnswer } from './joinAnswer';
 
 /** What the joining screen says about the receipt being joined. */
@@ -55,6 +55,8 @@ type JoiningScreenProps = {
   readonly scheduler: Pick<Scheduler, 'after'>;
   /** How long, in milliseconds, the refusal beside the field stays empty before it's said. */
   readonly refusalGapMs: number;
+  /** SKETCH: how a "Same name" row is marked, while the owner chooses. Removed once chosen. */
+  readonly sameNameMark?: SameNameMark;
 };
 
 /** The sheet asking whether the person joining is `person`: up, or on its way out. */
@@ -77,6 +79,7 @@ export function JoiningScreen({
   onJoinWithNewName,
   scheduler,
   refusalGapMs,
+  sameNameMark = 'pill',
 }: JoiningScreenProps) {
   if (room.status === 'opening') return <Opening />;
   return (
@@ -89,6 +92,7 @@ export function JoiningScreen({
       onJoinWithNewName={onJoinWithNewName}
       scheduler={scheduler}
       refusalGapMs={refusalGapMs}
+      sameNameMark={sameNameMark}
     />
   );
 }
@@ -110,7 +114,8 @@ function Opening() {
   );
 }
 
-type ChoosingProps = Omit<JoiningScreenProps, 'room'> & {
+type ChoosingProps = Omit<JoiningScreenProps, 'room' | 'sameNameMark'> & {
+  readonly sameNameMark: SameNameMark;
   readonly receipt: ReceiptToJoin;
   readonly people: readonly Participant[];
   readonly hereNow: readonly ParticipantId[];
@@ -127,6 +132,7 @@ function Choosing({
   onJoinWithNewName,
   scheduler,
   refusalGapMs,
+  sameNameMark,
 }: ChoosingProps) {
   const [name, setName] = useState('');
   // Whom the person said they aren't, so the field asks how to tell them apart.
@@ -185,6 +191,9 @@ function Choosing({
           }}
           apartFrom={apartFrom}
           refused={refused}
+          sameNameLine={
+            sameNameMark === 'line' ? findParticipant(people, name) !== undefined : 'off'
+          }
         />
       </form>
       <NameList
@@ -192,6 +201,7 @@ function Choosing({
         hereNow={hereNow}
         sameName={findParticipant(people, name)}
         onJoinAs={onJoinAs}
+        sameNameMark={sameNameMark}
       />
       {asking !== null && (
         <IsThatYouSheet
@@ -214,10 +224,11 @@ type NameListProps = {
   /** The person whose name is the one typed, if anyone's is. */
   readonly sameName: Participant | undefined;
   readonly onJoinAs: (id: ParticipantId) => void;
+  readonly sameNameMark: SameNameMark;
 };
 
 /** The names on the receipt to choose from, or, with none yet, that you'll be the first. */
-function NameList({ people, hereNow, sameName, onJoinAs }: NameListProps) {
+function NameList({ people, hereNow, sameName, onJoinAs, sameNameMark }: NameListProps) {
   const headingId = useId();
   if (people.length === 0) {
     return (
@@ -239,6 +250,7 @@ function NameList({ people, hereNow, sameName, onJoinAs }: NameListProps) {
               hereNow={hereNow.includes(person.id)}
               sameName={person.id === sameName?.id}
               onChoose={() => onJoinAs(person.id)}
+              sameNameMark={sameNameMark}
             />
           </li>
         ))}

@@ -159,6 +159,43 @@ export const TypingALongNameOnTheReceiptSmallPhone: Story = {
   globals: smallPhone,
 };
 
+/**
+ * SKETCHES of "Same name" that move nothing, for the owner to type into and choose between. Type
+ * "Jean-Baptiste Emmanuel Zorg" letter by letter, then one more letter. Removed once chosen.
+ */
+const sketchRoom = {
+  room: {
+    status: 'online',
+    receipt,
+    people: [maximiliana, jeanBaptiste, bob],
+    hereNow: [jeanBaptiste.id],
+  },
+} as const;
+
+/** SKETCH, today's design for comparison: the pill takes the name's room, so the row grows. */
+export const SketchSameNameTodaysPill: Story = {
+  args: { ...sketchRoom, sameNameMark: 'pill' },
+  globals: smallPhone,
+};
+
+/** SKETCH A: no pill. The row keeps its ring and tint, and the line under the field says so. */
+export const SketchSameNameLineUnderField: Story = {
+  args: { ...sketchRoom, sameNameMark: 'line' },
+  globals: smallPhone,
+};
+
+/** SKETCH B: every row keeps the pill's room, seen only on the row that matches. */
+export const SketchSameNameReservedRoom: Story = {
+  args: { ...sketchRoom, sameNameMark: 'reserved' },
+  globals: smallPhone,
+};
+
+/** SKETCH C: no pill. A small "=" mark on the circle's corner, with the ring and tint. */
+export const SketchSameNameBadgeOnCircle: Story = {
+  args: { ...sketchRoom, sameNameMark: 'badge' },
+  globals: smallPhone,
+};
+
 /** Join tapped with "Bob": a sheet rises asking whether you're the Bob on the receipt. */
 export const IsThatYou: Story = {
   args: { room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [alice.id] } },
