@@ -13,6 +13,9 @@ export function fakeDevice(entries: Readonly<Record<string, string>> = {}) {
     setItem(key: string, value: string) {
       items.set(key, value);
     },
+    removeItem(key: string) {
+      items.delete(key);
+    },
   };
   return {
     items,

@@ -72,15 +72,7 @@ export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlots
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast />,
-    // No name is remembered yet: #396 wires the remembered name once the owner approves its stories.
-    joining: (props) => (
-      <JoiningScreen
-        {...props}
-        rememberedName={null}
-        scheduler={scheduler}
-        config={config.joining}
-      />
-    ),
+    joining: (props) => <JoiningScreen {...props} scheduler={scheduler} config={config.joining} />,
     full: <RoomFull config={config.full} className="mx-auto max-w-xl" />,
   };
 }

@@ -1,5 +1,5 @@
 import { defineParameterType } from 'playwright-bdd';
-import { oldLinks, phones, receiptDetails, roomWindows } from '../screenplay/tasks';
+import { oldLinks, phones, receiptDetails, rememberings, roomWindows } from '../screenplay/tasks';
 
 /**
  * Defines the parameter type `{name}`, which matches only one of `words` and gives the step the
@@ -22,3 +22,14 @@ defineWords('phone', phones);
 defineWords('window', roomWindows);
 defineWords('old link', oldLinks);
 defineWords('detail', receiptDetails);
+defineWords('remembering', rememberings);
+
+/**
+ * A person's name as the room shows it: one or more words, each starting with a capital, such as
+ * "Big Mac Mia". It stops before a word in lower case, so "Alice on that phone" gives "Alice".
+ */
+defineParameterType({
+  name: 'name',
+  regexp: /[A-Z][\w.]*(?: [A-Z][\w.]*)*/,
+  transformer: (text: string): string => text,
+});

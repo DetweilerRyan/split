@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { ToastContext } from './Toast';
 import { useIdentity } from './useIdentity';
+import { useRememberedName } from './useRememberedName';
 import { useSharing } from './useSharing';
 import { useToast } from './useToast';
 import type {
@@ -110,6 +111,8 @@ export type RoomSlots = {
    */
   readonly joining: (props: {
     readonly room: JoiningRoom;
+    /** The name this phone remembers from joining another receipt, or `null` for none. */
+    readonly rememberedName: string | null;
     /** Joins as someone already on the receipt, remembering their name on this phone or not. */
     readonly onJoinAs: (id: ParticipantId, remembering: Remembering) => void;
     /** Joins with a name nobody on the receipt has, adding them, remembering it or not. */
@@ -167,6 +170,16 @@ export type RoomViewDeps = {
     readonly save: (roomId: RoomId, id: ParticipantId) => void;
     readonly subscribe: (roomId: RoomId, onChange: () => void) => () => void;
   };
+  /**
+   * The one name this phone remembers across rooms, kept on this device: read as a name someone
+   * can join with, or `null`, and saved, forgotten and followed.
+   */
+  readonly rememberedName: {
+    readonly read: () => string | null;
+    readonly save: (name: string) => void;
+    readonly forget: () => void;
+    readonly subscribe: (onChange: () => void) => () => void;
+  };
 };
 
 type RoomViewProps = {
@@ -196,6 +209,7 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
     roomId,
     snapshot.participants,
   );
+  const remembered = useRememberedName(deps.rememberedName);
   const sharing = useSharing(roomId, snapshot, deps.clipboard, toast.showToast, origin);
   const sheets = useRoomSheet();
   // Whether you joined on this page, so the room's heading takes focus from the joining screen.
@@ -210,13 +224,19 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
     if (editing) setEditing(false);
     return slots.joining({
       room: joiningRoom({ ...snapshot, whoIsHere }),
-      onJoinAs: (id) => {
+      rememberedName: remembered.name,
+      // Joining any way remembers the name joined with, or forgets the one remembered before.
+      onJoinAs: (id, remembering) => {
         setJoinedHere(true);
         identity.choose(id);
+        remembered.keep(
+          snapshot.participants.find((person) => person.id === id),
+          remembering,
+        );
       },
-      onJoinWithNewName: (name) => {
+      onJoinWithNewName: (name, remembering) => {
         setJoinedHere(true);
-        identity.add(name);
+        remembered.keep(identity.add(name), remembering);
       },
     });
   }

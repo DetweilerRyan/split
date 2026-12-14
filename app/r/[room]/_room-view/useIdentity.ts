@@ -51,10 +51,12 @@ export function useIdentity(
   }
 
   // Adding a name already on the bill chooses that person instead. A name that names nobody adds
-  // nobody: the picker says why beside its field before it gets here.
-  function add(name: string) {
+  // nobody: the picker says why beside its field before it gets here. Returns who you are now, if
+  // anyone.
+  function add(name: string): Participant | undefined {
     const participant = registrar.store.addParticipant(name) ?? findParticipant(participants, name);
     if (participant !== undefined) choose(participant.id);
+    return participant;
   }
 
   function remove(id: ParticipantId) {

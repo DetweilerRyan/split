@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
-import { Then, When } from '../screenplay/fixtures';
+import { Given, Then, When } from '../screenplay/fixtures';
 import {
   FacesOnShare,
   IsThatYouQuestion,
@@ -9,15 +9,24 @@ import {
   NameToChoose,
   NamesOf,
   NamesToChoose,
+  RememberedNameQuestion,
   RoomStatus,
   TotalsFor,
   YouInTheBar,
+  literally,
 } from '../screenplay/questions';
 import {
+  AgreeToJoinAs,
+  JoinAnotherRoomAs,
   JoinAs,
   JoinAsADifferent,
+  JoinWithName,
   JoinWithNewName,
+  JoinWithNewNameInstead,
   OpenRoomLinkFrom,
+  type Remembering,
+  SayTheyAreThe,
+  SeeEveryoneHere,
   WaitForTheOthersToBeHeard,
   otherPhoneOf,
 } from '../screenplay/tasks';
@@ -82,7 +91,7 @@ Then(
   },
 );
 
-Then('{word} is in the room as {word}', async ({ actorCalled }, person: string, name: string) => {
+Then('{word} is in the room as {name}', async ({ actorCalled }, person: string, name: string) => {
   await expect(actorCalled(person).answer(YouInTheBar(name))).toBeVisible();
 });
 
@@ -124,8 +133,84 @@ Then(
 Then(
   "{word} is asked whether they're the {string} on the receipt",
   async ({ actorCalled }, person: string, name: string) => {
+    // Asked in a sheet for a name typed, or as the screen's question for a name remembered.
     await expect(actorCalled(person).answer(IsThatYouQuestion)).toHaveAccessibleName(
-      `There's already a ${name} on this receipt. Is that you?`,
+      new RegExp(
+        `^(There's already a ${literally(name)} on this receipt|${literally(name)} is already on this receipt)\\. Is that you\\?$`,
+      ),
     );
+  },
+);
+
+/** The assistant who made the room a person joined before this scenario's, by which one it was. */
+function assistantAt(person: string, which: 'another' | 'a third'): string {
+  return `the assistant at ${person}'s ${which === 'another' ? 'other' : 'third'} table`;
+}
+
+Given(
+  '{word} (then )joined another receipt room as {string}, {remembering}',
+  async ({ actorCalled }, person: string, name: string, remembering: Remembering) => {
+    await actorCalled(person).attemptsTo(
+      JoinAnotherRoomAs(actorCalled(assistantAt(person, 'another')), name, remembering),
+    );
+  },
+);
+
+Given(
+  '{word} then joined a third receipt room as {string}, {remembering}',
+  async ({ actorCalled }, person: string, name: string, remembering: Remembering) => {
+    await actorCalled(person).attemptsTo(
+      JoinAnotherRoomAs(actorCalled(assistantAt(person, 'a third')), name, remembering),
+    );
+  },
+);
+
+Given('{word} joined as {string}', async ({ actorCalled }, person: string, name: string) => {
+  await actorCalled(person).attemptsTo(OpenRoomLinkFrom(actorCalled('Claude')), JoinWithName(name));
+});
+
+Then(
+  '{word} is asked whether to join as {string}',
+  async ({ actorCalled }, person: string, name: string) => {
+    await expect(actorCalled(person).answer(RememberedNameQuestion)).toHaveAccessibleName(
+      `Join as ${name}?`,
+    );
+  },
+);
+
+When('{word} agrees to join as {string}', async ({ actorCalled }, person: string, name: string) => {
+  await actorCalled(person).attemptsTo(
+    OpenRoomLinkFrom(actorCalled('Claude')),
+    AgreeToJoinAs(name),
+  );
+});
+
+When(
+  "{word} says they're the {string} on the receipt",
+  async ({ actorCalled }, person: string, name: string) => {
+    await actorCalled(person).attemptsTo(
+      OpenRoomLinkFrom(actorCalled('Claude')),
+      SayTheyAreThe(name),
+    );
+  },
+);
+
+When(
+  '{word} joins with a new name, {string}, instead of {string}',
+  async ({ actorCalled }, person: string, name: string, remembered: string) => {
+    await actorCalled(person).attemptsTo(
+      OpenRoomLinkFrom(actorCalled('Claude')),
+      JoinWithNewNameInstead(name, remembered),
+    );
+  },
+);
+
+Then(
+  "{word} doesn't see {string} among the people on the receipt",
+  async ({ actorCalled, othersBrowsingBesides }, person: string, name: string) => {
+    const actor = actorCalled(person);
+    // Everyone else here has joined, so whatever name they joined with has arrived.
+    await actor.attemptsTo(SeeEveryoneHere(othersBrowsingBesides(person)));
+    await expect(actor.answer(TotalsFor(name))).toHaveCount(0);
   },
 );

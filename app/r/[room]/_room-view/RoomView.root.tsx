@@ -14,7 +14,9 @@ import { parsePublicEnv } from '@/env';
 import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/exchangeRates';
 import { createDeviceStorage } from '@/sync/deviceStorage';
 import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
+import { createRememberedName } from '@/sync/rememberedName';
 import { createSavedIdentity } from '@/sync/savedIdentity';
+import { joinableName } from './nameRefusal';
 import { MOST_PHONES_IN_A_ROOM } from '@/sync/whoIsHere';
 import {
   type OpenRoomConfig,
@@ -95,6 +97,16 @@ const slotsConfig: RoomSlotsConfig = {
   shortLinkKeeps: 8,
 };
 
+/**
+ * The name this phone remembers, read as a name someone can join with: storage may hold anything,
+ * such as another tab's or an older version's text, and that reads as none, where storage is read.
+ */
+function joinableRememberedName(
+  remembered: ReturnType<typeof createRememberedName>,
+): RoomViewDeps['rememberedName'] {
+  return { ...remembered, read: () => joinableName(remembered.read()) };
+}
+
 /** Where the rooms this tab opens are kept, set on first use. The root keeps it on `globalThis`. */
 type RoomsCache = {
   // oxlint-disable-next-line readonly/types -- a slot, set on first use, so every `RoomRoot` shares the tab's rooms.
@@ -141,6 +153,7 @@ function browserServices() {
     clipboard: navigator.clipboard,
     scheduler,
     savedIdentity: createSavedIdentity({ device }),
+    rememberedName: joinableRememberedName(createRememberedName({ device })),
   };
   const providerConfig: OpenRoomConfig = {
     liveblocksBaseUrl: env.liveblocksBaseUrl,

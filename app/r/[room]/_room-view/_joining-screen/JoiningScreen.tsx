@@ -71,8 +71,8 @@ type JoiningScreenProps = {
   /**
    * The name this phone remembers for the person joining, from joining another receipt, or `null`
    * when it remembers none. The screen offers it before asking who they are. It's read once, as the
-   * screen opens: a change after that changes nothing. A name `nameRefusal` refuses isn't offered;
-   * once wiring reads it from storage, that check belongs in the root, where storage is read.
+   * screen opens: a change after that changes nothing. The room's root reads only a name
+   * `nameRefusal` accepts, where it reads storage; a name refused here isn't offered either.
    */
   readonly rememberedName: string | null;
   /** Joins as someone already on the receipt, remembering their name or forgetting it. */
