@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import {
   type Participant,
@@ -12,7 +12,7 @@ import { useRefusal } from '../useRefusal';
 import { useViewerLocale } from '../viewerLocale';
 import { IsThatYouSheet } from './IsThatYouSheet';
 import { NameField } from './NameField';
-import { NameRow } from './NameRow';
+import { type Here, NameRow } from './NameRow';
 import { joinAnswer } from './joinAnswer';
 
 /** What the joining screen says about the receipt being joined. */
@@ -22,16 +22,24 @@ export type ReceiptToJoin = Pick<RoomSnapshot, 'title' | 'mealType' | 'purchased
  * The room as a newcomer sees it before they've said who they are:
  *
  * - **`opening`:** the link is open, but nothing about the receipt has arrived yet.
+ * - **`connecting`:** the receipt and the names on it, from the copy this phone saved before, while
+ *   the room hasn't answered yet. It shows as opening until `offlineAfterMs`, then as offline.
  * - **`online`:** the receipt and the names on it, and which of those someone is using on another
  *   phone right now. With no names, the newcomer will be the first.
- * - **`offline`:** the same receipt and names, from this phone's saved copy. Who is here now is
- *   unknown.
+ * - **`reconnecting`:** the same, while this phone has lost touch for a moment, with the names
+ *   someone was using when it did, dimmed.
+ * - **`offline`:** the same receipt and names, from this phone's copy. Who is here now is unknown.
  *
  * Typing a name on the receipt, being asked whether it's you, and being told apart from someone with
- * the same name are the screen's own states, on top of `online` or `offline`.
+ * the same name are the screen's own states, on top of any but `opening`.
  */
 export type JoiningRoom =
   | { readonly status: 'opening' }
+  | {
+      readonly status: 'connecting' | 'offline';
+      readonly receipt: ReceiptToJoin;
+      readonly people: readonly Participant[];
+    }
   | {
       readonly status: 'online';
       readonly receipt: ReceiptToJoin;
@@ -40,9 +48,11 @@ export type JoiningRoom =
       readonly hereNow: readonly ParticipantId[];
     }
   | {
-      readonly status: 'offline';
+      readonly status: 'reconnecting';
       readonly receipt: ReceiptToJoin;
       readonly people: readonly Participant[];
+      /** The people on the receipt someone was using when this phone lost touch. */
+      readonly hereAMomentAgo: readonly ParticipantId[];
     };
 
 type JoiningScreenProps = {
@@ -68,6 +78,11 @@ export type JoiningScreenConfig = {
    * arrives at once shows no flash of it.
    */
   readonly progressAfterMs: number;
+  /**
+   * How long, in milliseconds, a phone holding a saved copy waits for the room to answer before it
+   * shows that copy as offline.
+   */
+  readonly offlineAfterMs: number;
 };
 
 /** The sheet asking whether the person joining is `person`: up, or on its way out. */
@@ -91,21 +106,59 @@ export function JoiningScreen({
   scheduler,
   config,
 }: JoiningScreenProps) {
-  if (room.status === 'opening') {
-    return <Opening scheduler={scheduler} progressAfterMs={config.progressAfterMs} />;
-  }
-  return (
+  const opening = <Opening scheduler={scheduler} progressAfterMs={config.progressAfterMs} />;
+  if (room.status === 'opening') return opening;
+  const choosing = (
     <Choosing
       receipt={room.receipt}
       people={room.people}
-      hereNow={room.status === 'online' ? room.hereNow : []}
-      offline={room.status === 'offline'}
+      presence={presenceIn(room)}
       onJoinAs={onJoinAs}
       onJoinWithNewName={onJoinWithNewName}
       scheduler={scheduler}
       refusalGapMs={config.refusalGapMs}
     />
   );
+  if (room.status !== 'connecting') return choosing;
+  return (
+    <AfterWaiting scheduler={scheduler} ms={config.offlineAfterMs} before={opening}>
+      {choosing}
+    </AfterWaiting>
+  );
+}
+
+/** Who `room` can tell is here. A phone still connecting shows only once it's offline. */
+function presenceIn(room: Exclude<JoiningRoom, { readonly status: 'opening' }>): Presence {
+  switch (room.status) {
+    case 'online':
+      return { status: 'online', here: room.hereNow };
+    case 'reconnecting':
+      return { status: 'reconnecting', here: room.hereAMomentAgo };
+    case 'connecting':
+    case 'offline':
+      return { status: 'offline' };
+  }
+}
+
+/** What the joining screen can tell of who is here: now, a moment ago, or nothing while offline. */
+type Presence =
+  | { readonly status: 'online' | 'reconnecting'; readonly here: readonly ParticipantId[] }
+  | { readonly status: 'offline' };
+
+type AfterWaitingProps = {
+  readonly scheduler: Pick<Scheduler, 'after'>;
+  readonly ms: number;
+  /** What shows until `ms` has passed. */
+  readonly before: ReactNode;
+  /** What shows once it has. */
+  readonly children: ReactNode;
+};
+
+/** Shows `before` until `ms` has passed since it first showed, then `children`. */
+function AfterWaiting({ scheduler, ms, before, children }: AfterWaitingProps) {
+  const [waited, setWaited] = useState(false);
+  useEffect(() => scheduler.after(ms, () => setWaited(true)), [scheduler, ms]);
+  return waited ? children : before;
 }
 
 type OpeningProps = {
@@ -145,16 +198,14 @@ type ChoosingProps = Omit<JoiningScreenProps, 'room' | 'config'> & {
   readonly refusalGapMs: number;
   readonly receipt: ReceiptToJoin;
   readonly people: readonly Participant[];
-  readonly hereNow: readonly ParticipantId[];
-  readonly offline: boolean;
+  readonly presence: Presence;
 };
 
 /** Choosing who you are, once the receipt is here, online or from this phone's saved copy. */
 function Choosing({
   receipt,
   people,
-  hereNow,
-  offline,
+  presence,
   onJoinAs,
   onJoinWithNewName,
   scheduler,
@@ -198,15 +249,7 @@ function Choosing({
         </h1>
         <JoiningLine receipt={receipt} />
       </header>
-      {offline && (
-        <p
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is the connection's state.
-          role="status"
-          className="rounded-xl border border-dashed border-slate-400 bg-slate-100 px-3 py-2.5 text-[13px] leading-snug font-semibold text-slate-700"
-        >
-          You're offline, so we can't see who's here now. You can still choose your name.
-        </p>
-      )}
+      <ConnectionNote presence={presence} />
       <form noValidate onSubmit={submit}>
         <NameField
           ref={fieldRef}
@@ -221,7 +264,7 @@ function Choosing({
       </form>
       <NameList
         people={people}
-        hereNow={hereNow}
+        presence={presence}
         sameName={findParticipant(people, name)}
         onJoinAs={onJoinAs}
       />
@@ -240,16 +283,47 @@ function Choosing({
   );
 }
 
+/**
+ * What the screen says of the connection when it can't show who's here now: offline, that it can't
+ * tell, and reconnecting, that the names marked are as of when this phone lost touch. Its status
+ * region is always there, drawing no box of its own, so a screen reader hears each change.
+ */
+function ConnectionNote({ presence }: { readonly presence: Presence }) {
+  return (
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is the connection's state.
+    <div role="status" className="contents">
+      {presence.status === 'offline' && (
+        <p className="rounded-xl border border-dashed border-slate-400 bg-slate-100 px-3 py-2.5 text-[13px] leading-snug font-semibold text-slate-700">
+          You're offline, so we can't see who's here now. You can still choose your name.
+        </p>
+      )}
+      {presence.status === 'reconnecting' && (
+        <p className="rounded-xl border border-dashed border-amber-400 bg-amber-50 px-3 py-2.5 text-[13px] leading-snug font-semibold text-amber-900">
+          {presence.here.length === 0
+            ? 'Reconnecting.'
+            : 'Reconnecting. The names marked were here when this phone lost touch.'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Whether someone is using `person` on another phone: now, a moment ago, or not as far as known. */
+function hereOf(presence: Presence, person: Participant): Here {
+  if (presence.status === 'offline' || !presence.here.includes(person.id)) return 'no';
+  return presence.status === 'online' ? 'now' : 'aMomentAgo';
+}
+
 type NameListProps = {
   readonly people: readonly Participant[];
-  readonly hereNow: readonly ParticipantId[];
+  readonly presence: Presence;
   /** The person whose name is the one typed, if anyone's is. */
   readonly sameName: Participant | undefined;
   readonly onJoinAs: (id: ParticipantId) => void;
 };
 
 /** The names on the receipt to choose from, or, with none yet, that you'll be the first. */
-function NameList({ people, hereNow, sameName, onJoinAs }: NameListProps) {
+function NameList({ people, presence, sameName, onJoinAs }: NameListProps) {
   const headingId = useId();
   if (people.length === 0) {
     return (
@@ -268,7 +342,7 @@ function NameList({ people, hereNow, sameName, onJoinAs }: NameListProps) {
           <li key={person.id}>
             <NameRow
               person={person}
-              hereNow={hereNow.includes(person.id)}
+              here={hereOf(presence, person)}
               sameName={person.id === sameName?.id}
               onChoose={() => onJoinAs(person.id)}
             />

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { CalendarDays, MapPin } from 'lucide-react';
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
@@ -7,6 +7,11 @@ import { UnreadableNote } from './UnreadableNote';
 import { useViewerLocale } from './viewerLocale';
 
 type ReceiptHeadingProps = {
+  /**
+   * Whether focus moves to the heading as it shows, as when the room replaces the joining screen.
+   * Read only as it first shows.
+   */
+  readonly focusOnShow?: boolean | undefined;
   /** The restaurant's name, which the receipt is titled by. */
   readonly title: string;
   readonly mealType: string;
@@ -31,9 +36,16 @@ export function ReceiptHeading({
   address,
   onDetails,
   className,
+  focusOnShow = false,
 }: ReceiptHeadingProps) {
   const { locale, timeZone } = useViewerLocale();
   const headingId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Read only as it first shows, so a heading that's already up never takes focus.
+  const focusesAsItShows = useRef(focusOnShow);
+  useEffect(() => {
+    if (focusesAsItShows.current) headingRef.current?.focus();
+  }, []);
   const when = purchaseDayText(purchasedAt, locale, timeZone);
 
   return (
@@ -43,7 +55,9 @@ export function ReceiptHeading({
     >
       <h1
         id={headingId}
-        className="text-3xl leading-[1.15] font-extrabold tracking-[-0.01em] text-pretty break-words text-slate-900"
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-3xl leading-[1.15] font-extrabold tracking-[-0.01em] text-pretty break-words text-slate-900 outline-none"
       >
         {mealType !== '' && (
           <>

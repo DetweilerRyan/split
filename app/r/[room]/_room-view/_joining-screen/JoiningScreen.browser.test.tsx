@@ -18,6 +18,8 @@ const bob = participantNamed('Bob', 1);
 const REFUSAL_GAP_MS = 100;
 /** How long opening waits before showing its progress, as a test sets it. */
 const PROGRESS_AFTER_MS = 400;
+/** How long a saved copy waits for the room before it shows as offline, as a test sets it. */
+const OFFLINE_AFTER_MS = 5000;
 
 const online: JoiningRoom = {
   status: 'online',
@@ -36,7 +38,11 @@ async function renderScreen(room: JoiningRoom = online) {
       room={room}
       {...handlers}
       scheduler={scheduler}
-      config={{ refusalGapMs: REFUSAL_GAP_MS, progressAfterMs: PROGRESS_AFTER_MS }}
+      config={{
+        refusalGapMs: REFUSAL_GAP_MS,
+        progressAfterMs: PROGRESS_AFTER_MS,
+        offlineAfterMs: OFFLINE_AFTER_MS,
+      }}
     />,
     { wrapper },
   );
@@ -194,5 +200,54 @@ describe('JoiningScreen', () => {
       );
     await userEvent.click(screen.getByRole('button', { name: 'Alice', exact: true }));
     expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(alice.id);
+  });
+
+  it("opens from this phone's saved copy, then shows it offline once the room hasn't answered in time", async () => {
+    const { screen, wait, onJoinAs } = await renderScreen({
+      status: 'connecting',
+      receipt,
+      people: [alice, bob],
+    });
+    wait(OFFLINE_AFTER_MS - 1);
+    await expect.element(screen.getByRole('status')).toHaveTextContent('Opening the receipt…');
+    await expect.element(screen.getByRole('textbox')).not.toBeInTheDocument();
+    wait(1);
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent(
+        "You're offline, so we can't see who's here now. You can still choose your name.",
+      );
+    await expect.element(screen.getByRole('heading', { name: 'Who are you?' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Bob', exact: true }));
+    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id);
+  });
+
+  it('reconnecting, marks who was here a moment ago, and says so', async () => {
+    const { screen } = await renderScreen({
+      status: 'reconnecting',
+      receipt,
+      people: [alice, bob],
+      hereAMomentAgo: [alice.id],
+    });
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent('Reconnecting. The names marked were here when this phone lost touch.');
+    const names = screen.getByRole('region', { name: 'Or choose your name on the receipt' });
+    await expect
+      .element(names.getByRole('button', { name: 'Alice, here a moment ago', exact: true }))
+      .toBeVisible();
+    await expect.element(names.getByRole('button', { name: 'Bob', exact: true })).toBeVisible();
+  });
+
+  it('reconnecting with nobody marked, says only that it is reconnecting', async () => {
+    const { screen } = await renderScreen({
+      status: 'reconnecting',
+      receipt,
+      people: [alice, bob],
+      hereAMomentAgo: [],
+    });
+    const status = screen.getByRole('status');
+    await expect.element(status).toHaveTextContent('Reconnecting.');
+    await expect.element(status).not.toHaveTextContent('marked');
   });
 });

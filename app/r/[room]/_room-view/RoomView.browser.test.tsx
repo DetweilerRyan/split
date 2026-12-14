@@ -56,6 +56,7 @@ function FakeHeading(props: PropsOf<'heading'>) {
   return (
     <section aria-label="Heading">
       <h1>{props.title}</h1>
+      {props.focusOnShow && <p>Heading takes focus</p>}
       <p>Meal: {props.mealType}</p>
       <p>Address: {props.address}</p>
       <p>Paid: {JSON.stringify(props.purchasedAt)}</p>
@@ -236,6 +237,8 @@ async function renderRoom(
   store.setMeta('currency', currencyCodeSchema.decode('EUR'));
   store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
   names.forEach((name) => store.addParticipant(name));
+  // The room has sent its receipt, so the joining screen has it to show.
+  store.setCopy('current');
   const clipboard = { writeText: vi.fn<(text: string) => Promise<void>>(() => Promise.resolve()) };
   // The toast's scheduler stands still until a test advances it, so a toast stays up for as long
   // as a test checks it.
@@ -308,7 +311,7 @@ describe('RoomView', () => {
   it("shows only the joining screen while this phone hasn't said who it is", async () => {
     const { screen } = await renderRoom(['Alex', 'Sam'], null);
     const joining = screen.getByRole('main', { name: 'Joining' });
-    await expect.element(joining.getByText('Joining while opening')).toBeVisible();
+    await expect.element(joining.getByText('Joining while connecting')).toBeVisible();
     await expect.element(screen.getByRole('banner')).not.toBeInTheDocument();
     await expect
       .element(screen.getByText('Background sees', { exact: false }))
@@ -341,11 +344,49 @@ describe('RoomView', () => {
     await expect.element(screen.getByText('Cards for 3 people')).toBeVisible();
   });
 
-  it('shows the joining screen again once who you are is removed from the receipt', async () => {
-    const { screen, button } = await renderRoom(['Alex', 'Sam'], 'p-sam');
+  it('shows the joining screen again once you remove who you are, and joining again brings back nothing that was open', async () => {
+    const { screen, store, button, dialog } = await renderRoom(['Alex', 'Sam'], 'p-sam');
+    store.setWhoIsHere({ status: 'online', here: [] });
+    await button('Edit');
     await button('Who am I');
     await button('Remove Sam');
     await expect.element(screen.getByRole('main', { name: 'Joining' })).toBeVisible();
+    await button('Join as Alex');
+    await expect.element(screen.getByText('You are p-alex')).toBeVisible();
+    await expect.element(dialog('Identity')).not.toBeInTheDocument();
+    await expect.element(screen.getByText('Not editing', { exact: true })).toBeVisible();
+  });
+
+  it('shows the joining screen once someone else removes who you are, closing the sheet you had open for good', async () => {
+    const { screen, store, button, dialog } = await renderRoom(['Alex', 'Sam'], 'p-sam');
+    store.setWhoIsHere({ status: 'online', here: [] });
+    await button('Share');
+    await expect.element(dialog('Share')).toBeVisible();
+    store.removeParticipant(participantIdSchema.parse('p-sam'));
+    await expect.element(screen.getByRole('main', { name: 'Joining' })).toBeVisible();
+    await button('Join as Alex');
+    await expect.element(screen.getByText('You are p-alex')).toBeVisible();
+    await expect.element(dialog('Share')).not.toBeInTheDocument();
+  });
+
+  it('moves focus to the heading once you join, and not when you were already in the room', async () => {
+    const before = await renderRoom();
+    await expect.element(before.screen.getByText('Heading takes focus')).not.toBeInTheDocument();
+    await before.screen.unmount();
+    const { screen, store, button } = await renderRoom(['Alex', 'Sam'], null);
+    store.setWhoIsHere({ status: 'online', here: [] });
+    await button('Join as Sam');
+    await expect.element(screen.getByText('Heading takes focus')).toBeVisible();
+  });
+
+  it('gives the joining screen the copy of the receipt the phone holds', async () => {
+    const { screen, store } = await renderRoom(['Alex', 'Sam'], null);
+    store.setCopy('saved');
+    await expect.element(screen.getByText('Joining while connecting')).toBeVisible();
+    store.setWhoIsHere({ status: 'reconnecting', here: [] });
+    await expect.element(screen.getByText('Joining while reconnecting')).toBeVisible();
+    store.setCopy('none');
+    await expect.element(screen.getByText('Joining while opening')).toBeVisible();
   });
 
   it('gives the bar and the items who you are', async () => {
@@ -451,7 +492,7 @@ describe('RoomView', () => {
     await expect.element(editor).toBeVisible();
     await expect.element(screen.getByText('Items for p-alex, editing')).toBeVisible();
     await button('Edit');
-    await expect.element(screen.getByText('Not editing')).toBeVisible();
+    await expect.element(screen.getByText('Not editing', { exact: true })).toBeVisible();
     await expect.element(editor).not.toBeInTheDocument();
   });
 

@@ -78,6 +78,10 @@ const slotsConfig: RoomSlotsConfig = {
     // The wait before showing progress that docs/user-experience/sync-and-collaboration.md asks
     // for, so a receipt that arrives at once shows no flash of it.
     progressAfterMs: 400,
+    // As long as Liveblocks waits before it calls a lost connection lost (its
+    // `lostConnectionTimeout`, 5 s by default, as src/sync/whoIsHere.ts says), so a phone that
+    // can't reach the room is shown offline as soon as a phone that lost it would be.
+    offlineAfterMs: 5000,
   },
   // Enough of the room's segment to tell two rooms apart at a glance.
   shortLinkKeeps: 8,

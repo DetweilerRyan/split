@@ -12,7 +12,7 @@ import type {
 import type { RoomId } from '@/domain/room/roomId';
 import { useReceiptStore } from './useReceiptStore';
 import type { JoiningRoom } from './_joining-screen/JoiningScreen';
-import { joiningRoom } from './_joining-screen/joiningRoom';
+import { joiningRoom } from './joiningRoom';
 
 /** What each sheet the room shows is given: `Sheet`'s `open`, `onClose` and `onGone`. */
 type DialogProps = {
@@ -50,6 +50,8 @@ export type RoomSlots = {
   }) => ReactNode;
   /** The top of the page, which scrolls away: the meal, the restaurant, when and where. */
   readonly heading: (props: {
+    /** Whether focus moves to the heading as it shows, as it does once you've joined. */
+    readonly focusOnShow: boolean;
     readonly title: string;
     readonly mealType: string;
     readonly purchasedAt: RoomSnapshot['purchasedAt'];
@@ -196,14 +198,26 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
   );
   const sharing = useSharing(roomId, snapshot, deps.clipboard, toast.showToast, origin);
   const sheets = useRoomSheet();
+  // Whether you joined on this page, so the room's heading takes focus from the joining screen.
+  const [joinedHere, setJoinedHere] = useState(false);
   const { whoIsHere } = snapshot;
   if (whoIsHere.status === 'full') return slots.full;
   // Nobody is in the room until they've said who they are, so none of it renders until then.
   if (identity.you === null) {
+    // Once you're nobody, such as when someone removes you, what you had open in the room is gone:
+    // it's cleared as the room goes, so joining again doesn't bring it back.
+    if (sheets.shown !== undefined) sheets.clear();
+    if (editing) setEditing(false);
     return slots.joining({
       room: joiningRoom({ ...snapshot, whoIsHere }),
-      onJoinAs: identity.choose,
-      onJoinWithNewName: identity.add,
+      onJoinAs: (id) => {
+        setJoinedHere(true);
+        identity.choose(id);
+      },
+      onJoinWithNewName: (name) => {
+        setJoinedHere(true);
+        identity.add(name);
+      },
     });
   }
 
@@ -225,6 +239,7 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
         children: (
           <>
             {slots.heading({
+              focusOnShow: joinedHere,
               title: snapshot.title,
               mealType: snapshot.mealType,
               purchasedAt: snapshot.purchasedAt,
@@ -305,6 +320,8 @@ function useRoomSheet() {
     /** Whether a sheet is up, and makes the page behind it inert. */
     up: sheet?.open === true,
     show: (name: SheetName) => setSheet({ name, open: true }),
+    /** Takes the sheet away at once, with no slide, as when the room it belongs to goes. */
+    clear: () => setSheet(null),
     /** What the sheet shown is given to open and close it. */
     props: {
       open: sheet?.open === true,
