@@ -41,7 +41,7 @@ const slotsConfig: RoomSlotsConfig = {
   full: { mostPhones: 10 },
   statusSettlesMs: 2000,
   refusalGapMs: 100,
-  joining: { refusalGapMs: 100, progressAfterMs: 400 },
+  joining: { refusalGapMs: 100, progressAfterMs: 400, offlineAfterMs: 5000 },
   shortLinkKeeps: 8,
 };
 

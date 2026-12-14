@@ -5,12 +5,15 @@ import { type JoiningSnapshot, joiningRoom } from './joiningRoom';
 const alice = participantNamed('Alice', 0);
 const bob = participantNamed('Bob', 1);
 
-/** A room for Alice and Bob with one item, its connection as `whoIsHere` says. */
-function room(whoIsHere: JoiningSnapshot['whoIsHere'], arrived = true): JoiningSnapshot {
+/** A room for Alice and Bob, of which the phone holds `copy`, its connection as `whoIsHere` says. */
+function room(
+  whoIsHere: JoiningSnapshot['whoIsHere'],
+  copy: JoiningSnapshot['copy'] = 'current',
+): JoiningSnapshot {
   const snapshot = roomSnapshotOf({
     meta: { title: 'Trattoria Luigi', mealType: 'Late dinner' },
-    participants: arrived ? [alice, bob] : [],
-    items: arrived ? [{ name: 'Burger', eur: 12, claimedBy: [] }] : [],
+    participants: [alice, bob],
+    copy,
   });
   return { ...snapshot, whoIsHere };
 }
@@ -18,13 +21,19 @@ function room(whoIsHere: JoiningSnapshot['whoIsHere'], arrived = true): JoiningS
 const receipt = { title: 'Trattoria Luigi', mealType: 'Late dinner' };
 
 describe('joiningRoom', () => {
-  it('is opening while the connection is', () => {
-    expect(joiningRoom(room({ status: 'opening' }))).toEqual({ status: 'opening' });
+  it.each([
+    { status: 'opening' },
+    { status: 'online', here: [] },
+    { status: 'offline', wereHere: [] },
+  ] as const)('is opening while the phone holds no copy of the receipt, when %j', (whoIsHere) => {
+    expect(joiningRoom(room(whoIsHere, 'none'))).toEqual({ status: 'opening' });
   });
 
-  it('is opening while nothing of the receipt has arrived, though online', () => {
-    expect(joiningRoom(room({ status: 'online', here: [] }, false))).toEqual({
-      status: 'opening',
+  it('is connecting, from the copy this phone saved, while the connection opens', () => {
+    expect(joiningRoom(room({ status: 'opening' }, 'saved'))).toMatchObject({
+      status: 'connecting',
+      receipt,
+      people: [alice, bob],
     });
   });
 
@@ -33,7 +42,7 @@ describe('joiningRoom', () => {
       { id: '7', name: 'Alice', participantId: alice.id },
       { id: '8', name: 'Guest' },
     ];
-    expect(joiningRoom(room({ status: 'online', here }))).toMatchObject({
+    expect(joiningRoom(room({ status: 'online', here }, 'saved'))).toMatchObject({
       status: 'online',
       receipt,
       people: [alice, bob],
@@ -44,15 +53,17 @@ describe('joiningRoom', () => {
   it('reconnecting, marks the people who were here a moment ago', () => {
     const here = [{ id: '7', name: 'Bob', participantId: bob.id }];
     expect(joiningRoom(room({ status: 'reconnecting', here }))).toMatchObject({
-      status: 'online',
-      hereNow: [bob.id],
+      status: 'reconnecting',
+      people: [alice, bob],
+      hereAMomentAgo: [bob.id],
     });
   });
 
-  it('offline, shows the saved copy with nobody marked', () => {
+  it('offline, shows the copy it holds with nobody marked', () => {
     const wereHere = [{ id: '7', name: 'Alice', participantId: alice.id }];
     const shown = joiningRoom(room({ status: 'offline', wereHere }));
     expect(shown).toMatchObject({ status: 'offline', receipt, people: [alice, bob] });
     expect(shown).not.toHaveProperty('hereNow');
+    expect(shown).not.toHaveProperty('hereAMomentAgo');
   });
 });

@@ -15,18 +15,30 @@ const circleColours = [
   'bg-fuchsia-700',
 ] as const;
 
+/** The ring round a person's circle, for each `Here`: green now, dimmed a moment ago. */
+const ringFor = {
+  now: 'ring-2 ring-green-600 ring-offset-2',
+  aMomentAgo: 'ring-2 ring-green-600/45 ring-offset-2',
+  no: '',
+} as const;
+
 /** The first letter of a name, as its circle shows it, such as "B" for "bob". */
 function initial(name: string) {
   return (Array.from(name.trim())[0] ?? '').toUpperCase();
 }
 
+/**
+ * Whether someone is using a name on another phone: `now`; `aMomentAgo`, when this phone last knew,
+ * while it reconnects; or `no`, as far as it knows, which is all it can say offline.
+ */
+export type Here = 'now' | 'aMomentAgo' | 'no';
+
+/** What a screen reader hears after the name, for each `Here`. */
+const hereWords = { now: ', here now', aMomentAgo: ', here a moment ago', no: '' } as const;
+
 type NameRowProps = {
   readonly person: Participant;
-  /**
-   * Whether someone is using this name on another phone right now, as far as this phone knows:
-   * `false` while it's offline, when it can't tell.
-   */
-  readonly hereNow: boolean;
+  readonly here: Here;
   /**
    * Whether the name typed in the field is this one, which marks the row in place: a ring, a tint
    * and an "=" on the circle's corner, all drawn without changing the row's size.
@@ -38,32 +50,34 @@ type NameRowProps = {
 
 /**
  * One name on the receipt, as a full-width button that joins as them: their circle, ringed in
- * green with a dot when they're here now, and their name. A screen reader hears ", here now" after
- * the name. When the field holds the same name, the row is ringed and tinted, and its circle gains an
+ * green with a dot when they're here now, or the same dimmed when they were a moment ago, and their
+ * name. A screen reader hears ", here now" or ", here a moment ago" after the name. When the field holds the same name, the row is ringed and tinted, and its circle gains an
  * "=" on the corner opposite the here-now dot. Nothing takes the name's room, so a long name never
  * re-wraps as the match comes and goes. A screen reader hears "Same name" as its description.
  */
-export function NameRow({ person, hereNow: here, sameName, onChoose }: NameRowProps) {
+export function NameRow({ person, here, sameName, onChoose }: NameRowProps) {
   const sameNameId = useId();
   return (
     <button
       type="button"
       // Named in one string, the name and then whether they're here now, so the circle's letter and
       // the "Same name" label stay out of it, and no space falls before the comma.
-      aria-label={here ? `${person.name}, here now` : person.name}
+      aria-label={`${person.name}${hereWords[here]}`}
       aria-describedby={sameName ? sameNameId : undefined}
       onClick={onChoose}
       className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border border-slate-200 px-3.5 py-2 text-left transition-colors duration-150 motion-reduce:transition-none ${sameName ? 'bg-indigo-50 ring-2 ring-indigo-500 ring-inset' : 'bg-white hover:bg-slate-50'}`}
     >
       <span
         aria-hidden="true"
-        className={`relative grid size-9 shrink-0 place-items-center rounded-full text-[15px] font-extrabold text-white ${circleColours[person.colorIdx % circleColours.length]} ${here ? 'ring-2 ring-green-600 ring-offset-2' : ''}`}
+        className={`relative grid size-9 shrink-0 place-items-center rounded-full text-[15px] font-extrabold text-white ${circleColours[person.colorIdx % circleColours.length]} ${ringFor[here]}`}
       >
         {/* The letter is generated content, which isn't text, so the visible text the row's name
             starts with is the person's name alone. */}
         <span data-initial={initial(person.name)} className="before:content-[attr(data-initial)]" />
-        {here && (
-          <span className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-[2.5px] border-white bg-green-600" />
+        {here !== 'no' && (
+          <span
+            className={`absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-[2.5px] border-white ${here === 'now' ? 'bg-green-600' : 'bg-green-600/45'}`}
+          />
         )}
         {sameName && (
           // Two drawn bars rather than the "=" glyph, which sits off-centre in most fonts.

@@ -39,7 +39,7 @@ const meta = {
     onJoinAs: fn(),
     onJoinWithNewName: fn(),
     scheduler,
-    config: { refusalGapMs: 100, progressAfterMs: 400 },
+    config: { refusalGapMs: 100, progressAfterMs: 400, offlineAfterMs: 5000 },
   },
   // The screen is the whole page, so it renders without Storybook's padding.
   parameters: { layout: 'fullscreen' },
@@ -97,6 +97,39 @@ export const Offline: Story = {
 
 /** The same, on a small phone. */
 export const OfflineSmallPhone: Story = { ...Offline, globals: smallPhone };
+
+/**
+ * Opened offline on a phone that has held this receipt before: its saved copy shows as offline once
+ * the room hasn't answered in time. The story lets the wait pass.
+ */
+export const OfflineFromTheStart: Story = {
+  args: { room: { status: 'connecting', receipt, people: [alice, bob, carol] } },
+  play: async ({ canvas, args }) => {
+    scheduler.advance(args.config.offlineAfterMs);
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(/^You're offline/u));
+  },
+};
+
+/**
+ * Reconnecting: Alice was using her name when this phone lost touch, so her ring and dot are
+ * dimmed, and the screen says the marks are as of then.
+ */
+export const Reconnecting: Story = {
+  args: {
+    room: {
+      status: 'reconnecting',
+      receipt,
+      people: [alice, bob, carol],
+      hereAMomentAgo: [alice.id],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Alice, here a moment ago' })).toBeVisible();
+  },
+};
+
+/** The same, on a small phone. */
+export const ReconnectingSmallPhone: Story = { ...Reconnecting, globals: smallPhone };
 
 /** "Bob" typed: Bob's row is marked "Same name" in place, and nothing else moves. */
 export const TypingANameOnTheReceipt: Story = {
