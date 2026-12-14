@@ -126,6 +126,39 @@ export const TypingANameSomeoneIsUsingSmallPhone: Story = {
   globals: smallPhone,
 };
 
+const maximiliana = participantNamed('Maximiliana Konstantinopoulou-Papadimitriou', 0);
+const jeanBaptiste = participantNamed('Jean-Baptiste Emmanuel Zorg', 1);
+
+/**
+ * A long name typed that matches a long name someone is using now: the name wraps within its
+ * row, and both marks still fit beside it.
+ */
+export const TypingALongNameOnTheReceipt: Story = {
+  args: {
+    room: {
+      status: 'online',
+      receipt,
+      people: [maximiliana, jeanBaptiste, bob],
+      hereNow: [jeanBaptiste.id],
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: 'Your name' }),
+      'Jean-Baptiste Emmanuel Zorg',
+    );
+    await expect(
+      canvas.getByRole('button', { name: 'Jean-Baptiste Emmanuel Zorg, here now' }),
+    ).toHaveAccessibleDescription('Same name');
+  },
+};
+
+/** The same, on a small phone. */
+export const TypingALongNameOnTheReceiptSmallPhone: Story = {
+  ...TypingALongNameOnTheReceipt,
+  globals: smallPhone,
+};
+
 /** Join tapped with "Bob": a sheet rises asking whether you're the Bob on the receipt. */
 export const IsThatYou: Story = {
   args: { room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [alice.id] } },
@@ -187,12 +220,8 @@ export const LongNamesSmallPhone: Story = {
     room: {
       status: 'online',
       receipt: { ...receipt, title: 'Trattoria Luigi del Porto Vecchio' },
-      people: [
-        participantNamed('Maximiliana Konstantinopoulou-Papadimitriou', 0),
-        participantNamed('Jean-Baptiste Emmanuel Zorg', 1),
-        bob,
-      ],
-      hereNow: [participantNamed('Jean-Baptiste Emmanuel Zorg', 1).id],
+      people: [maximiliana, jeanBaptiste, bob],
+      hereNow: [jeanBaptiste.id],
     },
   },
   globals: smallPhone,
