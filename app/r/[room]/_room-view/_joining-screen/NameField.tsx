@@ -11,6 +11,9 @@ type NameFieldProps = {
   readonly apartFrom: Participant | null;
   /** Why the last name tried was refused, until the person changes it. */
   readonly refused: string | null;
+  /** Whether "Remember my name on this phone" is ticked. */
+  readonly remember: boolean;
+  readonly onRememberChange: (remember: boolean) => void;
   /** The text field, for focus to move to. */
   readonly ref: Ref<HTMLInputElement>;
 };
@@ -18,10 +21,19 @@ type NameFieldProps = {
 /**
  * The joining screen's field for your name, with Join beside it, which submits the form it's in.
  * It's labelled "Your name", or, once the person has said they aren't someone with the same name,
- * asks how to tell them apart, with a hint. A refusal shows beside it.
+ * asks how to tell them apart, with a hint. A refusal shows beside it. Under it, a box asks this
+ * phone to remember the name, so joining another receipt offers it.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React's `Ref` holds a mutable `current` the input's ref is written to, which a readonly type can't be.
-export function NameField({ name, onChange, apartFrom, refused, ref }: NameFieldProps) {
+export function NameField({
+  name,
+  onChange,
+  apartFrom,
+  refused,
+  remember,
+  onRememberChange,
+  ref,
+}: NameFieldProps) {
   const fieldId = useId();
   const hintId = useId();
   const refusalId = useId();
@@ -60,10 +72,25 @@ export function NameField({ name, onChange, apartFrom, refused, ref }: NameField
           Join
         </button>
       </div>
-      {/* Always there, so a screen reader hears a refusal as it appears. */}
-      <p id={refusalId} aria-live="polite" className="text-sm font-semibold text-rose-700">
+      {/* Always there, so a screen reader hears a refusal as it appears. Empty, it takes no room,
+          not even the gap above it. */}
+      <p
+        id={refusalId}
+        aria-live="polite"
+        className="text-sm font-semibold text-rose-700 empty:-mt-2.5"
+      >
         {refused}
       </p>
+      {/* The label is the box's target, 44px tall and as wide as its words. */}
+      <label className="flex min-h-11 items-center gap-2.5 self-start text-sm font-semibold text-slate-700">
+        <input
+          type="checkbox"
+          checked={remember}
+          onChange={(event) => onRememberChange(event.target.checked)}
+          className="size-5.5 shrink-0 accent-slate-900"
+        />
+        Remember my name on this phone
+      </label>
     </div>
   );
 }

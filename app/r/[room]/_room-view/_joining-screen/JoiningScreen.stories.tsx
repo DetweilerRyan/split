@@ -51,6 +51,7 @@ const meta = {
   ],
   args: {
     room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [] },
+    rememberedName: null,
     onJoinAs: fn(),
     onJoinWithNewName: fn(),
     scheduler,
@@ -83,12 +84,18 @@ export const Opening: Story = {
   },
 };
 
-/** A first visit: the receipt, and everyone on it to choose from, with nobody here yet. */
+/**
+ * A first visit: the receipt, and everyone on it to choose from, with nobody here yet. "Remember my
+ * name on this phone" starts unticked, so joining forgets any name remembered before.
+ */
 export const PeopleOnTheReceipt: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByRole('heading', { level: 1, name: 'Who are you?' })).toHaveFocus();
+    await expect(
+      canvas.getByRole('checkbox', { name: 'Remember my name on this phone' }),
+    ).not.toBeChecked();
     await userEvent.click(canvas.getByRole('button', { name: 'Bob' }));
-    await expect(args.onJoinAs).toHaveBeenCalledWith(bob.id);
+    await expect(args.onJoinAs).toHaveBeenCalledWith(bob.id, 'forget');
   },
 };
 
@@ -327,3 +334,187 @@ export const LongNamesSmallPhone: Story = {
   },
   globals: smallPhone,
 };
+
+/** "Remember my name on this phone" ticked, with a name typed: joining remembers it. */
+export const RememberMyNameTicked: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Big Mac Mia');
+    const box = canvas.getByRole('checkbox', { name: 'Remember my name on this phone' });
+    await userEvent.click(box);
+    await expect(box).toBeChecked();
+  },
+};
+
+/** The same, on a small phone. */
+export const RememberMyNameTickedSmallPhone: Story = {
+  ...RememberMyNameTicked,
+  globals: smallPhone,
+};
+
+/**
+ * This phone remembers "Big Mac Mia" from another receipt, and hasn't joined this one: it asks
+ * first, with focus on the question.
+ */
+export const RememberedName: Story = {
+  args: { rememberedName: 'Big Mac Mia' },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('heading', { level: 1, name: 'Join as Big Mac Mia?' }),
+    ).toHaveFocus();
+  },
+};
+
+/** The same, on a small phone. */
+export const RememberedNameSmallPhone: Story = { ...RememberedName, globals: smallPhone };
+
+/** A long name remembered wraps in the heading, the card and the button. */
+export const RememberedLongName: Story = {
+  args: { rememberedName: 'Maximiliana Konstantinopoulou-Papadimitriou' },
+};
+
+/** The same, on a small phone. */
+export const RememberedLongNameSmallPhone: Story = {
+  ...RememberedLongName,
+  globals: smallPhone,
+};
+
+/** "Yes, join as Big Mac Mia" tapped: nobody on the receipt has it, so it joins, remembering it. */
+export const RememberedNameJoined: Story = {
+  args: { rememberedName: 'Big Mac Mia' },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Yes, join as Big Mac Mia' }));
+    await expect(args.onJoinWithNewName).toHaveBeenCalledWith('Big Mac Mia', 'remember');
+  },
+};
+
+/** Offline, asked about the name remembered: the note says so, as on "Who are you?". */
+export const RememberedNameOffline: Story = {
+  args: {
+    rememberedName: 'Big Mac Mia',
+    room: { status: 'offline', receipt, people: [alice, bob, carol] },
+  },
+};
+
+/** The same, on a small phone. */
+export const RememberedNameOfflineSmallPhone: Story = {
+  ...RememberedNameOffline,
+  globals: smallPhone,
+};
+
+/**
+ * Reconnecting, asked about the name remembered. No names are listed, so it says only that it's
+ * reconnecting.
+ */
+export const RememberedNameReconnecting: Story = {
+  args: {
+    rememberedName: 'Big Mac Mia',
+    room: {
+      status: 'reconnecting',
+      receipt,
+      people: [alice, bob, carol],
+      hereAMomentAgo: [alice.id],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent(/^Reconnecting\.$/u);
+  },
+};
+
+/** The same, on a small phone. */
+export const RememberedNameReconnectingSmallPhone: Story = {
+  ...RememberedNameReconnecting,
+  globals: smallPhone,
+};
+
+/** The `RememberedNameUnreachable` story's own scheduler. */
+const rememberedNameUnreachableScheduler = fakeScheduler();
+
+/** The `RememberedNameUnreachableSmallPhone` story's own scheduler. */
+const rememberedNameUnreachableSmallPhoneScheduler = fakeScheduler();
+
+/**
+ * Opened offline on a phone that has held this receipt before, and remembers a name: the question
+ * shows once the room hasn't answered in time, saying it can't reach the receipt.
+ */
+export const RememberedNameUnreachable: Story = {
+  args: {
+    rememberedName: 'Big Mac Mia',
+    room: { status: 'connecting', receipt, people: [alice, bob, carol] },
+    scheduler: rememberedNameUnreachableScheduler,
+  },
+  play: async ({ canvas, args }) => {
+    await screenWaiting(rememberedNameUnreachableScheduler);
+    rememberedNameUnreachableScheduler.advance(args.config.offlineAfterMs);
+    await waitFor(() =>
+      expect(canvas.getByRole('status')).toHaveTextContent(/^We can't reach the receipt/u),
+    );
+  },
+};
+
+/** The same, on a small phone. */
+export const RememberedNameUnreachableSmallPhone: Story = {
+  args: {
+    ...RememberedNameUnreachable.args,
+    scheduler: rememberedNameUnreachableSmallPhoneScheduler,
+  },
+  globals: smallPhone,
+  play: async ({ canvas, args }) => {
+    await screenWaiting(rememberedNameUnreachableSmallPhoneScheduler);
+    rememberedNameUnreachableSmallPhoneScheduler.advance(args.config.offlineAfterMs);
+    await waitFor(() =>
+      expect(canvas.getByRole('status')).toHaveTextContent(/^We can't reach the receipt/u),
+    );
+  },
+};
+
+/**
+ * This phone remembers "Bob", and Bob is on the receipt: "Yes, join as Bob" asks whether you're
+ * that Bob, as typing it on "Who are you?" does.
+ */
+export const RememberedNameOnTheReceipt: Story = {
+  args: { rememberedName: 'Bob' },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Yes, join as Bob' }));
+    await expect(
+      canvas.getByRole('dialog', {
+        name: "There's already a Bob on this receipt. Is that you?",
+      }),
+    ).toBeVisible();
+    await expect(args.onJoinWithNewName).not.toHaveBeenCalled();
+  },
+};
+
+/** The same, on a small phone. */
+export const RememberedNameOnTheReceiptSmallPhone: Story = {
+  ...RememberedNameOnTheReceipt,
+  globals: smallPhone,
+};
+
+/**
+ * "No, I'm a different Bob" tapped after that: "Who are you?" asks how to tell you apart, with
+ * "Bob" in the field and focus on it.
+ */
+export const RememberedNameToldApart: Story = {
+  args: { rememberedName: 'Bob' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Yes, join as Bob' }));
+    await userEvent.click(canvas.getByRole('button', { name: "No, I'm a different Bob" }));
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('textbox', { name: 'How should we tell you apart from the other Bob?' }),
+      ).toHaveFocus(),
+    );
+  },
+};
+
+/** "Use a different name" tapped: "Who are you?", with focus in the empty name field. */
+export const UseADifferentName: Story = {
+  args: { rememberedName: 'Big Mac Mia' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Use a different name' }));
+    await expect(canvas.getByRole('textbox', { name: 'Your name' })).toHaveFocus();
+  },
+};
+
+/** The same, on a small phone. */
+export const UseADifferentNameSmallPhone: Story = { ...UseADifferentName, globals: smallPhone };

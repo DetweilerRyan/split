@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import {
   type Participant,
@@ -8,10 +8,12 @@ import {
 } from '@/domain/receipt/roomSnapshot';
 import type { Scheduler } from '@/utils/scheduler';
 import { UnreadableNote } from '../UnreadableNote';
+import { nameRefusal } from '../nameRefusal';
 import { useRefusal } from '../useRefusal';
 import { useSettledStatus } from '../useSettledStatus';
 import { useViewerLocale } from '../viewerLocale';
 import { IsThatYouSheet } from './IsThatYouSheet';
+import { JoinAsRemembered } from './JoinAsRemembered';
 import { NameField } from './NameField';
 import { type Here, NameRow } from './NameRow';
 import { joinAnswer } from './joinAnswer';
@@ -32,8 +34,9 @@ export type ReceiptToJoin = Pick<RoomSnapshot, 'title' | 'mealType' | 'purchased
  *   someone was using when it did, dimmed.
  * - **`offline`:** the same receipt and names, from this phone's copy. Who is here now is unknown.
  *
- * Typing a name on the receipt, being asked whether it's you, and being told apart from someone with
- * the same name are the screen's own states, on top of any but `opening`.
+ * Being asked whether to join with the name this phone remembers, typing a name on the receipt, being
+ * asked whether it's you, and being told apart from someone with the same name are the screen's own
+ * states, on top of any but `opening`.
  */
 export type JoiningRoom =
   | { readonly status: 'opening' }
@@ -57,12 +60,23 @@ export type JoiningRoom =
       readonly hereAMomentAgo: readonly ParticipantId[];
     };
 
+/**
+ * Whether joining leaves this phone remembering the name joined with, to offer on another receipt,
+ * or forgetting the one it remembered before.
+ */
+export type Remembering = 'remember' | 'forget';
+
 type JoiningScreenProps = {
   readonly room: JoiningRoom;
-  /** Joins as someone already on the receipt. */
-  readonly onJoinAs: (id: ParticipantId) => void;
-  /** Joins with a name nobody on the receipt has, as typed. */
-  readonly onJoinWithNewName: (name: string) => void;
+  /**
+   * The name this phone remembers for the person joining, from joining another receipt, or `null`
+   * when it remembers none. The screen offers it before asking who they are.
+   */
+  readonly rememberedName: string | null;
+  /** Joins as someone already on the receipt, remembering their name or forgetting it. */
+  readonly onJoinAs: (id: ParticipantId, remembering: Remembering) => void;
+  /** Joins with a name nobody on the receipt has, as typed, remembering it or forgetting it. */
+  readonly onJoinWithNewName: (name: string, remembering: Remembering) => void;
   /**
    * What times the screen's waits: before opening shows its progress, before a saved copy's names
    * show while the room hasn't answered, before reconnecting is said, and the gap before a refusal
@@ -97,8 +111,38 @@ export type JoiningScreenConfig = {
 type Asking = { readonly person: Participant; readonly open: boolean };
 
 /**
+ * How the person came to "Who are you?": as the screen opened, from "Use a different name", or
+ * from saying they aren't the `person` on the receipt with the name this phone remembers.
+ */
+type Arrival =
+  | { readonly kind: 'opened' }
+  | { readonly kind: 'differentName' }
+  | { readonly kind: 'apartFrom'; readonly person: Participant };
+
+/**
+ * Which question the screen asks: whether to join as the name this phone remembers, or who you
+ * are, and how the person came to it.
+ */
+type Step =
+  | { readonly kind: 'joinAsRemembered'; readonly name: string }
+  | { readonly kind: 'whoAreYou'; readonly arrival: Arrival };
+
+/** The screen's first question: the name this phone remembers, if it can join with it. */
+function firstStep(rememberedName: string | null): Step {
+  if (rememberedName === null || nameRefusal(rememberedName) !== null) {
+    return { kind: 'whoAreYou', arrival: { kind: 'opened' } };
+  }
+  return { kind: 'joinAsRemembered', name: rememberedName };
+}
+
+/**
  * The joining screen: "Who are you?", the receipt being joined, a field for your name, and the
  * names on the receipt to choose from. Nothing of the room shows until a name is chosen.
+ *
+ * When this phone remembers a name, the screen first asks whether to join with it, as
+ * `JoinAsRemembered` says. "Use a different name" goes on to "Who are you?", with focus in the field.
+ * Saying yes there keeps the name remembered; "Who are you?" remembers what joins only when its box
+ * is ticked, and otherwise forgets the name remembered before.
  *
  * - **A name on the receipt** joins as that person when its row is tapped. The rows mark who is
  *   here now.
@@ -109,6 +153,7 @@ type Asking = { readonly person: Participant; readonly open: boolean };
  */
 export function JoiningScreen({
   room,
+  rememberedName,
   onJoinAs,
   onJoinWithNewName,
   scheduler,
@@ -120,14 +165,24 @@ export function JoiningScreen({
   // loses what was typed or asked.
   const [choosing, setChoosing] = useState(false);
   if (!choosing && namesShow(room, gaveUpWaiting)) setChoosing(true);
+  const [step, setStep] = useState(() => firstStep(rememberedName));
   const arrived = room.status === 'opening' ? null : room;
   const presence = arrived === null ? null : presenceIn(arrived);
-  const note = useConnectionNote(presence, scheduler, config.statusSettlesMs);
+  const note = useConnectionNote(
+    presence,
+    step.kind === 'whoAreYou',
+    scheduler,
+    config.statusSettlesMs,
+  );
   const status = statusOf(choosing, note, progressShows);
   return (
     <main className={`page-column flex min-h-screen flex-col gap-4 pt-6 ${choosing ? '' : 'pb-6'}`}>
       {choosing && arrived !== null && presence !== null ? (
-        <Choosing
+        <Question
+          step={step}
+          onDifferentName={(apartFrom) =>
+            setStep({ kind: 'whoAreYou', arrival: arrivalAfter(apartFrom) })
+          }
           receipt={arrived.receipt}
           people={arrived.people}
           presence={presence}
@@ -153,6 +208,68 @@ export function JoiningScreen({
       )}
     </main>
   );
+}
+
+/**
+ * How the person comes to "Who are you?" from "Join as …?": from "Use a different name", with
+ * `null`, or from saying they aren't `apartFrom`.
+ */
+function arrivalAfter(apartFrom: Participant | null): Arrival {
+  return apartFrom === null ? { kind: 'differentName' } : { kind: 'apartFrom', person: apartFrom };
+}
+
+type QuestionProps = Pick<JoiningScreenProps, 'onJoinAs' | 'onJoinWithNewName' | 'scheduler'> & {
+  readonly step: Step;
+  /** Goes on to "Who are you?" from "Join as …?", as `JoinAsRemembered` says. */
+  readonly onDifferentName: (apartFrom: Participant | null) => void;
+  readonly refusalGapMs: number;
+  readonly receipt: ReceiptToJoin;
+  readonly people: readonly Participant[];
+  readonly presence: Presence;
+};
+
+/**
+ * The question the screen asks at `step`, once the receipt is here: "Join as …?", which keeps the
+ * name remembered on yes, or "Who are you?".
+ */
+function Question({
+  step,
+  onDifferentName,
+  receipt,
+  people,
+  presence,
+  onJoinAs,
+  onJoinWithNewName,
+  scheduler,
+  refusalGapMs,
+}: QuestionProps) {
+  const receiptLine = <JoiningLine receipt={receipt} />;
+  switch (step.kind) {
+    case 'joinAsRemembered':
+      return (
+        <JoinAsRemembered
+          name={step.name}
+          receiptLine={receiptLine}
+          people={people}
+          onJoinAs={(id) => onJoinAs(id, 'remember')}
+          onJoinWithNewName={(name) => onJoinWithNewName(name, 'remember')}
+          onDifferentName={onDifferentName}
+        />
+      );
+    case 'whoAreYou':
+      return (
+        <Choosing
+          receiptLine={receiptLine}
+          people={people}
+          presence={presence}
+          arrival={step.arrival}
+          onJoinAs={onJoinAs}
+          onJoinWithNewName={onJoinWithNewName}
+          scheduler={scheduler}
+          refusalGapMs={refusalGapMs}
+        />
+      );
+  }
 }
 
 /**
@@ -209,23 +326,27 @@ const noNote: ConnectionNote = { kind: 'none', text: '' };
 /**
  * What the screen says of the connection when it can't show who's here now. Offline, and while it
  * can't reach the room, it says so at once. Reconnecting, it says the names marked are as of when
- * this phone lost touch, as the room's bar does: only once that has lasted `settlesMs`, so a brief
- * drop says nothing, and until being back online has lasted as long, so a connection that comes and
- * goes doesn't say it again.
+ * this phone lost touch, as the room's bar does, when `namesListed` and some are marked: only once
+ * that has lasted `settlesMs`, so a brief drop says nothing, and until being back online has lasted
+ * as long, so a connection that comes and goes doesn't say it again.
  */
 function useConnectionNote(
   presence: Presence | null,
+  namesListed: boolean,
   scheduler: Pick<Scheduler, 'after'>,
   settlesMs: number,
 ): ConnectionNote {
-  const settled = useSettledStatus(reconnectingWords(presence), scheduler, settlesMs);
+  const settled = useSettledStatus(reconnectingWords(presence, namesListed), scheduler, settlesMs);
   return noteFor(presence, settled);
 }
 
-/** What reconnecting says, or nothing while not reconnecting. */
-function reconnectingWords(presence: Presence | null): string {
+/**
+ * What reconnecting says, or nothing while not reconnecting. It speaks of names marked only where
+ * the names are listed, with some marked.
+ */
+function reconnectingWords(presence: Presence | null, namesListed: boolean): string {
   if (presence?.status !== 'reconnecting') return '';
-  return presence.here.length === 0 ? 'Reconnecting.' : reconnectingMarkedWords;
+  return namesListed && presence.here.length > 0 ? reconnectingMarkedWords : 'Reconnecting.';
 }
 
 /**
@@ -357,33 +478,40 @@ function Placeholder({ shown }: { readonly shown: boolean }) {
   );
 }
 
-type ChoosingProps = Omit<JoiningScreenProps, 'room' | 'config'> & {
+type ChoosingProps = Pick<JoiningScreenProps, 'onJoinAs' | 'onJoinWithNewName' | 'scheduler'> & {
   readonly refusalGapMs: number;
-  readonly receipt: ReceiptToJoin;
+  /** The line saying which receipt is being joined, under the heading. */
+  readonly receiptLine: ReactNode;
   readonly people: readonly Participant[];
   readonly presence: Presence;
+  readonly arrival: Arrival;
 };
 
 /** Choosing who you are, once the receipt is here, online or from this phone's saved copy. */
 function Choosing({
-  receipt,
+  receiptLine,
   people,
   presence,
+  arrival,
   onJoinAs,
   onJoinWithNewName,
   scheduler,
   refusalGapMs,
 }: ChoosingProps) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => fieldAt(arrival).name);
   // Whom the person said they aren't, so the field asks how to tell them apart.
-  const [apartFrom, setApartFrom] = useState<Participant | null>(null);
+  const [apartFrom, setApartFrom] = useState(() => fieldAt(arrival).apartFrom);
   const [asking, setAsking] = useState<Asking | null>(null);
+  const [remember, setRemember] = useState(false);
+  const remembering = rememberingFor(remember);
   const { refused, refuse } = useRefusal(scheduler, refusalGapMs);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
 
-  // The screen has opened, so focus moves to its heading.
-  useEffect(() => headingRef.current?.focus(), []);
+  // The screen has opened, so focus moves to its heading; or the person asked for another name, so
+  // it moves to the field. How they arrived never changes while it shows.
+  const opened = arrival.kind === 'opened';
+  useEffect(() => (opened ? headingRef : fieldRef).current?.focus(), [opened]);
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -396,7 +524,7 @@ function Choosing({
         setAsking({ person: answer.person, open: true });
         return;
       case 'newName':
-        onJoinWithNewName(answer.name);
+        onJoinWithNewName(answer.name, remembering);
     }
   }
 
@@ -410,7 +538,7 @@ function Choosing({
         >
           Who are you?
         </h1>
-        <JoiningLine receipt={receipt} />
+        {receiptLine}
       </header>
       <form noValidate onSubmit={submit}>
         <NameField
@@ -422,13 +550,15 @@ function Choosing({
           }}
           apartFrom={apartFrom}
           refused={refused}
+          remember={remember}
+          onRememberChange={setRemember}
         />
       </form>
       <NameList
         people={people}
         presence={presence}
         sameName={findParticipant(people, name)}
-        onJoinAs={onJoinAs}
+        onJoinAs={(id) => onJoinAs(id, remembering)}
       />
       {asking !== null && (
         <IsThatYouSheet
@@ -436,13 +566,35 @@ function Choosing({
           open={asking.open}
           onClose={() => setAsking({ ...asking, open: false })}
           onGone={() => setAsking(null)}
-          onYes={() => onJoinAs(asking.person.id)}
+          onYes={() => onJoinAs(asking.person.id, remembering)}
           onDifferentPerson={() => setApartFrom(asking.person)}
           focusOnClose={apartFrom === null ? undefined : fieldRef}
         />
       )}
     </>
   );
+}
+
+/**
+ * What the field holds as "Who are you?" opens: nothing, or, after saying they aren't the person on
+ * the receipt with the name this phone remembers, that name, asking how to tell them apart.
+ */
+function fieldAt(arrival: Arrival): {
+  readonly name: string;
+  readonly apartFrom: Participant | null;
+} {
+  switch (arrival.kind) {
+    case 'opened':
+    case 'differentName':
+      return { name: '', apartFrom: null };
+    case 'apartFrom':
+      return { name: arrival.person.name, apartFrom: arrival.person };
+  }
+}
+
+/** What joining does with the name, given whether "Remember my name on this phone" is ticked. */
+function rememberingFor(remember: boolean): Remembering {
+  return remember ? 'remember' : 'forget';
 }
 
 /** Whether someone is using `person` on another phone: now, a moment ago, or not as far as known. */

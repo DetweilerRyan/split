@@ -33,7 +33,7 @@ const online: JoiningRoom = {
   hereNow: [alice.id],
 };
 
-async function renderScreen(room: JoiningRoom = online) {
+async function renderScreen(room: JoiningRoom = online, rememberedName: string | null = null) {
   const handlers = { onJoinAs: vi.fn(), onJoinWithNewName: vi.fn() };
   // It stands still until a test lets the refusal's gap pass.
   const scheduler = fakeScheduler();
@@ -43,6 +43,7 @@ async function renderScreen(room: JoiningRoom = online) {
     return (
       <JoiningScreen
         room={shown}
+        rememberedName={rememberedName}
         {...handlers}
         scheduler={scheduler}
         config={{
@@ -105,13 +106,13 @@ describe('JoiningScreen', () => {
   it('joins as the person whose name is tapped', async () => {
     const { screen, onJoinAs } = await renderScreen();
     await userEvent.click(screen.getByRole('button', { name: 'Bob', exact: true }));
-    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id);
+    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id, 'forget');
   });
 
   it('joins with a name nobody on the receipt has', async () => {
     const { joinWith, onJoinWithNewName } = await renderScreen();
     await joinWith('Carol');
-    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Carol');
+    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Carol', 'forget');
   });
 
   it('marks the row with the name being typed, without asking yet', async () => {
@@ -155,7 +156,7 @@ describe('JoiningScreen', () => {
     });
     await expect.element(sheet).toBeVisible();
     await userEvent.click(sheet.getByRole('button', { name: 'Yes, join as Bob' }));
-    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id);
+    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id, 'forget');
     expect(onJoinWithNewName).not.toHaveBeenCalled();
   });
 
@@ -175,7 +176,7 @@ describe('JoiningScreen', () => {
     await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
     await userEvent.type(field, ' M.');
     await userEvent.click(screen.getByRole('button', { name: 'Join' }));
-    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob M.');
+    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob M.', 'forget');
     expect(onJoinAs).not.toHaveBeenCalled();
   });
 
@@ -210,7 +211,7 @@ describe('JoiningScreen', () => {
         "You're offline, so we can't see who's here now. You can still choose your name.",
       );
     await userEvent.click(screen.getByRole('button', { name: 'Alice', exact: true }));
-    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(alice.id);
+    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(alice.id, 'forget');
   });
 
   it("opens from this phone's saved copy, then shows it once the room hasn't answered in time, saying it can't reach it", async () => {
@@ -230,7 +231,7 @@ describe('JoiningScreen', () => {
       );
     await expect.element(screen.getByRole('heading', { name: 'Who are you?' })).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Bob', exact: true }));
-    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id);
+    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id, 'forget');
   });
 
   it('keeps what was typed and asked when the room answers after the wait', async () => {
@@ -451,5 +452,202 @@ describe('JoiningScreen', () => {
     const status = screen.getByRole('status');
     await expect.element(status).toHaveTextContent('Reconnecting.');
     await expect.element(status).not.toHaveTextContent('marked');
+  });
+
+  describe('"Remember my name on this phone"', () => {
+    /** The box, wherever the screen is. */
+    function box() {
+      return page.getByRole('checkbox', { name: 'Remember my name on this phone' });
+    }
+
+    it('sits under the name field, unticked, so joining forgets any name remembered before', async () => {
+      const { joinWith, onJoinWithNewName } = await renderScreen();
+      await expect.element(box()).not.toBeChecked();
+      await joinWith('Carol');
+      expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Carol', 'forget');
+    });
+
+    it('ticked, remembers a name typed', async () => {
+      const { joinWith, onJoinWithNewName } = await renderScreen();
+      await userEvent.click(box());
+      await joinWith('Carol');
+      expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Carol', 'remember');
+    });
+
+    it('ticked, remembers a name on the receipt, tapped or confirmed', async () => {
+      const { screen, joinWith, onJoinAs } = await renderScreen();
+      await userEvent.click(box());
+      await userEvent.click(screen.getByRole('button', { name: 'Bob', exact: true }));
+      expect(onJoinAs).toHaveBeenLastCalledWith(bob.id, 'remember');
+      await joinWith('Alice');
+      await userEvent.click(screen.getByRole('button', { name: 'Yes, join as Alice' }));
+      expect(onJoinAs).toHaveBeenLastCalledWith(alice.id, 'remember');
+    });
+
+    it('ticks from its words, a target at least 44px each way', async () => {
+      const { screen } = await renderScreen();
+      const label = screen.getByText('Remember my name on this phone');
+      await userEvent.click(label);
+      await expect.element(box()).toBeChecked();
+      const { width, height } = label.element().getBoundingClientRect();
+      expect(width).toBeGreaterThanOrEqual(44);
+      expect(height).toBeGreaterThanOrEqual(44);
+    });
+
+    it('moves neither the field nor any name as it is ticked', async () => {
+      const { screen } = await renderScreen();
+      const names = screen.getByRole('region', { name: 'Or choose your name on the receipt' });
+      function where() {
+        return [
+          screen.getByRole('textbox', { name: 'Your name' }),
+          names.getByRole('button').first(),
+          names.getByRole('button').last(),
+        ].map((control) => control.element().getBoundingClientRect().top);
+      }
+      const before = where();
+      await userEvent.click(box());
+      await expect.element(box()).toBeChecked();
+      expect(where()).toEqual(before);
+    });
+  });
+
+  describe('with a name this phone remembers', () => {
+    /** The screen's question, whether to join as `name`. */
+    function question(name: string) {
+      return page.getByRole('heading', { level: 1, name: `Join as ${name}?` });
+    }
+
+    it('asks whether to join with it first, with focus on the question, saying which receipt', async () => {
+      const { screen } = await renderScreen(online, 'Big Mac Mia');
+      await expect.element(question('Big Mac Mia')).toHaveFocus();
+      await expect
+        .element(screen.getByText(/^You're joining/))
+        .toHaveTextContent(
+          "You're joining Late dinner at Trattoria Luigi, Friday, March 6 · 9:45 PM.",
+        );
+      await expect.element(screen.getByText('The name this phone remembers for you')).toBeVisible();
+      await expect.element(screen.getByRole('textbox')).not.toBeInTheDocument();
+    });
+
+    it('joins with it on yes, still remembering it', async () => {
+      const { screen, onJoinWithNewName, onJoinAs } = await renderScreen(online, 'Big Mac Mia');
+      await userEvent.click(screen.getByRole('button', { name: 'Yes, join as Big Mac Mia' }));
+      expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Big Mac Mia', 'remember');
+      expect(onJoinAs).not.toHaveBeenCalled();
+    });
+
+    it('asks on yes whether you are the person on the receipt with it, and joins as them on yes', async () => {
+      const { screen, onJoinAs, onJoinWithNewName } = await renderScreen(online, 'Bob');
+      await userEvent.click(screen.getByRole('button', { name: 'Yes, join as Bob' }));
+      const sheet = screen.getByRole('dialog', {
+        name: "There's already a Bob on this receipt. Is that you?",
+      });
+      await expect.element(sheet).toBeVisible();
+      await userEvent.click(sheet.getByRole('button', { name: 'Yes, join as Bob' }));
+      expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id, 'remember');
+      expect(onJoinWithNewName).not.toHaveBeenCalled();
+    });
+
+    it('goes to "Who are you?" on "different person", asking how to tell you apart, with focus in the field', async () => {
+      const { screen, onJoinAs, onJoinWithNewName } = await renderScreen(online, 'Bob');
+      await userEvent.click(screen.getByRole('button', { name: 'Yes, join as Bob' }));
+      await userEvent.click(screen.getByRole('button', { name: "No, I'm a different Bob" }));
+      const field = screen.getByRole('textbox', {
+        name: 'How should we tell you apart from the other Bob?',
+      });
+      await expect.element(field).toHaveFocus();
+      await expect.element(field).toHaveValue('Bob');
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+      expect(onJoinAs).not.toHaveBeenCalled();
+      expect(onJoinWithNewName).not.toHaveBeenCalled();
+    });
+
+    it('goes to "Who are you?" on "Use a different name", with focus in the empty field and the box unticked', async () => {
+      const { screen, joinWith, onJoinWithNewName } = await renderScreen(online, 'Big Mac Mia');
+      await userEvent.click(screen.getByRole('button', { name: 'Use a different name' }));
+      const field = screen.getByRole('textbox', { name: 'Your name' });
+      await expect.element(field).toHaveFocus();
+      await expect.element(field).toHaveValue('');
+      await expect
+        .element(screen.getByRole('checkbox', { name: 'Remember my name on this phone' }))
+        .not.toBeChecked();
+      await joinWith('Mia');
+      expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Mia', 'forget');
+    });
+
+    it('asks who you are at once when the name it remembers names nobody', async () => {
+      await renderScreen(online, '!!');
+      await expect.element(page.getByRole('heading', { name: 'Who are you?' })).toHaveFocus();
+    });
+
+    it('offline, says who is here is unknown, as "Who are you?" does', async () => {
+      const { screen } = await renderScreen(
+        { status: 'offline', receipt, people: [alice, bob] },
+        'Big Mac Mia',
+      );
+      await expect
+        .element(screen.getByRole('status'))
+        .toHaveTextContent(
+          "You're offline, so we can't see who's here now. You can still choose your name.",
+        );
+      await expect.element(question('Big Mac Mia')).toHaveFocus();
+    });
+
+    it("shows once the room hasn't answered in time, saying it can't reach it", async () => {
+      const { screen, wait } = await renderScreen(
+        { status: 'connecting', receipt, people: [alice, bob] },
+        'Big Mac Mia',
+      );
+      wait(OFFLINE_AFTER_MS - 1);
+      await expect.element(question('Big Mac Mia')).not.toBeInTheDocument();
+      wait(1);
+      await expect
+        .element(screen.getByRole('status'))
+        .toHaveTextContent(
+          "We can't reach the receipt right now, so we can't see who's here. You can still choose your name.",
+        );
+      await expect.element(question('Big Mac Mia')).toHaveFocus();
+    });
+
+    it('reconnecting, says only that it is reconnecting, since no names are marked here', async () => {
+      const { screen } = await renderScreen(
+        { status: 'reconnecting', receipt, people: [alice, bob], hereAMomentAgo: [alice.id] },
+        'Big Mac Mia',
+      );
+      const status = screen.getByRole('status');
+      await expect.element(status).toHaveTextContent('Reconnecting.');
+      await expect.element(status).not.toHaveTextContent('marked');
+    });
+
+    it('moves neither answer as the connection comes and goes', async () => {
+      const { screen, wait, show } = await renderScreen(online, 'Big Mac Mia');
+      function where() {
+        return ['Yes, join as Big Mac Mia', 'Use a different name'].map(
+          (name) => screen.getByRole('button', { name }).element().getBoundingClientRect().top,
+        );
+      }
+      const before = where();
+      await show({ status: 'reconnecting', receipt, people: [alice, bob], hereAMomentAgo: [] });
+      wait(STATUS_SETTLES_MS);
+      await expect.element(screen.getByRole('status')).toHaveTextContent('Reconnecting.');
+      expect(where()).toEqual(before);
+      await show({ status: 'offline', receipt, people: [alice, bob] });
+      await expect
+        .element(screen.getByRole('status'))
+        .toHaveTextContent(
+          "You're offline, so we can't see who's here now. You can still choose your name.",
+        );
+      expect(where()).toEqual(before);
+    });
+
+    it('fits a long name in a 303px window, as a 320px one with a scrollbar beside the page leaves', async () => {
+      await sizedTo(303);
+      await renderScreen(online, 'Maximiliana Konstantinopoulou-Papadimitriou');
+      await expect
+        .element(question('Maximiliana Konstantinopoulou-Papadimitriou'))
+        .toBeInTheDocument();
+      const pageBox = document.documentElement;
+      expect(pageBox.scrollWidth).toBeLessThanOrEqual(pageBox.clientWidth);
+    });
   });
 });
