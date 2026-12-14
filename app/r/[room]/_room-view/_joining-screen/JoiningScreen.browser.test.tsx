@@ -1,0 +1,154 @@
+import { describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-react';
+import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
+import { participantNamed } from '@/sync/receiptStore.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+import { fakeViewerLocale } from '../viewerLocale.testing';
+import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
+
+const receipt = {
+  title: 'Trattoria Luigi',
+  mealType: 'Late dinner',
+  purchasedAt: roomMetaSchema.parse({ purchasedAt: '2026-03-06T21:45' }).purchasedAt,
+};
+const alice = participantNamed('Alice', 0);
+const bob = participantNamed('Bob', 1);
+/** How long the refusal stays empty before it's said, as a test sets it. */
+const REFUSAL_GAP_MS = 100;
+
+const online: JoiningRoom = {
+  status: 'online',
+  receipt,
+  people: [alice, bob],
+  hereNow: [alice.id],
+};
+
+async function renderScreen(room: JoiningRoom = online) {
+  const handlers = { onJoinAs: vi.fn(), onJoinWithNewName: vi.fn() };
+  // It stands still until a test lets the refusal's gap pass.
+  const scheduler = fakeScheduler();
+  const { wrapper } = fakeViewerLocale();
+  const screen = await render(
+    <JoiningScreen room={room} {...handlers} scheduler={scheduler} refusalGapMs={REFUSAL_GAP_MS} />,
+    { wrapper },
+  );
+  /** Types `name` in the field and taps Join. */
+  async function joinWith(name: string) {
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Your name' }), name);
+    await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+  }
+  return { screen, joinWith, ...handlers, gapPasses: () => scheduler.advance(REFUSAL_GAP_MS) };
+}
+
+describe('JoiningScreen', () => {
+  it('says it is opening the receipt before anything has arrived', async () => {
+    const { screen } = await renderScreen({ status: 'opening' });
+    await expect.element(screen.getByRole('status')).toHaveTextContent('Opening the receipt…');
+    await expect.element(screen.getByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('asks who you are, with focus on the question, and says which receipt you are joining', async () => {
+    const { screen } = await renderScreen();
+    await expect.element(screen.getByRole('heading', { name: 'Who are you?' })).toHaveFocus();
+    await expect
+      .element(screen.getByText(/^You're joining/))
+      .toHaveTextContent(
+        "You're joining Late dinner at Trattoria Luigi, Friday, March 6 · 9:45 PM.",
+      );
+  });
+
+  it('lists everyone on the receipt, saying who is here now', async () => {
+    const { screen } = await renderScreen();
+    const list = screen.getByRole('region', { name: 'Or choose your name on the receipt' });
+    await expect.element(list.getByRole('button', { name: 'Alice, here now' })).toBeVisible();
+    await expect.element(list.getByRole('button', { name: 'Bob', exact: true })).toBeVisible();
+  });
+
+  it('joins as the person whose name is tapped', async () => {
+    const { screen, onJoinAs } = await renderScreen();
+    await userEvent.click(screen.getByRole('button', { name: 'Bob', exact: true }));
+    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id);
+  });
+
+  it('joins with a name nobody on the receipt has', async () => {
+    const { joinWith, onJoinWithNewName } = await renderScreen();
+    await joinWith('Carol');
+    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Carol');
+  });
+
+  it('marks the row with the name being typed, without asking yet', async () => {
+    const { screen } = await renderScreen();
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Your name' }), 'bob');
+    await expect
+      .element(screen.getByRole('button', { name: 'Bob', exact: true }))
+      .toHaveAccessibleDescription('Same name');
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('asks whether you are the person with the same name when Join is tapped, and joins as them on yes', async () => {
+    const { screen, joinWith, onJoinAs, onJoinWithNewName } = await renderScreen();
+    await joinWith('Bob');
+    const sheet = screen.getByRole('dialog', {
+      name: "There's already a Bob on this receipt. Is that you?",
+    });
+    await expect.element(sheet).toBeVisible();
+    await userEvent.click(sheet.getByRole('button', { name: 'Yes, join as Bob' }));
+    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id);
+    expect(onJoinWithNewName).not.toHaveBeenCalled();
+  });
+
+  it('closes the question on "different person", moving focus to the field, which asks how to tell you apart', async () => {
+    const { screen, joinWith, onJoinAs, onJoinWithNewName } = await renderScreen();
+    await joinWith('Bob');
+    await userEvent.click(screen.getByRole('button', { name: "No, I'm a different Bob" }));
+    const field = screen.getByRole('textbox', {
+      name: 'How should we tell you apart from the other Bob?',
+    });
+    await expect.element(field).toHaveFocus();
+    await expect
+      .element(field)
+      .toHaveAccessibleDescription(
+        'Add a last initial or a nickname, so everyone can tell you apart.',
+      );
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.type(field, ' M.');
+    await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob M.');
+    expect(onJoinAs).not.toHaveBeenCalled();
+  });
+
+  it('refuses a name that names nobody beside the field, keeping what was typed', async () => {
+    const { screen, joinWith, gapPasses, onJoinWithNewName } = await renderScreen();
+    await joinWith('!!');
+    gapPasses();
+    const field = screen.getByRole('textbox', { name: 'Your name' });
+    await expect
+      .element(field)
+      .toHaveAccessibleDescription('A name needs a letter or a number. Add one to join.');
+    await expect.element(field).toHaveValue('!!');
+    expect(onJoinWithNewName).not.toHaveBeenCalled();
+  });
+
+  it('says you will be the first when nobody is on the receipt', async () => {
+    const { screen } = await renderScreen({ status: 'online', receipt, people: [], hereNow: [] });
+    await expect
+      .element(screen.getByText("No one's on this receipt yet, so you'll be the first."))
+      .toBeVisible();
+  });
+
+  it('offline, says who is here is unknown, and still lets you choose your name', async () => {
+    const { screen, onJoinAs } = await renderScreen({
+      status: 'offline',
+      receipt,
+      people: [alice, bob],
+    });
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent(
+        "You're offline, so we can't see who's here now. You can still choose your name.",
+      );
+    await userEvent.click(screen.getByRole('button', { name: 'Alice', exact: true }));
+    expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(alice.id);
+  });
+});

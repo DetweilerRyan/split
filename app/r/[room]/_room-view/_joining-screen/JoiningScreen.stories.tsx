@@ -1,0 +1,199 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, fn, waitFor } from 'storybook/test';
+import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
+import { participantNamed } from '@/sync/receiptStore.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+import { fakeViewerLocale } from '../viewerLocale.testing';
+import { JoiningScreen, type ReceiptToJoin } from './JoiningScreen';
+
+const receipt: ReceiptToJoin = {
+  title: 'Trattoria Luigi',
+  mealType: 'Late dinner',
+  purchasedAt: roomMetaSchema.parse({ purchasedAt: '2026-03-06T21:45' }).purchasedAt,
+};
+
+const alice = participantNamed('Alice', 0);
+const bob = participantNamed('Bob', 1);
+const carol = participantNamed('Carol', 2);
+
+/** Stands still until a story lets a refusal's gap pass. */
+const scheduler = fakeScheduler();
+
+// Times are written in the viewer's locale and time zone, which the room's root provides. The story
+// provides fixed ones, en-US and UTC, in their place.
+const { wrapper: ViewerLocale } = fakeViewerLocale();
+
+const smallPhone = { viewport: { value: 'smallPhone', isRotated: false } } as const;
+
+const meta = {
+  component: JoiningScreen,
+  decorators: [
+    (Story) => (
+      <ViewerLocale>
+        <Story />
+      </ViewerLocale>
+    ),
+  ],
+  args: {
+    room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [] },
+    onJoinAs: fn(),
+    onJoinWithNewName: fn(),
+    scheduler,
+    refusalGapMs: 100,
+  },
+  // The screen is the whole page, so it renders without Storybook's padding.
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta<typeof JoiningScreen>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** The link is open, but nothing about the receipt has arrived yet. */
+export const Opening: Story = {
+  args: { room: { status: 'opening' } },
+};
+
+/** A first visit: the receipt, and everyone on it to choose from, with nobody here yet. */
+export const PeopleOnTheReceipt: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(canvas.getByRole('heading', { level: 1, name: 'Who are you?' })).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: 'Bob' }));
+    await expect(args.onJoinAs).toHaveBeenCalledWith(bob.id);
+  },
+};
+
+/** The same, on a small phone. */
+export const PeopleOnTheReceiptSmallPhone: Story = { globals: smallPhone };
+
+/** Alice is using her name on another phone, so her circle is ringed in green, with a dot. */
+export const SomeoneHereNow: Story = {
+  args: { room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [alice.id] } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Alice, here now' })).toBeVisible();
+  },
+};
+
+/** The same, on a small phone. */
+export const SomeoneHereNowSmallPhone: Story = { ...SomeoneHereNow, globals: smallPhone };
+
+/** Nobody is on the receipt yet, so the only choice is adding your name. */
+export const NobodyOnTheReceipt: Story = {
+  args: { room: { status: 'online', receipt, people: [], hereNow: [] } },
+};
+
+/** Offline, from this phone's saved copy: the names are there, but who's here now is unknown. */
+export const Offline: Story = {
+  args: { room: { status: 'offline', receipt, people: [alice, bob, carol] } },
+};
+
+/** The same, on a small phone. */
+export const OfflineSmallPhone: Story = { ...Offline, globals: smallPhone };
+
+/** "Bob" typed: Bob's row is marked "Same name" in place, and nothing else moves. */
+export const TypingANameOnTheReceipt: Story = {
+  args: { room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [alice.id] } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Bob');
+    await expect(canvas.getByRole('button', { name: 'Bob' })).toHaveAccessibleDescription(
+      'Same name',
+    );
+  },
+};
+
+/** The same, on a small phone. */
+export const TypingANameOnTheReceiptSmallPhone: Story = {
+  ...TypingANameOnTheReceipt,
+  globals: smallPhone,
+};
+
+/**
+ * "Alice" typed while Alice is here now: likely Alice herself, on a second phone. Her row shows
+ * both marks.
+ */
+export const TypingANameSomeoneIsUsing: Story = {
+  args: { room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [alice.id] } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Alice');
+    await expect(
+      canvas.getByRole('button', { name: 'Alice, here now' }),
+    ).toHaveAccessibleDescription('Same name');
+  },
+};
+
+/** The same, on a small phone. */
+export const TypingANameSomeoneIsUsingSmallPhone: Story = {
+  ...TypingANameSomeoneIsUsing,
+  globals: smallPhone,
+};
+
+/** Join tapped with "Bob": a sheet rises asking whether you're the Bob on the receipt. */
+export const IsThatYou: Story = {
+  args: { room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [alice.id] } },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Bob');
+    await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
+    await expect(
+      canvas.getByRole('dialog', {
+        name: "There's already a Bob on this receipt. Is that you?",
+      }),
+    ).toBeVisible();
+    await expect(args.onJoinWithNewName).not.toHaveBeenCalled();
+  },
+};
+
+/** The same, on a small phone. */
+export const IsThatYouSmallPhone: Story = { ...IsThatYou, globals: smallPhone };
+
+/**
+ * "No, I'm a different Bob" tapped: the sheet closes, and focus moves to the field, which now asks
+ * how to tell you apart. Here "Bob M." has been typed.
+ */
+export const ToldApart: Story = {
+  args: { room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [alice.id] } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Bob');
+    await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
+    await userEvent.click(canvas.getByRole('button', { name: "No, I'm a different Bob" }));
+    const field = canvas.getByRole('textbox', {
+      name: 'How should we tell you apart from the other Bob?',
+    });
+    await expect(field).toHaveAccessibleDescription(
+      'Add a last initial or a nickname, so everyone can tell you apart.',
+    );
+    await userEvent.type(field, ' M.');
+  },
+};
+
+/** The same, on a small phone. */
+export const ToldApartSmallPhone: Story = { ...ToldApart, globals: smallPhone };
+
+/** Join tapped with no name: it's refused beside the field. */
+export const NoNameTyped: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
+    scheduler.advance(args.refusalGapMs);
+    await waitFor(() =>
+      expect(canvas.getByRole('textbox', { name: 'Your name' })).toHaveAccessibleDescription(
+        "There's no name yet. Type your name to join.",
+      ),
+    );
+    await expect(args.onJoinWithNewName).not.toHaveBeenCalled();
+  },
+};
+
+/** Long names wrap within their rows, on a small phone, and a long restaurant name in its line. */
+export const LongNamesSmallPhone: Story = {
+  args: {
+    room: {
+      status: 'online',
+      receipt: { ...receipt, title: 'Trattoria Luigi del Porto Vecchio' },
+      people: [
+        participantNamed('Maximiliana Konstantinopoulou-Papadimitriou', 0),
+        participantNamed('Jean-Baptiste Emmanuel Zorg', 1),
+        bob,
+      ],
+      hereNow: [participantNamed('Jean-Baptiste Emmanuel Zorg', 1).id],
+    },
+  },
+  globals: smallPhone,
+};
