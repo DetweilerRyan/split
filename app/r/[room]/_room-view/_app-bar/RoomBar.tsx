@@ -3,7 +3,7 @@ import type { Participant, WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot'
 import { mergeClasses } from '@/utils/mergeClasses';
 import { MoreMenu } from './MoreMenu';
 import { ShareButton } from './ShareButton';
-import { useSettledStatus } from './useSettledStatus';
+import { useSettledStatus } from '../useSettledStatus';
 import { OFFLINE_MESSAGE, whoIsHereDisplay } from './whoIsHereDisplay';
 
 type RoomBarProps = {

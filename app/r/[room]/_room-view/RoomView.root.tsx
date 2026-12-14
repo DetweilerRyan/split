@@ -66,12 +66,17 @@ const RATE_FRESH_FOR_MS = 12 * 60 * 60 * 1000;
 /** Long enough for a screen reader to hear a refusal go, so it hears the same one again. */
 const REFUSAL_GAP_MS = 100;
 
+/**
+ * How long a change in who's here must last before the room says it: long enough that a face that
+ * leaves and comes back, or a connection that drops for a moment, says nothing; short enough that a
+ * lasting change is heard while it's still news.
+ */
+const STATUS_SETTLES_MS = 2000;
+
 /** The values the room's plan and design set for its slots' components. */
 const slotsConfig: RoomSlotsConfig = {
   full: { mostPhones: MOST_PHONES_IN_A_ROOM },
-  // Long enough that a face that leaves and comes back, or a connection that drops for a moment,
-  // says nothing; short enough that a lasting change is heard while it's still news.
-  statusSettlesMs: 2000,
+  statusSettlesMs: STATUS_SETTLES_MS,
   refusalGapMs: REFUSAL_GAP_MS,
   joining: {
     refusalGapMs: REFUSAL_GAP_MS,
@@ -82,6 +87,8 @@ const slotsConfig: RoomSlotsConfig = {
     // `lostConnectionTimeout`, 5 s by default, as src/sync/whoIsHere.ts says), so a phone that
     // can't reach the room is shown offline as soon as a phone that lost it would be.
     offlineAfterMs: 5000,
+    // The bar's wait, so the screen says reconnecting only when the bar does.
+    statusSettlesMs: STATUS_SETTLES_MS,
   },
   // Enough of the room's segment to tell two rooms apart at a glance.
   shortLinkKeeps: 8,

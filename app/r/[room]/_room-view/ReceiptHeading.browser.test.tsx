@@ -29,6 +29,19 @@ async function renderHeading(
 }
 
 describe('ReceiptHeading', () => {
+  it('takes focus as it shows when asked to, as once you join', async () => {
+    const { screen } = await renderHeading({ focusOnShow: true });
+    await expect.element(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('leaves focus where it is as it shows otherwise, and once it is up', async () => {
+    const { screen } = await renderHeading();
+    const heading = screen.getByRole('heading', { level: 1 });
+    await expect.element(heading).not.toHaveFocus();
+    await screen.rerender(<ReceiptHeading {...luigi} onDetails={vi.fn()} focusOnShow />);
+    await expect.element(heading).not.toHaveFocus();
+  });
+
   it('titles the room by the meal and the restaurant, as one heading', async () => {
     const { screen } = await renderHeading();
     await expect

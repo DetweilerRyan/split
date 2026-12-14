@@ -39,7 +39,12 @@ const meta = {
     onJoinAs: fn(),
     onJoinWithNewName: fn(),
     scheduler,
-    config: { refusalGapMs: 100, progressAfterMs: 400, offlineAfterMs: 5000 },
+    config: {
+      refusalGapMs: 100,
+      progressAfterMs: 400,
+      offlineAfterMs: 5000,
+      statusSettlesMs: 2000,
+    },
   },
   // The screen is the whole page, so it renders without Storybook's padding.
   parameters: { layout: 'fullscreen' },
@@ -99,14 +104,16 @@ export const Offline: Story = {
 export const OfflineSmallPhone: Story = { ...Offline, globals: smallPhone };
 
 /**
- * Opened offline on a phone that has held this receipt before: its saved copy shows as offline once
- * the room hasn't answered in time. The story lets the wait pass.
+ * Opened offline on a phone that has held this receipt before: its saved copy shows once the room
+ * hasn't answered in time, saying it can't reach the receipt. The story lets the wait pass.
  */
 export const OfflineFromTheStart: Story = {
   args: { room: { status: 'connecting', receipt, people: [alice, bob, carol] } },
   play: async ({ canvas, args }) => {
     scheduler.advance(args.config.offlineAfterMs);
-    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(/^You're offline/u));
+    await waitFor(() =>
+      expect(canvas.getByRole('status')).toHaveTextContent(/^We can't reach the receipt/u),
+    );
   },
 };
 

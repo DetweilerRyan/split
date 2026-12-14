@@ -15,10 +15,14 @@ const circleColours = [
   'bg-fuchsia-700',
 ] as const;
 
-/** The ring round a person's circle, for each `Here`: green now, dimmed a moment ago. */
+/**
+ * The ring round a person's circle, for each `Here`: green now, and dimmed a moment ago. Dimmed as
+ * the room's bar dims frozen faces, to 80%, of a green a shade darker, so the ring and dot keep 3:1
+ * against the white round them, where green-600 at 80% would fall short.
+ */
 const ringFor = {
   now: 'ring-2 ring-green-600 ring-offset-2',
-  aMomentAgo: 'ring-2 ring-green-600/45 ring-offset-2',
+  aMomentAgo: 'ring-2 ring-green-700/80 ring-offset-2',
   no: '',
 } as const;
 
@@ -76,7 +80,7 @@ export function NameRow({ person, here, sameName, onChoose }: NameRowProps) {
         <span data-initial={initial(person.name)} className="before:content-[attr(data-initial)]" />
         {here !== 'no' && (
           <span
-            className={`absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-[2.5px] border-white ${here === 'now' ? 'bg-green-600' : 'bg-green-600/45'}`}
+            className={`absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-[2.5px] border-white ${here === 'now' ? 'bg-green-600' : 'bg-green-700/80'}`}
           />
         )}
         {sameName && (
