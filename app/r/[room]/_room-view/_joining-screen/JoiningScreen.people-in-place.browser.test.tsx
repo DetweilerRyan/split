@@ -136,12 +136,13 @@ async function onAPhone() {
   const { innerWidth, innerHeight } = window;
   await page.viewport(390, 568);
   onTestFinished(async () => {
-    window.scrollTo(0, 0);
+    // The scroll back fires its event within this test, so the next sees no scroll it didn't make.
+    if (window.scrollY !== 0) await pageScrolls(-window.scrollY);
     await page.viewport(innerWidth, innerHeight);
   });
 }
 
-/** Sends one touch through the browser's own input, at the middle of `locator`. */
+/** Sends one touch through the browser's own input, at the middle of `locator`, and returns where. */
 async function touch(type: 'touchStart' | 'touchEnd', locator: Locator) {
   const box = locator.element().getBoundingClientRect();
   const point = {
@@ -152,6 +153,39 @@ async function touch(type: 'touchStart' | 'touchEnd', locator: Locator) {
     type,
     touchPoints: type === 'touchStart' ? [point] : [],
   });
+  return point;
+}
+
+/**
+ * Moves the finger down `at` sideways and back, past the distance a browser takes for a tap, which
+ * scrolls nothing, as the page can't scroll sideways, but is the person's own move.
+ */
+async function wiggleTheFinger(at: { readonly x: number; readonly y: number }) {
+  for (const x of [at.x + 30, at.x]) {
+    await cdp().send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ ...at, x }],
+    });
+  }
+}
+
+/** Lifts the finger down, wherever it went down, even from a row that has gone since. */
+async function liftTheFinger() {
+  await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+/** Scrolls the page by `by` pixels itself, as scroll anchoring does, once the scroll has started. */
+async function pageScrolls(by: number) {
+  const scrolled = new Promise((resolve) => {
+    document.addEventListener('scroll', resolve, { once: true });
+  });
+  window.scrollBy({ top: by, behavior: 'instant' });
+  await scrolled;
+}
+
+/** How many rooms left by people removed the list holds. */
+function gapsLeft() {
+  return document.querySelectorAll('[data-gap]').length;
 }
 
 describe('someone another phone adds', () => {
@@ -231,7 +265,7 @@ describe('someone another phone adds', () => {
     await onAPhone();
     const { screen, show } = await renderScreen(onlineWith(guests));
     const reading = row(screen, 'Guest number 9');
-    reading.element().scrollIntoView({ block: 'start' });
+    reading.element().scrollIntoView({ block: 'start', behavior: 'instant' });
     const readingTop = topOf(reading);
     const [first, ...rest] = guests;
 
@@ -340,7 +374,7 @@ describe('someone another phone removes', () => {
     assert(first !== undefined);
     const { screen, show } = await renderScreen(onlineWith(guests));
     const reading = row(screen, 'Guest number 9');
-    reading.element().scrollIntoView({ block: 'start' });
+    reading.element().scrollIntoView({ block: 'start', behavior: 'instant' });
     await show(onlineWith(guests.filter((guest) => guest.name !== 'Guest number 10')));
     await expect.element(row(screen, 'Guest number 10')).not.toBeInTheDocument();
     await settled();
@@ -360,7 +394,7 @@ describe('someone another phone removes', () => {
     await onAPhone();
     const { screen, show } = await renderScreen(onlineWith(guests));
     const last = row(screen, 'Guest number 14');
-    last.element().scrollIntoView({ block: 'end' });
+    last.element().scrollIntoView({ block: 'end', behavior: 'instant' });
     const first = row(screen, 'Guest number 1');
     const second = row(screen, 'Guest number 2');
     const lastFromSecond = topOf(last) - topOf(second);
@@ -400,7 +434,9 @@ describe('someone another phone removes', () => {
     await settled();
 
     const played = animationsWithin(SETTLES_MS);
-    row(screen, 'Guest number 12').element().scrollIntoView({ block: 'start' });
+    row(screen, 'Guest number 12')
+      .element()
+      .scrollIntoView({ block: 'start', behavior: 'instant' });
 
     expect(moves(await played)).toStrictEqual([]);
     // The third name now sits one row closer to the first.
@@ -491,6 +527,44 @@ function onABrowserWithoutScrollEnd() {
   expect('onscrollend' in document).toBe(false);
 }
 
+describe('a scroll the page makes itself', () => {
+  it('keeps the room it left after a space typed in the name field', async () => {
+    await onAPhone();
+    const { screen, show } = await renderScreen(onlineWith(guests));
+    await userEvent.click(screen.getByRole('textbox', { name: 'Your name' }));
+    await show(onlineWith(guestsBut('Guest number 2')));
+    await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
+    await settled();
+    expect(gapsLeft()).toBe(1);
+    const ended = scrollEnds();
+
+    await userEvent.keyboard(' ');
+    await pageScrolls(1);
+    await ended;
+
+    expect(moves(await animationsWithin(SETTLES_MS))).toStrictEqual([]);
+    expect(gapsLeft()).toBe(1);
+  });
+
+  it('keeps the room it left after the wheel turned without scrolling anything', async () => {
+    await onAPhone();
+    const { screen, show, wait } = await renderScreen(onlineWith(guests));
+    await show(onlineWith(guestsBut('Guest number 2')));
+    await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
+    await settled();
+    const ended = scrollEnds();
+
+    // A wheel event the page doesn't scroll for, as at the end of the page.
+    document.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true }));
+    wait(1000);
+    await pageScrolls(1);
+    await ended;
+
+    expect(moves(await animationsWithin(SETTLES_MS))).toStrictEqual([]);
+    expect(gapsLeft()).toBe(1);
+  });
+});
+
 describe("on a browser that doesn't say when a scroll ends", () => {
   it('closes the room it left 150 ms after the scroll last moves', async () => {
     onABrowserWithoutScrollEnd();
@@ -513,6 +587,57 @@ describe("on a browser that doesn't say when a scroll ends", () => {
     wait(1);
 
     await expect.poll(() => topOf(next) + window.scrollY).toBe(leavingTop);
+  });
+
+  it('keeps the room on the screen while a finger is down, as a scroll closes another off the screen', async () => {
+    onABrowserWithoutScrollEnd();
+    await onAPhone();
+    const { screen, show, wait } = await renderScreen(onlineWith(guests));
+    await show(onlineWith(guestsBut('Guest number 1', 'Guest number 3')));
+    await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
+    await settled();
+    expect(gapsLeft()).toBe(2);
+    const [first] = document.querySelectorAll('[data-gap]');
+    assert(first !== undefined);
+    const heading = screen.getByRole('heading', { name: 'Or choose your name on the receipt' });
+    const finger = await touch('touchStart', heading);
+
+    // The finger moves and the page scrolls the first room off the screen, which closes it.
+    await wiggleTheFinger(finger);
+    await pageScrolls(Math.ceil(first.getBoundingClientRect().bottom) + 1);
+    await expect.poll(gapsLeft).toBe(1);
+    // It goes on moving, long after the scroll last moved.
+    await wiggleTheFinger(finger);
+    await pageScrolls(1);
+    const played = animationsWithin(SETTLES_MS);
+    wait(1000);
+
+    expect(moves(await played)).toStrictEqual([]);
+    expect(gapsLeft()).toBe(1);
+    await liftTheFinger();
+    wait(150);
+    await expect.poll(gapsLeft).toBe(0);
+  });
+
+  it('counts a finger as lifted from a name removed while it was down', async () => {
+    onABrowserWithoutScrollEnd();
+    await onAPhone();
+    const [first, ...rest] = guests;
+    assert(first !== undefined);
+    const { screen, show, wait } = await renderScreen(onlineWith(guests));
+    await touch('touchStart', row(screen, 'Guest number 3'));
+    await show(onlineWith(guestsBut('Guest number 3')));
+    await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
+    await settled();
+    await scrollDown(40);
+    await show(onlineWith([first, alice, ...rest].filter(({ name }) => name !== 'Guest number 3')));
+    await settled();
+    expect(row(screen, 'Alice').query()).toBeNull();
+
+    await liftTheFinger();
+    wait(150);
+
+    await expect.element(row(screen, 'Alice')).toBeInTheDocument();
   });
 
   it('holds a name that arrives while a finger is down after a scroll, until 150 ms after it lifts', async () => {
