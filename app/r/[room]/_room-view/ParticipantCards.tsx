@@ -1,5 +1,5 @@
 import { ViewTransition, useId } from 'react';
-import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { formatRate } from '@/domain/money/amount';
 import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
@@ -11,6 +11,8 @@ import { useViewerLocale } from './viewerLocale';
 
 type ParticipantCardsProps = {
   readonly snapshot: RoomSnapshot;
+  /** The people removed on this phone, whose cards close up rather than leave a gap. */
+  readonly removedHere: readonly ParticipantId[];
 };
 
 /** Says which day a stored rate is from, with a note when that day couldn't be read. */
@@ -117,7 +119,7 @@ function PersonCard({ name, totals, snapshot, math }: PersonCardProps) {
  * `map`, as React's list pattern asks. A card shows what its person owes now; the room a removed
  * person leaves holds their card as it last was, unseen, so it keeps its height.
  */
-export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
+export function ParticipantCards({ snapshot, removedHere }: ParticipantCardsProps) {
   const { locale } = useViewerLocale();
   const math = computeReceiptMath(snapshot);
   const headingId = useId();
@@ -125,11 +127,11 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
     const totals = math.perPerson[id];
     return totals === undefined ? [] : [{ id, name, totals }];
   });
-  // What arrives while the phone is opening the room counts as the screen loading.
-  const { rows, motion, gapMotion, listRef } = usePeopleInPlace(
-    people,
-    snapshot.whoIsHere.status === 'opening',
-  );
+  // What arrives before the room's first answer counts as the screen loading.
+  const { rows, motion, gapMotion, listRef } = usePeopleInPlace(people, {
+    loading: snapshot.copy !== 'current',
+    removedHere,
+  });
   return (
     <section className="card p-4" aria-labelledby={headingId}>
       <h2 id={headingId} className="mb-3 font-extrabold text-slate-900">
@@ -153,7 +155,7 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
             </ViewTransition>
           ) : (
             <ViewTransition key={`gap:${person.id}`} {...gapMotion}>
-              <div data-gap inert className="invisible">
+              <div data-gap={person.id} inert className="invisible">
                 <PersonCard
                   name={person.name}
                   totals={person.totals}

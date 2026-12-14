@@ -83,6 +83,12 @@ type JoiningScreenProps = {
    * the remembered name's storage checks that once, as it reads, so the screen doesn't again.
    */
   readonly rememberedName: string | null;
+  /**
+   * Whether this phone has heard from the room since the screen opened: its first sync. Names that
+   * arrive before that, or with it, show at once, as the screen loading; after it, others' changes
+   * animate.
+   */
+  readonly roomAnswered: boolean;
   /** Joins as someone already on the receipt, remembering their name or forgetting it. */
   readonly onJoinAs: (id: ParticipantId, remembering: Remembering) => void;
   /** Joins with a name nobody on the receipt has, as typed, remembering it or forgetting it. */
@@ -162,6 +168,7 @@ function firstStep(rememberedName: string | null): Step {
 export function JoiningScreen({
   room,
   rememberedName,
+  roomAnswered,
   onJoinAs,
   onJoinWithNewName,
   scheduler,
@@ -194,6 +201,7 @@ export function JoiningScreen({
           receipt={arrived.receipt}
           people={arrived.people}
           presence={presence}
+          roomAnswered={roomAnswered}
           onJoinAs={onJoinAs}
           onJoinWithNewName={onJoinWithNewName}
           scheduler={scheduler}
@@ -226,7 +234,10 @@ function arrivalAfter(apartFrom: Participant | null): Arrival {
   return apartFrom === null ? { kind: 'differentName' } : { kind: 'apartFrom', person: apartFrom };
 }
 
-type QuestionProps = Pick<JoiningScreenProps, 'onJoinAs' | 'onJoinWithNewName' | 'scheduler'> & {
+type QuestionProps = Pick<
+  JoiningScreenProps,
+  'roomAnswered' | 'onJoinAs' | 'onJoinWithNewName' | 'scheduler'
+> & {
   readonly step: Step;
   /** Goes on to "Who are you?" from "Join as …?", as `JoinAsRemembered` says. */
   readonly onDifferentName: (apartFrom: Participant | null) => void;
@@ -246,6 +257,7 @@ function Question({
   receipt,
   people,
   presence,
+  roomAnswered,
   onJoinAs,
   onJoinWithNewName,
   scheduler,
@@ -269,6 +281,7 @@ function Question({
           receiptLine={receiptLine}
           people={people}
           presence={presence}
+          roomAnswered={roomAnswered}
           arrival={step.arrival}
           onJoinAs={onJoinAs}
           onJoinWithNewName={onJoinWithNewName}
@@ -396,7 +409,8 @@ function PinnedNote({ note }: { readonly note: ConnectionNote }) {
     <div
       aria-hidden="true"
       data-testid="connection-note"
-      className={`pointer-events-none fixed inset-x-0 bottom-4 z-40 transition-opacity duration-(--duration-spring-fast-effects) ease-(--ease-spring-fast-effects) ${note.kind === 'none' ? 'opacity-0' : 'opacity-100'}`}
+      // Named, so a list's view transition draws it above the rows, as app/index.css says.
+      className={`pointer-events-none fixed inset-x-0 bottom-4 z-40 transition-opacity duration-(--duration-spring-fast-effects) ease-(--ease-spring-fast-effects) [view-transition-name:connection-note] ${note.kind === 'none' ? 'opacity-0' : 'opacity-100'}`}
     >
       <div className="page-column">
         {/* Only the note itself takes a tap, and only while it shows, so a tap on it never reaches
@@ -488,7 +502,10 @@ function Placeholder({ shown }: { readonly shown: boolean }) {
   );
 }
 
-type ChoosingProps = Pick<JoiningScreenProps, 'onJoinAs' | 'onJoinWithNewName' | 'scheduler'> & {
+type ChoosingProps = Pick<
+  JoiningScreenProps,
+  'roomAnswered' | 'onJoinAs' | 'onJoinWithNewName' | 'scheduler'
+> & {
   readonly refusalGapMs: number;
   /** The line saying which receipt is being joined, under the heading. */
   readonly receiptLine: ReactNode;
@@ -502,6 +519,7 @@ function Choosing({
   receiptLine,
   people,
   presence,
+  roomAnswered,
   arrival,
   onJoinAs,
   onJoinWithNewName,
@@ -568,6 +586,7 @@ function Choosing({
       <NameList
         people={people}
         presence={presence}
+        roomAnswered={roomAnswered}
         sameName={findParticipant(people, name)}
         onJoinAs={(id) => onJoinAs(id, remembering)}
       />
@@ -663,7 +682,7 @@ function hereOf(presence: Presence, person: Participant): Here {
   }
 }
 
-type NameListProps = {
+type NameListProps = Pick<JoiningScreenProps, 'roomAnswered'> & {
   readonly people: readonly Participant[];
   readonly presence: Presence;
   /** The person whose name is the one typed, if anyone's is. */
@@ -676,14 +695,15 @@ type NameListProps = {
  * changes animate without moving what the person reads, as `usePeopleInPlace` says: each row is a
  * `<ViewTransition>`, directly inside the list's `map`, as React's list pattern asks.
  */
-function NameList({ people, presence, sameName, onJoinAs }: NameListProps) {
+function NameList({ people, presence, roomAnswered, sameName, onJoinAs }: NameListProps) {
   const headingId = useId();
-  // What arrives while the phone hasn't reached the room counts as the screen loading.
-  const { rows, motion, gapMotion, listRef } = usePeopleInPlace(
-    people,
-    presence.status === 'unreachable',
-  );
-  if (rows.length === 0) {
+  // Nobody is removed on this screen, so nobody closes up without a gap.
+  const { rows, motion, gapMotion, listRef } = usePeopleInPlace(people, {
+    loading: !roomAnswered,
+    removedHere: [],
+  });
+  // With everyone gone, the gaps they left go too, rather than stand under the heading.
+  if (rows.every(({ kind }) => kind === 'gap')) {
     return (
       <p className="text-[15px] text-slate-600">
         No one's on this receipt yet, so you'll be the first.
@@ -712,7 +732,7 @@ function NameList({ people, presence, sameName, onJoinAs }: NameListProps) {
             // The room a removed name leaves, holding an unseen copy of its row so it keeps its
             // height, until it closes.
             <ViewTransition key={`gap:${person.id}`} {...gapMotion}>
-              <li data-gap inert className="invisible">
+              <li data-gap={person.id} inert className="invisible">
                 <NameRow person={person} here="no" sameName={false} onChoose={() => {}} />
               </li>
             </ViewTransition>

@@ -77,7 +77,11 @@ export type RoomSlots = {
     readonly onCopySummary: () => void;
   }) => ReactNode;
   /** What each person pays. */
-  readonly people: (props: { readonly snapshot: RoomSnapshot }) => ReactNode;
+  readonly people: (props: {
+    readonly snapshot: RoomSnapshot;
+    /** The people removed on this phone, whom the cards close up after, leaving no gap. */
+    readonly removedHere: readonly ParticipantId[];
+  }) => ReactNode;
   readonly identityModal: (
     props: DialogProps & {
       readonly participants: readonly Participant[];
@@ -113,6 +117,8 @@ export type RoomSlots = {
     readonly room: JoiningRoom;
     /** The name this phone remembers from joining another receipt, or `null` for none. */
     readonly rememberedName: string | null;
+    /** Whether this phone has heard from the room since it opened: its first sync. */
+    readonly roomAnswered: boolean;
     /** Joins as someone already on the receipt, remembering their name on this phone or not. */
     readonly onJoinAs: (id: ParticipantId, remembering: Remembering) => void;
     /** Joins with a name nobody on the receipt has, adding them, remembering it or not. */
@@ -225,6 +231,7 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
     return slots.joining({
       room: joiningRoom({ ...snapshot, whoIsHere }),
       rememberedName: remembered.name,
+      roomAnswered: snapshot.copy === 'current',
       // Joining any way remembers the name joined with, or forgets the one remembered before.
       onJoinAs: (id, remembering) => {
         setJoinedHere(true);
@@ -251,7 +258,8 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
         onIdentity: () => sheets.show('identity'),
         onEdit: () => setEditing((value) => !value),
         onShare: () => sheets.show('share'),
-        className: 'sticky top-0 z-20',
+        // Named, so a list's view transition draws it above the rows, as app/index.css says.
+        className: 'sticky top-0 z-20 [view-transition-name:room-bar]',
       })}
       {slots.background({
         whoIsHere,
@@ -278,7 +286,7 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
               })}
               <aside className="space-y-4">
                 {slots.summary({ snapshot, onCopySummary: sharing.copySummary })}
-                {slots.people({ snapshot })}
+                {slots.people({ snapshot, removedHere: identity.removedHere })}
               </aside>
             </main>
           </>

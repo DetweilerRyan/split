@@ -38,7 +38,7 @@ const meta = {
       </ViewerLocale>
     ),
   ],
-  args: { snapshot: dinnerWith({}) },
+  args: { snapshot: dinnerWith({}), removedHere: [] },
 } satisfies Meta<typeof ParticipantCards>;
 
 export default meta;
@@ -124,7 +124,7 @@ function ChangingCards({
 }) {
   const [snapshot, setSnapshot] = useState(before);
   useEffect(() => arrives.after(1, () => setSnapshot(after)), [arrives, after]);
-  return <ParticipantCards snapshot={snapshot} />;
+  return <ParticipantCards snapshot={snapshot} removedHere={[]} />;
 }
 
 /** Lets another phone's change arrive in a `ChangingCards` story, once it's waiting for it. */
@@ -185,5 +185,26 @@ export const SomeoneRemoved: Story = {
     await letItArrive(removed);
     await waitFor(() => expect(canvas.queryByRole('heading', { name: 'Jameson' })).toBeNull());
     await expect(canvas.getByRole('heading', { name: 'Mia' })).toBeVisible();
+  },
+};
+
+/** The `SomeoneLandsAbove` story's own scheduler. */
+const landsAbove = fakeScheduler();
+
+/**
+ * Jameson joined at the same moment as Mia, on a phone this one heard from later, so his card lands
+ * above hers: it fades in, and Mia's card slides down to make room. Rerun to watch it again.
+ */
+export const SomeoneLandsAbove: Story = {
+  render: () => (
+    <ChangingCards
+      before={dinnerFor([ryan, mia])}
+      after={dinnerFor([ryan, jameson, mia])}
+      arrives={landsAbove}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await letItArrive(landsAbove);
+    await expect(await canvas.findByRole('heading', { name: 'Jameson' })).toBeVisible();
   },
 };

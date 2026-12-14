@@ -51,6 +51,7 @@ const meta = {
     ),
   ],
   args: {
+    roomAnswered: true,
     room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [] },
     rememberedName: null,
     onJoinAs: fn(),
@@ -631,7 +632,7 @@ const removed = fakeScheduler();
 /**
  * Someone on another phone removes Bob: his name fades out, and the room it leaves stays, so
  * Carol's name doesn't move under a finger about to tap it. Tapping outside the names, or
- * scrolling, closes it, sliding Carol's name up. Rerun the story to watch it again.
+ * a scroll once it ends, closes it, sliding Carol's name up. Rerun the story to watch it again.
  */
 export const SomeoneRemoved: Story = {
   render: (args) => (
@@ -641,5 +642,50 @@ export const SomeoneRemoved: Story = {
     await letItArrive(removed);
     await waitFor(() => expect(canvas.queryByRole('button', { name: 'Bob' })).toBeNull());
     await expect(canvas.getByRole('button', { name: 'Carol' })).toBeVisible();
+  },
+};
+
+/** The `SomeoneRemovedOffTheScreen` story's own scheduler. */
+const removedOffTheScreen = fakeScheduler();
+
+/**
+ * On a small phone, with a list longer than the screen, someone on another phone removes Mateus,
+ * the last name, which is off the screen: the room he leaves closes at once, since nobody can see
+ * it, so the page ends with Lucía's name.
+ */
+export const SomeoneRemovedOffTheScreenSmallPhone: Story = {
+  render: (args) => (
+    <ChangingRoom
+      {...args}
+      before={[alice, bob, carol, ...theRestOfTheTable]}
+      after={[alice, bob, carol, ...theRestOfTheTable.slice(0, -1)]}
+      arrives={removedOffTheScreen}
+    />
+  ),
+  globals: smallPhone,
+  play: async ({ canvas, canvasElement }) => {
+    await letItArrive(removedOffTheScreen);
+    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Mateus' })).toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-gap]')).toBeNull());
+  },
+};
+
+/** The `FirstNameArrives` story's own scheduler. */
+const firstNameArrives = fakeScheduler();
+
+/**
+ * Nobody is on the receipt yet, until Alice joins on another phone: "No one's on this receipt yet"
+ * gives way to the names to choose from, with hers fading in. Rerun the story to watch it again.
+ */
+export const FirstNameArrives: Story = {
+  render: (args) => (
+    <ChangingRoom {...args} before={[]} after={[alice]} arrives={firstNameArrives} />
+  ),
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText("No one's on this receipt yet, so you'll be the first."),
+    ).toBeVisible();
+    await letItArrive(firstNameArrives);
+    await expect(await canvas.findByRole('button', { name: 'Alice' })).toBeVisible();
   },
 };

@@ -224,6 +224,22 @@ body {
   animation-timing-function: var(--ease-spring-default-effects);
 }
 
+/* What stays over the page, the room's bar and the joining screen's pinned note, each named, so a
+   view transition captures it too, and draws it above the rows, as the page does: the browser draws
+   the captured parts in the page's own order, above everything else. Each shows as it is now, and
+   plays nothing. Sheets are in the browser's top layer, which a view transition draws
+   over too, so a list waits for its sheet to go before it plays, as usePeopleInPlace.ts says. */
+::view-transition-group(room-bar),
+::view-transition-group(connection-note),
+::view-transition-new(room-bar),
+::view-transition-new(connection-note) {
+  animation: none;
+}
+::view-transition-old(room-bar),
+::view-transition-old(connection-note) {
+  display: none;
+}
+
 @keyframes person-fade-in {
   from {
     opacity: 0;

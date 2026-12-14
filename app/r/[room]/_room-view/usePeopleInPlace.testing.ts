@@ -3,9 +3,18 @@
 // pseudo-elements, which no event announces, so they're read from the page itself.
 
 import { expect } from 'vitest';
+import { cdp } from 'vitest/browser';
 
-/** An animation the page played: its keyframes' name, how long it lasted, and how they eased. */
-export type Played = { readonly name: string; readonly duration: number; readonly easing: string };
+/**
+ * An animation the page played: its keyframes' name, how long it lasted, how they eased, and when
+ * the page first played it, on `performance.now()`'s clock.
+ */
+export type Played = {
+  readonly name: string;
+  readonly duration: number;
+  readonly easing: string;
+  readonly at: number;
+};
 
 /**
  * Every animation the page plays from now until `ms` have passed, each once, read at every frame.
@@ -29,6 +38,7 @@ export function animationsWithin(ms: number): Promise<readonly Played[]> {
             name: animation.animationName,
             duration: Number(effect.getTiming().duration),
             easing: String(effect.getKeyframes()[0]?.easing),
+            at: performance.now(),
           });
         }
       }
@@ -81,4 +91,40 @@ export function stopsOf(easing: string) {
     .slice(easing.indexOf('(') + 1, easing.lastIndexOf(')'))
     .split(',')
     .map((stop) => Number.parseFloat(stop));
+}
+
+/** When the page's next scroll ends, on `performance.now()`'s clock. */
+export function scrollEnds(): Promise<number> {
+  return new Promise((resolve) => {
+    document.addEventListener('scrollend', () => resolve(performance.now()), { once: true });
+  });
+}
+
+/**
+ * Scrolls the page down by `by` pixels with the mouse wheel, through the browser's own input, as a
+ * person scrolls: over several frames, then the scroll ends. A synthesized touch doesn't scroll the
+ * test's frame, so the wheel stands in for a finger. Resolves once the scroll is done.
+ */
+export async function scrollDown(by: number) {
+  await cdp().send('Input.synthesizeScrollGesture', {
+    x: Math.round(window.innerWidth / 2),
+    y: Math.round(window.innerHeight / 2),
+    yDistance: -by,
+    speed: 400,
+    gestureSourceType: 'mouse',
+  });
+}
+
+/**
+ * A sheet open over the page, as the room's sheets are: a modal `<dialog>`, in the browser's top
+ * layer, holding a button. `close` takes it off the page, as a sheet goes once it has slid away.
+ */
+export function openASheet() {
+  const sheet = document.createElement('dialog');
+  const button = document.createElement('button');
+  button.textContent = 'In the sheet';
+  sheet.append(button);
+  document.body.append(sheet);
+  sheet.showModal();
+  return { button, close: () => sheet.remove() };
 }
