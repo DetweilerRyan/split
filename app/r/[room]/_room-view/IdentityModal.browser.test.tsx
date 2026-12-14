@@ -119,6 +119,21 @@ describe('IdentityModal', () => {
       expect(onAdd).toHaveBeenCalledExactlyOnceWith('Sam');
     });
 
+    it('adds another Sam on no after "Sam 2" was typed, even once the first Sam is removed', async () => {
+      const secondSam = { ...sam, id: personIdFor('second sam'), number: 2, colorIdx: 2 };
+      const { screen, show, onAdd } = await renderModal();
+      await show([alex, sam, secondSam]);
+      await userEvent.fill(screen.getByRole('textbox', { name: 'Your name' }), 'Sam 2');
+      await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+      await show([alex, { ...secondSam, number: null }]);
+      const question = screen.getByRole('group');
+      await expect
+        .element(question.getByText(/^If you're someone else/))
+        .toHaveTextContent("If you're someone else, you'll show as Sam 2.");
+      await userEvent.click(question.getByRole('button', { name: 'No, join as another Sam' }));
+      expect(onAdd).toHaveBeenCalledExactlyOnceWith('Sam');
+    });
+
     it('stops asking, moving focus to the field, when the person it asks about is removed', async () => {
       const { screen, show } = await joinAs('Sam');
       await show([alex]);

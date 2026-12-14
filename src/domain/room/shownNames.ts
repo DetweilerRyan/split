@@ -44,7 +44,8 @@ export function numberJoining(
  * Who someone becomes by joining as another of `person`, whose shown name they typed as `typed`:
  * the name they join with, as typed, and the number they'd be shown with. Typing a name shown with
  * a number, such as "Bob 2", joins with the name alone, "Bob", so they're shown as the next Bob
- * rather than as "Bob 2 2".
+ * rather than as "Bob 2 2". Pass `person` with the number they were shown with when the name was
+ * typed, which decides the name, even if it has changed since.
  */
 export function joiningAsAnother(
   people: readonly Pick<Participant, 'name'>[],

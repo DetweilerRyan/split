@@ -56,7 +56,7 @@ Any peer in a room can write any value into its Yjs document, so the document is
 
 ## Writing the document
 
-- **Write through the domain's change for it,** passing its decoded type, such as `setMeta(doc, 'voucherValue', amount)`. The change encodes it as [Codecs](types-and-schemas.md#codecs) says.
+- **Write through the domain's change for it,** passing its decoded type, such as `setDetail(doc, 'voucherValue', amount)`. The change encodes it as [Codecs](types-and-schemas.md#codecs) says.
 - **Store fields that must agree as one plain object under one key,** always written whole, such as `exchange`. Yjs keeps a plain object as one value, so two phones writing it at once never mix. A transaction doesn't do this: it groups delivery, not how a conflict resolves.
 - **Write no value as `''` for text, and as 0 for a number whose 0 means none.**
 - **Write no value as `''` for a number whose 0 is a value,** not none. Read it through `parsedFieldGenericSchema`, which reads `''` as empty.

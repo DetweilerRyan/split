@@ -24,32 +24,32 @@ import { shownNumbers } from './shownNames';
 // phone can write anything under any key, so every read checks what it finds and skips a foreign
 // key whose row is missing.
 
-/** The room's details, such as its title and total, and its exchange. */
+/** The room's `meta` table, as docs/engineering/sync.md#the-room-document lays it out. */
 function metaOf(doc: Y.Doc): Y.Map<unknown> {
   return doc.getMap<unknown>('meta');
 }
 
-/** The people on the receipt, by id: each a map holding their name, as they typed it. */
+/** The room's `persons` table, as docs/engineering/sync.md#the-room-document lays it out. */
 function personsOf(doc: Y.Doc): Y.Map<unknown> {
   return doc.getMap<unknown>('persons');
 }
 
-/** Each person's id, in the order they were added, kept after they're removed. */
+/** The room's `joinOrder` table, as docs/engineering/sync.md#the-room-document lays it out. */
 function joinOrderOf(doc: Y.Doc): Y.Array<unknown> {
   return doc.getArray<unknown>('joinOrder');
 }
 
-/** The receipt's items, by id: each a map holding its name, English name and price. */
+/** The room's `items` table, as docs/engineering/sync.md#the-room-document lays it out. */
 function itemsOf(doc: Y.Doc): Y.Map<unknown> {
   return doc.getMap<unknown>('items');
 }
 
-/** Each item's id, in the order the receipt lists them; a deleted item's goes with it. */
+/** The room's `itemOrder` table, as docs/engineering/sync.md#the-room-document lays it out. */
 function itemOrderOf(doc: Y.Doc): Y.Array<unknown> {
   return doc.getArray<unknown>('itemOrder');
 }
 
-/** Who claims what: `true` under a claim's key when the person claims the item. */
+/** The room's `claims` table, as docs/engineering/sync.md#the-room-document lays it out. */
 function claimsOf(doc: Y.Doc): Y.Map<unknown> {
   return doc.getMap<unknown>('claims');
 }
@@ -134,10 +134,9 @@ function idsInOrder<Id extends string>(
 }
 
 /**
- * The people on the receipt, in the order they joined, each shown in the colour of their place in
- * `joinOrder`, with the number `shownNumbers` gives them. An id in `joinOrder` whose row is gone, as
- * a removed person's is, is skipped but keeps its place, so nobody else's colour shifts. A row with
- * no place in `joinOrder` isn't listed. A row that isn't a map is skipped.
+ * The people on the receipt, in `joinOrder`'s order, each with the colour of their place there and
+ * the number `shownNumbers` gives them. An id whose row is gone is skipped but keeps its place, a
+ * row with no place isn't listed, and a row that isn't a map is skipped.
  */
 export function readPeople(doc: Y.Doc): readonly Participant[] {
   const persons = personsOf(doc);

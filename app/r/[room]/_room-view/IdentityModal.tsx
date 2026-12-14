@@ -63,7 +63,7 @@ export function IdentityModal({
   refusalGapMs,
 }: IdentityModalProps) {
   const [name, setName] = useState('');
-  const { sameAs, ask, fieldRef } = useAskedAbout(participants);
+  const { sameAs, numberWhenAsked, ask, fieldRef } = useAskedAbout(participants);
   const { refused, refuse } = useRefusal(scheduler, refusalGapMs);
   const messageId = useId();
 
@@ -80,7 +80,7 @@ export function IdentityModal({
     if (why !== null) return;
     const person = findParticipant(participants, name);
     if (person !== undefined) {
-      ask(person.id);
+      ask(person);
       return;
     }
     join(name, close);
@@ -164,7 +164,11 @@ export function IdentityModal({
             {sameAs !== undefined && (
               <SameNameQuestion
                 person={sameAs}
-                another={joiningAsAnother(participants, sameAs, name)}
+                another={joiningAsAnother(
+                  participants,
+                  { name: sameAs.name, number: numberWhenAsked },
+                  name,
+                )}
                 onYes={() => {
                   onSelect(sameAs.id);
                   close();
@@ -181,19 +185,19 @@ export function IdentityModal({
 
 /**
  * The person on the receipt shown by the name joined with, asked about until the name changes, read
- * from the receipt as it is now. If they're removed meanwhile, the question goes, and focus moves
- * to the name field, `fieldRef`'s, which it would otherwise lose.
+ * from the receipt as it is now, and the number they were shown with when asked, which decides the
+ * name "No" joins with. If they're removed meanwhile, the question goes, and focus moves to the
+ * name field, `fieldRef`'s, which it would otherwise lose.
  */
 function useAskedAbout(participants: readonly Participant[]) {
-  const [askedId, ask] = useState<ParticipantId | null>(null);
-  const sameAs =
-    askedId === null ? undefined : participants.find((person) => person.id === askedId);
-  const gone = askedId !== null && sameAs === undefined;
+  const [asked, ask] = useState<Participant | null>(null);
+  const sameAs = asked === null ? undefined : participants.find((person) => person.id === asked.id);
+  const gone = asked !== null && sameAs === undefined;
   const fieldRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (gone) fieldRef.current?.focus();
   }, [gone]);
-  return { sameAs, ask, fieldRef };
+  return { sameAs, numberWhenAsked: asked?.number ?? null, ask, fieldRef };
 }
 
 type SameNameQuestionProps = {
