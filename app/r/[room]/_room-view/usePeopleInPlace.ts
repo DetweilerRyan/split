@@ -7,6 +7,12 @@ import {
 } from 'react';
 import { type PlacedRow, placeRows, withoutGaps } from './peopleInPlace';
 
+/** The rows placed, and the people they were last placed for. */
+type Placed<Person> = {
+  readonly from: readonly Person[];
+  readonly rows: readonly PlacedRow<Person>[];
+};
+
 /** How each person's row animates: each of these props given to its `<ViewTransition>`. */
 type RowMotion = Pick<ViewTransitionProps, 'default' | 'enter' | 'exit' | 'update'>;
 
@@ -63,7 +69,10 @@ export function usePeopleInPlace<Person extends { readonly id: string }>(
   const [lineup, setLineup] = useState(people);
   if (!sameIds(lineup, people)) setLineup(people);
   const shown = useDeferredValue(lineup);
-  const [placed, setPlaced] = useState(() => ({ from: shown, rows: placeRows([], shown) }));
+  const [placed, setPlaced] = useState<Placed<Person>>(() => ({
+    from: shown,
+    rows: placeRows([], shown),
+  }));
   if (placed.from !== shown) {
     setPlaced({ from: shown, rows: placeRows(opening ? [] : placed.rows, shown) });
   }
@@ -71,8 +80,28 @@ export function usePeopleInPlace<Person extends { readonly id: string }>(
   const rows = placed.rows.map((row) =>
     row.kind === 'person' ? { ...row, person: now.get(row.person.id) ?? row.person } : row,
   );
+  const listRef = useGapsClosing(
+    rows.some((row) => row.kind === 'gap'),
+    setPlaced,
+  );
+  return {
+    rows,
+    motion: opening ? still : animated,
+    gapMotion: opening ? still : gapAnimated,
+    listRef,
+  };
+}
+
+/**
+ * While `hasGaps`, closes the gaps in the list the returned ref is given, through `setPlaced`, once
+ * they're due, as `closeGapsWhenDue` says: sliding, as a transition, or at once.
+ */
+function useGapsClosing<Person>(
+  hasGaps: boolean,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the rule can't tell a function over a type parameter is readonly; it's React's state setter.
+  setPlaced: (update: (last: Placed<Person>) => Placed<Person>) => void,
+): PeopleInPlace<Person>['listRef'] {
   const [list, setList] = useState<HTMLElement | null>(null);
-  const hasGaps = rows.some((row) => row.kind === 'gap');
   useEffect(() => {
     if (!hasGaps || list === null) return undefined;
     return closeGapsWhenDue(list, (slide) => {
@@ -82,13 +111,8 @@ export function usePeopleInPlace<Person extends { readonly id: string }>(
       if (slide) startTransition(close);
       else close();
     });
-  }, [hasGaps, list]);
-  return {
-    rows,
-    motion: opening ? still : animated,
-    gapMotion: opening ? still : gapAnimated,
-    listRef: setList,
-  };
+  }, [hasGaps, list, setPlaced]);
+  return setList;
 }
 
 /** Whether `a` and `b` list the same people, in the same order. */
