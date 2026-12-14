@@ -83,12 +83,10 @@ async function reduceMotion() {
 }
 
 describe('RoomBar', () => {
-  it('shows your name, which opens who you are, or asks before you choose', async () => {
+  it('shows your name, which opens who you are', async () => {
     const { bar, onIdentity } = await renderBar();
     await userEvent.click(bar.getByRole('button', { name: 'Alexandria', exact: true }));
     expect(onIdentity).toHaveBeenCalledOnce();
-    const before = await renderBar({ you: null });
-    await expect.element(before.bar.getByRole('button', { name: 'Who are you?' })).toBeVisible();
   });
 
   describe('Share', () => {

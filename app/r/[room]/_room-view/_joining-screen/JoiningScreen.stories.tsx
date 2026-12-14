@@ -39,7 +39,7 @@ const meta = {
     onJoinAs: fn(),
     onJoinWithNewName: fn(),
     scheduler,
-    refusalGapMs: 100,
+    config: { refusalGapMs: 100, progressAfterMs: 400 },
   },
   // The screen is the whole page, so it renders without Storybook's padding.
   parameters: { layout: 'fullscreen' },
@@ -48,9 +48,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The link is open, but nothing about the receipt has arrived yet. */
+/**
+ * The link is open, but nothing about the receipt has arrived yet. Progress shows only after a
+ * wait, so a receipt that arrives at once shows no flash of it; the story lets the wait pass.
+ */
 export const Opening: Story = {
   args: { room: { status: 'opening' } },
+  play: async ({ canvas, args }) => {
+    scheduler.advance(args.config.progressAfterMs);
+    await waitFor(() =>
+      expect(canvas.getByRole('status')).toHaveTextContent('Opening the receipt…'),
+    );
+  },
 };
 
 /** A first visit: the receipt, and everyone on it to choose from, with nobody here yet. */
@@ -204,7 +213,7 @@ export const ToldApartSmallPhone: Story = { ...ToldApart, globals: smallPhone };
 export const NoNameTyped: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
-    scheduler.advance(args.refusalGapMs);
+    scheduler.advance(args.config.refusalGapMs);
     await waitFor(() =>
       expect(canvas.getByRole('textbox', { name: 'Your name' })).toHaveAccessibleDescription(
         "There's no name yet. Type your name to join.",

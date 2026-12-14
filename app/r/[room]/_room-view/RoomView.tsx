@@ -11,6 +11,8 @@ import type {
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { useReceiptStore } from './useReceiptStore';
+import type { JoiningRoom } from './_joining-screen/JoiningScreen';
+import { joiningRoom } from './_joining-screen/joiningRoom';
 
 /** What each sheet the room shows is given: `Sheet`'s `open`, `onClose` and `onGone`. */
 type DialogProps = {
@@ -33,7 +35,7 @@ export type RoomSlots = {
     /** Where the bar sits: it sticks to the top of the page. */
     readonly className: string;
     readonly whoIsHere: WhoIsHereLetIn;
-    readonly you: Participant | null;
+    readonly you: Participant;
     readonly editing: boolean;
     readonly onDetails: () => void;
     readonly onIdentity: () => void;
@@ -58,7 +60,7 @@ export type RoomSlots = {
   readonly invite: (props: { readonly url: string; readonly onShare: () => void }) => ReactNode;
   /** The receipt's items: how much is unclaimed, and the items to claim, or to edit while editing. */
   readonly items: (props: {
-    readonly you: Participant | null;
+    readonly you: Participant;
     /** Claiming, or editing with the editor shown between the items' progress and their list. */
     readonly mode:
       | { readonly kind: 'claiming' }
@@ -100,6 +102,17 @@ export type RoomSlots = {
   ) => ReactNode;
   /** Shows the message in `ToastContext`, which the room provides, while no sheet is up. */
   readonly toast: ReactNode;
+  /**
+   * What the room shows in place of everything else until this phone has said who it is: the
+   * joining screen, with the room as it shows it, and the ways to join.
+   */
+  readonly joining: (props: {
+    readonly room: JoiningRoom;
+    /** Joins as someone already on the receipt. */
+    readonly onJoinAs: (id: ParticipantId) => void;
+    /** Joins with a name nobody on the receipt has, adding them. */
+    readonly onJoinWithNewName: (name: string) => void;
+  }) => ReactNode;
   /** What the room shows in place of everything else once a full room has turned your phone away. */
   readonly full: ReactNode;
 };
@@ -185,6 +198,14 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
   const sheets = useRoomSheet();
   const { whoIsHere } = snapshot;
   if (whoIsHere.status === 'full') return slots.full;
+  // Nobody is in the room until they've said who they are, so none of it renders until then.
+  if (identity.you === null) {
+    return slots.joining({
+      room: joiningRoom({ ...snapshot, whoIsHere }),
+      onJoinAs: identity.choose,
+      onJoinWithNewName: identity.add,
+    });
+  }
 
   return (
     <div className="min-h-screen">

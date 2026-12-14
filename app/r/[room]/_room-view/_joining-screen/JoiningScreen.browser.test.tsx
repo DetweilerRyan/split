@@ -16,6 +16,8 @@ const alice = participantNamed('Alice', 0);
 const bob = participantNamed('Bob', 1);
 /** How long the refusal stays empty before it's said, as a test sets it. */
 const REFUSAL_GAP_MS = 100;
+/** How long opening waits before showing its progress, as a test sets it. */
+const PROGRESS_AFTER_MS = 400;
 
 const online: JoiningRoom = {
   status: 'online',
@@ -30,7 +32,12 @@ async function renderScreen(room: JoiningRoom = online) {
   const scheduler = fakeScheduler();
   const { wrapper } = fakeViewerLocale();
   const screen = await render(
-    <JoiningScreen room={room} {...handlers} scheduler={scheduler} refusalGapMs={REFUSAL_GAP_MS} />,
+    <JoiningScreen
+      room={room}
+      {...handlers}
+      scheduler={scheduler}
+      config={{ refusalGapMs: REFUSAL_GAP_MS, progressAfterMs: PROGRESS_AFTER_MS }}
+    />,
     { wrapper },
   );
   /** Types `name` in the field and taps Join. */
@@ -38,14 +45,27 @@ async function renderScreen(room: JoiningRoom = online) {
     await userEvent.fill(screen.getByRole('textbox', { name: 'Your name' }), name);
     await userEvent.click(screen.getByRole('button', { name: 'Join' }));
   }
-  return { screen, joinWith, ...handlers, gapPasses: () => scheduler.advance(REFUSAL_GAP_MS) };
+  return {
+    screen,
+    joinWith,
+    ...handlers,
+    gapPasses: () => scheduler.advance(REFUSAL_GAP_MS),
+    wait: (ms: number) => scheduler.advance(ms),
+  };
 }
 
 describe('JoiningScreen', () => {
-  it('says it is opening the receipt before anything has arrived', async () => {
-    const { screen } = await renderScreen({ status: 'opening' });
-    await expect.element(screen.getByRole('status')).toHaveTextContent('Opening the receipt…');
+  it('says nothing while opening, until the wait before showing progress passes', async () => {
+    const { screen, wait } = await renderScreen({ status: 'opening' });
+    wait(PROGRESS_AFTER_MS - 1);
+    await expect.element(screen.getByRole('status')).toHaveTextContent('');
     await expect.element(screen.getByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('says it is opening the receipt once the wait passes, before anything has arrived', async () => {
+    const { screen, wait } = await renderScreen({ status: 'opening' });
+    wait(PROGRESS_AFTER_MS);
+    await expect.element(screen.getByRole('status')).toHaveTextContent('Opening the receipt…');
   });
 
   it('asks who you are, with focus on the question, and says which receipt you are joining', async () => {

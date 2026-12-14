@@ -83,12 +83,12 @@ describe('useIdentity', () => {
     expect(hook.current().activeId).toBe('p-jos');
   });
 
-  it('removes a participant, and moves you to the first one left when it was you', async () => {
+  it('removes a participant, leaving you nobody when it was you', async () => {
     const hook = await setup(['Alex', 'Sam']);
     await hook.act(() => hook.current().choose(participantIdSchema.parse('p-sam')));
     await hook.act(() => hook.current().remove(participantIdSchema.parse('p-sam')));
     expect(hook.participantNames()).toEqual(['Alex']);
-    expect(hook.current().activeId).toBe('p-alex');
+    expect(hook.current().activeId).toBeNull();
   });
 
   it('keeps you as you are when someone else is removed', async () => {
