@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import {
   type Participant,
@@ -124,11 +124,11 @@ export function JoiningScreen({
   const presence = arrived === null ? null : presenceIn(arrived);
   const note = useConnectionNote(presence, scheduler, config.statusSettlesMs);
   const status = statusOf(choosing, note, progressShows);
+  const noteSpace = useRef<HTMLDivElement>(null);
   return (
-    // Once the names show, the end of the page keeps room for the note pinned over it, so the note
-    // never covers the last name, and nothing moves as it comes and goes.
     <main
-      className={`page-column flex min-h-screen flex-col gap-4 pt-6 ${choosing ? 'pb-32' : 'pb-6'}`}
+      className={`page-column flex min-h-screen flex-col gap-4 pt-6 ${choosing ? '' : 'pb-6'}`}
+      onFocusCapture={() => keepClearOfTheNote(noteSpace.current)}
     >
       {choosing && arrived !== null && presence !== null ? (
         <Choosing
@@ -149,7 +149,12 @@ export function JoiningScreen({
       <p role="status" className={status.style}>
         {status.text}
       </p>
-      {choosing && <PinnedNote note={note} />}
+      {choosing && (
+        <>
+          <PinnedNote note={note} />
+          <NoteSpace ref={noteSpace} />
+        </>
+      )}
     </main>
   );
 }
@@ -195,6 +200,13 @@ type Presence =
 /** What the screen says of the connection, and how it looks. */
 type ConnectionNote = { readonly kind: 'none' | 'out' | 'reconnecting'; readonly text: string };
 
+const offlineWords =
+  "You're offline, so we can't see who's here now. You can still choose your name.";
+const unreachableWords =
+  "We can't reach the receipt right now, so we can't see who's here. You can still choose your name.";
+const reconnectingMarkedWords =
+  'Reconnecting. The names marked were here when this phone lost touch.';
+
 /** Saying nothing of the connection. */
 const noNote: ConnectionNote = { kind: 'none', text: '' };
 
@@ -217,9 +229,7 @@ function useConnectionNote(
 /** What reconnecting says, or nothing while not reconnecting. */
 function reconnectingWords(presence: Presence | null): string {
   if (presence?.status !== 'reconnecting') return '';
-  return presence.here.length === 0
-    ? 'Reconnecting.'
-    : 'Reconnecting. The names marked were here when this phone lost touch.';
+  return presence.here.length === 0 ? 'Reconnecting.' : reconnectingMarkedWords;
 }
 
 /**
@@ -231,12 +241,12 @@ function noteFor(presence: Presence | null, settled: string): ConnectionNote {
     case 'offline':
       return {
         kind: 'out',
-        text: "You're offline, so we can't see who's here now. You can still choose your name.",
+        text: offlineWords,
       };
     case 'unreachable':
       return {
         kind: 'out',
-        text: "We can't reach the receipt right now, so we can't see who's here. You can still choose your name.",
+        text: unreachableWords,
       };
     case 'reconnecting':
     case 'online':
@@ -276,6 +286,45 @@ function statusOf(choosing: boolean, note: ConnectionNote, progressShows: boolea
   if (choosing) return { style: 'sr-only', text: note.text };
   return { style: openingStyle, text: progressShows ? 'Opening the receipt…' : '' };
 }
+
+/**
+ * Room at the end of the page for the pinned note, so it never covers the last name, and nothing
+ * moves as it comes and goes. It's an invisible copy of each note the screen can pin, stacked, so
+ * it's as tall as the tallest of them at any width or text size, with the note's own gap below.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React's `RefObject` holds a mutable `current` the space's ref is written to, which a readonly type can't be.
+function NoteSpace({ ref }: { readonly ref: RefObject<HTMLDivElement | null> }) {
+  // Leaves the page's scroll padding as it was once the names go.
+  useEffect(() => {
+    const page = ref.current?.ownerDocument.documentElement;
+    return () => {
+      page?.style.removeProperty('scroll-padding-bottom');
+    };
+  }, [ref]);
+  return (
+    <div ref={ref} aria-hidden="true" className="invisible grid pb-4">
+      {[offlineWords, unreachableWords, reconnectingMarkedWords].map((words) => (
+        <p key={words} className={`col-start-1 row-start-1 ${noteStyles.out}`}>
+          {words}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Keeps whatever takes focus clear of the pinned note, at any width or text size: before the
+ * browser scrolls to it, sets the page's scroll padding to the note's room at the end of the page,
+ * and the gap above it. Focus events come before that scroll.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page's scroll padding is set through the element's document, which a readonly type can't reach.
+function keepClearOfTheNote(noteSpace: HTMLDivElement | null) {
+  if (noteSpace === null) return;
+  noteSpace.ownerDocument.documentElement.style.scrollPaddingBottom = `${noteSpace.offsetHeight + NOTE_GAP_PX}px`;
+}
+
+/** The gap between the page's content and the pinned note: the page's own gap, `gap-4`. */
+const NOTE_GAP_PX = 16;
 
 /** How the status looks while the receipt is on its way. */
 const openingStyle = 'mt-6 text-[15px] font-semibold text-slate-600';
