@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 
 /**
@@ -38,7 +38,7 @@ export function initial(name: string) {
 export type Here = 'now' | 'aMomentAgo' | 'no';
 
 /** What a screen reader hears after the name, for each `Here`. */
-const hereWords = { now: ', here now', aMomentAgo: ', here a moment ago', no: '' } as const;
+export const hereWords = { now: ', here now', aMomentAgo: ', here a moment ago', no: '' } as const;
 
 type NameRowProps = {
   readonly person: Participant;
@@ -71,18 +71,7 @@ export function NameRow({ person, here, sameName, onChoose }: NameRowProps) {
       onClick={onChoose}
       className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border border-slate-200 px-3.5 py-2 text-left transition-colors duration-150 motion-reduce:transition-none ${sameName ? 'bg-indigo-50 ring-2 ring-indigo-500 ring-inset' : 'bg-white hover:bg-slate-50'}`}
     >
-      <span
-        aria-hidden="true"
-        className={`relative grid size-9 shrink-0 place-items-center rounded-full text-[15px] font-extrabold text-white ${circleColours[person.colorIdx % circleColours.length]} ${ringFor[here]}`}
-      >
-        {/* The letter is generated content, which isn't text, so the visible text the row's name
-            starts with is the person's name alone. */}
-        <span data-initial={initial(person.name)} className="before:content-[attr(data-initial)]" />
-        {here !== 'no' && (
-          <span
-            className={`absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-[2.5px] border-white ${here === 'now' ? 'bg-green-600' : 'bg-green-700/80'}`}
-          />
-        )}
+      <PersonCircle person={person} here={here} size="row">
         {sameName && (
           // Two drawn bars rather than the "=" glyph, which sits off-centre in most fonts.
           <span className="absolute -top-1.5 -left-1.5 grid size-5 place-items-center rounded-full border-2 border-white bg-indigo-600">
@@ -91,7 +80,7 @@ export function NameRow({ person, here, sameName, onChoose }: NameRowProps) {
             </svg>
           </span>
         )}
-      </span>
+      </PersonCircle>
       <span className="min-w-0 flex-1 text-base font-bold break-words text-slate-900">
         {person.name}
       </span>
@@ -101,5 +90,43 @@ export function NameRow({ person, here, sameName, onChoose }: NameRowProps) {
         </span>
       )}
     </button>
+  );
+}
+
+/** How big a circle is, and its here-now dot: in a row of names, or on its own in a card. */
+const circleSizes = {
+  row: { circle: 'size-9 text-[15px]', dot: 'size-3.5 border-[2.5px]' },
+  card: { circle: 'size-13 text-[21px]', dot: 'size-4 border-[3px]' },
+} as const;
+
+type PersonCircleProps = {
+  readonly person: Participant;
+  readonly here: Here;
+  readonly size: keyof typeof circleSizes;
+  /** Marks drawn on the circle's corners, such as "Same name"'s. */
+  readonly children?: ReactNode;
+};
+
+/**
+ * A person on the receipt as a circle, drawn only: their initial in their colour, ringed in green
+ * with a dot when they're here now, or the same dimmed when they were a moment ago. Its caller says
+ * so in words, as `hereWords` has them.
+ */
+export function PersonCircle({ person, here, size, children }: PersonCircleProps) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`relative grid shrink-0 place-items-center rounded-full font-extrabold text-white ${circleSizes[size].circle} ${circleColours[person.colorIdx % circleColours.length]} ${ringFor[here]}`}
+    >
+      {/* The letter is generated content, which isn't text, so the visible text a name starts with
+          is the person's name alone. */}
+      <span data-initial={initial(person.name)} className="before:content-[attr(data-initial)]" />
+      {here !== 'no' && (
+        <span
+          className={`absolute -right-0.5 -bottom-0.5 rounded-full border-white ${circleSizes[size].dot} ${here === 'now' ? 'bg-green-600' : 'bg-green-700/80'}`}
+        />
+      )}
+      {children}
+    </span>
   );
 }

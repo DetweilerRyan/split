@@ -525,21 +525,36 @@ describe('JoiningScreen', () => {
       expect(onJoinAs).not.toHaveBeenCalled();
     });
 
-    it('asks on yes whether you are the person on the receipt with it, and joins as them on yes', async () => {
+    it('asks up front whether you are the person on the receipt with it, with focus on the question', async () => {
+      const { screen } = await renderScreen(online, 'bob');
+      await expect
+        .element(
+          screen.getByRole('heading', {
+            level: 1,
+            name: 'Bob is already on this receipt. Is that you?',
+          }),
+        )
+        .toHaveFocus();
+      await expect
+        .element(screen.getByRole('button', { name: 'Join as Bob?' }))
+        .not.toBeInTheDocument();
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('joins as the person on the receipt on "Yes, I\'m that Bob", still remembering the name', async () => {
       const { screen, onJoinAs, onJoinWithNewName } = await renderScreen(online, 'Bob');
-      await userEvent.click(screen.getByRole('button', { name: 'Yes, join as Bob' }));
-      const sheet = screen.getByRole('dialog', {
-        name: "There's already a Bob on this receipt. Is that you?",
-      });
-      await expect.element(sheet).toBeVisible();
-      await userEvent.click(sheet.getByRole('button', { name: 'Yes, join as Bob' }));
+      await userEvent.click(screen.getByRole('button', { name: "Yes, I'm that Bob" }));
       expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id, 'remember');
       expect(onJoinWithNewName).not.toHaveBeenCalled();
     });
 
+    it('says whether the person on the receipt with it is here now', async () => {
+      const { screen } = await renderScreen(online, 'Alice');
+      await expect.element(screen.getByText('Alice, here now', { exact: true })).toBeVisible();
+    });
+
     it('goes to "Who are you?" on "different person", asking how to tell you apart, with focus in the field', async () => {
       const { screen, onJoinAs, onJoinWithNewName } = await renderScreen(online, 'Bob');
-      await userEvent.click(screen.getByRole('button', { name: 'Yes, join as Bob' }));
       await userEvent.click(screen.getByRole('button', { name: "No, I'm a different Bob" }));
       const field = screen.getByRole('textbox', {
         name: 'How should we tell you apart from the other Bob?',
@@ -623,6 +638,17 @@ describe('JoiningScreen', () => {
       await expect
         .element(status)
         .toHaveTextContent('Reconnecting. The names marked were here when this phone lost touch.');
+    });
+
+    it('fits a long name on the receipt in a 303px window, wrapping every answer', async () => {
+      await sizedTo(303);
+      const long = participantNamed('Maximiliana Konstantinopoulou-Papadimitriou', 2);
+      await renderScreen({ ...online, people: [alice, bob, long] }, long.name);
+      await expect
+        .element(page.getByRole('button', { name: `No, I'm a different ${long.name}` }))
+        .toBeVisible();
+      const pageBox = document.documentElement;
+      expect(pageBox.scrollWidth).toBeLessThanOrEqual(pageBox.clientWidth);
     });
 
     it('fits a long name in a 303px window, as a 320px one with a scrollbar beside the page leaves', async () => {
