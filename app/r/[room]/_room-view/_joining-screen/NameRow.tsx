@@ -31,7 +31,12 @@ type NameRowProps = {
   readonly sameName: boolean;
   /** Joins as this person. */
   readonly onChoose: () => void;
+  /** SKETCH, for the owner to choose between: how a "Same name" row is marked. Removed once chosen. */
+  readonly sameNameMark: SameNameMark;
 };
+
+/** SKETCH: the ways of marking a "Same name" row the owner is choosing between. */
+export type SameNameMark = 'pill' | 'line' | 'reserved' | 'badge';
 
 /**
  * One name on the receipt, as a full-width button that joins as them: their circle, ringed in
@@ -39,7 +44,7 @@ type NameRowProps = {
  * the name. When the field holds the same name, the row is ringed and labelled "Same name" in
  * place, without changing size, and the label is its description, not part of its name.
  */
-export function NameRow({ person, hereNow: here, sameName, onChoose }: NameRowProps) {
+export function NameRow({ person, hereNow: here, sameName, onChoose, sameNameMark }: NameRowProps) {
   const sameNameId = useId();
   return (
     <button
@@ -61,21 +66,25 @@ export function NameRow({ person, hereNow: here, sameName, onChoose }: NameRowPr
         {here && (
           <span className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-[2.5px] border-white bg-green-600" />
         )}
+        {sameName && sameNameMark === 'badge' && (
+          <span className="absolute -top-1.5 -left-1.5 grid size-5 place-items-center rounded-full border-2 border-white bg-indigo-600 text-[11px] leading-none font-extrabold text-white before:content-['=']" />
+        )}
       </span>
       <span className="min-w-0 flex-1 text-base font-bold break-words text-slate-900">
         {person.name}
       </span>
+      {(sameNameMark === 'pill' ? sameName : sameNameMark === 'reserved') && (
+        // Shown as generated content, as the letter is. With 'reserved', every row keeps the pill's
+        // room, and it's only seen on the row that matches.
+        <span
+          aria-hidden="true"
+          className={`shrink-0 rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-800 before:content-['Same_name'] ${sameName ? '' : 'invisible'}`}
+        />
+      )}
       {sameName && (
-        <>
-          {/* Shown as generated content, as the letter is, and heard as the row's description. */}
-          <span
-            aria-hidden="true"
-            className="shrink-0 rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-800 before:content-['Same_name']"
-          />
-          <span id={sameNameId} hidden>
-            Same name
-          </span>
-        </>
+        <span id={sameNameId} hidden>
+          Same name
+        </span>
       )}
     </button>
   );
