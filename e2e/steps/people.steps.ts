@@ -1,7 +1,12 @@
 import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
 import { Given, Then, When } from '../screenplay/fixtures';
-import { NamesInOrder, PeopleOnTheReceipt } from '../screenplay/questions';
+import {
+  NamesInOrder,
+  NamesListed,
+  PeopleOnTheReceipt,
+  PersonOnTheReceipt,
+} from '../screenplay/questions';
 import {
   GetTheConnectionBack,
   JoinHereWithNewName,
@@ -60,19 +65,12 @@ Then(
   '{word} and {word} see the people on the receipt in the same order',
   async ({ actorCalled }, person: string, other: string) => {
     const [one, two] = [actorCalled(person), actorCalled(other)];
-    // Which of two people who joined at the same moment is listed first depends on how the order
-    // is stored, so this checks only that both phones list everyone alike, once they agree.
-    await expect
-      .poll(
-        async () => {
-          const [listed, otherListed] = await Promise.all([
-            one.answer(PeopleOnTheReceipt).allTextContents(),
-            two.answer(PeopleOnTheReceipt).allTextContents(),
-          ]);
-          return listed.length > 0 && listed.join('\n') === otherListed.join('\n');
-        },
-        { message: `${person} and ${other} list the people on the receipt in the same order` },
-      )
-      .toBe(true);
+    // Which of two people who joined at the same moment is listed first depends on their ids, so
+    // only that both are listed, and that both phones list everyone alike, is checked.
+    for (const name of [person, other]) {
+      await expect(one.answer(PersonOnTheReceipt(name))).toBeVisible();
+    }
+    const listed = await one.answer(NamesListed);
+    await expect(two.answer(PeopleOnTheReceipt)).toHaveText([...listed]);
   },
 );

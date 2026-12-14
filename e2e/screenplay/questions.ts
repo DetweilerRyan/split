@@ -317,6 +317,16 @@ export function PeopleOnTheReceipt({ page }: Actor): Locator {
     .or(page.getByRole('region', { name: 'Per-person totals' }).getByRole('heading', { level: 3 }));
 }
 
+/** `name` among the people on the receipt, as the actor's screen lists them. */
+export function PersonOnTheReceipt(name: string): Question<Locator> {
+  return (actor) => PeopleOnTheReceipt(actor).getByText(name, { exact: true });
+}
+
+/** The names of the people on the receipt, in the order the actor's screen lists them now. */
+export async function NamesListed(actor: Actor): Promise<readonly string[]> {
+  return PeopleOnTheReceipt(actor).allTextContents();
+}
+
 /** The names in a table's order. Rows are a data table's, with a "name" column. */
 export function NamesInOrder(rows: readonly TableRow[]): readonly string[] {
   return rows.map((row) => cell(row, 'name', 'people in order'));
