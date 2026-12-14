@@ -363,6 +363,11 @@ describe('RoomView', () => {
     await expect.element(screen.getByText('Cards for 3 people')).toBeVisible();
   });
 
+  it('gives the joining screen no name when what this phone remembers names nobody', async () => {
+    const { screen } = await renderRoom(['Alex', 'Sam'], null, '!!');
+    await expect.element(screen.getByText('Remembers no name')).toBeVisible();
+  });
+
   it('gives the joining screen the name this phone remembers, following another tab', async () => {
     const { screen, device } = await renderRoom(['Alex', 'Sam'], null, 'Big Mac Mia');
     await expect.element(screen.getByText('Remembers Big Mac Mia')).toBeVisible();

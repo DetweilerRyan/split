@@ -220,11 +220,15 @@ export function WaitForTheOthersToBeHeard(others: readonly Actor[]): Task {
   };
 }
 
-/** Chooses `name` from the names on the receipt the joining screen offers, and joins as them. */
+/**
+ * Chooses `name` from the names on the receipt the joining screen offers, and joins as them,
+ * leaving "Remember my name on this phone" unticked, so the phone forgets any name it remembered.
+ */
 export function JoinAs(name: string): Task {
   return async (actor) => {
     await actor.answer(NameToChoose(name)).click();
     await BeInTheRoomAs(name)(actor);
+    actor.remember('rememberedName', null);
   };
 }
 
@@ -285,6 +289,11 @@ const ReadAnotherReceipt = ReadReceipt({
   items: [{ item: 'Big Mac', price: '9.00' }],
 });
 
+/** The name the actor's phone remembers, as they last joined, or `null` for none. */
+function NameTheirPhoneRemembers(actor: Actor): string | null {
+  return actor.knows('rememberedName') ? actor.recall('rememberedName') : null;
+}
+
 /**
  * Has `assistant` make another receipt room, then opens it and joins as `name`, a name nobody
  * there has, ticking "Remember my name on this phone" or not. A phone that remembers a name is
@@ -295,25 +304,30 @@ export function JoinAnotherRoomAs(assistant: Actor, name: string, remembering: R
     await assistant.attemptsTo(ReadAnotherReceipt, CreateReceiptRoom);
     await OpenRoomLinkFrom(assistant)(actor);
     const { page } = actor;
-    if (await actor.answer(RememberedNameQuestion).isVisible()) {
+    if (actor.answer(NameTheirPhoneRemembers) !== null) {
       await page.getByRole('button', { name: 'Use a different name', exact: true }).click();
     }
     await page.getByRole('textbox', { name: 'Your name' }).fill(name);
     await ChooseRemembering(remembering)(actor);
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await BeInTheRoomAs(name)(actor);
+    actor.remember('rememberedName', remembering === 'remembering it' ? name : null);
   };
 }
 
-/** Joins as `name`: chosen from the names on the receipt if it's there, or typed if it isn't. */
-export function JoinWithName(name: string): Task {
+/**
+ * Joins `assistant`'s room as `name`: chosen from the names on the receipt `assistant` read if
+ * it's there, or typed if it isn't, leaving the box unticked. The actor's phone remembers no name.
+ */
+export function JoinWithName(assistant: Actor, name: string): Task {
   return async (actor) => {
-    if ((await actor.answer(NameToChoose(name)).count()) > 0) {
+    if (assistant.recall('receipt').roster.includes(name)) {
       await JoinAs(name)(actor);
       return;
     }
     await TypeNameAndJoin(name)(actor);
     await BeInTheRoomAs(name)(actor);
+    actor.remember('rememberedName', null);
   };
 }
 
@@ -322,6 +336,7 @@ export function AgreeToJoinAs(name: string): Task {
   return async (actor) => {
     await actor.page.getByRole('button', { name: `Yes, join as ${name}`, exact: true }).click();
     await BeInTheRoomAs(name)(actor);
+    actor.remember('rememberedName', name);
   };
 }
 
@@ -330,10 +345,11 @@ export function SayTheyAreThe(name: string): Task {
   return async (actor) => {
     await actor.page.getByRole('button', { name: `Yes, I'm that ${name}`, exact: true }).click();
     await BeInTheRoomAs(name)(actor);
+    actor.remember('rememberedName', name);
   };
 }
 
-/** Asked about `remembered`, chooses another name, and joins with `name`, typed. */
+/** Asked about `remembered`, chooses another name, and joins with `name`, typed, forgetting it. */
 export function JoinWithNewNameInstead(name: string, remembered: string): Task {
   return async (actor) => {
     const { page } = actor;
@@ -343,6 +359,7 @@ export function JoinWithNewNameInstead(name: string, remembered: string): Task {
     await page.getByRole('button', { name: 'Use a different name', exact: true }).click();
     await TypeNameAndJoin(name)(actor);
     await BeInTheRoomAs(name)(actor);
+    actor.remember('rememberedName', null);
   };
 }
 

@@ -17,6 +17,11 @@ export type Notes = {
   readonly toolResult: ToolResult;
   /** The id of the room the actor opened last, read from its address as the app reads it. */
   readonly roomId: string;
+  /**
+   * The name the actor's phone remembers across rooms, or `null` for none, as their last join
+   * chose. A phone that never joined remembers none.
+   */
+  readonly rememberedName: string | null;
 };
 
 // SplitSmart is designed for phones first, so every actor browses on one.
@@ -39,6 +44,8 @@ export type Actor = {
   readonly useMcpServer: () => Promise<McpSession>;
   readonly remember: <K extends keyof Notes>(key: K, value: Notes[K]) => void;
   readonly recall: <K extends keyof Notes>(key: K) => Notes[K];
+  /** Whether the actor remembers anything as `key`, so `recall` won't throw. */
+  readonly knows: (key: keyof Notes) => boolean;
   readonly exit: () => Promise<void>;
 };
 
@@ -153,6 +160,7 @@ export function createActor(
     useMcpServer,
     remember,
     recall,
+    knows: (key) => notes.has(key),
     exit,
   };
   return actor;

@@ -8,7 +8,6 @@ import {
 } from '@/domain/receipt/roomSnapshot';
 import type { Scheduler } from '@/utils/scheduler';
 import { UnreadableNote } from '../UnreadableNote';
-import { nameRefusal } from '../nameRefusal';
 import { useRefusal } from '../useRefusal';
 import { useSettledStatus } from '../useSettledStatus';
 import { useViewerLocale } from '../viewerLocale';
@@ -71,8 +70,8 @@ type JoiningScreenProps = {
   /**
    * The name this phone remembers for the person joining, from joining another receipt, or `null`
    * when it remembers none. The screen offers it before asking who they are. It's read once, as the
-   * screen opens: a change after that changes nothing. The room's root reads only a name
-   * `nameRefusal` accepts, where it reads storage; a name refused here isn't offered either.
+   * screen opens: a change after that changes nothing. It must be a name someone can join with:
+   * the remembered name's storage checks that once, as it reads, so the screen doesn't again.
    */
   readonly rememberedName: string | null;
   /** Joins as someone already on the receipt, remembering their name or forgetting it. */
@@ -128,11 +127,9 @@ type Step =
   | { readonly kind: 'joinAsRemembered'; readonly name: string }
   | { readonly kind: 'whoAreYou'; readonly arrival: Arrival };
 
-/** The screen's first question: the name this phone remembers, if it can join with it. */
+/** The screen's first question: the name this phone remembers, if it remembers one. */
 function firstStep(rememberedName: string | null): Step {
-  if (rememberedName === null || nameRefusal(rememberedName) !== null) {
-    return { kind: 'whoAreYou', arrival: { kind: 'opened' } };
-  }
+  if (rememberedName === null) return { kind: 'whoAreYou', arrival: { kind: 'opened' } };
   return { kind: 'joinAsRemembered', name: rememberedName };
 }
 

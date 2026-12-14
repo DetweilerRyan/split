@@ -13,7 +13,6 @@ import {
   RoomStatus,
   TotalsFor,
   YouInTheBar,
-  literally,
 } from '../screenplay/questions';
 import {
   AgreeToJoinAs,
@@ -133,12 +132,7 @@ Then(
 Then(
   "{word} is asked whether they're the {string} on the receipt",
   async ({ actorCalled }, person: string, name: string) => {
-    // Asked in a sheet for a name typed, or as the screen's question for a name remembered.
-    await expect(actorCalled(person).answer(IsThatYouQuestion)).toHaveAccessibleName(
-      new RegExp(
-        `^(There's already a ${literally(name)} on this receipt|${literally(name)} is already on this receipt)\\. Is that you\\?$`,
-      ),
-    );
+    await expect(actorCalled(person).answer(IsThatYouQuestion(name))).toBeVisible();
   },
 );
 
@@ -166,7 +160,10 @@ Given(
 );
 
 Given('{word} joined as {string}', async ({ actorCalled }, person: string, name: string) => {
-  await actorCalled(person).attemptsTo(OpenRoomLinkFrom(actorCalled('Claude')), JoinWithName(name));
+  await actorCalled(person).attemptsTo(
+    OpenRoomLinkFrom(actorCalled('Claude')),
+    JoinWithName(actorCalled('Claude'), name),
+  );
 });
 
 Then(

@@ -1,3 +1,5 @@
+import { participantId } from '../domain/receipt/roomSnapshot';
+
 // The one name this phone remembers for whoever uses it, across every room, kept in the device's
 // storage so joining another receipt can offer it. Storage changes without React knowing, so
 // components read it through useSyncExternalStore with these functions rather than during render.
@@ -23,8 +25,9 @@ export type RememberedNameDeps = { readonly device: RememberedNameDevice };
 
 /**
  * Reading, saving, forgetting and following the name this phone remembers, on `deps.device`. Only
- * one is kept: saving one replaces the one before. What it reads is the text stored, unchecked: the
- * code that reads it decides whether it's a name that can join.
+ * one is kept: saving one replaces the one before. It reads only a name someone can join with:
+ * storage may hold anything, such as another tab's or an older version's text, and that reads as
+ * none.
  */
 export function createRememberedName(deps: RememberedNameDeps) {
   const { device } = deps;
@@ -38,9 +41,13 @@ export function createRememberedName(deps: RememberedNameDeps) {
   }
 
   return {
-    /** The name this phone remembers, as stored, or `null` when it remembers none. */
+    /**
+     * The name this phone remembers, as stored, or `null` when it remembers none, or what's
+     * stored isn't a name: a name needs a letter or a number to stand for anyone on a receipt.
+     */
     read(): string | null {
-      return device.storage().getItem(REMEMBERED_NAME_KEY);
+      const stored = device.storage().getItem(REMEMBERED_NAME_KEY);
+      return stored === null || participantId(stored) === null ? null : stored;
     },
 
     /** Remembers `name` in place of any name before, and tells this tab, unless it's the same. */
