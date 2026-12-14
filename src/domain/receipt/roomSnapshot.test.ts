@@ -10,6 +10,7 @@ import {
   parseItemId,
   parseParticipantId,
   nameKey,
+  shownName,
   participantFieldsSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
@@ -129,18 +130,33 @@ describe('nameKey', () => {
 });
 
 describe('findParticipant', () => {
-  const sam = { id: personIdFor('sam'), name: 'Sam' };
-  const jose = { id: personIdFor('jose'), name: 'José' };
+  const sam = { id: personIdFor('sam'), name: 'Sam', number: null };
+  const jose = { id: personIdFor('jose'), name: 'José', number: null };
 
-  it('finds the first participant with the name, written any way nameKey counts as the same', () => {
-    const otherSam = { id: personIdFor('other sam'), name: 'sam' };
-    expect(findParticipant([jose, sam, otherSam], ' SAM ')).toBe(sam);
+  it('finds the participant shown by the name, written any way nameKey counts as the same', () => {
+    expect(findParticipant([jose, sam], ' SAM ')).toBe(sam);
     expect(findParticipant([sam, jose], 'josé')).toBe(jose);
+  });
+
+  it('finds the person shown with a number by the name and the number', () => {
+    const secondSam = { id: personIdFor('second sam'), name: 'sam', number: 2 };
+    expect(findParticipant([jose, sam, secondSam], 'Sam')).toBe(sam);
+    expect(findParticipant([jose, sam, secondSam], 'SAM 2')).toBe(secondSam);
+    expect(findParticipant([jose, sam, secondSam], 'Sam 3')).toBeUndefined();
   });
 
   it('finds nobody for a name nobody has, or one with no letter or digit', () => {
     expect(findParticipant([sam], 'Samuel')).toBeUndefined();
-    expect(findParticipant([{ id: personIdFor('x'), name: '!!!' }], '!!!')).toBeUndefined();
+    expect(
+      findParticipant([{ id: personIdFor('x'), name: '!!!', number: null }], '!!!'),
+    ).toBeUndefined();
+  });
+});
+
+describe('shownName', () => {
+  it('shows a name as typed, then its number when it has one', () => {
+    expect(shownName({ name: 'Bob', number: null })).toBe('Bob');
+    expect(shownName({ name: 'bob', number: 2 })).toBe('bob 2');
   });
 });
 

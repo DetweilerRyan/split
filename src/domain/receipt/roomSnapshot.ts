@@ -109,12 +109,22 @@ export const participantFieldsSchema = z.object({ name: storedTextSchema('Friend
 /** How many colours people are shown in, in turn, by where they joined. */
 export const PARTICIPANT_COLOURS = 7;
 
-/** Someone splitting the bill. */
+/**
+ * Someone splitting the bill. `name` is their name as they typed it; `number`, when it isn't
+ * `null`, is shown after it, as in "Bob 2", since someone before them has the same name (#401).
+ */
 export type Participant = z.infer<typeof participantFieldsSchema> & {
   readonly id: ParticipantId;
+  /** The number shown after their name, or `null` when nobody before them has the same name. */
+  readonly number: number | null;
   /** Which of the participant colours they're shown in: where they joined, wrapped after 7. */
   readonly colorIdx: number;
 };
+
+/** A person's name as the room shows it, in plain text: their name, then their number, if any. */
+export function shownName({ name, number }: Pick<Participant, 'name' | 'number'>): string {
+  return number === null ? name : `${name} ${number}`;
+}
 
 /** The currency a bank charge is in, which totals show in when the room names no other. */
 const BANK_CURRENCY = currencyCodeSchema.decode('USD');
@@ -351,17 +361,18 @@ export function nameKey(name: string): string | null {
 }
 
 /**
- * The first participant on the bill with this name, written any way `nameKey` counts as the same,
- * or `undefined` when nobody has it, or the name has no letter or digit.
+ * The participant on the bill shown by this name, written any way `nameKey` counts as the same, or
+ * `undefined` when nobody is, or the name has no letter or digit. "Bob" finds the first Bob, shown
+ * without a number, and "Bob 2" the one shown as "Bob 2".
  */
-export function findParticipant<P extends Pick<Participant, 'name'>>(
+export function findParticipant<P extends Pick<Participant, 'name' | 'number'>>(
   participants: Iterable<P>,
   name: string,
 ): P | undefined {
   const key = nameKey(name);
   if (key === null) return undefined;
   for (const participant of participants) {
-    if (nameKey(participant.name) === key) return participant;
+    if (nameKey(shownName(participant)) === key) return participant;
   }
   return undefined;
 }

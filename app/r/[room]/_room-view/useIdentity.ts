@@ -1,8 +1,4 @@
-import {
-  type Participant,
-  type ParticipantId,
-  findParticipant,
-} from '@/domain/receipt/roomSnapshot';
+import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { useState } from 'react';
 import { useActiveIdentity } from './useActiveIdentity';
@@ -51,12 +47,12 @@ export function useIdentity(
     setActiveId(id);
   }
 
-  // Adding a name already on the bill chooses that person instead, until #401's "Is that you?"
-  // sheet asks first. A name that names nobody adds nobody: the picker says why beside its field
-  // before it gets here. Returns who you are now, if anyone.
+  // Adds a person with the name, as another person when someone already has it, and makes you
+  // them (#401). The picker asks first whether you're the person with the name, and says why beside
+  // its field when the name names nobody, so this adds nobody then. Returns who you are now, if
+  // anyone.
   function add(name: string): Participant | undefined {
-    const participant =
-      findParticipant(participants, name) ?? registrar.store.addParticipant(name) ?? undefined;
+    const participant = registrar.store.addParticipant(name) ?? undefined;
     if (participant !== undefined) choose(participant.id);
     return participant;
   }

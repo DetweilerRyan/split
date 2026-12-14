@@ -1,17 +1,25 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { Participant } from '@/domain/receipt/roomSnapshot';
+import { type Participant, shownName } from '@/domain/receipt/roomSnapshot';
+import { SameNameAdvice } from '../SameNameAdvice';
+import { ShownName } from '../ShownName';
 import { type Here, PersonCircle, hereWords, initial } from './NameRow';
 
 /**
  * The name this phone remembers, as the receipt has it now:
  *
  * - **`newName`:** nobody on the receipt has it, so yes joins with it.
- * - **`onReceipt`:** `person` on the receipt has it, so the screen asks whether that's them, and
- *   shows them as the names on "Who are you?" do, marked when someone is using them.
+ * - **`onReceipt`:** `person` on the receipt is shown by it, so the screen asks whether that's
+ *   them, and shows them as the names on "Who are you?" do, marked when someone is using them.
+ *   `another` is who joining as someone else with the name makes them.
  */
 export type RememberedOnReceipt =
   | { readonly kind: 'newName'; readonly name: string }
-  | { readonly kind: 'onReceipt'; readonly person: Participant; readonly here: Here };
+  | {
+      readonly kind: 'onReceipt';
+      readonly person: Participant;
+      readonly here: Here;
+      readonly another: Pick<Participant, 'name' | 'number'>;
+    };
 
 type JoinAsRememberedProps = {
   readonly remembered: RememberedOnReceipt;
@@ -19,11 +27,10 @@ type JoinAsRememberedProps = {
   readonly receiptLine: ReactNode;
   /** Joins with the name: as the person on the receipt who has it, or as a new name. */
   readonly onYes: () => void;
-  /**
-   * Goes to "Who are you?" to choose another name: from "Use a different name", with `null`, or
-   * from saying they're someone else with the same name, with whom to be told apart from.
-   */
-  readonly onDifferentName: (apartFrom: Participant | null) => void;
+  /** Joins as another person with the name on the receipt, `another`. */
+  readonly onJoinAsAnother: (another: Pick<Participant, 'name' | 'number'>) => void;
+  /** Goes to "Who are you?" to choose another name, from "Use a different name". */
+  readonly onDifferentName: () => void;
 };
 
 /**
@@ -33,9 +40,9 @@ type JoinAsRememberedProps = {
  * - **A name nobody on the receipt has** asks "Join as Big Mac Mia?", with "Yes, join as Big Mac
  *   Mia", which joins with it, or "Use a different name".
  * - **A name already on the receipt** asks at once whether it's them: "Bob is already on this
- *   receipt. Is that you?", with Bob as the receipt shows him. "Yes, I'm that Bob" joins as him;
- *   "No, I'm a different Bob" goes to "Who are you?", to be told apart from him; or "Use a
- *   different name".
+ *   receipt. Is that you?", with Bob as the receipt shows him, and what they'd be shown as if
+ *   they're someone else, such as "Bob 2". "Yes, I'm that Bob" joins as him; "No, join as another
+ *   Bob" joins at once as another Bob; or "Use a different name".
  *
  * "Use a different name" goes to "Who are you?".
  */
@@ -43,6 +50,7 @@ export function JoinAsRemembered({
   remembered,
   receiptLine,
   onYes,
+  onJoinAsAnother,
   onDifferentName,
 }: JoinAsRememberedProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -58,25 +66,30 @@ export function JoinAsRemembered({
           tabIndex={-1}
           className="text-3xl leading-[1.15] font-extrabold break-words text-slate-900 outline-none"
         >
-          {remembered.kind === 'onReceipt'
-            ? `${remembered.person.name} is already on this receipt. Is that you?`
-            : `Join as ${remembered.name}?`}
+          {remembered.kind === 'onReceipt' ? (
+            <>
+              <ShownName person={remembered.person} /> is already on this receipt. Is that you?
+            </>
+          ) : (
+            `Join as ${remembered.name}?`
+          )}
         </h1>
         {receiptLine}
       </header>
       <NameCard remembered={remembered} />
+      {remembered.kind === 'onReceipt' && <SameNameAdvice another={remembered.another} />}
       <div className="flex flex-col gap-2.5">
         {remembered.kind === 'onReceipt' ? (
           <>
             <button type="button" onClick={onYes} className={answerStyles.yes}>
-              Yes, I'm that {remembered.person.name}
+              Yes, I'm that {shownName(remembered.person)}
             </button>
             <button
               type="button"
-              onClick={() => onDifferentName(remembered.person)}
+              onClick={() => onJoinAsAnother(remembered.another)}
               className={answerStyles.other}
             >
-              No, I'm a different {remembered.person.name}
+              No, join as another {remembered.another.name}
             </button>
           </>
         ) : (
@@ -84,7 +97,7 @@ export function JoinAsRemembered({
             Yes, join as {remembered.name}
           </button>
         )}
-        <button type="button" onClick={() => onDifferentName(null)} className={answerStyles.other}>
+        <button type="button" onClick={onDifferentName} className={answerStyles.other}>
           Use a different name
         </button>
       </div>
@@ -125,7 +138,7 @@ function NameCard({ remembered }: { readonly remembered: RememberedOnReceipt }) 
         <span className="text-lg leading-snug font-extrabold break-words text-slate-900">
           {remembered.kind === 'onReceipt' ? (
             <>
-              {remembered.person.name}
+              <ShownName person={remembered.person} />
               <span className="sr-only">{hereWords[remembered.here]}</span>
             </>
           ) : (

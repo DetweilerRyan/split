@@ -1,4 +1,4 @@
-import type { Participant, RoomSnapshot } from './roomSnapshot';
+import { type Participant, type RoomSnapshot, shownName } from './roomSnapshot';
 import { type Amount, formatRate } from '../money/amount';
 import { formatMoney, fromMinor } from '../money/currency';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
@@ -68,8 +68,8 @@ function personLines(
   }
   const lines = [
     total.converted !== null && math.displayCurrency !== null
-      ? `${participant.name}: ${formatMoney(total.converted, math.displayCurrency, locale)} (${fmt(total.total)})`
-      : `${participant.name}: ${fmt(total.total)}`,
+      ? `${shownName(participant)}: ${formatMoney(total.converted, math.displayCurrency, locale)} (${fmt(total.total)})`
+      : `${shownName(participant)}: ${fmt(total.total)}`,
   ];
   snapshot.items.forEach((item, itemIndex) => {
     const shares = splitItemMinor(item, itemIndex, snapshot.participants, math.currency);

@@ -1,9 +1,17 @@
-import { useId, useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { X } from 'lucide-react';
 import { Sheet } from '@/components/ui/Sheet';
 import { Toast } from './Toast';
 import type { Scheduler } from '@/utils/scheduler';
-import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
+import {
+  type Participant,
+  type ParticipantId,
+  findParticipant,
+  shownName,
+} from '@/domain/receipt/roomSnapshot';
+import { joiningAsAnother } from '@/domain/room/shownNames';
+import { SameNameAdvice } from './SameNameAdvice';
+import { ShownName } from './ShownName';
 import { nameRefusal } from './nameRefusal';
 import { useRefusal } from './useRefusal';
 
@@ -17,7 +25,7 @@ type IdentityModalProps = {
   readonly onGone: () => void;
   /** Makes the person you pick who you are. The sheet then closes. */
   readonly onSelect: (id: ParticipantId) => void;
-  /** Adds the name you join with, or picks the person already named so. The sheet then closes. */
+  /** Adds a person with the name you join with, as another person when it's shared. */
   readonly onAdd: (name: string) => void;
   readonly onRemove: (id: ParticipantId) => void;
   /**
@@ -37,8 +45,10 @@ type IdentityModalProps = {
 /**
  * Who you are on the bill, in a sheet: the people on it, to choose from or remove, and a field to
  * join under a new name. A name that names nobody is refused beside the field, keeping what was
- * typed. Each change applies at once, so the sheet closes with Done, and closes itself, the way
- * Done does, once you've picked someone or joined.
+ * typed. A name someone on the receipt is shown by asks, under the field, whether it's them, as the
+ * joining screen's "Is that you?" does: yes picks them, and no joins as another person with the
+ * name, shown with a number (#401). Each change applies at once, so the sheet closes with Done,
+ * and closes itself, the way Done does, once you've picked someone or joined.
  */
 export function IdentityModal({
   participants,
@@ -53,17 +63,28 @@ export function IdentityModal({
   refusalGapMs,
 }: IdentityModalProps) {
   const [name, setName] = useState('');
+  // The person on the receipt shown by the name joined with, asked about until the name changes.
+  const [sameAs, setSameAs] = useState<Participant | null>(null);
   const { refused, refuse } = useRefusal(scheduler, refusalGapMs);
   const messageId = useId();
+
+  function join(joinedName: string, close: () => void) {
+    onAdd(joinedName);
+    setName('');
+    close();
+  }
 
   function submit(event: SubmitEvent<HTMLFormElement>, close: () => void) {
     event.preventDefault();
     const why = nameRefusal(name);
     refuse(why);
     if (why !== null) return;
-    onAdd(name);
-    setName('');
-    close();
+    const person = findParticipant(participants, name);
+    if (person !== undefined) {
+      setSameAs(person);
+      return;
+    }
+    join(name, close);
   }
 
   return (
@@ -90,11 +111,11 @@ export function IdentityModal({
                     close();
                   }}
                 >
-                  {person.name}
+                  <ShownName person={person} on={person.id === activeId ? 'tint' : 'plain'} />
                 </button>
                 {participants.length > 1 && (
                   <button
-                    aria-label={`Remove ${person.name}`}
+                    aria-label={`Remove ${shownName(person)}`}
                     className="flex size-11 shrink-0 items-center justify-center text-slate-400 hover:text-rose-600"
                     onClick={() => onRemove(person.id)}
                   >
@@ -124,6 +145,7 @@ export function IdentityModal({
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value);
+                  setSameAs(null);
                   refuse(null);
                 }}
               />
@@ -139,9 +161,72 @@ export function IdentityModal({
             >
               {refused}
             </p>
+            {sameAs !== null && (
+              <SameNameQuestion
+                person={sameAs}
+                another={joiningAsAnother(participants, sameAs, name)}
+                onYes={() => {
+                  onSelect(sameAs.id);
+                  close();
+                }}
+                onJoinAsAnother={(another) => join(another.name, close)}
+              />
+            )}
           </form>
         </>
       )}
     </Sheet>
+  );
+}
+
+type SameNameQuestionProps = {
+  /** The person on the receipt shown by the name joined with. */
+  readonly person: Participant;
+  /** Who joining as someone else with the name makes them. */
+  readonly another: Pick<Participant, 'name' | 'number'>;
+  readonly onYes: () => void;
+  readonly onJoinAsAnother: (another: Pick<Participant, 'name' | 'number'>) => void;
+};
+
+/**
+ * Whether the person joining is `person`, asked under the field when Join names someone on the
+ * receipt, with what they'd be shown as if not. Focus moves to its question as it appears, so a
+ * screen reader hears it.
+ */
+function SameNameQuestion({ person, another, onYes, onJoinAsAnother }: SameNameQuestionProps) {
+  const questionRef = useRef<HTMLParagraphElement>(null);
+  const questionId = useId();
+  useEffect(() => questionRef.current?.focus(), [person.id]);
+  return (
+    <fieldset
+      aria-labelledby={questionId}
+      className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0 pt-1"
+    >
+      <p
+        ref={questionRef}
+        id={questionId}
+        tabIndex={-1}
+        className="text-[15px] leading-snug font-extrabold text-slate-900 outline-none"
+      >
+        There's already a <ShownName person={person} /> on this receipt. Is that you?
+      </p>
+      <SameNameAdvice another={another} />
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          className="min-h-11 rounded-xl bg-slate-900 px-4 py-2 text-sm font-extrabold break-words text-white hover:bg-slate-800"
+          onClick={onYes}
+        >
+          Yes, I'm that {shownName(person)}
+        </button>
+        <button
+          type="button"
+          className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-extrabold break-words text-slate-900 hover:bg-slate-50"
+          onClick={() => onJoinAsAnother(another)}
+        >
+          No, join as another {another.name}
+        </button>
+      </div>
+    </fieldset>
   );
 }

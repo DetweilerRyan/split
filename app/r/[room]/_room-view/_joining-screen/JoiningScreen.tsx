@@ -25,6 +25,7 @@ import { JoinAsRemembered, type RememberedOnReceipt } from './JoinAsRemembered';
 import { NameField } from './NameField';
 import { type Here, NameRow } from './NameRow';
 import { joinAnswer } from './joinAnswer';
+import { joiningAsAnother } from '@/domain/room/shownNames';
 
 /** What the joining screen says about the receipt being joined. */
 export type ReceiptToJoin = Pick<RoomSnapshot, 'title' | 'mealType' | 'purchasedAt'>;
@@ -124,15 +125,10 @@ export type JoiningScreenConfig = {
 };
 
 /**
- * How the person came to "Who are you?": as the screen opened, from "Use a different name", or
- * from saying they aren't the `person` on the receipt with the name this phone remembers. Focus
- * moves to the heading, as a screen opening, except after saying they aren't `person`, when it
- * moves to the field, which asks how to tell them apart, as after "Is that you?" on this screen.
+ * How the person came to "Who are you?": as the screen opened, or from "Use a different name".
+ * Either way, focus moves to the heading, as a screen opening.
  */
-type Arrival =
-  | { readonly kind: 'opened' }
-  | { readonly kind: 'differentName' }
-  | { readonly kind: 'apartFrom'; readonly person: Participant };
+type Arrival = { readonly kind: 'opened' } | { readonly kind: 'differentName' };
 
 /**
  * Which question the screen asks: whether to join as the name this phone remembers, or who you
@@ -161,8 +157,8 @@ function firstStep(rememberedName: string | null): Step {
  * - **A name on the receipt** joins as that person when its row is tapped. The rows mark who is
  *   here now.
  * - **A name typed** that's on the receipt marks that row "Same name" in place, and nothing else
- *   moves. Join then asks in a sheet whether it's them. "No" closes it and moves focus back to the
- *   field, which asks how to tell them apart.
+ *   moves. Join then asks in a sheet whether it's them, saying what they'd be shown as if not, such
+ *   as "Bob 2". "No" joins at once as another person with the name.
  * - **A name that names nobody** is refused beside the field, keeping what was typed.
  */
 export function JoiningScreen({
@@ -195,9 +191,7 @@ export function JoiningScreen({
       {choosing && arrived !== null && presence !== null ? (
         <Question
           step={step}
-          onDifferentName={(apartFrom) =>
-            setStep({ kind: 'whoAreYou', arrival: arrivalAfter(apartFrom) })
-          }
+          onDifferentName={() => setStep({ kind: 'whoAreYou', arrival: { kind: 'differentName' } })}
           receipt={arrived.receipt}
           people={arrived.people}
           presence={presence}
@@ -226,21 +220,13 @@ export function JoiningScreen({
   );
 }
 
-/**
- * How the person comes to "Who are you?" from "Join as …?": from "Use a different name", with
- * `null`, or from saying they aren't `apartFrom`.
- */
-function arrivalAfter(apartFrom: Participant | null): Arrival {
-  return apartFrom === null ? { kind: 'differentName' } : { kind: 'apartFrom', person: apartFrom };
-}
-
 type QuestionProps = Pick<
   JoiningScreenProps,
   'roomAnswered' | 'onJoinAs' | 'onJoinWithNewName' | 'scheduler'
 > & {
   readonly step: Step;
   /** Goes on to "Who are you?" from "Join as …?", as `JoinAsRemembered` says. */
-  readonly onDifferentName: (apartFrom: Participant | null) => void;
+  readonly onDifferentName: () => void;
   readonly refusalGapMs: number;
   readonly receipt: ReceiptToJoin;
   readonly people: readonly Participant[];
@@ -526,9 +512,7 @@ function Choosing({
   scheduler,
   refusalGapMs,
 }: ChoosingProps) {
-  const [name, setName] = useState(() => fieldAt(arrival).name);
-  // Whom the person said they aren't, so the field asks how to tell them apart.
-  const [apartFrom, setApartFrom] = useState(() => fieldAt(arrival).apartFrom);
+  const [name, setName] = useState('');
   const [asking, setAsking] = useState<Asking | null>(null);
   const [remember, setRemember] = useState(false);
   const remembering = rememberingFor(remember);
@@ -536,11 +520,8 @@ function Choosing({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
 
-  // The screen has opened, so focus moves to its heading; or the person said they aren't someone on
-  // the receipt, so it moves to the field, which asks how to tell them apart. How they arrived never
-  // changes while it shows.
-  const toldApart = arrival.kind === 'apartFrom';
-  useEffect(() => (toldApart ? fieldRef : headingRef).current?.focus(), [toldApart]);
+  // The screen has opened, however the person arrived, so focus moves to its heading.
+  useEffect(() => headingRef.current?.focus(), [arrival.kind]);
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -550,7 +531,11 @@ function Choosing({
       case 'refused':
         return;
       case 'isThatYou':
-        setAsking({ person: answer.person, open: true });
+        setAsking({
+          person: answer.person,
+          another: joiningAsAnother(people, answer.person, name),
+          open: true,
+        });
         return;
       case 'newName':
         onJoinWithNewName(answer.name, remembering);
@@ -577,7 +562,6 @@ function Choosing({
             setName(typed);
             refuse(null);
           }}
-          apartFrom={apartFrom}
           refused={refused}
           remember={remember}
           onRememberChange={setRemember}
@@ -594,33 +578,17 @@ function Choosing({
       {asking !== null && (
         <IsThatYouSheet
           person={asking.person}
+          another={asking.another}
           open={asking.open}
           onClose={() => setAsking({ ...asking, open: false })}
           onGone={() => setAsking(null)}
           onYes={() => onJoinAs(asking.person.id, remembering)}
-          onDifferentPerson={() => setApartFrom(asking.person)}
-          focusOnClose={apartFrom === null ? undefined : fieldRef}
+          onJoinAsAnother={() => onJoinWithNewName(asking.another.name, remembering)}
+          focusOnClose={fieldRef}
         />
       )}
     </>
   );
-}
-
-/**
- * What the field holds as "Who are you?" opens: nothing, or, after saying they aren't the person on
- * the receipt with the name this phone remembers, that name, asking how to tell them apart.
- */
-function fieldAt(arrival: Arrival): {
-  readonly name: string;
-  readonly apartFrom: Participant | null;
-} {
-  switch (arrival.kind) {
-    case 'opened':
-    case 'differentName':
-      return { name: '', apartFrom: null };
-    case 'apartFrom':
-      return { name: arrival.person.name, apartFrom: arrival.person };
-  }
 }
 
 /** What joining does with the name, given whether "Remember my name on this phone" is ticked. */
@@ -639,16 +607,24 @@ function rememberedOnReceipt(
 ): RememberedOnReceipt {
   const person = findParticipant(people, name);
   if (person === undefined) return { kind: 'newName', name };
-  return { kind: 'onReceipt', person, here: hereOf(presence, person) };
+  return {
+    kind: 'onReceipt',
+    person,
+    here: hereOf(presence, person),
+    another: joiningAsAnother(people, person, name),
+  };
 }
 
 type RememberedQuestionProps = Pick<JoiningScreenProps, 'onJoinAs' | 'onJoinWithNewName'> & {
   readonly remembered: RememberedOnReceipt;
   readonly receiptLine: ReactNode;
-  readonly onDifferentName: (apartFrom: Participant | null) => void;
+  readonly onDifferentName: () => void;
 };
 
-/** Asks whether to join with the name this phone remembers. Yes keeps it remembered. */
+/**
+ * Asks whether to join with the name this phone remembers. Yes, or joining as another person with
+ * the name, keeps it remembered.
+ */
 function RememberedQuestion({
   remembered,
   receiptLine,
@@ -665,6 +641,7 @@ function RememberedQuestion({
       remembered={remembered}
       receiptLine={receiptLine}
       onYes={yes}
+      onJoinAsAnother={(another) => onJoinWithNewName(another.name, 'remember')}
       onDifferentName={onDifferentName}
     />
   );

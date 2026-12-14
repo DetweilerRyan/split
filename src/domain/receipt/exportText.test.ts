@@ -44,7 +44,7 @@ function receipt(
     }),
     copy: 'current',
     whoIsHere: { status: 'online', here: [] },
-    participants: names.map((name, colorIdx) => ({ id: idOf(name), name, colorIdx })),
+    participants: names.map((name, colorIdx) => ({ id: idOf(name), name, number: null, colorIdx })),
     items: amounts.map((eur, order) => ({
       id: itemIdSchema.parse(`item-${order}`),
       ...receiptItemFieldsSchema(defaultCurrencyCode).parse({
@@ -78,6 +78,20 @@ function kwd(amount: number) {
 }
 
 describe('buildExportText', () => {
+  it('names someone shown with a number by their name and number, in plain text', () => {
+    const lunch = receipt('USD', [1], []);
+    const anaAgain = { id: idOf('Ana again'), name: 'Ana', number: 2, colorIdx: 3 };
+    const claimed = lunch.items.map((item) => ({
+      ...item,
+      claims: { ...item.claims, [anaAgain.id]: true },
+    }));
+    const text = buildExportText(
+      { ...lunch, participants: [...lunch.participants, anaAgain], items: claimed },
+      locale,
+    );
+    expect(text).toContain(`Ana 2: ${usd(1)}`);
+  });
+
   it("shows the extra cent of an item that doesn't divide evenly on the share that pays it", () => {
     // $1.00 three ways is 33 cents each, and the cent left over goes to the first claimant.
     expect(buildExportText(receipt('USD', [1], [['Ana', 'Ben', 'Cy']]), locale)).toBe(

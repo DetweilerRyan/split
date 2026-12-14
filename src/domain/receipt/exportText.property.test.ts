@@ -82,7 +82,7 @@ function snapshotOf(r: Receipt): RoomSnapshot {
     whoIsHere: { status: 'online', here: [] },
     participants: names
       .slice(0, r.participantCount)
-      .map((name, colorIdx) => ({ id: idOf(name), name, colorIdx })),
+      .map((name, colorIdx) => ({ id: idOf(name), name, number: null, colorIdx })),
     items: r.items.map((item, order) => ({
       id: itemIdSchema.parse(`item-${order}`),
       ...receiptItemFieldsSchema(defaultCurrencyCode).parse({

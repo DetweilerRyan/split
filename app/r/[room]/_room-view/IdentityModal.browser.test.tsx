@@ -5,8 +5,8 @@ import { IdentityModal } from './IdentityModal';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 
-const alex = { id: personIdFor('alex'), name: 'Alex', colorIdx: 0 } as const;
-const sam = { id: personIdFor('sam'), name: 'Sam', colorIdx: 1 } as const;
+const alex = { id: personIdFor('alex'), name: 'Alex', number: null, colorIdx: 0 } as const;
+const sam = { id: personIdFor('sam'), name: 'Sam', number: null, colorIdx: 1 } as const;
 /** How long the refusal stays empty before it's said, as a test sets it. */
 const REFUSAL_GAP_MS = 100;
 
@@ -53,6 +53,61 @@ describe('IdentityModal', () => {
     expect(onAdd).toHaveBeenCalledExactlyOnceWith('Jamie');
     await expect.element(field).toHaveValue('');
     await expect.poll(() => onClose.mock.calls.length).toBe(1);
+  });
+
+  describe('joining with a name someone on the bill is shown by', () => {
+    async function joinAs(name: string) {
+      const modal = await renderModal();
+      await userEvent.fill(modal.screen.getByRole('textbox', { name: 'Your name' }), name);
+      await userEvent.click(modal.screen.getByRole('button', { name: 'Join' }));
+      return modal;
+    }
+
+    it('asks whether it is them, with focus on the question, and says what you would show as', async () => {
+      const { screen, onAdd, onClose } = await joinAs('sam');
+      const question = screen.getByRole('group', {
+        name: "There's already a Sam on this receipt. Is that you?",
+      });
+      await expect
+        .element(screen.getByText("There's already a Sam on this receipt. Is that you?"))
+        .toHaveFocus();
+      await expect
+        .element(question.getByText(/^If you're someone else/))
+        .toHaveTextContent("If you're someone else, you'll show as sam 2.");
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('picks them on yes, then closes', async () => {
+      const { screen, onSelect, onAdd, onClose } = await joinAs('Sam');
+      await userEvent.click(screen.getByRole('button', { name: "Yes, I'm that Sam" }));
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(sam.id);
+      expect(onAdd).not.toHaveBeenCalled();
+      await expect.poll(() => onClose.mock.calls.length).toBe(1);
+    });
+
+    it('adds another person with the name, as typed, on no, then closes', async () => {
+      const { screen, onSelect, onAdd, onClose } = await joinAs('sam');
+      await userEvent.click(screen.getByRole('button', { name: 'No, join as another sam' }));
+      expect(onAdd).toHaveBeenCalledExactlyOnceWith('sam');
+      expect(onSelect).not.toHaveBeenCalled();
+      await expect.poll(() => onClose.mock.calls.length).toBe(1);
+    });
+
+    it('stops asking once you change the name', async () => {
+      const { screen } = await joinAs('Sam');
+      await userEvent.type(screen.getByRole('textbox', { name: 'Your name' }), ' M.');
+      await expect.element(screen.getByRole('group')).not.toBeInTheDocument();
+    });
+  });
+
+  it('shows a person after the first with a name by their name and number', async () => {
+    const secondSam = { ...sam, id: personIdFor('second sam'), number: 2, colorIdx: 2 };
+    const { screen } = await renderModal({ participants: [alex, sam, secondSam] });
+    await expect
+      .element(screen.getByRole('button', { name: 'Sam 2', exact: true }))
+      .toHaveTextContent('Sam 2');
+    await expect.element(screen.getByRole('button', { name: 'Remove Sam 2' })).toBeVisible();
   });
 
   it.each([

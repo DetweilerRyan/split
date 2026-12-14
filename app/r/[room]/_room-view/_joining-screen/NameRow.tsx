@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from 'react';
-import type { Participant } from '@/domain/receipt/roomSnapshot';
+import { type Participant, shownName } from '@/domain/receipt/roomSnapshot';
+import { ShownName } from '../ShownName';
 
 /**
  * The colour each person's circle is drawn in, by their colour index, so each keeps theirs. The
@@ -66,7 +67,7 @@ export function NameRow({ person, here, sameName, onChoose }: NameRowProps) {
       type="button"
       // Named in one string, the name and then whether they're here now, so the circle's letter and
       // the "Same name" label stay out of it, and no space falls before the comma.
-      aria-label={`${person.name}${hereWords[here]}`}
+      aria-label={`${shownName(person)}${hereWords[here]}`}
       aria-describedby={sameName ? sameNameId : undefined}
       onClick={onChoose}
       className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border border-slate-200 px-3.5 py-2 text-left transition-colors duration-150 motion-reduce:transition-none ${sameName ? 'bg-indigo-50 ring-2 ring-indigo-500 ring-inset' : 'bg-white hover:bg-slate-50'}`}
@@ -82,7 +83,7 @@ export function NameRow({ person, here, sameName, onChoose }: NameRowProps) {
         )}
       </PersonCircle>
       <span className="min-w-0 flex-1 text-base font-bold break-words text-slate-900">
-        {person.name}
+        <ShownName person={person} on={sameName ? 'tint' : 'plain'} />
       </span>
       {sameName && (
         <span id={sameNameId} hidden>

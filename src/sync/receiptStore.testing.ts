@@ -7,6 +7,7 @@ import {
   itemIdSchema,
   participantIdSchema,
   roomMetaSchema,
+  shownName,
 } from '../domain/receipt/roomSnapshot';
 import { personIdFor } from '../domain/receipt/roomSnapshot.testing';
 import { type NewIds, ReceiptStore, claimKey } from './receiptStore';
@@ -60,12 +61,18 @@ export function storeOver(doc: Y.Doc = new Y.Doc(), phone = 0): ReceiptStore {
 }
 
 /**
- * A participant called `name`, shown in colour `colorIdx`, as the room reads one it stores, with
- * the id `personIdFor` gives the name. A room that `storeHolding` fills lists them in colour
- * `colorIdx` when they're at that place, wrapped after 7, in its people.
+ * A participant called `name`, shown in colour `colorIdx`, and with `number` after their name, as
+ * the room reads one it stores. Their id is the one `personIdFor` gives the name and number, so
+ * two people with one name have different ids. A room that `storeHolding` fills lists them in
+ * colour `colorIdx` when they're at that place, wrapped after 7, and numbers them by their place,
+ * whatever `number` they're given.
  */
-export function participantNamed(name: string, colorIdx: number): Participant {
-  return { id: personIdFor(name), name, colorIdx };
+export function participantNamed(
+  name: string,
+  colorIdx: number,
+  number: number | null = null,
+): Participant {
+  return { id: personIdFor(shownName({ name, number })), name, number, colorIdx };
 }
 
 /** An item as a peer stores it: its fields as text or numbers, and who has claimed it. */

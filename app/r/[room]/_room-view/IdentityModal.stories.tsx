@@ -100,3 +100,49 @@ export const NameRefused: Story = {
     await expect(field).toHaveValue('!!');
   },
 };
+
+/** A second Sam, who joined after the first, so the room shows them as "Sam 2". */
+const secondSam = participantNamed('Sam', 3, 2);
+
+/**
+ * Two people share a name: the second is shown as "Sam 2", the number at the name's size, in
+ * regular weight and slate, a shade darker on the chosen card's tint.
+ */
+export const SharedName: Story = {
+  args: { participants: [ryan, sam, jo, secondSam], activeId: secondSam.id },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Sam 2' })).toBeVisible();
+  },
+};
+
+/** The same, on a small phone. */
+export const SharedNameSmallPhone: Story = {
+  ...SharedName,
+  globals: { viewport: { value: 'smallPhone', isRotated: false } },
+};
+
+/**
+ * Join pressed with "Sam", a name on the bill: the sheet asks, under the field, whether you're that
+ * Sam, says you'd show as "Sam 2" if not, and advises an initial. Changing the name stops asking.
+ */
+export const SameNameAsked: Story = {
+  args: { activeId: null },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Sam');
+    await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
+    await expect(
+      canvas.getByRole('group', { name: "There's already a Sam on this receipt. Is that you?" }),
+    ).toBeVisible();
+    await expect(canvas.getByText(/^If you're someone else/)).toHaveTextContent(
+      "If you're someone else, you'll show as Sam 2.",
+    );
+    await expect(canvas.getByRole('button', { name: 'No, join as another Sam' })).toBeVisible();
+    await expect(args.onAdd).not.toHaveBeenCalled();
+  },
+};
+
+/** The same, on a small phone. */
+export const SameNameAskedSmallPhone: Story = {
+  ...SameNameAsked,
+  globals: { viewport: { value: 'smallPhone', isRotated: false } },
+};

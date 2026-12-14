@@ -170,7 +170,7 @@ function major(amountMinor: number, exponent: number) {
 function snapshotOf(r: Receipt): RoomSnapshot {
   const participants = ids
     .slice(0, r.participantCount)
-    .map((id, colorIdx) => ({ id: idOf(id), name: id.toUpperCase(), colorIdx }));
+    .map((id, colorIdx) => ({ id: idOf(id), name: id.toUpperCase(), number: null, colorIdx }));
   const meta = roomMetaSchema.parse({
     title: 'Receipt',
     address: '',

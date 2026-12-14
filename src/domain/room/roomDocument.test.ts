@@ -10,6 +10,7 @@ import {
   participantIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
+  shownName,
 } from '../receipt/roomSnapshot';
 import {
   type ClaimKey,
@@ -52,8 +53,9 @@ function itemsIn(doc: Y.Doc) {
 }
 
 /** The names the room lists, in its order. */
+/** The names `doc`'s people are shown by, in order. */
 function namesIn(doc: Y.Doc): readonly string[] {
-  return readPeople(doc).map(({ name }) => name);
+  return readPeople(doc).map(shownName);
 }
 
 /** A copy of `doc` as another phone holds it now. */
@@ -116,7 +118,7 @@ describe('adding a person', () => {
 
     const second = addPerson(doc, 'bob', person(2));
 
-    expect(second).toStrictEqual({ id: person(2), name: 'bob 2', colorIdx: 1 });
+    expect(second).toStrictEqual({ id: person(2), name: 'bob', number: 2, colorIdx: 1 });
     expect(doc.getMap('persons').toJSON()).toStrictEqual({
       [person(1)]: { name: 'Bob' },
       [person(2)]: { name: 'bob' },
@@ -163,8 +165,8 @@ describe('listing the people on the receipt', () => {
     doc.getMap('persons').set(person(4), new Y.Map([['name', 'Unlisted']]));
 
     expect(readPeople(doc)).toStrictEqual([
-      { id: person(1), name: 'Alice', colorIdx: 0 },
-      { id: person(3), name: 'Cy', colorIdx: 2 },
+      { id: person(1), name: 'Alice', number: null, colorIdx: 0 },
+      { id: person(3), name: 'Cy', number: null, colorIdx: 2 },
     ]);
   });
 
@@ -184,7 +186,9 @@ describe('listing the people on the receipt', () => {
     doc.getMap('persons').set('p-alice', new Y.Map([['name', 'Alice']]));
     doc.getMap('persons').set(person(2), new Y.Map([['name', 'Bo']]));
 
-    expect(readPeople(doc)).toStrictEqual([{ id: person(2), name: 'Bo', colorIdx: 1 }]);
+    expect(readPeople(doc)).toStrictEqual([
+      { id: person(2), name: 'Bo', number: null, colorIdx: 1 },
+    ]);
     expect(warn).toHaveBeenCalledWith(
       'SplitSmart left out the person listed as "p-alice": that isn\'t a person id.',
     );
@@ -196,7 +200,9 @@ describe('listing the people on the receipt', () => {
     doc.getMap('persons').set(person(1), 'not a map');
     doc.getMap('persons').set(person(2), new Y.Map());
 
-    expect(readPeople(doc)).toStrictEqual([{ id: person(2), name: 'Friend', colorIdx: 1 }]);
+    expect(readPeople(doc)).toStrictEqual([
+      { id: person(2), name: 'Friend', number: null, colorIdx: 1 },
+    ]);
   });
 });
 

@@ -17,7 +17,7 @@ import {
   parseParticipantId,
   participantFieldsSchema,
 } from '../receipt/roomSnapshot';
-import { shownNames } from './shownNames';
+import { shownNumbers } from './shownNames';
 
 // The room's document is a small star schema (#401). Each table is a top-level shared type:
 //
@@ -119,7 +119,7 @@ function idsInOrder<Id extends string>(
 
 /**
  * The people on the receipt, in the order they joined, each shown in the colour of their place in
- * `joinOrder`, and by the name `shownNames` gives them. An id in `joinOrder` whose row is gone, as
+ * `joinOrder`, with the number `shownNumbers` gives them. An id in `joinOrder` whose row is gone, as
  * a removed person's is, is skipped but keeps its place, so nobody else's colour shifts. A row with
  * no place in `joinOrder` isn't listed. A row that isn't a map is skipped.
  */
@@ -130,11 +130,11 @@ export function readPeople(doc: Y.Doc): readonly Participant[] {
       const row = persons.get(id);
       if (!(row instanceof Y.Map)) return [];
       const { name } = participantFieldsSchema.parse(row.toJSON());
-      return [{ id, name, colorIdx: position % PARTICIPANT_COLOURS }];
+      return [{ id, name, number: null, colorIdx: position % PARTICIPANT_COLOURS }];
     },
   );
-  const names = shownNames(people.map(({ name }) => name));
-  return people.map((person, index) => ({ ...person, name: names[index] ?? person.name }));
+  const numbers = shownNumbers(people.map(({ name }) => name));
+  return people.map((person, index) => ({ ...person, number: numbers[index] ?? null }));
 }
 
 /**

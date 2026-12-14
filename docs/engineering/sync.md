@@ -19,19 +19,19 @@ A person's id is `urn:split:person:<uuid>`, made once, when they're added. `exch
 
 Each business rule, and how it's kept:
 
-| Rule                                                                               | Kept                                                                                                                           |
-| :--------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| Every phone lists the people and items in the same order                           | By the shape: `joinOrder` and `itemOrder` are `Y.Array`s, which every phone merges alike                                       |
-| Someone joining is listed after everyone their phone already lists                 | By the shape: a join pushes its id to the end of `joinOrder`                                                                   |
-| A person's colour never changes once every phone has heard of them                 | By the shape: their colour is their place in `joinOrder`, wrapped after 7, and a removal keeps its id there                    |
-| No two people within seven places share a colour                                   | By the shape, as above. Two people who join at the same moment may swap places once, as each phone hears the other             |
-| Two people may share a name, and stay two people                                   | By the shape: each person's id is random, never made from their name                                                           |
-| Everyone after the first with a shared name is shown with a number                 | On read: `shownNames` numbers them by their place in `joinOrder`; the number goes once the name is no longer shared            |
-| A removed person's claims never come back, nor pass to anyone                      | By the shape: their row is deleted and their id is never made again, so a claim made for them at the same moment is never read |
-| The currency shown, its rate and the rate's day never mix two phones               | By the shape: `exchange` is one plain object, always written whole, which Yjs keeps as one value                               |
-| A deleted item stays deleted                                                       | Knowingly not kept: an edit made to it at the same moment on another phone is lost with its row                                |
-| An id in an order with no row, or a claim on someone or something gone, is skipped | On read: only the ids in an order with a row are listed, and only their claims read                                            |
-| A row with no place in its order isn't listed                                      | On read, knowingly: a phone only adds a row and its id together, in one transaction                                            |
+| Rule                                                                               | Kept                                                                                                                                    |
+| :--------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| Every phone lists the people and items in the same order                           | By the shape: `joinOrder` and `itemOrder` are `Y.Array`s, which every phone merges alike                                                |
+| Someone joining is listed after everyone their phone already lists                 | By the shape: a join pushes its id to the end of `joinOrder`                                                                            |
+| A person's colour never changes once every phone has heard of them                 | By the shape: their colour is their place in `joinOrder`, wrapped after 7, and a removal keeps its id there                             |
+| No two people within seven places share a colour                                   | By the shape, as above. Two people who join at the same moment may swap places once, as each phone hears the other                      |
+| Two people may share a name, and stay two people                                   | By the shape: each person's id is random, never made from their name                                                                    |
+| Everyone after the first with a shared name is shown with a number                 | On read: `shownNumbers` numbers them by their place in `joinOrder`, kept apart from the stored name; it goes once the name isn't shared |
+| A removed person's claims never come back, nor pass to anyone                      | By the shape: their row is deleted and their id is never made again, so a claim made for them at the same moment is never read          |
+| The currency shown, its rate and the rate's day never mix two phones               | By the shape: `exchange` is one plain object, always written whole, which Yjs keeps as one value                                        |
+| A deleted item stays deleted                                                       | Knowingly not kept: an edit made to it at the same moment on another phone is lost with its row                                         |
+| An id in an order with no row, or a claim on someone or something gone, is skipped | On read: only the ids in an order with a row are listed, and only their claims read                                                     |
+| A row with no place in its order isn't listed                                      | On read, knowingly: a phone only adds a row and its id together, in one transaction                                                     |
 
 The property tests in `src/domain/room/roomDocument.property.test.ts` merge documents changed on several phones at once, and check each rule kept by the shape.
 

@@ -11,6 +11,7 @@ import {
   NamesToChoose,
   RememberedNameQuestion,
   RoomStatus,
+  ShownIfSomeoneElse,
   TotalsFor,
   YouInTheBar,
 } from '../screenplay/questions';
@@ -18,7 +19,7 @@ import {
   AgreeToJoinAs,
   JoinAnotherRoomAs,
   JoinAs,
-  JoinAsADifferent,
+  JoinAsAnother,
   JoinWithName,
   JoinWithNewName,
   JoinWithNewNameInstead,
@@ -62,11 +63,20 @@ When(
 );
 
 When(
-  '{word} joins the receipt room {word} created as a different {string}, told apart as {string}',
-  async ({ actorCalled }, person: string, assistant: string, name: string, apart: string) => {
+  '{word} joins/joined the receipt room {word} created as another {string}',
+  async ({ actorCalled }, person: string, assistant: string, name: string) => {
     await actorCalled(person).attemptsTo(
       OpenRoomLinkFrom(actorCalled(assistant)),
-      JoinAsADifferent(name, apart),
+      JoinAsAnother(name),
+    );
+  },
+);
+
+Then(
+  '{word} is told that joining as another {string} shows them as {string}',
+  async ({ actorCalled }, person: string, _name: string, shown: string) => {
+    await expect(actorCalled(person).answer(ShownIfSomeoneElse)).toHaveText(
+      `If you're someone else, you'll show as ${shown}.`,
     );
   },
 );

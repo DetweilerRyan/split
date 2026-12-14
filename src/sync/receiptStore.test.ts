@@ -191,8 +191,8 @@ describe('the ids of what the store adds', () => {
     store.addParticipant('Bob');
 
     expect(store.getSnapshot().participants).toStrictEqual([
-      { id: personIdNumbered(1), name: 'Bob', colorIdx: 0 },
-      { id: personIdNumbered(2), name: 'Bob 2', colorIdx: 1 },
+      { id: personIdNumbered(1), name: 'Bob', number: null, colorIdx: 0 },
+      { id: personIdNumbered(2), name: 'Bob', number: 2, colorIdx: 1 },
     ]);
   });
 });

@@ -17,9 +17,9 @@ function price(stored: number | string) {
 
 const euro = currencyCodeSchema.decode('EUR');
 const yen = currencyCodeSchema.decode('JPY');
-const alex = { id: personIdFor('alex'), name: 'Alex', colorIdx: 0 } as const;
-const sam = { id: personIdFor('sam'), name: 'Sam', colorIdx: 1 } as const;
-const kim = { id: personIdFor('kim'), name: 'Kim', colorIdx: 2 } as const;
+const alex = { id: personIdFor('alex'), name: 'Alex', number: null, colorIdx: 0 } as const;
+const sam = { id: personIdFor('sam'), name: 'Sam', number: null, colorIdx: 1 } as const;
+const kim = { id: personIdFor('kim'), name: 'Kim', number: null, colorIdx: 2 } as const;
 
 const tortilla: ReceiptItem = {
   id: itemIdSchema.parse('item-0'),

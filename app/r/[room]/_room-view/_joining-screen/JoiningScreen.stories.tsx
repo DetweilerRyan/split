@@ -16,6 +16,8 @@ const receipt: ReceiptToJoin = {
 const alice = participantNamed('Alice', 0);
 const bob = participantNamed('Bob', 1);
 const carol = participantNamed('Carol', 2);
+/** A second Bob, who joined after the first, so the room shows him as "Bob 2". */
+const secondBob = participantNamed('Bob', 3, 2);
 
 /** Stands still until a story lets a refusal's gap pass. */
 const scheduler = fakeScheduler();
@@ -269,17 +271,24 @@ export const TypingALongNameOnTheReceiptSmallPhone: Story = {
   globals: smallPhone,
 };
 
-/** Join tapped with "Bob": a sheet rises asking whether you're the Bob on the receipt. */
+/**
+ * Join tapped with "Bob": a sheet rises asking whether you're the Bob on the receipt. It says you'd
+ * show as "Bob 2" if you're someone else, with the number in slate, and advises an initial. "No"
+ * joins at once as another Bob; ✕ goes back to the field, to change the name.
+ */
 export const IsThatYou: Story = {
   args: { room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [alice.id] } },
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Bob');
     await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
-    await expect(
-      canvas.getByRole('dialog', {
-        name: "There's already a Bob on this receipt. Is that you?",
-      }),
-    ).toBeVisible();
+    const sheet = canvas.getByRole('dialog', {
+      name: "There's already a Bob on this receipt. Is that you?",
+    });
+    await expect(sheet).toBeVisible();
+    await expect(canvas.getByText(/^If you're someone else/)).toHaveTextContent(
+      "If you're someone else, you'll show as Bob 2.",
+    );
+    await expect(canvas.getByRole('button', { name: 'No, join as another Bob' })).toBeVisible();
     await expect(args.onJoinWithNewName).not.toHaveBeenCalled();
   },
 };
@@ -288,27 +297,87 @@ export const IsThatYou: Story = {
 export const IsThatYouSmallPhone: Story = { ...IsThatYou, globals: smallPhone };
 
 /**
- * "No, I'm a different Bob" tapped: the sheet closes, and focus moves to the field, which now asks
- * how to tell you apart. Here "Bob M." has been typed.
+ * Two Bobs are on the receipt already, shown as "Bob" and "Bob 2", and "Bob 2" typed: the sheet
+ * asks about Bob 2, and joining as another Bob would show you as "Bob 3".
  */
-export const ToldApart: Story = {
-  args: { room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [alice.id] } },
+export const IsThatYouWithANumber: Story = {
+  args: {
+    room: { status: 'online', receipt, people: [alice, bob, carol, secondBob], hereNow: [] },
+  },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Bob');
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Bob 2');
     await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
-    await userEvent.click(canvas.getByRole('button', { name: "No, I'm a different Bob" }));
-    const field = canvas.getByRole('textbox', {
-      name: 'How should we tell you apart from the other Bob?',
-    });
-    await expect(field).toHaveAccessibleDescription(
-      'Add a last initial or a nickname, so everyone can tell you apart.',
+    await expect(
+      canvas.getByRole('dialog', {
+        name: "There's already a Bob 2 on this receipt. Is that you?",
+      }),
+    ).toBeVisible();
+    await expect(canvas.getByText(/^If you're someone else/)).toHaveTextContent(
+      "If you're someone else, you'll show as Bob 3.",
     );
-    await userEvent.type(field, ' M.');
   },
 };
 
 /** The same, on a small phone. */
-export const ToldApartSmallPhone: Story = { ...ToldApart, globals: smallPhone };
+export const IsThatYouWithANumberSmallPhone: Story = {
+  ...IsThatYouWithANumber,
+  globals: smallPhone,
+};
+
+/** A long name on the receipt typed, on a small phone: the question, the advice and both answers wrap. */
+export const IsThatYouLongNameSmallPhone: Story = {
+  args: {
+    room: { status: 'online', receipt, people: [maximiliana, jeanBaptiste, bob], hereNow: [] },
+  },
+  globals: smallPhone,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: 'Your name' }),
+      'Maximiliana Konstantinopoulou-Papadimitriou',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Join' }));
+    await expect(
+      canvas.getByRole('button', {
+        name: 'No, join as another Maximiliana Konstantinopoulou-Papadimitriou',
+      }),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * Two people on the receipt share a name: the second is shown as "Bob 2", the number at the name's
+ * size, in regular weight and slate. A screen reader hears "Bob 2".
+ */
+export const PeopleSharingAName: Story = {
+  args: {
+    room: { status: 'online', receipt, people: [alice, bob, carol, secondBob], hereNow: [] },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Bob 2' })).toHaveTextContent('Bob 2');
+  },
+};
+
+/** The same, on a small phone. */
+export const PeopleSharingANameSmallPhone: Story = {
+  ...PeopleSharingAName,
+  globals: smallPhone,
+};
+
+/**
+ * "Bob 2" typed: Bob 2's row is marked "Same name", and its number darkens a shade on the row's
+ * tint, to keep its contrast.
+ */
+export const TypingANameWithANumber: Story = {
+  args: {
+    room: { status: 'online', receipt, people: [alice, bob, carol, secondBob], hereNow: [] },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Your name' }), 'Bob 2');
+    await expect(canvas.getByRole('button', { name: 'Bob 2' })).toHaveAccessibleDescription(
+      'Same name',
+    );
+  },
+};
 
 /** Join tapped with no name: it's refused beside the field. */
 export const NoNameTyped: Story = {
@@ -471,8 +540,8 @@ export const RememberedNameUnreachableSmallPhone: Story = {
 
 /**
  * This phone remembers "Bob", and Bob is on the receipt: the screen asks up front whether you're
- * that Bob, showing him as the receipt does, with "Yes, I'm that Bob", "No, I'm a different Bob"
- * and "Use a different name".
+ * that Bob, showing him as the receipt does, says you'd show as "Bob 2" if not, and offers "Yes,
+ * I'm that Bob", "No, join as another Bob" and "Use a different name".
  */
 export const RememberedNameOnTheReceipt: Story = {
   args: { rememberedName: 'Bob' },
@@ -483,6 +552,9 @@ export const RememberedNameOnTheReceipt: Story = {
         name: 'Bob is already on this receipt. Is that you?',
       }),
     ).toHaveFocus();
+    await expect(canvas.getByText(/^If you're someone else/)).toHaveTextContent(
+      "If you're someone else, you'll show as Bob 2.",
+    );
   },
 };
 
@@ -519,20 +591,25 @@ export const RememberedLongNameOnTheReceiptSmallPhone: Story = {
 };
 
 /**
- * "No, I'm a different Bob" tapped: "Who are you?" asks how to tell you apart, with "Bob" in the
- * field and focus on it, as after "Is that you?" on "Who are you?", since typing is what comes
- * next.
+ * The phone remembers "Bob", and the receipt shows two Bobs: the screen asks about the first, and
+ * says you'd show as "Bob 3" if you're someone else.
  */
-export const RememberedNameToldApart: Story = {
-  args: { rememberedName: 'Bob' },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: "No, I'm a different Bob" }));
-    await waitFor(() =>
-      expect(
-        canvas.getByRole('textbox', { name: 'How should we tell you apart from the other Bob?' }),
-      ).toHaveFocus(),
+export const RememberedNameSharedOnTheReceipt: Story = {
+  args: {
+    rememberedName: 'Bob',
+    room: { status: 'online', receipt, people: [alice, bob, carol, secondBob], hereNow: [] },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/^If you're someone else/)).toHaveTextContent(
+      "If you're someone else, you'll show as Bob 3.",
     );
   },
+};
+
+/** The same, on a small phone. */
+export const RememberedNameSharedOnTheReceiptSmallPhone: Story = {
+  ...RememberedNameSharedOnTheReceipt,
+  globals: smallPhone,
 };
 
 /**

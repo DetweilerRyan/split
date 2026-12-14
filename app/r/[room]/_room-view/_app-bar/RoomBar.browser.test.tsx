@@ -11,6 +11,7 @@ const STATUS_SETTLES_MS = 2000;
 const alexandria = {
   id: personIdFor('alexandria'),
   name: 'Alexandria',
+  number: null,
   colorIdx: 0,
 } as const;
 

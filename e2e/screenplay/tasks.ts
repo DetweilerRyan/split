@@ -256,21 +256,38 @@ export function JoinWithNewName(name: string): Task {
   };
 }
 
+/** Waits until the room shows, whatever name the actor is shown by in it. */
+async function BeInTheRoom(actor: Actor): Promise<void> {
+  await expect(actor.page.getByRole('banner')).toBeVisible();
+}
+
 /**
- * Joins with `name`, which someone on the receipt already has, says they're someone else when
- * asked, and joins as `apart`, which tells them apart.
+ * Joins with `name`, which someone on the receipt already has, and, asked whether they're that
+ * person, joins as another person with the name, shown with a number.
  */
-export function JoinAsADifferent(name: string, apart: string): Task {
+export function JoinAsAnother(name: string): Task {
   return async (actor) => {
-    const { page } = actor;
     await TypeNameAndJoin(name)(actor);
-    await page.getByRole('button', { name: `No, I'm a different ${name}`, exact: true }).click();
-    await page
-      .getByRole('textbox', { name: `How should we tell you apart from the other ${name}?` })
-      .fill(apart);
-    await page.getByRole('button', { name: 'Join', exact: true }).click();
-    await BeInTheRoomAs(apart)(actor);
+    await actor.page
+      .getByRole('button', { name: `No, join as another ${name}`, exact: true })
+      .click();
+    await BeInTheRoom(actor);
     actor.remember('rememberedName', null);
+  };
+}
+
+/**
+ * Changes who they are, from the window of who's at the table, to `name`, which someone on the
+ * receipt already has: asked whether they're that person, they join as another person with it.
+ */
+export function ChangeToAnother(name: string): Task {
+  return async (actor) => {
+    await OpenWindow("who's at the table")(actor);
+    const window = actor.page.getByRole('dialog', { name: 'Who are you on this bill?' });
+    await window.getByRole('textbox', { name: 'Your name' }).fill(name);
+    await window.getByRole('button', { name: 'Join', exact: true }).click();
+    await window.getByRole('button', { name: `No, join as another ${name}`, exact: true }).click();
+    await expect(window).toBeHidden();
   };
 }
 
@@ -474,8 +491,8 @@ export async function OpenTheMenu(actor: Actor): Promise<void> {
   await actor.page.getByRole('banner').getByRole('button', { name: 'More actions' }).click();
 }
 
-/** Chooses `item` from the ⋮ menu in the room's bar. */
-async function chooseFromMenu(actor: Actor, item: string): Promise<void> {
+/** Chooses `item`, by its name or the start of it, from the ⋮ menu in the room's bar. */
+async function chooseFromMenu(actor: Actor, item: string | Readonly<RegExp>): Promise<void> {
   await OpenTheMenu(actor);
   await actor.page.getByRole('menu').getByRole('menuitem', { name: item }).click();
 }
@@ -497,8 +514,9 @@ function opening(
         title: /.+/,
       };
     case "who's at the table":
+      // From the menu, whose item is named the same whatever name the actor is shown by.
       return {
-        open: async () => actor.answer(YouInTheBar(actor.name)).click(),
+        open: (it) => chooseFromMenu(it, /^Change who you are/),
         title: /^Who are you on this bill\?$/,
       };
     default: {
@@ -601,6 +619,14 @@ export async function LoseTheConnection(actor: Actor): Promise<void> {
 /** The actor's phone gets its connection back: the browser goes online again. */
 export async function GetTheConnectionBack(actor: Actor): Promise<void> {
   await actor.page.context().setOffline(false);
+}
+
+/**
+ * Waits until the actor's phone has heard they were removed from the receipt, which takes them back
+ * to the joining screen.
+ */
+export async function HearTheyWereRemoved(actor: Actor): Promise<void> {
+  await expect(actor.answer(JoiningScreen)).toBeVisible();
 }
 
 /** Removes `name` from the people on the receipt, from the window of who's at the table. */
