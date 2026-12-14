@@ -59,7 +59,7 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 - **Give a test that needs a fresh page a file of its own,** named `<Component>.<topic>.browser.test.tsx`. Vitest runs a file's tests in one page, so a page's state, such as user activation, carries from test to test. Cleanup doesn't reset it.
 - **Rely on the browser project's setup file for the app's stylesheet,** which runs before every test, so visibility reflects the real styles. Don't import the stylesheet in a test.
 - **Interact with `userEvent` from `vitest/browser`.** Don't add `@testing-library/user-event`, and don't dispatch DOM events by hand.
-- **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own.
+- **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own. [Testing motion](#testing-motion) allows one exception.
 - **Keep actions, such as clicks, outside the assertion.**
 - **Assert absence with `await expect.element(locator).not.toBeInTheDocument()`.**
 - **Don't wrap calls in React's `act`.** `vitest-browser-react` wraps rendering in `act`, and `expect.element` retries until React has updated. The one exception is the `act` that `renderHook` returns, which you use to call a hook's own functions.
@@ -84,22 +84,32 @@ When a test file fails to import, with "Failed to fetch dynamically imported mod
 
 - **Test motion in a real browser, in a component or hook test, by asking the page which animations it plays.** Read them from `document.getAnimations()`.
   - It returns CSS animations and transitions, and a view transition's animations on its pseudo-elements.
-  - Start reading before the change, since no event announces a view transition's animations.
+  - No event announces a view transition's animations, so read the page at every frame.
+- **Record what a change plays over a fixed window, started before the change.** A view transition starts a few frames after the change, so one look can miss it.
+  - **This window is the one exception to [Writing one](#writing-one)'s ban on waits, sleeps and retry loops of your own.**
+  - **Make the window long enough for any animation the change could play to start and finish.**
+  - **Never sleep before asserting on the page's state.** Await the animations, as below.
 - **Check which animations play by name, and their duration and easing against the tokens.** Read each token from the page's computed style, so the test follows the stylesheet.
-  - **Compare a `linear()` easing by its stops' outputs.** The browser may write in where each stop falls.
+  - **Compare a `linear()` easing by its stops' outputs.** The browser may write in where each stop falls. This holds while the tokens' stops are evenly spaced, as they are.
 
   ```ts
-  // ✅ What played, against the tokens
-  expect(played.map(({ name }) => name)).toStrictEqual(['coupon-fade-in']);
-  expect(slide.duration).toBe(tokenMs('--duration-spring-default-spatial'));
+  // ✅ What the change played, recorded over a window started before it, against the tokens
+  const played = animationsWithin(SETTLES_MS);
+  await removeCoupon('10% off');
+  const [slide] = moves(await played);
+  expect(slide?.duration).toBe(millisecondsOf('--duration-spring-default-spatial'));
+  expect(stopsOf(slide?.easing ?? '')).toStrictEqual(
+    stopsOf(tokenOf('--ease-spring-default-spatial')),
+  );
 
   // ❌ Sleeps, then checks only where the coupon ended up
+  await removeCoupon('10% off');
   await new Promise((resolve) => setTimeout(resolve, 600));
   expect(couponTop()).toBe(120);
   ```
 
 - **Test that a view transition starts, or doesn't, for each kind of change the component handles.** React starts one only for a Transition, a Suspense reveal or `useDeferredValue`.
-  - **Check that nothing plays where nothing should move,** with `expect(played).toStrictEqual([])`.
+  - **Check that nothing plays where nothing should move,** with `expect(await played).toStrictEqual([])`.
 
   ```ts
   // ✅ One test for each kind of change
@@ -123,9 +133,7 @@ When a test file fails to import, with "Failed to fetch dynamically imported mod
   await new Promise((resolve) => setTimeout(resolve, 200));
   ```
 
-- **Wait for animations to finish, not for time to pass.** Await each animation's `finished`, or poll until none is running. An assertion made while a change plays sees a valid in-between state, and flakes.
-  - **You may watch for a fixed time to check that nothing plays.** No event announces an animation that never starts.
-  - **Make that time long enough for any animation the change could play to start and finish.**
+- **Wait for animations to finish before asserting on what they leave, not for time to pass.** Await each animation's `finished`, or poll until none is running. An assertion made while a change plays sees a valid in-between state, and flakes.
 
   ```ts
   // ✅ Waits for what plays
@@ -137,19 +145,28 @@ When a test file fails to import, with "Failed to fetch dynamically imported mod
   await new Promise((resolve) => setTimeout(resolve, 1000));
   ```
 
-- **Show the owner a seeked screenshot of a frame mid-animation for each case a change animates.** List them under the pull request's Verification. Keep them out of the repository, as [Verifying work](../../delivery/verifying-work.md#running-the-checks) says.
-- **Compare pixels in a test only to check that one thing stays drawn over another as it moves.** Compare chosen points of a frame seeked mid-animation with the frame before it.
-  - Wrong: a stored baseline screenshot of a frame mid-animation.
+- **When a review finds a bug that shows only mid-animation, or the owner asks, show the owner a seeked screenshot of it.** The owner looks at it; no test compares it.
+  - List each under the pull request's Verification.
+  - Keep them out of the repository, as [Verifying work](../../delivery/verifying-work.md#running-the-checks) says.
+  - Wrong: a test that compares that screenshot's pixels with a stored image of the frame.
+- **Compare pixels in a test only to check that one thing stays drawn over another as it moves.**
+  - Take a screenshot before the change.
+  - Pause the animations once the movement has started, and take another.
+  - Compare the two at chosen points on the thing that stays drawn, never against a stored baseline.
+  - Wrong: comparing the whole screenshot, or a whole region, to check that a bar is "drawn over" the list.
 - **Never loosen a screenshot comparison's threshold to stop it flaking.** Find what moved, and seek or wait for it.
-- **Let a screenshot that isn't about motion freeze its animations.** Don't emulate reduced motion to keep it still.
+  - Wrong: raising a comparison's `threshold` or allowed different pixels until the flaky test passes.
+- **Freeze the animations in a screenshot that isn't about motion, with `page.screenshot({ animations: 'disabled' })`.** By default a screenshot lets them play. Don't emulate reduced motion to keep it still.
 - **Test reduced motion on its own, with `commands.emulateReducedMotion(true)`.** Turn it off in `onTestFinished`. Check each animation's duration and easing under it, against the tokens.
 
   ```ts
   // ✅ The fade under reduced motion, against its token
   await commands.emulateReducedMotion(true);
   onTestFinished(() => commands.emulateReducedMotion(false));
-  // ...the change, watched as above, then:
-  expect(fade.duration).toBe(tokenMs('--duration-spring-fast-effects'));
+  const played = animationsWithin(SETTLES_MS);
+  await addCoupon('10% off');
+  const fade = (await played).find(({ name }) => name === 'coupon-fade-in');
+  expect(fade?.duration).toBe(millisecondsOf('--duration-spring-fast-effects'));
 
   // ❌ Checks only that the coupon shows in the end
   await expect.element(screen.getByText('10% off')).toBeVisible();
@@ -157,7 +174,7 @@ When a test file fails to import, with "Failed to fetch dynamically imported mod
 
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
-- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts` for a list `usePeopleInPlace` lays out.**
+- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts`, which the examples above use, for a list `usePeopleInPlace` lays out.**
 - **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change. Update the rule above with its path.
 
 ## Changing this document
