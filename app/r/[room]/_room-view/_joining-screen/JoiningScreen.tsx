@@ -624,12 +624,19 @@ type AskedSheetProps = Pick<
 /**
  * "Is that you?" about the person asked about, as the receipt has them now: their shown name, and
  * what joining as someone else would show the person as, both worked out again as people join or
- * leave. If they're removed while it's up, it closes, and focus goes back to the field.
+ * leave. Whether "No" joins with the name typed or with theirs follows how they were shown when
+ * asked. If they're removed while it's up, it closes, and focus goes back to the field.
  */
 function AskedSheet({ asking, people, typed, onYes, onJoinAsAnother, ...sheet }: AskedSheetProps) {
   const now = people.find((person) => person.id === asking.person.id);
   const person = now ?? asking.person;
-  const another = joiningAsAnother(people, person, typed);
+  // The number they had when asked decides the name "No" joins with, so "Bob 2" typed joins as a
+  // Bob even once the first Bob is removed and they're shown as "Bob".
+  const another = joiningAsAnother(
+    people,
+    { name: person.name, number: asking.person.number },
+    typed,
+  );
   return (
     <IsThatYouSheet
       {...sheet}

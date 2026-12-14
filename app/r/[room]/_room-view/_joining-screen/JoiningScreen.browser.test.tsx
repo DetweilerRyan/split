@@ -212,6 +212,22 @@ describe('JoiningScreen', () => {
     expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'forget');
   });
 
+  it('joins as another Bob on no after "Bob 2" was typed, even once the first Bob is removed', async () => {
+    const secondBob = { ...participantNamed('Bob', 2), id: personIdFor('second bob'), number: 2 };
+    const { screen, joinWith, show, onJoinWithNewName } = await renderScreen({
+      ...online,
+      people: [alice, bob, secondBob],
+    });
+    await joinWith('Bob 2');
+    await show({ ...online, people: [alice, { ...secondBob, number: null }] });
+    const sheet = screen.getByRole('dialog');
+    await expect
+      .element(sheet.getByText(/^If you're someone else/))
+      .toHaveTextContent("If you're someone else, you'll show as Bob 2.");
+    await userEvent.click(sheet.getByRole('button', { name: 'No, join as another Bob' }));
+    expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'forget');
+  });
+
   it('closes, moving focus to the field, when the person it asks about is removed', async () => {
     const { screen, joinWith, show, onJoinAs } = await renderScreen();
     await joinWith('Bob');

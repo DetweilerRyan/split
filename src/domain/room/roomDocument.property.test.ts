@@ -180,9 +180,23 @@ function happen(phones: readonly Y.Doc[], what: Happening, record: Log): Log {
       const changed: Exchange = [now[0], what.rate, now[2]];
       return { ...record, exchanges: [...record.exchanges, writeExchange(doc, changed)] };
     }
-    case 'currency':
-      setMeta(doc, 'currency', currencyCodeSchema.decode(what.currency));
+    case 'currency': {
+      // As the app does: the receipt's currency changes, and the exchange is written again from it,
+      // its currency kept and its rate cleared until one is fetched for the new currency.
+      const code = currencyCodeSchema.decode(what.currency);
+      const shown = exchangeIn(doc);
+      doc.transact(() => {
+        setMeta(doc, 'currency', code);
+        setExchange(
+          doc,
+          code,
+          shown === null ? null : currencyCodeSchema.decode(shown[0]),
+          null,
+          null,
+        );
+      });
       return record;
+    }
     case 'addItem': {
       // Random on a real phone, so never the same twice.
       const id = itemIdSchema.parse(`item-${record.items.length + 1}`);
