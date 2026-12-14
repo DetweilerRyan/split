@@ -64,9 +64,11 @@ export function moves(played: readonly Played[]) {
 
 /**
  * Waits until the page plays no animation, as once someone's row has faded out, when the list
- * starts listening for what closes the room they left.
+ * starts listening for what closes the room they left: first for any view transition to end, since
+ * the page changes before its animations exist, then for every animation to stop.
  */
 export async function settled() {
+  await expect.poll(() => document.activeViewTransition).toBeNull();
   await expect
     .poll(() => document.getAnimations().filter(({ playState }) => playState === 'running'))
     .toStrictEqual([]);
