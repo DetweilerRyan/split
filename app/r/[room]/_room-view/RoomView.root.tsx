@@ -85,7 +85,8 @@ const slotsConfig: RoomSlotsConfig = {
     progressAfterMs: 400,
     // As long as Liveblocks waits before it calls a lost connection lost (its
     // `lostConnectionTimeout`, 5 s by default, as src/sync/whoIsHere.ts says), so a phone that
-    // can't reach the room is shown offline as soon as a phone that lost it would be.
+    // can't reach the room shows its saved copy's names, saying so, as soon as a phone that lost
+    // the room would show it offline.
     offlineAfterMs: 5000,
     // The bar's wait, so the screen says reconnecting only when the bar does.
     statusSettlesMs: STATUS_SETTLES_MS,

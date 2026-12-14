@@ -187,9 +187,10 @@ function BeInTheRoomAs(name: string): Task {
 
 /**
  * How long, at most, the others in a room take to hear about a phone once it hears them: both
- * presences go out as it connects. About 300 ms on the dev server on 2026-12-14, from when the
- * opening phone's joining screen showed to when Share's faces counted it, with unjoined phones
- * counted for the measurement.
+ * presences go out as it connects. About 300 ms on the dev server on 2026-12-14, measured from when
+ * the opening phone's joining screen showed to when Share's faces counted it, with unjoined phones
+ * counted for the measurement. The wait now starts later, once that phone hears the actor here
+ * now, so 1 s leaves more room than the measurement needs.
  */
 const PRESENCE_ARRIVES_WITHIN_MS = 1000;
 
