@@ -27,7 +27,10 @@ type NameRowProps = {
    * `false` while it's offline, when it can't tell.
    */
   readonly hereNow: boolean;
-  /** Whether the name typed in the field is this one, which marks the row "Same name" in place. */
+  /**
+   * Whether the name typed in the field is this one, which marks the row in place: a ring, a tint
+   * and an "=" on the circle's corner, all drawn without changing the row's size.
+   */
   readonly sameName: boolean;
   /** Joins as this person. */
   readonly onChoose: () => void;
@@ -36,8 +39,9 @@ type NameRowProps = {
 /**
  * One name on the receipt, as a full-width button that joins as them: their circle, ringed in
  * green with a dot when they're here now, and their name. A screen reader hears ", here now" after
- * the name. When the field holds the same name, the row is ringed and labelled "Same name" in
- * place, without changing size, and the label is its description, not part of its name.
+ * the name. When the field holds the same name, the row is ringed and tinted, and its circle gains an
+ * "=" on the corner opposite the here-now dot. Nothing takes the name's room, so a long name never
+ * re-wraps as the match comes and goes. A screen reader hears "Same name" as its description.
  */
 export function NameRow({ person, hereNow: here, sameName, onChoose }: NameRowProps) {
   const sameNameId = useId();
@@ -61,21 +65,17 @@ export function NameRow({ person, hereNow: here, sameName, onChoose }: NameRowPr
         {here && (
           <span className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-[2.5px] border-white bg-green-600" />
         )}
+        {sameName && (
+          <span className="absolute -top-1.5 -left-1.5 grid size-5 place-items-center rounded-full border-2 border-white bg-indigo-600 text-[11px] leading-none font-extrabold before:content-['=']" />
+        )}
       </span>
       <span className="min-w-0 flex-1 text-base font-bold break-words text-slate-900">
         {person.name}
       </span>
       {sameName && (
-        <>
-          {/* Shown as generated content, as the letter is, and heard as the row's description. */}
-          <span
-            aria-hidden="true"
-            className="shrink-0 rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-800 before:content-['Same_name']"
-          />
-          <span id={sameNameId} hidden>
-            Same name
-          </span>
-        </>
+        <span id={sameNameId} hidden>
+          Same name
+        </span>
       )}
     </button>
   );
