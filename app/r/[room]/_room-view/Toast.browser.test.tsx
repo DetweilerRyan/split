@@ -9,7 +9,7 @@ function page(toast: ToastState) {
     <>
       <button>Elsewhere</button>
       <ToastContext value={toast}>
-        <Toast />
+        <Toast over="thePage" />
       </ToastContext>
     </>
   );
@@ -62,6 +62,20 @@ describe('Toast', () => {
     await expect.element(status).toHaveTextContent('');
   });
 
+  it("names the page's toast for a view transition, so a list's sliding rows draw under it", async () => {
+    const { status } = await renderToast('Imported 3 receipt items.');
+    expect(getComputedStyle(status.element()).viewTransitionName).toBe('toast');
+  });
+
+  it("leaves a sheet's toast unnamed, since two elements with one name would stop a transition", async () => {
+    const screen = await render(
+      <ToastContext value={{ message: 'Saved.', pause: vi.fn(), resume: vi.fn() }}>
+        <Toast over="aSheet" />
+      </ToastContext>,
+    );
+    expect(getComputedStyle(screen.getByRole('status').element()).viewTransitionName).toBe('none');
+  });
+
   it('holds the message up while the pointer is over it', async () => {
     const { screen, status, pause, resume } = await renderToast('Room link copied.');
     await userEvent.hover(status.getByText('Room link copied.'));
@@ -103,7 +117,7 @@ describe('Toast', () => {
     const screen = await render(
       <>
         <ToastContext value={{ message: 'Summary copied.', pause: vi.fn(), resume: vi.fn() }}>
-          <Toast />
+          <Toast over="thePage" />
         </ToastContext>
         <CallerOfSheet title="Share" applies="nothing" onClose={vi.fn()} onGone={onGone}>
           <p>A link to copy.</p>
@@ -126,7 +140,7 @@ describe('Toast', () => {
     const screen = await render(
       <>
         <ToastContext value={{ message: 'Summary copied.', pause: vi.fn(), resume: vi.fn() }}>
-          <Toast />
+          <Toast over="thePage" />
         </ToastContext>
         <CallerOfSheet title="Share" applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
           <p>A link to copy.</p>

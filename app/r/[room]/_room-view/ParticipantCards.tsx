@@ -6,6 +6,7 @@ import { rateDateText } from '@/domain/money/rateDate';
 import { type PersonTotal, type ReceiptMath, computeReceiptMath } from '@/domain/receipt/math';
 import { showsCharge } from '@/domain/receipt/receiptTotal';
 import { UnreadableNote } from './UnreadableNote';
+import type { Scheduler } from '@/utils/scheduler';
 import { usePeopleInPlace } from './usePeopleInPlace';
 import { useViewerLocale } from './viewerLocale';
 
@@ -13,6 +14,8 @@ type ParticipantCardsProps = {
   readonly snapshot: RoomSnapshot;
   /** The people removed on this phone, whose cards close up rather than leave a gap. */
   readonly removedHere: readonly ParticipantId[];
+  /** What times the cards' waits, as `usePeopleInPlace` says. Pass the same one on every render. */
+  readonly scheduler: Pick<Scheduler, 'after'>;
 };
 
 /** Says which day a stored rate is from, with a note when that day couldn't be read. */
@@ -119,7 +122,7 @@ function PersonCard({ name, totals, snapshot, math }: PersonCardProps) {
  * `map`, as React's list pattern asks. A card shows what its person owes now; the room a removed
  * person leaves holds their card as it last was, unseen, so it keeps its height.
  */
-export function ParticipantCards({ snapshot, removedHere }: ParticipantCardsProps) {
+export function ParticipantCards({ snapshot, removedHere, scheduler }: ParticipantCardsProps) {
   const { locale } = useViewerLocale();
   const math = computeReceiptMath(snapshot);
   const headingId = useId();
@@ -131,6 +134,7 @@ export function ParticipantCards({ snapshot, removedHere }: ParticipantCardsProp
   const { rows, motion, gapMotion, listRef } = usePeopleInPlace(people, {
     loading: snapshot.copy !== 'current',
     removedHere,
+    scheduler,
   });
   return (
     <section className="card p-4" aria-labelledby={headingId}>

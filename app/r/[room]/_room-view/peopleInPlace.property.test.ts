@@ -11,12 +11,18 @@ const lineups = fc.shuffledSubarray([...everyone]).map((ids) => ids.map((id): Pe
 
 /**
  * A run of lineups placed one after another, each with the people whose removal leaves no gap at
- * that step, as a removal on this phone does, then the lineup placed last and its own such people.
+ * that step, as a removal on this phone does, and the people whose gaps close after it, as a scroll
+ * or a tap closes them; then the lineup placed last and its own people who leave no gap.
  */
 const placings = fc.record({
-  before: fc.array(fc.record({ people: lineups, noGap: fc.subarray([...everyone]) }), {
-    maxLength: 4,
-  }),
+  before: fc.array(
+    fc.record({
+      people: lineups,
+      noGap: fc.subarray([...everyone]),
+      closed: fc.subarray([...everyone]),
+    }),
+    { maxLength: 4 },
+  ),
   people: lineups,
   noGap: fc.subarray([...everyone]),
 });
@@ -26,12 +32,18 @@ function gapUnless(noGap: readonly string[]) {
   return (id: string) => !noGap.includes(id);
 }
 
-/** The rows placed for each lineup in turn, each after the rows before it. */
-function placedInTurn(
-  steps: readonly { readonly people: readonly Person[]; readonly noGap: readonly string[] }[],
-): readonly PlacedRow<Person>[] {
+/** A step of a run: a lineup placed, then some of the gaps closed. */
+type Step = {
+  readonly people: readonly Person[];
+  readonly noGap: readonly string[];
+  readonly closed: readonly string[];
+};
+
+/** The rows placed for each lineup in turn, each after the rows before it, with the gaps closed. */
+function placedInTurn(steps: readonly Step[]): readonly PlacedRow<Person>[] {
   return steps.reduce<readonly PlacedRow<Person>[]>(
-    (rows, { people, noGap }) => placeRows(rows, people, gapUnless(noGap)),
+    (rows, { people, noGap, closed }) =>
+      withoutGaps(placeRows(rows, people, gapUnless(noGap)), (id) => closed.includes(id)),
     [],
   );
 }

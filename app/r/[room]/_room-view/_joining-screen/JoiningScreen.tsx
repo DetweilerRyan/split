@@ -587,6 +587,7 @@ function Choosing({
         people={people}
         presence={presence}
         roomAnswered={roomAnswered}
+        scheduler={scheduler}
         sameName={findParticipant(people, name)}
         onJoinAs={(id) => onJoinAs(id, remembering)}
       />
@@ -682,7 +683,7 @@ function hereOf(presence: Presence, person: Participant): Here {
   }
 }
 
-type NameListProps = Pick<JoiningScreenProps, 'roomAnswered'> & {
+type NameListProps = Pick<JoiningScreenProps, 'roomAnswered' | 'scheduler'> & {
   readonly people: readonly Participant[];
   readonly presence: Presence;
   /** The person whose name is the one typed, if anyone's is. */
@@ -695,12 +696,20 @@ type NameListProps = Pick<JoiningScreenProps, 'roomAnswered'> & {
  * changes animate without moving what the person reads, as `usePeopleInPlace` says: each row is a
  * `<ViewTransition>`, directly inside the list's `map`, as React's list pattern asks.
  */
-function NameList({ people, presence, roomAnswered, sameName, onJoinAs }: NameListProps) {
+function NameList({
+  people,
+  presence,
+  roomAnswered,
+  scheduler,
+  sameName,
+  onJoinAs,
+}: NameListProps) {
   const headingId = useId();
   // Nobody is removed on this screen, so nobody closes up without a gap.
   const { rows, motion, gapMotion, listRef } = usePeopleInPlace(people, {
     loading: !roomAnswered,
     removedHere: [],
+    scheduler,
   });
   const empty = rows.length === 0;
   // The list stays on the page while it's empty, since React fades in a name only into a list
@@ -716,7 +725,7 @@ function NameList({ people, presence, roomAnswered, sameName, onJoinAs }: NameLi
           Or choose your name on the receipt
         </h2>
       )}
-      <ul ref={listRef} className="flex flex-col gap-2">
+      <ul ref={listRef} aria-hidden={empty || undefined} className="flex flex-col gap-2">
         {rows.map(({ kind, person }) =>
           kind === 'person' ? (
             <ViewTransition key={person.id} {...motion}>

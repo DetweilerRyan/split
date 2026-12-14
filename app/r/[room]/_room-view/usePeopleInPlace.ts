@@ -5,13 +5,19 @@ import {
   useEffect,
   useState,
 } from 'react';
+import type { Scheduler } from '@/utils/scheduler';
 import { type PlacedRow, placeRows, withoutGaps } from './peopleInPlace';
 
 /**
  * Who's listed, in order, and whether they arrived `quiet`: before this phone first heard from the
  * room since it opened, or with that first answer, so they show at once, as the screen loading.
  */
-type Lineup<Person> = { readonly people: readonly Person[]; readonly quiet: boolean };
+type Lineup<Person> = {
+  readonly people: readonly Person[];
+  readonly quiet: boolean;
+  /** Which lineup this is, counting from the first, 0. */
+  readonly n: number;
+};
 
 /** The rows placed, and the lineup they were last placed for. */
 type Placed<Person> = {
@@ -57,6 +63,11 @@ export type PeopleInPlaceOptions = {
   readonly loading: boolean;
   /** The ids of the people removed on this phone, whose rows close up rather than leave a gap. */
   readonly removedHere: readonly string[];
+  /**
+   * What times how long a scroll takes to settle, on a browser that doesn't say when it ends. Pass
+   * the same one on every render.
+   */
+  readonly scheduler: Pick<Scheduler, 'after'>;
 };
 
 /**
@@ -78,21 +89,27 @@ export type PeopleInPlaceOptions = {
  */
 export function usePeopleInPlace<Person extends { readonly id: string }>(
   people: readonly Person[],
-  { loading, removedHere }: PeopleInPlaceOptions,
+  { loading, removedHere, scheduler }: PeopleInPlaceOptions,
 ): PeopleInPlace<Person> {
   const [list, setList] = useState<HTMLElement | null>(null);
-  const { sheet, scrolling } = useHeld(list);
-  const lineup = useLineup(people, loading, sheet || scrolling);
-  // A quiet lineup shows at once; any other, as a transition.
-  const deferred = useDeferredValue(lineup);
-  const shown = lineup.quiet ? lineup : deferred;
+  const { sheet, scrolling } = useHeld(list, scheduler);
+  const { lineup, lastQuiet } = useLineup(people, loading, sheet || scrolling);
+  // A quiet lineup shows at once; any other, as a transition. A quiet one isn't deferred: its
+  // deferred render would be a transition too, in which React plays the rows' update animations,
+  // though nothing moved. Until a transition commits, the last quiet lineup shows.
+  const deferred = useDeferredValue(lineup.quiet ? null : lineup);
+  const shown = lineup.quiet
+    ? lineup
+    : deferred === null || deferred.n < lastQuiet.n
+      ? lastQuiet
+      : deferred;
   const [placed, setPlaced] = usePlaced(shown, removedHere);
   // What a person's row shows changes in place, from `people`, at once.
   const now = new Map(people.map((person) => [person.id, person]));
   const rows = placed.rows.map((row) =>
     row.kind === 'person' ? { ...row, person: now.get(row.person.id) ?? row.person } : row,
   );
-  useGapsClosing(gapsIn(rows), sheet ? null : list, setPlaced);
+  useGapsClosing(gapsIn(rows), sheet ? null : list, setPlaced, scheduler);
   return {
     rows,
     // A quiet lineup shows outside a transition, so nothing would animate it anyway. A row's exit
@@ -129,19 +146,27 @@ function usePlaced<Person extends { readonly id: string }>(
 /**
  * Who's listed, kept as it was while that's unchanged, so only someone added, removed or moved
  * reaches the list as a transition; and while `held`, unless the room is `loading`. A lineup that
- * arrives while `loading`, or in the same render as the room's first answer, is quiet.
+ * arrives while `loading`, or in the same render as the room's first answer, is quiet. Also
+ * returns the last quiet lineup, the first included.
  */
 function useLineup<Person extends { readonly id: string }>(
   people: readonly Person[],
   loading: boolean,
   held: boolean,
-): Lineup<Person> {
+) {
   const [wasLoading, setWasLoading] = useState(loading);
   if (wasLoading !== loading) setWasLoading(loading);
   const quiet = loading || wasLoading;
-  const [lineup, setLineup] = useState<Lineup<Person>>({ people, quiet: true });
-  if (!sameIds(lineup.people, people) && (quiet || !held)) setLineup({ people, quiet });
-  return lineup;
+  const [lineups, setLineups] = useState(() => {
+    const first: Lineup<Person> = { people, quiet: true, n: 0 };
+    return { lineup: first, lastQuiet: first };
+  });
+  const { lineup, lastQuiet } = lineups;
+  if (!sameIds(lineup.people, people) && (quiet || !held)) {
+    const next = { people, quiet, n: lineup.n + 1 };
+    setLineups({ lineup: next, lastQuiet: quiet ? next : lastQuiet });
+  }
+  return lineups;
 }
 
 /** The ids of the gaps among `rows`, as one key that changes whenever a gap comes or goes. */
@@ -160,6 +185,7 @@ function useGapsClosing<Person extends { readonly id: string }>(
   list: HTMLElement | null,
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the rule can't tell a function over a type parameter is readonly; it's React's state setter.
   setPlaced: (update: (last: Placed<Person>) => Placed<Person>) => void,
+  scheduler: Pick<Scheduler, 'after'>,
 ): void {
   useEffect(() => {
     if (gaps === '' || list === null) return undefined;
@@ -169,63 +195,167 @@ function useGapsClosing<Person extends { readonly id: string }>(
       }
       setPlaced((last) => ({ ...last, rows: withoutGaps(last.rows, closes) }));
     }
-    return closeGapsWhenDue(list, (slide, ids) => {
-      if (slide) startTransition(() => closeGaps(ids));
-      else closeGaps(ids);
-    });
-  }, [gaps, list, setPlaced]);
+    return closeGapsWhenDue(
+      list,
+      (slide, ids) => {
+        if (slide) startTransition(() => closeGaps(ids));
+        else closeGaps(ids);
+      },
+      scheduler,
+    );
+  }, [gaps, list, setPlaced, scheduler]);
 }
 
 /** What holds a list's changes back: a sheet on the page, or the page scrolling. */
 type Held = { readonly sheet: boolean; readonly scrolling: boolean };
 
 /**
- * Whether a sheet is on the page of `list`, open or sliding away, and whether the page is scrolling.
- * A sheet is a `<dialog>`, on the page only while it shows.
+ * Whether a sheet shows on the page of `list`, open or sliding away, as `SHEET_SHOWING` says, and
+ * whether the page is scrolling.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the list is a DOM element, whose document it watches.
-function useHeld(list: HTMLElement | null): Held {
+function useHeld(list: HTMLElement | null, scheduler: Pick<Scheduler, 'after'>): Held {
   const [sheet, setSheet] = useState(false);
   const [scrolling, setScrolling] = useState(false);
   useEffect(() => {
     if (list === null) return undefined;
     const page = list.ownerDocument;
     function check() {
-      setSheet(page.querySelector('dialog') !== null);
+      setSheet(page.querySelector(SHEET_SHOWING) !== null);
     }
     const sheets = new MutationObserver(check);
-    sheets.observe(page.documentElement, { childList: true, subtree: true });
+    sheets.observe(page.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['open', 'data-leaving'],
+    });
     check();
-    const stopScrolls = followScrolls(page, setScrolling);
+    const stopScrolls = followScrolls(page, setScrolling, scheduler);
     return () => {
       sheets.disconnect();
       stopScrolls();
     };
-  }, [list]);
+  }, [list, scheduler]);
   return { sheet, scrolling };
 }
 
 /**
- * Calls `scrolling` with `true` as `page` starts scrolling and `false` once it ends, on
- * `scrollend`. A browser without `scrollend`, such as Safari before 26.2, says each scroll ends at
- * once. Returns what stops following.
+ * A sheet showing: a `<dialog>` open, or on its way out, sliding away, which the room's `Sheet`
+ * marks `data-leaving` once it has closed. A sheet goes from the page once it's out of sight.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
-function followScrolls(page: Document, scrolling: (now: boolean) => void): () => void {
-  const endsScrolls = 'onscrollend' in page;
+const SHEET_SHOWING = 'dialog[open], dialog[data-leaving]';
+
+/**
+ * How long after its last `scroll` event a scroll counts as ended, on a browser without
+ * `scrollend`, such as Safari before 26.2: long enough for momentum's next frame.
+ */
+const SCROLL_SETTLES_MS = 150;
+
+/**
+ * Calls `scrolling` with `true` as `page` starts scrolling and `false` once it ends, on
+ * `scrollend`. A browser without `scrollend` counts a scroll as ended `SCROLL_SETTLES_MS` after its
+ * last `scroll` event, once no finger is down. Returns what stops following.
+ */
+function followScrolls(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
+  page: Document,
+  scrolling: (now: boolean) => void,
+  scheduler: Pick<Scheduler, 'after'>,
+): () => void {
   let now = false;
-  function scrolled() {
-    if (!now) scrolling((now = true));
-    if (!endsScrolls) ended();
-  }
   function ended() {
     if (now) scrolling((now = false));
   }
+  const settling = 'onscrollend' in page ? null : settleScrolls(page, ended, scheduler);
+  function scrolled() {
+    if (!now) scrolling((now = true));
+    settling?.wait();
+  }
   page.addEventListener('scroll', scrolled, { passive: true });
-  page.addEventListener('scrollend', ended);
+  if (settling === null) page.addEventListener('scrollend', ended);
   return () => {
     page.removeEventListener('scroll', scrolled);
     page.removeEventListener('scrollend', ended);
+    settling?.stop();
+  };
+}
+
+/**
+ * Calls `ended` once `SCROLL_SETTLES_MS` have passed since `wait` was last called, as since the
+ * last `scroll` event, with no finger on `page`. A finger that lifts starts the wait again, since
+ * momentum may carry the scroll on. `stop` stops waiting and following fingers.
+ */
+function settleScrolls(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
+  page: Document,
+  ended: () => void,
+  scheduler: Pick<Scheduler, 'after'>,
+) {
+  let fingers = 0;
+  let cancel: (() => void) | undefined;
+  function wait() {
+    cancel?.();
+    cancel = scheduler.after(SCROLL_SETTLES_MS, () => {
+      if (fingers === 0) ended();
+    });
+  }
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a touch event's touches are a DOM list, which a readonly type can't describe.
+  function touched({ touches }: Readonly<TouchEvent>) {
+    fingers = touches.length;
+    if (fingers === 0) wait();
+  }
+  const touches = ['touchstart', 'touchend', 'touchcancel'] as const;
+  touches.forEach((type) => page.addEventListener(type, touched, { capture: true, passive: true }));
+  return {
+    wait,
+    stop() {
+      cancel?.();
+      touches.forEach((type) => page.removeEventListener(type, touched, true));
+    },
+  };
+}
+
+/** The keys that scroll a page. */
+const SCROLL_KEYS: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  ' ',
+]);
+
+/**
+ * Follows whether the person has scrolled `page` themselves since `forget` was last called: with
+ * the wheel, a finger, or a key that scrolls. The page also scrolls itself, such as when scroll
+ * anchoring keeps the reader's place as a name lands above, which doesn't count.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
+function followOwnScrolls(page: Document) {
+  let own = false;
+  function moved() {
+    own = true;
+  }
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a keyboard event's target is a DOM node, which a readonly type can't describe.
+  function pressedKey({ key }: Readonly<KeyboardEvent>) {
+    if (SCROLL_KEYS.has(key)) own = true;
+  }
+  const options = { capture: true, passive: true } as const;
+  page.addEventListener('wheel', moved, options);
+  page.addEventListener('touchmove', moved, options);
+  page.addEventListener('keydown', pressedKey, options);
+  return {
+    own: () => own,
+    forget() {
+      own = false;
+    },
+    stop() {
+      page.removeEventListener('wheel', moved, true);
+      page.removeEventListener('touchmove', moved, true);
+      page.removeEventListener('keydown', pressedKey, true);
+    },
   };
 }
 
@@ -259,8 +389,8 @@ function onARow(list: HTMLElement, target: EventTarget | null): boolean {
  *
  * - **each at once, not sliding,** while it's off the screen: as it shows up in the list, or as soon
  *   as a scroll takes it off the screen;
- * - **all, sliding,** once a scroll ends with one still showing, or at a tap anywhere but a row, as
- *   it lifts;
+ * - **all, sliding,** once a scroll of the person's own ends with one still showing, or at a tap
+ *   anywhere but a row, as it lifts;
  * - **never while a finger is down.** A scroll meanwhile closes them once the finger lifts and the
  *   scroll ends; until then, only a gap off the screen closes, unless the finger is on a row.
  *
@@ -270,6 +400,7 @@ function closeGapsWhenDue(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the list is a DOM element, whose rows it measures and whose document it listens to.
   list: HTMLElement,
   close: (slide: boolean, ids: readonly string[]) => void,
+  scheduler: Pick<Scheduler, 'after'>,
 ): () => void {
   const page = list.ownerDocument;
   let scrolling = false;
@@ -289,14 +420,23 @@ function closeGapsWhenDue(
     presses.scrolled();
     if (presses.now() !== 'onARow') closeOffScreen();
   }
-  const stopScrolls = followScrolls(page, (now) => {
-    scrolling = now;
-    if (!now && presses.now() === 'no') closeNow();
-  });
+  // A scroll the page makes itself closes only the gaps it takes off the screen.
+  const ownScrolls = followOwnScrolls(page);
+  const stopScrolls = followScrolls(
+    page,
+    (now) => {
+      scrolling = now;
+      if (now) return;
+      if (presses.now() === 'no' && ownScrolls.own()) closeNow();
+      ownScrolls.forget();
+    },
+    scheduler,
+  );
   closeOffScreen();
   page.addEventListener('scroll', scrolled, { passive: true });
   return () => {
     stopScrolls();
+    ownScrolls.stop();
     presses.stop();
     page.removeEventListener('scroll', scrolled);
   };

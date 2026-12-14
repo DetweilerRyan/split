@@ -26,11 +26,15 @@ export const ToastContext = createContext<ToastState>({ message: '', pause: noop
  * The status region is always there, empty while there's no message, so a screen reader is
  * listening before a message arrives, and reads all of each one.
  *
+ * The room's own toast, over the page, is named, so a list's view transition draws it above the
+ * rows, as app/index.css says. A sheet's isn't: a sheet holds a list's changes back while it shows,
+ * and two elements with one name would stop a view transition.
+ *
  * Only a mouse holds the message up. A tap sends the pointer in but sends it out only when the
  * person taps elsewhere, so it would hold the message indefinitely. A toast that unmounts while
  * it holds the message, such as one in a dialog closed from the keyboard, lets it clear again.
  */
-export function Toast() {
+export function Toast({ over }: { readonly over: 'thePage' | 'aSheet' }) {
   const { message, pause, resume } = useContext(ToastContext);
   const holding = useRef(false);
   // The latest `resume`, so unmounting calls it, while a re-render with a new one doesn't.
@@ -62,7 +66,7 @@ export function Toast() {
       // Right-aligned and as wide as its message, but never closer than 1rem to either edge, so a
       // long message wraps inside a phone's screen. In front of the page's own layers and of a
       // sheet sliding away, which is `z-50`; an open sheet is in the browser's top layer, above it.
-      className="fixed right-4 bottom-4 z-[60] max-w-[calc(100vw-2rem)]"
+      className={`fixed right-4 bottom-4 z-[60] max-w-[calc(100vw-2rem)] ${over === 'thePage' ? '[view-transition-name:toast]' : ''}`}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is a notice.
       role="status"
       aria-live="polite"
