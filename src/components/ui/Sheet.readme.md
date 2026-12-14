@@ -117,10 +117,10 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 
 ## Rules for callers
 
-- **Keep its three states,** up, leaving and gone: set `open` to `false` in `onClose`, and stop rendering it in `onGone`. A tap on its opener while it's leaving sets `open` back to `true`. What happens otherwise:
+- **Render it only while it's open or leaving,** as [React](../../../docs/engineering/react.md#layout)'s dialog rule says: set `open` to `false` in `onClose`, and stop rendering it in `onGone`. Never mount it with `open={false}`. A tap on its opener while it's leaving sets `open` back to `true`. What happens otherwise:
   - **`onClose` ignored,** with `open` left `true`: the sheet stays up and modal, and it doesn't call `onClose` again. After a swipe it stays out of sight, still modal, so the page can't be reached.
   - **`onGone` ignored:** the sheet stays mounted out of sight, closed and inert, so it doesn't block the page. Its content stays in the page, and setting `open` to `true` brings it back.
-  - **Mounted with `open={false}`:** don't. It opens and closes at once, moving focus in and back, and calls `onGone`.
+  - **Mounted with `open={false}`:** it opens and closes at once, moving focus in and back, and calls `onGone`.
   - **Unmounted while it's leaving,** such as to show another sheet: it vanishes at once and gets no `onGone`. Focus stays where the person left it.
 - **Pass `applies` for what the sheet's changes do,** never "Cancel" in its place.
 - **Close it from inside through `close`,** not by unmounting it, so it slides away. Unmounting closes it at once, with no motion and no discard question.
