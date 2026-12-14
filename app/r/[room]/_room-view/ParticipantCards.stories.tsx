@@ -38,7 +38,7 @@ const meta = {
       </ViewerLocale>
     ),
   ],
-  args: { snapshot: dinnerWith({}), removedHere: [] },
+  args: { snapshot: dinnerWith({}), removedHere: [], scheduler: fakeScheduler() },
 } satisfies Meta<typeof ParticipantCards>;
 
 export default meta;
@@ -124,7 +124,7 @@ function ChangingCards({
 }) {
   const [snapshot, setSnapshot] = useState(before);
   useEffect(() => arrives.after(1, () => setSnapshot(after)), [arrives, after]);
-  return <ParticipantCards snapshot={snapshot} removedHere={[]} />;
+  return <ParticipantCards snapshot={snapshot} removedHere={[]} scheduler={arrives} />;
 }
 
 /** Lets another phone's change arrive in a `ChangingCards` story, once it's waiting for it. */

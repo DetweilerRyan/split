@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 import { ParticipantCards } from './ParticipantCards';
 import {
   SETTLES_MS,
@@ -24,15 +25,18 @@ const ben = participantNamed('Ben', 1);
 const cy = participantNamed('Cy', 2);
 
 /**
- * The cards over a room holding lunch for `people`: a $12 burger no one has claimed. `removeHere`
+ * The cards over a room holding lunch for `people`: a $12 burger no one has claimed, from the
+ * room's own copy unless `copy` says it's this phone's saved one. `removeHere`
  * removes someone on this phone, as the room's window of who's at the table does.
  */
-async function renderCards(people: readonly Participant[]) {
+async function renderCards(people: readonly Participant[], copy: 'saved' | 'current' = 'current') {
   const store = storeHolding({
     meta: { title: 'Lunch', currency: 'USD' },
     participants: people,
     items: [{ name: 'Burger', eur: 12, claimedBy: [] }],
+    copy,
   });
+  const scheduler = fakeScheduler();
   let removeHere: ((id: ParticipantId) => void) | undefined;
   function Room() {
     const [removedHere, setRemovedHere] = useState<readonly ParticipantId[]>([]);
@@ -40,7 +44,13 @@ async function renderCards(people: readonly Participant[]) {
       setRemovedHere((removed) => [...removed, id]);
       store.removeParticipant(id);
     };
-    return <ParticipantCards snapshot={useReceiptStore(store)} removedHere={removedHere} />;
+    return (
+      <ParticipantCards
+        snapshot={useReceiptStore(store)}
+        removedHere={removedHere}
+        scheduler={scheduler}
+      />
+    );
   }
   const { wrapper } = fakeViewerLocale();
   const screen = await render(<Room />, { wrapper });
@@ -127,6 +137,41 @@ describe("each person's card", () => {
 
     expect(fades(await played)).toStrictEqual(['person-fade-in']);
     await expect.element(screen.getByRole('heading', { name: 'Cy', exact: true })).toBeVisible();
+  });
+
+  it("plays nothing as a phone with a saved copy catches up, until the room's first answer", async () => {
+    const { screen, store } = await renderCards([ana, ben], 'saved');
+
+    const catchingUp = animationsWithin(SETTLES_MS);
+    store.addParticipant('Cy');
+    store.removeParticipant(ben.id);
+    await expect
+      .element(screen.getByRole('heading', { name: 'Ben', exact: true }))
+      .not.toBeInTheDocument();
+    store.setCopy('current');
+    expect(await catchingUp).toStrictEqual([]);
+    await expect.element(screen.getByRole('heading', { name: 'Cy', exact: true })).toBeVisible();
+
+    const played = animationsWithin(SETTLES_MS);
+    store.addParticipant('Dee');
+
+    expect(fades(await played)).toStrictEqual(['person-fade-in']);
+  });
+
+  it('holds changes while a sheet slides away, and not for a closed dialog left on the page', async () => {
+    const { store } = await renderCards([ana, ben]);
+    const sheet = openASheet();
+    onTestFinished(sheet.close);
+    sheet.leave();
+
+    const whileLeaving = animationsWithin(SETTLES_MS);
+    store.addParticipant('Cy');
+    expect(await whileLeaving).toStrictEqual([]);
+
+    const played = animationsWithin(SETTLES_MS);
+    sheet.gone();
+
+    expect(fades(await played)).toStrictEqual(['person-fade-in']);
   });
 
   it('keeps the room someone another phone removed left at a tap in a sheet', async () => {

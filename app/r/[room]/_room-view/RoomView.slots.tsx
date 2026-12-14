@@ -65,13 +65,13 @@ export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlots
     items: (props) => <RoomItems {...props} store={store} />,
     editor: (props) => <ReceiptEditor {...props} deps={editorDeps} />,
     summary: (props) => <ReceiptSummary {...props} />,
-    people: (props) => <ParticipantCards {...props} />,
+    people: (props) => <ParticipantCards {...props} scheduler={scheduler} />,
     identityModal: (props) => (
       <IdentityModal {...props} scheduler={scheduler} refusalGapMs={config.refusalGapMs} />
     ),
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
-    toast: <Toast />,
+    toast: <Toast over="thePage" />,
     joining: (props) => <JoiningScreen {...props} scheduler={scheduler} config={config.joining} />,
     full: <RoomFull config={config.full} className="mx-auto max-w-xl" />,
   };

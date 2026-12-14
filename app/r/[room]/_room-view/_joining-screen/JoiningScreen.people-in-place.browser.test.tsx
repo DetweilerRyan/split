@@ -329,9 +329,31 @@ describe('someone another phone removes', () => {
     await settled();
     const next = row(screen, 'Guest number 3');
 
-    window.scrollBy(0, 1);
+    await scrollDown(40);
 
-    await expect.poll(() => topOf(next)).toBe(leavingTop - 1);
+    await expect.poll(() => topOf(next) + window.scrollY).toBe(leavingTop);
+  });
+
+  it('keeps the room it left at a scroll the page makes itself, to keep the place of a name that lands above', async () => {
+    await onAPhone();
+    const [first, ...rest] = guests;
+    assert(first !== undefined);
+    const { screen, show } = await renderScreen(onlineWith(guests));
+    const reading = row(screen, 'Guest number 9');
+    reading.element().scrollIntoView({ block: 'start' });
+    await show(onlineWith(guests.filter((guest) => guest.name !== 'Guest number 10')));
+    await expect.element(row(screen, 'Guest number 10')).not.toBeInTheDocument();
+    await settled();
+    const ended = scrollEnds();
+
+    await show(
+      onlineWith([first, alice, ...rest].filter(({ name }) => name !== 'Guest number 10')),
+    );
+    await ended;
+    await settled();
+
+    // The page scrolled to keep Guest number 9 in place, and the room stays below it.
+    expect(document.querySelectorAll('[data-gap]')).toHaveLength(1);
   });
 
   it('closes the room it left at once while it is off the screen', async () => {
@@ -431,6 +453,9 @@ describe('someone another phone removes', () => {
     await expect
       .element(screen.getByRole('heading', { name: 'Or choose your name on the receipt' }))
       .not.toBeInTheDocument();
+    // The list stays for the next name to fade into, hidden while it's empty.
+    expect(screen.container.querySelector('ul[aria-hidden="true"]')).not.toBeNull();
+    await expect.element(screen.getByRole('list')).not.toBeInTheDocument();
   });
 
   it('keeps the room it left while a finger is down on a name, and closes it once it lifts', async () => {
@@ -452,6 +477,69 @@ describe('someone another phone removes', () => {
     await touch('touchEnd', next);
 
     await expect.poll(() => topOf(next)).toBe(leavingTop - 1);
+  });
+});
+
+/** As on a browser that doesn't say when a scroll ends, such as Safari before 26.2. */
+function onABrowserWithoutScrollEnd() {
+  const said = Object.getOwnPropertyDescriptor(Document.prototype, 'onscrollend');
+  assert(said !== undefined);
+  Reflect.deleteProperty(Document.prototype, 'onscrollend');
+  onTestFinished(() => {
+    Object.defineProperty(Document.prototype, 'onscrollend', said);
+  });
+  expect('onscrollend' in document).toBe(false);
+}
+
+describe("on a browser that doesn't say when a scroll ends", () => {
+  it('closes the room it left 150 ms after the scroll last moves', async () => {
+    onABrowserWithoutScrollEnd();
+    await onAPhone();
+    const { screen, show, wait } = await renderScreen(onlineWith(guests));
+    const leavingTop = topOf(row(screen, 'Guest number 2'));
+    await show(onlineWith(guestsBut('Guest number 2')));
+    await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
+    await settled();
+    const next = row(screen, 'Guest number 3');
+    const ended = scrollEnds();
+    await scrollDown(40);
+    await ended;
+    const nextTop = topOf(next);
+
+    const played = animationsWithin(SETTLES_MS);
+    wait(149);
+    expect(moves(await played)).toStrictEqual([]);
+    expect(topOf(next)).toBe(nextTop);
+    wait(1);
+
+    await expect.poll(() => topOf(next) + window.scrollY).toBe(leavingTop);
+  });
+
+  it('holds a name that arrives while a finger is down after a scroll, until 150 ms after it lifts', async () => {
+    onABrowserWithoutScrollEnd();
+    await onAPhone();
+    const [first, ...rest] = guests;
+    assert(first !== undefined);
+    const { screen, show, wait } = await renderScreen(onlineWith(guests));
+    const reading = row(screen, 'Guest number 3');
+    await touch('touchStart', reading);
+    window.scrollBy(0, 1);
+    await new Promise((resolve) => {
+      document.addEventListener('scroll', resolve, { once: true });
+    });
+    wait(1000);
+
+    await show(onlineWith([first, alice, ...rest]));
+    await settled();
+    expect(row(screen, 'Alice').query()).toBeNull();
+    await touch('touchEnd', reading);
+    const played = animationsWithin(SETTLES_MS);
+    wait(149);
+    expect(fades(await played)).toStrictEqual([]);
+    expect(row(screen, 'Alice').query()).toBeNull();
+    wait(1);
+
+    await expect.element(row(screen, 'Alice')).toBeInTheDocument();
   });
 });
 

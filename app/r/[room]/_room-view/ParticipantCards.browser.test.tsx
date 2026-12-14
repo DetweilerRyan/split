@@ -10,6 +10,7 @@ import {
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 import { ParticipantCards } from './ParticipantCards';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
@@ -73,9 +74,12 @@ function dinnerWith(
 const dinner = dinnerWith();
 
 async function renderCards(snapshot: RoomSnapshot, locale = 'en-US') {
-  const screen = await render(<ParticipantCards snapshot={snapshot} removedHere={[]} />, {
-    wrapper: fakeViewerLocale({ locale }).wrapper,
-  });
+  const screen = await render(
+    <ParticipantCards snapshot={snapshot} removedHere={[]} scheduler={fakeScheduler()} />,
+    {
+      wrapper: fakeViewerLocale({ locale }).wrapper,
+    },
+  );
   const region = screen.getByRole('region', { name: 'Per-person totals' });
   function card(name: string) {
     return region.getByRole('article').filter({ has: page.getByRole('heading', { name }) });

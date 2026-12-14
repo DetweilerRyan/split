@@ -117,7 +117,8 @@ export async function scrollDown(by: number) {
 
 /**
  * A sheet open over the page, as the room's sheets are: a modal `<dialog>`, in the browser's top
- * layer, holding a button. `close` takes it off the page, as a sheet goes once it has slid away.
+ * layer, holding a button. `close` takes it off the page, as a sheet goes once it has slid away;
+ * `leave` and `gone` play the slide's start and end, with the closed sheet left on the page.
  */
 export function openASheet() {
   const sheet = document.createElement('dialog');
@@ -126,5 +127,15 @@ export function openASheet() {
   sheet.append(button);
   document.body.append(sheet);
   sheet.showModal();
-  return { button, close: () => sheet.remove() };
+  return {
+    button,
+    close: () => sheet.remove(),
+    /** Closes the sheet as the room's sheet does as it starts sliding away, still on the page. */
+    leave() {
+      sheet.toggleAttribute('data-leaving', true);
+      sheet.close();
+    },
+    /** Takes the `data-leaving` mark off, leaving the closed sheet on the page. */
+    gone: () => sheet.toggleAttribute('data-leaving', false),
+  };
 }

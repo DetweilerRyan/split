@@ -23,7 +23,7 @@ export function ShareModal({ url, open, onClose, onGone, onCopy }: ShareModalPro
       open={open}
       onClose={onClose}
       onGone={onGone}
-      inFront={<Toast />}
+      inFront={<Toast over="aSheet" />}
     >
       <p className="text-xs text-slate-500">Scan the code or copy the link to join.</p>
       <svg

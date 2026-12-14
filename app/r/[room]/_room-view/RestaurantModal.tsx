@@ -100,7 +100,7 @@ export function RestaurantModal({
       open={open}
       onClose={onClose}
       onGone={onGone}
-      inFront={<Toast />}
+      inFront={<Toast over="aSheet" />}
     >
       {rows.length > 0 ? (
         <dl className="mt-2 space-y-3">

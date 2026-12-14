@@ -73,7 +73,7 @@ export function IdentityModal({
       open={open}
       onClose={onClose}
       onGone={onGone}
-      inFront={<Toast />}
+      inFront={<Toast over="aSheet" />}
     >
       {({ close }) => (
         <>

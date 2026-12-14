@@ -11,6 +11,7 @@ const copied = showing('Room link copied.');
 
 const meta = {
   component: Toast,
+  args: { over: 'thePage' },
 } satisfies Meta<typeof Toast>;
 
 export default meta;
@@ -20,7 +21,7 @@ type Story = StoryObj<typeof meta>;
 export const Message: Story = {
   render: () => (
     <ToastContext value={copied}>
-      <Toast />
+      <Toast over="thePage" />
     </ToastContext>
   ),
   play: async ({ canvas, userEvent }) => {
@@ -36,7 +37,7 @@ export const Message: Story = {
 export const OfflineRate: Story = {
   render: () => (
     <ToastContext value={showing("Couldn't get a rate. Type one, or refresh when you're online.")}>
-      <Toast />
+      <Toast over="thePage" />
     </ToastContext>
   ),
 };
@@ -45,7 +46,7 @@ export const OfflineRate: Story = {
 export const NoMessage: Story = {
   render: () => (
     <ToastContext value={showing('')}>
-      <Toast />
+      <Toast over="thePage" />
     </ToastContext>
   ),
 };
