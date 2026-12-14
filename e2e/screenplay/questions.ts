@@ -69,15 +69,23 @@ export function NamesOf(rows: readonly TableRow[]): readonly string[] {
 }
 
 /**
- * The question the joining screen asks when a name is already on the receipt: in a sheet, for a
- * name typed, or as the screen's heading, for the name this phone remembers.
+ * The question the joining screen asks when `name` is already on the receipt: the sheet's, for a
+ * name typed, or the screen's heading, for the name this phone remembers. Each has its own wording.
  */
-export function IsThatYouQuestion({ page }: Actor): Locator {
-  return page
-    .getByRole('dialog')
-    .or(
-      page.getByRole('heading', { level: 1, name: / is already on this receipt\. Is that you\?$/ }),
-    );
+export function IsThatYouQuestion(name: string): Question<Locator> {
+  return ({ page }) =>
+    page
+      .getByRole('dialog', {
+        name: `There's already a ${name} on this receipt. Is that you?`,
+        exact: true,
+      })
+      .or(
+        page.getByRole('main').getByRole('heading', {
+          level: 1,
+          name: `${name} is already on this receipt. Is that you?`,
+          exact: true,
+        }),
+      );
 }
 
 /**
@@ -199,7 +207,7 @@ export function ItemRow(item: string): Question<Locator> {
 }
 
 /** `text` with each character a regular expression treats specially escaped. */
-export function literally(text: string): string {
+function literally(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 

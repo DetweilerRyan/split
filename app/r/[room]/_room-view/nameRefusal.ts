@@ -11,12 +11,3 @@ export function nameRefusal(name: string): string | null {
   }
   return null;
 }
-
-/**
- * `stored`, as a name someone can join with, or `null` when it's none: nothing stored, or text that
- * `nameRefusal` refuses. A name kept on the device is read through it, where it's read, since
- * another tab or an older version may have stored anything there.
- */
-export function joinableName(stored: string | null): string | null {
-  return stored === null || nameRefusal(stored) !== null ? null : stored;
-}

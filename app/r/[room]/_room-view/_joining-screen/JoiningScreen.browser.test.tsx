@@ -578,11 +578,6 @@ describe('JoiningScreen', () => {
       expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Mia', 'forget');
     });
 
-    it('asks who you are at once when the name it remembers names nobody', async () => {
-      await renderScreen(online, '!!');
-      await expect.element(page.getByRole('heading', { name: 'Who are you?' })).toHaveFocus();
-    });
-
     it('offline, says who is here is unknown, as "Who are you?" does', async () => {
       const { screen } = await renderScreen(
         { status: 'offline', receipt, people: [alice, bob] },

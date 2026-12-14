@@ -23,10 +23,18 @@ describe('the name this phone remembers', () => {
     expect(remembered.read()).toBe('Big Mac Mia');
   });
 
-  it('reads what another tab stored, unchecked', () => {
-    const device = fakeDevice({ [REMEMBERED_NAME_KEY]: '!!' });
-    expect(createRememberedName({ device }).read()).toBe('!!');
+  it('reads a name another tab stored', () => {
+    const device = fakeDevice({ [REMEMBERED_NAME_KEY]: 'Mia M.' });
+    expect(createRememberedName({ device }).read()).toBe('Mia M.');
   });
+
+  it.each(['', '   ', '!!'])(
+    'reads %j stored as no name, since nobody can join with it',
+    (stored) => {
+      const device = fakeDevice({ [REMEMBERED_NAME_KEY]: stored });
+      expect(createRememberedName({ device }).read()).toBeNull();
+    },
+  );
 
   it('keeps only the newest name saved', () => {
     const device = fakeDevice();
