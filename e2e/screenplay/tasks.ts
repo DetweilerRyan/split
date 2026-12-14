@@ -573,3 +573,43 @@ export function RemoveItem(item: string): Task {
     await actor.page.getByRole('button', { name: `Delete ${item}`, exact: true }).click();
   };
 }
+
+/**
+ * Joins with `name`, typed in the joining screen the actor already has open, and waits until
+ * they're in the room. It needs no connection: the phone joins its own copy of the receipt.
+ */
+export function JoinHereWithNewName(name: string): Task {
+  return async (actor) => {
+    await JoinWithNewName(name)(actor);
+    await BeInTheRoomAs(name)(actor);
+  };
+}
+
+/** Opens `assistant`'s room, joins with a new name, `name`, and waits until they're in the room. */
+export function JoinRoomWithNewName(assistant: Actor, name: string): Task {
+  return async (actor) => {
+    await OpenRoomLinkFrom(assistant)(actor);
+    await JoinHereWithNewName(name)(actor);
+  };
+}
+
+/** The actor's phone loses its connection: the browser goes offline. */
+export async function LoseTheConnection(actor: Actor): Promise<void> {
+  await actor.page.context().setOffline(true);
+}
+
+/** The actor's phone gets its connection back: the browser goes online again. */
+export async function GetTheConnectionBack(actor: Actor): Promise<void> {
+  await actor.page.context().setOffline(false);
+}
+
+/** Removes `name` from the people on the receipt, from the window of who's at the table. */
+export function RemoveFromTheReceipt(name: string): Task {
+  return async (actor) => {
+    await OpenWindow("who's at the table")(actor);
+    const window = actor.page.getByRole('dialog', { name: 'Who are you on this bill?' });
+    await window.getByRole('button', { name: `Remove ${name}`, exact: true }).click();
+    await window.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(window).toBeHidden();
+  };
+}

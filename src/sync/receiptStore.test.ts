@@ -323,7 +323,7 @@ function phoneWith(doc: Y.Doc): Y.Doc {
 }
 
 /** The names a store lists, in its order. */
-function namesListed(store: ReceiptStore): readonly string[] {
+function namesListed(store: Pick<ReceiptStore, 'getSnapshot'>): readonly string[] {
   return store.getSnapshot().participants.map(({ name }) => name);
 }
 

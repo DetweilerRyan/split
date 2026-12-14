@@ -96,7 +96,10 @@ async function onAPhone() {
 /** Sends one touch through the browser's own input, at the middle of `locator`. */
 async function touch(type: 'touchStart' | 'touchEnd', locator: Locator) {
   const box = locator.element().getBoundingClientRect();
-  const point = { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) };
+  const point = {
+    x: Math.round(box.left + box.width / 2),
+    y: Math.round(box.top + box.height / 2),
+  };
   await cdp().send('Input.dispatchTouchEvent', {
     type,
     touchPoints: type === 'touchStart' ? [point] : [],
@@ -165,7 +168,7 @@ describe('someone another phone adds', () => {
     await expect.element(row(screen, 'Carol')).toBeVisible();
   });
 
-  it("keeps the name at the top of the screen where it is when a name lands above it, off the screen", async () => {
+  it('keeps the name at the top of the screen where it is when a name lands above it, off the screen', async () => {
     await onAPhone();
     const { screen, show } = await renderScreen(onlineWith(guests));
     const reading = row(screen, 'Guest number 9');

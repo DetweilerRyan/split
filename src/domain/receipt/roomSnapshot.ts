@@ -113,7 +113,9 @@ export const participantFieldsSchema = z
  * null one, as a room stored before people had an order holds, reads as `null`, so the room can list
  * them by their colour, as it did then (#397).
  */
-export const participantOrderSchema = numberOrZeroSchema.nullish().transform((order) => order ?? null);
+export const participantOrderSchema = numberOrZeroSchema
+  .nullish()
+  .transform((order) => order ?? null);
 
 /** Someone splitting the bill. */
 export type Participant = z.infer<typeof participantFieldsSchema> & { readonly id: ParticipantId };

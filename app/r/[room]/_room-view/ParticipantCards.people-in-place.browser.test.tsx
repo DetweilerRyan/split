@@ -4,13 +4,7 @@ import { render } from 'vitest-browser-react';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { ParticipantCards } from './ParticipantCards';
-import {
-  SETTLES_MS,
-  animationsWithin,
-  fades,
-  moves,
-  settled,
-} from './usePeopleInPlace.testing';
+import { SETTLES_MS, animationsWithin, fades, moves, settled } from './usePeopleInPlace.testing';
 import { useReceiptStore } from './useReceiptStore';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
@@ -35,8 +29,7 @@ async function renderCards(people: readonly Participant[]) {
   const screen = await render(<Room />, { wrapper });
   /** Where the top of the card headed `name` is on the screen now. */
   function topOfCard(name: string) {
-    return screen.getByRole('heading', { name, exact: true }).element().getBoundingClientRect()
-      .top;
+    return screen.getByRole('heading', { name, exact: true }).element().getBoundingClientRect().top;
   }
   return { screen, store, topOfCard };
 }
