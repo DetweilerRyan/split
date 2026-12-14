@@ -86,6 +86,30 @@ describe('JoiningScreen', () => {
     await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('moves no row as a long name comes to match and stops matching', async () => {
+    const long = participantNamed('Jean-Baptiste Emmanuel Zorg', 2);
+    const { screen } = await renderScreen({ ...online, people: [alice, long, bob] });
+    // A phone's width, so the long name wraps.
+    screen.container.style.width = '320px';
+    const field = screen.getByRole('textbox', { name: 'Your name' });
+    const longRow = screen.getByRole('button', { name: long.name, exact: true });
+    const bobRow = screen.getByRole('button', { name: 'Bob', exact: true });
+    function where() {
+      return [
+        longRow.element().getBoundingClientRect().height,
+        bobRow.element().getBoundingClientRect().top,
+      ];
+    }
+    await userEvent.fill(field, 'Jean-Baptiste Emmanuel Zor');
+    const before = where();
+    await userEvent.fill(field, 'Jean-Baptiste Emmanuel Zorg');
+    await expect.element(longRow).toHaveAccessibleDescription('Same name');
+    expect(where()).toEqual(before);
+    await userEvent.fill(field, 'Jean-Baptiste Emmanuel Zorgx');
+    await expect.element(longRow).not.toHaveAccessibleDescription('Same name');
+    expect(where()).toEqual(before);
+  });
+
   it('asks whether you are the person with the same name when Join is tapped, and joins as them on yes', async () => {
     const { screen, joinWith, onJoinAs, onJoinWithNewName } = await renderScreen();
     await joinWith('Bob');
