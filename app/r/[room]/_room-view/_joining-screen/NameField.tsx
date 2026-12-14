@@ -13,11 +13,6 @@ type NameFieldProps = {
   readonly refused: string | null;
   /** The text field, for focus to move to. */
   readonly ref: Ref<HTMLInputElement>;
-  /**
-   * SKETCH: whether to say, in the line under the field, that the name typed is on the receipt.
-   * The line then keeps one line's room, so nothing moves. Removed once the owner chooses.
-   */
-  readonly sameNameLine: boolean | 'off';
 };
 
 /**
@@ -26,14 +21,7 @@ type NameFieldProps = {
  * asks how to tell them apart, with a hint. A refusal shows beside it.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React's `Ref` holds a mutable `current` the input's ref is written to, which a readonly type can't be.
-export function NameField({
-  name,
-  onChange,
-  apartFrom,
-  refused,
-  ref,
-  sameNameLine,
-}: NameFieldProps) {
+export function NameField({ name, onChange, apartFrom, refused, ref }: NameFieldProps) {
   const fieldId = useId();
   const hintId = useId();
   const refusalId = useId();
@@ -72,17 +60,10 @@ export function NameField({
           Join
         </button>
       </div>
-      <div className={sameNameLine === 'off' ? '' : 'min-h-5'}>
-        {/* Always there, so a screen reader hears a refusal as it appears. */}
-        <p id={refusalId} aria-live="polite" className="text-sm font-semibold text-rose-700">
-          {refused}
-        </p>
-        {refused === null && sameNameLine === true && (
-          <p className="text-sm font-semibold text-indigo-800">
-            That name is on the receipt below.
-          </p>
-        )}
-      </div>
+      {/* Always there, so a screen reader hears a refusal as it appears. */}
+      <p id={refusalId} aria-live="polite" className="text-sm font-semibold text-rose-700">
+        {refused}
+      </p>
     </div>
   );
 }
