@@ -181,8 +181,27 @@ export function OpenRoomLinkFrom(assistant: Actor): Task {
 /** Waits until the room shows, with the actor in it as `name`. */
 function BeInTheRoomAs(name: string): Task {
   return async (actor) => {
-    await expect(actor.answer(YouInTheBar)).toHaveAccessibleName(name);
+    await expect(actor.answer(YouInTheBar(name))).toBeVisible();
   };
+}
+
+/**
+ * How long, at most, the others in a room take to hear about a phone once the receipt has arrived
+ * on it: its presence follows its connection. About 300 ms on the dev server on 2026-12-14, from
+ * when the opening phone's joining screen showed to when Share's faces counted it, with unjoined
+ * phones counted for the measurement.
+ */
+const PRESENCE_ARRIVES_WITHIN_MS = 1000;
+
+/**
+ * Waits long enough for a phone that has just opened the room to reach the actor's. A wait of its
+ * own, against the testing rule, because there's no signal to wait for: a phone that hasn't joined
+ * shows nowhere on the actor's screen, by design, and the Liveblocks dev server doesn't answer its
+ * REST API's active users, as tried on 2026-12-14. A check that no one else shows needs this first,
+ * or it passes before that phone could have shown.
+ */
+export async function WaitForAnotherPhoneToBeHeard(actor: Actor): Promise<void> {
+  await actor.page.waitForTimeout(PRESENCE_ARRIVES_WITHIN_MS);
 }
 
 /** Chooses `name` from the names on the receipt the joining screen offers, and joins as them. */
@@ -354,7 +373,7 @@ function opening(
       };
     case "who's at the table":
       return {
-        open: async () => actor.answer(YouInTheBar).click(),
+        open: async () => actor.answer(YouInTheBar(actor.name)).click(),
         title: /^Who are you on this bill\?$/,
       };
     default: {
