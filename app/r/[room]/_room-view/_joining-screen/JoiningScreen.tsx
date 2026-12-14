@@ -13,7 +13,7 @@ import { useRefusal } from '../useRefusal';
 import { useSettledStatus } from '../useSettledStatus';
 import { useViewerLocale } from '../viewerLocale';
 import { type Asking, IsThatYouSheet } from './IsThatYouSheet';
-import { JoinAsRemembered } from './JoinAsRemembered';
+import { JoinAsRemembered, type RememberedOnReceipt } from './JoinAsRemembered';
 import { NameField } from './NameField';
 import { type Here, NameRow } from './NameRow';
 import { joinAnswer } from './joinAnswer';
@@ -231,8 +231,8 @@ type QuestionProps = Pick<JoiningScreenProps, 'onJoinAs' | 'onJoinWithNewName' |
 };
 
 /**
- * The question the screen asks at `step`, once the receipt is here: "Join as …?", which keeps the
- * name remembered on yes, or "Who are you?".
+ * The question the screen asks at `step`, once the receipt is here: whether to join with the name
+ * this phone remembers, which keeps it remembered on yes, or "Who are you?".
  */
 function Question({
   step,
@@ -249,12 +249,11 @@ function Question({
   switch (step.kind) {
     case 'joinAsRemembered':
       return (
-        <JoinAsRemembered
-          name={step.name}
+        <RememberedQuestion
+          remembered={rememberedOnReceipt(step.name, people, presence)}
           receiptLine={receiptLine}
-          people={people}
-          onJoinAs={(id) => onJoinAs(id, 'remember')}
-          onJoinWithNewName={(name) => onJoinWithNewName(name, 'remember')}
+          onJoinAs={onJoinAs}
+          onJoinWithNewName={onJoinWithNewName}
           onDifferentName={onDifferentName}
         />
       );
@@ -601,6 +600,48 @@ function fieldAt(arrival: Arrival): {
 /** What joining does with the name, given whether "Remember my name on this phone" is ticked. */
 function rememberingFor(remember: boolean): Remembering {
   return remember ? 'remember' : 'forget';
+}
+
+/**
+ * The name this phone remembers, as the receipt has it now: someone's on it, and whether they're
+ * here, or nobody's.
+ */
+function rememberedOnReceipt(
+  name: string,
+  people: readonly Participant[],
+  presence: Presence,
+): RememberedOnReceipt {
+  const person = findParticipant(people, name);
+  if (person === undefined) return { kind: 'newName', name };
+  return { kind: 'onReceipt', person, here: hereOf(presence, person) };
+}
+
+type RememberedQuestionProps = Pick<JoiningScreenProps, 'onJoinAs' | 'onJoinWithNewName'> & {
+  readonly remembered: RememberedOnReceipt;
+  readonly receiptLine: ReactNode;
+  readonly onDifferentName: (apartFrom: Participant | null) => void;
+};
+
+/** Asks whether to join with the name this phone remembers. Yes keeps it remembered. */
+function RememberedQuestion({
+  remembered,
+  receiptLine,
+  onJoinAs,
+  onJoinWithNewName,
+  onDifferentName,
+}: RememberedQuestionProps) {
+  function yes() {
+    if (remembered.kind === 'onReceipt') onJoinAs(remembered.person.id, 'remember');
+    else onJoinWithNewName(remembered.name, 'remember');
+  }
+  return (
+    <JoinAsRemembered
+      remembered={remembered}
+      receiptLine={receiptLine}
+      onYes={yes}
+      onDifferentName={onDifferentName}
+    />
+  );
 }
 
 /** Whether someone is using `person` on another phone: now, a moment ago, or not as far as known. */

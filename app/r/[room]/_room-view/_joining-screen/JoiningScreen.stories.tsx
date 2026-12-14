@@ -468,19 +468,19 @@ export const RememberedNameUnreachableSmallPhone: Story = {
 };
 
 /**
- * This phone remembers "Bob", and Bob is on the receipt: "Yes, join as Bob" asks whether you're
- * that Bob, as typing it on "Who are you?" does.
+ * This phone remembers "Bob", and Bob is on the receipt: the screen asks up front whether you're
+ * that Bob, showing him as the receipt does, with "Yes, I'm that Bob", "No, I'm a different Bob"
+ * and "Use a different name".
  */
 export const RememberedNameOnTheReceipt: Story = {
   args: { rememberedName: 'Bob' },
-  play: async ({ canvas, userEvent, args }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Yes, join as Bob' }));
+  play: async ({ canvas }) => {
     await expect(
-      canvas.getByRole('dialog', {
-        name: "There's already a Bob on this receipt. Is that you?",
+      canvas.getByRole('heading', {
+        level: 1,
+        name: 'Bob is already on this receipt. Is that you?',
       }),
-    ).toBeVisible();
-    await expect(args.onJoinWithNewName).not.toHaveBeenCalled();
+    ).toHaveFocus();
   },
 };
 
@@ -491,14 +491,39 @@ export const RememberedNameOnTheReceiptSmallPhone: Story = {
 };
 
 /**
- * "No, I'm a different Bob" tapped after that: "Who are you?" asks how to tell you apart, with
- * "Bob" in the field and focus on it, as after "Is that you?" on "Who are you?", since typing is
- * what comes next.
+ * The same, while someone is using Bob on another phone: his circle is ringed in green, with a
+ * dot, and a screen reader hears "Bob, here now".
+ */
+export const RememberedNameOnTheReceiptHereNow: Story = {
+  args: {
+    rememberedName: 'Bob',
+    room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [bob.id] },
+  },
+};
+
+/** The same, on a small phone. */
+export const RememberedNameOnTheReceiptHereNowSmallPhone: Story = {
+  ...RememberedNameOnTheReceiptHereNow,
+  globals: smallPhone,
+};
+
+/** A long name remembered that's on the receipt: the question and every answer wrap. */
+export const RememberedLongNameOnTheReceiptSmallPhone: Story = {
+  args: {
+    rememberedName: 'Maximiliana Konstantinopoulou-Papadimitriou',
+    room: { status: 'online', receipt, people: [maximiliana, jeanBaptiste, bob], hereNow: [] },
+  },
+  globals: smallPhone,
+};
+
+/**
+ * "No, I'm a different Bob" tapped: "Who are you?" asks how to tell you apart, with "Bob" in the
+ * field and focus on it, as after "Is that you?" on "Who are you?", since typing is what comes
+ * next.
  */
 export const RememberedNameToldApart: Story = {
   args: { rememberedName: 'Bob' },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Yes, join as Bob' }));
     await userEvent.click(canvas.getByRole('button', { name: "No, I'm a different Bob" }));
     await waitFor(() =>
       expect(
