@@ -88,6 +88,11 @@ export function IsThatYouQuestion(name: string): Question<Locator> {
       );
 }
 
+/** The name the actor's phone remembers, as they last joined, or `null` for none. */
+export function NameTheirPhoneRemembers(actor: Actor): string | null {
+  return actor.knows('rememberedName') ? actor.recall('rememberedName') : null;
+}
+
 /**
  * The joining screen's question about the name this phone remembers: whether to join with it, or,
  * when someone on the receipt has it, whether that's you.
