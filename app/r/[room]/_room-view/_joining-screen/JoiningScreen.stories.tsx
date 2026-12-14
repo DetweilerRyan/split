@@ -20,12 +20,19 @@ const carol = participantNamed('Carol', 2);
 const scheduler = fakeScheduler();
 
 /**
- * Once the screen has started its waits, so a story lets them pass only then. Storybook can run a
- * story's play before the screen's effects have.
+ * Once the screen has started its waits on `own`, a scheduler only its story uses, so a story lets
+ * them pass only then. Storybook can run a story's play before the screen's effects have, and no
+ * other story's waits count on a scheduler of its own.
  */
-async function screenWaiting() {
-  await waitFor(() => expect(scheduler.pending()).toBeGreaterThan(0));
+async function screenWaiting(own: { readonly pending: () => number }) {
+  await waitFor(() => expect(own.pending()).toBeGreaterThan(0));
 }
+
+/** The `Opening` story's own scheduler. */
+const openingScheduler = fakeScheduler();
+
+/** The `OfflineFromTheStart` story's own scheduler. */
+const offlineFromTheStartScheduler = fakeScheduler();
 
 // Times are written in the viewer's locale and time zone, which the room's root provides. The story
 // provides fixed ones, en-US and UTC, in their place.
@@ -66,10 +73,10 @@ type Story = StoryObj<typeof meta>;
  * wait, so a receipt that arrives at once shows no flash of it; the story lets the wait pass.
  */
 export const Opening: Story = {
-  args: { room: { status: 'opening' } },
+  args: { room: { status: 'opening' }, scheduler: openingScheduler },
   play: async ({ canvas, args }) => {
-    await screenWaiting();
-    scheduler.advance(args.config.progressAfterMs);
+    await screenWaiting(openingScheduler);
+    openingScheduler.advance(args.config.progressAfterMs);
     await waitFor(() =>
       expect(canvas.getByRole('status')).toHaveTextContent('Opening the receipt…'),
     );
@@ -149,10 +156,13 @@ export const OfflineLongListSmallPhone: Story = { ...OfflineLongList, globals: s
  * hasn't answered in time, saying it can't reach the receipt. The story lets the wait pass.
  */
 export const OfflineFromTheStart: Story = {
-  args: { room: { status: 'connecting', receipt, people: [alice, bob, carol] } },
+  args: {
+    room: { status: 'connecting', receipt, people: [alice, bob, carol] },
+    scheduler: offlineFromTheStartScheduler,
+  },
   play: async ({ canvas, args }) => {
-    await screenWaiting();
-    scheduler.advance(args.config.offlineAfterMs);
+    await screenWaiting(offlineFromTheStartScheduler);
+    offlineFromTheStartScheduler.advance(args.config.offlineAfterMs);
     await waitFor(() =>
       expect(canvas.getByRole('status')).toHaveTextContent(/^We can't reach the receipt/u),
     );
