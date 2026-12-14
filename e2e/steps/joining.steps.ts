@@ -18,7 +18,7 @@ import {
   JoinAsADifferent,
   JoinWithNewName,
   OpenRoomLinkFrom,
-  WaitForAnotherPhoneToBeHeard,
+  WaitForTheOthersToBeHeard,
   otherPhoneOf,
 } from '../screenplay/tasks';
 
@@ -70,14 +70,17 @@ When(
   },
 );
 
-Then('{word} hears that no one else is here', async ({ actorCalled }, person: string) => {
-  const actor = actorCalled(person);
-  await actor.attemptsTo(WaitForAnotherPhoneToBeHeard);
-  // Share's faces follow who's here at once, while the status waits for a change to settle, so the
-  // faces show a newcomer counted in time, and the status says what a screen reader hears.
-  await expect(actor.answer(FacesOnShare)).toHaveCount(0);
-  await expect(actor.answer(RoomStatus)).toHaveText('Only you here');
-});
+Then(
+  '{word} hears that no one else is here',
+  async ({ actorCalled, othersBrowsingBesides }, person: string) => {
+    const actor = actorCalled(person);
+    await actor.attemptsTo(WaitForTheOthersToBeHeard(othersBrowsingBesides(person)));
+    // Share's faces follow who's here at once, while the status waits for a change to settle, so the
+    // faces show a newcomer counted in time, and the status says what a screen reader hears.
+    await expect(actor.answer(FacesOnShare)).toHaveCount(0);
+    await expect(actor.answer(RoomStatus)).toHaveText('Only you here');
+  },
+);
 
 Then('{word} is in the room as {word}', async ({ actorCalled }, person: string, name: string) => {
   await expect(actorCalled(person).answer(YouInTheBar(name))).toBeVisible();
