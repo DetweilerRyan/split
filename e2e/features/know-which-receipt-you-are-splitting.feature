@@ -21,13 +21,13 @@ Feature: Know which receipt you're splitting, on any phone
     Scenario: The room is titled by the meal and the restaurant
       Given Claude read the meal on the receipt as "Late dinner"
       And Claude created a receipt room
-      When Alice opens the room link Claude was given
+      When Alice joins the receipt room Claude created
       Then Alice reads "Late dinner at Trattoria Luigi del Porto Vecchio" as the room's title
 
     Scenario Outline: The whole room, its long title included, fits on a <phone>
       Given Claude read the meal on the receipt as "Late dinner"
       And Claude created a receipt room
-      When Alice opens the room link Claude was given on a <phone>
+      When Alice joins the receipt room Claude created on a <phone>
       Then Alice sees the whole room, title included, without moving it sideways
 
       Examples:
@@ -37,7 +37,7 @@ Feature: Know which receipt you're splitting, on any phone
 
     Scenario: A receipt with no meal is titled by the restaurant alone
       Given Claude created a receipt room
-      When Alice opens the room link Claude was given
+      When Alice joins the receipt room Claude created
       Then Alice reads "Trattoria Luigi del Porto Vecchio" as the room's title
 
     Scenario: The restaurant's details bring back where the meal was
@@ -51,7 +51,7 @@ Feature: Know which receipt you're splitting, on any phone
     Background:
       Given Claude has read a receipt with 40 items for "Alice" and "Bob"
       And Claude created a receipt room
-      And Alice opened the room link Claude was given on a small phone
+      And Alice joined the receipt room Claude created on a small phone
 
     Scenario: Who you are and sharing stay in reach at the end of a long receipt
       When Alice moves down to the last item
@@ -68,5 +68,5 @@ Feature: Know which receipt you're splitting, on any phone
         | item   | price |
         | Burger | 12.00 |
       And Claude created a receipt room
-      When Alice opens the room link Claude was given on a small phone
+      When Alice joins the receipt room Claude created on a small phone
       Then Alice sees a code near the top of the room that the others at the table can scan to join

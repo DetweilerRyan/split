@@ -13,6 +13,7 @@ import {
   BeRefusedAReceiptRoom,
   CreateReceiptRoom,
   GiveIds,
+  JoinAsThemselves,
   JoinFullRoomOf,
   JoinRoomOf,
   MoveToLastItem,
@@ -43,9 +44,23 @@ When(
 );
 
 When(
-  '{word} opens/opened the room link {word} was given on a {phone}',
+  '{word} joins/joined the receipt room {word} created',
+  async ({ actorCalled }, person: string, assistant: string) => {
+    await actorCalled(person).attemptsTo(
+      OpenRoomLinkFrom(actorCalled(assistant)),
+      JoinAsThemselves,
+    );
+  },
+);
+
+When(
+  '{word} joins/joined the receipt room {word} created on a {phone}',
   async ({ actorCalled }, person: string, assistant: string, phone: Phone) => {
-    await actorCalled(person).attemptsTo(UsePhone(phone), OpenRoomLinkFrom(actorCalled(assistant)));
+    await actorCalled(person).attemptsTo(
+      UsePhone(phone),
+      OpenRoomLinkFrom(actorCalled(assistant)),
+      JoinAsThemselves,
+    );
   },
 );
 
@@ -54,7 +69,7 @@ Given(
   async ({ actorCalled }, host: string, guest: string, assistant: string) => {
     const claude = actorCalled(assistant);
     await claude.attemptsTo(CreateReceiptRoom);
-    await actorCalled(host).attemptsTo(OpenRoomLinkFrom(claude));
+    await actorCalled(host).attemptsTo(OpenRoomLinkFrom(claude), JoinAsThemselves);
     await actorCalled(guest).attemptsTo(JoinRoomOf(actorCalled(host)));
   },
 );

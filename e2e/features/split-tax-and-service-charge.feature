@@ -27,7 +27,7 @@ Feature: Split tax and service charge by what each person claimed
   Rule: Tax and service charge are unclaimed until an item is claimed
 
     Scenario: Tax and service charge are unclaimed until someone claims an item
-      When Alice opens the room link Claude was given
+      When Alice joins the receipt room Claude created
       Then Alice sees "$16.00 + $1.60 tax + $2.00 service charge" unclaimed
 
     Scenario: A claim takes tax and service charge out of what is unclaimed

@@ -1,13 +1,14 @@
 import { expect } from '@playwright/test';
 import { Then, When } from '../screenplay/fixtures';
 import { RestaurantDetails } from '../screenplay/questions';
-import { OpenDetailsFromTheHeading, OpenRoomLinkFrom } from '../screenplay/tasks';
+import { JoinAsThemselves, OpenDetailsFromTheHeading, OpenRoomLinkFrom } from '../screenplay/tasks';
 
 When(
   '{word} opens the restaurant details from the top of the room {word} created',
   async ({ actorCalled }, person: string, assistant: string) => {
     await actorCalled(person).attemptsTo(
       OpenRoomLinkFrom(actorCalled(assistant)),
+      JoinAsThemselves,
       OpenDetailsFromTheHeading,
     );
   },

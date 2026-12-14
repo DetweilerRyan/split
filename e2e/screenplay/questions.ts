@@ -36,6 +36,43 @@ export function ShareInTheBar({ page }: Actor): Locator {
   return page.getByRole('banner').getByRole('button', { name: 'Share', exact: true });
 }
 
+/** Who the room's bar says you are: the bar starts with your name, which opens who you are. */
+export function YouInTheBar({ page }: Actor): Locator {
+  return page.getByRole('banner').getByRole('button').first();
+}
+
+/** The joining screen, which asks who you are before you're in the room. */
+export function JoiningScreen({ page }: Actor): Locator {
+  return page
+    .getByRole('main')
+    .filter({ has: page.getByRole('heading', { level: 1, name: 'Who are you?' }) });
+}
+
+/** The names on the receipt the joining screen offers to choose from, in its order. */
+export function NamesToChoose({ page }: Actor): Locator {
+  return page
+    .getByRole('region', { name: 'Or choose your name on the receipt' })
+    .getByRole('button');
+}
+
+/** The name `person` on the joining screen, whether or not someone is using it now. */
+export function NameToChoose(person: string): Question<Locator> {
+  return ({ page }) =>
+    page
+      .getByRole('region', { name: 'Or choose your name on the receipt' })
+      .getByRole('button', { name: new RegExp(`^${literally(person)}(, here now)?$`) });
+}
+
+/** The names in a table's order. Rows are a data table's, with a "person" column. */
+export function NamesOf(rows: readonly TableRow[]): readonly string[] {
+  return rows.map((row) => cell(row, 'person', 'people'));
+}
+
+/** The question the joining screen asks when a name typed is already on the receipt. */
+export function IsThatYouQuestion({ page }: Actor): Locator {
+  return page.getByRole('dialog');
+}
+
 /** What a screen reader hears of the room's status, such as how many people are here. */
 export function RoomStatus({ page }: Actor): Locator {
   return page.getByRole('banner').getByRole('status');
@@ -62,11 +99,7 @@ function isOnScreen(control: Locator): Promise<boolean> {
 export async function ControlsOutOfReach(actor: Actor): Promise<readonly string[]> {
   const bar = actor.page.getByRole('banner');
   const controls: readonly (readonly [string, Locator])[] = [
-    // The bar names whoever the room knows you as, or asks who you are.
-    [
-      "who's at the table",
-      bar.getByRole('button', { name: new RegExp(`^(${actor.name}|Who are you\\?)$`) }),
-    ],
+    ["who's at the table", actor.answer(YouInTheBar)],
     ["the room's menu", bar.getByRole('button', { name: 'More actions', exact: true })],
     ['Share', actor.answer(ShareInTheBar)],
   ];

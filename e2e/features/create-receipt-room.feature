@@ -17,7 +17,7 @@ Feature: Create a receipt room through the MCP server
 
     Scenario: The link opens a room holding the receipt
       When Claude creates a receipt room
-      Then Alice sees the items, unclaimed, at these prices on opening the room link Claude was given:
+      Then Alice sees the items, unclaimed, at these prices on joining the receipt room Claude created:
         | item   | price  |
         | Burger | $12.00 |
         | Fries  | $4.00  |
@@ -26,12 +26,12 @@ Feature: Create a receipt room through the MCP server
     Scenario: The room shows when the receipt was paid
       Given Claude read the time on the receipt as "Tue, Nov 24, 7:45 PM"
       And Claude created a receipt room
-      When Alice opens the room link Claude was given
+      When Alice joins the receipt room Claude created
       Then Alice reads that the receipt was paid on "Tuesday, November 24 · 7:45 PM"
 
     Scenario: The receipt's details name the room that's open
       Given Claude created a receipt room
-      And Alice opened the room link Claude was given
+      And Alice joined the receipt room Claude created
       When Alice opens the restaurant details window
       Then Alice reads the open room's id in the details of "Luigi's"
 
@@ -44,7 +44,7 @@ Feature: Create a receipt room through the MCP server
         | item  | id     |
         | Fries | item-2 |
       When Claude creates a receipt room
-      Then Alice sees the items, unclaimed, at these prices on opening the room link Claude was given:
+      Then Alice sees the items, unclaimed, at these prices on joining the receipt room Claude created:
         | item   | price  |
         | Burger | $12.00 |
         | Fries  | $4.00  |

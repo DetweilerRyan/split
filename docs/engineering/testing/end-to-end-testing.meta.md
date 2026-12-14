@@ -77,7 +77,7 @@ Researched and settled on [#72](https://github.com/DetweilerRyan/split/issues/72
   - **Run in both projects on 2026-12-01,** with and without `Temporal`, since the second run loads the same pages on the polyfill. A `@no-browser` scenario has no page to scan.
 - **The window scenarios open each window through the room,** as people do, and scan it while it's open.
   - **Not taken:** scanning a window in isolation with `include()`. It would miss how the window and the page behind it fit together, such as the backdrop.
-  - **The identity window's opener:** on 2026-12-01, the app bar named whoever the room knew you as, or asked "Who are you?", so the task accepted either. That's narrower than the note above that no stable name finds the button.
+  - **The identity window's opener:** on 2026-12-01, the app bar named whoever the room knew you as, or asked "Who are you?", so the task accepted either. That's narrower than the note above that no stable name finds the button. Since #339, on 2026-12-14, nobody is in the room until they've said who they are, so the bar always starts with your name, and the task opens the window from the bar's first button.
 - **WCAG 2.0, 2.1 and 2.2 at A and AA; no `best-practice` yet.**
   - **Why:** Playwright's example uses the WCAG 2.0 and 2.1 tags, matching Accessibility Insights. `wcag22aa` is the common addition for a WCAG 2.2 AA target ([Pa11y #666](https://www.github.com/pa11y/pa11y/issues/666)), and it adds target size, which matters on a phone. Every source treats `best-practice` as opt-in.
   - **Reopen when:** the WCAG set has passed for a while. Then try `best-practice`, whose `region` rule wants all content in landmarks.

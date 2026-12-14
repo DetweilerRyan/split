@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
 import { Then, When } from '../screenplay/fixtures';
 import { ItemRow, ItemRows, UnclaimedLines } from '../screenplay/questions';
-import { Claim, OpenRoomLinkFrom, RemoveItem } from '../screenplay/tasks';
+import { Claim, JoinAsThemselves, OpenRoomLinkFrom, RemoveItem } from '../screenplay/tasks';
 
 When('{word} claims/claimed {string}', async ({ actorCalled }, person: string, item: string) => {
   await actorCalled(person).attemptsTo(Claim(item));
@@ -11,7 +11,11 @@ When('{word} claims/claimed {string}', async ({ actorCalled }, person: string, i
 When(
   '{word} claims/claimed {string} in the room {word} created',
   async ({ actorCalled }, person: string, item: string, assistant: string) => {
-    await actorCalled(person).attemptsTo(OpenRoomLinkFrom(actorCalled(assistant)), Claim(item));
+    await actorCalled(person).attemptsTo(
+      OpenRoomLinkFrom(actorCalled(assistant)),
+      JoinAsThemselves,
+      Claim(item),
+    );
   },
 );
 
@@ -23,10 +27,10 @@ When(
 );
 
 Then(
-  '{word} sees the items, unclaimed, at these prices on opening the room link {word} was given:',
+  '{word} sees the items, unclaimed, at these prices on joining the receipt room {word} created:',
   async ({ actorCalled }, person: string, assistant: string, table: DataTable) => {
     const actor = actorCalled(person);
-    await actor.attemptsTo(OpenRoomLinkFrom(actorCalled(assistant)));
+    await actor.attemptsTo(OpenRoomLinkFrom(actorCalled(assistant)), JoinAsThemselves);
     await expect(actor.answer(ItemRows)).toHaveText(UnclaimedLines(table.hashes()));
   },
 );
