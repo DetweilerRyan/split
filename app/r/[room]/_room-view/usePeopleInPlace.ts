@@ -94,15 +94,10 @@ export function usePeopleInPlace<Person extends { readonly id: string }>(
   const [list, setList] = useState<HTMLElement | null>(null);
   const { sheet, scrolling } = useHeld(list, scheduler);
   const { lineup, lastQuiet } = useLineup(people, loading, sheet || scrolling);
-  // A quiet lineup shows at once; any other, as a transition. A quiet one isn't deferred: its
-  // deferred render would be a transition too, in which React plays the rows' update animations,
-  // though nothing moved. Until a transition commits, the last quiet lineup shows.
+  // A quiet lineup isn't deferred: its deferred render would be a transition too, in which React
+  // plays the rows' update animations, though nothing moved.
   const deferred = useDeferredValue(lineup.quiet ? null : lineup);
-  const shown = lineup.quiet
-    ? lineup
-    : deferred === null || deferred.n < lastQuiet.n
-      ? lastQuiet
-      : deferred;
+  const shown = lineupShown(lineup, deferred, lastQuiet);
   const [placed, setPlaced] = usePlaced(shown, removedHere);
   // What a person's row shows changes in place, from `people`, at once.
   const now = new Map(people.map((person) => [person.id, person]));
@@ -118,6 +113,19 @@ export function usePeopleInPlace<Person extends { readonly id: string }>(
     gapMotion: loading ? still : gapAnimated,
     listRef: setList,
   };
+}
+
+/**
+ * The lineup to show: a quiet `lineup` at once; any other once `deferred` reaches it, as a
+ * transition. Until then, the last quiet lineup, unless `deferred` is a later one.
+ */
+function lineupShown<Person>(
+  lineup: Lineup<Person>,
+  deferred: Lineup<Person> | null,
+  lastQuiet: Lineup<Person>,
+): Lineup<Person> {
+  if (lineup.quiet) return lineup;
+  return deferred === null || deferred.n < lastQuiet.n ? lastQuiet : deferred;
 }
 
 /**
