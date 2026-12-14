@@ -20,7 +20,6 @@ export const receipt = {
 export const alice = participantNamed('Alice', 0);
 export const bob = participantNamed('Bob', 1);
 export const carol = participantNamed('Carol', 2);
-export const dana = participantNamed('Dana', 3);
 
 /** A list longer than the screen. */
 export const guests = Array.from({ length: 14 }, (_, index) =>

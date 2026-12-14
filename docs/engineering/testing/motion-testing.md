@@ -2,7 +2,7 @@
 
 ## What this kind of test is
 
-A test that records, seeks or times the animations a page plays, or emulates reduced motion. Its file is `<module>.motion.browser.test.tsx`, beside the module it covers, or `.ts` when it holds no JSX. It runs in Vitest's `browser` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it.
+A test that records, seeks or times the animations a page plays, or emulates reduced motion, is a motion test. Its file is `<module>.motion.browser.test.tsx`, beside the module it covers, or `<module>.motion.browser.test.ts` when it holds no JSX. It runs in Vitest's `browser` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it.
 
 A motion test is a [component or hook test](component-and-hook-testing.md) too, and follows that document's rules as well as this one's. [React](../react.md#motion) says how motion is written, and [Layout and motion](../../user-experience/layout-and-motion.md#animation) says which motion to use.
 
@@ -10,7 +10,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 [Testing conventions](testing-conventions.md) apply as written, with these for motion tests:
 
-- **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For an animation, its name, duration and easing, against the tokens:
+- **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For an animation, check its name, duration and easing against the tokens, as [Writing one](#writing-one) says:
 
   ```ts
   // ✅ Specific: the slide that played, against its tokens
@@ -20,21 +20,20 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   expect(played.length).toBeGreaterThan(0);
   ```
 
-- **Run it in a real browser.** It reads the page's animations, which only a browser plays.
-
 ## Rules of its own
 
 ### When to write one
 
-- **Put a test in the module's `<module>.motion.browser.test.tsx` when it records, seeks or times animations, or emulates reduced motion.** The technique decides, not the feature.
+- **Put each motion test in its module's motion file.** The technique decides, not the feature.
 - **Keep a test that checks only the outcome in the module's other browser test.** Do so even when motion produces the outcome, such as a gap held until the person scrolls.
+- **Waiting for animations to finish, then checking only the outcome, doesn't make a test a motion test.** [Component and hook testing](component-and-hook-testing.md#writing-one) owns that wait.
 
   ```ts
   // ✅ In VoucherList.motion.browser.test.tsx: it records what the change plays
   it('fades out a voucher another phone redeems', async () => {
     const played = animationsWithin(SETTLES_MS);
     redeemElsewhere('SPRING10');
-    expect(fades(await played)).toStrictEqual(['voucher-fade-out']);
+    expect((await played).map(({ name }) => name)).toStrictEqual(['voucher-fade-out']);
   });
 
   // ✅ In VoucherList.browser.test.tsx: it checks only where the vouchers end up
@@ -67,10 +66,10 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - It returns CSS animations and transitions, and a view transition's animations on its pseudo-elements.
   - No event announces a view transition's animations, so read the page at every frame.
 - **Record what a change plays over a fixed window, started before the change.** A view transition starts a few frames after the change, so one look can miss it.
-  - **This window is the one exception to [component and hook testing](component-and-hook-testing.md#writing-one)'s ban on waits, sleeps and retry loops of your own.**
+  - **This window is an exception to [component and hook testing](component-and-hook-testing.md#writing-one)'s ban on waits, sleeps and retry loops of your own.**
   - **Make the window long enough for any animation the change could play to start and finish.**
-  - **Never sleep before asserting on the page's state.** Await the animations, as below.
-- **Check which animations play by name, and their duration and easing against the tokens.** Read each token from the page's computed style, so the test follows the stylesheet.
+  - **Never sleep before asserting on the page's state.** Wait for the animations to finish, as [component and hook testing](component-and-hook-testing.md#writing-one) says.
+- **Read each token from the page's computed style,** so the test follows the stylesheet.
   - **Compare a `linear()` easing by its stops' outputs.** The browser may write in where each stop falls. This holds while the tokens' stops are evenly spaced, as they are.
 
   ```ts
@@ -102,19 +101,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   await new Promise((resolve) => setTimeout(resolve, 200));
   ```
 
-- **Wait for animations to finish before asserting on what they leave, not for time to pass.** Await each animation's `finished`, or poll until none is running. An assertion made while a change plays sees a valid in-between state, and flakes.
-
-  ```ts
-  // ✅ Waits for what plays
-  await expect
-    .poll(() => document.getAnimations().filter(({ playState }) => playState === 'running'))
-    .toStrictEqual([]);
-
-  // ❌ Waits for a guess at how long it plays
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-  ```
-
-- **Test reduced motion on its own, with `commands.emulateReducedMotion(true)`.** Turn it off in `onTestFinished`. Check each animation's duration and easing under it, against the tokens.
+- **Test reduced motion on its own, with `commands.emulateReducedMotion(true)`.** Turn it off in `onTestFinished`. Check each animation's duration under it.
 
   ```ts
   // ✅ The fade under reduced motion, against its token
@@ -142,7 +129,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - Wrong: a test that compares that screenshot's pixels with a stored image of the frame.
 - **Compare pixels in a test only to check that one thing stays drawn over another as it moves.**
   - Take a screenshot before the change.
-  - Pause the animations once the movement has started, and take another.
+  - Pause the animations once the movement has started, and take another. Any frame mid-movement will do, so there's no need to seek.
   - Take both in the same run.
   - Compare the two at chosen points on a solid area of the thing that stays drawn, never against a stored baseline.
   - Wrong: comparing the whole screenshot, or a whole region, to check that a bar is "drawn over" the list.
@@ -152,7 +139,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 ### When one fails
 
-[Fixing a bug](testing-conventions.md#fixing-a-bug) in testing conventions applies as written. When one flakes, look for an assertion made while a change plays, and wait for the animations, as [Writing one](#writing-one) says.
+[When one fails](component-and-hook-testing.md#when-one-fails) in component and hook testing applies as written, a flaking test included.
 
 ## Changing this document
 
