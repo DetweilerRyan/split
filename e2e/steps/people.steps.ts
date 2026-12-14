@@ -1,12 +1,7 @@
-import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
 import { Given, Then, When } from '../screenplay/fixtures';
-import {
-  NamesInOrder,
-  NamesListed,
-  PeopleOnTheReceipt,
-  PersonOnTheReceipt,
-} from '../screenplay/questions';
+import { expect } from '../screenplay/matchers';
+import { NamesInOrder, PeopleNamed, PeopleOnTheReceipt } from '../screenplay/questions';
 import {
   GetTheConnectionBack,
   JoinHereWithNewName,
@@ -62,15 +57,19 @@ Then(
 );
 
 Then(
-  '{word} and {word} see the people on the receipt in the same order',
+  '{word} sees {string} and {string} among the people on the receipt',
+  async ({ actorCalled }, person: string, name: string, other: string) => {
+    await expect(actorCalled(person).answer(PeopleNamed(name, other))).toHaveCount(2);
+  },
+);
+
+// Which of two people who joined at the same moment is listed first depends on their ids, so this
+// checks only that both phones list everyone alike.
+Then(
+  '{word} sees the people on the receipt in the same order as {word}',
   async ({ actorCalled }, person: string, other: string) => {
-    const [one, two] = [actorCalled(person), actorCalled(other)];
-    // Which of two people who joined at the same moment is listed first depends on their ids, so
-    // only that both are listed, and that both phones list everyone alike, is checked.
-    for (const name of [person, other]) {
-      await expect(one.answer(PersonOnTheReceipt(name))).toBeVisible();
-    }
-    const listed = await one.answer(NamesListed);
-    await expect(two.answer(PeopleOnTheReceipt)).toHaveText([...listed]);
+    await expect(actorCalled(person).answer(PeopleOnTheReceipt)).toListTheSameAs(
+      actorCalled(other).answer(PeopleOnTheReceipt),
+    );
   },
 );
