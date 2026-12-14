@@ -3,7 +3,7 @@
 
 /** What `createDeviceStorage` reads of the browser's window: its storage, and its events. */
 type StorageWindow = Pick<Window, 'addEventListener' | 'removeEventListener'> & {
-  readonly localStorage: Pick<Storage, 'getItem' | 'setItem'>;
+  readonly localStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 };
 
 /**

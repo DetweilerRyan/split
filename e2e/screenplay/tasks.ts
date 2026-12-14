@@ -7,6 +7,7 @@ import {
   JoiningScreen,
   NameToChoose,
   ReceiptHeading,
+  RememberedNameQuestion,
   RoomLinkFrom,
   RoomStatus,
   ShareInTheBar,
@@ -174,7 +175,12 @@ export function OpenRoomLinkFrom(assistant: Actor): Task {
     const roomId = parseRoomPath(new URL(page.url()).pathname);
     if (roomId === null) throw new Error(`No room is open at ${page.url()}.`);
     actor.remember('roomId', roomId);
-    await expect(actor.answer(JoiningScreen).or(page.getByRole('banner'))).toBeVisible();
+    await expect(
+      actor
+        .answer(JoiningScreen)
+        .or(actor.answer(RememberedNameQuestion))
+        .or(page.getByRole('banner')),
+    ).toBeVisible();
   };
 }
 
@@ -255,6 +261,97 @@ export function JoinAsADifferent(name: string, apart: string): Task {
       .fill(apart);
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await BeInTheRoomAs(apart)(actor);
+  };
+}
+
+/** Whether a join leaves the phone remembering the name, as a scenario says it. */
+export const rememberings = ['remembering it', 'without remembering it'] as const;
+export type Remembering = (typeof rememberings)[number];
+
+/** Ticks "Remember my name on this phone", or leaves it unticked, as `remembering` says. */
+function ChooseRemembering(remembering: Remembering): Task {
+  return async ({ page }) => {
+    await page
+      .getByRole('checkbox', { name: 'Remember my name on this phone' })
+      .setChecked(remembering === 'remembering it');
+  };
+}
+
+/** Reads a small receipt from Burger Barn with nobody on it, to make another room of. */
+const ReadAnotherReceipt = ReadReceipt({
+  title: 'Burger Barn',
+  people: [],
+  total: '9.00',
+  items: [{ item: 'Big Mac', price: '9.00' }],
+});
+
+/**
+ * Has `assistant` make another receipt room, then opens it and joins as `name`, a name nobody
+ * there has, ticking "Remember my name on this phone" or not. A phone that remembers a name is
+ * asked about it first, and chooses another.
+ */
+export function JoinAnotherRoomAs(assistant: Actor, name: string, remembering: Remembering): Task {
+  return async (actor) => {
+    await assistant.attemptsTo(ReadAnotherReceipt, CreateReceiptRoom);
+    await OpenRoomLinkFrom(assistant)(actor);
+    const { page } = actor;
+    if (await actor.answer(RememberedNameQuestion).isVisible()) {
+      await page.getByRole('button', { name: 'Use a different name', exact: true }).click();
+    }
+    await page.getByRole('textbox', { name: 'Your name' }).fill(name);
+    await ChooseRemembering(remembering)(actor);
+    await page.getByRole('button', { name: 'Join', exact: true }).click();
+    await BeInTheRoomAs(name)(actor);
+  };
+}
+
+/** Joins as `name`: chosen from the names on the receipt if it's there, or typed if it isn't. */
+export function JoinWithName(name: string): Task {
+  return async (actor) => {
+    if ((await actor.answer(NameToChoose(name)).count()) > 0) {
+      await JoinAs(name)(actor);
+      return;
+    }
+    await TypeNameAndJoin(name)(actor);
+    await BeInTheRoomAs(name)(actor);
+  };
+}
+
+/** Says yes when asked whether to join with `name`, the name this phone remembers. */
+export function AgreeToJoinAs(name: string): Task {
+  return async (actor) => {
+    await actor.page.getByRole('button', { name: `Yes, join as ${name}`, exact: true }).click();
+    await BeInTheRoomAs(name)(actor);
+  };
+}
+
+/** Says they're the `name` on the receipt, when asked about the name this phone remembers. */
+export function SayTheyAreThe(name: string): Task {
+  return async (actor) => {
+    await actor.page.getByRole('button', { name: `Yes, I'm that ${name}`, exact: true }).click();
+    await BeInTheRoomAs(name)(actor);
+  };
+}
+
+/** Asked about `remembered`, chooses another name, and joins with `name`, typed. */
+export function JoinWithNewNameInstead(name: string, remembered: string): Task {
+  return async (actor) => {
+    const { page } = actor;
+    await expect(actor.answer(RememberedNameQuestion)).toHaveAccessibleName(
+      `Join as ${remembered}?`,
+    );
+    await page.getByRole('button', { name: 'Use a different name', exact: true }).click();
+    await TypeNameAndJoin(name)(actor);
+    await BeInTheRoomAs(name)(actor);
+  };
+}
+
+/** Waits until the actor's room shows `others` here with them, so what each added has arrived. */
+export function SeeEveryoneHere(others: readonly Actor[]): Task {
+  return async (actor) => {
+    await expect(actor.answer(RoomStatus)).toHaveText(
+      others.length === 0 ? 'Only you here' : `${others.length + 1} people here`,
+    );
   };
 }
 

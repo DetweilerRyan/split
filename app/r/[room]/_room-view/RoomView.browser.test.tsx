@@ -11,6 +11,7 @@ import { amountSchema } from '@/domain/money/amount';
 import { type RoomSlots, RoomView } from './RoomView';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
+import { REMEMBERED_NAME_KEY, createRememberedName } from '@/sync/rememberedName';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { storeOver } from '@/sync/receiptStore.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
@@ -169,23 +170,35 @@ function shareSheet() {
   return document.querySelector('dialog[aria-label="Share"]');
 }
 
-/** The joining screen: what the room tells it, and a way to take each way in. */
+/**
+ * The joining screen: what the room tells it, and a way to take each way in, forgetting the name
+ * this phone remembers or remembering the one joined with.
+ */
 function FakeJoining(props: PropsOf<'joining'>) {
   const { room } = props;
   return (
     <main aria-label="Joining">
       <p>Joining while {room.status}</p>
+      <p>Remembers {props.rememberedName ?? 'no name'}</p>
       {room.status === 'online' && (
         <p>Here now: {room.hereNow.length === 0 ? 'nobody' : room.hereNow.join(', ')}</p>
       )}
       {room.status !== 'opening' &&
         room.people.map((person) => (
-          <button key={person.id} onClick={() => props.onJoinAs(person.id, 'forget')}>
-            Join as {person.name}
-          </button>
+          <span key={person.id}>
+            <button onClick={() => props.onJoinAs(person.id, 'forget')}>
+              Join as {person.name}
+            </button>
+            <button onClick={() => props.onJoinAs(person.id, 'remember')}>
+              Join as {person.name}, remembering
+            </button>
+          </span>
         ))}
       <button onClick={() => props.onJoinWithNewName('Jamie', 'forget')}>
         Join with a new name
+      </button>
+      <button onClick={() => props.onJoinWithNewName(' Jamie ', 'remember')}>
+        Join with a new name, remembering
       </button>
     </main>
   );
@@ -221,11 +234,12 @@ const fakeSlots: RoomSlots = {
 
 /**
  * The room over a receipt for `names`, on a phone that saved `saved` as who it is in the room, or
- * nothing when it's `null`.
+ * nothing when it's `null`, and that remembers `remembered` across rooms, or no name.
  */
 async function renderRoom(
   names: readonly string[] = ['Alex', 'Sam'],
   saved: string | null = 'p-alex',
+  remembered: string | null = null,
 ) {
   // The heading's details have no setter, as only an assistant writes them, so they go straight
   // into the room's document, as the assistant's room holds them.
@@ -245,13 +259,16 @@ async function renderRoom(
   // The toast's scheduler stands still until a test advances it, so a toast stays up for as long
   // as a test checks it.
   const scheduler = fakeScheduler();
+  const device = fakeDevice({
+    ...(saved === null ? {} : { [`splitsmart-user-${roomId}`]: saved }),
+    ...(remembered === null ? {} : { [REMEMBERED_NAME_KEY]: remembered }),
+  });
   const deps = {
     connection: { store, setIdentity: vi.fn() },
     clipboard,
     scheduler,
-    savedIdentity: createSavedIdentity({
-      device: fakeDevice(saved === null ? {} : { [`splitsmart-user-${roomId}`]: saved }),
-    }),
+    savedIdentity: createSavedIdentity({ device }),
+    rememberedName: createRememberedName({ device }),
   };
   // A German viewer, so a test sees the copied summary isn't in the test browser's own locale.
   const screen = await render(
@@ -280,7 +297,7 @@ async function renderRoom(
       requestAnimationFrame(() => resolve());
     });
   }
-  return { screen, store, button, dialog, clipboard, advanceTimers };
+  return { screen, store, device, button, dialog, clipboard, advanceTimers };
 }
 
 describe('RoomView', () => {
@@ -344,6 +361,49 @@ describe('RoomView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Join with a new name' }));
     await expect.element(screen.getByText('You are p-jamie')).toBeVisible();
     await expect.element(screen.getByText('Cards for 3 people')).toBeVisible();
+  });
+
+  it('gives the joining screen the name this phone remembers, following another tab', async () => {
+    const { screen, device } = await renderRoom(['Alex', 'Sam'], null, 'Big Mac Mia');
+    await expect.element(screen.getByText('Remembers Big Mac Mia')).toBeVisible();
+    device.anotherTabWrites(REMEMBERED_NAME_KEY, 'Mia M.');
+    await expect.element(screen.getByText('Remembers Mia M.')).toBeVisible();
+  });
+
+  it('remembers the name of the person joined as, in place of the one before', async () => {
+    const { screen, store, device } = await renderRoom(['Alex', 'Sam'], null, 'Big Mac Mia');
+    store.setWhoIsHere({ status: 'online', here: [] });
+    await userEvent.click(screen.getByRole('button', { name: 'Join as Sam, remembering' }));
+    await expect.element(screen.getByText('You are p-sam')).toBeVisible();
+    expect(device.items.get(REMEMBERED_NAME_KEY)).toBe('Sam');
+  });
+
+  it('remembers a new name as the receipt has it', async () => {
+    const { screen, store, device } = await renderRoom(['Alex', 'Sam'], null);
+    store.setWhoIsHere({ status: 'online', here: [] });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Join with a new name, remembering' }),
+    );
+    await expect.element(screen.getByText('You are p-jamie')).toBeVisible();
+    expect(device.items.get(REMEMBERED_NAME_KEY)).toBe('Jamie');
+  });
+
+  it.each(['Join as Sam', 'Join with a new name'])(
+    'forgets the name remembered before on "%s" without remembering',
+    async (way) => {
+      const { screen, store, device } = await renderRoom(['Alex', 'Sam'], null, 'Big Mac Mia');
+      store.setWhoIsHere({ status: 'online', here: [] });
+      await userEvent.click(screen.getByRole('button', { name: way, exact: true }));
+      await expect.element(screen.getByRole('main', { name: 'Joining' })).not.toBeInTheDocument();
+      expect(device.items.has(REMEMBERED_NAME_KEY)).toBe(false);
+    },
+  );
+
+  it('keeps the name remembered when the phone goes straight in, as who it was here', async () => {
+    const { screen, device } = await renderRoom(['Alex', 'Sam'], 'p-sam', 'Big Mac Mia');
+    await expect.element(screen.getByText('You are p-sam')).toBeVisible();
+    await expect.element(screen.getByRole('main', { name: 'Joining' })).not.toBeInTheDocument();
+    expect(device.items.get(REMEMBERED_NAME_KEY)).toBe('Big Mac Mia');
   });
 
   it('shows the joining screen again once you remove who you are, and joining again brings back nothing that was open', async () => {

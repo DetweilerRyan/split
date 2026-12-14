@@ -10,6 +10,7 @@ import {
   participantNamed,
   storeHolding,
 } from '@/sync/receiptStore.testing';
+import { createRememberedName } from '@/sync/rememberedName';
 import { createSavedIdentity, savedIdentityKey } from '@/sync/savedIdentity';
 import type { RateFetcher } from './exchangeRateState';
 import { fakeRateFetcher } from './exchangeRateState.testing';
@@ -71,6 +72,7 @@ function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
       clipboard: { writeText: () => Promise.resolve() },
       scheduler,
       savedIdentity: createSavedIdentity({ device }),
+      rememberedName: createRememberedName({ device }),
     };
     const slots = roomSlots(roomId, { store, rateFetcher, now, scheduler }, slotsConfig);
     return { deps, slots };
