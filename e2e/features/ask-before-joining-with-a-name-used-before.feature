@@ -51,12 +51,17 @@ Feature: Ask before joining with a name used before
       When Mia agrees to join as "Big Mac Mia"
       Then Mia is in the room as Big Mac Mia
 
-  Rule: A name remembered that's on the receipt is asked about, as if typed
+  Rule: A name remembered that's on the receipt is asked about up front
 
-    Scenario: Saying yes to a name on the receipt asks whether it's you
+    Scenario: Opening the link with a name remembered that's on the receipt asks whether it's you
       Given Bob joined another receipt room as "Bob", remembering it
-      When Bob agrees to join as "Bob"
+      When Bob opens the room link Claude was given
       Then Bob is asked whether they're the "Bob" on the receipt
+
+    Scenario: Saying it's you joins as the person on the receipt
+      Given Bob joined another receipt room as "Bob", remembering it
+      When Bob says they're the "Bob" on the receipt
+      Then Bob is in the room as Bob
 
   Rule: Nobody else sees a name remembered unless it's chosen
 
