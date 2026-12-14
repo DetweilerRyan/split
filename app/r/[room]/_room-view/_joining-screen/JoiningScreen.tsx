@@ -64,8 +64,9 @@ type JoiningScreenProps = {
   /** Joins with a name nobody on the receipt has, as typed. */
   readonly onJoinWithNewName: (name: string) => void;
   /**
-   * What times the wait before opening shows its progress, and the gap before a refusal is said
-   * again, as `useRefusal` says. Pass the same one on every render.
+   * What times the screen's waits: before opening shows its progress, before a saved copy's names
+   * show while the room hasn't answered, before reconnecting is said, and the gap before a refusal
+   * is said again, as `useRefusal` says. Pass the same one on every render.
    */
   readonly scheduler: Pick<Scheduler, 'after'>;
   readonly config: JoiningScreenConfig;
@@ -82,7 +83,7 @@ export type JoiningScreenConfig = {
   readonly progressAfterMs: number;
   /**
    * How long, in milliseconds, a phone holding a saved copy waits for the room to answer before it
-   * shows that copy as offline.
+   * shows the names from that copy, saying it can't reach the receipt.
    */
   readonly offlineAfterMs: number;
   /**
@@ -197,8 +198,9 @@ const noNote: ConnectionNote = { kind: 'none', text: '' };
 /**
  * What the screen says of the connection when it can't show who's here now. Offline, and while it
  * can't reach the room, it says so at once. Reconnecting, it says the names marked are as of when
- * this phone lost touch, only once that has lasted `settlesMs`, as the room's bar does, so a brief
- * drop says nothing.
+ * this phone lost touch, as the room's bar does: only once that has lasted `settlesMs`, so a brief
+ * drop says nothing, and until being back online has lasted as long, so a connection that comes and
+ * goes doesn't say it again.
  */
 function useConnectionNote(
   presence: Presence | null,
@@ -217,7 +219,10 @@ function reconnectingWords(presence: Presence | null): string {
     : 'Reconnecting. The names marked were here when this phone lost touch.';
 }
 
-/** The note for `presence`, given what reconnecting has said once it lasted: `settled`. */
+/**
+ * The note for `presence`, given what reconnecting says once a change to it has lasted: `settled`.
+ * Out of touch, it says so at once; otherwise it says what has settled, as the bar does.
+ */
 function noteFor(presence: Presence | null, settled: string): ConnectionNote {
   switch (presence?.status) {
     case 'offline':
@@ -231,10 +236,9 @@ function noteFor(presence: Presence | null, settled: string): ConnectionNote {
         text: "We can't reach the receipt right now, so we can't see who's here. You can still choose your name.",
       };
     case 'reconnecting':
-      return settled === '' ? noNote : { kind: 'reconnecting', text: settled };
     case 'online':
     case undefined:
-      return noNote;
+      return settled === '' ? noNote : { kind: 'reconnecting', text: settled };
   }
 }
 

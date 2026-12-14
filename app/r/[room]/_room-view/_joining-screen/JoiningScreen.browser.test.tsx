@@ -18,7 +18,10 @@ const bob = participantNamed('Bob', 1);
 const REFUSAL_GAP_MS = 100;
 /** How long opening waits before showing its progress, as a test sets it. */
 const PROGRESS_AFTER_MS = 400;
-/** How long a saved copy waits for the room before it shows as offline, as a test sets it. */
+/**
+ * How long a saved copy waits for the room before its names show, saying the receipt can't be
+ * reached, as a test sets it.
+ */
 const OFFLINE_AFTER_MS = 5000;
 /** How long reconnecting must last before the screen says so, as a test sets it. */
 const STATUS_SETTLES_MS = 2000;
@@ -261,7 +264,9 @@ describe('JoiningScreen', () => {
     await expect
       .element(screen.getByRole('button', { name: 'Alice, here a moment ago', exact: true }))
       .toBeInTheDocument();
+    await expect.element(status).toHaveTextContent('');
     wait(STATUS_SETTLES_MS - 1);
+    await expect.element(status).toHaveTextContent('');
     await show(online);
     wait(STATUS_SETTLES_MS);
     await expect.element(status).toHaveTextContent('');
@@ -270,6 +275,30 @@ describe('JoiningScreen', () => {
     await expect
       .element(status)
       .toHaveTextContent('Reconnecting. The names marked were here when this phone lost touch.');
+  });
+
+  it('keeps saying it is reconnecting through a moment back online, as the bar does, until being back has lasted', async () => {
+    const { screen, wait, show } = await renderScreen();
+    const reconnecting: JoiningRoom = {
+      status: 'reconnecting',
+      receipt,
+      people: [alice, bob],
+      hereAMomentAgo: [alice.id],
+    };
+    const said = 'Reconnecting. The names marked were here when this phone lost touch.';
+    await show(reconnecting);
+    wait(STATUS_SETTLES_MS);
+    const status = screen.getByRole('status');
+    await expect.element(status).toHaveTextContent(said);
+    await show(online);
+    wait(STATUS_SETTLES_MS - 1);
+    await expect.element(status).toHaveTextContent(said);
+    await show(reconnecting);
+    wait(STATUS_SETTLES_MS);
+    await expect.element(status).toHaveTextContent(said);
+    await show(online);
+    wait(STATUS_SETTLES_MS);
+    await expect.element(status).toHaveTextContent('');
   });
 
   it('moves neither the field nor any name as the connection comes and goes', async () => {
