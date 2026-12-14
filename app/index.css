@@ -193,7 +193,8 @@ body {
    rows that move to make room, or to close a gap, slide with the default spatial spring. A row
    whose content changes as it moves crossfades with the effects spring. */
 /* Only what a <ViewTransition> names animates, so the rest of the page never crossfades, and taps
-   and scrolls reach the page while a view transition plays, as React's docs ask of a page that keeps working while one plays. */
+   and scrolls pass through a view transition to the page while it plays: otherwise the browser's
+   overlay takes them, and a gap would never hear the tap or scroll that closes it. */
 :root {
   view-transition-name: none;
 }
