@@ -1,4 +1,12 @@
-import { type ReactNode, useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+import {
+  type ReactNode,
+  ViewTransition,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from 'react';
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import {
   type Participant,
@@ -9,6 +17,7 @@ import {
 import type { Scheduler } from '@/utils/scheduler';
 import { UnreadableNote } from '../UnreadableNote';
 import { useRefusal } from '../useRefusal';
+import { usePeopleInPlace } from '../usePeopleInPlace';
 import { useSettledStatus } from '../useSettledStatus';
 import { useViewerLocale } from '../viewerLocale';
 import { type Asking, IsThatYouSheet } from './IsThatYouSheet';
@@ -662,10 +671,19 @@ type NameListProps = {
   readonly onJoinAs: (id: ParticipantId) => void;
 };
 
-/** The names on the receipt to choose from, or, with none yet, that you'll be the first. */
+/**
+ * The names on the receipt to choose from, or, with none yet, that you'll be the first. Others'
+ * changes animate without moving what the person reads, as `usePeopleInPlace` says: each row is a
+ * `<ViewTransition>`, directly inside the list's `map`, as React's list pattern asks.
+ */
 function NameList({ people, presence, sameName, onJoinAs }: NameListProps) {
   const headingId = useId();
-  if (people.length === 0) {
+  // What arrives while the phone hasn't reached the room counts as the screen loading.
+  const { rows, motion, gapMotion, listRef } = usePeopleInPlace(
+    people,
+    presence.status === 'unreachable',
+  );
+  if (rows.length === 0) {
     return (
       <p className="text-[15px] text-slate-600">
         No one's on this receipt yet, so you'll be the first.
@@ -677,17 +695,29 @@ function NameList({ people, presence, sameName, onJoinAs }: NameListProps) {
       <h2 id={headingId} className="text-sm font-bold text-slate-700">
         Or choose your name on the receipt
       </h2>
-      <ul className="flex flex-col gap-2">
-        {people.map((person) => (
-          <li key={person.id}>
-            <NameRow
-              person={person}
-              here={hereOf(presence, person)}
-              sameName={person.id === sameName?.id}
-              onChoose={() => onJoinAs(person.id)}
-            />
-          </li>
-        ))}
+      <ul ref={listRef} className="flex flex-col gap-2">
+        {rows.map(({ kind, person }) =>
+          kind === 'person' ? (
+            <ViewTransition key={person.id} {...motion}>
+              <li>
+                <NameRow
+                  person={person}
+                  here={hereOf(presence, person)}
+                  sameName={person.id === sameName?.id}
+                  onChoose={() => onJoinAs(person.id)}
+                />
+              </li>
+            </ViewTransition>
+          ) : (
+            // The room a removed name leaves, holding an unseen copy of its row so it keeps its
+            // height, until it closes.
+            <ViewTransition key={`gap:${person.id}`} {...gapMotion}>
+              <li data-gap inert className="invisible">
+                <NameRow person={person} here="no" sameName={false} onChoose={() => {}} />
+              </li>
+            </ViewTransition>
+          ),
+        )}
       </ul>
     </section>
   );

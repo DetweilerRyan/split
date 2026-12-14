@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useEffect, useState } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
-import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
+import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 import { fakeViewerLocale } from '../viewerLocale.testing';
-import { JoiningScreen, type ReceiptToJoin } from './JoiningScreen';
+import { JoiningScreen, type JoiningRoom, type ReceiptToJoin } from './JoiningScreen';
 
 const receipt: ReceiptToJoin = {
   title: 'Trattoria Luigi',
@@ -548,3 +549,95 @@ export const UseADifferentName: Story = {
 
 /** The same, on a small phone. */
 export const UseADifferentNameSmallPhone: Story = { ...UseADifferentName, globals: smallPhone };
+
+type ChangingRoomProps = Omit<Parameters<typeof JoiningScreen>[0], 'room'> & {
+  /** The people on the receipt as the screen opens. */
+  readonly before: readonly Participant[];
+  /** The people on the receipt once another phone's change arrives. */
+  readonly after: readonly Participant[];
+  /** When it arrives: once its story lets it. */
+  readonly arrives: ReturnType<typeof fakeScheduler>;
+};
+
+/**
+ * The screen online, with `before` on the receipt until another phone's change arrives, which
+ * leaves `after`. It arrives as a change from the room does, not as a transition.
+ */
+function ChangingRoom({ before, after, arrives, ...props }: ChangingRoomProps) {
+  const [people, setPeople] = useState(before);
+  useEffect(() => arrives.after(1, () => setPeople(after)), [arrives, after]);
+  const room: JoiningRoom = { status: 'online', receipt, people, hereNow: [] };
+  return <JoiningScreen {...props} room={room} />;
+}
+
+/** Lets another phone's change arrive in a `ChangingRoom` story, once the screen is waiting for it. */
+async function letItArrive(arrives: ReturnType<typeof fakeScheduler>) {
+  await screenWaiting(arrives);
+  arrives.advance(1);
+}
+
+const dana = participantNamed('Dana', 3);
+
+/** The `SomeoneAddedBelow` story's own scheduler. */
+const addedBelow = fakeScheduler();
+
+/**
+ * Dana joins on another phone, after everyone else: her name fades in below the others, and
+ * nothing else moves. Rerun the story to watch it again.
+ */
+export const SomeoneAddedBelow: Story = {
+  render: (args) => (
+    <ChangingRoom
+      {...args}
+      before={[alice, bob, carol]}
+      after={[alice, bob, carol, dana]}
+      arrives={addedBelow}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await letItArrive(addedBelow);
+    await expect(await canvas.findByRole('button', { name: 'Dana' })).toBeVisible();
+  },
+};
+
+/** The `SomeoneLandsAbove` story's own scheduler. */
+const landsAbove = fakeScheduler();
+
+/**
+ * Carol joined at the same moment as Dana, on a phone this one heard from later, so her name lands
+ * above Dana's: it fades in, and Dana's row slides down to make room. Rerun the story to watch it
+ * again.
+ */
+export const SomeoneLandsAbove: Story = {
+  render: (args) => (
+    <ChangingRoom
+      {...args}
+      before={[alice, bob, dana]}
+      after={[alice, bob, carol, dana]}
+      arrives={landsAbove}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await letItArrive(landsAbove);
+    await expect(await canvas.findByRole('button', { name: 'Carol' })).toBeVisible();
+  },
+};
+
+/** The `SomeoneRemoved` story's own scheduler. */
+const removed = fakeScheduler();
+
+/**
+ * Someone on another phone removes Bob: his name fades out, and the room it leaves stays, so
+ * Carol's name doesn't move under a finger about to tap it. Tapping outside the names, or
+ * scrolling, closes it, sliding Carol's name up. Rerun the story to watch it again.
+ */
+export const SomeoneRemoved: Story = {
+  render: (args) => (
+    <ChangingRoom {...args} before={[alice, bob, carol]} after={[alice, carol]} arrives={removed} />
+  ),
+  play: async ({ canvas }) => {
+    await letItArrive(removed);
+    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Bob' })).toBeNull());
+    await expect(canvas.getByRole('button', { name: 'Carol' })).toBeVisible();
+  },
+};

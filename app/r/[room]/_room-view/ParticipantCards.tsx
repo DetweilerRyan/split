@@ -1,11 +1,12 @@
-import { useId } from 'react';
+import { ViewTransition, useId } from 'react';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { formatRate } from '@/domain/money/amount';
 import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
-import { computeReceiptMath } from '@/domain/receipt/math';
+import { type PersonTotal, type ReceiptMath, computeReceiptMath } from '@/domain/receipt/math';
 import { showsCharge } from '@/domain/receipt/receiptTotal';
 import { UnreadableNote } from './UnreadableNote';
+import { usePeopleInPlace } from './usePeopleInPlace';
 import { useViewerLocale } from './viewerLocale';
 
 type ParticipantCardsProps = {
@@ -48,70 +49,121 @@ function AddedChargePart({ term, amount, part, currency, format }: AddedChargePa
   );
 }
 
+type PersonCardProps = {
+  readonly name: string;
+  readonly totals: PersonTotal;
+  readonly snapshot: RoomSnapshot;
+  readonly math: ReceiptMath;
+};
+
+/**
+ * A person's card: their name, what makes up their part, and what they owe. Its props are the
+ * room's own values, never one made for it, so it renders again only when they change. A render
+ * inside a `<ViewTransition>` during a transition counts as an update, which plays.
+ */
+function PersonCard({ name, totals, snapshot, math }: PersonCardProps) {
+  const { locale } = useViewerLocale();
+  function fmt(amount: number) {
+    return formatMoney(amount, math.currency, locale);
+  }
+  return (
+    <article className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-bold text-slate-900">{name}</h3>
+          <p className="text-xs text-slate-500">
+            Items {fmt(totals.itemsSubtotal)}
+            <AddedChargePart
+              term="tax"
+              amount={snapshot.tax}
+              part={totals.taxShare}
+              currency={math.currency}
+              format={fmt}
+            />
+            <AddedChargePart
+              term="service charge"
+              amount={snapshot.serviceCharge}
+              part={totals.serviceChargeShare}
+              currency={math.currency}
+              format={fmt}
+            />{' '}
+            · tips {fmt(totals.cardTipShare + totals.cashTipShare)}
+            {math.unreadableTips.map((tip) => (
+              <UnreadableNote key={tip} what={`${tip} tip`} />
+            ))}
+          </p>
+        </div>
+        <div className="text-right font-mono">
+          {totals.converted !== null && math.displayCurrency !== null ? (
+            <>
+              <p className="font-extrabold text-indigo-700">
+                {formatMoney(totals.converted, math.displayCurrency, locale)}
+                {math.isEstimatedRate ? ' est.' : ''}
+              </p>
+              <p className="text-xs text-slate-500">{fmt(totals.total)}</p>
+            </>
+          ) : (
+            <p className="font-extrabold text-indigo-700">{fmt(totals.total)}</p>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * Each person's card, in the room's order. Others' changes animate without moving what the person
+ * reads, as `usePeopleInPlace` says: each card is a `<ViewTransition>`, directly inside the list's
+ * `map`, as React's list pattern asks. A card shows what its person owes now; the room a removed
+ * person leaves holds their card as it last was, unseen, so it keeps its height.
+ */
 export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
   const { locale } = useViewerLocale();
   const math = computeReceiptMath(snapshot);
   const headingId = useId();
+  const people = snapshot.participants.flatMap(({ id, name }) => {
+    const totals = math.perPerson[id];
+    return totals === undefined ? [] : [{ id, name, totals }];
+  });
+  // What arrives while the phone is opening the room counts as the screen loading.
+  const { rows, motion, gapMotion, listRef } = usePeopleInPlace(
+    people,
+    snapshot.whoIsHere.status === 'opening',
+  );
   return (
     <section className="card p-4" aria-labelledby={headingId}>
       <h2 id={headingId} className="mb-3 font-extrabold text-slate-900">
         Per-person totals
       </h2>
       {snapshot.participants.length === 0 && <p className="sr-only">Nobody's on the bill yet.</p>}
-      <div className="space-y-3">
-        {snapshot.participants.map((participant) => {
-          const totals = math.perPerson[participant.id];
-          if (totals === undefined) return null;
-          function fmt(amount: number) {
-            return formatMoney(amount, math.currency, locale);
-          }
-          return (
-            <article
-              key={participant.id}
-              className="rounded-2xl border border-slate-200 bg-slate-50 p-3"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-bold text-slate-900">{participant.name}</h3>
-                  <p className="text-xs text-slate-500">
-                    Items {fmt(totals.itemsSubtotal)}
-                    <AddedChargePart
-                      term="tax"
-                      amount={snapshot.tax}
-                      part={totals.taxShare}
-                      currency={math.currency}
-                      format={fmt}
-                    />
-                    <AddedChargePart
-                      term="service charge"
-                      amount={snapshot.serviceCharge}
-                      part={totals.serviceChargeShare}
-                      currency={math.currency}
-                      format={fmt}
-                    />{' '}
-                    · tips {fmt(totals.cardTipShare + totals.cashTipShare)}
-                    {math.unreadableTips.map((tip) => (
-                      <UnreadableNote key={tip} what={`${tip} tip`} />
-                    ))}
-                  </p>
-                </div>
-                <div className="text-right font-mono">
-                  {totals.converted !== null && math.displayCurrency !== null ? (
-                    <>
-                      <p className="font-extrabold text-indigo-700">
-                        {formatMoney(totals.converted, math.displayCurrency, locale)}
-                        {math.isEstimatedRate ? ' est.' : ''}
-                      </p>
-                      <p className="text-xs text-slate-500">{fmt(totals.total)}</p>
-                    </>
-                  ) : (
-                    <p className="font-extrabold text-indigo-700">{fmt(totals.total)}</p>
-                  )}
-                </div>
+      <div ref={listRef} className="flex flex-col gap-3">
+        {rows.map(({ kind, person }) =>
+          kind === 'person' ? (
+            <ViewTransition key={person.id} {...motion}>
+              {/* React counts a rounded element beside one that moved as changed, since it may
+                  clip what it holds, so the row React measures is this square box. */}
+              <div>
+                <PersonCard
+                  name={person.name}
+                  totals={math.perPerson[person.id] ?? person.totals}
+                  snapshot={snapshot}
+                  math={math}
+                />
               </div>
-            </article>
-          );
-        })}
+            </ViewTransition>
+          ) : (
+            <ViewTransition key={`gap:${person.id}`} {...gapMotion}>
+              <div data-gap inert className="invisible">
+                <PersonCard
+                  name={person.name}
+                  totals={person.totals}
+                  snapshot={snapshot}
+                  math={math}
+                />
+              </div>
+            </ViewTransition>
+          ),
+        )}
       </div>
       {math.displayCurrency !== null && math.effectiveRate !== null && (
         <p className="mt-3 text-xs text-slate-500">
