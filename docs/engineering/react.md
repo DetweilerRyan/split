@@ -31,7 +31,11 @@ Who decides where a component sits, and who decides how it looks. A component th
   ```
 
 - **Let an overlay place itself.** A dialog or a toast is fixed to the viewport, so it takes no `className` for placement.
-- _(client)_ **Render a dialog only while it's open or closing,** and give it no `open` prop. Its state then resets when it closes.
+- _(client)_ **Render a dialog only while it's open or leaving,** so its state resets once it's gone.
+  - **A dialog that animates out takes `open` and `onGone`.** Set `open` to `false` when it closes, and stop rendering it in `onGone`.
+  - **Never mount one with `open={false}`.**
+  - Wrong: `<NoteDialog open={isNoteOpen} … />`, rendered all the time.
+  - Wrong: `{noteShown && <NoteDialog open … />}` with no `onGone`, which unmounts it before it has left.
 - _(client)_ **Build [Feedback and states](../user-experience/feedback-and-states.md#interrupting)' question before losing typed text with a dialog's `discardWarning`,** such as for a long typed note.
 - _(client)_ **Make every way the dialog or sheet closes ask through `discardWarning`, a swipe included.**
 - **Line a full-width component's content up with the page through the `page-column` class.** It sets the page's content width, centring and side padding in one place. The component's border and background still span the page.
