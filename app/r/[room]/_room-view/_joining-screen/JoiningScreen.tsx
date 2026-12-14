@@ -123,11 +123,13 @@ export function JoiningScreen({
   const arrived = room.status === 'opening' ? null : room;
   const presence = arrived === null ? null : presenceIn(arrived);
   const note = useConnectionNote(presence, scheduler, config.statusSettlesMs);
-  const status = choosing
-    ? { style: noteStyles[note.kind], text: note.text }
-    : { style: openingStyle, text: progressShows ? 'Opening the receipt…' : '' };
+  const status = statusOf(choosing, note, progressShows);
   return (
-    <main className="page-column flex min-h-screen flex-col gap-4 py-6">
+    // Once the names show, the end of the page keeps room for the note pinned over it, so the note
+    // never covers the last name, and nothing moves as it comes and goes.
+    <main
+      className={`page-column flex min-h-screen flex-col gap-4 pt-6 ${choosing ? 'pb-32' : 'pb-6'}`}
+    >
       {choosing && arrived !== null && presence !== null ? (
         <Choosing
           receipt={arrived.receipt}
@@ -141,12 +143,13 @@ export function JoiningScreen({
       ) : (
         <Placeholder shown={progressShows} />
       )}
-      {/* One status region from the start, at the end of the page, so a screen reader hears each
-          change, and a note that comes or goes moves nothing above it. */}
+      {/* One status region from the start, so a screen reader hears each change. Once the names
+          show, what it says shows in the note pinned to the bottom of the screen. */}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is what the screen is doing. */}
       <p role="status" className={status.style}>
         {status.text}
       </p>
+      {choosing && <PinnedNote note={note} />}
     </main>
   );
 }
@@ -240,6 +243,38 @@ function noteFor(presence: Presence | null, settled: string): ConnectionNote {
     case undefined:
       return settled === '' ? noNote : { kind: 'reconnecting', text: settled };
   }
+}
+
+/**
+ * The connection's note, pinned to the bottom of the screen over the page, as the room's toast is,
+ * so it shows however long the list is. It fades in and out with the fast effects spring, which is
+ * also what reduced motion plays, and keeps the last note while it fades out. It's drawn only: the
+ * status region says it.
+ */
+function PinnedNote({ note }: { readonly note: ConnectionNote }) {
+  const [last, setLast] = useState(note);
+  if (note.kind !== 'none' && note.text !== last.text) setLast(note);
+  const shown = note.kind === 'none' ? last : note;
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="connection-note"
+      className={`pointer-events-none fixed inset-x-0 bottom-4 z-40 transition-opacity duration-(--duration-spring-fast-effects) ease-(--ease-spring-fast-effects) ${note.kind === 'none' ? 'opacity-0' : 'opacity-100'}`}
+    >
+      <div className="page-column">
+        <p className={`shadow-lg ${noteStyles[shown.kind]}`}>{shown.text}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What the status region says, and how: the connection's note once the names show, which the
+ * pinned note draws, or "Opening the receipt…" once that has taken a moment.
+ */
+function statusOf(choosing: boolean, note: ConnectionNote, progressShows: boolean) {
+  if (choosing) return { style: 'sr-only', text: note.text };
+  return { style: openingStyle, text: progressShows ? 'Opening the receipt…' : '' };
 }
 
 /** How the status looks while the receipt is on its way. */
