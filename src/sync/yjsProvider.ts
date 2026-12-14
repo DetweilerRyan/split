@@ -8,7 +8,12 @@ import type { RoomId } from '../domain/room/roomId';
 import { storedTextSchema } from '@/utils/schemas/storedText';
 import { type Scheduler, timerDelay } from '@/utils/scheduler';
 import { ReceiptStore } from './receiptStore';
-import type { ItemId, ParticipantId, Person } from '../domain/receipt/roomSnapshot';
+import {
+  type ItemId,
+  type ParticipantId,
+  type Person,
+  parseParticipantId,
+} from '../domain/receipt/roomSnapshot';
 import {
   type LiveblocksStatus,
   type LostConnectionEvent,
@@ -91,12 +96,20 @@ export type OpenRoomDeps = {
 };
 
 /**
- * The part of a peer's awareness state the peer list shows. Any peer can set it to anything, so a
- * state that doesn't fit shows as a guest.
+ * The part of a peer's awareness state the peer list shows. A `null` user is a phone that hasn't
+ * said who it is yet, as every phone starts. Any peer can set it to anything, so a state that
+ * doesn't fit shows as a guest.
  */
 const peerState = z
   .object({
-    user: z.object({ name: z.string().optional(), color: z.string().optional() }).optional(),
+    user: z
+      .object({
+        id: z.unknown().optional(),
+        name: z.string().optional(),
+        color: z.string().optional(),
+      })
+      .nullable()
+      .optional(),
   })
   .catch({});
 const participantColors = [
@@ -162,19 +175,25 @@ type LiveblocksRoom = {
 
 /**
  * The other people in the room, as their awareness states read now, leaving out this phone's own,
- * the state `selfId`, the document's client id, is shared under. A state that doesn't fit shows as
- * a guest.
+ * the state `selfId`, the document's client id, is shared under, and any phone that hasn't said who
+ * it is yet, so a newcomer stays out of presence until they've joined. A state that doesn't fit
+ * shows as a guest.
  */
 function othersIn(awareness: PeerAwareness, selfId: number): readonly Person[] {
   return Array.from(awareness.getStates().entries())
     .filter(([clientId]) => clientId !== selfId)
-    .map(([clientId, state]) => {
+    .flatMap(([clientId, state]) => {
       const { user } = peerState.parse(state);
-      return {
-        id: String(clientId),
-        name: storedTextSchema('Guest').parse(user?.name),
-        ...(user?.color !== undefined && user.color !== '' ? { color: user.color } : {}),
-      };
+      if (user === null) return [];
+      const participantId = parseParticipantId(user?.id);
+      return [
+        {
+          id: String(clientId),
+          name: storedTextSchema('Guest').parse(user?.name),
+          ...(user?.color !== undefined && user.color !== '' ? { color: user.color } : {}),
+          ...(participantId !== null ? { participantId } : {}),
+        },
+      ];
     });
 }
 

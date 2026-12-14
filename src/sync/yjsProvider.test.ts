@@ -405,6 +405,27 @@ describe('room sync provider selection', () => {
     provider.doc.destroy();
   });
 
+  it("leaves out a phone that hasn't said who it is, and reads who a joined peer is on the receipt", async () => {
+    const states = new Map<number, unknown>([
+      [1, { user: null }],
+      [2, { user: { id: 'p-alice', name: 'Alice', color: '#4f46e5' } }],
+      [3, { user: { id: 'not an id', name: 'Odd' } }],
+    ]);
+    mockLiveblocks(new Y.Doc(), fakeAwareness(states), 'connected');
+
+    const deps = roomDeps();
+    const { provider } = await openRoom(roomIdSchema.parse('split-nj'), roomConfig, deps);
+
+    expect(provider.store.getSnapshot().whoIsHere).toEqual({
+      status: 'online',
+      here: [
+        { id: '2', name: 'Alice', color: '#4f46e5', participantId: 'p-alice' },
+        { id: '3', name: 'Odd' },
+      ],
+    });
+    provider.doc.destroy();
+  });
+
   it('shares the identity with peers, its color picked round the palette', async () => {
     const awareness = fakeAwareness();
     mockLiveblocks(new Y.Doc(), awareness);
