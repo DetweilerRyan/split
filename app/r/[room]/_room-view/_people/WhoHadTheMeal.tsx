@@ -1,4 +1,5 @@
 import { UserPlus, Users } from 'lucide-react';
+import Link from 'next/link';
 import { type ReactNode, useId } from 'react';
 
 import type { Participant } from '@/domain/receipt/roomSnapshot';
@@ -9,19 +10,19 @@ import { ShownName } from '../ShownName';
 type WhoHadTheMealProps = {
   /** Everyone on the bill, in the order they were added (#397). */
   readonly participants: readonly Participant[];
-  /** Opens "People on this bill". */
-  readonly onPeople: () => void;
+  /** The address of the People page, "People on this bill", under the room. */
+  readonly peopleHref: string;
   /** Where the caller places it; merged with its own classes. */
   readonly className?: string | undefined;
 };
 
 /**
  * Who had the meal, under the restaurant's heading (#404): every name in full, as chips that wrap,
- * in the order people were added, then "People", which opens the sheet to add, rename or remove
- * them. With nobody on the bill yet, it says so, with "Add people". Someone added appears at the
+ * in the order people were added, then "People", a link to the People page, where they're added,
+ * renamed and removed. With nobody on the bill yet, it says so, with "Add people". Someone added appears at the
  * end, and can start a line of chips, which the owner accepted on #410.
  */
-export function WhoHadTheMeal({ participants, onPeople, className }: WhoHadTheMealProps) {
+export function WhoHadTheMeal({ participants, peopleHref, className }: WhoHadTheMealProps) {
   const headingId = useId();
   return (
     <section
@@ -34,9 +35,9 @@ export function WhoHadTheMeal({ participants, onPeople, className }: WhoHadTheMe
       {participants.length === 0 ? (
         <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-dashed border-slate-300 bg-white py-1 pr-1 pl-3.5">
           <p className="text-sm text-slate-700">Nobody’s on this bill yet.</p>
-          <PeopleButton icon={<UserPlus size={18} aria-hidden="true" />} onClick={onPeople}>
+          <PeopleLink icon={<UserPlus size={18} aria-hidden="true" />} href={peopleHref}>
             Add people
-          </PeopleButton>
+          </PeopleLink>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -51,38 +52,41 @@ export function WhoHadTheMeal({ participants, onPeople, className }: WhoHadTheMe
               </li>
             ))}
           </ul>
-          <PeopleButton
+          <PeopleLink
             icon={<Users size={18} aria-hidden="true" />}
             label="People on this bill"
-            onClick={onPeople}
+            href={peopleHref}
           >
             People
-          </PeopleButton>
+          </PeopleLink>
         </div>
       )}
     </section>
   );
 }
 
-type PeopleButtonProps = {
+type PeopleLinkProps = {
   readonly icon: ReactNode;
   /** Its accessible name, when longer than what it shows, which it starts with. */
   readonly label?: string;
-  readonly onClick: () => void;
+  readonly href: string;
   readonly children: string;
 };
 
-/** The labelled button that opens "People on this bill", 48px tall. */
-function PeopleButton({ icon, label, onClick, children }: PeopleButtonProps) {
+/**
+ * The labelled link to "People on this bill", 48px tall. It keeps the room's scroll, as Back
+ * returns to the room where it was.
+ */
+function PeopleLink({ icon, label, href, children }: PeopleLinkProps) {
   return (
-    <button
-      type="button"
+    <Link
+      href={href}
+      scroll={false}
       aria-label={label}
       className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-[14px] border border-indigo-300 bg-white px-3.5 text-sm font-extrabold text-indigo-700 hover:bg-indigo-50"
-      onClick={onClick}
     >
       {icon}
       {children}
-    </button>
+    </Link>
   );
 }

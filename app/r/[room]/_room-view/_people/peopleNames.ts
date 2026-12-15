@@ -2,7 +2,7 @@ import { type Participant, type ParticipantId, nameKey } from '@/domain/receipt/
 import { numberJoining, shownNumbers } from '@/domain/room/shownNames';
 
 /**
- * What a name typed on the people sheet would do to how people are shown, when it's a name someone
+ * What a name typed on the people pages would do to how people are shown, when it's a name someone
  * else has (#401): the person given it is shown with a number (`numbered`), or, when they were
  * added before the other, keeps the name alone and the other is shown with a number (`another`).
  */
@@ -22,7 +22,7 @@ export type Whom = 'you' | 'them';
 export type NameAction = 'save' | 'add';
 
 /**
- * Why `name` can't be saved or added on the people sheet, or `null` when it can: it needs a letter
+ * Why `name` can't be saved or added on the people pages, or `null` when it can: it needs a letter
  * or number, in any script, since a name without one names nobody, as joining asks.
  */
 export function peopleNameRefusal(name: string, action: NameAction): string | null {

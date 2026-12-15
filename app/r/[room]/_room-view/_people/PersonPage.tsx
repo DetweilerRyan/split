@@ -1,0 +1,229 @@
+import { Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { type SubmitEvent, useId, useRef, useState } from 'react';
+
+import { type Participant, type ParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { Scheduler } from '@/utils/scheduler';
+
+import { ShownName } from '../ShownName';
+import { useRefusal } from '../useRefusal';
+import { NameLine } from './NameLine';
+import { BAR_ACTION, BackButton, PageBar } from './PageBar';
+import { peopleNameRefusal, renameAdvice } from './peopleNames';
+import { RemoveQuestion } from './RemoveQuestion';
+
+type PersonPageProps = {
+  /** Everyone on the bill, in the order they were added (#397), as the room has them now. */
+  readonly participants: readonly Participant[];
+  /** Whose page this is, from its address: it may name nobody on the bill. */
+  readonly id: ParticipantId;
+  /** Who this phone is, whose page says "You, on this phone", or `null` for nobody yet. */
+  readonly youId: ParticipantId | null;
+  /** Leaves for the People page, discarding a name typed and not saved, without asking. */
+  readonly onBack: () => void;
+  /** Gives the person `id` the name `name`, which they keep their claims under, then leaves. */
+  readonly onRename: (id: ParticipantId, name: string) => void;
+  /** Removes the person `id` from the bill, with their claims, once asked, then leaves. */
+  readonly onRemove: (id: ParticipantId) => void;
+  /** The address of the People page, offered when the person isn't on the bill. */
+  readonly peopleHref: string;
+  /**
+   * What times the gap before a refusal is said again, as `useRefusal` asks. Pass the same one on
+   * every render.
+   */
+  readonly scheduler: Pick<Scheduler, 'after'>;
+  /** How long, in milliseconds, a refusal stays empty before it's said again. */
+  readonly refusalGapMs: number;
+};
+
+/**
+ * A person's own page (#404), under the People page, as Splitwise and Settle Up have it: Back,
+ * their name and Save at the top, above the on-screen keyboard; the name's field, which brings the
+ * keyboard up only when tapped; the line kept under it; and "Remove from the bill" at the bottom,
+ * after a gap, so it stays under the keyboard while a name is typed, and asks before it removes.
+ * Save, or the keyboard's Done, saves; a name no different leaves without saving. The page follows
+ * the room live: a rename on another phone shows in the field until a name is typed over it, and
+ * after that it's said under the field. A person who isn't on the bill, from an old link or
+ * removed on another phone while the page is open, is said so, with the way to People.
+ */
+export function PersonPage(props: PersonPageProps) {
+  const { participants, id } = props;
+  const person = participants.find((each) => each.id === id);
+  // Who the page showed last, so it can say who was removed on another phone while it was open.
+  const [lastSeen, setLastSeen] = useState(person);
+  if (person !== undefined && person !== lastSeen) setLastSeen(person);
+  // Removed here: the caller leaves, so the page shows nothing in the meantime.
+  const [removedHere, setRemovedHere] = useState(false);
+  if (removedHere) return null;
+  if (person === undefined) {
+    return <NotOnTheBill gone={lastSeen} onBack={props.onBack} peopleHref={props.peopleHref} />;
+  }
+  return (
+    <PersonForm
+      {...props}
+      person={person}
+      onRemove={(removed) => {
+        setRemovedHere(true);
+        props.onRemove(removed);
+      }}
+    />
+  );
+}
+
+/** A name typed over the person's, and the name they had when typing began. */
+type Draft = { readonly text: string; readonly over: string };
+
+function PersonForm({
+  participants,
+  person,
+  youId,
+  onBack,
+  onRename,
+  onRemove,
+  scheduler,
+  refusalGapMs,
+}: PersonPageProps & { readonly person: Participant }) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [asking, setAsking] = useState(false);
+  const { refused, refuse } = useRefusal(scheduler, refusalGapMs);
+  const removeAgain = useRef(false);
+  const formId = useId();
+  const fieldId = useId();
+  const lineId = useId();
+  const you = person.id === youId;
+  const name = draft?.text ?? person.name;
+  const renamedElsewhere = draft !== null && draft.over !== person.name;
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const why = peopleNameRefusal(name, 'save');
+    refuse(why);
+    if (why !== null) return;
+    if (name.trim() === person.name) onBack();
+    else onRename(person.id, name.trim());
+  }
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-white">
+      <PageBar
+        start={<BackButton onBack={onBack} />}
+        title={
+          <>
+            <ShownName person={person} />
+            {you && (
+              <span className="block text-xs leading-4 font-semibold text-indigo-700">
+                You, on this phone
+              </span>
+            )}
+          </>
+        }
+        end={
+          <button type="submit" form={formId} className={`${BAR_ACTION} font-extrabold`}>
+            Save
+          </button>
+        }
+      />
+      <form
+        id={formId}
+        noValidate
+        className="flex flex-1 flex-col px-4 pt-3 pb-6"
+        onSubmit={submit}
+      >
+        <label htmlFor={fieldId} className="text-[13px] leading-[18px] font-bold text-slate-700">
+          Name
+        </label>
+        <input
+          id={fieldId}
+          autoComplete="off"
+          enterKeyHint="done"
+          aria-invalid={refused !== null}
+          aria-describedby={lineId}
+          className="mt-1.5 min-h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-indigo-500 aria-[invalid=true]:border-rose-600"
+          value={name}
+          onChange={(event) => {
+            setDraft({ text: event.target.value, over: draft?.over ?? person.name });
+            refuse(null);
+          }}
+        />
+        <NameLine
+          id={lineId}
+          refused={refused}
+          note={
+            renamedElsewhere
+              ? `Renamed to “${person.name}” on another phone. Saving replaces it with yours.`
+              : null
+          }
+          advice={renameAdvice(participants, person.id, name)}
+          whom={you ? 'you' : 'them'}
+        />
+        {participants.length > 1 && (
+          <>
+            {/* Keeps Remove under the on-screen keyboard while a name is typed, where the browser fits the page above it. */}
+            <div className="min-h-[200px] flex-1" />
+            {asking ? (
+              <RemoveQuestion
+                person={person}
+                onCancel={() => {
+                  removeAgain.current = true;
+                  setAsking(false);
+                }}
+                onRemove={() => onRemove(person.id)}
+              />
+            ) : (
+              <button
+                // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- A ref callback is given the DOM's own mutable element, which it focuses.
+                ref={(button: HTMLButtonElement | null) => {
+                  if (button === null || !removeAgain.current) return;
+                  removeAgain.current = false;
+                  button.focus();
+                }}
+                type="button"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white text-[15px] font-bold text-rose-700 hover:bg-rose-50"
+                onClick={() => setAsking(true)}
+              >
+                <Trash2 size={18} aria-hidden="true" />
+                Remove from the bill
+              </button>
+            )}
+          </>
+        )}
+      </form>
+    </div>
+  );
+}
+
+type NotOnTheBillProps = {
+  /** The person the page showed before they were removed on another phone, if it showed one. */
+  readonly gone: Participant | undefined;
+  readonly onBack: () => void;
+  readonly peopleHref: string;
+};
+
+/** Says the person isn't on the bill, and leads to who is. */
+function NotOnTheBill({ gone, onBack, peopleHref }: NotOnTheBillProps) {
+  return (
+    <div className="flex min-h-dvh flex-col bg-white">
+      <PageBar start={<BackButton onBack={onBack} />} title="Not on this bill" />
+      <div className="flex flex-col items-start gap-3 px-4 pt-4">
+        <output className="block text-sm leading-5 break-words text-slate-800">
+          {gone === undefined ? (
+            'This person isn’t on this bill.'
+          ) : (
+            <>
+              <strong className="font-bold text-slate-900">
+                <ShownName person={gone} />
+              </strong>{' '}
+              was removed from the bill on another phone.
+            </>
+          )}
+        </output>
+        <Link
+          href={peopleHref}
+          className="inline-flex min-h-12 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50"
+        >
+          See who’s on this bill
+        </Link>
+      </div>
+    </div>
+  );
+}
