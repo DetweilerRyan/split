@@ -7,8 +7,8 @@ import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { ParticipantCards } from './ParticipantCards';
 import { animationsWithin } from './animations.testing';
+import { ParticipantCards } from './ParticipantCards';
 import { SETTLES_MS, fades, moves, openASheet, settled } from './usePeopleInPlace.testing';
 import { useReceiptStore } from './useReceiptStore';
 import { fakeViewerLocale } from './viewerLocale.testing';
