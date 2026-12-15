@@ -15,15 +15,15 @@ import {
   tipSchema,
   withinLimit,
   zeroAmount,
-} from '../money/amount';
+} from '@/domain/money/amount';
 import {
   type CurrencyCode,
   convertsTo,
   currencyCodeSchema,
   currencyExponent,
   defaultCurrencyCode,
-} from '../money/currency';
-import { rateDateSchema } from '../money/rateDate';
+} from '@/domain/money/currency';
+import { rateDateSchema } from '@/domain/money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
 import {
   type TotalMismatch,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseSessionUserId } from '../domain/user/sessionUserId';
+import { parseSessionUserId } from '@/domain/user/sessionUserId';
 import {
   type LiveblocksAuthEndpointDeps,
   LIVEBLOCKS_AUTH_PATH,

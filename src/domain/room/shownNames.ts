@@ -1,4 +1,4 @@
-import { type Participant, nameKey, shownName } from '../receipt/roomSnapshot';
+import { type Participant, nameKey, shownName } from '@/domain/receipt/roomSnapshot';
 
 /** What counts as the same shown name: `nameKey`'s words, or the name itself when it has none. */
 function sameNameKey(name: string): string {

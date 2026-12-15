@@ -8,8 +8,8 @@ import {
   participantIdSchema,
   roomMetaSchema,
   shownName,
-} from '../domain/receipt/roomSnapshot';
-import { personIdFor } from '../domain/receipt/roomSnapshot.testing';
+} from '@/domain/receipt/roomSnapshot';
+import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { type NewIds, ReceiptStore, claimKey } from './receiptStore';
 
 /**

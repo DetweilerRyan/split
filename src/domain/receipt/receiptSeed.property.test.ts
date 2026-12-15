@@ -9,8 +9,8 @@ import {
   amountPastLimit,
   maxAmount,
   tipPastLimit,
-} from '../money/amount';
-import { currencyCodeSchema } from '../money/currency';
+} from '@/domain/money/amount';
+import { currencyCodeSchema } from '@/domain/money/currency';
 import { MAX_ITEMS, MAX_ROSTER, MAX_TEXT, receiptSeedSchema } from './receiptSeed';
 import { formatSeedIssues, seedProblems as problems } from './seedIssues.testing';
 

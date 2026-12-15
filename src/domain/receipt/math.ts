@@ -6,14 +6,14 @@ import {
   type TipFallback,
   bankChargeCurrency,
 } from './roomSnapshot';
-import { amountOrZero } from '../money/amount';
+import { amountOrZero } from '@/domain/money/amount';
 import {
   type CurrencyCode,
   convertsTo,
   currencyExponent,
   fromMinor,
   toMinor,
-} from '../money/currency';
+} from '@/domain/money/currency';
 
 export type PersonTotal = {
   readonly participant: RoomSnapshot['participants'][number];

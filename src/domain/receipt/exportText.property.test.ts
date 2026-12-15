@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { defaultCurrencyCode } from '../money/currency';
+import { defaultCurrencyCode } from '@/domain/money/currency';
 import { describe, expect, it } from 'vitest';
 import {
   type RoomSnapshot,

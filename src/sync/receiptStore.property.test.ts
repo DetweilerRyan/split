@@ -1,9 +1,9 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { maxAmount } from '../domain/money/amount';
-import { currencyCodeSchema, fromMinor, toMinor } from '../domain/money/currency';
-import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
+import { maxAmount } from '@/domain/money/amount';
+import { currencyCodeSchema, fromMinor, toMinor } from '@/domain/money/currency';
+import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { seedUpdate } from './seedCodec';
 import { personIdsInTurn, storeOver } from './receiptStore.testing';
 

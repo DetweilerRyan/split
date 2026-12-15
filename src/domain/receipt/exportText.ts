@@ -1,8 +1,8 @@
 import { type Participant, type RoomSnapshot, shownName } from './roomSnapshot';
-import { type Amount, formatRate } from '../money/amount';
-import { formatMoney, fromMinor } from '../money/currency';
+import { type Amount, formatRate } from '@/domain/money/amount';
+import { formatMoney, fromMinor } from '@/domain/money/currency';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
-import { type RateDate, rateDateText } from '../money/rateDate';
+import { type RateDate, rateDateText } from '@/domain/money/rateDate';
 import { computeReceiptMath, type ReceiptMath, splitItemMinor } from './math';
 import type { Locale } from '@/domain/locale/locale';
 

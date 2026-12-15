@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
-import type { ReceiptSeed } from '../domain/receipt/receiptSeed';
-import type { ParticipantId } from '../domain/receipt/roomSnapshot';
-import { seedRoom } from '../domain/room/roomDocument';
+import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
+import type { ParticipantId } from '@/domain/receipt/roomSnapshot';
+import { seedRoom } from '@/domain/room/roomDocument';
 
 /**
  * A new room's document holding `seed`, as `seedRoom` lays it out, as one Yjs update, for the

@@ -1,4 +1,4 @@
-import { nameKey } from '../domain/receipt/roomSnapshot';
+import { nameKey } from '@/domain/receipt/roomSnapshot';
 
 // The one name this phone remembers for whoever uses it, across every room, kept in the device's
 // storage so joining another receipt can offer it. Storage changes without React knowing, so

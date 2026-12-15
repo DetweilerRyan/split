@@ -1,7 +1,7 @@
 import type * as Y from 'yjs';
-import type { Amount, Rate } from '../domain/money/amount';
-import type { CurrencyCode } from '../domain/money/currency';
-import type { RateDate } from '../domain/money/rateDate';
+import type { Amount, Rate } from '@/domain/money/amount';
+import type { CurrencyCode } from '@/domain/money/currency';
+import type { RateDate } from '@/domain/money/rateDate';
 import {
   type ItemFields,
   type ItemId,
@@ -14,7 +14,7 @@ import {
   type WhoIsHere,
   receiptItemFieldsSchema,
   roomMetaSchema,
-} from '../domain/receipt/roomSnapshot';
+} from '@/domain/receipt/roomSnapshot';
 import {
   addItem,
   addPerson,
@@ -29,9 +29,9 @@ import {
   storedMeta,
   toggleClaim,
   updateItem,
-} from '../domain/room/roomDocument';
+} from '@/domain/room/roomDocument';
 
-export { type ClaimKey, claimKey } from '../domain/room/roomDocument';
+export { type ClaimKey, claimKey } from '@/domain/room/roomDocument';
 
 /** What makes the ids of the people and items added on this phone. */
 export type NewIds = {

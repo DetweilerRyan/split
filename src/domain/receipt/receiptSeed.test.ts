@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { currencyCodeSchema, defaultCurrencyCode, toMinor } from '../money/currency';
-import { MAX_MINOR, amountSchema, maxAmount } from '../money/amount';
-import iso4217 from '../money/iso4217.json' with { type: 'json' };
+import { currencyCodeSchema, defaultCurrencyCode, toMinor } from '@/domain/money/currency';
+import { MAX_MINOR, amountSchema, maxAmount } from '@/domain/money/amount';
+import iso4217 from '@/domain/money/iso4217.json' with { type: 'json' };
 import { MAX_ITEMS, receiptSeedSchema } from './receiptSeed';
 import { formatSeedIssues, seedProblems as problems } from './seedIssues.testing';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { amountSchema, maxAmount } from '../money/amount';
-import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
+import { amountSchema, maxAmount } from '@/domain/money/amount';
+import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { addsTaxOrService, amountsAgainstTotal, showsCharge, totalMismatch } from './receiptTotal';
 
 const EUR = currencyCodeSchema.decode('EUR');

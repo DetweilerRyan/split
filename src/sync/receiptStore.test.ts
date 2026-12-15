@@ -1,10 +1,10 @@
 import { assert, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { amountSchema } from '../domain/money/amount';
-import { currencyCodeSchema, defaultCurrencyCode } from '../domain/money/currency';
-import { computeReceiptMath } from '../domain/receipt/math';
-import { receiptSeedSchema } from '../domain/receipt/receiptSeed';
-import { itemIdSchema } from '../domain/receipt/roomSnapshot';
+import { amountSchema } from '@/domain/money/amount';
+import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
+import { computeReceiptMath } from '@/domain/receipt/math';
+import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
+import { itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { seedUpdate } from './seedCodec';
 import { ReceiptStore } from './receiptStore';
 import { personIdNumbered, personIdsInTurn, storeOver } from './receiptStore.testing';
