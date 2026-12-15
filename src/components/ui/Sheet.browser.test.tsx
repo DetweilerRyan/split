@@ -120,6 +120,8 @@ async function untilStill(locator: Locator) {
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- elements are DOM nodes, which a readonly type can't describe.
 function tapAsItSlidesPast(heading: Element, below: number, opener: HTMLElement): Promise<number> {
   return new Promise((resolve) => {
+    // It measures in the `scroll` listener, which testing conventions allow here: nothing on this
+    // page relies on scroll anchoring afterwards.
     function scrolled() {
       if (heading.getBoundingClientRect().top <= below) return;
       window.removeEventListener('scroll', scrolled, true);
