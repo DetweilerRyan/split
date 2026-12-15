@@ -123,6 +123,7 @@ describe('someone another phone adds', () => {
           onJoinAs={() => {}}
           onJoinWithNewName={() => {}}
           scheduler={scheduler}
+          frames={window}
           config={{
             refusalGapMs: 100,
             progressAfterMs: 400,

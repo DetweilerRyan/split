@@ -10,7 +10,7 @@ import type { Scheduler } from '@/utils/scheduler';
 
 import { ShownName } from './ShownName';
 import { UnreadableNote } from './UnreadableNote';
-import { usePeopleInPlace } from './usePeopleInPlace';
+import { type AnimationFrames, usePeopleInPlace } from './usePeopleInPlace';
 import { useViewerLocale } from './viewerLocale';
 
 type ParticipantCardsProps = {
@@ -19,6 +19,8 @@ type ParticipantCardsProps = {
   readonly removedHere: readonly ParticipantId[];
   /** What times the cards' waits, as `usePeopleInPlace` says. Pass the same one on every render. */
   readonly scheduler: Pick<Scheduler, 'after'>;
+  /** What times the cards' measurements, as `usePeopleInPlace` says. Pass the same one on every render. */
+  readonly frames: AnimationFrames;
 };
 
 /** Says which day a stored rate is from, with a note when that day couldn't be read. */
@@ -129,7 +131,12 @@ function PersonCard({ name, number, totals, snapshot, math }: PersonCardProps) {
  * `map`, as React's list pattern asks. A card shows what its person owes now; the room a removed
  * person leaves holds their card as it last was, unseen, so it keeps its height.
  */
-export function ParticipantCards({ snapshot, removedHere, scheduler }: ParticipantCardsProps) {
+export function ParticipantCards({
+  snapshot,
+  removedHere,
+  scheduler,
+  frames,
+}: ParticipantCardsProps) {
   const { locale } = useViewerLocale();
   const math = computeReceiptMath(snapshot);
   const headingId = useId();
@@ -142,6 +149,7 @@ export function ParticipantCards({ snapshot, removedHere, scheduler }: Participa
     loading: snapshot.copy !== 'current',
     removedHere,
     scheduler,
+    frames,
   });
   return (
     <section className="card p-4" aria-labelledby={headingId}>

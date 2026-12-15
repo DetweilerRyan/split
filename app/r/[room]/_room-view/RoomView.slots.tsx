@@ -21,6 +21,7 @@ import { type ItemsStore, RoomItems } from './RoomItems';
 import type { RoomSlots } from './RoomView';
 import { ShareModal } from './ShareModal';
 import { Toast } from './Toast';
+import type { AnimationFrames } from './usePeopleInPlace';
 
 /** The values the room's plan and design set for the slots' components. */
 export type RoomSlotsConfig = {
@@ -45,6 +46,8 @@ export type RoomSlotsDeps = {
   readonly rateFetcher: RateFetcher;
   readonly now: Clock;
   readonly scheduler: Scheduler;
+  /** What times the lists of people's measurements in the page's animation frames. */
+  readonly frames: AnimationFrames;
 };
 
 /**
@@ -55,7 +58,7 @@ export type RoomSlotsDeps = {
  * phones a full room holds.
  */
 export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlotsConfig): RoomSlots {
-  const { store, scheduler } = deps;
+  const { store, scheduler, frames } = deps;
   const editorDeps: ReceiptEditorDeps = { store, rateFetcher: deps.rateFetcher, now: deps.now };
   return {
     bar: (props) => (
@@ -67,14 +70,16 @@ export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlots
     items: (props) => <RoomItems {...props} store={store} />,
     editor: (props) => <ReceiptEditor {...props} deps={editorDeps} />,
     summary: (props) => <ReceiptSummary {...props} />,
-    people: (props) => <ParticipantCards {...props} scheduler={scheduler} />,
+    people: (props) => <ParticipantCards {...props} scheduler={scheduler} frames={frames} />,
     identityModal: (props) => (
       <IdentityModal {...props} scheduler={scheduler} refusalGapMs={config.refusalGapMs} />
     ),
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast over="thePage" />,
-    joining: (props) => <JoiningScreen {...props} scheduler={scheduler} config={config.joining} />,
+    joining: (props) => (
+      <JoiningScreen {...props} scheduler={scheduler} frames={frames} config={config.joining} />
+    ),
     full: <RoomFull config={config.full} className="mx-auto max-w-xl" />,
   };
 }

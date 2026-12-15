@@ -54,10 +54,22 @@ export function stopsOf(easing: string) {
     .map((stop) => Math.round(Number.parseFloat(stop) * 100) / 100);
 }
 
-/** When the page next scrolls, on `performance.now()`'s clock: its first `scroll` event from now. */
+/**
+ * When the page next scrolls, on `performance.now()`'s clock: its first `scroll` event from now.
+ * It resolves in that event's animation frame, once the page has sent the frame's `scroll` events,
+ * not while it sends them: in WebKit, laying the page out then turns the page's scroll anchoring
+ * off for good (#416), and the code a test runs after the wait may lay it out.
+ */
 export function scrollStarts(): Promise<number> {
   return new Promise((resolve) => {
-    document.addEventListener('scroll', () => resolve(performance.now()), { once: true });
+    document.addEventListener(
+      'scroll',
+      () => {
+        const at = performance.now();
+        requestAnimationFrame(() => resolve(at));
+      },
+      { once: true },
+    );
   });
 }
 

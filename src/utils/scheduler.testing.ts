@@ -49,3 +49,11 @@ export function fakeScheduler() {
     },
   };
 }
+
+/**
+ * The page's own animation frames, for a story, which can't name `window` itself. A test passes
+ * `window`.
+ */
+export function pageFrames(): Pick<Window, 'requestAnimationFrame' | 'cancelAnimationFrame'> {
+  return window;
+}

@@ -5,7 +5,7 @@ import { expect, waitFor } from 'storybook/test';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
-import { fakeScheduler } from '@/utils/scheduler.testing';
+import { fakeScheduler, pageFrames } from '@/utils/scheduler.testing';
 
 import { ParticipantCards } from './ParticipantCards';
 import { fakeViewerLocale } from './viewerLocale.testing';
@@ -47,7 +47,12 @@ const meta = {
       </ViewerLocale>
     ),
   ],
-  args: { snapshot: dinnerWith({}), removedHere: [], scheduler: fakeScheduler() },
+  args: {
+    snapshot: dinnerWith({}),
+    removedHere: [],
+    scheduler: fakeScheduler(),
+    frames: pageFrames(),
+  },
 } satisfies Meta<typeof ParticipantCards>;
 
 export default meta;
@@ -133,7 +138,14 @@ function ChangingCards({
 }) {
   const [snapshot, setSnapshot] = useState(before);
   useEffect(() => arrives.after(1, () => setSnapshot(after)), [arrives, after]);
-  return <ParticipantCards snapshot={snapshot} removedHere={[]} scheduler={arrives} />;
+  return (
+    <ParticipantCards
+      snapshot={snapshot}
+      removedHere={[]}
+      scheduler={arrives}
+      frames={pageFrames()}
+    />
+  );
 }
 
 /** Lets another phone's change arrive in a `ChangingCards` story, once it's waiting for it. */

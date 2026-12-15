@@ -166,6 +166,7 @@ function browserServices() {
     },
     now,
     scheduler,
+    frames: window,
   };
   return {
     roomDeps,

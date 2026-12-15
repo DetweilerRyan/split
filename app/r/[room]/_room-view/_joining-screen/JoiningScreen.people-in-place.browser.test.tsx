@@ -35,20 +35,21 @@ describe('someone another phone adds', () => {
     await expect.poll(() => topOf(reading)).toBe(readingTop);
   });
 
-  // In WebKit, measuring the page while it sends a `scroll` event turned its scroll anchoring off
-  // for good (#416), so a name landing above moved the one being read down.
-  it("keeps the name at the top of the screen where it is when a name lands above it, after a scroll of the person's own", async () => {
+  // In WebKit, measuring the room someone left while the page sent a `scroll` event turned the
+  // page's scroll anchoring off for good (#416), so a name landing above moved the one being read.
+  it('keeps the name at the top of the screen where it is when a name lands above it, after the page scrolled smoothly past the room someone left', async () => {
     await onAPhone();
     const { screen, show } = await renderScreen(onlineWith(guests));
-    await show(onlineWith(guestsBut('Guest number 2')));
-    await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
-    await settled();
-    await scrollDown(40);
-    await settled();
     const reading = row(screen, 'Guest number 9');
     reading.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    await show(onlineWith(guestsBut('Guest number 10')));
+    await expect.element(row(screen, 'Guest number 10')).not.toBeInTheDocument();
+    await settled();
+    const ended = scrollEnds();
+    window.scrollBy({ top: -40, behavior: 'smooth' });
+    await ended;
     const readingTop = topOf(reading);
-    const [first, ...rest] = guestsBut('Guest number 2');
+    const [first, ...rest] = guestsBut('Guest number 10');
     assert(first !== undefined);
 
     await show(onlineWith([first, alice, ...rest]));

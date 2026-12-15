@@ -71,7 +71,18 @@ export type PeopleInPlaceOptions = {
    * the same one on every render.
    */
   readonly scheduler: Pick<Scheduler, 'after'>;
+  /**
+   * What runs a scroll's measurements in its animation frame, as `closeGapsWhenDue` says. Pass the
+   * same one on every render.
+   */
+  readonly frames: AnimationFrames;
 };
+
+/**
+ * Runs a function in the page's next animation frame, and cancels one that's waiting: the room's
+ * composition root passes its `window`.
+ */
+export type AnimationFrames = Pick<Window, 'requestAnimationFrame' | 'cancelAnimationFrame'>;
 
 /**
  * The rows that list `people`, in their order, for a list whose rows are each a `<ViewTransition>`,
@@ -92,7 +103,7 @@ export type PeopleInPlaceOptions = {
  */
 export function usePeopleInPlace<Person extends { readonly id: string }>(
   people: readonly Person[],
-  { loading, removedHere, scheduler }: PeopleInPlaceOptions,
+  { loading, removedHere, scheduler, frames }: PeopleInPlaceOptions,
 ): PeopleInPlace<Person> {
   const [list, setList] = useState<HTMLElement | null>(null);
   const { sheet, scrolling } = useHeld(list, scheduler);
@@ -107,7 +118,7 @@ export function usePeopleInPlace<Person extends { readonly id: string }>(
   const rows = placed.rows.map((row) =>
     row.kind === 'person' ? { ...row, person: now.get(row.person.id) ?? row.person } : row,
   );
-  useGapsClosing(gapsIn(rows), list, sheet, setPlaced, scheduler);
+  useGapsClosing(gapsIn(rows), list, sheet, setPlaced, scheduler, frames);
   return {
     rows,
     // A quiet lineup shows outside a transition, so nothing would animate it anyway. A row's exit
@@ -198,6 +209,7 @@ function useGapsClosing<Person extends { readonly id: string }>(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the rule can't tell a function over a type parameter is readonly; it's React's state setter.
   setPlaced: (update: (last: Placed<Person>) => Placed<Person>) => void,
   scheduler: Pick<Scheduler, 'after'>,
+  frames: AnimationFrames,
 ): void {
   // The fingers, presses and scrolls it follows outlast any one gap, so a gesture that closes one
   // gap off the screen is still followed as it goes on.
@@ -222,13 +234,14 @@ function useGapsClosing<Person extends { readonly id: string }>(
         else closeGaps(ids);
       },
       scheduler,
+      frames,
     );
     setCloser(following);
     return () => {
       following.stop();
       setCloser(null);
     };
-  }, [list, setPlaced, scheduler]);
+  }, [list, setPlaced, scheduler, frames]);
   // A gap that shows up off the screen closes at once, and so does one a sheet held meanwhile.
   useEffect(() => {
     if (gaps !== '' && !sheet) closer?.closeOffScreen();
@@ -503,6 +516,7 @@ function closeGapsWhenDue(
   list: HTMLElement,
   close: (slide: boolean, ids: readonly string[]) => void,
   scheduler: Pick<Scheduler, 'after'>,
+  frames: AnimationFrames,
 ): GapCloser {
   const page = list.ownerDocument;
   let scrolling = false;
@@ -521,7 +535,7 @@ function closeGapsWhenDue(
   // Measuring the gaps lays the page out. In WebKit, laying it out while a `scroll` event is sent
   // drops that layout's scroll anchoring and turns the page's anchoring off from then on, so the
   // reader's place stops being kept (#416). A scroll measures them in its frame instead.
-  const closing = inTheFrame(page, closeOffScreen);
+  const closing = inTheFrame(frames, closeOffScreen);
   function scrolled() {
     presses.scrolled();
     if (presses.now() !== 'onARow') closing.ask();
@@ -552,22 +566,21 @@ function closeGapsWhenDue(
 }
 
 /**
- * Calls `run` in `page`'s next animation frame, after the frame's `scroll` events and before it's
- * drawn, once however often `ask` is called before then. `cancel` stops a call that's waiting.
+ * Calls `run` in the next animation frame of `frames`, after the frame's `scroll` events and before
+ * it's drawn, once however often `ask` is called before then. `cancel` stops a call that's waiting.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
-function inTheFrame(page: Document, run: () => void) {
-  const view = page.defaultView;
+function inTheFrame(frames: AnimationFrames, run: () => void) {
   let frame: number | undefined;
   return {
     ask() {
-      frame ??= view?.requestAnimationFrame(() => {
+      frame ??= frames.requestAnimationFrame(() => {
         frame = undefined;
         run();
       });
     },
     cancel() {
-      if (frame !== undefined) view?.cancelAnimationFrame(frame);
+      if (frame !== undefined) frames.cancelAnimationFrame(frame);
+      frame = undefined;
     },
   };
 }

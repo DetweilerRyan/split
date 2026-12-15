@@ -77,7 +77,12 @@ const dinner = dinnerWith();
 
 async function renderCards(snapshot: RoomSnapshot, locale = 'en-US') {
   const screen = await render(
-    <ParticipantCards snapshot={snapshot} removedHere={[]} scheduler={fakeScheduler()} />,
+    <ParticipantCards
+      snapshot={snapshot}
+      removedHere={[]}
+      scheduler={fakeScheduler()}
+      frames={window}
+    />,
     {
       wrapper: fakeViewerLocale({ locale }).wrapper,
     },

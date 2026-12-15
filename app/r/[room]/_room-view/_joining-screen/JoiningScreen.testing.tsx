@@ -11,6 +11,7 @@ import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot'
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
+import { scrollStarts } from '../usePeopleInPlace.testing';
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
 
@@ -54,6 +55,7 @@ export async function renderScreen(room: JoiningRoom, answered = true) {
         onJoinAs={() => {}}
         onJoinWithNewName={() => {}}
         scheduler={scheduler}
+        frames={window}
         config={{
           refusalGapMs: 100,
           progressAfterMs: 400,
@@ -111,11 +113,12 @@ export async function liftTheFinger() {
   await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-/** Scrolls the page by `by` pixels itself, as scroll anchoring does, once the scroll has started. */
+/**
+ * Scrolls the page by `by` pixels itself, as scroll anchoring does, once the scroll has started:
+ * after its `scroll` event, as `scrollStarts` says.
+ */
 export async function pageScrolls(by: number) {
-  const scrolled = new Promise((resolve) => {
-    document.addEventListener('scroll', resolve, { once: true });
-  });
+  const scrolled = scrollStarts();
   window.scrollBy({ top: by, behavior: 'instant' });
   await scrolled;
 }
