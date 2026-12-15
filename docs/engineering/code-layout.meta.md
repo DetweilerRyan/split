@@ -70,8 +70,19 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
   - **A component two routes used went to `src/components/`.** Chosen over a private folder at `app/`'s root.
   - **Global CSS went beside the root layout,** which imports it, as Next puts global CSS.
 - **Display code beside its UI** was already a rule, from #94's layers decision. This one generalises it, so it folds in.
-- **The `@/` alias from `app/` into `src/`** was a reversible default, chosen without the owner's input on #108: on 2026-11-24, the relative path from `app/r/[room]/_room-view/` was four folders up, and tsconfig, Vitest and rev-dep already resolved it. Within a folder, imports stay relative, as everywhere else.
+- **The `@/` alias from `app/` into `src/`** was the session's call on #108, on 2026-11-24, without the owner's input: the relative path from `app/r/[room]/_room-view/` was four folders up, and tsconfig, Vitest and rev-dep already resolved it. The owner endorsed the alias on 2026-11-25, and it now covers imports between `src/`'s folders too, as [the next decision](#cross-folder-imports-use-the-alias) says.
 - **Not enforced:** on 2026-11-24, nothing stopped code outside a private folder importing its parts. rev-dep's rules limit what a folder imports, not who imports from it, and an oxlint pattern would be string matching, which [dependency direction](dependency-direction.meta.md) turned down. Review holds it until there's a second such folder. The owner kept it so when choosing, on [#118](https://github.com/DetweilerRyan/split/issues/118), the shared-folders check, which checks only the other direction, [below](#shared-folders-are-checked).
+
+### Cross-folder imports use the alias
+
+- **The owner, in the session on [#134](https://github.com/DetweilerRyan/split/pull/134), 2026-11-25,** recorded on [#138](https://github.com/DetweilerRyan/split/issues/138): "i'm a fan of using the @ alias to cleanup imports from utils and others". On #134, three property tests had moved to importing `Frozen` from `@/utils/frozen` rather than `../../utils/frozen`.
+- **The rule:** an import from another folder of `src/` goes through `@/`, from `app/` and from `src/` alike. A relative import is only for the same folder, or for a module's own private `_` folders below it, which keep their parts apart from the rest of the codebase.
+- **Why:** an alias names where a module lives, the same from every importer, so moving the importer doesn't change the import, and a reader doesn't count `../`s.
+- **Rewritten on #138, on 2026-12-15:** the 99 `../` imports `src/` then had, tests, stories and test helpers included. None in `app/` imported `src/` by a relative path by then.
+- **Not settled by the owner, as of 2026-12-15,** and asked on #138:
+  - how `app/`'s folders import each other, since `@/` maps only to `src/`;
+  - whether `scripts/` follows the rule, when Node runs much of it directly, without `tsconfig.json`'s `paths`;
+  - whether `npm run lint` checks the rule, with oxlint's `no-restricted-imports`. Until then, review holds it.
 
 ### Shared folders are checked
 
