@@ -13,6 +13,7 @@ Each description of the rule and the repository's tests below is as [#406](https
 - **`requestAnimationFrame` counts as a timer.** A frame is time passing, and the number of frames a change takes differs from run to run. The recording window reads every frame, inside `animationsWithin`, a helper.
 - **Syntax only,** as the repository's other plugins are, so it needs no type information.
 - **A local JS plugin,** beside the repository's others, so it needs no new dependency.
+- **`motion.property.test.ts` checks it against a grammar of motion test files,** as [`vi/by-name`](vi.meta.md)'s does. Breaking two of the rule's decisions by hand made it fail, each time with a minimal counterexample: a timer read from any object, not only the global one, and `new Promise` left out.
 - **Its config tests live in `oxlintrc.real.test.ts`,** since an override's globs match paths relative to the config, as for [`render/no-parse`](render.meta.md).
 
 ## Options not taken

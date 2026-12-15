@@ -56,6 +56,7 @@ A clean run doesn't prove a motion test makes only the waits the documents allow
 ## Tests
 
 - **[`motion.test.ts`](motion.test.ts)** runs each case through oxlint's `RuleTester`.
+- **[`motion.property.test.ts`](motion.property.test.ts)** writes random motion test files from a small grammar that knows which lines the rule must report: waits the documents allow, waits built from a timer, a frame or a promise, and look-alikes.
 - **[`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts)** runs the real oxlint with the repository's config, to check the files the rule is on for.
 
 ## Changing this document
