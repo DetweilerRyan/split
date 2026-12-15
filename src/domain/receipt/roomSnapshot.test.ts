@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from 'vitest';
-import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
-import { rateDateText } from '../money/rateDate';
+import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
+import { rateDateText } from '@/domain/money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
 import {
   bankChargeCurrency,

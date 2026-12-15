@@ -2,8 +2,8 @@
 // Storage changes without React knowing, so components read it through useSyncExternalStore with
 // these functions rather than during render.
 
-import { type ParticipantId, parseParticipantId } from '../domain/receipt/roomSnapshot';
-import type { RoomId } from '../domain/room/roomId';
+import { type ParticipantId, parseParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { RoomId } from '@/domain/room/roomId';
 
 /** The `localStorage` key for the identity last used in a room. */
 export type SavedIdentityKey = `splitsmart-user-${RoomId}`;

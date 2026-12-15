@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from 'vitest';
-import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
-import { MAX_MINOR } from '../money/amount';
+import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
+import { MAX_MINOR } from '@/domain/money/amount';
 import { MAX_ITEMS } from './receiptSeed';
 import {
   type RoomMeta,

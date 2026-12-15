@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currencyCodeSchema, formatMoney, defaultCurrencyCode } from '../money/currency';
+import { currencyCodeSchema, formatMoney, defaultCurrencyCode } from '@/domain/money/currency';
 import {
   type RoomMeta,
   type RoomSnapshot,

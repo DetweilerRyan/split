@@ -1,12 +1,18 @@
 import { z } from 'zod';
-import { type Amount, amountSchema, chargeSchema, rateSchema, tipSchema } from '../money/amount';
+import {
+  type Amount,
+  amountSchema,
+  chargeSchema,
+  rateSchema,
+  tipSchema,
+} from '@/domain/money/amount';
 import {
   type CurrencyCode,
   convertsTo,
   currencyCodeSchema,
   defaultCurrencyCode,
-} from '../money/currency';
-import { rateDateSchema } from '../money/rateDate';
+} from '@/domain/money/currency';
+import { rateDateSchema } from '@/domain/money/rateDate';
 import { purchasedAtSchema } from './purchasedAt';
 import { phoneSchema, websiteSchema } from './restaurantLinks';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';

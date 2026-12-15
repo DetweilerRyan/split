@@ -1,9 +1,9 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { amountSchema, rateSchema } from '../money/amount';
-import { currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
-import { rateDateSchema } from '../money/rateDate';
+import { amountSchema, rateSchema } from '@/domain/money/amount';
+import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
+import { rateDateSchema } from '@/domain/money/rateDate';
 import {
   type ItemId,
   type ParticipantId,
@@ -11,7 +11,7 @@ import {
   itemIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
-} from '../receipt/roomSnapshot';
+} from '@/domain/receipt/roomSnapshot';
 import {
   addItem,
   addPerson,

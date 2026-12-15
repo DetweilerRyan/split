@@ -1,8 +1,12 @@
 import * as Y from 'yjs';
-import { type Rate, encodeAmount, rateSchema } from '../money/amount';
-import { type CurrencyCode, currencyCodeSchema, defaultCurrencyCode } from '../money/currency';
-import { type RateDate, rateDateSchema } from '../money/rateDate';
-import { type ReceiptSeed, receiptSeedSchema } from '../receipt/receiptSeed';
+import { type Rate, encodeAmount, rateSchema } from '@/domain/money/amount';
+import {
+  type CurrencyCode,
+  currencyCodeSchema,
+  defaultCurrencyCode,
+} from '@/domain/money/currency';
+import { type RateDate, rateDateSchema } from '@/domain/money/rateDate';
+import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import {
   type ItemFields,
   type ItemId,
@@ -16,7 +20,7 @@ import {
   parseItemId,
   parseParticipantId,
   participantFieldsSchema,
-} from '../receipt/roomSnapshot';
+} from '@/domain/receipt/roomSnapshot';
 import { shownNumbers } from './shownNames';
 
 // The room's document is a small star schema, each table a top-level shared type. Its layout, and

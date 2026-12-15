@@ -5,7 +5,7 @@ import {
   type SessionUserId,
   createSessionUserId,
   parseSessionUserId,
-} from '../domain/user/sessionUserId';
+} from '@/domain/user/sessionUserId';
 
 /** The app's route that issues Liveblocks tokens. */
 export const LIVEBLOCKS_AUTH_PATH = '/api/liveblocks-auth';

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { rateSchema } from '../domain/money/amount';
-import { type CurrencyCode, currencyCodeSchema } from '../domain/money/currency';
-import { rateDateSchema } from '../domain/money/rateDate';
+import { rateSchema } from '@/domain/money/amount';
+import { type CurrencyCode, currencyCodeSchema } from '@/domain/money/currency';
+import { rateDateSchema } from '@/domain/money/rateDate';
 
 /** The day a rate is from, or `null` when there's none, or it doesn't decode. */
 const rateDayOrNoneSchema = rateDateSchema.nullable().catch(null);

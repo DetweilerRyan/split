@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { currencyCodeSchema, toMinor } from '../money/currency';
+import { currencyCodeSchema, toMinor } from '@/domain/money/currency';
 import { describe, expect, it } from 'vitest';
 import {
   type RoomSnapshot,
@@ -18,7 +18,7 @@ import {
   shareItems,
 } from './math';
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
-import { MAX_MINOR, MAX_RATE, maxAmount } from '../money/amount';
+import { MAX_MINOR, MAX_RATE, maxAmount } from '@/domain/money/amount';
 import { MAX_ITEMS } from './receiptSeed';
 import { personIdFor } from './roomSnapshot.testing';
 
