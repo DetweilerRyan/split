@@ -225,7 +225,10 @@ This section describes the code on 2026-11-24, when [#84](https://github.com/Det
   - `aliases.property.test.ts` checks that an aliased import names the file the relative import of the same module names. It varies the alias's prefix and folder, `baseUrl`, the module's depth, an index file, the ending written, and decoys: a shorter alias and a key without a `*` that's the specifier less its last character. Breaking the longest-prefix rule, exact matching or `baseUrl` made it fail. It passed a two-minute soak with 3,887,723 inputs.
   - **The lookup-table property** gained a dimension: the other module is named by `./other.ts`, `@/other` or `~/lib/other`. Putting back `tables.ts`'s filter on relative paths made it, and an example test, fail. With its `numRuns` taken out, it passed a two-minute soak with 76,450 inputs.
   - **A feature scenario** in `scoring.feature` scores a table imported through `@/`.
-- **Mutation testing,** on 2026-12-15: MUTATION
+- **Mutation testing,** on 2026-12-15:
+  - **The changed lines' first run** left two survivors, each an empty alias list that a mutant filled with a string, which matches nothing: `aliasesIn`'s return with no tsconfig.json, and `resolveImport`'s default. `aliasesIn` now parses `{}` when there's no file, and `resolveImport` takes its aliases with no default.
+  - **The second run** scored 100: 1,989 killed, 14 timed out, none survived.
+  - **`aliases.ts`'s example tests** kill every mutant its property kills.
 
 ### A membership test adds 1
 
