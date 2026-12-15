@@ -1,6 +1,7 @@
 // The real components the room renders in its slots, bound to their deps and config.
 // Only `RoomView.root.tsx` and the room's stories import it, so it names no global and imports
 // nothing that connects to the room or the network (docs/engineering/react.md).
+
 import { RoomBar } from './_app-bar/RoomBar';
 import type { Clock, RateFetcher } from './exchangeRateState';
 import { IdentityModal } from './IdentityModal';

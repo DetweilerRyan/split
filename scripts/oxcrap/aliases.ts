@@ -2,6 +2,7 @@
 // an import through one as it follows a relative import. It reads `paths` as TypeScript 7 does,
 // from the tsconfig.json's own folder, but not `extends`. The rules are in README.md beside this
 // file.
+
 import { resolve } from 'node:path';
 import { type ParseError, parse } from 'jsonc-parser';
 

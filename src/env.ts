@@ -5,6 +5,7 @@
 // names each `NEXT_PUBLIC_` variable in full, as `process.env.NAME`, the only form Next inlines at
 // build time, so both read the same value. next.config.ts, which Next doesn't bundle, passes
 // `process.env`. A server variable has no `NEXT_PUBLIC_` prefix, so it never reaches the browser.
+
 import { z } from 'zod';
 
 /** The environment's variables, by name, as `process.env` holds them. */

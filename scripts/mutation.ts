@@ -7,6 +7,7 @@
 //
 // Usage: npm run test:mutation [-- ...] or npm run test:mutation:changed
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases.
+
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

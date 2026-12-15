@@ -2,6 +2,7 @@
 // soak is in README.md beside this file; why it works as it does is in README.meta.md.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import type fc from 'fast-check';
 
 import { SOAK_VARIABLES } from './variables.ts';

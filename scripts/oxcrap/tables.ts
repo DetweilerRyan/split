@@ -4,6 +4,7 @@
 // `.includes` or `in`, counts as one two-way decision, in or out, whatever the table's size. A
 // table of plain values only decides which value comes back, so reading it counts nothing. Why is
 // in oxcrap.meta.md, "Lookup tables count" and "A membership test adds 1".
+
 import {
   type AstNode,
   children,

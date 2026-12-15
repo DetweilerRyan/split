@@ -3,6 +3,7 @@
 // options list. naming.readme.md beside this file says what it reports and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
+
 import type { Rule, Visitors } from './rule.ts';
 
 /** An identifier, as oxlint's visitors are given it. */

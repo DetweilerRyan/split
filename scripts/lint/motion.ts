@@ -4,6 +4,7 @@
 // turns it on for motion files only. motion.readme.md beside this file says what it reports and allows.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
+
 import type { Context, NodeOf, Rule } from './rule.ts';
 
 /** A member read, as oxlint gives it. */

@@ -1,6 +1,7 @@
 // The exchange rate's state and rules, apart from React: telling whether a refresh is out or how
 // it ended, and dating a rate typed by hand. useExchangeRate.ts
 // holds the hook that uses them.
+
 import type { Rate } from '@/domain/money/amount';
 import { type CurrencyCode, convertsTo } from '@/domain/money/currency';
 import { type RateDate, rateDateSchema, rateDateText } from '@/domain/money/rateDate';

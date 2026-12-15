@@ -2,6 +2,7 @@
 // checks that read a listed module's own code.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import { type ParseResult, parseSync, visitorKeys } from 'oxc-parser';
 
 /** A node of oxc-parser's syntax tree, with each of its fields. */

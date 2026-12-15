@@ -2,6 +2,7 @@
 // modules, and finds each one the rules refuse.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import type { Graph, GraphModule } from './graph.ts';
 import { type Source, isAllowed, lazyRule } from './rules.ts';
 

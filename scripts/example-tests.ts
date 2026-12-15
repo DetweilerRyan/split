@@ -11,6 +11,7 @@
 //
 // Usage: npm run test:examples -- <module path>
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases.
+
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';

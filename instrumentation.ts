@@ -1,6 +1,7 @@
 // Next.js runs this on the server. See
 // node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/instrumentation.md.
 // docs/engineering/observability.md says what a server log line may hold.
+
 import type { Instrumentation } from 'next';
 import { requestErrorLine } from './src/utils/requestErrorLine';
 

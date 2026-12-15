@@ -10,6 +10,7 @@
 // With no arguments it downloads both lists from six-group.com. With two, it reads those files.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   HISTORIC_FILE,

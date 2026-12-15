@@ -4,6 +4,7 @@
 // codes the app offers, and each code's minor units.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import { z } from 'zod';
 
 /** One of SIX's lists, read: the day it was published, and its codes. */

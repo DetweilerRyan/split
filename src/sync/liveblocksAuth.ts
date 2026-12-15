@@ -1,5 +1,6 @@
 // How the browser gets the Liveblocks token it opens a room with: it asks the app's own token
 // route, naming the room and its session user id, so it needs no Liveblocks key of its own.
+
 import { z } from 'zod';
 import {
   type SessionUserId,

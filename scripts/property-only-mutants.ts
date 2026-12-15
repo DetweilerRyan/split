@@ -9,6 +9,7 @@
 //
 // Usage: npm run test:mutation:property-only -- <module path>
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases.
+
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';

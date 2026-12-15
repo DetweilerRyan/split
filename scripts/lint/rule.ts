@@ -1,5 +1,6 @@
 // The types every local oxlint JS plugin in this folder writes its rules with. It holds only types,
 // so a plugin imports it with `import type`, and Node, which strips the types, never loads it.
+
 import type { RuleTester } from 'oxlint/plugins-dev';
 
 /** An oxlint rule. oxlint exports the type only as what its RuleTester runs. */

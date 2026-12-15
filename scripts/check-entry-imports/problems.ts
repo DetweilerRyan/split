@@ -1,6 +1,7 @@
 // Words an error for each module, loader or count the rules refuse.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import { LOADERS, TEMPORAL_POLYFILL } from './rules.ts';
 import type { Refusal, Walk } from './walk.ts';
 

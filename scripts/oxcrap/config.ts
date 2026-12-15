@@ -2,6 +2,7 @@
 // oxfmt's configs are, parsed by jsonc-parser and checked by ajv against configuration_schema.json
 // beside this file. The schema owns which options there are and what each may hold; this file
 // owns their defaults and how they combine with the command line.
+
 import Ajv, { type ErrorObject } from 'ajv';
 import { type ParseError, parse, printParseErrorCode, visit } from 'jsonc-parser';
 import { COUNT_ALL, type Counting } from './complexity.ts';

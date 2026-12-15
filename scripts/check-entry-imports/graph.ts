@@ -2,6 +2,7 @@
 // refuses any output whose form it doesn't know.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import type { Source } from './rules.ts';
 
 /** The version of `next analyze export`'s format this module reads. */

@@ -2,6 +2,7 @@
 // since the global needs no import.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import { type AstNode, type Span, children, isNode, lineAt, parse, within } from './ast.ts';
 
 /** The name the check looks for. */
