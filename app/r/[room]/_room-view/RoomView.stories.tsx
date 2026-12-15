@@ -5,6 +5,7 @@ import { expect, within } from 'storybook/test';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { roomIdSchema } from '@/domain/room/roomId';
+import { peoplePath, personPath, roomPath } from '@/domain/room/roomPath';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import {
   type StoredItem,
@@ -20,6 +21,7 @@ import { fakeAnimationFrames } from './animationFrames.testing';
 import type { RateFetcher } from './exchangeRateState';
 import { fakeRateFetcher } from './exchangeRateState.testing';
 import { fakePageHide } from './pageHide.testing';
+import { fakeHistory, fakePagePlace } from './roomPages.testing';
 import { type RoomViewDeps, RoomView } from './RoomView';
 import { type RoomSlotsConfig, roomSlots } from './RoomView.slots';
 import { fakeViewerLocale } from './viewerLocale.testing';
@@ -57,17 +59,20 @@ type RoomProps = {
   readonly saved: Participant | null;
   /** Where the editor gets exchange rates. */
   readonly rateFetcher: RateFetcher;
+  /** The page of the room the tab opens at: the room's own path by default. */
+  readonly path?: string;
 };
 
 /**
  * The room as its root binds it, over a store holding `room` and fakes of what the root binds to
  * the browser: the clipboard, the scheduler that times the toast and the bar's status, which stands
- * still, and the device's storage, which holds `saved`. Its slots are the root's own `roomSlots`,
+ * still, the device's storage, which holds `saved`, and the tab's history, which starts at `path`. Its slots are the root's own `roomSlots`,
  * with the editor's rates from `rateFetcher`. Each story starts from a room of its own, so a play
  * starts afresh.
  */
-function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
+function BoundRoom({ room, saved, rateFetcher, path = roomPath(roomId) }: RoomProps) {
   const [bound] = useState(() => {
+    const history = fakeHistory(path);
     const store = storeHolding(room);
     const device = fakeDevice(saved === null ? {} : { [savedIdentityKey(roomId)]: saved.id });
     const scheduler = fakeScheduler();
@@ -77,17 +82,21 @@ function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
       scheduler,
       savedIdentity: createSavedIdentity({ device }),
       rememberedName: createRememberedName({ device }),
+      navigation: history.navigation,
+      pagePlace: fakePagePlace().places,
     };
     const slots = roomSlots(
       roomId,
       { store, rateFetcher, now, scheduler, frames: fakeAnimationFrames() },
       slotsConfig,
     );
-    return { deps, slots };
+    return { deps, slots, history };
   });
+  const shown = bound.history.usePath();
   return (
     <RoomView
       roomId={roomId}
+      path={shown}
       origin="https://split.example"
       toastMs={TOAST_MS}
       slots={bound.slots}
@@ -394,3 +403,42 @@ export const Editing: Story = {
 
 /** Editing on a 320px phone. */
 export const EditingSmallPhone: Story = { ...Editing, globals: smallPhone };
+
+/**
+ * Who had the meal, under the heading, leads to the People page, which shows in place of the room;
+ * a person's row leads to their page, and Back returns the way it came, to the room.
+ */
+export const ToThePeoplePageAndBack: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('link', { name: 'People on this bill' }));
+    await expect(
+      await canvas.findByRole('heading', { level: 1, name: 'People on this bill' }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('banner')).toBeNull();
+    await userEvent.click(canvas.getByRole('link', { name: 'Jo' }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Jo' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back' }, { timeout: 1000 }));
+    await expect(await canvas.findByRole('banner')).toBeVisible();
+  },
+};
+
+/** The People page, opened from its own link. */
+export const PeoplePage: Story = { args: { path: peoplePath(roomId) } };
+
+/** The same on a 320px phone. */
+export const PeoplePageSmallPhone: Story = { ...PeoplePage, globals: smallPhone };
+
+/** Jo's page, opened from its own link. */
+export const PersonPage: Story = { args: { path: personPath(roomId, jo.id) } };
+
+/** "Change who you are", from your name in the bar: the people to pick from, and the way to People. */
+export const ChangeWhoYouAre: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const bar = canvas.getByRole('banner');
+    await userEvent.click(within(bar).getByRole('button', { name: /^Sam/ }));
+    await expect(
+      await canvas.findByRole('dialog', { name: 'Who are you on this bill?' }),
+    ).toBeVisible();
+  },
+};

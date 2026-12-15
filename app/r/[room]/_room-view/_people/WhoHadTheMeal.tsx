@@ -1,10 +1,10 @@
 import { UserPlus, Users } from 'lucide-react';
-import Link from 'next/link';
 import { type ReactNode, useId } from 'react';
 
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
 
+import { RoomLink } from '../RoomLink';
 import { ShownName } from '../ShownName';
 
 type WhoHadTheMealProps = {
@@ -79,14 +79,13 @@ type PeopleLinkProps = {
  */
 function PeopleLink({ icon, label, href, children }: PeopleLinkProps) {
   return (
-    <Link
+    <RoomLink
       href={href}
-      scroll={false}
       aria-label={label}
       className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-[14px] border border-indigo-300 bg-white px-3.5 text-sm font-extrabold text-indigo-700 hover:bg-indigo-50"
     >
       {icon}
       {children}
-    </Link>
+    </RoomLink>
   );
 }

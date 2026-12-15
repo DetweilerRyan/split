@@ -165,7 +165,7 @@ describe('JoiningScreen', () => {
     expect(onJoinWithNewName).not.toHaveBeenCalled();
   });
 
-  it('says what you would be shown as if you are someone else, and advises an initial', async () => {
+  it('says what you would be shown as if you are someone else, advises an initial, and says the name can change', async () => {
     const { screen, joinWith } = await renderScreen();
     await joinWith('bob');
     const sheet = screen.getByRole('dialog');
@@ -174,7 +174,9 @@ describe('JoiningScreen', () => {
       .toHaveTextContent("If you're someone else, you'll show as bob 2.");
     await expect
       .element(sheet.getByText(/^Adding an initial/))
-      .toHaveTextContent('Adding an initial, like “bob M.”, helps everyone tell you apart.');
+      .toHaveTextContent(
+        'Adding an initial, like “bob M.”, helps everyone tell you apart. You can change it any time.',
+      );
   });
 
   it('joins at once as another person with the name, as typed, on no', async () => {

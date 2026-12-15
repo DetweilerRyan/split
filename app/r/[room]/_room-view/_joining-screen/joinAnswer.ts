@@ -1,6 +1,6 @@
 import { type Participant, findParticipant } from '@/domain/receipt/roomSnapshot';
 
-import { nameRefusal } from '../nameRefusal';
+import { nameRefusal } from './nameRefusal';
 
 /**
  * What tapping Join with a typed name does:

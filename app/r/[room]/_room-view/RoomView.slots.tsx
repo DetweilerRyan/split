@@ -7,9 +7,13 @@ import type { Scheduler } from '@/utils/scheduler';
 
 import { RoomBar } from './_app-bar/RoomBar';
 import { JoiningScreen, type JoiningScreenConfig } from './_joining-screen/JoiningScreen';
+import { AddSomeonePage } from './_people/AddSomeonePage';
+import { ChooseWhoYouAre } from './_people/ChooseWhoYouAre';
+import { PeoplePage } from './_people/PeoplePage';
+import { PersonPage } from './_people/PersonPage';
+import { WhoHadTheMeal } from './_people/WhoHadTheMeal';
 import type { AnimationFrames } from './animationFrames';
 import type { Clock, RateFetcher } from './exchangeRateState';
-import { IdentityModal } from './IdentityModal';
 import { InviteCard } from './InviteCard';
 import { ParticipantCards } from './ParticipantCards';
 import { type ReceiptEditorDeps, ReceiptEditor } from './ReceiptEditor';
@@ -28,7 +32,7 @@ export type RoomSlotsConfig = {
   readonly full: RoomFullConfig;
   /** How long, in milliseconds, the bar waits for the room's status to settle before announcing it. */
   readonly statusSettlesMs: number;
-  /** How long, in milliseconds, the identity sheet's refusal stays empty before it's said again. */
+  /** How long, in milliseconds, a people page's refusal stays empty before it's said again. */
   readonly refusalGapMs: number;
   /** The joining screen's waits. */
   readonly joining: JoiningScreenConfig;
@@ -71,8 +75,14 @@ export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlots
     editor: (props) => <ReceiptEditor {...props} deps={editorDeps} />,
     summary: (props) => <ReceiptSummary {...props} />,
     people: (props) => <ParticipantCards {...props} scheduler={scheduler} frames={frames} />,
-    identityModal: (props) => (
-      <IdentityModal {...props} scheduler={scheduler} refusalGapMs={config.refusalGapMs} />
+    whoHadTheMeal: (props) => <WhoHadTheMeal {...props} />,
+    chooser: (props) => <ChooseWhoYouAre {...props} />,
+    peoplePage: (props) => <PeoplePage {...props} />,
+    personPage: (props) => (
+      <PersonPage {...props} scheduler={scheduler} refusalGapMs={config.refusalGapMs} />
+    ),
+    addPage: (props) => (
+      <AddSomeonePage {...props} scheduler={scheduler} refusalGapMs={config.refusalGapMs} />
     ),
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,

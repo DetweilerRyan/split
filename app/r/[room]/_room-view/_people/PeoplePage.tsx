@@ -1,9 +1,9 @@
 import { ChevronRight, Plus } from 'lucide-react';
-import Link from 'next/link';
 
 import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 
 import { PersonCircle } from '../PersonCircle';
+import { RoomLink } from '../RoomLink';
 import { ShownName } from '../ShownName';
 import { BackButton, PageBar } from './PageBar';
 
@@ -41,7 +41,7 @@ export function PeoplePage({ participants, youId, onBack, personHref, addHref }:
               const you = person.id === youId;
               return (
                 <li key={person.id}>
-                  <Link
+                  <RoomLink
                     href={personHref(person.id)}
                     aria-current={you ? 'true' : undefined}
                     className={`-mx-4 flex min-h-14 items-center gap-3 border-b px-4 py-2.5 ${you ? 'border-indigo-100 bg-indigo-50' : 'border-slate-100 hover:bg-slate-50'}`}
@@ -62,19 +62,19 @@ export function PeoplePage({ participants, youId, onBack, personHref, addHref }:
                       aria-hidden="true"
                       className="shrink-0 text-slate-600"
                     />
-                  </Link>
+                  </RoomLink>
                 </li>
               );
             })}
           </ul>
         )}
-        <Link
+        <RoomLink
           href={addHref}
           className="-mx-4 flex min-h-14 items-center gap-2 px-4 text-[15px] font-bold text-indigo-700 hover:bg-indigo-50"
         >
           <Plus size={20} aria-hidden="true" />
           Add someone
-        </Link>
+        </RoomLink>
       </div>
     </div>
   );

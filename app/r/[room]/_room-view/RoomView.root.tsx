@@ -1,3 +1,4 @@
+import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
@@ -21,6 +22,7 @@ import type { RetainedCacheConfig } from '@/utils/retainedCache';
 import { createScheduler } from '@/utils/scheduler';
 
 import { createPageHide, PageHideContext } from './pageHide';
+import { createPagePlace } from './pagePlace';
 import { type RoomLoads, createRoomLoads } from './roomLoads';
 import { type RoomViewDeps, RoomView } from './RoomView';
 import { type RoomSlotsConfig, type RoomSlotsDeps, roomSlots } from './RoomView.slots';
@@ -143,6 +145,17 @@ function browserServices() {
     scheduler,
     savedIdentity: createSavedIdentity({ device }),
     rememberedName: createRememberedName({ device }),
+    // The room's pages move through the browser's history itself, which Next follows, updating
+    // `usePathname` (node_modules/next/dist/docs/01-app/01-getting-started/04-linking-and-navigating.md,
+    // "Native History API"). A `<Link>` or `useRouter` would ask the server for each page, so a
+    // phone that's lost its connection couldn't open the People page. The room is one page to
+    // Next, which its layout shows, and each of its pages renders nothing.
+    navigation: {
+      push: (path) => window.history.pushState(null, '', path),
+      replace: (path) => window.history.replaceState(null, '', path),
+      back: () => window.history.back(),
+    },
+    pagePlace: createPagePlace({ window, document }),
   };
   const providerConfig: OpenRoomConfig = {
     liveblocksBaseUrl: env.liveblocksBaseUrl,
@@ -196,8 +209,9 @@ function browserServices() {
 }
 
 /**
- * The room at `roomId`, which the route's page decoded from its link on the server. Each room
- * gets its own `RoomRoot`, so moving to another room starts it afresh.
+ * The room at `roomId`, which the route's layout decoded from its link on the server, and each of
+ * its pages, which the layout keeps it mounted across. Each room gets its own `RoomRoot`, so moving
+ * to another room starts it afresh.
  */
 export default function RoomViewRoot({ roomId }: { readonly roomId: RoomId }) {
   return <RoomRoot key={roomId} roomId={roomId} />;
@@ -210,6 +224,7 @@ export default function RoomViewRoot({ roomId }: { readonly roomId: RoomId }) {
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   const [services] = useState(browserServices);
+  const path = usePathname();
   const provider = useRetained(services.rooms, roomId);
   // Each `deps` object, and the slots bound to them, built once the provider has loaded, so each
   // keeps one identity. It's stable because `key={roomId}` mounts a new `RoomRoot` for each room,
@@ -226,6 +241,7 @@ function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
       <ViewerLocaleContext value={services.viewer}>
         <RoomView
           roomId={roomId}
+          path={path}
           origin={services.origin}
           toastMs={TOAST_MS}
           slots={wiring.slots}

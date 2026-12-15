@@ -7,12 +7,15 @@ import * as Y from 'yjs';
 import { amountSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { roomIdSchema } from '@/domain/room/roomId';
+import { addPersonPath, peoplePath, personPath, roomPath } from '@/domain/room/roomPath';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import { personIdNumbered, storeOver } from '@/sync/receiptStore.testing';
 import { REMEMBERED_NAME_KEY, createRememberedName } from '@/sync/rememberedName';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
+import { RoomLink } from './RoomLink';
+import { fakeHistory, fakePagePlace } from './roomPages.testing';
 import { type RoomSlots, RoomView } from './RoomView';
 import { ToastContext } from './Toast';
 import { fakeViewerLocale } from './viewerLocale.testing';
@@ -25,8 +28,8 @@ const jamieId = personIdNumbered(3);
 // Each fake shows what RoomView gives it, and offers a button for each callback it's handed, so
 // these tests check only how RoomView wires its slots and hooks together. Each slot's component
 // and each hook has tests of its own, so what a hook does with a call is checked here only far
-// enough to tell which handler the call reached. The identity fake keeps a field's text as its
-// state, as the real dialog does, so a test can see whether it survives closing.
+// enough to tell which handler the call reached. The fake person's page keeps a field's text as
+// its state, as the real page does, so a test can see whether it survives leaving.
 type PropsOf<Slot extends keyof RoomSlots> = RoomSlots[Slot] extends (props: infer Props) => unknown
   ? Readonly<Props>
   : never;
@@ -72,6 +75,15 @@ function FakeHeading(props: PropsOf<'heading'>) {
   );
 }
 
+function FakeWhoHadTheMeal(props: PropsOf<'whoHadTheMeal'>) {
+  return (
+    <section aria-label="Who had the meal">
+      <p>Chips for {props.participants.map(({ name }) => name).join(', ')}</p>
+      <RoomLink href={props.peopleHref}>People</RoomLink>
+    </section>
+  );
+}
+
 function FakeInvite(props: PropsOf<'invite'>) {
   return <button onClick={props.onShare}>Invite with {props.url}</button>;
 }
@@ -108,13 +120,14 @@ function FakePeople(props: PropsOf<'people'>) {
   return <p>Cards for {props.snapshot.participants.length} people</p>;
 }
 
-function FakeIdentityModal(props: PropsOf<'identityModal'>) {
+function FakeChooser(props: PropsOf<'chooser'>) {
   return (
-    <dialog open aria-label="Identity">
+    <dialog open aria-label="Chooser">
       <FakeToast />
-      <p>Picking among {props.participants.length} people</p>
-      <input aria-label="Name" />
-      {/* The real sheet closes itself after a pick or a join, so the fake does too. */}
+      <p>
+        Picking among {props.participants.length} people, as {props.youId}
+      </p>
+      {/* The real sheet closes itself after a pick, and after asking for People, so the fake does too. */}
       <button
         onClick={() => {
           props.onSelect(samId);
@@ -125,15 +138,60 @@ function FakeIdentityModal(props: PropsOf<'identityModal'>) {
       </button>
       <button
         onClick={() => {
-          props.onAdd('Jamie');
+          props.onPeople();
           closeAtOnce(props);
         }}
       >
-        Join as Jamie
+        To People
       </button>
-      <button onClick={() => props.onRemove(samId)}>Remove Sam</button>
-      <button onClick={() => closeAtOnce(props)}>Close identity</button>
+      <button onClick={() => closeAtOnce(props)}>Close chooser</button>
     </dialog>
+  );
+}
+
+function FakePeoplePage(props: PropsOf<'peoplePage'>) {
+  return (
+    <main aria-label="People page">
+      <p>People page, as {props.youId}</p>
+      <button onClick={props.onBack}>People back</button>
+      {props.participants.map((person) => (
+        <RoomLink key={person.id} href={props.personHref(person.id)}>
+          {`${person.name}'s page`}
+        </RoomLink>
+      ))}
+      <RoomLink href={props.addHref}>Add someone</RoomLink>
+    </main>
+  );
+}
+
+function FakePersonPage(props: PropsOf<'personPage'>) {
+  const person = props.participants.find(({ id }) => id === props.id);
+  return (
+    <main aria-label="Person page">
+      <p>
+        Page of {person?.name ?? 'nobody'}, {props.roomAnswered ? 'answered' : 'not answered'}, as{' '}
+        {props.youId}
+      </p>
+      <input aria-label="Name" />
+      <button onClick={props.onBack}>Person back</button>
+      {props.id !== null && (
+        <>
+          <button onClick={() => props.onRename(props.id ?? samId, 'Samuel')}>Rename</button>
+          <button onClick={() => props.onRemove(props.id ?? samId)}>Remove</button>
+        </>
+      )}
+      <RoomLink href={props.peopleHref}>See who’s on this bill</RoomLink>
+    </main>
+  );
+}
+
+function FakeAddPage(props: PropsOf<'addPage'>) {
+  return (
+    <main aria-label="Add page">
+      <p>Adding to {props.participants.length} people</p>
+      <button onClick={props.onCancel}>Cancel adding</button>
+      <button onClick={() => props.onAdd('Jamie')}>Add Jamie</button>
+    </main>
   );
 }
 
@@ -230,7 +288,11 @@ const fakeSlots: RoomSlots = {
   editor: (props) => <FakeEditor {...props} />,
   summary: (props) => <FakeSummary {...props} />,
   people: (props) => <FakePeople {...props} />,
-  identityModal: (props) => <FakeIdentityModal {...props} />,
+  whoHadTheMeal: (props) => <FakeWhoHadTheMeal {...props} />,
+  chooser: (props) => <FakeChooser {...props} />,
+  peoplePage: (props) => <FakePeoplePage {...props} />,
+  personPage: (props) => <FakePersonPage {...props} />,
+  addPage: (props) => <FakeAddPage {...props} />,
   restaurantModal: (props) => <FakeRestaurantModal {...props} />,
   shareModal: (props) => <FakeShareModal {...props} />,
   toast: <FakeToast />,
@@ -238,14 +300,32 @@ const fakeSlots: RoomSlots = {
   full: <p>The room is full</p>,
 };
 
+/** The room's path, where a test opens it unless it says otherwise. */
+const ROOM = roomPath(roomId);
+
+/**
+ * The room as its root renders it, at the path `history` shows, which follows the room's own
+ * moves through the history.
+ */
+function AtPath({
+  history,
+  ...props
+}: Omit<Parameters<typeof RoomView>[0], 'path'> & {
+  readonly history: { readonly usePath: () => string };
+}) {
+  return <RoomView {...props} path={history.usePath()} />;
+}
+
 /**
  * The room over a receipt for `names`, on a phone that saved `saved` as who it is in the room, or
- * nothing when it's `null`, and that remembers `remembered` across rooms, or no name.
+ * nothing when it's `null`, and that remembers `remembered` across rooms, or no name, opened at
+ * `path`.
  */
 async function renderRoom(
   names: readonly string[] = ['Alex', 'Sam'],
   saved: string | null = alexId,
   remembered: string | null = null,
+  path: string = ROOM,
 ) {
   // The heading's details have no setter, as only an assistant writes them, so they go straight
   // into the room's document, as the assistant's room holds them.
@@ -269,7 +349,11 @@ async function renderRoom(
     ...(saved === null ? {} : { [`splitsmart-user-${roomId}`]: saved }),
     ...(remembered === null ? {} : { [REMEMBERED_NAME_KEY]: remembered }),
   });
+  const history = fakeHistory(path);
+  const place = fakePagePlace();
   const deps = {
+    navigation: history.navigation,
+    pagePlace: place.places,
     connection: { store, setIdentity: vi.fn() },
     clipboard,
     scheduler,
@@ -278,7 +362,8 @@ async function renderRoom(
   };
   // A German viewer, so a test sees the copied summary isn't in the test browser's own locale.
   const screen = await render(
-    <RoomView
+    <AtPath
+      history={history}
       roomId={roomId}
       origin="https://split.example"
       toastMs={TOAST_MS}
@@ -303,7 +388,21 @@ async function renderRoom(
       requestAnimationFrame(() => resolve());
     });
   }
-  return { screen, store, device, button, dialog, clipboard, advanceTimers };
+  function link(name: string) {
+    return userEvent.click(screen.getByRole('link', { name, exact: true }));
+  }
+  return {
+    screen,
+    store,
+    device,
+    button,
+    link,
+    dialog,
+    clipboard,
+    advanceTimers,
+    history,
+    place,
+  };
 }
 
 describe('RoomView', () => {
@@ -422,11 +521,11 @@ describe('RoomView', () => {
     store.setWhoIsHere({ status: 'online', here: [] });
     await button('Edit');
     await button('Who am I');
-    await button('Remove Sam');
+    store.removeParticipant(samId);
     await expect.element(screen.getByRole('main', { name: 'Joining' })).toBeVisible();
     await button('Join as Alex');
     await expect.element(screen.getByText(`You are ${alexId}`)).toBeVisible();
-    await expect.element(dialog('Identity')).not.toBeInTheDocument();
+    await expect.element(dialog('Chooser')).not.toBeInTheDocument();
     await expect.element(screen.getByText('Not editing', { exact: true })).toBeVisible();
   });
 
@@ -475,35 +574,178 @@ describe('RoomView', () => {
       .toHaveStyle({ position: 'sticky', top: '0px', zIndex: '20' });
   });
 
-  it('opens the identity picker from the bar, and gives the bar and the items who you pick', async () => {
+  it('opens the chooser from the bar, and gives the bar and the items who you pick', async () => {
     const { screen, button, dialog } = await renderRoom();
     await button('Who am I');
-    await expect.element(dialog('Identity').getByText('Picking among 2 people')).toBeVisible();
+    await expect
+      .element(dialog('Chooser').getByText(`Picking among 2 people, as ${alexId}`))
+      .toBeVisible();
     await button('Pick Sam');
-    await expect.element(dialog('Identity')).not.toBeInTheDocument();
+    await expect.element(dialog('Chooser')).not.toBeInTheDocument();
     await expect.element(screen.getByText(`You are ${samId}`)).toBeVisible();
     await expect.element(screen.getByText(`Items for ${samId}, not editing`)).toBeVisible();
   });
 
-  it("saves the identity picker's joins and removals to the room, and closes it", async () => {
-    const { screen, button, dialog } = await renderRoom();
+  it('leads from the chooser to the People page, closing it', async () => {
+    const { screen, button, dialog, history } = await renderRoom();
     await button('Who am I');
-    await button('Join as Jamie');
-    await expect.element(screen.getByText('Cards for 3 people')).toBeVisible();
-    await button('Who am I');
-    await button('Remove Sam');
-    await expect.element(screen.getByText('Cards for 2 people')).toBeVisible();
-    await button('Close identity');
-    await expect.element(dialog('Identity')).not.toBeInTheDocument();
+    await button('To People');
+    await expect.element(screen.getByText(`People page, as ${alexId}`)).toBeVisible();
+    expect(history.shown()).toBe(peoplePath(roomId));
+    await expect.element(dialog('Chooser')).not.toBeInTheDocument();
   });
 
-  it('opens the identity picker afresh, without the name typed before it closed', async () => {
-    const { button, dialog } = await renderRoom();
-    await button('Who am I');
-    await userEvent.fill(dialog('Identity').getByRole('textbox', { name: 'Name' }), 'Jamie');
-    await button('Close identity');
-    await button('Who am I');
-    await expect.element(dialog('Identity').getByRole('textbox', { name: 'Name' })).toHaveValue('');
+  it('gives who had the meal everyone on the bill, and leads from it to the People page', async () => {
+    const { screen, link, history } = await renderRoom();
+    await expect.element(screen.getByText('Chips for Alex, Sam')).toBeVisible();
+    await link('People');
+    expect(history.behind()).toStrictEqual([ROOM, peoplePath(roomId)]);
+    await expect.element(screen.getByRole('main', { name: 'People page' })).toBeVisible();
+  });
+
+  it('shows the People page in place of the room, keeping the room mounted behind it', async () => {
+    const { screen, link, button } = await renderRoom();
+    await button('Edit');
+    await link('People');
+    await expect.element(screen.getByText('Bar sees opening')).not.toBeVisible();
+    await expect.element(screen.getByRole('main', { name: 'People page' })).toBeVisible();
+    await button('People back');
+    await expect.element(screen.getByRole('banner')).toBeVisible();
+    await expect.element(screen.getByText('Editing', { exact: true })).toBeVisible();
+  });
+
+  it('goes back through the history the way it came, from a person’s page to the room', async () => {
+    const { screen, link, button, history } = await renderRoom();
+    await link('People');
+    await link("Sam's page");
+    await expect.element(screen.getByText(`Page of Sam, answered, as ${alexId}`)).toBeVisible();
+    expect(history.shown()).toBe(personPath(roomId, samId));
+    await button('Person back');
+    await expect.element(screen.getByRole('main', { name: 'People page' })).toBeVisible();
+    await button('People back');
+    await expect.element(screen.getByRole('banner')).toBeVisible();
+    expect(history.behind()).toStrictEqual([ROOM]);
+  });
+
+  it('replaces a page opened from its own link with the one it’s under, on Back', async () => {
+    const { screen, button, history } = await renderRoom(
+      ['Alex', 'Sam'],
+      alexId,
+      null,
+      personPath(roomId, samId),
+    );
+    await button('Person back');
+    await expect.element(screen.getByRole('main', { name: 'People page' })).toBeVisible();
+    expect(history.behind()).toStrictEqual([peoplePath(roomId)]);
+    await button('People back');
+    await expect.element(screen.getByRole('banner')).toBeVisible();
+    expect(history.behind()).toStrictEqual([ROOM]);
+  });
+
+  it('follows the browser’s own Back to the page before', async () => {
+    const { screen, link, history } = await renderRoom();
+    await link('People');
+    await link("Sam's page");
+    history.goBack();
+    await expect.element(screen.getByRole('main', { name: 'People page' })).toBeVisible();
+    history.goBack();
+    await expect.element(screen.getByRole('banner')).toBeVisible();
+  });
+
+  it('keeps where the room was when it leaves, returns there, and starts each other page at its top', async () => {
+    const { link, button, place } = await renderRoom();
+    await link('People');
+    expect(place.toTop()).toBe(1);
+    await link("Sam's page");
+    expect(place.toTop()).toBe(2);
+    await button('Person back');
+    await button('People back');
+    expect(place.restored()).toStrictEqual([{ scrollY: 100, focused: null }]);
+  });
+
+  it('renames someone on their page, then leaves for the People page', async () => {
+    const { screen, store, link, button } = await renderRoom();
+    await link('People');
+    await link("Sam's page");
+    await button('Rename');
+    await expect.element(screen.getByRole('main', { name: 'People page' })).toBeVisible();
+    expect(store.getSnapshot().participants.map(({ name }) => name)).toStrictEqual([
+      'Alex',
+      'Samuel',
+    ]);
+  });
+
+  it('removes someone on their page, then leaves for the People page', async () => {
+    const { screen, link, button } = await renderRoom();
+    await link('People');
+    await link("Sam's page");
+    await button('Remove');
+    await expect.element(screen.getByRole('main', { name: 'People page' })).toBeVisible();
+    await expect.element(screen.getByText('Chips for Alex', { exact: true })).toBeInTheDocument();
+  });
+
+  it('shows the joining screen once you remove yourself on your page', async () => {
+    const { screen, link, button } = await renderRoom();
+    await link('People');
+    await link("Alex's page");
+    await button('Remove');
+    await expect.element(screen.getByRole('main', { name: 'Joining' })).toBeVisible();
+  });
+
+  it('adds someone, without making them you, then leaves for the People page', async () => {
+    const { screen, link, button } = await renderRoom();
+    await link('People');
+    await link('Add someone');
+    await expect.element(screen.getByText('Adding to 2 people')).toBeVisible();
+    await button('Add Jamie');
+    await expect.element(screen.getByText(`People page, as ${alexId}`)).toBeVisible();
+    await expect.element(screen.getByText("Jamie's page")).toBeVisible();
+  });
+
+  it('leaves the page that adds someone for the People page on Cancel', async () => {
+    const { screen, link, button } = await renderRoom();
+    await link('People');
+    await link('Add someone');
+    await button('Cancel adding');
+    await expect.element(screen.getByRole('main', { name: 'People page' })).toBeVisible();
+  });
+
+  it('opens the page that adds someone from its own link', async () => {
+    const { screen } = await renderRoom(['Alex', 'Sam'], alexId, null, addPersonPath(roomId));
+    await expect.element(screen.getByText('Adding to 2 people')).toBeVisible();
+  });
+
+  it('tells a person’s page whether the room has answered, and gives it nobody for a link naming nobody', async () => {
+    const { screen, store } = await renderRoom(
+      ['Alex', 'Sam'],
+      alexId,
+      null,
+      `${peoplePath(roomId)}/someone`,
+    );
+    await expect.element(screen.getByText(`Page of nobody, answered, as ${alexId}`)).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Rename' })).not.toBeInTheDocument();
+    store.setCopy('saved');
+    await expect
+      .element(screen.getByText(`Page of nobody, not answered, as ${alexId}`))
+      .toBeVisible();
+  });
+
+  it('closes a sheet that was open when another page shows', async () => {
+    const { button, dialog, history } = await renderRoom();
+    await button('Share');
+    await expect.element(dialog('Share')).toBeVisible();
+    history.navigation.push(peoplePath(roomId));
+    await expect.element(dialog('Share')).not.toBeInTheDocument();
+    history.goBack();
+    expect(shareSheet()).toBeNull();
+  });
+
+  it('shows the joining screen on a people page until this phone says who it is, then the page', async () => {
+    const { screen, store } = await renderRoom(['Alex', 'Sam'], null, null, peoplePath(roomId));
+    store.setWhoIsHere({ status: 'online', here: [] });
+    await expect.element(screen.getByRole('main', { name: 'Joining' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Join as Sam', exact: true }));
+    await expect.element(screen.getByText(`People page, as ${samId}`)).toBeVisible();
   });
 
   it.each(['Details', 'Heading details'])(
