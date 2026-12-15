@@ -6,9 +6,6 @@ import { CallerOfSheet } from './Sheet.testing';
 
 const title = 'There’s already an account named Bob. Is that you?';
 
-// In a file of its own, so the browser page is fresh. Chrome lets a page cancel a dialog's `cancel`
-// once per user activation, and a click in an earlier test would leave activation. With none, only
-// the sheet's own Escape handler keeps the browser from closing it at once on a second Escape.
 /**
  * Where `element` is a frame after the second Escape, read in the page. The sheet scrolls closed
  * in about 100 ms in WebKit, so a read after `userEvent.keyboard` returns, a round trip to
@@ -28,6 +25,9 @@ function boxAFrameAfterTheSecondEscape(element: Element): Promise<DOMRect> {
   });
 }
 
+// In a file of its own, so the browser page is fresh. Chrome lets a page cancel a dialog's `cancel`
+// once per user activation, and a click in an earlier test would leave activation. With none, only
+// the sheet's own Escape handler keeps the browser from closing it at once on a second Escape.
 describe('Sheet on Escape, before any tap', () => {
   it('scrolls closed on Escape, rather than vanishing at once, even pressed twice', async () => {
     const onClose = vi.fn();

@@ -10,6 +10,12 @@ import { createVitest } from 'vitest/node';
 // to win over scripts/deps-cache-per-run.ts's.
 describe('vitest.config.ts', () => {
   it("keeps each browser project's dependency cache in this run's own folder", async () => {
+    // The config reads it as it loads, in this process: set, it would leave WebKit out.
+    const quick = process.env.SPLITSMART_QUICK_TESTS;
+    delete process.env.SPLITSMART_QUICK_TESTS;
+    onTestFinished(() => {
+      if (quick !== undefined) process.env.SPLITSMART_QUICK_TESTS = quick;
+    });
     const vitest = await createVitest(
       {
         config: 'vitest.config.ts',
