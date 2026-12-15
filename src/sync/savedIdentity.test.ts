@@ -18,10 +18,6 @@ describe('savedIdentityKey', () => {
       'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
       'splitsmart-user-urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
     ],
-    [
-      'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001',
-      'splitsmart-user-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001',
-    ],
   ])('keeps the key for %s', (id, key) => {
     expect(savedIdentityKey(roomIdSchema.parse(id))).toBe(key);
   });

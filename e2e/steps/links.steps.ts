@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { Then, When } from '../screenplay/fixtures';
 import {
   BrokenRoomLinkNotice,
+  BrowserTab,
   LinkStatus,
   OldLinkNotice,
   StepsToStartARoom,
@@ -77,4 +78,8 @@ Then('{word} finds a page at the link', ({ actorCalled }, assistant: string) => 
 
 Then("{word} is told there's no page at the link", ({ actorCalled }, assistant: string) => {
   expect(actorCalled(assistant).answer(LinkStatus)).toBe(404);
+});
+
+Then("{word}'s tab is titled {string}", async ({ actorCalled }, person: string, title: string) => {
+  await expect(actorCalled(person).answer(BrowserTab)).toHaveTitle(title);
 });

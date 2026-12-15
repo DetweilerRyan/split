@@ -34,9 +34,9 @@ export const RoomLink: Story = {
   },
 };
 
-/** A long link, such as a room named by a UUID, which makes a denser code. */
+/** A long link, such as a preview's, which makes a denser code. */
 export const LongLink: Story = {
   args: {
-    url: 'https://split-git-feature-branch-preview.example/r/3f2b8c1e-9d4a-4f6b-8e2a-7c5d1b0a9e3f',
+    url: 'https://split-git-feature-branch-preview.example/r/PyuMHp1KT2uOKnxdGwqePwY',
   },
 };
