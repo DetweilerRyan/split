@@ -2,7 +2,7 @@
 
 ## What this kind of test is
 
-A test of a React component or hook, in Vitest's `browser` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it. Its file is `<module>.browser.test.ts` or `<module>.browser.test.tsx`, beside the module it covers.
+A test of a React component or hook, in Vitest's `browser` project, or `motion` for a motion test, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it. Its file is `<module>.browser.test.ts` or `<module>.browser.test.tsx`, beside the module it covers.
 
 ## How the conventions apply
 
@@ -107,16 +107,16 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 
 - **Wait for a scroll to start or to end with its event, not for time to pass,** when the test needs the page to have scrolled, or to have stopped: `scroll` as it starts, and `scrollend` once it ends.
   - **Start listening before you await the action that scrolls,** so the event can't fire first. The page fires both at a frame, never within the call that scrolls.
-  - **Wait through a helper that names the event,** such as `scrollEnds()` in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts`.
+  - **Wait through a helper that names the event,** such as a `scrollStops()` that resolves at the next `scrollend`.
 
   ```ts
   // ✅ Listens before the change that scrolls the page, then waits for the scroll to end
-  const ended = scrollEnds();
-  await show(listWithANameAbove);
-  await ended;
+  const stopped = scrollStops(); // made up: resolves at the page's next `scrollend`
+  await openList('Vouchers');
+  await stopped;
 
   // ❌ Waits for a guess at how long the scroll takes
-  await show(listWithANameAbove);
+  await openList('Vouchers');
   await new Promise((resolve) => setTimeout(resolve, 500));
   ```
 
