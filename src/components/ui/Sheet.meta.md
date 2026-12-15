@@ -2,7 +2,7 @@
 
 Why [`Sheet`](Sheet.tsx) works the way it does, the sources behind it, the options not taken, and its known limits. Read this only when changing or questioning the sheet. [`Sheet.readme.md`](Sheet.readme.md) says what it's for and how to use it.
 
-The sheet was built on [#361](https://github.com/DetweilerRyan/split/issues/361), merged in [#367](https://github.com/DetweilerRyan/split/pull/367), and became the room's dialogs on [#348](https://github.com/DetweilerRyan/split/issues/348), in [#393](https://github.com/DetweilerRyan/split/pull/393). Each description below is as #393 left the sheet on 2026-12-13.
+The sheet was built on [#361](https://github.com/DetweilerRyan/split/issues/361), merged in [#367](https://github.com/DetweilerRyan/split/pull/367), and became the room's dialogs on [#348](https://github.com/DetweilerRyan/split/issues/348), in [#393](https://github.com/DetweilerRyan/split/pull/393). Each description below is as #393 left the sheet on 2026-12-13, unless it gives a later issue and date of its own.
 
 ## Where it lives
 
