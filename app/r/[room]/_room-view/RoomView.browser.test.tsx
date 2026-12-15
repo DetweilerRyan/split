@@ -29,7 +29,7 @@ type PropsOf<Slot extends keyof RoomSlots> = RoomSlots[Slot] extends (props: inf
   ? Readonly<Props>
   : never;
 
-const roomId = roomIdSchema.parse('split-r1');
+const roomId = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003');
 
 /** How long the room's toast stays up, as a test sets it. */
 const TOAST_MS = 5000;
@@ -519,7 +519,7 @@ describe('RoomView', () => {
 
   it("opens the same share dialog from the invite card, which shows the room's link", async () => {
     const { button, dialog } = await renderRoom();
-    const link = 'https://split.example/r/split-r1';
+    const link = 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAw';
     await button(`Invite with ${link}`);
     await expect.element(dialog('Share').getByText(`Link ${link}`)).toBeVisible();
   });
@@ -533,7 +533,7 @@ describe('RoomView', () => {
 
   it("opens the share dialog from the bar with the room's link, copies it, and closes", async () => {
     const { button, dialog, clipboard } = await renderRoom();
-    const link = 'https://split.example/r/split-r1';
+    const link = 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAw';
     await button('Share');
     await expect.element(dialog('Share').getByText(`Link ${link}`)).toBeVisible();
     await button('Copy link');
@@ -551,7 +551,7 @@ describe('RoomView', () => {
     expect(copied).toContain('Trattoria Da Enzo');
     expect(copied).toContain('10,00\u00a0€');
     expect(copied).not.toContain('€10.00');
-    expect(copied).not.toContain('/r/split-r1');
+    expect(copied).not.toContain('/r/XhoMLXs_ShmMbgAAAAAAAw');
   });
 
   it('shows the editor, and gives the items editing, while editing from the bar', async () => {

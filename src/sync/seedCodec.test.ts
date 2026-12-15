@@ -272,12 +272,13 @@ describe('RoomId at compile time', () => {
   // Each @ts-expect-error fails `npm run typecheck` if the call it marks ever type-checks:
   // a plain string, or the URL's encoded segment, must not stand in for a room id.
   it('rejects a plain string where a room id is meant', () => {
-    const roomId = roomIdSchema.parse('split-k3x9');
+    const plain = 'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001';
+    const roomId = roomIdSchema.parse(plain);
     const encodedSegment: string = encodeRoomId(createRoomId(() => crypto.randomUUID()));
 
     expectTypeOf(roomPath).toBeCallableWith(roomId);
     // @ts-expect-error a plain string is not a RoomId
-    expectTypeOf(roomPath).toBeCallableWith('split-k3x9');
+    expectTypeOf(roomPath).toBeCallableWith(plain);
     const deps: OpenRoomDeps = {
       cache: {},
       scheduler: { after: () => () => {} },
@@ -289,11 +290,11 @@ describe('RoomId at compile time', () => {
     // @ts-expect-error the encoded URL segment is not a RoomId
     expectTypeOf(openRoom).toBeCallableWith(encodedSegment, config, deps);
     // @ts-expect-error a plain string is not a RoomId
-    expectTypeOf(savedIdentityKey).toBeCallableWith('split-k3x9');
+    expectTypeOf(savedIdentityKey).toBeCallableWith(plain);
     // @ts-expect-error a plain string is not a RoomId
-    expectTypeOf(indexedDbName).toBeCallableWith('split-k3x9');
+    expectTypeOf(indexedDbName).toBeCallableWith(plain);
     // @ts-expect-error a key written by hand is not a SavedIdentityKey
-    const handWritten: SavedIdentityKey = 'splitsmart-user-split-k3x9';
+    const handWritten: SavedIdentityKey = `splitsmart-user-${plain}`;
     expect(handWritten).toBeTypeOf('string');
   });
 });

@@ -4,7 +4,7 @@ import { fakeDevice } from './deviceStorage.testing';
 import { createSavedIdentity, savedIdentityKey } from './savedIdentity';
 import { personIdFor } from '../domain/receipt/roomSnapshot.testing';
 
-const roomId = roomIdSchema.parse('split-k3x9');
+const roomId = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001');
 const sam = personIdFor('sam');
 
 afterEach(() => {
@@ -18,7 +18,10 @@ describe('savedIdentityKey', () => {
       'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
       'splitsmart-user-urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
     ],
-    ['split-k3x9', 'splitsmart-user-split-k3x9'],
+    [
+      'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001',
+      'splitsmart-user-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001',
+    ],
   ])('keeps the key for %s', (id, key) => {
     expect(savedIdentityKey(roomIdSchema.parse(id))).toBe(key);
   });
@@ -45,7 +48,7 @@ describe('reading the saved identity', () => {
 
       expect(createSavedIdentity({ device }).read(roomId)).toBeNull();
       expect(warn).toHaveBeenCalledWith(
-        `SplitSmart left out the identity saved for room split-k3x9 as ${JSON.stringify(saved)}: that isn't a participant id.`,
+        `SplitSmart left out the identity saved for room urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001 as ${JSON.stringify(saved)}: that isn't a participant id.`,
       );
       expect(device.items.get(savedIdentityKey(roomId))).toBe(saved);
     },
@@ -61,13 +64,17 @@ describe('saving an identity', () => {
 
     saved.save(roomId, sam);
 
-    expect(device.items.get('splitsmart-user-split-k3x9')).toBe(sam);
+    expect(
+      device.items.get('splitsmart-user-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001'),
+    ).toBe(sam);
     expect(onChange).toHaveBeenCalledOnce();
   });
 
   it('tells no one when the identity is saved already', () => {
     const saved = createSavedIdentity({
-      device: fakeDevice({ 'splitsmart-user-split-k3x9': sam }),
+      device: fakeDevice({
+        'splitsmart-user-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001': sam,
+      }),
     });
     const onChange = vi.fn();
     saved.subscribe(roomId, onChange);
@@ -94,7 +101,10 @@ describe('following the saved identity', () => {
     const onChange = vi.fn();
     createSavedIdentity({ device }).subscribe(roomId, onChange);
 
-    device.anotherTabWrites('splitsmart-user-split-k3x9', sam);
+    device.anotherTabWrites(
+      'splitsmart-user-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001',
+      sam,
+    );
     device.anotherTabWrites(null);
 
     expect(onChange).toHaveBeenCalledTimes(2);
@@ -105,7 +115,10 @@ describe('following the saved identity', () => {
     const onChange = vi.fn();
     createSavedIdentity({ device }).subscribe(roomId, onChange);
 
-    device.anotherTabWrites('splitsmart-user-split-other', sam);
+    device.anotherTabWrites(
+      'splitsmart-user-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000005',
+      sam,
+    );
 
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -117,7 +130,10 @@ describe('following the saved identity', () => {
     saved.subscribe(roomId, onChange)();
 
     saved.save(roomId, sam);
-    device.anotherTabWrites('splitsmart-user-split-k3x9', personIdFor('alex'));
+    device.anotherTabWrites(
+      'splitsmart-user-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001',
+      personIdFor('alex'),
+    );
 
     expect(onChange).not.toHaveBeenCalled();
   });

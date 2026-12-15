@@ -424,18 +424,12 @@ const oldReceipt = encodeURIComponent(
  * The old links, by their names in a scenario: links that carried the receipt itself, from before
  * the app's server made rooms.
  */
-export const oldLinks = [
-  'receipt link to the home page',
-  'room link carrying the receipt',
-  'receipt link',
-] as const;
+export const oldLinks = ['receipt link'] as const;
 export type OldLink = (typeof oldLinks)[number];
 
 /** Where each old link pointed. */
 const oldAddresses: Readonly<Record<OldLink, string>> = {
   'receipt link': `/ingest#ingest=${oldReceipt}`,
-  'receipt link to the home page': `/?ingest=${oldReceipt}`,
-  'room link carrying the receipt': `/#room=split-k3x9&seed=${oldReceipt}`,
 };
 
 /** Opens the old link named `link`, which the app no longer opens a room from. */

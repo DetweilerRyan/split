@@ -19,16 +19,6 @@ Feature: Open SplitSmart without a room link
 
   Rule: An old link asks for a new room link
 
-    Scenario Outline: An old <link> opens the home page, which asks for a new room link
-      When Alice opens an old <link>
-      Then Alice is told to have an assistant start a room from the receipt
-      And Alice is told older links no longer work, and to ask for a new room link
-
-      Examples:
-        | link                           |
-        | receipt link to the home page  |
-        | room link carrying the receipt |
-
     Scenario: An old receipt link asks for a new room link
       When Alice opens an old receipt link
       Then Alice is told the link no longer works, and to ask for a new room link

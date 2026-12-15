@@ -26,17 +26,4 @@ describe('HomePage', () => {
       'Share the room link it gives you with the table.',
     ]);
   });
-
-  it('says older links no longer work, and to ask for a new room link', async () => {
-    const screen = await render(<HomePage />);
-
-    await expect
-      .element(
-        screen.getByText(
-          'Older SplitSmart links no longer work, so ask whoever sent one for a new room link.',
-          { exact: true },
-        ),
-      )
-      .toBeVisible();
-  });
 });

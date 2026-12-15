@@ -278,11 +278,6 @@ export function StepsToStartARoom({ page }: Actor): Locator {
     .getByRole('listitem');
 }
 
-/** The home page's line about links from before rooms were made by an assistant. */
-export function OlderLinksNotice({ page }: Actor): Locator {
-  return page.getByRole('main').getByText(/^Older SplitSmart links no longer work/);
-}
-
 /** What a phone is told under the heading "This room is full", when the room it opens is full. */
 export function RoomFullNotice({ page }: Actor): Locator {
   return page

@@ -1,21 +1,18 @@
 import { z } from 'zod';
 
-// A room id in one of the two forms the app has created:
-// - `urn:split:room:<uuid>`, made by createRoomId;
-// - `split-` and one to four lower-case base36 characters, made before the UUID ids
-//   (`'split-' + Math.random().toString(36).slice(2, 6)`).
-// Any other string is rejected, including ids typed by hand into old `#room=` links. The owner
-// chose rejecting them over accepting any string, on #40.
-const uuidRoomIdPattern =
-  /^urn:split:room:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const legacyRoomIdPattern = /^split-[0-9a-z]{1,4}$/;
+// A room id is `urn:split:room:<uuid>`, made by createRoomId from a version 4 UUID, its hex digits
+// in lower case as `crypto.randomUUID` makes them. Any other string is rejected: the owner dropped
+// every older form, on #407. Lower case alone keeps one id to each UUID, so a room's link, which
+// carries the UUID's bytes (roomPath.ts), names one id.
+const roomIdPattern =
+  /^urn:split:room:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const ROOM_ID_PREFIX = 'urn:split:room:';
 
 export const roomIdSchema = z
   .string()
-  .refine((value) => uuidRoomIdPattern.test(value) || legacyRoomIdPattern.test(value), {
-    message: 'Room ids are urn:split:room:<uuid>, or split- and 1 to 4 base36 characters.',
+  .regex(roomIdPattern, {
+    message: 'Room ids are urn:split:room:<uuid>, a version 4 UUID in lower case.',
   })
   .brand<'RoomId'>();
 
@@ -31,9 +28,14 @@ export function parseRoomId(value: unknown): RoomId | null {
   return result.success ? result.data : null;
 }
 
-/** Whether a room id is the UUID form, which is base64url-encoded in room URLs. */
-export function isUuidRoomId(roomId: RoomId): boolean {
-  return uuidRoomIdPattern.test(roomId);
+/** The UUID a room id is made from, without its `urn:split:room:` prefix. */
+export function roomUuid(roomId: RoomId): string {
+  return roomId.slice(ROOM_ID_PREFIX.length);
+}
+
+/** The room id made from `uuid`, or `null` when it isn't a version 4 UUID in lower case. */
+export function roomIdFromUuid(uuid: string): RoomId | null {
+  return parseRoomId(`${ROOM_ID_PREFIX}${uuid}`);
 }
 
 /**

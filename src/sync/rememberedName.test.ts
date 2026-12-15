@@ -8,7 +8,9 @@ describe('REMEMBERED_NAME_KEY', () => {
   // The key holds the name each phone remembers, so it must never change.
   it('keeps its key, one for the phone, apart from any room', () => {
     expect(REMEMBERED_NAME_KEY).toBe('splitsmart-remembered-name');
-    expect(REMEMBERED_NAME_KEY).not.toBe(savedIdentityKey(roomIdSchema.parse('split-k3x9')));
+    expect(REMEMBERED_NAME_KEY).not.toBe(
+      savedIdentityKey(roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001')),
+    );
   });
 });
 
@@ -46,7 +48,9 @@ describe('the name this phone remembers', () => {
   });
 
   it("forgets the name, leaving each room's saved identity", () => {
-    const roomKey = savedIdentityKey(roomIdSchema.parse('split-k3x9'));
+    const roomKey = savedIdentityKey(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001'),
+    );
     const device = fakeDevice({ [REMEMBERED_NAME_KEY]: 'Big Mac Mia', [roomKey]: 'p-mia' });
     const remembered = createRememberedName({ device });
     remembered.forget();
@@ -90,7 +94,10 @@ describe('following the name this phone remembers', () => {
     const device = fakeDevice();
     const onChange = vi.fn();
     createRememberedName({ device }).subscribe(onChange);
-    device.anotherTabWrites(savedIdentityKey(roomIdSchema.parse('split-k3x9')), 'p-mia');
+    device.anotherTabWrites(
+      savedIdentityKey(roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001')),
+      'p-mia',
+    );
     expect(onChange).not.toHaveBeenCalled();
   });
 

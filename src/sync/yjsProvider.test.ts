@@ -192,15 +192,25 @@ describe('room sync provider selection', () => {
     });
 
     const deps = roomDeps();
-    const opening = openRoom(roomIdSchema.parse('split-lb'), roomConfig, deps);
+    const opening = openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000006'),
+      roomConfig,
+      deps,
+    );
 
     expect(mocks.createClient).toHaveBeenCalledExactlyOnceWith({ authEndpoint: deps.auth });
-    expect(client.enterRoom).toHaveBeenCalledWith('split-lb', {
-      autoConnect: false,
-      initialPresence: { user: null },
-    });
+    expect(client.enterRoom).toHaveBeenCalledWith(
+      'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000006',
+      {
+        autoConnect: false,
+        initialPresence: { user: null },
+      },
+    );
     expect(mocks.getYjsProviderForRoom).toHaveBeenCalledWith(room);
-    expect(mocks.IndexeddbPersistence).toHaveBeenCalledWith('splitsmart-p2p-split-lb', doc);
+    expect(mocks.IndexeddbPersistence).toHaveBeenCalledWith(
+      'splitsmart-p2p-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000006',
+      doc,
+    );
     expect(room.connect).not.toHaveBeenCalled();
 
     completePersistence();
@@ -258,7 +268,11 @@ describe('room sync provider selection', () => {
     mockLiveblocks(doc, fakeAwareness(new Map([[1, { user: { name: 'Same person' } }]])));
 
     const deps = roomDeps();
-    const { provider } = await openRoom(roomIdSchema.parse('split-new'), roomConfig, deps);
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000011'),
+      roomConfig,
+      deps,
+    );
 
     expect(provider.doc).toBe(doc);
     expect(provider.doc).toBe(mocks.IndexeddbPersistence.mock.calls[0]?.[1]);
@@ -273,7 +287,11 @@ describe('room sync provider selection', () => {
     const sync = fakeSyncStatus('loading');
     mockLiveblocks(doc, fakeAwareness(), 'connecting', sync);
 
-    const { provider } = await openRoom(roomIdSchema.parse('split-cp'), roomConfig, roomDeps());
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000012'),
+      roomConfig,
+      roomDeps(),
+    );
 
     expect(provider.store.getSnapshot().copy).toBe('none');
     sync.set('synchronizing');
@@ -293,7 +311,11 @@ describe('room sync provider selection', () => {
       return persistence();
     });
 
-    const { provider } = await openRoom(roomIdSchema.parse('split-sv'), roomConfig, roomDeps());
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000013'),
+      roomConfig,
+      roomDeps(),
+    );
 
     expect(provider.store.getSnapshot()).toMatchObject({
       title: 'Saved on this phone',
@@ -315,7 +337,11 @@ describe('room sync provider selection', () => {
     mockLiveblocks(doc, fakeAwareness(), status);
 
     const deps = roomDeps();
-    const { provider } = await openRoom(roomIdSchema.parse('split-st'), roomConfig, deps);
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000014'),
+      roomConfig,
+      deps,
+    );
 
     expect(provider.store.getSnapshot().whoIsHere).toEqual(shown);
     doc.destroy();
@@ -329,7 +355,11 @@ describe('room sync provider selection', () => {
     ]);
     mockLiveblocks(doc, fakeAwareness(states), 'connected');
 
-    const { provider } = await openRoom(roomIdSchema.parse('split-me'), roomConfig, roomDeps());
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000015'),
+      roomConfig,
+      roomDeps(),
+    );
 
     expect(provider.store.getSnapshot().whoIsHere).toEqual({
       status: 'online',
@@ -350,7 +380,11 @@ describe('room sync provider selection', () => {
       listeners.set(event, listener);
       return () => {};
     });
-    const { provider } = await openRoom(roomIdSchema.parse('split-lost'), roomConfig, roomDeps());
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000016'),
+      roomConfig,
+      roomDeps(),
+    );
     const bea = { id: '1', name: 'Bea' };
     const carlo = { id: '2', name: 'Carlo' };
 
@@ -386,7 +420,11 @@ describe('room sync provider selection', () => {
       listeners.set(event, listener);
       return () => {};
     });
-    const { provider } = await openRoom(roomIdSchema.parse('split-full'), roomConfig, roomDeps());
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000017'),
+      roomConfig,
+      roomDeps(),
+    );
 
     // Another kind of error, even with a full room's code, says nothing about the connection.
     listeners.get('error')?.({ context: { type: 'AI_CONNECTION_ERROR', code: 4005 } });
@@ -394,7 +432,11 @@ describe('room sync provider selection', () => {
 
     // As Liveblocks 3.25.1 sends it: the error first, then the status it gives up in.
     listeners.get('error')?.({
-      context: { type: 'ROOM_CONNECTION_ERROR', code: 4005, roomId: 'split-full' },
+      context: {
+        type: 'ROOM_CONNECTION_ERROR',
+        code: 4005,
+        roomId: 'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000017',
+      },
     });
     listeners.get('status')?.('disconnected');
     expect(provider.store.getSnapshot().whoIsHere).toEqual({ status: 'full' });
@@ -406,7 +448,7 @@ describe('room sync provider selection', () => {
 
     const deps = roomDeps();
     await openRoom(
-      roomIdSchema.parse('split-dev'),
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000018'),
       { ...roomConfig, liveblocksBaseUrl: 'http://localhost:1153' },
       deps,
     );
@@ -427,7 +469,11 @@ describe('room sync provider selection', () => {
     mockLiveblocks(new Y.Doc(), fakeAwareness(states), 'connected');
 
     const deps = roomDeps();
-    const { provider } = await openRoom(roomIdSchema.parse('split-pr'), roomConfig, deps);
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000019'),
+      roomConfig,
+      deps,
+    );
 
     expect(provider.store.getSnapshot().whoIsHere).toEqual({
       status: 'online',
@@ -450,7 +496,11 @@ describe('room sync provider selection', () => {
     mockLiveblocks(new Y.Doc(), fakeAwareness(states), 'connected');
 
     const deps = roomDeps();
-    const { provider } = await openRoom(roomIdSchema.parse('split-nj'), roomConfig, deps);
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000020'),
+      roomConfig,
+      deps,
+    );
 
     expect(provider.store.getSnapshot().whoIsHere).toEqual({
       status: 'online',
@@ -467,7 +517,11 @@ describe('room sync provider selection', () => {
     mockLiveblocks(new Y.Doc(), awareness);
 
     const deps = roomDeps();
-    const { provider } = await openRoom(roomIdSchema.parse('split-id'), roomConfig, deps);
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000021'),
+      roomConfig,
+      deps,
+    );
     provider.setIdentity({
       id: personIdFor('eighth'),
       name: 'Eighth',
@@ -488,10 +542,26 @@ describe('room sync provider selection', () => {
     const deps = roomDeps();
 
     const opens = [
-      openRoom(roomIdSchema.parse('split-a'), roomConfig, deps),
-      openRoom(roomIdSchema.parse('split-b'), roomConfig, deps),
-      openRoom(roomIdSchema.parse('split-a'), roomConfig, deps),
-      openRoom(roomIdSchema.parse('split-a'), roomConfig, roomDeps()),
+      openRoom(
+        roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000007'),
+        roomConfig,
+        deps,
+      ),
+      openRoom(
+        roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000008'),
+        roomConfig,
+        deps,
+      ),
+      openRoom(
+        roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000007'),
+        roomConfig,
+        deps,
+      ),
+      openRoom(
+        roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000007'),
+        roomConfig,
+        roomDeps(),
+      ),
     ];
 
     expect(mocks.createClient).toHaveBeenCalledTimes(2);
@@ -499,10 +569,10 @@ describe('room sync provider selection', () => {
     expect(deps.cache).toStrictEqual({ __splitLiveblocksClient: client });
     expect(mocks.IndexeddbPersistence.mock.calls.map(([name]: readonly unknown[]) => name)).toEqual(
       [
-        'splitsmart-p2p-split-a',
-        'splitsmart-p2p-split-b',
-        'splitsmart-p2p-split-a',
-        'splitsmart-p2p-split-a',
+        'splitsmart-p2p-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000007',
+        'splitsmart-p2p-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000008',
+        'splitsmart-p2p-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000007',
+        'splitsmart-p2p-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000007',
       ],
     );
     await Promise.all(opens);
@@ -513,7 +583,11 @@ describe('room sync provider selection', () => {
     const room = mockLiveblocks(doc);
     const leave = vi.fn();
     mocks.createClient.mockReturnValue({ enterRoom: () => ({ room, leave }) });
-    const open = await openRoom(roomIdSchema.parse('split-go'), roomConfig, roomDeps());
+    const open = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000022'),
+      roomConfig,
+      roomDeps(),
+    );
     expect(room.connect).toHaveBeenCalledOnce();
 
     open.disconnect();
@@ -533,7 +607,11 @@ describe('room sync provider selection', () => {
   it("gives the room's store the new item ids it's given", async () => {
     mockLiveblocks();
     const deps = roomDeps();
-    const { provider } = await openRoom(roomIdSchema.parse('split-it'), roomConfig, deps);
+    const { provider } = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000023'),
+      roomConfig,
+      deps,
+    );
 
     provider.store.addItem('Soup', '', amountSchema(defaultCurrencyCode).decode(4));
 
@@ -561,14 +639,14 @@ describe('room sync provider selection', () => {
     });
 
     const deps = roomDeps();
-    const roomId = roomIdSchema.parse('split-re');
+    const roomId = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000009');
     const error: unknown = await openRoom(roomId, roomConfig, deps).catch(
       (rejected: unknown) => rejected,
     );
     expect(error).toBeInstanceOf(Error);
     expect(error).toHaveProperty(
       'message',
-      'Could not open the room\'s IndexedDB database "splitsmart-p2p-split-re".',
+      'Could not open the room\'s IndexedDB database "splitsmart-p2p-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000009".',
     );
     expect(error).toHaveProperty('cause', refused);
     expect(failed.destroys()).toBe(1);
@@ -597,7 +675,11 @@ describe('room sync provider selection', () => {
       });
       const scheduler = fakeScheduler();
 
-      const opening = openRoom(roomIdSchema.parse('split-hg'), roomConfig, roomDeps(scheduler));
+      const opening = openRoom(
+        roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000010'),
+        roomConfig,
+        roomDeps(scheduler),
+      );
       const outcome = opening.then(
         () => 'opened',
         (error: unknown) => error,
@@ -612,7 +694,7 @@ describe('room sync provider selection', () => {
       expect(error).toBeInstanceOf(Error);
       expect(error).toHaveProperty(
         'message',
-        'The room\'s IndexedDB database "splitsmart-p2p-split-hg" didn\'t restore within "30000" ms.',
+        'The room\'s IndexedDB database "splitsmart-p2p-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000010" didn\'t restore within "30000" ms.',
       );
       expect(hung.destroys()).toBe(1);
       expect(leave).toHaveBeenCalledOnce();
@@ -624,7 +706,11 @@ describe('room sync provider selection', () => {
     mockLiveblocks();
 
     await expect(
-      openRoom(roomIdSchema.parse('split-tm'), { ...roomConfig, restoreWithinMs: 1.5 }, roomDeps()),
+      openRoom(
+        roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000024'),
+        { ...roomConfig, restoreWithinMs: 1.5 },
+        roomDeps(),
+      ),
     ).rejects.toThrow(
       new RangeError(
         'A timer\'s delay must be a whole number of milliseconds from 0 to 2147483647, not "1.5".',
@@ -639,7 +725,7 @@ describe('room sync provider selection', () => {
     const scheduler = fakeScheduler();
 
     const { provider } = await openRoom(
-      roomIdSchema.parse('split-tm'),
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000024'),
       roomConfig,
       roomDeps(scheduler),
     );
@@ -659,7 +745,11 @@ describe('waiting for the room to sync', () => {
 
   it('says at once when Liveblocks already has every edit', async () => {
     mockLiveblocks(new Y.Doc(), fakeAwareness(), 'connected', fakeSyncStatus('synchronized'));
-    const open = await openRoom(roomIdSchema.parse('split-sy'), roomConfig, roomDeps());
+    const open = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000025'),
+      roomConfig,
+      roomDeps(),
+    );
     const done = vi.fn();
 
     open.whenIdle(done);
@@ -673,7 +763,11 @@ describe('waiting for the room to sync', () => {
     async (status) => {
       const sync = fakeSyncStatus(status);
       mockLiveblocks(new Y.Doc(), fakeAwareness(), 'connected', sync);
-      const open = await openRoom(roomIdSchema.parse('split-sy'), roomConfig, roomDeps());
+      const open = await openRoom(
+        roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000025'),
+        roomConfig,
+        roomDeps(),
+      );
       const done = vi.fn();
 
       open.whenIdle(done);
@@ -691,7 +785,11 @@ describe('waiting for the room to sync', () => {
   it('stops waiting once Liveblocks gives up on the room, such as when it turns this phone away from a full room', async () => {
     const sync = fakeSyncStatus('loading');
     const room = mockLiveblocks(new Y.Doc(), fakeAwareness(), 'connecting', sync);
-    const open = await openRoom(roomIdSchema.parse('split-sy'), roomConfig, roomDeps());
+    const open = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000025'),
+      roomConfig,
+      roomDeps(),
+    );
     const done = vi.fn();
     const listeningBefore = room.statusListening();
     // The room's copy follows the sync status too, until the first sync.
@@ -710,7 +808,11 @@ describe('waiting for the room to sync', () => {
 
   it('says at once when Liveblocks has already given up on the room', async () => {
     mockLiveblocks(new Y.Doc(), fakeAwareness(), 'disconnected', fakeSyncStatus('loading'));
-    const open = await openRoom(roomIdSchema.parse('split-sy'), roomConfig, roomDeps());
+    const open = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000025'),
+      roomConfig,
+      roomDeps(),
+    );
     const done = vi.fn();
 
     open.whenIdle(done);
@@ -722,7 +824,11 @@ describe('waiting for the room to sync', () => {
   it('stops waiting when told to', async () => {
     const sync = fakeSyncStatus('synchronizing');
     const room = mockLiveblocks(new Y.Doc(), fakeAwareness(), 'connected', sync);
-    const open = await openRoom(roomIdSchema.parse('split-sy'), roomConfig, roomDeps());
+    const open = await openRoom(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000025'),
+      roomConfig,
+      roomDeps(),
+    );
     const done = vi.fn();
 
     const listeningBefore = room.statusListening();
@@ -772,7 +878,9 @@ describe('waiting for the room to sync', () => {
       },
       { restAfterMs: 5000, evictAfterMs: 120_000 },
     );
-    const shown = rooms.retain(roomIdSchema.parse('split-sy'));
+    const shown = rooms.retain(
+      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000025'),
+    );
     const provider = await shown.value;
     return { room, leave, saved, scheduler, shown, provider, rooms };
   }
@@ -819,7 +927,7 @@ describe('waiting for the room to sync', () => {
     scheduler.advance(1);
     expect(room.disconnect).toHaveBeenCalledOnce();
     const connectsBefore = room.connect.mock.calls.length;
-    rooms.retain(roomIdSchema.parse('split-sy'));
+    rooms.retain(roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000025'));
 
     expect(room.connect).toHaveBeenCalledTimes(connectsBefore + 1);
     expect(leave).not.toHaveBeenCalled();
@@ -854,7 +962,10 @@ describe('room names derived from the room id', () => {
       'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
       'splitsmart-p2p-urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
     ],
-    ['split-k3x9', 'splitsmart-p2p-split-k3x9'],
+    [
+      'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001',
+      'splitsmart-p2p-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001',
+    ],
   ])('keeps the IndexedDB name for %s', (id, database) => {
     expect(indexedDbName(roomIdSchema.parse(id))).toBe(database);
   });

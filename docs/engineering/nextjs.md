@@ -34,6 +34,7 @@ Only a composition root names a global, as [_core and shell_](code-design-princi
   - **Read the path with `usePathname`, the query with `useSearchParams`, and a route's dynamic segments with `useParams`.**
   - **Navigate with `<Link>`,** or with `useRouter` where a link can't do it.
 - **In the browser, read the address the page is served from as [Browser APIs](react.md#browser-apis) says,** so a link made there stays on that deployment.
+- **Build a room's path with `roomPath`, and read a room's segment with `decodeRoomParam`,** from [`src/domain/room/roomPath.ts`](../../src/domain/room/roomPath.ts). A room's link is `/r/<segment>`, where the segment is the 16 bytes of the room id's UUID, base64url-encoded without padding: 22 characters. A segment in any other form carries no room id.
 
 ## Route handlers and `proxy.ts`
 

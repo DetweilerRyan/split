@@ -49,7 +49,7 @@ const meta = {
       phone: '+39 06 581 2260',
       website: 'trattoriadaenzo.it',
     }),
-    roomId: roomIdSchema.parse('split-enzo'),
+    roomId: roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000002'),
     open: true,
     onClose: fn(),
     onGone: fn(),

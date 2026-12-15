@@ -5,8 +5,8 @@ import { type OpenedRoom, type RoomLoader, RoomLoadError, createRoomLoads } from
 
 type Room = { readonly title: string };
 
-const lupa = roomIdSchema.parse('split-r1');
-const joes = roomIdSchema.parse('split-r2');
+const lupa = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003');
+const joes = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000004');
 
 const config = { restAfterMs: 5000, evictAfterMs: 120_000 };
 
@@ -40,9 +40,15 @@ describe('createRoomLoads', () => {
     const load = vi.fn<RoomLoader<OpenedRoom<Room>>>((roomId) => Promise.resolve(openRoom(roomId)));
     const rooms = createRoomLoads({ load, scheduler: fakeScheduler() }, config);
 
-    await expect(rooms.retain(lupa).value).resolves.toEqual({ title: 'split-r1' });
-    await expect(rooms.read(joes)).resolves.toEqual({ title: 'split-r2' });
-    await expect(rooms.read(lupa)).resolves.toEqual({ title: 'split-r1' });
+    await expect(rooms.retain(lupa).value).resolves.toEqual({
+      title: 'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003',
+    });
+    await expect(rooms.read(joes)).resolves.toEqual({
+      title: 'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000004',
+    });
+    await expect(rooms.read(lupa)).resolves.toEqual({
+      title: 'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003',
+    });
     expect(load.mock.calls).toEqual([[lupa], [joes]]);
   });
 
@@ -85,7 +91,10 @@ describe('createRoomLoads', () => {
     // A getter over a private field, not an own property, so it's checked on its own.
     expect(error).toHaveProperty('roomId', lupa);
     expect(error).toHaveProperty('cause', refused);
-    expect(error).toHaveProperty('message', 'Could not open the receipt room "split-r1".');
+    expect(error).toHaveProperty(
+      'message',
+      'Could not open the receipt room "urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003".',
+    );
     scheduler.advance(config.restAfterMs - 1);
     expect(rooms.read(lupa)).toBe(failed);
     scheduler.advance(1);

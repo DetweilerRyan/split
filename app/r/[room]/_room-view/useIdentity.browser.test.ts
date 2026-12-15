@@ -11,7 +11,7 @@ import { personIdNumbered, storeOver } from '@/sync/receiptStore.testing';
 const second = personIdNumbered(2);
 const third = personIdNumbered(3);
 
-const roomId = roomIdSchema.parse('split-r1');
+const roomId = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003');
 
 async function setup(names: readonly string[]) {
   const store = storeOver();

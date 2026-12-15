@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { ShareModal } from './ShareModal';
 
-const url = 'https://split.example/r/split-r1';
+const url = 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAw';
 
 async function renderModal(props: Partial<Parameters<typeof ShareModal>[0]> = {}) {
   const handlers = { onClose: vi.fn(), onCopy: vi.fn() };
