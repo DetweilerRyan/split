@@ -4,6 +4,7 @@
 // What each rule asks of a test is in property.readme.md beside this file.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
+
 import type { Context, NodeOf, Rule, Visitors } from './rule.ts';
 
 /** Any node, as oxlint gives a node's parent. */

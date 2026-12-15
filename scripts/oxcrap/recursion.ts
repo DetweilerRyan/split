@@ -9,6 +9,7 @@
 //   it's the instance and reaches the rest. A field hides a method of the same name on its side,
 //   so if it holds no function, the call reaches none.
 // Calls through other objects, variables or files aren't followed. Why is in oxcrap.meta.md.
+
 import {
   type AstNode,
   children,

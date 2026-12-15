@@ -1,5 +1,6 @@
 // The CRAP rules: which functions are over the limits, and which @crap-allow comments no longer
 // match their function; and, for --verbose, how every function scored.
+
 import type { Allow, Finding } from './allow.ts';
 import type { Limits } from './config.ts';
 import type { Fn } from './functions.ts';

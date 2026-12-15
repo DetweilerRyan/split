@@ -10,6 +10,7 @@
 // Usage: node scripts/stop-hook.ts, with the hook's JSON input on stdin.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {

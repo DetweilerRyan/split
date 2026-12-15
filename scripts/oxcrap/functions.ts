@@ -1,5 +1,6 @@
 // Parses a source file with oxc-parser into its functions, each with its place, a label for
 // findings and its complexity, and its comments.
+
 import { parseSync } from 'oxc-parser';
 import {
   type AstNode,

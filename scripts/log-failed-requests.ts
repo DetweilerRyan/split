@@ -4,6 +4,7 @@
 // a test file fails to import, as in #227, the log says whether the server answered 404, 500, or
 // not at all. Usage: `plugins: [logFailedRequests()]`, or `logFailedRequests(log)` to send the
 // lines elsewhere.
+
 import type { Plugin } from 'vitest/config';
 
 /** The prefix of each line, so a reader can find them in a test run's output. */

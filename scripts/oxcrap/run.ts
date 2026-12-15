@@ -2,6 +2,7 @@
 // a `Host`, scores each function, and returns what to print and the exit status. oxcrap.ts gives it
 // the real file system; a test gives it files in memory. The rules are in README.md beside this
 // file; why it works this way is in oxcrap.meta.md.
+
 import { dirname, isAbsolute, join, posix as posixPath, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Alias, aliasTargets, parseAliases } from './aliases.ts';

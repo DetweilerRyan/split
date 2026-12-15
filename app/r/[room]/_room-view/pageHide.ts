@@ -1,6 +1,7 @@
 // The page lifecycle's `visibilitychange` and `pagehide` events, as one. The room's composition
 // root calls `createPageHide` with `document` and `window`, and provides what it makes through
 // `PageHideContext`, since the fields that use it sit several components below the room.
+
 import { createContext, use } from 'react';
 
 /** What `createPageHide` reads of the browser: the document's visibility, and both events. */

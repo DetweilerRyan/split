@@ -1,6 +1,7 @@
 // The viewer's locale and time zone, which the room's composition root reads from the browser,
 // parses, and provides through `ViewerLocaleContext`. A component that writes a number, an amount
 // or a time reads them with `useViewerLocale`, so nothing below the root reads the runtime's (#300).
+
 import { createContext, use } from 'react';
 import type { Locale, TimeZone } from '@/domain/locale/locale';
 

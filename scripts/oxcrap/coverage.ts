@@ -1,5 +1,6 @@
 // Reads an istanbul JSON coverage report, and works out how much of each function it ran. The
 // script never runs the tests itself: whatever runs them writes the report it's given.
+
 import type { Fn, Range } from './functions.ts';
 
 /** One file's entry in an istanbul JSON coverage report. */

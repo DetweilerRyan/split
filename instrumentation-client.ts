@@ -1,5 +1,6 @@
 // Next.js runs this in the browser before the app's own code. See
 // node_modules/next/dist/docs/01-app/02-guides/analytics.md.
+
 import { loadTemporalPolyfill } from './src/polyfills/temporal';
 
 // Starts the Temporal polyfill's download while the page hydrates. app/RoomApp.root.tsx's loaders

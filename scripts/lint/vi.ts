@@ -4,6 +4,7 @@
 // reports and how to fix it.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
+
 import type { Context, Rule, Visitors } from './rule.ts';
 
 /** An import's node, as oxlint's visitors are given it. */

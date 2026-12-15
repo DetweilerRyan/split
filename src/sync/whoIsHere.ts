@@ -22,6 +22,7 @@
 //   its new state is entered and announced (line 1376);
 // - `lost-connection` follows only if the connection had already been lost for
 //   `lostConnectionTimeout`, as `failed` (line 12106); a first connection refused sends none.
+
 import { type Person, type WhoIsHere, peopleHeldBy } from '@/domain/receipt/roomSnapshot';
 
 /** Liveblocks' connection status, as its room reports it. */

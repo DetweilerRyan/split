@@ -2,6 +2,7 @@
 // 22.17); `ignorePatterns`, and the .gitignore in the config's folder, are gitignore-style, as
 // oxlint reads them, matched by the `ignore` package from the config's folder. The search itself is
 // passed in, so oxcrap.ts gives it the real fs.globSync and a test gives it files in memory.
+
 import { relative, resolve, sep } from 'node:path';
 import ignore from 'ignore';
 

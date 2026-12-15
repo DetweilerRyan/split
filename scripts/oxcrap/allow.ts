@@ -1,4 +1,5 @@
 // Reads the `@crap-allow` comments in a parsed file and matches each to the function it's above.
+
 import type { Comment, Fn, Parsed } from './functions.ts';
 
 /**

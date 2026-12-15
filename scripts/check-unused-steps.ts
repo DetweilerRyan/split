@@ -11,6 +11,7 @@
 // BDDGEN_CLI replaces the path to playwright-bdd's CLI, so a test can supply a fake one.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 

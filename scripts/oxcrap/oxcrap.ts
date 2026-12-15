@@ -8,6 +8,7 @@
 // the work.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import { existsSync, globSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { findFiles } from './files.ts';

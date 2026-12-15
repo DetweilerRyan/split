@@ -12,6 +12,7 @@
 // connection; Node's fetch reuses connections whichever client calls it.
 // Each seam reads the client when it's called, so building one can't throw, and a server that
 // isn't set up rejects the call with a ServerNotSetUpError, as the owner chose on #243.
+
 import { Liveblocks, LiveblocksError } from '@liveblocks/node';
 import { z } from 'zod';
 import type { RoomId } from '@/domain/room/roomId';

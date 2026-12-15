@@ -2,6 +2,7 @@
 // docs/engineering/stories.md says how stories are written and run. Its sidecar,
 // docs/engineering/stories.meta.md, says why this file is as it is; read it only when changing or
 // questioning this file.
+
 import react from '@vitejs/plugin-react';
 import type { StorybookConfig } from '@storybook/nextjs-vite';
 import { fontHosts, fontStylesheet } from '../app/fonts.ts';

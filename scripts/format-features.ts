@@ -6,6 +6,7 @@
 // Usage: node scripts/format-features.ts [--check] [path ...]   (default path: e2e/features)
 // Node runs it as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';

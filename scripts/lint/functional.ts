@@ -7,6 +7,7 @@
 // when changing or questioning the plugin.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
+
 import type { Rule } from './rule.ts';
 
 /** A class node, as oxlint's visitors are given it. */

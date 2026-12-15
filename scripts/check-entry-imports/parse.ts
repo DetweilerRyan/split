@@ -2,6 +2,7 @@
 // first, which Next's module graph can't show.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
+
 import { posix } from 'node:path';
 import { type Program, Visitor } from 'oxc-parser';
 import { type AstNode, type Span, children, isNode, lineAt, parse, within } from './ast.ts';

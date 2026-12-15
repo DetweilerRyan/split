@@ -1,6 +1,7 @@
 // A Vitest setup file. When a soak variable is set, it applies configuration.ts's settings and
 // plugins through fast-check's global configuration for that run. With none set it does nothing,
 // so a normal run is untouched. How to use it is in README.md beside this file.
+
 import fc from 'fast-check';
 
 import { soakPlugins, soakSettings } from './configuration.ts';

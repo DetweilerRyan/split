@@ -1,6 +1,7 @@
 // The Liveblocks dev server the service tests run against, which `npm run test:service` starts
 // before them and stops after. CI runs it as a service instead, and names it in
 // LIVEBLOCKS_DEV_SERVER_URL. Each test reads its URL with `inject('liveblocksDevServerUrl')`.
+
 import { execFileSync } from 'node:child_process';
 import type { TestProject } from 'vitest/node';
 import {

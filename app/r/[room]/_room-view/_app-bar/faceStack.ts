@@ -1,6 +1,7 @@
 // Which faces Share shows, and how the stack it draws moves as people join and leave. The faces are
 // the other people in the room, in the order they arrived: those here now, or, offline, those who
 // were here when the room went offline (#316).
+
 import type { Person } from '@/domain/receipt/roomSnapshot';
 
 /** How many faces Share shows before it counts the rest in a `+N` bubble. */
