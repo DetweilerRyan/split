@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,10 +16,11 @@ const hookOutput = z.object({
 // Fakes of the npm scripts the hook runs. `lint` fails when LINT_FAILS is set, `test` when a file
 // named tests-fail exists, `test:tooling` when tooling-fails exists, `check:entry-imports` when
 // entry-imports-fails exists, and `oxcrap:app` and `oxcrap:tooling` print crap-output and exit with
-// crap-status.
+// crap-status. `test` adds a line to test-runs saying whether it ran the motion tests, and
+// `oxcrap:app` prints crap-without-motion and exits 1 when the last run left them out.
 const scripts = {
   lint: 'node -e "if (process.env.LINT_FAILS) { console.log(\'lint: 1 problem\'); process.exit(1) }"',
-  test: "node -e \"const fs = require('fs'); if (fs.existsSync('tests-fail')) { console.log('FAIL adds up'); process.exit(1) }\"",
+  test: 'node fake-test.mjs',
   'test:tooling':
     "node -e \"const fs = require('fs'); if (fs.existsSync('tooling-fails')) { console.log('FAIL the tool'); process.exit(1) }\"",
   'oxcrap:app': 'node fake-crap.mjs',
@@ -27,8 +28,20 @@ const scripts = {
   'check:entry-imports':
     "node -e \"const fs = require('fs'); if (fs.existsSync('entry-imports-fails')) { console.log('app/page.tsx imports zod statically'); process.exit(1) }\"",
 } as const;
+const fakeTest = `import { appendFileSync, existsSync } from 'node:fs';
+const motion = process.env.SPLITSMART_SKIP_MOTION === '1' ? 'without motion' : 'with motion';
+appendFileSync('test-runs', motion + '\\n');
+if (existsSync('tests-fail')) {
+  console.log('FAIL adds up');
+  process.exit(1);
+}
+`;
 const fakeCrap = `import { existsSync, readFileSync } from 'node:fs';
 const read = (file, otherwise) => (existsSync(file) ? readFileSync(file, 'utf8') : otherwise);
+if (existsSync('crap-without-motion') && read('test-runs', '').endsWith('without motion\\n')) {
+  console.log(read('crap-without-motion', ''));
+  process.exit(1);
+}
 console.log(read('crap-output', 'No CRAP findings.'));
 process.exit(Number(read('crap-status', '0')));
 `;
@@ -52,7 +65,9 @@ function repository() {
   write(cwd, {
     'package.json': JSON.stringify({ scripts }),
     'fake-crap.mjs': fakeCrap,
-    '.gitignore': 'tests-fail\ntooling-fails\nentry-imports-fails\ncrap-output\ncrap-status\n',
+    'fake-test.mjs': fakeTest,
+    '.gitignore':
+      'tests-fail\ntooling-fails\nentry-imports-fails\ncrap-output\ncrap-status\ncrap-without-motion\ntest-runs\n',
     'src/keep.ts': 'export const keep = 1;\n',
   });
   git(cwd, 'init', '--quiet', '--initial-branch=main');
@@ -283,5 +298,31 @@ describe('stop-hook', () => {
       '`npm test` fails, so it wrote no coverage report and no CRAP score was calculated. Fix the tests first:\nFAIL adds up',
     );
     expect(context).not.toContain('npm run oxcrap:app');
+  });
+
+  it('runs the app’s tests without the motion tests, and stops there when oxCrap finds nothing', () => {
+    const cwd = repository();
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+    expect(hook(cwd, { stop_hook_active: false })).toMatchObject({ status: 0, stdout: '' });
+    expect(readFileSync(join(cwd, 'test-runs'), 'utf8')).toBe('without motion\n');
+  });
+
+  it('runs the tests again with the motion tests before giving CRAP advice, and gives that run’s', () => {
+    const cwd = repository();
+    write(cwd, {
+      'src/grade.ts': 'export const grade = 1;\n',
+      'crap-without-motion': 'CRAP findings: slide is over the limits, with no motion coverage.',
+    });
+
+    expect(hook(cwd, { stop_hook_active: false })).toMatchObject({ status: 0, stdout: '' });
+    expect(readFileSync(join(cwd, 'test-runs'), 'utf8')).toBe('without motion\nwith motion\n');
+
+    write(cwd, { 'crap-output': 'CRAP findings: grade is over the limits.', 'crap-status': '1' });
+    const { context } = hook(cwd, { stop_hook_active: false });
+    expect(context).toContain(
+      '`npm run oxcrap:app` reports:\nCRAP findings: grade is over the limits.',
+    );
+    expect(context).not.toContain('no motion coverage');
   });
 });

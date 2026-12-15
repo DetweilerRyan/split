@@ -194,7 +194,9 @@ export default defineConfig({
       chromium({
         name: 'motion',
         include: [...motionTests],
-        exclude: ignored,
+        // The Stop hook (scripts/stop-hook.ts) sets SPLITSMART_SKIP_MOTION=1, as the owner asked
+        // on #409, so a stop doesn't wait for the motion tests. `npm test` runs them otherwise.
+        exclude: process.env.SPLITSMART_SKIP_MOTION === '1' ? ['**'] : ignored,
         // A motion test times what the page plays over windows of real time, so a busy machine can
         // make it miss a frame. Its files run one at a time, after the unit and browser projects
         // have finished, so no other test file shares the machine with it

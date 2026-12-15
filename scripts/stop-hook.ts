@@ -62,7 +62,12 @@ const WATCHED = [...new Set([...APP, ...TOOLING])];
 /** How long a session's fingerprint is kept after its last stop. */
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
-function run(command: string, args: readonly string[], cwd: string) {
+function run(
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  env: Readonly<Record<string, string>> = {},
+) {
   // On Windows, npm is npm.cmd, which Node runs only through a shell.
   const shell = process.platform === 'win32' && command === 'npm';
   const result = spawnSync(shell ? `${command} ${args.join(' ')}` : command, shell ? [] : args, {
@@ -70,7 +75,7 @@ function run(command: string, args: readonly string[], cwd: string) {
     shell,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...env },
   });
   requireStarted(command, result.error);
   return { status: result.status, output: `${result.stdout}${result.stderr}`.trim() };
@@ -120,6 +125,28 @@ function stateFile(root: string, session: string) {
     if (now - statSync(path).mtimeMs > KEEP_MS) rmSync(path, { force: true });
   }
   return join(folder, session.replace(/[^\w-]/g, '_'));
+}
+
+/**
+ * What the app's tests and CRAP check say, or nothing when both pass. It runs `npm test` without
+ * the motion tests first, as the owner asked on #409, which vitest.config.ts skips when
+ * SPLITSMART_SKIP_MOTION is 1. Their coverage is then missing, so a score can only come out higher.
+ * So when oxCrap reports anything, it runs `npm test` again with them, and reports what oxCrap says
+ * of that run instead: no CRAP advice rests on the partial report.
+ */
+function appCrap(root: string): string | undefined {
+  for (const env of [{ SPLITSMART_SKIP_MOTION: '1' }, {}]) {
+    const tests = run('npm', ['test', '--silent'], root, env);
+    if (tests.status !== 0) {
+      return `\`npm test\` fails, so it wrote no coverage report and no CRAP score was calculated. Fix the tests first:\n${tail(tests.output, 60)}`;
+    }
+    const crap = run('npm', ['run', 'oxcrap:app', '--silent'], root);
+    if (crap.status === 0) return undefined;
+    if (Object.keys(env).length === 0) {
+      return `\`npm run oxcrap:app\` reports:\n${tail(crap.output, 80)}`;
+    }
+  }
+  return undefined;
 }
 
 /** The fields of the hook's JSON input that `advice` reads. */
@@ -180,17 +207,8 @@ function advice(input: HookInput) {
   if (lint.status !== 0)
     sections.push(`\`npm run lint\` fails. Fix it first:\n${tail(lint.output, 40)}`);
   if (app) {
-    const tests = run('npm', ['test', '--silent'], root);
-    if (tests.status !== 0) {
-      sections.push(
-        `\`npm test\` fails, so it wrote no coverage report and no CRAP score was calculated. Fix the tests first:\n${tail(tests.output, 60)}`,
-      );
-    } else {
-      const crap = run('npm', ['run', 'oxcrap:app', '--silent'], root);
-      if (crap.status !== 0) {
-        sections.push(`\`npm run oxcrap:app\` reports:\n${tail(crap.output, 80)}`);
-      }
-    }
+    const crap = appCrap(root);
+    if (crap !== undefined) sections.push(crap);
     const entryImports = run('npm', ['run', 'check:entry-imports', '--silent'], root);
     if (entryImports.status !== 0) {
       sections.push(`\`npm run check:entry-imports\` fails:\n${tail(entryImports.output, 40)}`);
