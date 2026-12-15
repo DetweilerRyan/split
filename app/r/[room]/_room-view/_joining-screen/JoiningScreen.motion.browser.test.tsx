@@ -9,7 +9,6 @@ import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import {
   SETTLES_MS,
-  animationsWithin,
   fades,
   millisecondsOf,
   moves,
@@ -20,6 +19,7 @@ import {
   scrollDown,
   tokenOf,
 } from '../usePeopleInPlace.testing';
+import { animationsWithin } from '../animations.testing';
 import { useReceiptStore } from '../useReceiptStore';
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { type JoiningRoom, JoiningScreen } from './JoiningScreen';

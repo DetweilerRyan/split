@@ -8,14 +8,8 @@ import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { ParticipantCards } from './ParticipantCards';
-import {
-  SETTLES_MS,
-  animationsWithin,
-  fades,
-  moves,
-  openASheet,
-  settled,
-} from './usePeopleInPlace.testing';
+import { animationsWithin } from './animations.testing';
+import { SETTLES_MS, fades, moves, openASheet, settled } from './usePeopleInPlace.testing';
 import { useReceiptStore } from './useReceiptStore';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

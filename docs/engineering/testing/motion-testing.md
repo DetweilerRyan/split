@@ -126,11 +126,27 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   await expect.element(screen.getByText('10% off')).toBeVisible();
   ```
 
+- **Check that something changes at once by what played, not by a short `timeout:`.** Under load, a render can outlast the timeout with nothing animating.
+
+  ```ts
+  // ✅ "At once": the coupon's fade lasts a millisecond, and nothing else plays
+  const played = animationsWithin(SETTLES_MS);
+  await removeCoupon('10% off');
+  expect((await played).map(({ name, duration }) => ({ name, duration }))).toStrictEqual([
+    { name: 'coupon-fade-out', duration: 1 },
+  ]);
+
+  // ❌ "At once" as "within 100 ms", which a busy machine misses
+  await removeCoupon('10% off');
+  await vi.waitFor(() => expect(coupons()).toStrictEqual([]), { timeout: 100 });
+  ```
+
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
-- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts` for a list `usePeopleInPlace` lays out.** The examples above use made-up helpers in their style.
-  - **Its `animationsWithin` records each CSS animation and CSS transition,** a transition by the property it moves, such as `opacity`. It doesn't record an animation a script starts with `element.animate`. So `expect(await played).toStrictEqual([])` checks that no CSS animation or transition played.
+- **Record what a change plays with `animationsWithin`, from `app/r/[room]/_room-view/animations.testing.ts`.** The examples' other helpers are made up, in its style.
+  - **It records each CSS animation and CSS transition,** a transition by the property it moves, such as `opacity`. It doesn't record an animation a script starts with `element.animate`. So `expect(await played).toStrictEqual([])` checks that no CSS animation or transition played.
   - **A hover or focus transition counts too,** such as one on a button the test has just tapped, so `toStrictEqual([])` fails on it as on any other.
+- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts` for a list `usePeopleInPlace` lays out.**
 - **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change. Update the rule above with its path.
 
 ### Screenshots and pixels
