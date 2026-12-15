@@ -295,6 +295,21 @@ export function removePerson(doc: Y.Doc, id: ParticipantId): void {
   });
 }
 
+/**
+ * Gives the person `id` the name `name`, trimmed, written over their stored `name` (#404). They
+ * keep their id, so their claims, and their place in `joinOrder`, so their colour; their number is
+ * worked out again on read. Writes nothing when the name has no letter or digit, or when they've
+ * been removed, so a rename made at the same moment as a removal never brings them back. Two
+ * renames at the same moment end, on every phone, with the same one of the two names, as a Yjs map
+ * keeps one value for a key.
+ */
+export function renamePerson(doc: Y.Doc, id: ParticipantId, name: string): void {
+  const trimmed = name.trim();
+  if (nameKey(trimmed) === null) return;
+  const row = personsOf(doc).get(id);
+  if (row instanceof Y.Map) row.set('name', trimmed);
+}
+
 /** Claims the item for the person, or takes their claim back if they have one. */
 export function toggleClaim(doc: Y.Doc, itemId: ItemId, personId: ParticipantId): void {
   if (!(itemsOf(doc).get(itemId) instanceof Y.Map)) return;
