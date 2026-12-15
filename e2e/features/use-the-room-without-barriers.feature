@@ -1,6 +1,6 @@
 Feature: Use the room without barriers
   When I use a screen reader, a keyboard or my voice to split a receipt,
-  I want every window in the room to work for me,
+  I want every window and page in the room to work for me,
   so I can split the bill like anyone else at the table.
 
   An automated check finds the barriers it can; people still check the rest by hand.
@@ -39,5 +39,21 @@ Feature: Use the room without barriers
         | window             |
         | share              |
         | restaurant details |
-        | who's at the table |
         | who you are        |
+
+  Rule: No page in the room stands in the way
+
+    Scenario Outline: Nothing on <page> stands in the way
+      Given Claude has read a receipt from "Luigi's" for "Alice" and "Bob", totalling "12.00":
+        | item   | price |
+        | Burger | 12.00 |
+      And Claude created a receipt room
+      And Alice joined the receipt room Claude created
+      When Alice opens <page>
+      Then Alice finds no accessibility barriers on the screen
+
+      Examples:
+        | page                       |
+        | the People page            |
+        | Bob's page                 |
+        | the page that adds someone |
