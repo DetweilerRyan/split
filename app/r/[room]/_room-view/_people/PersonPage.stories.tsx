@@ -49,6 +49,7 @@ const meta = {
   args: {
     participants: fivePeople,
     id: bartholomew.id,
+    roomAnswered: true,
     youId: anneMarie.id,
     onBack: fn(),
     onRename: fn(),
@@ -254,4 +255,26 @@ export const RemovedOnAnotherPhone: Story = {
 /** An old link, to someone not on the bill when the page opened. */
 export const NotOnTheBill: Story = {
   args: { id: participantNamed('Zoe', 9).id },
+};
+
+/**
+ * A link to someone this phone doesn't list, opened before it has heard from the room: it can't
+ * tell yet whether they're on the bill, so it says so, and shows them once the room answers.
+ */
+export const NotHeardFromTheRoomYet: Story = {
+  args: { id: participantNamed('Zoe', 9).id, roomAnswered: false },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('This phone hasn’t heard from the room yet, so it can’t show this person.'),
+    ).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'See who’s on this bill' })).toBeVisible();
+  },
+};
+
+/** A link whose last part names nobody, as when it was cut short. */
+export const NamesNobody: Story = {
+  args: { id: null },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('This person isn’t on this bill.')).toBeVisible();
+  },
 };

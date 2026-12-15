@@ -1,11 +1,11 @@
 import { Trash2 } from 'lucide-react';
-import Link from 'next/link';
 import { type SubmitEvent, useId, useRef, useState } from 'react';
 
 import { type Participant, type ParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { Scheduler } from '@/utils/scheduler';
 
 import { PersonCircle } from '../PersonCircle';
+import { RoomLink } from '../RoomLink';
 import { ShownName } from '../ShownName';
 import { useRefusal } from '../useRefusal';
 import { NameLine } from './NameLine';
@@ -16,8 +16,13 @@ import { RemoveQuestion } from './RemoveQuestion';
 type PersonPageProps = {
   /** Everyone on the bill, in the order they were added (#397), as the room has them now. */
   readonly participants: readonly Participant[];
-  /** Whose page this is, from its address: it may name nobody on the bill. */
-  readonly id: ParticipantId;
+  /** Whose page this is, from its address, or `null` when it names nobody; it may name nobody on the bill. */
+  readonly id: ParticipantId | null;
+  /**
+   * Whether this phone has heard from the room since it opened, so a person it doesn't list isn't on
+   * the bill, rather than not heard of yet.
+   */
+  readonly roomAnswered: boolean;
   /** Who this phone is, whose page says "You, on this phone", or `null` for nobody yet. */
   readonly youId: ParticipantId | null;
   /** Leaves for the People page, discarding a name typed and not saved, without asking. */
@@ -47,11 +52,12 @@ type PersonPageProps = {
  * the bar keep the saved name until then, since they say whose page it is. The page follows
  * the room live: a rename on another phone shows in the field until a name is typed over it, and
  * after that it's said under the field. A person who isn't on the bill, from an old link or
- * removed on another phone while the page is open, is said so, with the way to People.
+ * removed on another phone while the page is open, is said so, with the way to People; until the
+ * phone has heard from the room, it says it can't tell yet, rather than that they're not on it.
  */
 export function PersonPage(props: PersonPageProps) {
   const { participants, id } = props;
-  const person = participants.find((each) => each.id === id);
+  const person = id === null ? undefined : participants.find((each) => each.id === id);
   // Who the page showed last, so it can say who was removed on another phone while it was open.
   const [lastSeen, setLastSeen] = useState(person);
   if (person !== undefined && person !== lastSeen) setLastSeen(person);
@@ -59,7 +65,17 @@ export function PersonPage(props: PersonPageProps) {
   const [removedHere, setRemovedHere] = useState(false);
   if (removedHere) return null;
   if (person === undefined) {
-    return <NotOnTheBill gone={lastSeen} onBack={props.onBack} peopleHref={props.peopleHref} />;
+    return (
+      <NotOnTheBill
+        why={
+          lastSeen !== undefined
+            ? { kind: 'removed', person: lastSeen }
+            : { kind: props.roomAnswered ? 'notOnIt' : 'notHeard' }
+        }
+        onBack={props.onBack}
+        peopleHref={props.peopleHref}
+      />
+    );
   }
   return (
     <PersonForm
@@ -200,36 +216,46 @@ function PersonForm({
 }
 
 type NotOnTheBillProps = {
-  /** The person the page showed before they were removed on another phone, if it showed one. */
-  readonly gone: Participant | undefined;
+  /**
+   * Why there's nobody to show: the person the page showed was removed on another phone, nobody on
+   * the bill has the address's id, or the phone hasn't heard from the room yet to tell.
+   */
+  readonly why:
+    | { readonly kind: 'removed'; readonly person: Participant }
+    | { readonly kind: 'notOnIt' }
+    | { readonly kind: 'notHeard' };
   readonly onBack: () => void;
   readonly peopleHref: string;
 };
 
-/** Says the person isn't on the bill, and leads to who is. */
-function NotOnTheBill({ gone, onBack, peopleHref }: NotOnTheBillProps) {
+/** Says the person isn't on the bill, or can't be found yet, and leads to who is. */
+function NotOnTheBill({ why, onBack, peopleHref }: NotOnTheBillProps) {
   return (
     <div className="flex min-h-dvh flex-col bg-white">
-      <PageBar start={<BackButton onBack={onBack} />} title="Not on this bill" />
+      <PageBar
+        start={<BackButton onBack={onBack} />}
+        title={why.kind === 'notHeard' ? 'Finding them' : 'Not on this bill'}
+      />
       <div className="flex flex-col items-start gap-3 px-4 pt-4">
         <output className="block text-sm leading-5 break-words text-slate-800">
-          {gone === undefined ? (
-            'This person isn’t on this bill.'
-          ) : (
+          {why.kind === 'removed' && (
             <>
               <strong className="font-bold text-slate-900">
-                <ShownName person={gone} />
+                <ShownName person={why.person} />
               </strong>{' '}
               was removed from the bill on another phone.
             </>
           )}
+          {why.kind === 'notOnIt' && 'This person isn’t on this bill.'}
+          {why.kind === 'notHeard' &&
+            'This phone hasn’t heard from the room yet, so it can’t show this person.'}
         </output>
-        <Link
+        <RoomLink
           href={peopleHref}
           className="inline-flex min-h-12 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50"
         >
           See who’s on this bill
-        </Link>
+        </RoomLink>
       </div>
     </div>
   );

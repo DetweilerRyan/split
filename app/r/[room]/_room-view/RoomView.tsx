@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import type {
   Participant,
@@ -7,9 +7,19 @@ import type {
   WhoIsHereLetIn,
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
+import {
+  type RoomPage,
+  addPersonPath,
+  peoplePath,
+  personPath,
+  roomPageOf,
+} from '@/domain/room/roomPath';
 
 import type { JoiningRoom, Remembering } from './_joining-screen/JoiningScreen';
 import { joiningRoom } from './joiningRoom';
+import type { PagePlace, PagePlaces } from './pagePlace';
+import { RoomLinkContext } from './RoomLink';
+import { type RoomTrail, followed, pageAbove, replaced, trailFrom, wayBack } from './roomTrail';
 import { ToastContext } from './Toast';
 import { useIdentity } from './useIdentity';
 import { useReceiptStore } from './useReceiptStore';
@@ -61,6 +71,14 @@ export type RoomSlots = {
     readonly address: string;
     readonly onDetails: () => void;
   }) => ReactNode;
+  /**
+   * Who had the meal, under the heading: everyone on the bill, and the way to the People page,
+   * where they're added, renamed and removed.
+   */
+  readonly whoHadTheMeal: (props: {
+    readonly participants: readonly Participant[];
+    readonly peopleHref: string;
+  }) => ReactNode;
   /** The card that invites the table in with the room's code and link. */
   readonly invite: (props: { readonly url: string; readonly onShare: () => void }) => ReactNode;
   /** The receipt's items: how much is unclaimed, and the items to claim, or to edit while editing. */
@@ -84,15 +102,42 @@ export type RoomSlots = {
     /** The people removed on this phone, whom the cards close up after, leaving no gap. */
     readonly removedHere: readonly ParticipantId[];
   }) => ReactNode;
-  readonly identityModal: (
+  /** "Change who you are": the people on the bill to pick from, and the way to People. */
+  readonly chooser: (
     props: DialogProps & {
       readonly participants: readonly Participant[];
-      readonly activeId: ParticipantId | null;
+      readonly youId: ParticipantId | null;
       readonly onSelect: (id: ParticipantId) => void;
-      readonly onAdd: (name: string) => void;
-      readonly onRemove: (id: ParticipantId) => void;
+      readonly onPeople: () => void;
     },
   ) => ReactNode;
+  /** "People on this bill", the room's page at `/r/<room>/people`. */
+  readonly peoplePage: (props: {
+    readonly participants: readonly Participant[];
+    readonly youId: ParticipantId | null;
+    readonly onBack: () => void;
+    readonly personHref: (id: ParticipantId) => string;
+    readonly addHref: string;
+  }) => ReactNode;
+  /** A person's page, at `/r/<room>/people/<person>`, where they're renamed or removed. */
+  readonly personPage: (props: {
+    readonly participants: readonly Participant[];
+    /** Whose page the address names, or `null` for nobody. */
+    readonly id: ParticipantId | null;
+    /** Whether this phone has heard from the room since it opened: its first sync. */
+    readonly roomAnswered: boolean;
+    readonly youId: ParticipantId | null;
+    readonly onBack: () => void;
+    readonly onRename: (id: ParticipantId, name: string) => void;
+    readonly onRemove: (id: ParticipantId) => void;
+    readonly peopleHref: string;
+  }) => ReactNode;
+  /** The page that adds someone, at `/r/<room>/people/new`. */
+  readonly addPage: (props: {
+    readonly participants: readonly Participant[];
+    readonly onCancel: () => void;
+    readonly onAdd: (name: string) => void;
+  }) => ReactNode;
   readonly restaurantModal: (
     props: DialogProps & {
       readonly title: string;
@@ -136,6 +181,7 @@ export type RoomStore = {
   readonly getSnapshot: () => RoomSnapshot;
   readonly addParticipant: (name: string) => Participant | null;
   readonly removeParticipant: (id: ParticipantId) => void;
+  readonly renameParticipant: (id: ParticipantId, name: string) => void;
 };
 
 /** The room's store, and who you are to its peers, in the room's own terms. */
@@ -188,10 +234,23 @@ export type RoomViewDeps = {
     readonly forget: () => void;
     readonly subscribe: (onChange: () => void) => () => void;
   };
+  /**
+   * Moves between the room's pages in the browser's history, without loading anything, so it works
+   * offline: to a page, back to the one before, or replacing the one shown.
+   */
+  readonly navigation: {
+    readonly push: (path: string) => void;
+    readonly replace: (path: string) => void;
+    readonly back: () => void;
+  };
+  /** Where the page is scrolled to and what has focus, kept while the room's other pages show. */
+  readonly pagePlace: PagePlaces;
 };
 
 type RoomViewProps = {
   readonly roomId: RoomId;
+  /** The path in the address, which says which of the room's pages shows. */
+  readonly path: string;
   /** The address the page is served from, such as `https://split.example`, which the link uses. */
   readonly origin: string;
   /** How long, in milliseconds, a toast stays up while nobody holds it by hovering. */
@@ -201,13 +260,17 @@ type RoomViewProps = {
 };
 
 /**
- * A receipt room: its bar, then on its background the receipt's heading, the invite card, the items
- * and totals, and the dialogs they open. It lays its slots out, and holds what crosses them: who
- * you are, whether you're editing, which dialog is open, and the toast. Once a full room has turned
- * your phone away, it shows only that: your phone can't tell whether the receipt it holds is the
- * table's, or reach the table with a claim.
+ * A receipt room: its bar, then on its background the receipt's heading, who had the meal, the
+ * invite card, the items and totals, and the dialogs they open. It lays its slots out, and holds
+ * what crosses them: who you are, whether you're editing, which dialog is open, and the toast. Once
+ * a full room has turned your phone away, it shows only that: your phone can't tell whether the
+ * receipt it holds is the table's, or reach the table with a claim.
+ *
+ * Its People page, a person's page and the page that adds someone (#404) show in place of the room
+ * at their own addresses, as `path` says. The room stays mounted behind them, hidden, so it comes
+ * back as it was, scrolled where it was.
  */
-export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps) {
+export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomViewProps) {
   const [editing, setEditing] = useState(false);
   const { connection } = deps;
   const snapshot = useReceiptStore(connection.store);
@@ -220,10 +283,14 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
   const remembered = useRememberedName(deps.rememberedName);
   const sharing = useSharing(roomId, snapshot, deps.clipboard, toast.showToast, origin);
   const sheets = useRoomSheet();
+  const page = roomPageOf(path) ?? { kind: 'room' };
+  const pages = useRoomPages(roomId, path, page, deps);
   // Whether you joined on this page, so the room's heading takes focus from the joining screen.
   const [joinedHere, setJoinedHere] = useState(false);
   const { whoIsHere } = snapshot;
   if (whoIsHere.status === 'full') return slots.full;
+  // A sheet belongs to the room, so it goes when another of the room's pages shows.
+  if (page.kind !== 'room' && sheets.shown !== undefined) sheets.clear();
   // Nobody is in the room until they've said who they are, so none of it renders until then.
   if (identity.you === null) {
     // Once you're nobody, such as when someone removes you, what you had open in the room is gone:
@@ -250,80 +317,171 @@ export function RoomView({ roomId, origin, toastMs, slots, deps }: RoomViewProps
     });
   }
 
+  const you = identity.you;
   return (
-    <div className="min-h-screen">
-      {slots.bar({
-        whoIsHere,
-        you: identity.you,
-        editing,
-        onDetails: () => sheets.show('details'),
-        onIdentity: () => sheets.show('identity'),
-        onEdit: () => setEditing((value) => !value),
-        onShare: () => sheets.show('share'),
-        // Named, so a list's view transition draws it above the rows, as app/index.css says.
-        className: 'sticky top-0 z-20 [view-transition-name:room-bar]',
-      })}
-      {slots.background({
-        whoIsHere,
-        className: 'min-h-screen pb-12',
-        children: (
-          <>
-            {slots.heading({
-              focusOnShow: joinedHere,
-              title: snapshot.title,
-              mealType: snapshot.mealType,
-              purchasedAt: snapshot.purchasedAt,
-              address: snapshot.address,
-              onDetails: () => sheets.show('details'),
-            })}
-            <div className="page-column mb-2">
-              {slots.invite({ url: sharing.url, onShare: () => sheets.show('share') })}
-            </div>
-            <main className="page-column mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
-              {slots.items({
-                you: identity.you,
-                mode: editing
-                  ? { kind: 'editing', editor: slots.editor({ notify: toast.showToast }) }
-                  : { kind: 'claiming' },
+    <RoomLinkContext value={pages.follow}>
+      {page.kind === 'people' &&
+        slots.peoplePage({
+          participants: snapshot.participants,
+          youId: you.id,
+          onBack: pages.leave,
+          personHref: (id) => personPath(roomId, id),
+          addHref: addPersonPath(roomId),
+        })}
+      {page.kind === 'person' &&
+        slots.personPage({
+          participants: snapshot.participants,
+          id: page.id,
+          roomAnswered: snapshot.copy === 'current',
+          youId: you.id,
+          onBack: pages.leave,
+          onRename: (id, name) => {
+            connection.store.renameParticipant(id, name);
+            pages.leave();
+          },
+          onRemove: (id) => {
+            identity.remove(id);
+            pages.leave();
+          },
+          peopleHref: peoplePath(roomId),
+        })}
+      {page.kind === 'add' &&
+        slots.addPage({
+          participants: snapshot.participants,
+          onCancel: pages.leave,
+          onAdd: (name) => {
+            connection.store.addParticipant(name);
+            pages.leave();
+          },
+        })}
+      <div className="min-h-screen" hidden={page.kind !== 'room'}>
+        {slots.bar({
+          whoIsHere,
+          you,
+          editing,
+          onDetails: () => sheets.show('details'),
+          onIdentity: () => sheets.show('identity'),
+          onEdit: () => setEditing((value) => !value),
+          onShare: () => sheets.show('share'),
+          // Named, so a list's view transition draws it above the rows, as app/index.css says.
+          className: 'sticky top-0 z-20 [view-transition-name:room-bar]',
+        })}
+        {slots.background({
+          whoIsHere,
+          className: 'min-h-screen pb-12',
+          children: (
+            <>
+              {slots.heading({
+                focusOnShow: joinedHere,
+                title: snapshot.title,
+                mealType: snapshot.mealType,
+                purchasedAt: snapshot.purchasedAt,
+                address: snapshot.address,
+                onDetails: () => sheets.show('details'),
               })}
-              <aside className="space-y-4">
-                {slots.summary({ snapshot, onCopySummary: sharing.copySummary })}
-                {slots.people({ snapshot, removedHere: identity.removedHere })}
-              </aside>
-            </main>
-          </>
-        ),
-      })}
-      <ToastContext value={toast}>
-        {sheets.shown === 'identity' &&
-          slots.identityModal({
-            ...sheets.props,
-            participants: snapshot.participants,
-            activeId: identity.activeId,
-            onSelect: identity.choose,
-            onAdd: identity.add,
-            onRemove: identity.remove,
-          })}
-        {sheets.shown === 'details' &&
-          slots.restaurantModal({
-            ...sheets.props,
-            title: snapshot.title,
-            purchasedAt: snapshot.purchasedAt,
-            mealType: snapshot.mealType,
-            address: snapshot.address,
-            phone: snapshot.phone,
-            website: snapshot.website,
-          })}
-        {sheets.shown === 'share' &&
-          slots.shareModal({
-            ...sheets.props,
-            url: sharing.url,
-            onCopy: sharing.copyLink,
-          })}
-        {!sheets.up && slots.toast}
-      </ToastContext>
-    </div>
+              <div className="page-column mb-4">
+                {slots.whoHadTheMeal({
+                  participants: snapshot.participants,
+                  peopleHref: peoplePath(roomId),
+                })}
+              </div>
+              <div className="page-column mb-2">
+                {slots.invite({ url: sharing.url, onShare: () => sheets.show('share') })}
+              </div>
+              <main className="page-column mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
+                {slots.items({
+                  you,
+                  mode: editing
+                    ? { kind: 'editing', editor: slots.editor({ notify: toast.showToast }) }
+                    : { kind: 'claiming' },
+                })}
+                <aside className="space-y-4">
+                  {slots.summary({ snapshot, onCopySummary: sharing.copySummary })}
+                  {slots.people({ snapshot, removedHere: identity.removedHere })}
+                </aside>
+              </main>
+            </>
+          ),
+        })}
+        <ToastContext value={toast}>
+          {sheets.shown === 'identity' &&
+            slots.chooser({
+              ...sheets.props,
+              participants: snapshot.participants,
+              youId: identity.activeId,
+              onSelect: identity.choose,
+              onPeople: () => pages.follow(peoplePath(roomId)),
+            })}
+          {sheets.shown === 'details' &&
+            slots.restaurantModal({
+              ...sheets.props,
+              title: snapshot.title,
+              purchasedAt: snapshot.purchasedAt,
+              mealType: snapshot.mealType,
+              address: snapshot.address,
+              phone: snapshot.phone,
+              website: snapshot.website,
+            })}
+          {sheets.shown === 'share' &&
+            slots.shareModal({
+              ...sheets.props,
+              url: sharing.url,
+              onCopy: sharing.copyLink,
+            })}
+          {!sheets.up && slots.toast}
+        </ToastContext>
+      </div>
+    </RoomLinkContext>
   );
+}
+
+/**
+ * Moving between the room's pages: following a link to one, and leaving one for the page it's
+ * under, back along the way the person came where it can. Leaving the room keeps where it was
+ * scrolled and what had focus, and coming back to it returns there; any other page starts at its
+ * top.
+ */
+function useRoomPages(
+  roomId: RoomId,
+  path: string,
+  page: RoomPage,
+  { navigation, pagePlace }: Pick<RoomViewDeps, 'navigation' | 'pagePlace'>,
+) {
+  const [trail, setTrail] = useState<RoomTrail>(() => trailFrom(path));
+  // React's pattern for state that follows a prop: set it during render, and render again at once.
+  const nextTrail = followed(trail, path);
+  if (nextTrail !== trail) setTrail(nextTrail);
+  const inRoom = page.kind === 'room';
+  const roomPlace = useRef<PagePlace | null>(null);
+  const pathShown = useRef(path);
+  useLayoutEffect(() => {
+    if (pathShown.current === path) return;
+    pathShown.current = path;
+    if (!inRoom) {
+      pagePlace.toTop();
+      return;
+    }
+    if (roomPlace.current !== null) pagePlace.restore(roomPlace.current);
+    roomPlace.current = null;
+  }, [path, inRoom, pagePlace]);
+  return {
+    /** Shows the room's page at `href`, keeping the room's place if it's leaving the room. */
+    follow: (href: string) => {
+      if (href === path) return;
+      if (inRoom) roomPlace.current = pagePlace.save();
+      navigation.push(href);
+    },
+    /** Leaves the page shown for the one it's under. */
+    leave: () => {
+      const above = pageAbove(roomId, page);
+      if (wayBack(nextTrail, above) === 'back') {
+        navigation.back();
+        return;
+      }
+      setTrail(replaced(nextTrail, above));
+      navigation.replace(above);
+    },
+  };
 }
 
 /** A sheet the room shows. */

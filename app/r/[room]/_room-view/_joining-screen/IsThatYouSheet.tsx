@@ -1,7 +1,7 @@
 import { Sheet } from '@/components/ui/Sheet';
 import { type Participant, shownName } from '@/domain/receipt/roomSnapshot';
 
-import { SameNameAdvice } from '../SameNameAdvice';
+import { SameNameAdvice } from './SameNameAdvice';
 
 /**
  * The sheet asking whether the person joining is `person`, as they were when it was asked: up, or
