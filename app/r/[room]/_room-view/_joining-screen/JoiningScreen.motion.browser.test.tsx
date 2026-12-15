@@ -44,8 +44,8 @@ import {
 // How the names on the joining screen move as others join and leave (#397): someone added fades
 // in, the rows below a name that lands above slide to make room, and someone removed fades out.
 // Each test records, seeks or times the animations the browser plays, as the person would see
-// them, through usePeopleInPlace.testing.ts, or emulates reduced motion. Where the names end up is
-// in JoiningScreen.people-in-place.browser.test.tsx.
+// them, through animations.testing.ts and usePeopleInPlace.testing.ts, or emulates reduced motion.
+// Where the names end up is in JoiningScreen.people-in-place.browser.test.tsx.
 
 const dana = participantNamed('Dana', 3);
 
