@@ -2,7 +2,17 @@ import { posix } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { CODE_FILES } from './config.ts';
 import { parseAliases } from './aliases.ts';
-import { type Host, isUrl, listing, outcome, outside, resolveImport, run, USAGE } from './run.ts';
+import {
+  aliasesIn,
+  type Host,
+  isUrl,
+  listing,
+  outcome,
+  outside,
+  resolveImport,
+  run,
+  USAGE,
+} from './run.ts';
 
 // run.ts over files in memory. The feature contract in features/ checks the real program end to
 // end; these check the same rules from the inside, so they count towards oxCrap's own coverage.
@@ -359,6 +369,22 @@ describe('run', () => {
     expect(oxcrap(args, files, times).stdout).toEqual(['No CRAP findings.']);
   });
 
+  it('counts a table imported through an alias when run from a folder below the tsconfig.json', () => {
+    const kinds = `export const KINDS = { ${Array.from({ length: 11 }, (_, i) => `k${i}: () => ${i}`).join(', ')} };\n`;
+    const grade =
+      "import { KINDS } from '@/kinds';\nexport function grade(k: string) {\n  return KINDS[k]();\n}\n";
+    const code = { '/repo/web/lib/kinds.ts': kinds, '/repo/web/src/grade.ts': grade };
+    const files = {
+      ...code,
+      '/repo/tsconfig.json': '{ "compilerOptions": { "paths": { "@/*": ["./web/lib/*"] } } }',
+      '/repo/web/coverage.json': report(code),
+    };
+    const below = { ...host(files, { '/repo/web/coverage.json': 2 }), cwd: '/repo/web' };
+    expect(run(['--coverage', 'coverage.json', 'src'], below).stdout[0]).toContain(
+      'src/grade.ts:2:8: grade: CRAP 156, complexity 12, coverage 0%',
+    );
+  });
+
   it('refuses a tsconfig.json beside the config that isn’t JSON with comments', () => {
     const { files, times } = project();
     const broken = { ...files, '/repo/tsconfig.json': '{ "compilerOptions": ' };
@@ -505,6 +531,39 @@ describe('run', () => {
       },
     };
     expect(run([], broken)).toEqual({ status: 1, stdout: [], stderr: ['disk gone'] });
+  });
+});
+
+describe('aliasesIn', () => {
+  function tsconfig(target: string) {
+    return `{ "compilerOptions": { "paths": { "@/*": ["${target}"] } } }`;
+  }
+
+  it('reads the tsconfig.json in the folder, its targets from there', () => {
+    const files = host({ '/repo/tsconfig.json': tsconfig('./src/*') });
+    expect(aliasesIn(files, '/repo')).toEqual([
+      { prefix: '@/', suffix: '', wildcard: true, targets: ['/repo/src/*'] },
+    ]);
+  });
+
+  it('reads the nearest tsconfig.json above the folder, its targets from its own folder', () => {
+    const files = host({
+      '/repo/tsconfig.json': tsconfig('./src/*'),
+      '/repo/tools/check/x.ts': '',
+    });
+    expect(aliasesIn(files, '/repo/tools/check')[0]?.targets).toEqual(['/repo/src/*']);
+  });
+
+  it('prefers the nearer of two tsconfig.json files', () => {
+    const files = host({
+      '/repo/tsconfig.json': tsconfig('./src/*'),
+      '/repo/web/tsconfig.json': tsconfig('./app/*'),
+    });
+    expect(aliasesIn(files, '/repo/web')[0]?.targets).toEqual(['/repo/web/app/*']);
+  });
+
+  it('gives no aliases with no tsconfig.json up to the root', () => {
+    expect(aliasesIn(host({ '/repo/src/grade.ts': '' }), '/repo/src')).toEqual([]);
   });
 });
 

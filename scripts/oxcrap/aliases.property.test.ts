@@ -7,8 +7,8 @@ import { type Host, resolveImport } from './run.ts';
 // An import through a tsconfig.json alias must name the file a relative import of the same module
 // names: that's what following aliases is for (#138). The answer comes from the relative import,
 // which run.ts resolved before aliases, never from aliases.ts. Each run varies:
-// - **The alias:** its prefix, such as `@/` or `#app/`, and the folder it maps to, from the
-//   tsconfig's folder or from a `baseUrl`.
+// - **The alias:** its prefix, such as `@/` or `#app/`, and the folder it maps to, written with
+//   `./` or without.
 // - **The module:** how deep it sits, whether it's a file or a folder's index, and how the import
 //   writes its ending: left off, as written, or as the `.js` it compiles to.
 // - **Decoys:** a shorter alias, such as `@` for `@/`, mapping to a folder holding the same file,
@@ -21,7 +21,7 @@ const FOLDERS = ['src', 'lib/code', 'web'] as const;
 type Case = {
   readonly prefix: string;
   readonly folder: (typeof FOLDERS)[number];
-  readonly baseUrl: boolean;
+  readonly dotted: boolean;
   readonly segments: readonly string[];
   readonly extension: '.ts' | '.tsx';
   readonly index: boolean;
@@ -33,7 +33,7 @@ type Case = {
 const cases: fc.Arbitrary<Case> = fc.record({
   prefix: fc.constantFrom('@/', '~/', '#app/', '$lib/'),
   folder: fc.constantFrom(...FOLDERS),
-  baseUrl: fc.boolean(),
+  dotted: fc.boolean(),
   segments: fc.array(fc.constantFrom('a', 'money', 'ui', 'x1'), { minLength: 1, maxLength: 3 }),
   extension: fc.constantFrom('.ts' as const, '.tsx' as const),
   index: fc.boolean(),
@@ -53,16 +53,15 @@ function module(test: Case) {
   return { file, written: `${writtenStem}${ending}` };
 }
 
-/** The tsconfig.json's text: the alias, from `baseUrl` or not, and the decoys. */
+/** The tsconfig.json's text: the alias, its target written with `./` or not, and the decoys. */
 function tsconfig(test: Case, written: string) {
-  const target = test.baseUrl ? `${test.folder}/*` : `./${test.folder}/*`;
+  const target = test.dotted ? `./${test.folder}/*` : `${test.folder}/*`;
   const paths: Record<string, readonly string[]> = { [`${test.prefix}*`]: [target] };
   if (test.decoys) {
     paths[`${test.prefix.slice(0, -1)}*`] = ['./decoy/*'];
     paths[`${test.prefix}${written.slice(0, -1)}`] = ['./decoy/more.ts'];
   }
-  const options = test.baseUrl ? { baseUrl: '.', paths } : { paths };
-  return JSON.stringify({ compilerOptions: options });
+  return JSON.stringify({ compilerOptions: { paths } });
 }
 
 /** A host that holds only `files`, and the folders above them. */

@@ -324,19 +324,23 @@ function printed(
 }
 
 /**
- * The import aliases the `paths` of the tsconfig.json in `root` gives, or none without one. A
- * tsconfig.json oxCrap can't read fails the run, rather than leave its aliases unfollowed.
+ * The import aliases the `paths` of the nearest tsconfig.json gives: in `folder` or the closest
+ * folder above it, as TypeScript finds one. None without one. A tsconfig.json oxCrap can't read
+ * fails the run, rather than leave its aliases unfollowed.
  */
-function aliasesIn(host: Host, root: string) {
-  const path = join(root, 'tsconfig.json');
-  // Without one, there are no aliases, as with one that sets no `paths`.
-  const aliases = parseAliases(host.exists(path) ? host.read(path) : '{}', root);
-  if (aliases === undefined) {
-    throw new Error(
-      `"${shown(host, path)}" isn't valid JSON with comments, so oxCrap can't read its import aliases.`,
-    );
+export function aliasesIn(host: Host, folder: string): readonly Alias[] {
+  const path = join(folder, 'tsconfig.json');
+  if (host.exists(path)) {
+    const aliases = parseAliases(host.read(path), folder);
+    if (aliases === undefined) {
+      throw new Error(
+        `"${shown(host, path)}" isn't valid JSON with comments, so oxCrap can't read its import aliases.`,
+      );
+    }
+    return aliases;
   }
-  return aliases;
+  const parent = dirname(folder);
+  return parent === folder ? [] : aliasesIn(host, parent);
 }
 
 /** The extensions and index files an import may leave off, in the order tried. */

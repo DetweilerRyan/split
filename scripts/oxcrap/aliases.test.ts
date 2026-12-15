@@ -27,11 +27,10 @@ describe('parseAliases', () => {
     ]);
   });
 
-  it('reads targets from `baseUrl`, from the tsconfig’s folder, when it’s set', () => {
-    expect(aliases({ '@/*': ['src/*'] }, { baseUrl: './web' })[0]?.targets).toEqual([
-      '/repo/web/src/*',
+  it('reads targets from the tsconfig’s folder, ignoring `baseUrl`, which TypeScript 7 refuses', () => {
+    expect(aliases({ '@/*': ['./src/*'] }, { baseUrl: './web' })[0]?.targets).toEqual([
+      '/repo/src/*',
     ]);
-    expect(aliases({ '@/*': ['src/*'] }, { baseUrl: 3 })[0]?.targets).toEqual(['/repo/src/*']);
   });
 
   it('keeps only the targets that are strings', () => {

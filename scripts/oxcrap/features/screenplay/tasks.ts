@@ -11,6 +11,24 @@ export function writesFile(path: string, content: string): Task {
   };
 }
 
+/**
+ * Writes a dispatch table `name` of `handlers` functions to `path`, and a tsconfig.json at the
+ * project's root whose `alias`, such as `@/*`, maps to `path`'s folder.
+ */
+export function writesAliasedTable(
+  name: string,
+  handlers: number,
+  path: string,
+  alias: string,
+): Task {
+  const entries = Array.from({ length: handlers }, (_, i) => `k${i}: () => ${i}`).join(', ');
+  const paths = { [alias]: [`./${dirname(path)}/*`] };
+  return (actor) => {
+    writesFile(path, `export const ${name} = { ${entries} };`)(actor);
+    writesFile('tsconfig.json', JSON.stringify({ compilerOptions: { paths } }))(actor);
+  };
+}
+
 /** Writes `content` to `path` after a byte-order mark (U+FEFF), as some editors save a file. */
 export function writesFileWithByteOrderMark(path: string, content: string): Task {
   return writesFile(path, `\uFEFF${content}`);

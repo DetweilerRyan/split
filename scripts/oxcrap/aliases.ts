@@ -1,6 +1,7 @@
 // The import aliases a tsconfig.json's `paths` gives, such as `@/*` for `./src/*`, so oxCrap follows
-// an import through one as it follows a relative import. It reads `paths` and `baseUrl` as
-// TypeScript does, but not `extends`. The rules are in README.md beside this file.
+// an import through one as it follows a relative import. It reads `paths` as TypeScript 7 does,
+// from the tsconfig.json's own folder, but not `extends`. The rules are in README.md beside this
+// file.
 import { resolve } from 'node:path';
 import { type ParseError, parse } from 'jsonc-parser';
 
@@ -22,7 +23,7 @@ function field(value: unknown, key: string): unknown {
   return Object.entries(value).find(([name]) => name === key)?.[1];
 }
 
-/** One `paths` entry, from its key and its targets, from the folder its targets are read from. */
+/** One `paths` entry, from its key and its targets, read from the tsconfig.json's folder. */
 function aliasOf(key: string, targets: unknown, base: string): Alias {
   const star = key.indexOf('*');
   const strings = Array.isArray(targets)
@@ -38,18 +39,15 @@ function aliasOf(key: string, targets: unknown, base: string): Alias {
 
 /**
  * The aliases in the text of the tsconfig.json in `folder`, or nothing when it isn't JSON with
- * comments. Targets are read from `baseUrl` when it's set, and from `folder` otherwise.
+ * comments. Targets are read from `folder`, as TypeScript 7 reads them: it refuses `baseUrl`.
  */
 export function parseAliases(text: string, folder: string): readonly Alias[] | undefined {
   const errors: ParseError[] = [];
   const tsconfig: unknown = parse(text, errors, { allowTrailingComma: true });
   if (errors.length > 0) return undefined;
-  const options = field(tsconfig, 'compilerOptions');
-  const baseUrl = field(options, 'baseUrl');
-  const base = typeof baseUrl === 'string' ? resolve(folder, baseUrl) : folder;
-  const paths = field(options, 'paths');
+  const paths = field(field(tsconfig, 'compilerOptions'), 'paths');
   if (typeof paths !== 'object' || paths === null) return [];
-  return Object.entries(paths).map(([key, targets]) => aliasOf(key, targets, base));
+  return Object.entries(paths).map(([key, targets]) => aliasOf(key, targets, folder));
 }
 
 /** Whether `from` matches a wildcard alias: its prefix, then anything, then its suffix. */
