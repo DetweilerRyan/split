@@ -146,12 +146,19 @@ describe('liveblocksRoomProvisioner', () => {
   );
 
   it('turns any other status into a RoomServiceError with that status, keeping what Liveblocks threw', async () => {
-    const refused = await refusal(409, 'Room with id "split-k3x9" already exists.');
+    const refused = await refusal(
+      409,
+      'Room with id "urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001" already exists.',
+    );
 
     const error = await createdWith(refused);
 
     expect(error).toStrictEqual(
-      new RoomServiceError(409, 'Room with id "split-k3x9" already exists.', { cause: refused }),
+      new RoomServiceError(
+        409,
+        'Room with id "urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001" already exists.',
+        { cause: refused },
+      ),
     );
     expect(error).toHaveProperty('status', 409);
     expect(error).toHaveProperty('cause', refused);
@@ -160,7 +167,10 @@ describe('liveblocksRoomProvisioner', () => {
   it.each(['write', 'delete'] as const)(
     'wraps a refusal of %s the same way, keeping its status and what Liveblocks threw',
     async (call) => {
-      const refused = await refusal(404, 'Room with id "split-k3x9" not found.');
+      const refused = await refusal(
+        404,
+        'Room with id "urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001" not found.',
+      );
       const client = {
         sendYjsBinaryUpdate: () => Promise.reject(refused),
         deleteRoom: () => Promise.reject(refused),
@@ -173,7 +183,11 @@ describe('liveblocksRoomProvisioner', () => {
       ).catch((caught: unknown) => caught);
 
       expect(error).toStrictEqual(
-        new RoomServiceError(404, 'Room with id "split-k3x9" not found.', { cause: refused }),
+        new RoomServiceError(
+          404,
+          'Room with id "urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001" not found.',
+          { cause: refused },
+        ),
       );
       expect(error).toHaveProperty('status', 404);
     },
@@ -277,9 +291,17 @@ describe('liveblocksRoomTokenIssuer', () => {
   );
 
   it('turns any other status into a RoomServiceError with that status and the body', async () => {
-    const error = await issuedWith({ status: 422, body: 'Room "split-k3x9" is invalid' });
+    const error = await issuedWith({
+      status: 422,
+      body: 'Room "urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001" is invalid',
+    });
 
-    expect(error).toStrictEqual(new RoomServiceError(422, 'Room "split-k3x9" is invalid'));
+    expect(error).toStrictEqual(
+      new RoomServiceError(
+        422,
+        'Room "urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001" is invalid',
+      ),
+    );
     expect(error).toHaveProperty('status', 422);
   });
 

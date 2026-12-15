@@ -30,9 +30,6 @@ export default function HomePage() {
           <li>Share the room link it gives you with the table.</li>
         </ol>
         <p className="mt-5 text-slate-600">Joining a room? Ask whoever started it for its link.</p>
-        <p className="mt-2 text-slate-600">
-          Older SplitSmart links no longer work, so ask whoever sent one for a new room link.
-        </p>
       </section>
     </main>
   );

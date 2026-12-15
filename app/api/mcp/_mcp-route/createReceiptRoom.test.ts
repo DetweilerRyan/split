@@ -5,7 +5,12 @@ import type { RoomId } from '@/domain/room/roomId';
 import { parseRoomPath } from '@/domain/room/roomPath';
 import { seedUpdate } from '@/sync/seedCodec';
 import { personIdsInTurn } from '@/sync/receiptStore.testing';
-import { type RoomHost, createReceiptRoom, receiptRoomOutputSchema } from './createReceiptRoom';
+import {
+  type RoomHost,
+  createReceiptRoom,
+  receiptRoomOutputSchema,
+  receiptRoomToolDescription,
+} from './createReceiptRoom';
 import { ServerNotSetUpError } from '../../_liveblocks/liveblocks';
 
 const origin = 'https://split.example';
@@ -83,6 +88,15 @@ describe("the tool's output schema", () => {
   });
 });
 
+describe("the tool's description", () => {
+  // An agent that retypes the link can change a character, and the link then opens no room.
+  it('asks the agent to give the user the link exactly as returned, pointing to roomUrl', () => {
+    expect(receiptRoomToolDescription).toContain(
+      'Give the user the link exactly as returned in structuredContent.roomUrl, copied character for character: never retype, shorten or rebuild it',
+    );
+  });
+});
+
 describe('creating a receipt room', () => {
   it('creates a room holding the receipt, and answers with its link as text and as structured content', async () => {
     const { docs, provisioner } = fakeProvisioner();
@@ -98,7 +112,10 @@ describe('creating a receipt room', () => {
     const roomUrl = new URL(receiptRoomOutputSchema.parse(result.structuredContent).roomUrl);
     expect(result).toStrictEqual({
       content: [
-        { type: 'text', text: `Receipt room link (anyone with it can open it): ${roomUrl.href}` },
+        {
+          type: 'text',
+          text: `Receipt room link (anyone with it can open it): ${roomUrl.href}\nGive the user this link exactly as it is here and in structuredContent.roomUrl, copied character for character. Never retype, shorten or rebuild it: a link with one character changed doesn't open this room.`,
+        },
       ],
       structuredContent: { roomUrl: roomUrl.href },
     });

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createRoomId, isUuidRoomId, parseRoomId, roomIdSchema } from './roomId';
+import { createRoomId, parseRoomId, roomIdFromUuid, roomIdSchema, roomUuid } from './roomId';
 
-const uuidRoomId = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
+const uuid = '3f2b1c4d-1111-4222-8333-444455556666';
+const uuidRoomId = `urn:split:room:${uuid}`;
 
 /** A fake UUID source, giving `uuids` one per call, in turn. */
 function uuidsInTurn(...uuids: readonly string[]) {
@@ -14,23 +15,10 @@ describe('parseRoomId', () => {
     expect(parseRoomId(uuidRoomId)).toBe(uuidRoomId);
   });
 
-  it('accepts a UUID room id in upper case, as the old pattern did', () => {
-    expect(
-      parseRoomId(uuidRoomId.toUpperCase().replace('URN:SPLIT:ROOM:', 'urn:split:room:')),
-    ).not.toBeNull();
-  });
-
-  it.each(['split-a', 'split-k3', 'split-k3x', 'split-k3x9'])(
-    'accepts the generated legacy id %s',
-    (legacy) => {
-      expect(parseRoomId(legacy)).toBe(legacy);
-    },
-  );
-
   it.each([
-    ['a hand-written legacy id', 'split-legacy'],
-    ['an upper-case legacy id', 'split-K3X9'],
-    ['a legacy prefix with nothing after it', 'split-'],
+    ['a room id made before UUIDs', 'split-k3x9'],
+    ['a UUID room id in upper case', uuidRoomId.toUpperCase()],
+    ['a UUID room id with its UUID in upper case', `urn:split:room:${uuid.toUpperCase()}`],
     ['an arbitrary string', 'room-1'],
     ['an empty string', ''],
     ['an encoded room segment', btoa(uuidRoomId).replace(/=+$/, '')],
@@ -46,16 +34,25 @@ describe('parseRoomId', () => {
   });
 });
 
-describe('isUuidRoomId', () => {
-  it('is true for a UUID room id and false for a legacy one', () => {
-    expect(isUuidRoomId(roomIdSchema.parse(uuidRoomId))).toBe(true);
-    expect(isUuidRoomId(roomIdSchema.parse('split-k3x9'))).toBe(false);
+describe('roomUuid and roomIdFromUuid', () => {
+  it('take the UUID out of a room id, and make the room id back from it', () => {
+    const roomId = roomIdSchema.parse(uuidRoomId);
+    expect(roomUuid(roomId)).toBe(uuid);
+    expect(roomIdFromUuid(uuid)).toBe(roomId);
+  });
+
+  it('make no room id from what is not a version 4 UUID in lower case', () => {
+    expect(roomIdFromUuid(uuid.toUpperCase())).toBeNull();
+    expect(roomIdFromUuid('3f2b1c4d-1111-1222-8333-444455556666')).toBeNull();
+    expect(roomIdFromUuid('')).toBeNull();
   });
 });
 
 describe('roomIdSchema', () => {
-  it('throws on an invalid room id, naming the two accepted forms', () => {
-    expect(() => roomIdSchema.parse('room-1')).toThrow(/urn:split:room:<uuid>.*split-/);
+  it('throws on an invalid room id, naming the form it takes', () => {
+    expect(() => roomIdSchema.parse('room-1')).toThrow(
+      'Room ids are urn:split:room:<uuid>, a version 4 UUID in lower case.',
+    );
   });
 });
 
@@ -79,7 +76,7 @@ describe('createRoomId', () => {
 
   it('refuses what is not a version 4 UUID', () => {
     expect(() => createRoomId(() => 'split-k3x9')).toThrow(
-      'Room ids are urn:split:room:<uuid>, or split- and 1 to 4 base36 characters.',
+      'Room ids are urn:split:room:<uuid>, a version 4 UUID in lower case.',
     );
   });
 });

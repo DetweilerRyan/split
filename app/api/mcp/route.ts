@@ -8,6 +8,7 @@ import {
   type CreateReceiptRoomDeps,
   createReceiptRoom,
   receiptRoomOutputSchema,
+  receiptRoomToolDescription,
 } from './_mcp-route/createReceiptRoom';
 import {
   isServerNotSetUp,
@@ -61,8 +62,7 @@ const handler = createMcpHandler(
       'create_receipt_room',
       {
         title: 'Create SplitSmart receipt room',
-        description:
-          'Create a live SplitSmart room holding an extracted restaurant receipt, and return its shareable link. Follow the field descriptions strictly: unroll multi-quantity lines into 1x items, enter discounts as items, give tax and service charges in tax and serviceCharge rather than as items, never negative (a refund or reversal is a negative item), so the items, tax and serviceCharge add up to the printed total, never add subtotal lines or VAT already in the prices as items, and apply defaults (0 tips and bankUsd, [] roster) instead of asking for optional metadata. Anyone with the link can open and edit the room.',
+        description: receiptRoomToolDescription,
         inputSchema: receiptSeedSchema,
         outputSchema: receiptRoomOutputSchema,
       },

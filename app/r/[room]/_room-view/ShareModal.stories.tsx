@@ -15,7 +15,7 @@ const meta = {
     );
   },
   args: {
-    url: 'https://split.example/r/split-enzo',
+    url: 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAg',
     open: true,
     onClose: fn(),
     onGone: fn(),

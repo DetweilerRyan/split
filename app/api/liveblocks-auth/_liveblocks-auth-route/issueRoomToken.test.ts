@@ -61,10 +61,16 @@ describe('issuing a room token', () => {
   it('gives a token for a room id in the form the app made before UUIDs', async () => {
     const { issued, tokenIssuer } = fakeTokenIssuer();
 
-    const response = await issueRoomToken(tokenIssuer, body({ room: 'split-k3x9', userId }), route);
+    const response = await issueRoomToken(
+      tokenIssuer,
+      body({ room: 'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001', userId }),
+      route,
+    );
 
     expect(response.status).toBe(200);
-    expect(issued).toStrictEqual([{ roomId: 'split-k3x9', userId }]);
+    expect(issued).toStrictEqual([
+      { roomId: 'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001', userId },
+    ]);
   });
 
   it.each([

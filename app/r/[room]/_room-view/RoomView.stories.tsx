@@ -21,7 +21,7 @@ import { type RoomSlotsConfig, roomSlots } from './RoomView.slots';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
-const roomId = roomIdSchema.parse('split-r1');
+const roomId = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003');
 
 const ryan = participantNamed('Ryan', 0);
 const sam = participantNamed('Sam', 1);

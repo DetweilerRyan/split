@@ -6,7 +6,7 @@ import { roomIdSchema } from '@/domain/room/roomId';
 import { RestaurantModal } from './RestaurantModal';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
-const roomId = roomIdSchema.parse('split-enzo');
+const roomId = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000002');
 
 /** The restaurant's details, as the room stores them. */
 const noDetails = {
@@ -108,7 +108,9 @@ describe('RestaurantModal', () => {
     await expect
       .element(dialog.getByText('No restaurant details were found on this receipt.'))
       .toBeVisible();
-    await expect.element(dialog.getByText('room: split-enzo')).toBeVisible();
+    await expect
+      .element(dialog.getByText('room: urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000002'))
+      .toBeVisible();
   });
 
   it('closes from its close button', async () => {

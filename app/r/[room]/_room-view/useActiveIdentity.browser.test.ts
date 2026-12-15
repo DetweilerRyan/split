@@ -12,8 +12,8 @@ type Person = Participant;
 
 const alex = { id: personIdFor('alex'), name: 'Alex', number: null, colorIdx: 0 } as const;
 const sam = { id: personIdFor('sam'), name: 'Sam', number: null, colorIdx: 1 } as const;
-const roomId = roomIdSchema.parse('split-r1');
-const storageKey = 'splitsmart-user-split-r1';
+const roomId = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003');
+const storageKey = 'splitsmart-user-urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003';
 
 /** The hook over `participants`, with the identities saved on `device`. */
 async function setup(participants: readonly Person[], device = fakeDevice()) {
@@ -87,7 +87,7 @@ describe('useActiveIdentity', () => {
     const hook = await setup([alex, sam], fakeDevice({ [storageKey]: 'p-' }));
     expect(hook.current()).toBeNull();
     expect(warn).toHaveBeenCalledWith(
-      `SplitSmart left out the identity saved for room split-r1 as "p-": that isn't a participant id.`,
+      `SplitSmart left out the identity saved for room urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003 as "p-": that isn't a participant id.`,
     );
     warn.mockRestore();
   });

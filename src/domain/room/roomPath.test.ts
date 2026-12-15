@@ -9,58 +9,60 @@ import {
 } from './roomPath';
 
 const uuid = '3f2b1c4d-1111-4222-8333-444455556666';
+const roomId = createRoomId(() => uuid);
+/** The 16 bytes of `uuid`, base64url-encoded. */
+const segment = 'PyscTRERQiKDM0REVVVmZg';
 
 describe('room URL segments', () => {
-  it('encodes a UUID room id as a URL-safe segment, and decodes it back', () => {
-    const roomId = createRoomId(() => uuid);
-    const encoded = encodeRoomId(roomId);
-
-    expect(roomId).toMatch(/^urn:split:room:[0-9a-f-]{36}$/i);
-    expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/);
-    expect(encoded).not.toContain('=');
-    expect(decodeRoomSegment(encoded)).toBe(roomId);
+  it("encodes a room id as its UUID's 16 bytes, base64url-encoded, and decodes it back", () => {
+    expect(encodeRoomId(roomId)).toBe(segment);
+    expect(decodeRoomSegment(segment)).toBe(roomId);
   });
 
-  it('continues to accept room IDs from existing links', () => {
-    expect(encodeRoomId(decodeRoomSegment('split-k3x9')!)).toBe('split-k3x9');
-    expect(decodeRoomSegment('split-k3x9')).toBe('split-k3x9');
-    expect(decodeRoomSegment('urn:split:room:3f2b1c4d-1111-4222-8333-444455556666')).toBe(
-      'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
+  it.each([
+    ['its version digit changed', 'PyscTRERAiKDM0REVVVmZg'],
+    ['its variant changed', 'PyscTRERQiLDM0REVVVmZg'],
+    ['bits set past the UUID in its last character', 'PyscTRERQiKDM0REVVVmZh'],
+    ['a character that base64url never uses', 'PyscTRERQiKDM0REVVV+Zg'],
+  ])('reads no room from a segment with %s', (_case, mistyped) => {
+    expect(decodeRoomSegment(mistyped)).toBeNull();
+  });
+
+  it('reads another room from a segment with a character changed that keeps a version 4 UUID', () => {
+    expect(decodeRoomSegment('QyscTRERQiKDM0REVVVmZg')).toBe(
+      'urn:split:room:432b1c4d-1111-4222-8333-444455556666',
     );
   });
 
-  it('rejects room IDs that the app never generated, such as one typed into an old link', () => {
-    expect(decodeRoomSegment('split-legacy')).toBeNull();
-    expect(decodeRoomSegment('not-a-room')).toBeNull();
-    expect(decodeRoomSegment('')).toBeNull();
+  it.each([
+    ['cut short', segment.slice(0, 21)],
+    ['with a character more', `${segment}A`],
+    ['padded', `${segment}==`],
+    ['empty', ''],
+  ])('reads no room from a segment %s', (_case, wrongLength) => {
+    expect(decodeRoomSegment(wrongLength)).toBeNull();
   });
 
-  it('rejects a legacy id hidden in base64, which only UUID ids are encoded as', () => {
-    expect(decodeRoomSegment(btoa('split-k3x9'))).toBeNull();
-  });
-
-  it('decodes a percent-encoded segment, and reads nothing from a malformed one', () => {
-    expect(decodeRoomSegment('urn%3Asplit%3Aroom%3A3f2b1c4d-1111-4222-8333-444455556666')).toBe(
-      'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666',
-    );
-    expect(decodeRoomSegment('%E0%A4%A')).toBeNull();
-  });
-
-  it("reads nothing from a segment that isn't a room id and isn't base64", () => {
-    expect(decodeRoomSegment('abcde')).toBeNull();
-    expect(decodeRoomSegment('not a room')).toBeNull();
+  it.each([
+    [
+      'the whole room id, base64url-encoded',
+      'dXJuOnNwbGl0OnJvb206M2YyYjFjNGQtMTExMS00MjIyLTgzMzMtNDQ0NDU1NTU2NjY2',
+    ],
+    ['the room id as it is', 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666'],
+    ['the room id percent-encoded', 'urn%3Asplit%3Aroom%3A3f2b1c4d-1111-4222-8333-444455556666'],
+    ['a room id made before UUIDs', 'split-k3x9'],
+  ])('reads no room from a link the app made before, holding %s', (_case, old) => {
+    expect(decodeRoomSegment(old)).toBeNull();
   });
 });
 
 describe('decodeRoomParam', () => {
   it("decodes the route's room parameter as a segment", () => {
-    const roomId = createRoomId(() => uuid);
-    expect(decodeRoomParam(encodeRoomId(roomId))).toBe(roomId);
-    expect(decodeRoomParam('split-k3x9')).toBe('split-k3x9');
+    expect(decodeRoomParam(segment)).toBe(roomId);
   });
 
   it.each([
-    ['a list, as a catch-all segment gives', ['split-k3x9']],
+    ['a list, as a catch-all segment gives', [segment]],
     ['missing', undefined],
     ['not text', 42],
   ])('names no room when the parameter is %s', (_case, param) => {
@@ -70,13 +72,11 @@ describe('decodeRoomParam', () => {
 
 describe('room paths', () => {
   it('parses and builds /r/<room> paths', () => {
-    const roomId = createRoomId(() => uuid);
+    expect(roomPath(roomId)).toBe(`/r/${segment}`);
     expect(parseRoomPath(roomPath(roomId))).toBe(roomId);
     expect(parseRoomPath(`${roomPath(roomId)}/`)).toBe(roomId);
-    expect(parseRoomPath('/r/split-k3x9')).toBe('split-k3x9');
-    expect(parseRoomPath('/r/split-legacy')).toBeNull();
     expect(parseRoomPath('/r')).toBeNull();
-    expect(parseRoomPath('/r/a/b')).toBeNull();
+    expect(parseRoomPath(`/r/${segment}/b`)).toBeNull();
     expect(parseRoomPath('/r/%E0%A4%A')).toBeNull();
   });
 });

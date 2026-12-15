@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { Then, When } from '../screenplay/fixtures';
-import { OldLinkNotice, OlderLinksNotice, StepsToStartARoom } from '../screenplay/questions';
+import { OldLinkNotice, StepsToStartARoom } from '../screenplay/questions';
 import {
   type OldLink,
   OpenARoomLinkThatNamesNoRoom,
@@ -29,15 +29,6 @@ Then(
       'Send it a photo of the receipt.',
       'Share the room link it gives you with the table.',
     ]);
-  },
-);
-
-Then(
-  '{word} is told older links no longer work, and to ask for a new room link',
-  async ({ actorCalled }, person: string) => {
-    await expect(actorCalled(person).answer(OlderLinksNotice)).toHaveText(
-      'Older SplitSmart links no longer work, so ask whoever sent one for a new room link.',
-    );
   },
 );
 

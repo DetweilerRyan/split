@@ -6,7 +6,7 @@ import { EMPTY_SNAPSHOT } from '@/sync/receiptStore.testing';
 import { type CopyTarget, useSharing } from './useSharing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
-const roomId = roomIdSchema.parse('split-r1');
+const roomId = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003');
 const snapshot = { ...EMPTY_SNAPSHOT, title: 'Trattoria Da Enzo' };
 
 function fakeClipboard() {
@@ -34,19 +34,19 @@ async function setup(target: CopyTarget | null = fakeClipboard(), origin = site)
 describe('useSharing', () => {
   it("links to the room's page on this site", async () => {
     const hook = await setup();
-    expect(hook.current().url).toBe('https://split.example/r/split-r1');
+    expect(hook.current().url).toBe('https://split.example/r/XhoMLXs_ShmMbgAAAAAAAw');
   });
 
   it('links to the room on the deployment it is given, such as a preview', async () => {
     const hook = await setup(fakeClipboard(), 'https://split-git-branch.vercel.app');
-    expect(hook.current().url).toBe('https://split-git-branch.vercel.app/r/split-r1');
+    expect(hook.current().url).toBe('https://split-git-branch.vercel.app/r/XhoMLXs_ShmMbgAAAAAAAw');
   });
 
   it('copies the room link, then says so', async () => {
     const hook = await setup();
     await hook.act(() => hook.current().copyLink());
     expect(hook.clipboard?.writeText).toHaveBeenCalledExactlyOnceWith(
-      'https://split.example/r/split-r1',
+      'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAw',
     );
     await expect.poll(() => hook.showToast.mock.calls).toEqual([['Room link copied.']]);
   });

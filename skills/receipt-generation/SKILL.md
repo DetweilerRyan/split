@@ -69,7 +69,7 @@ The example's `address`, `phone`, `website`, `purchasedAt`, `mealType` and `tax`
 
 Create the room with the SplitSmart MCP server's `create_receipt_room` tool. It's the only way to make a room: SplitSmart opens no link you build yourself.
 
-- **Call the tool with the seed object.** It creates the room on the server, holding the receipt, and returns its `/r/` link, also as `structuredContent.roomUrl`. Share that link.
+- **Call the tool with the seed object.** It creates the room on the server, holding the receipt, and returns its `/r/` link, also as `structuredContent.roomUrl`. Share that link exactly as returned, copied character for character. Never retype, shorten or rebuild it: a link with one character changed doesn't open the room.
 - **If the tool says the receipt is invalid,** fix what it names and call it again. The tool refuses a receipt with no items.
 - **If it returns any other error,** it made no room and no link. Follow what the error says.
 - **If the tool isn't available,** don't make a link. Tell the user to connect the SplitSmart MCP server, `https://split.detweiler.me/api/mcp`, to their assistant. Then they can ask again.
