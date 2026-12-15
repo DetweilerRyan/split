@@ -77,7 +77,7 @@ Two kinds of test sit outside these projects:
 - **WebKit here is Playwright's Linux build, not Safari.** It catches bugs in WebKit's engine: its CSS, DOM and JavaScript. It doesn't catch what an iPhone does with its keyboard, scrolling or touch; [#394](https://github.com/DetweilerRyan/split/issues/394) tracks those.
 - **Give input in a way both browsers take,** such as `userEvent`, a command in `vitest.config.ts`, or Playwright's own input. `cdp()`, the Chrome DevTools Protocol, works only in Chromium. Scroll with `userEvent.wheel`, not a `cdp()` scroll gesture.
 - **Skip a test in WebKit only when it can't run there as it is,** with `it.skipIf(server.browser === 'webkit')`, `server` from `vitest/browser`, and a comment beside it that says why:
-  - **it needs what only `cdp()` gives,** with no equivalent in both browsers: a finger touched, held down or dragged, or the browser's accessibility tree. Put such a check in a test of its own, so the rest of what the test checks still runs in WebKit;
+  - **it needs what only `cdp()` gives:** a finger touched, held down or dragged, or the browser's accessibility tree. Put such a check in a test of its own, so the rest of what the test checks still runs in WebKit. When the finger is only how the test gets somewhere, scroll with the wheel or press with the mouse instead; when it's what the test checks, add a test that does the same with the wheel or the mouse, which runs in both;
   - **the app is wrong in WebKit.** File an issue, link it in the comment, and remove the skip with the fix.
 
   Never skip a test in WebKit because it's slow or flaky there; find out why, as for any failing test.

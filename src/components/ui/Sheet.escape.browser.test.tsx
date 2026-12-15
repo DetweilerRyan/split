@@ -9,6 +9,25 @@ const title = 'There’s already an account named Bob. Is that you?';
 // In a file of its own, so the browser page is fresh. Chrome lets a page cancel a dialog's `cancel`
 // once per user activation, and a click in an earlier test would leave activation. With none, only
 // the sheet's own Escape handler keeps the browser from closing it at once on a second Escape.
+/**
+ * Where `element` is a frame after the second Escape, read in the page. The sheet scrolls closed
+ * in about 100 ms in WebKit, so a read after `userEvent.keyboard` returns, a round trip to
+ * Playwright, could come after the scroll ends under load.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an element is a DOM node, which a readonly type can't describe.
+function boxAFrameAfterTheSecondEscape(element: Element): Promise<DOMRect> {
+  return new Promise((resolve) => {
+    let escapes = 0;
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a keyboard event's target is a DOM node, which a readonly type can't describe.
+    function pressed({ key }: Readonly<KeyboardEvent>) {
+      if (key !== 'Escape' || ++escapes < 2) return;
+      document.removeEventListener('keydown', pressed, true);
+      requestAnimationFrame(() => resolve(element.getBoundingClientRect()));
+    }
+    document.addEventListener('keydown', pressed, true);
+  });
+}
+
 describe('Sheet on Escape, before any tap', () => {
   it('scrolls closed on Escape, rather than vanishing at once, even pressed twice', async () => {
     const onClose = vi.fn();
@@ -21,9 +40,10 @@ describe('Sheet on Escape, before any tap', () => {
     const sheet = screen.getByRole('dialog', { name: title });
     await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
     const closeButton = sheet.getByRole('button', { name: 'Close' }).element();
+    const boxAfterEscapes = boxAFrameAfterTheSecondEscape(closeButton);
     await userEvent.keyboard('{Escape}{Escape}');
-    // Read at once, with no retry: a sheet the browser closed itself would already be hidden.
-    const box = closeButton.getBoundingClientRect();
+    // A frame after, a sheet the browser closed itself would already be hidden.
+    const box = await boxAfterEscapes;
     expect(box.height > 0 && box.top < window.innerHeight).toBe(true);
     await expect.poll(() => onGone.mock.calls.length).toBe(1);
     expect(onClose).toHaveBeenCalledOnce();

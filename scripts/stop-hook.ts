@@ -131,15 +131,16 @@ function stateFile(root: string, session: string) {
 
 /**
  * What the app's tests and CRAP check say, or nothing when both pass. It runs `npm test` without
- * the motion tests first, as the owner asked on #409, which vitest.config.ts skips when
- * SPLITSMART_SKIP_MOTION is 1. Their coverage is then missing, so a score can only come out higher.
- * So when oxCrap reports anything, it runs `npm test` again with them, and reports what oxCrap says
- * of that run instead: no CRAP advice rests on the partial report.
+ * the motion tests and WebKit first, as the owner asked on #409, which vitest.config.ts leaves out
+ * when SPLITSMART_QUICK_TESTS is 1. The motion tests' coverage is then missing, so a score can only
+ * come out higher; WebKit's runs write none. So when oxCrap reports anything, it runs `npm test`
+ * again in full, and reports what oxCrap says of that run instead: no CRAP advice rests on the
+ * partial report.
  */
 function appCrap(root: string): string | undefined {
-  // The second run sets the variable empty, so one the hook inherited can't skip motion there too.
+  // The second run sets the variable empty, so one the hook inherited can't shorten it too.
   for (const skip of ['1', '']) {
-    const tests = run('npm', ['test', '--silent'], root, { SPLITSMART_SKIP_MOTION: skip });
+    const tests = run('npm', ['test', '--silent'], root, { SPLITSMART_QUICK_TESTS: skip });
     if (tests.status !== 0) {
       return `\`npm test\` fails, so it wrote no coverage report and no CRAP score was calculated. Fix the tests first:\n${tail(tests.output, 60)}`;
     }

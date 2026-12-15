@@ -35,3 +35,23 @@ export function CallerOfSheet(props: Omit<SheetProps, 'open'>) {
   if (!caller.shown) return null;
   return <Sheet {...props} open={caller.open} onClose={caller.onClose} onGone={caller.onGone} />;
 }
+
+/**
+ * Resolves once a sheet has risen into view, at the end of the scroll that brings it up, or rejects
+ * when it hasn't within `withinMs`. Call it before rendering the sheet, so the end can't come first.
+ * A tap during the rise can land on what has moved under the finger by the time it lifts, as it did
+ * in WebKit under load. `scrollend` doesn't bubble, so it's heard on its way down to the sheet.
+ */
+export function sheetRises(withinMs = 3000): Promise<void> {
+  return new Promise((resolve, reject) => {
+    function risen() {
+      clearTimeout(timer);
+      resolve();
+    }
+    const timer = setTimeout(() => {
+      document.removeEventListener('scrollend', risen, { capture: true });
+      reject(new Error(`The sheet didn't finish rising within ${withinMs} ms.`));
+    }, withinMs);
+    document.addEventListener('scrollend', risen, { capture: true, once: true });
+  });
+}

@@ -42,17 +42,36 @@ function Switcher({ values }: { readonly values: RetainedValues<Room, string> })
   );
 }
 
-/** A cache over loads the test settles by hand, timed by a scheduler it advances by hand. */
+/**
+ * A cache over loads the test settles by hand, timed by a scheduler it advances by hand. `held`
+ * counts the retains not yet released, so a test can wait for a component's effect to retain its
+ * value, which React runs after the value shows, before moving the clock on.
+ */
 function cacheUnderTest() {
   const loads = controlledLoads<Room>();
   const scheduler = fakeScheduler();
-  const values = createRetainedCache({ load: loads.load, scheduler }, config);
-  return { values, scheduler, calls: loads.calls };
+  const cache = createRetainedCache({ load: loads.load, scheduler }, config);
+  let held = 0;
+  const values: RetainedValues<Room, string> = {
+    read: cache.read,
+    retain(key) {
+      const retained = cache.retain(key);
+      held += 1;
+      return {
+        ...retained,
+        release() {
+          held -= 1;
+          retained.release();
+        },
+      };
+    },
+  };
+  return { values, scheduler, calls: loads.calls, held: () => held };
 }
 
 describe('useRetained', () => {
   it('suspends until the value loads, keeps it while shown, and lets it go once unmounted', async () => {
-    const { values, scheduler, calls } = cacheUnderTest();
+    const { values, scheduler, calls, held } = cacheUnderTest();
     const screen = await render(
       <StrictMode>
         <Suspense fallback={<p>Opening…</p>}>
@@ -64,6 +83,7 @@ describe('useRetained', () => {
 
     calls[0]?.resolve();
     await expect.element(screen.getByText('Showing lupa#1')).toBeVisible();
+    await expect.poll(held).toBe(1);
     scheduler.advance(10 * config.evictAfterMs);
     expect(calls[0]?.events).toEqual([]);
 

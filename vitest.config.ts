@@ -14,13 +14,14 @@ import { logFailedRequests } from './scripts/log-failed-requests';
 // `<module>.browser.test.ts(x)` runs in headless Chromium and WebKit through Playwright, and so
 // does `<module>.motion.browser.test.ts(x)`, in a project of its own, `motion`, one file at a time,
 // after the others; `<module>.real.test.ts` and `<module>.real.property.test.ts` run in Node with
-// real programs and files, and every other
-// `<module>.test.ts(x)` runs in Node, `<module>.property.test.ts` included. Only the unit, browser
-// and motion projects' Chromium runs count towards the coverage report oxCrap reads: `npm test`
-// runs `real`, `polyfill` and the WebKit runs in a second pass with coverage off, as
-// docs/engineering/testing/crap-testing-practices.md says, since V8's coverage reads only Chromium. A sixth project, `service`, holds `<module>.service.test.ts`: tests against a local copy of
-// a service the app's server calls, which `npm run test:service` runs, not `npm test`, since they
-// need Docker. The tooling's Vitest tests are vitest.tooling.config.ts's and
+// real programs and files, and every other `<module>.test.ts(x)` runs in Node,
+// `<module>.property.test.ts` included. Only the unit, browser and motion projects' Chromium runs
+// count towards the coverage report oxCrap reads: `npm test` runs `real`, `polyfill` and the
+// WebKit runs in a second pass with coverage off, as
+// docs/engineering/testing/crap-testing-practices.md says, since V8's coverage reads only
+// Chromium. A sixth project, `service`, holds `<module>.service.test.ts`: tests against a local
+// copy of a service the app's server calls, which `npm run test:service` runs, not `npm test`,
+// since they need Docker. The tooling's Vitest tests are vitest.tooling.config.ts's and
 // vitest.tooling-real.config.ts's, which `npm run test:tooling` runs.
 const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
 const motionTests = ['**/*.motion.browser.test.ts', '**/*.motion.browser.test.tsx'] as const;
@@ -41,6 +42,8 @@ const ignored = [
   'vitest.config.real.test.ts',
   'e2e/thisMachine.test.ts',
 ];
+// Set by the Stop hook for its first run, which leaves out the motion tests and WebKit (#409).
+const quick = process.env.SPLITSMART_QUICK_TESTS === '1';
 // Where each run of the browser projects keeps its own dependency cache, so a second run in this
 // checkout can't delete the one a first run is serving from (#227).
 const runs = fileURLToPath(new URL('./node_modules/.vite/runs', import.meta.url));
@@ -99,7 +102,12 @@ function inBrowsers(test: {
         provider: playwright({ contextOptions: { locale: 'en-US', timezoneId: 'UTC' } }),
         // WebKit is Playwright's Linux build, not Safari: it catches the engine's own bugs, not an
         // iPhone's (docs/engineering/testing/testing-conventions.md#which-browsers-the-tests-run-in).
-        instances: [{ browser: 'chromium' }, { browser: 'webkit' }],
+        // The Stop hook (scripts/stop-hook.ts) sets SPLITSMART_QUICK_TESTS=1, which leaves WebKit
+        // out, as it does the motion tests, so a stop stays quick (#409). Its runs count for no
+        // coverage, so oxCrap reads the same report without them.
+        instances: quick
+          ? [{ browser: 'chromium' }]
+          : [{ browser: 'chromium' }, { browser: 'webkit' }],
         // Lets a test turn the browser's reduced-motion setting on and off, to check what
         // changes instantly under it. app/browser-commands.d.ts declares it for the tests.
         commands: {
@@ -199,9 +207,9 @@ export default defineConfig({
       inBrowsers({
         name: 'motion',
         include: [...motionTests],
-        // The Stop hook (scripts/stop-hook.ts) sets SPLITSMART_SKIP_MOTION=1, as the owner asked
+        // The Stop hook (scripts/stop-hook.ts) sets SPLITSMART_QUICK_TESTS=1, as the owner asked
         // on #409, so a stop doesn't wait for the motion tests. `npm test` runs them otherwise.
-        exclude: process.env.SPLITSMART_SKIP_MOTION === '1' ? ['**'] : ignored,
+        exclude: quick ? ['**'] : ignored,
         // A motion test times what the page plays over windows of real time, so a busy machine can
         // make it miss a frame. Its files run one at a time, after the unit and browser projects
         // have finished, so no other test file shares the machine with it

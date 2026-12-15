@@ -20,7 +20,8 @@ On every start the script also provisions headless Chromium and WebKit, the brow
 
 - It installs the Chromium and WebKit builds that the `playwright` version pinned in the lockfile names, about 273 MB and 256 MB on a first start.
 - It installs the system libraries each browser needs, through `sudo` and Playwright's `install-deps`, only while `ldd` reports one missing. On a first start, the sandbox image lacks about a hundred packages for Chromium, and over two hundred more for WebKit.
-- Before WebKit's libraries, it replaces the image's own builds of cairo, pango and libglvnd with the builds its apt sources serve, which apt reports as downgrades. It does this only while one of them is the image's own build. It then installs `libbacktrace0`, which Playwright's list lacks, and refreshes the loader's cache with `ldconfig`, which the image doesn't run itself. [README.meta.md](README.meta.md#webkits-libraries-replace-some-of-the-images-own-builds) says why.
+- Before WebKit's libraries, it replaces the image's own builds of cairo, pango and libglvnd with the builds its apt sources serve, which apt reports as downgrades. It does this only while one of them is the image's own build, after updating apt's lists. It then installs `libbacktrace0`, which Playwright's list lacks, and refreshes the loader's cache with `ldconfig`, which the image doesn't run itself. [README.meta.md](README.meta.md#webkits-libraries-replace-some-of-the-images-own-builds) says why.
+- Every apt step runs with a configuration that forbids removing a package, so a step that would remove one fails instead, and that keeps config files the machine has changed.
 - It checks that each browser launches and renders a page (`scripts/check-browser.ts`).
 
 Then it pulls the image [`e2e/liveblocksDevServer.ts`](../../e2e/liveblocksDevServer.ts) names, unless it's already pulled, so a test run never downloads it.
