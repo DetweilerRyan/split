@@ -67,13 +67,14 @@ Why the rules in [motion testing](motion-testing.md) are as they are, where they
 - **A general rule, not one skip: the session's call on #415, on 2026-12-15.** The owner decided the one test's skip. Every pixel test that needs a new image drawn would fail in WebKit the same way, so motion testing says to skip one.
   - **Option not taken: skip the one test and write no rule.** The next such test would fail in WebKit and need the same investigation.
 - **Option not taken: show the note's old image instead of its new one.** The test then passed in both browsers, and the note looked the same at rest. But an old image is a still picture taken as the transition starts. A note that changed during a slide would freeze, so on a reconnect it would vanish at once instead of fading.
-- **How to check again,** such as after a Playwright update:
-  1. Remove the WebKit skip on the joining screen's "draws the pinned note over the names as they slide under it", and run it in `motion (webkit)`.
-  2. Or, in a page of its own whose `:root` keeps its `view-transition-name`, start a view transition that moves named elements.
-  3. Hide every `::view-transition-old` with `display: none`, and give every `::view-transition-new` `animation: none`.
-  4. Once the animations start, pause them, and take a Playwright screenshot in WebKit and in Chromium.
-  5. If WebKit's shows the page as Chromium's does, WebKit draws new images in its screenshots.
-- **Reopen when:** that check passes in WebKit, an upstream bug about it is found, or an iPhone check shows Safari draws the note lighter too.
+- **How the finding was checked, on 2026-12-15,** either of which can be repeated, such as after a Playwright update:
+  - **Either: the test, unskipped.** With its WebKit skip removed, the joining screen's "draws the pinned note over the names as they slide under it" failed in `motion (webkit)` and passed in `motion (chromium)`.
+  - **Or: a probe page of its own,** run through Playwright in WebKit and Chromium:
+    1. Its `:root` kept its `view-transition-name`, and a view transition moved named elements.
+    2. Every `::view-transition-old` had `display: none`, and every `::view-transition-new` had `animation: none`.
+    3. Once the animations started, the probe paused them and took a screenshot in each browser.
+    4. Chromium's screenshot showed the page; WebKit's showed only the background colour. A WebKit screenshot that shows the page as Chromium's does would mean the limit is gone.
+- **Reopen when:** either check passes in WebKit, an upstream fix ships for it, an upstream bug says the cause lies elsewhere, or an iPhone check shows Safari draws the note lighter too.
 
 ## A project of its own
 
