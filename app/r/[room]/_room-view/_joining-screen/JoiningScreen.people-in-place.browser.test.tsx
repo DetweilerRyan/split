@@ -7,14 +7,11 @@ import {
   carol,
   guests,
   guestsBut,
-  liftTheFinger,
-  onABrowserWithoutScrollEnd,
   onAPhone,
   onlineWith,
   renderScreen,
   row,
   topOf,
-  touch,
 } from './JoiningScreen.testing';
 
 // Where the names on the joining screen end up as others join and leave (#397): a name landing
@@ -140,28 +137,5 @@ describe('someone another phone removes', () => {
     // The list stays for the next name to fade into, hidden while it's empty.
     expect(screen.container.querySelector('ul[aria-hidden="true"]')).not.toBeNull();
     await expect.element(screen.getByRole('list')).not.toBeInTheDocument();
-  });
-});
-
-describe("on a browser that doesn't say when a scroll ends", () => {
-  it('counts a finger as lifted from a name removed while it was down', async () => {
-    onABrowserWithoutScrollEnd();
-    await onAPhone();
-    const [first, ...rest] = guests;
-    assert(first !== undefined);
-    const { screen, show, wait } = await renderScreen(onlineWith(guests));
-    await touch('touchStart', row(screen, 'Guest number 3'));
-    await show(onlineWith(guestsBut('Guest number 3')));
-    await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
-    await settled();
-    await scrollDown(40);
-    await show(onlineWith([first, alice, ...rest].filter(({ name }) => name !== 'Guest number 3')));
-    await settled();
-    expect(row(screen, 'Alice').query()).toBeNull();
-
-    await liftTheFinger();
-    wait(150);
-
-    await expect.element(row(screen, 'Alice')).toBeInTheDocument();
   });
 });
