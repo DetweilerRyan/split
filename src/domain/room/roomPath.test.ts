@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
+import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
+
 import { createRoomId } from './roomId';
 import {
+  addPersonPath,
+  decodePersonSegment,
   decodeRoomParam,
   decodeRoomSegment,
+  encodePersonId,
   encodeRoomId,
   parseRoomPath,
+  peoplePath,
+  personPath,
+  roomPageOf,
   roomPath,
 } from './roomPath';
 
@@ -91,5 +99,64 @@ describe('room paths', () => {
     expect(parseRoomPath('/r')).toBeNull();
     expect(parseRoomPath(`/r/${segment}/b`)).toBeNull();
     expect(parseRoomPath('/r/%E0%A4%A')).toBeNull();
+  });
+});
+
+const personId = participantIdSchema.parse('urn:split:person:3f2b1c4d-1111-4222-8333-444455556666');
+/** The 16 bytes of the person's UUID, base64url-encoded: the room segment's first 22 characters. */
+const personSegment = 'PyscTRERQiKDM0REVVVmZg';
+
+describe('person URL segments', () => {
+  it("encodes a person id as its UUID's 16 bytes, base64url-encoded, and decodes it back", () => {
+    expect(encodePersonId(personId)).toBe(personSegment);
+    expect(decodePersonSegment(personSegment)).toBe(personId);
+  });
+
+  it('reads an id written in upper case as the app makes it, in lower case', () => {
+    const upper = participantIdSchema.parse(
+      'urn:split:person:3F2B1C4D-1111-4222-8333-444455556666',
+    );
+
+    expect(decodePersonSegment(encodePersonId(upper))).toBe(personId);
+  });
+
+  it.each([
+    ['cut short', personSegment.slice(0, 21)],
+    ['with a character more', `${personSegment}A`],
+    ['with bits set past the UUID in its last character', 'PyscTRERQiKDM0REVVVmZh'],
+    ['with its version digit changed', 'PyscTRERAiKDM0REVVVmZg'],
+    ['the whole person id', personId],
+    ['empty', ''],
+  ])('reads nobody from a segment %s', (_case, wrong) => {
+    expect(decodePersonSegment(wrong)).toBeNull();
+  });
+});
+
+describe("a room's pages", () => {
+  it("builds the paths of its People page, a person's page and the page that adds someone", () => {
+    expect(peoplePath(roomId)).toBe(`/r/${segment}/people`);
+    expect(personPath(roomId, personId)).toBe(`/r/${segment}/people/${personSegment}`);
+    expect(addPersonPath(roomId)).toBe(`/r/${segment}/people/new`);
+  });
+
+  it.each([
+    ['the room', `/r/${segment}`, { kind: 'room' }],
+    ['the room, with a slash after it', `/r/${segment}/`, { kind: 'room' }],
+    ['its People page', `/r/${segment}/people`, { kind: 'people' }],
+    ['the page that adds someone', `/r/${segment}/people/new`, { kind: 'add' }],
+    ["a person's page", `/r/${segment}/people/${personSegment}`, { kind: 'person', id: personId }],
+    ["a person's page naming nobody", `/r/${segment}/people/someone`, { kind: 'person', id: null }],
+  ])('reads %s from its path', (_case, path, page) => {
+    expect(roomPageOf(path)).toStrictEqual(page);
+  });
+
+  it.each([
+    ['the home page', '/'],
+    ['the rooms index', '/r'],
+    ['another page under the room', `/r/${segment}/items`],
+    ['a page under a person', `/r/${segment}/people/${personSegment}/edit`],
+    ['another route', '/ingest'],
+  ])('reads no room page from %s', (_case, path) => {
+    expect(roomPageOf(path)).toBeNull();
   });
 });
