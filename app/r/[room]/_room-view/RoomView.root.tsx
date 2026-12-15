@@ -24,6 +24,7 @@ import { createScheduler } from '@/utils/scheduler';
 import { createPageHide, PageHideContext } from './pageHide';
 import { createPagePlace } from './pagePlace';
 import { type RoomLoads, createRoomLoads } from './roomLoads';
+import { stateWith, trailIn } from './roomTrail';
 import { type RoomViewDeps, RoomView } from './RoomView';
 import { type RoomSlotsConfig, type RoomSlotsDeps, roomSlots } from './RoomView.slots';
 import { useBuiltFor } from './useBuiltFor';
@@ -150,10 +151,13 @@ function browserServices() {
     // "Native History API"). A `<Link>` or `useRouter` would ask the server for each page, so a
     // phone that's lost its connection couldn't open the People page. The room is one page to
     // Next, which its layout shows, and each of its pages renders nothing.
+    // Each entry keeps its trail in its state, which Next keeps beside its own, and the browser
+    // through a reload.
     navigation: {
-      push: (path) => window.history.pushState(null, '', path),
-      replace: (path) => window.history.replaceState(null, '', path),
+      push: (path, trail) => window.history.pushState(stateWith(trail), '', path),
+      replace: (path, trail) => window.history.replaceState(stateWith(trail), '', path),
       back: () => window.history.back(),
+      trail: () => trailIn(window.history.state),
     },
     pagePlace: createPagePlace({ window, document }),
   };

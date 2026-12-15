@@ -13,6 +13,9 @@ import {
   fivePeople,
   secondBob,
   smallPhone,
+  connectionFor,
+  offline,
+  reconnecting,
 } from './people.testing';
 import { PersonPage } from './PersonPage';
 
@@ -57,6 +60,7 @@ const meta = {
     peopleHref: PEOPLE_HREF,
     scheduler,
     refusalGapMs: 100,
+    connection: connectionFor(),
   },
   globals: smallPhone,
   parameters: { layout: 'fullscreen' },
@@ -241,7 +245,7 @@ export const RemovedOnAnotherPhone: Story = {
   play: async ({ canvas }) => {
     anotherPhone.advance(CHANGE_AFTER_MS);
     await waitFor(() =>
-      expect(canvas.getByRole('status')).toHaveTextContent(
+      expect(canvas.getAllByRole('status').at(-1)).toHaveTextContent(
         `${bartholomew.name} was removed from the bill on another phone.`,
       ),
     );
@@ -276,5 +280,32 @@ export const NamesNobody: Story = {
   args: { id: null },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('This person isn’t on this bill.')).toBeVisible();
+  },
+};
+
+/**
+ * Offline, as the room's bar shows it: the strip under the bar says changes will sync when the
+ * phone reconnects, and a screen reader hears the room's status.
+ */
+export const Offline: Story = {
+  args: { connection: offline },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('Offline. Your changes will sync when you reconnect.'),
+    ).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Offline. 2 people were here. Your changes will sync when you reconnect.',
+    );
+  },
+};
+
+/**
+ * Reconnecting, as the room's bar shows it: no strip, which shows only once the phone is offline,
+ * and a screen reader hears that it's reconnecting.
+ */
+export const Reconnecting: Story = {
+  args: { connection: reconnecting },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent('Reconnecting. 2 people were here.');
   },
 };

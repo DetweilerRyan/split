@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
-import { userEvent } from 'vitest/browser';
+import { type Locator, userEvent } from 'vitest/browser';
 
 import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { RoomLinkContext } from '../RoomLink';
-import { PEOPLE_HREF, bob, fivePeople, secondBob } from './people.testing';
+import { PEOPLE_HREF, bob, connectionFor, fivePeople, secondBob } from './people.testing';
 import { PersonPage } from './PersonPage';
 
 /** How long a refusal stays empty before it's said again, as a test sets it. */
@@ -42,6 +42,7 @@ async function renderPage({ participants, id = bob.id, roomAnswered = true, youI
           peopleHref={PEOPLE_HREF}
           scheduler={scheduler}
           refusalGapMs={REFUSAL_GAP_MS}
+          connection={connectionFor()}
           {...handlers}
         />
       </RoomLinkContext>
@@ -57,6 +58,12 @@ async function renderPage({ participants, id = bob.id, roomAnswered = true, youI
     rerender: (shown: Shown) => screen.rerender(pageOf(shown)),
     button: (name: string) => userEvent.click(screen.getByRole('button', { name, exact: true })),
   };
+}
+
+/** What the page says about the person, in place of their form: the page's last status. */
+function said(screen: { readonly getByRole: (role: 'status') => Locator }) {
+  // The first status is the room's connection, under the bar.
+  return screen.getByRole('status').last();
 }
 
 describe('PersonPage', () => {
@@ -162,7 +169,7 @@ describe('PersonPage', () => {
     const { screen, rerender, follow } = await renderPage({ participants: [alice, bob] });
     await rerender({ participants: [alice] });
     await expect
-      .element(screen.getByRole('status'))
+      .element(said(screen))
       .toHaveTextContent('Bob was removed from the bill on another phone.');
     await expect
       .element(screen.getByRole('heading', { level: 1, name: 'Not on this bill' }))
@@ -173,9 +180,7 @@ describe('PersonPage', () => {
 
   it('says a person from a link isn’t on the bill, once the room has answered', async () => {
     const { screen } = await renderPage({ participants: [alice, bob], id: zoe.id });
-    await expect
-      .element(screen.getByRole('status'))
-      .toHaveTextContent('This person isn’t on this bill.');
+    await expect.element(said(screen)).toHaveTextContent('This person isn’t on this bill.');
   });
 
   it('says it can’t tell yet before the room has answered, then shows them once it has', async () => {
@@ -184,7 +189,7 @@ describe('PersonPage', () => {
       roomAnswered: false,
     });
     await expect
-      .element(screen.getByRole('status'))
+      .element(said(screen))
       .toHaveTextContent(
         'This phone hasn’t heard from the room yet, so it can’t show this person.',
       );
@@ -192,11 +197,37 @@ describe('PersonPage', () => {
     await expect.element(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Bob');
   });
 
+  it('says who was removed after it waited for the room and found them', async () => {
+    const { screen, rerender } = await renderPage({ participants: [alice], roomAnswered: false });
+    await rerender({ participants: [alice, bob], roomAnswered: true });
+    await expect.element(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Bob');
+    await rerender({ participants: [alice], roomAnswered: true });
+    await expect
+      .element(said(screen))
+      .toHaveTextContent('Bob was removed from the bill on another phone.');
+  });
+
+  it('says who was removed by the name another phone gave them last', async () => {
+    const { screen, rerender } = await renderPage({ participants: [alice, bob] });
+    await rerender({ participants: [alice, { ...bob, name: 'Robert' }] });
+    await rerender({ participants: [alice] });
+    await expect
+      .element(said(screen))
+      .toHaveTextContent('Robert was removed from the bill on another phone.');
+  });
+
+  it('leaves focus where it was when the room answers with the person, rather than taking it', async () => {
+    const { screen, rerender } = await renderPage({ participants: [alice], roomAnswered: false });
+    const back = screen.getByRole('button', { name: 'Back' });
+    back.element().focus();
+    await rerender({ participants: [alice, bob], roomAnswered: true });
+    await expect.element(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Bob');
+    await expect.element(screen.getByRole('heading', { level: 1, name: 'Bob' })).not.toHaveFocus();
+  });
+
   it('says a link naming nobody isn’t on the bill', async () => {
     const { screen } = await renderPage({ participants: [alice, bob], id: null });
-    await expect
-      .element(screen.getByRole('status'))
-      .toHaveTextContent('This person isn’t on this bill.');
+    await expect.element(said(screen)).toHaveTextContent('This person isn’t on this bill.');
   });
 
   it('asks before removing, and removes them on Remove, showing nothing while the room leaves', async () => {

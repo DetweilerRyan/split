@@ -1,4 +1,8 @@
+import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
+import type { PageConnection } from './PageBar';
 
 /** People with long names, and two Bobs, in the order they were added, for stories and tests. */
 export const bartholomew = participantNamed('Bartholomew Fitzgerald-Ramírez', 0);
@@ -29,3 +33,28 @@ export const PEOPLE_HREF = '/r/AAAAAAAAAAAAAAAAAAAAAAA/people';
 export function personHref(id: string) {
   return `${PEOPLE_HREF}/${encodeURIComponent(id)}`;
 }
+
+/**
+ * The room's connection as a page's bar shows it, `whoIsHere`, by default online with Bob here
+ * too, with a scheduler that stands still, so no status change is announced.
+ */
+export function connectionFor(
+  whoIsHere: WhoIsHereLetIn = {
+    status: 'online',
+    here: [{ id: 'peer-1', name: bob.name, participantId: bob.id }],
+  },
+): PageConnection {
+  return { whoIsHere, scheduler: fakeScheduler(), statusSettlesMs: 2000 };
+}
+
+/** Offline, having had Bob here. */
+export const offline = connectionFor({
+  status: 'offline',
+  wereHere: [{ id: 'peer-1', name: bob.name, participantId: bob.id }],
+});
+
+/** Reconnecting, after the connection dropped with Bob here. */
+export const reconnecting = connectionFor({
+  status: 'reconnecting',
+  here: [{ id: 'peer-1', name: bob.name, participantId: bob.id }],
+});

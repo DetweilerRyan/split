@@ -1,7 +1,7 @@
 // A link between a room's pages (#404). The room provides how to follow one through
 // `RoomLinkContext`, as the links sit several components below it.
 
-import { type MouseEvent, type ReactNode, createContext, use } from 'react';
+import { type MouseEvent, type ReactNode, type Ref, createContext, use } from 'react';
 
 /**
  * Shows the room's page at `href` without loading anything, so it works offline: the room is one
@@ -22,6 +22,7 @@ type RoomLinkProps = {
   readonly 'aria-label'?: string | undefined;
   readonly 'aria-current'?: 'true' | undefined;
   readonly children: ReactNode;
+  readonly ref?: Ref<HTMLAnchorElement> | undefined;
 };
 
 /**
@@ -29,6 +30,7 @@ type RoomLinkProps = {
  * for a new tab or window, with a modifier key or the middle button, the browser follows, as any
  * link, and so do "Copy link" and a long press.
  */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React's `Ref` holds a mutable `current` the link's ref is written to, which a readonly type can't be.
 export function RoomLink({ href, children, ...rest }: RoomLinkProps) {
   const follow = use(RoomLinkContext);
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React declares its events mutable; this only reads it and stops its default.

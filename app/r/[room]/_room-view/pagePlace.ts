@@ -17,13 +17,16 @@ export type PagePlace = {
 export type PagePlaces = {
   readonly save: () => PagePlace;
   /**
-   * Gives focus back to what had it, when that's still on the page, and scrolls back to where the
-   * page was, at once.
+   * Gives focus back to what had it, when that's still on the page, or else to the first control in
+   * `fallback`, and scrolls back to where the page was, at once.
    */
-  readonly restore: (place: PagePlace) => void;
+  readonly restore: (place: PagePlace, fallback: Container | null) => void;
   /** Scrolls to the top of the page, at once. */
   readonly toTop: () => void;
 };
+
+/** An element whose first control takes focus when what had it has gone. */
+export type Container = { readonly querySelector: (selectors: string) => object | null };
 
 /** What `createPagePlace` reads of the browser: the window's scrolling, and the document's focus. */
 export type PageWindow = {
@@ -46,8 +49,9 @@ export function createPagePlace(page: PageWindow): PagePlaces {
       const focused = page.document.activeElement;
       return { scrollY: page.window.scrollY, focused: isFocusable(focused) ? focused : null };
     },
-    restore: ({ scrollY, focused }) => {
-      if (focused?.isConnected === true) focused.focus();
+    restore: ({ scrollY, focused }, fallback) => {
+      const target = focused?.isConnected === true ? focused : firstControlIn(fallback);
+      target?.focus();
       scrollTo(scrollY);
     },
     toTop: () => scrollTo(0),
@@ -57,4 +61,10 @@ export function createPagePlace(page: PageWindow): PagePlaces {
 /** Whether `element` can take focus, as an HTML or SVG element can. */
 function isFocusable(element: object | null): element is Focusable {
   return element !== null && 'focus' in element && 'isConnected' in element;
+}
+
+/** The first button or link in `container`, or `null` for none. */
+function firstControlIn(container: Container | null): Focusable | null {
+  const control = container?.querySelector('button, a[href]') ?? null;
+  return isFocusable(control) ? control : null;
 }

@@ -3,11 +3,10 @@ import { Pencil, Share2, Store, UserRound } from 'lucide-react';
 import { type Participant, type WhoIsHereLetIn, shownName } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
 
+import { ConnectionStatus } from '../ConnectionStatus';
 import { ShownName } from '../ShownName';
-import { useSettledStatus } from '../useSettledStatus';
 import { MoreMenu } from './MoreMenu';
 import { ShareButton } from './ShareButton';
-import { OFFLINE_MESSAGE, whoIsHereDisplay } from './whoIsHereDisplay';
 
 type RoomBarProps = {
   /** Who you are in the room. */
@@ -52,8 +51,6 @@ export function RoomBar({
   statusSettlesMs,
   className,
 }: RoomBarProps) {
-  const { offline, status } = whoIsHereDisplay(whoIsHere);
-  const announced = useSettledStatus(status, scheduler, statusSettlesMs);
   const actions = [
     {
       key: 'edit',
@@ -107,28 +104,11 @@ export function RoomBar({
         <ShareButton whoIsHere={whoIsHere} onShare={onShare} />
         <MoreMenu actions={actions} />
       </div>
-      {/*
-        The strip you see stays drawn as it folds away on reconnecting, so it's hidden from screen
-        readers. They hear the room's status instead, in a region that's always there, so each
-        status is heard as it replaces the last: how many are here, reconnecting, or offline.
-      */}
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is the connection's state. */}
-      <p role="status" aria-atomic="true" className="sr-only">
-        {announced}
-      </p>
-      <div
-        aria-hidden
-        data-testid="offline-strip"
-        className={`grid transition-[grid-template-rows,opacity] duration-450 motion-reduce:transition-none ${offline ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
-      >
-        <div className="overflow-hidden">
-          <p className="border-t border-slate-200 bg-slate-50">
-            <span className="page-column block py-2 text-xs font-semibold text-slate-700">
-              {OFFLINE_MESSAGE}
-            </span>
-          </p>
-        </div>
-      </div>
+      <ConnectionStatus
+        whoIsHere={whoIsHere}
+        scheduler={scheduler}
+        statusSettlesMs={statusSettlesMs}
+      />
     </header>
   );
 }

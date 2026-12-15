@@ -23,7 +23,7 @@ const cy = participantNamed('Cy', 2);
 /**
  * The cards over a room holding lunch for `people`: a $12 burger no one has claimed, from the
  * room's own copy unless `copy` says it's this phone's saved one. `removeHere`
- * removes someone on this phone, as the room's window of who's at the table does.
+ * removes someone on this phone, as a person's page under People does.
  */
 async function renderCards(people: readonly Participant[], copy: 'saved' | 'current' = 'current') {
   const store = storeHolding({
