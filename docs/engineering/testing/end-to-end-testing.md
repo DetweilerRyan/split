@@ -55,7 +55,7 @@ An end-to-end test checks a journey that a person or an assistant takes through 
 ### Scanning for accessibility barriers
 
 - **Every passing scenario is scanned where each actor ends it,** with axe's WCAG 2.0 to 2.2 A and AA rules. A barrier fails the scenario. Change the rules only in [`e2e/screenplay/accessibility.ts`](../../../e2e/screenplay/accessibility.ts), which holds the configuration.
-- **Scan a screen a journey passes through with `Then <actor> finds no accessibility barriers on the screen`,** after a task that waits for that screen, such as an open window. [`use-the-room-without-barriers.feature`](../../../e2e/features/use-the-room-without-barriers.feature) scans each of the room's windows. When the app gets a new window, add it to that feature's examples.
+- **Scan a screen a journey passes through with `Then <actor> finds no accessibility barriers on the screen`,** after a task that waits for that screen, such as an open window. [`use-the-room-without-barriers.feature`](../../../e2e/features/use-the-room-without-barriers.feature) scans each of the room's windows and pages. When the app gets a new window or page, add it to that feature's examples.
 - **Fix a barrier a scan finds, in the same change.** Don't `exclude()` an element or disable a rule to pass. If one can't be fixed there, ask the owner. The agreed way to record it is a snapshot of its rule and the elements it hit, as Playwright's guide shows. `disableRules()` is for a short time only, with an issue.
 - **Checks axe can't decide don't fail a scenario.** They're attached to its report as "accessibility checks to do by eye", such as contrast over a blurred background. Look at them when you change what they name.
 
