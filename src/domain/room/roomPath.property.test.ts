@@ -69,6 +69,30 @@ const notASegment = fc.oneof(
     .map(([id, more]) => `${encodeRoomId(id)}${more}`),
 );
 
+/**
+ * The Luhn mod 64 check character of `payload`, worked out from the left: a character counts twice
+ * when an even number of characters follow it.
+ */
+function checkCharacterOf(payload: string): string {
+  const sum = [...payload]
+    .map((char, i) => base64url.indexOf(char) * ((payload.length - 1 - i) % 2 === 0 ? 2 : 1))
+    .reduce((total, addend) => total + Math.floor(addend / 64) + (addend % 64), 0);
+  return base64url.charAt((64 - (sum % 64)) % 64);
+}
+
+/**
+ * Segments whose check character matches, so the decoder must judge the UUID itself: a room's
+ * segment with its last UUID character changed, setting bits past the UUID, or any 22 characters.
+ */
+const checked = fc
+  .oneof(
+    fc
+      .tuple(roomId, fc.constantFrom(...base64url))
+      .map(([id, last]) => `${encodeRoomId(id).slice(0, 21)}${last}`),
+    fc.string({ unit: fc.constantFrom(...base64url), minLength: 22, maxLength: 22 }),
+  )
+  .map((payload) => `${payload}${checkCharacterOf(payload)}`);
+
 /** 23 characters base64url writes, in any order, of which some name a room by chance. */
 const anySegmentShaped = fc.string({
   unit: fc.constantFrom(...base64url),
@@ -89,7 +113,7 @@ describe('room URL segments', () => {
 
   it('decodes a room id only from the one segment that id encodes to', () => {
     fc.assert(
-      fc.property(fc.oneof(anySegmentShaped, fc.string()), (segment) => {
+      fc.property(fc.oneof(checked, anySegmentShaped, fc.string()), (segment) => {
         const decoded = decodeRoomSegment(segment);
         expect(decoded === null ? null : encodeRoomId(decoded)).toBeOneOf([null, segment]);
       }),

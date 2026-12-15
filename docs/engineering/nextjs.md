@@ -31,13 +31,13 @@ Only a composition root names a global, as [_core and shell_](code-design-princi
 ## Routing and the URL
 
 - **Use `next/navigation` for the path, the query and navigation,** not `location` or `history`.
-  - **Read the path with `usePathname`, the query with `useSearchParams`, and a route's dynamic segments with `useParams`.**
+  - **In client code, read the path with `usePathname`, the query with `useSearchParams`, and a route's dynamic segments with `useParams`.** A server page reads its segments from its `params` prop.
   - **Navigate with `<Link>`,** or with `useRouter` where a link can't do it.
 - **In the browser, read the address the page is served from as [Browser APIs](react.md#browser-apis) says,** so a link made there stays on that deployment.
 - **Build a room's path with `roomPath`, and read a room's segment with `decodeRoomParam`,** from [`src/domain/room/roomPath.ts`](../../src/domain/room/roomPath.ts). A room's link is `/r/<segment>`, where the segment is the 16 bytes of the room id's UUID, base64url-encoded without padding, then their Luhn mod 64 check character: 23 characters. A segment in any other form, or whose check character doesn't match, carries no room id. Wrong: a segment of the UUID's bytes alone, where most one-character typos name another room.
   - **Show a link that carries no room id the room route's not-found page,** through `notFound()`, so the link stays in the address bar. Wrong: redirecting to the home page with a flag that picks its message.
   - **Decode the segment in the room's server page, before anything streams,** so `notFound()` answers 404. Wrong: decoding it in the client root, where the response has already started with 200.
-  - **Give the room's client code its Suspense boundary inside the page, never through a route `loading.tsx`.** A fallback that streams sends the status first, so a later `notFound()` keeps 200. Wrong: a `loading.tsx` beside the room's page.
+  - **Give the room's client code its Suspense boundary below the page, never through a route `loading.tsx`.** A fallback that streams sends the status first, so a later `notFound()` keeps 200. Wrong: a `loading.tsx` beside the room's page.
 
 ## Route handlers and `proxy.ts`
 

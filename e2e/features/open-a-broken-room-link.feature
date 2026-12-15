@@ -12,6 +12,7 @@ Feature: Open a broken room link
       And Claude created a receipt room
       When Alice opens the room link Claude was given, <changed>
       Then Alice is told the link looks incomplete or mistyped, and to ask whoever sent it to copy it again
+      And Alice's tab is titled "This room link doesn't work — SplitSmart"
 
       Examples:
         | changed                    |

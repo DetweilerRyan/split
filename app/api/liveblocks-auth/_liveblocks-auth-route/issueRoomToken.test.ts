@@ -58,24 +58,11 @@ describe('issuing a room token', () => {
     expect(issued).toStrictEqual([{ roomId, userId }]);
   });
 
-  it('gives a token for a room id in the form the app made before UUIDs', async () => {
-    const { issued, tokenIssuer } = fakeTokenIssuer();
-
-    const response = await issueRoomToken(
-      tokenIssuer,
-      body({ room: 'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001', userId }),
-      route,
-    );
-
-    expect(response.status).toBe(200);
-    expect(issued).toStrictEqual([
-      { roomId: 'urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001', userId },
-    ]);
-  });
-
   it.each([
     ['a room that is no SplitSmart room id', { room: 'someone-elses-room', userId }],
     ['a room prefix pattern', { room: 'urn:split:room:*', userId }],
+    ['a room id in the form the app made before UUIDs', { room: 'split-k3x9', userId }],
+    ['a room id in upper case', { room: roomId.toUpperCase(), userId }],
     ['no room', { userId }],
     ['a bad room and a bad user id, judged by the room', { room: 'x', userId: 'anonymous' }],
   ])('refuses %s as forbidden, issuing nothing', async (_label, request) => {

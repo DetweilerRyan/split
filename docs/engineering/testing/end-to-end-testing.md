@@ -17,7 +17,7 @@ An end-to-end test checks a journey that a person or an assistant takes through 
 - **Each actor's abilities** are these:
   - a browser of their own: a separate context on a phone-sized screen, so each actor has their own storage and identity;
   - an MCP client session;
-  - a plain request to the app, outside any browser, for what the app answers a link with. Tag a scenario that uses only this and the MCP client `@no-browser`.
+  - a plain request to the app, outside any browser, for what the app answers a link with.
 - **Clicks, typing and tool calls belong in tasks, and reading the page or a tool result in questions.** Add them to `tasks.ts` and `questions.ts`.
 - **The root [`.gplintrc`](../../../.gplintrc)'s `no-restricted-patterns` list bans the words for how the app is built,** like a tool's name, `button` or `seed`.
 - **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For an end-to-end step, what the person reads on the row:
@@ -50,7 +50,7 @@ An end-to-end test checks a journey that a person or an assistant takes through 
 
 - **A question that reads the page returns a `Locator`,** so `await expect(locator)` retries until it passes, with no waits of your own.
 - **Write each scenario that opens the app to pass twice.** `playwright.config.ts` runs it twice in Chromium: once as it is, and once with `Temporal` deleted, as on an iPhone.
-- **Tag a scenario that opens no browser `@no-browser`,** such as one that only calls the MCP server. The run without `Temporal` skips it.
+- **Tag a scenario that opens no browser `@no-browser`,** such as one that only calls the MCP server or makes a plain request to the app. The run without `Temporal` skips it.
 
 ### Scanning for accessibility barriers
 

@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { z } from 'zod';
 import { type Scan, scanForBarriers } from './accessibility';
 import type { Actor, Question } from './actor';
@@ -281,6 +281,11 @@ export function StepsToStartARoom({ page }: Actor): Locator {
 /** The status the app answered the link the actor checked last with. */
 export function LinkStatus(actor: Actor): number {
   return actor.recall('linkStatus');
+}
+
+/** The actor's browser tab, for its title. */
+export function BrowserTab({ page }: Actor): Page {
+  return page;
 }
 
 /** What a room link that carries no room says, under the heading "This room link doesn't work". */
