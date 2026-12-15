@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { type ComponentProps, Suspense } from 'react';
 import { loadTemporalPolyfill } from '@/polyfills/temporal';
 
 // Each loader installs the Temporal polyfill, where the browser lacks `Temporal`, before it
@@ -16,10 +17,23 @@ function loading() {
   );
 }
 
-export const RoomViewRoot = dynamic(
+const RoomViewChunk = dynamic(
   async () => {
     await loadTemporalPolyfill();
     return import('./r/[room]/_room-view/RoomView.root');
   },
   { ssr: false, loading },
 );
+
+/**
+ * The room, once its chunk has loaded, showing that it's restoring the room while the chunk loads
+ * and while the room suspends. The boundary is here, not in a route's `loading.tsx`, so the room's
+ * page can call `notFound()` before anything streams, and a broken link answers 404.
+ */
+export function RoomViewRoot(props: ComponentProps<typeof RoomViewChunk>) {
+  return (
+    <Suspense fallback={loading()}>
+      <RoomViewChunk {...props} />
+    </Suspense>
+  );
+}

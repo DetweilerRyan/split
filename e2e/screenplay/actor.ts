@@ -22,6 +22,8 @@ export type Notes = {
    * chose. A phone that never joined remembers none.
    */
   readonly rememberedName: string | null;
+  /** The status the app answered the link the actor checked last with. */
+  readonly linkStatus: number;
 };
 
 // SplitSmart is designed for phones first, so every actor browses on one.

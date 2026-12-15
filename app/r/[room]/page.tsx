@@ -1,14 +1,18 @@
-'use client';
-
-import { useParams } from 'next/navigation';
+import { notFound } from 'next/navigation';
+import { decodeRoomParam } from '@/domain/room/roomPath';
 import { RoomViewRoot } from '../../RoomApp.root';
 
 /**
- * The room at `/r/<room>`. It only passes the raw parameter on: `RoomViewRoot` checks and decodes
- * it in its lazily loaded chunk, after the Temporal polyfill, and shows the route's not-found page
- * when it names no room. `useParams` returns whatever type its caller names, so nothing is claimed of it here.
+ * The room at `/r/<room>`. It decodes the link's segment on the server, before anything is sent,
+ * so a link that names no room answers 404 with the route's not-found page. The room itself is
+ * client code, which `RoomViewRoot` loads after the Temporal polyfill, given the decoded id.
  */
-export default function RoomPage() {
-  const params: Readonly<Record<string, unknown>> = useParams();
-  return <RoomViewRoot param={params.room} />;
+export default async function RoomPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly room: string }>;
+}) {
+  const roomId = decodeRoomParam((await params).room);
+  if (roomId === null) notFound();
+  return <RoomViewRoot roomId={roomId} />;
 }

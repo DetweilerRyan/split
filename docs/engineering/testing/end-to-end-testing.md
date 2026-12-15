@@ -16,7 +16,8 @@ An end-to-end test checks a journey that a person or an assistant takes through 
 
 - **Each actor's abilities** are these:
   - a browser of their own: a separate context on a phone-sized screen, so each actor has their own storage and identity;
-  - an MCP client session.
+  - an MCP client session;
+  - a plain request to the app, outside any browser, for what the app answers a link with. Tag a scenario that uses only this and the MCP client `@no-browser`.
 - **Clicks, typing and tool calls belong in tasks, and reading the page or a tool result in questions.** Add them to `tasks.ts` and `questions.ts`.
 - **The root [`.gplintrc`](../../../.gplintrc)'s `no-restricted-patterns` list bans the words for how the app is built,** like a tool's name, `button` or `seed`.
 - **Make assertions specific,** as [testing conventions](testing-conventions.md#what-a-test-checks) says. For an end-to-end step, what the person reads on the row:

@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, request } from '@playwright/test';
 import type { Actor, Notes, Task } from './actor';
 import { liveblocksDevServerUrl } from '../liveblocksDevServer';
 import { parseRoomPath } from '../../src/domain/room/roomPath';
@@ -414,6 +414,26 @@ function broken(link: string, change: LinkChange): string {
       ? segment.slice(0, -1)
       : `${segment.startsWith('A') ? 'B' : 'A'}${segment.slice(1)}`;
   return `${url.origin}/r/${changed}`;
+}
+
+/**
+ * Asks the app for the room link the actor's own tool call returned, broken as `change` says when
+ * it's given, as a plain request rather than in a browser, and remembers the status it answered
+ * with.
+ */
+export function CheckRoomLink(change: LinkChange | null): Task {
+  return async (actor) => {
+    const link = actor.answer(RoomLinkFrom(actor));
+    const client = await request.newContext();
+    try {
+      const response = await client.get(change === null ? link : broken(link, change), {
+        maxRedirects: 0,
+      });
+      actor.remember('linkStatus', response.status());
+    } finally {
+      await client.dispose();
+    }
+  };
 }
 
 /** Opens the link another actor's tool call returned, broken as `change` says. */

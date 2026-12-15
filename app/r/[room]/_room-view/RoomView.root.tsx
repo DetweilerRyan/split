@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import { useState } from 'react';
 import { createPageHide, PageHideContext } from './pageHide';
 import { type RoomViewDeps, RoomView } from './RoomView';
@@ -9,7 +8,6 @@ import { useBuiltFor } from './useBuiltFor';
 import { useRetained } from './useRetained';
 import { createItemId, createParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import { decodeRoomParam } from '@/domain/room/roomPath';
 import { parsePublicEnv } from '@/env';
 import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/exchangeRates';
 import { createDeviceStorage } from '@/sync/deviceStorage';
@@ -195,13 +193,10 @@ function browserServices() {
 }
 
 /**
- * The room a `/r/<segment>` URL names, or the route's not-found page when it names none. `param` is the
- * route's `room` parameter, as Next gives it, unchecked. Each room gets its own `RoomRoot`, so
- * moving to another room starts it afresh.
+ * The room at `roomId`, which the route's page decoded from its link on the server. Each room
+ * gets its own `RoomRoot`, so moving to another room starts it afresh.
  */
-export default function RoomViewRoot({ param }: { readonly param: unknown }) {
-  const roomId = decodeRoomParam(param);
-  if (roomId === null) notFound();
+export default function RoomViewRoot({ roomId }: { readonly roomId: RoomId }) {
   return <RoomRoot key={roomId} roomId={roomId} />;
 }
 
