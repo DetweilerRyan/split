@@ -38,16 +38,17 @@ function playedOf(animation: Readonly<Animation>, at: number): Played | undefine
 
 /**
  * Every CSS animation and CSS transition the page plays from now until `ms` have passed, each
- * once, read at every frame. Start it before the change that may animate, so the first frame isn't
- * missed. A view transition's animations are on the page's pseudo-elements, which no event
- * announces.
+ * once, read at every frame: anywhere on the page, or given `on`, only on that element and inside
+ * it. Start it before the change that may animate, so the first frame isn't missed. A view
+ * transition's animations are on the page's pseudo-elements, which no event announces.
  */
-export function animationsWithin(ms: number): Promise<readonly Played[]> {
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `on` is a DOM element, which no readonly type describes; it's only read.
+export function animationsWithin(ms: number, on?: Element): Promise<readonly Played[]> {
   const played = new Map<Animation, Played>();
   const until = performance.now() + ms;
   return new Promise((resolve) => {
     function look() {
-      for (const animation of document.getAnimations()) {
+      for (const animation of on?.getAnimations({ subtree: true }) ?? document.getAnimations()) {
         const seen = played.has(animation) ? undefined : playedOf(animation, performance.now());
         if (seen !== undefined) played.set(animation, seen);
       }
