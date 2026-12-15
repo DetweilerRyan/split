@@ -32,20 +32,20 @@ else
   echo "SplitSmart dependencies installed."
 fi
 
-# Headless Chromium for the browser test project. This runs on every start rather than behind
-# the fingerprint above, so a missing or broken browser is always repaired. The playwright
-# version pinned in the lockfile decides the build. When that build is already present,
-# Playwright downloads and prints nothing.
-if ! install_output=$(npx --no-install playwright install --only-shell chromium 2>&1); then
+# Headless Chromium and WebKit for the browser test projects. This runs on every start rather than
+# behind the fingerprint above, so a missing or broken browser is always repaired. The playwright
+# version pinned in the lockfile decides the builds. When they're already present, Playwright
+# downloads and prints nothing.
+if ! install_output=$(npx --no-install playwright install --only-shell chromium webkit 2>&1); then
   printf '%s\n' "$install_output"
-  echo "ERROR: could not download headless Chromium." >&2
+  echo "ERROR: could not download headless Chromium and WebKit." >&2
   exit 1
 fi
 if [ -n "$install_output" ]; then
   printf '%s\n' "$install_output"
-  echo "Headless Chromium installed."
+  echo "Headless Chromium and WebKit installed."
 else
-  echo "Headless Chromium is already installed."
+  echo "Headless Chromium and WebKit are already installed."
 fi
 
 # The sandbox image lacks some of Chromium's system libraries. Install them through
@@ -66,13 +66,74 @@ else
   echo "Chromium's system libraries are already installed."
 fi
 
-# Confirm the browser launches and renders a page, and name what is missing if it doesn't.
+# WebKit's system libraries, the same way. Its headless build is the WPE one, whose programs and
+# bundled libraries ldd checks with the bundle's own folder on the library path.
+webkit=$(ls -d "$browsers"/webkit-*/minibrowser-wpe 2>/dev/null | sort -V | tail -n 1)
+missing_webkit_libs() {
+  if [ -n "$webkit" ]; then
+    for file in "$webkit"/bin/* "$webkit"/lib/*.so*; do
+      LD_LIBRARY_PATH="$webkit/lib" ldd "$file" 2>/dev/null | grep 'not found' || true
+    done | sort -u
+  fi
+}
+# The Docker Hardened Image ships builds of its own of cairo, pango and libglvnd that no apt
+# source serves, and the libraries WebKit needs depend on the builds the sources serve. So while
+# one of these is the image's own build, install the served build of each of them first
+# (.sbx-kits/splitsmart/README.meta.md says why). Elsewhere, every installed build is served, and
+# this changes nothing.
+image_builds='libcairo2 libcairo-gobject2 libpango-1.0-0 libpangoft2-1.0-0 libpangocairo-1.0-0
+libglvnd0 libgl1 libglx0 libegl1 libgles2 libopengl0'
+served_builds() {
+  swap=no
+  pins=
+  for package in $image_builds; do
+    # Only binary packages: madison also lists the source packages' versions, the image's among them.
+    served=$(apt-cache madison "$package" 2>/dev/null | grep ' Packages$' | cut -d '|' -f 2 | tr -d ' ')
+    [ -n "$served" ] || continue
+    installed=$(dpkg-query -W -f '${Version}' "$package" 2>/dev/null || true)
+    if [ -n "$installed" ] && ! printf '%s\n' "$served" | grep -qxF "$installed"; then swap=yes; fi
+    pins="$pins $package=$(printf '%s\n' "$served" | head -n 1)"
+  done
+  if [ "$swap" = yes ]; then printf '%s\n' "$pins"; fi
+}
+if [ -n "$(missing_webkit_libs)" ]; then
+  echo "Installing the system libraries WebKit needs..."
+  # WebKit's libraries upgrade some of the image's packages, such as util-linux, whose config
+  # files the sandbox has changed, such as /etc/pam.d/su. dpkg would ask whether to keep each, with
+  # no one to answer, and stop half-configured. This apt configuration keeps the changed files.
+  apt_config=$(mktemp)
+  printf 'Dpkg::Options { "--force-confdef"; "--force-confold"; };\n' > "$apt_config"
+  pins=$(served_builds)
+  if [ -n "$pins" ]; then
+    echo "Replacing the image's own builds with the served ones:$pins"
+    # Word splitting is wanted: $pins is a list of package=version words.
+    if ! { sudo -n env APT_CONFIG="$apt_config" apt-get update -qq \
+      && sudo -n env APT_CONFIG="$apt_config" apt-get install -y --allow-downgrades \
+        --no-install-recommends $pins; }; then
+      echo "WARNING: could not replace the image's own builds."
+    fi
+  fi
+  # A failure is reported, not fatal: the launch check below says what is still missing.
+  if ! sudo -n env APT_CONFIG="$apt_config" npx --no-install playwright install-deps webkit; then
+    echo "WARNING: could not install WebKit's system libraries."
+  fi
+  rm -f "$apt_config"
+else
+  echo "WebKit's system libraries are already installed."
+fi
+
+# Confirm each browser launches and renders a page, and name what is missing if one doesn't.
 if ! node scripts/check-browser.ts; then
   still_missing=$(missing_libs)
   if [ -n "$still_missing" ]; then
     echo "Chromium is missing these system libraries:"
     printf '%s\n' "$still_missing"
   fi
-  echo "ERROR: headless Chromium is not ready for browser tests." >&2
+  still_missing=$(missing_webkit_libs)
+  if [ -n "$still_missing" ]; then
+    echo "WebKit is missing these system libraries:"
+    printf '%s\n' "$still_missing"
+  fi
+  echo "ERROR: headless Chromium and WebKit are not ready for browser tests." >&2
   exit 1
 fi

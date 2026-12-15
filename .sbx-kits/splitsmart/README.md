@@ -1,6 +1,6 @@
 # SplitSmart Docker Sandbox kit
 
-This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium that the browser tests run in. It also pulls the Liveblocks dev server image that the end-to-end and service tests and `npm run liveblocks` run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
+This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium and WebKit that the browser tests run in. It also pulls the Liveblocks dev server image that the end-to-end and service tests and `npm run liveblocks` run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
 
 ## Start and verify
 
@@ -16,17 +16,18 @@ Replace `claude` with another supported v3 agent. Kit selection and `--clone` ap
 
 Startup runs alongside the agent. Inside the sandbox, wait until `~/.cache/splitsmart-kit.log` says `SplitSmart setup complete` before using the dependencies. Inspect the log for errors; retry from the repository root with `sh scripts/prepare-sandbox.sh`. The script serializes its own installs and skips `npm ci` when the manifests, Node and npm versions have not changed. If `node_modules` needs repair, remove its `.splitsmart-install` marker and rerun the script. Do not run other package installations concurrently.
 
-On every start the script also provisions headless Chromium for the [browser test project](../../docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in):
+On every start the script also provisions headless Chromium and WebKit, the browsers the [browser test projects](../../docs/engineering/testing/testing-conventions.md#which-browsers-the-tests-run-in) run in:
 
-- It installs the Chromium build that the `playwright` version pinned in the lockfile names, about 273 MB on a first start.
-- It installs the system libraries Chromium needs, through `sudo` and Playwright's `install-deps`, only while `ldd` reports one missing. The sandbox image lacks about a hundred packages on a first start.
-- It checks that the browser launches and renders a page (`scripts/check-browser.ts`).
+- It installs the Chromium and WebKit builds that the `playwright` version pinned in the lockfile names, about 273 MB and 256 MB on a first start.
+- It installs the system libraries each browser needs, through `sudo` and Playwright's `install-deps`, only while `ldd` reports one missing. On a first start, the sandbox image lacks about a hundred packages for Chromium, and over two hundred more for WebKit.
+- Before WebKit's libraries, it replaces the image's own builds of cairo, pango and libglvnd with the builds its apt sources serve, which apt reports as downgrades. It does this only while one of them is the image's own build. [README.meta.md](README.meta.md#webkits-libraries-replace-some-of-the-images-own-builds) says why.
+- It checks that each browser launches and renders a page (`scripts/check-browser.ts`).
 
 Then it pulls the image [`e2e/liveblocksDevServer.ts`](../../e2e/liveblocksDevServer.ts) names, unless it's already pulled, so a test run never downloads it.
 
 The kit also sets `TZ=Etc/UTC` for the agent's shells, by adding it once to `/etc/sandbox-persistent.sh`. When that file isn't writable, the log says so, and the shells keep their own zone. The dev container sets the same zone. Node 26's `Temporal` throws when it formats a date under a POSIX zone such as `EST5`.
 
-Later starts skip the download and apt, and the log says so (`Headless Chromium is already installed.`). `SplitSmart setup complete` appears only once the launch check passes and the image is pulled. If the launch check fails, the log names any library still missing. If the pull fails, check that the sandbox may reach `ghcr.io`.
+Later starts skip the download and apt, and the log says so (`Headless Chromium and WebKit are already installed.`). `SplitSmart setup complete` appears only once the launch check passes and the image is pulled. If the launch check fails, the log names any library still missing, for each browser. If the pull fails, check that the sandbox may reach `ghcr.io`.
 
 ```sh
 cat ~/.cache/splitsmart-kit.log
@@ -51,7 +52,7 @@ The kit requests runtime access to these hosts:
 
 - `registry.npmjs.org`, for the lockfile.
 - `github.com` and `api.github.com`, for Git and the GitHub CLI.
-- `cdn.playwright.dev`, `playwright.download.prss.microsoft.com` and `playwright.azureedge.net`, for the browser download.
+- `cdn.playwright.dev`, `playwright.download.prss.microsoft.com` and `playwright.azureedge.net`, for the browser downloads.
 - `ghcr.io` and `pkg-containers.githubusercontent.com`, for the Liveblocks dev server image.
 - `registry-1.docker.io`, `auth.docker.io` and `production.cloudfront.docker.com`, for Docker Hub: actionlint's image and the dev container's Node.js image.
 - `www.six-group.com`, for SIX's ISO 4217 lists, which [the ISO 4217 generator](../../scripts/iso4217/README.md) downloads.
@@ -60,6 +61,10 @@ The kit requests runtime access to these hosts:
 
 The owner's browser, not the sandbox, fetches the fonts a story loads. Story tests leave the fonts out, so they make no request.
 
-Chromium's system libraries come from the image's own apt sources. Agent kits and host policies may add or restrict access. Check redirect destinations and request narrowly scoped host approvals when needed; do not broaden the policy just to suppress an error. Application features may require additional network access, for example the optional exchange-rate service.
+Chromium's and WebKit's system libraries come from the image's own apt sources. Agent kits and host policies may add or restrict access. Check redirect destinations and request narrowly scoped host approvals when needed; do not broaden the policy just to suppress an error. Application features may require additional network access, for example the optional exchange-rate service.
 
 Keep tokens on the host: [Sandbox secrets](../../docs/sandbox/secrets.md) says how to give the sandbox a credential through the `sbx` proxy, and which secrets this repository uses.
+
+## Changing this document
+
+The reasons for the kit's choices are in [README.meta.md](README.meta.md). Read it only when changing or questioning them.

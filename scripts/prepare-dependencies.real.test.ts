@@ -1,5 +1,5 @@
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,8 +27,10 @@ mkdir -p node_modules
 `,
     { mode: 0o755 },
   );
-  // Playwright's CLI: records each call and, for an install, leaves a fake headless shell
-  // where Playwright would put it.
+  // Playwright's CLI: records each call and, for an install, leaves a fake headless shell and a
+  // fake WebKit where Playwright would put them. An install-deps for a browser records the apt
+  // configuration it's given in apt-config, fails while fail-deps-<browser> exists, and otherwise
+  // installs what missing-libs-<browser> lists.
   writeFileSync(
     join(cwd, 'bin/npx'),
     `#!/bin/sh
@@ -37,20 +39,55 @@ if [ "$3" = "install" ]; then
   shell="$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-1/chrome-headless-shell-linux64"
   mkdir -p "$shell"
   touch "$shell/chrome-headless-shell"
+  webkit="$PLAYWRIGHT_BROWSERS_PATH/webkit-1/minibrowser-wpe"
+  mkdir -p "$webkit/bin" "$webkit/lib"
+  touch "$webkit/bin/MiniBrowser" "$webkit/lib/libWPEWebKit-2.0.so.1"
 fi
-if [ "$3" = "install-deps" ] && [ -f fail-deps ]; then exit 1; fi
-if [ "$3" = "install-deps" ]; then rm -f missing-libs; fi
+if [ "$3" = "install-deps" ] && [ -n "\${APT_CONFIG:-}" ]; then cat "$APT_CONFIG" >> apt-config; fi
+if [ "$3" = "install-deps" ] && [ -f "fail-deps-$4" ]; then exit 1; fi
+if [ "$3" = "install-deps" ]; then rm -f "missing-libs-$4"; fi
 exit 0
 `,
     { mode: 0o755 },
   );
-  // ldd reports each library listed in missing-libs as not found.
+  // ldd reports each library listed in missing-libs-chromium as not found in Chromium's files, and
+  // each in missing-libs-webkit in WebKit's.
   writeFileSync(
     join(cwd, 'bin/ldd'),
     `#!/bin/sh
-if [ -f missing-libs ]; then sed 's/.*/\t& => not found/' missing-libs; fi
+case "$1" in *webkit*) missing=missing-libs-webkit ;; *) missing=missing-libs-chromium ;; esac
+if [ -f "$missing" ]; then sed 's/.*/\t& => not found/' "$missing"; fi
 echo "\tlibc.so.6 => /lib/libc.so.6"
 `,
+    { mode: 0o755 },
+  );
+  // apt: apt-cache lists the versions in served/<package>, newest first, as apt's sources serve
+  // them, then each in source/<package> as a source package's; dpkg-query gives the version in
+  // installed/<package>; apt-get records each call.
+  mkdirSync(join(cwd, 'served'));
+  mkdirSync(join(cwd, 'installed'));
+  mkdirSync(join(cwd, 'source'));
+  writeFileSync(
+    join(cwd, 'bin/apt-cache'),
+    `#!/bin/sh
+[ -f "served/$2" ] && sed "s/.*/ $2 | & | http:\\/\\/example trixie\\/main amd64 Packages/" "served/$2"
+[ -f "source/$2" ] && sed "s/.*/ $2 | & | http:\\/\\/example trixie\\/main Sources/" "source/$2"
+exit 0
+`,
+    { mode: 0o755 },
+  );
+  writeFileSync(
+    join(cwd, 'bin/dpkg-query'),
+    `#!/bin/sh
+for package; do :; done
+[ -f "installed/$package" ] || exit 1
+tr -d '\n' < "installed/$package"
+`,
+    { mode: 0o755 },
+  );
+  writeFileSync(
+    join(cwd, 'bin/apt-get'),
+    '#!/bin/sh\necho "$*" >> apt-calls\necho "apt-get $1" >> browser-calls\n',
     { mode: 0o755 },
   );
   writeFileSync(join(cwd, 'bin/sudo'), '#!/bin/sh\n[ "$1" = "-n" ] && shift\nexec "$@"\n', {
@@ -111,16 +148,17 @@ describe.skipIf(process.platform !== 'linux')('sandbox dependency setup', () => 
     expect(second.stdout).toContain('already installed');
     expect(readFileSync(join(cwd, 'installs'), 'utf8')).toBe('install\n');
     expect(readFileSync(join(cwd, 'browser-calls'), 'utf8')).toBe(
-      '--no-install playwright install --only-shell chromium\n'.repeat(2),
+      '--no-install playwright install --only-shell chromium webkit\n'.repeat(2),
     );
-    expect(second.stdout).toContain('Headless Chromium is already installed.');
+    expect(second.stdout).toContain('Headless Chromium and WebKit are already installed.');
     expect(second.stdout).toContain("Chromium's system libraries are already installed.");
+    expect(second.stdout).toContain("WebKit's system libraries are already installed.");
     expect(second.stdout).toContain('Headless Chromium launched and rendered a page.');
   });
 
   it("installs the browser's system libraries only while some are missing", () => {
     const { cwd, run } = fixture();
-    writeFileSync(join(cwd, 'missing-libs'), 'libglib-2.0.so.0\n');
+    writeFileSync(join(cwd, 'missing-libs-chromium'), 'libglib-2.0.so.0\n');
     expect(run().status).toBe(0);
     expect(run().status).toBe(0);
     const calls = readFileSync(join(cwd, 'browser-calls'), 'utf8').split('\n');
@@ -131,14 +169,76 @@ describe.skipIf(process.platform !== 'linux')('sandbox dependency setup', () => 
 
   it('carries on to the launch check when the library install fails, and names what is missing', () => {
     const { cwd, run } = fixture();
-    writeFileSync(join(cwd, 'missing-libs'), 'libglib-2.0.so.0\n');
-    writeFileSync(join(cwd, 'fail-deps'), '');
+    writeFileSync(join(cwd, 'missing-libs-chromium'), 'libglib-2.0.so.0\n');
+    writeFileSync(join(cwd, 'fail-deps-chromium'), '');
     writeFileSync(join(cwd, 'fail-launch'), '');
     const result = run();
     expect(result.status).not.toBe(0);
     expect(result.stdout + result.stderr).toContain('WARNING');
     expect(result.stdout + result.stderr).toContain('libglib-2.0.so.0');
     expect(result.stdout + result.stderr).toContain('browser did not launch');
+  });
+
+  it("installs WebKit's system libraries only while some are missing", () => {
+    const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'missing-libs-webkit'), 'libgstreamer-1.0.so.0\n');
+    expect(run().status).toBe(0);
+    expect(run().status).toBe(0);
+    const calls = readFileSync(join(cwd, 'browser-calls'), 'utf8').split('\n');
+    expect(calls.filter((call) => call.includes('install-deps'))).toEqual([
+      '--no-install playwright install-deps webkit',
+    ]);
+  });
+
+  it("replaces the image's own builds with the served ones before installing WebKit's libraries", () => {
+    const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'missing-libs-webkit'), 'libgstreamer-1.0.so.0\n');
+    writeFileSync(join(cwd, 'served/libcairo2'), '1.18.4-1+deb13u0+dhi0\n1.18.4-1+b1\n');
+    writeFileSync(join(cwd, 'installed/libcairo2'), '1.18.4-1+dhi0\n');
+    // The image's build's source package is listed, but no binary package of it is served.
+    writeFileSync(join(cwd, 'source/libcairo2'), '1.18.4-1+dhi0\n');
+    writeFileSync(join(cwd, 'served/libegl1'), '1.7.0-1+deb13u0+dhi1\n');
+    const result = run();
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(cwd, 'apt-calls'), 'utf8')).toBe(
+      'update -qq\ninstall -y --allow-downgrades --no-install-recommends libcairo2=1.18.4-1+deb13u0+dhi0 libegl1=1.7.0-1+deb13u0+dhi1\n',
+    );
+    const calls = readFileSync(join(cwd, 'browser-calls'), 'utf8').split('\n');
+    expect(calls.slice(1, 4)).toEqual([
+      'apt-get update',
+      'apt-get install',
+      '--no-install playwright install-deps webkit',
+    ]);
+  });
+
+  it("keeps the machine's own config files when WebKit's libraries replace a package", () => {
+    const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'missing-libs-webkit'), 'libgstreamer-1.0.so.0\n');
+    expect(run().status).toBe(0);
+    expect(readFileSync(join(cwd, 'apt-config'), 'utf8')).toBe(
+      'Dpkg::Options { "--force-confdef"; "--force-confold"; };\n',
+    );
+  });
+
+  it('leaves every build alone when each installed one is served', () => {
+    const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'missing-libs-webkit'), 'libgstreamer-1.0.so.0\n');
+    writeFileSync(join(cwd, 'served/libcairo2'), '1.18.4-1+deb13u0+dhi0\n1.18.4-1+b1\n');
+    writeFileSync(join(cwd, 'installed/libcairo2'), '1.18.4-1+b1\n');
+    expect(run().status).toBe(0);
+    expect(existsSync(join(cwd, 'apt-calls'))).toBe(false);
+  });
+
+  it("names the WebKit libraries still missing when WebKit's install fails", () => {
+    const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'missing-libs-webkit'), 'libgstreamer-1.0.so.0\n');
+    writeFileSync(join(cwd, 'fail-deps-webkit'), '');
+    writeFileSync(join(cwd, 'fail-launch'), '');
+    const result = run();
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toContain("WARNING: could not install WebKit's system libraries.");
+    expect(result.stdout).toContain('WebKit is missing these system libraries:');
+    expect(result.stdout).toContain('libgstreamer-1.0.so.0');
   });
 
   it('fails when the browser does not launch', () => {
