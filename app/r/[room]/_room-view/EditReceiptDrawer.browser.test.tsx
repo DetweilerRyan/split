@@ -90,14 +90,17 @@ describe('EditReceiptDrawer: the receipt', () => {
     const { screen } = await renderDrawer({ currency: 'DEM' });
     const currency = screen.getByRole('combobox', { name: 'Receipt currency' });
     await expect.element(currency).toHaveValue('DEM');
-    await expect.element(currency.getByRole('option').first()).toHaveTextContent('DEM');
+    // Labelled with its code, then its name where the browser's ICU data knows one: WebKit's names
+    // the German mark, Chromium's doesn't.
+    await expect.element(currency.getByRole('option').first()).toMatchTextContent(/^DEM( — .+)?$/);
   });
 
   it('keeps a historic display currency the list does not offer, after "None"', async () => {
     const { screen } = await renderDrawer({ displayCurrency: 'DEM' });
     const display = screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' });
     await expect.element(display).toHaveValue('DEM');
-    await expect.element(display.getByRole('option').nth(1)).toHaveTextContent('DEM');
+    // Its name, as above, depends on the browser's ICU data.
+    await expect.element(display.getByRole('option').nth(1)).toMatchTextContent(/^DEM( — .+)?$/);
   });
 
   it('offers the receipt currency and the display currency once each', async () => {

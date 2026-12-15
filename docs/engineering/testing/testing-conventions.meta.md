@@ -178,6 +178,20 @@ Moved with the rules to [collaboration testing conventions' sidecar](collaborati
   - **`mutation-testing.md`:** its step for a surviving mutant now names testing conventions and tooling testing, where it had said "testing conventions" alone, and property testing where it had said "those".
   - **Outside this folder:** sentences that named testing conventions as the owner of a moved rule now name its new document. In `.gplintrc.meta.md`, the sentence whose link said tooling testing "says why" now says it's where the rule is, since the reason isn't there.
 
+## Which browsers the tests run in
+
+- **WebKit beside Chromium is the owner's decision on [#405](https://github.com/DetweilerRyan/split/issues/405), on 2026-12-14:** "A: Linux WebKit everywhere", with no new npm dependency. Playwright already shipped WebKit.
+- **Two instances of each project, not two projects,** as #405 asked. Vitest refuses V8's coverage for a project with a WebKit instance, so `npm test` names each instance, and runs WebKit's in its second pass with coverage off. Coverage would repeat Chromium's anyway, as `polyfill`'s does `unit`'s.
+- **What it cost, on 2026-12-15, in the sandbox (16 cores, other agents mostly idle):** `npm test` took 105 s with Chromium only and 154 s with WebKit, its second pass 12 s and 61 s. The WebKit browser project alone took 54 s for 684 tests, and the motion project 38 s for 35.
+- **What it found, on 2026-12-15:**
+  - **Test-side, fixed:** an option's label compared whole, where WebKit's ICU data names the German mark and Chromium's doesn't; `linear()` easing stops, which WebKit writes to two decimal places; and IdentityModal's tests tapping the sheet while it still rose, which WebKit's slower rise under load exposed. A tap's press landed on the button and its lift on the form below it.
+  - **The scroll gesture became `userEvent.wheel`,** in both browsers, with the wait for `scrollend` the helper had promised. The Chromium motion and people-in-place tests passed with it, twice.
+  - **Skipped in WebKit, for `cdp()`:** 9 sheet tests that drag or touch, 2 that read the accessibility tree, split from the tests whose other checks run in both, and 5 joining-screen tests that hold a finger down. Playwright's WebKit has only `touchscreen.tap`, which needs `hasTouch` on the context, and that would change every test's page.
+  - **Skipped in WebKit, for the app:** [#414](https://github.com/DetweilerRyan/split/issues/414), focus left on the page when a sheet rises again; [#415](https://github.com/DetweilerRyan/split/issues/415), the pinned note drawn lighter mid-slide; [#416](https://github.com/DetweilerRyan/split/issues/416), the reader's place not kept after an earlier scroll.
+- **The end-to-end tests stay Chromium-only, as the session's call on #405.** `playwright.config.ts` keeps each actor's browser offline with Chromium's own launch arguments, `--host-resolver-rules` and `--force-webrtc-ip-handling-policy`, which WebKit doesn't take. A WebKit project would need another way to keep the actors offline, and `e2e/offline.spec.ts` would need to prove it, before it could run. The owner asked for "the browser tests"; the issue left end-to-end to the work.
+- **Storybook stays Chromium-only, as the session's call on #405,** which named the browser test projects. Its stories render the components the browser project already tests in WebKit.
+- **Reopen when:** WebKit gains an input Playwright can send for a held or dragged finger, or an iPhone check (#394) replaces part of this.
+
 ## Changed test expectations
 
 The rule that a changed expectation needs a reason in the pull request is owned by [reviewing work](../../delivery/reviewing-work.md#changed-test-expectations); its source is in that document's sidecar.

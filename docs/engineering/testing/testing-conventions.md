@@ -75,12 +75,14 @@ Two kinds of test sit outside these projects:
 - **Only the Chromium runs count towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).** Vitest's V8 coverage reads only Chromium, so `npm test` runs the WebKit instances in its second pass, with coverage off.
 - **`storybook` and the [end-to-end tests](end-to-end-testing.md) run in Chromium only.**
 - **WebKit here is Playwright's Linux build, not Safari.** It catches bugs in WebKit's engine: its CSS, DOM and JavaScript. It doesn't catch what an iPhone does with its keyboard, scrolling or touch; [#394](https://github.com/DetweilerRyan/split/issues/394) tracks those.
-- **Give input in a way both browsers take,** such as `userEvent`, a command in `vitest.config.ts`, or Playwright's own input. `cdp()`, the Chrome DevTools Protocol, works only in Chromium.
+- **Give input in a way both browsers take,** such as `userEvent`, a command in `vitest.config.ts`, or Playwright's own input. `cdp()`, the Chrome DevTools Protocol, works only in Chromium. Scroll with `userEvent.wheel`, not a `cdp()` scroll gesture.
 - **Skip a test in WebKit only when it can't run there as it is,** with `it.skipIf(server.browser === 'webkit')`, `server` from `vitest/browser`, and a comment beside it that says why:
-  - **it needs what only `cdp()` gives,** with no equivalent in both browsers: a finger held down or dragged, a scroll gesture, or the browser's accessibility tree;
+  - **it needs what only `cdp()` gives,** with no equivalent in both browsers: a finger touched, held down or dragged, or the browser's accessibility tree. Put such a check in a test of its own, so the rest of what the test checks still runs in WebKit;
   - **the app is wrong in WebKit.** File an issue, link it in the comment, and remove the skip with the fix.
 
   Never skip a test in WebKit because it's slow or flaky there; find out why, as for any failing test.
+
+- **Don't compare what the two browsers write differently,** such as a currency's name from the browser's ICU data, or the decimal places of a serialized easing. Compare what the requirement says, as [What a test checks](#what-a-test-checks) asks.
 
 ## Tests stay offline
 

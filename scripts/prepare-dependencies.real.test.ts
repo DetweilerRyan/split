@@ -1,5 +1,5 @@
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,6 +90,9 @@ tr -d '\n' < "installed/$package"
     '#!/bin/sh\necho "$*" >> apt-calls\necho "apt-get $1" >> browser-calls\n',
     { mode: 0o755 },
   );
+  writeFileSync(join(cwd, 'bin/ldconfig'), '#!/bin/sh\necho ldconfig >> browser-calls\n', {
+    mode: 0o755,
+  });
   writeFileSync(join(cwd, 'bin/sudo'), '#!/bin/sh\n[ "$1" = "-n" ] && shift\nexec "$@"\n', {
     mode: 0o755,
   });
@@ -201,13 +204,16 @@ describe.skipIf(process.platform !== 'linux')('sandbox dependency setup', () => 
     const result = run();
     expect(result.status).toBe(0);
     expect(readFileSync(join(cwd, 'apt-calls'), 'utf8')).toBe(
-      'update -qq\ninstall -y --allow-downgrades --no-install-recommends libcairo2=1.18.4-1+deb13u0+dhi0 libegl1=1.7.0-1+deb13u0+dhi1\n',
+      'update -qq\ninstall -y --allow-downgrades --no-install-recommends libcairo2=1.18.4-1+deb13u0+dhi0 libegl1=1.7.0-1+deb13u0+dhi1\n' +
+        'install -y --no-install-recommends libbacktrace0\n',
     );
     const calls = readFileSync(join(cwd, 'browser-calls'), 'utf8').split('\n');
-    expect(calls.slice(1, 4)).toEqual([
+    expect(calls.slice(1, 6)).toEqual([
       'apt-get update',
       'apt-get install',
       '--no-install playwright install-deps webkit',
+      'apt-get install',
+      'ldconfig',
     ]);
   });
 
@@ -226,7 +232,9 @@ describe.skipIf(process.platform !== 'linux')('sandbox dependency setup', () => 
     writeFileSync(join(cwd, 'served/libcairo2'), '1.18.4-1+deb13u0+dhi0\n1.18.4-1+b1\n');
     writeFileSync(join(cwd, 'installed/libcairo2'), '1.18.4-1+b1\n');
     expect(run().status).toBe(0);
-    expect(existsSync(join(cwd, 'apt-calls'))).toBe(false);
+    expect(readFileSync(join(cwd, 'apt-calls'), 'utf8')).toBe(
+      'install -y --no-install-recommends libbacktrace0\n',
+    );
   });
 
   it("names the WebKit libraries still missing when WebKit's install fails", () => {

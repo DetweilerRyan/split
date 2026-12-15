@@ -146,7 +146,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 
 ## How it's tested
 
-- **[`Sheet.browser.test.tsx`](Sheet.browser.test.tsx)** drives the sheet in Chromium, with real touches sent through the browser's input. It covers:
+- **[`Sheet.browser.test.tsx`](Sheet.browser.test.tsx)** drives the sheet in Chromium and WebKit, with real touches sent through Chromium's input; WebKit skips the tests that touch, drag or read the accessibility tree. It covers:
   - opening and rising, focus in and back, and the inert page;
   - the ✕, "Done", Escape, a tap on the scrim and a close request;
   - the swipe, a slow drag that settles back, and content that scrolls;
