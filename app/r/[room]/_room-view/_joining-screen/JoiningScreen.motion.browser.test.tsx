@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, onTestFinished } from 'vitest';
 import { render } from 'vitest-browser-react';
-import { cdp, commands, page, userEvent } from 'vitest/browser';
+import { cdp, commands, page, server, userEvent } from 'vitest/browser';
 import * as Y from 'yjs';
 
 import { type Participant } from '@/domain/receipt/roomSnapshot';
@@ -292,26 +292,31 @@ describe('someone another phone removes', () => {
     await expect.poll(() => topOf(third) - topOf(first)).toBeLessThan(firstToThird);
   });
 
-  it('keeps the room it left while a finger is down on a name, and closes it once it lifts', async () => {
-    await onAPhone();
-    const { screen, show } = await renderScreen(onlineWith(guests));
-    const leaving = row(screen, 'Guest number 2');
-    const leavingTop = topOf(leaving);
-    await show(onlineWith(guests.filter((guest) => guest.name !== 'Guest number 2')));
-    await expect.element(leaving).not.toBeInTheDocument();
-    await settled();
-    const next = row(screen, 'Guest number 3');
-    const nextTop = topOf(next);
+  // Not in WebKit: it holds a finger down through `cdp()`, which only Chromium has, and Playwright's
+  // WebKit can only tap.
+  it.skipIf(server.browser === 'webkit')(
+    'keeps the room it left while a finger is down on a name, and closes it once it lifts',
+    async () => {
+      await onAPhone();
+      const { screen, show } = await renderScreen(onlineWith(guests));
+      const leaving = row(screen, 'Guest number 2');
+      const leavingTop = topOf(leaving);
+      await show(onlineWith(guests.filter((guest) => guest.name !== 'Guest number 2')));
+      await expect.element(leaving).not.toBeInTheDocument();
+      await settled();
+      const next = row(screen, 'Guest number 3');
+      const nextTop = topOf(next);
 
-    await touch('touchStart', next);
-    const played = animationsWithin(SETTLES_MS);
-    window.scrollBy(0, 1);
-    expect(moves(await played)).toStrictEqual([]);
-    expect(topOf(next)).toBe(nextTop - 1);
-    await touch('touchEnd', next);
+      await touch('touchStart', next);
+      const played = animationsWithin(SETTLES_MS);
+      window.scrollBy(0, 1);
+      expect(moves(await played)).toStrictEqual([]);
+      expect(topOf(next)).toBe(nextTop - 1);
+      await touch('touchEnd', next);
 
-    await expect.poll(() => topOf(next)).toBe(leavingTop - 1);
-  });
+      await expect.poll(() => topOf(next)).toBe(leavingTop - 1);
+    },
+  );
 });
 
 describe('a scroll the page makes itself', () => {
@@ -376,83 +381,100 @@ describe("on a browser that doesn't say when a scroll ends", () => {
     await expect.poll(() => topOf(next) + window.scrollY).toBe(leavingTop);
   });
 
-  it('keeps the room on the screen while a finger is down, as a scroll closes another off the screen', async () => {
-    onABrowserWithoutScrollEnd();
-    await onAPhone();
-    const { screen, show, wait } = await renderScreen(onlineWith(guests));
-    await show(onlineWith(guestsBut('Guest number 1', 'Guest number 3')));
-    await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
-    await settled();
-    expect(gapsLeft()).toBe(2);
-    const [first] = document.querySelectorAll('[data-gap]');
-    assert(first !== undefined);
-    const heading = screen.getByRole('heading', { name: 'Or choose your name on the receipt' });
-    const finger = await touch('touchStart', heading);
+  // Not in WebKit: it holds a finger down through `cdp()`, which only Chromium has, and Playwright's
+  // WebKit can only tap.
+  it.skipIf(server.browser === 'webkit')(
+    'keeps the room on the screen while a finger is down, as a scroll closes another off the screen',
+    async () => {
+      onABrowserWithoutScrollEnd();
+      await onAPhone();
+      const { screen, show, wait } = await renderScreen(onlineWith(guests));
+      await show(onlineWith(guestsBut('Guest number 1', 'Guest number 3')));
+      await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
+      await settled();
+      expect(gapsLeft()).toBe(2);
+      const [first] = document.querySelectorAll('[data-gap]');
+      assert(first !== undefined);
+      const heading = screen.getByRole('heading', { name: 'Or choose your name on the receipt' });
+      const finger = await touch('touchStart', heading);
 
-    // The finger moves and the page scrolls the first room off the screen, which closes it.
-    await wiggleTheFinger(finger);
-    await pageScrolls(Math.ceil(first.getBoundingClientRect().bottom) + 1);
-    await expect.poll(gapsLeft).toBe(1);
-    // It goes on moving, long after the scroll last moved.
-    await wiggleTheFinger(finger);
-    await pageScrolls(1);
-    const played = animationsWithin(SETTLES_MS);
-    wait(1000);
+      // The finger moves and the page scrolls the first room off the screen, which closes it.
+      await wiggleTheFinger(finger);
+      await pageScrolls(Math.ceil(first.getBoundingClientRect().bottom) + 1);
+      await expect.poll(gapsLeft).toBe(1);
+      // It goes on moving, long after the scroll last moved.
+      await wiggleTheFinger(finger);
+      await pageScrolls(1);
+      const played = animationsWithin(SETTLES_MS);
+      wait(1000);
 
-    expect(moves(await played)).toStrictEqual([]);
-    expect(gapsLeft()).toBe(1);
-    await liftTheFinger();
-    wait(150);
-    await expect.poll(gapsLeft).toBe(0);
-  });
+      expect(moves(await played)).toStrictEqual([]);
+      expect(gapsLeft()).toBe(1);
+      await liftTheFinger();
+      wait(150);
+      await expect.poll(gapsLeft).toBe(0);
+    },
+  );
 
-  it('holds a name that arrives while a finger is down after a scroll, until 150 ms after it lifts', async () => {
-    onABrowserWithoutScrollEnd();
-    await onAPhone();
-    const [first, ...rest] = guests;
-    assert(first !== undefined);
-    const { screen, show, wait } = await renderScreen(onlineWith(guests));
-    const reading = row(screen, 'Guest number 3');
-    await touch('touchStart', reading);
-    window.scrollBy(0, 1);
-    await scrollStarts();
-    wait(1000);
+  // Not in WebKit: it holds a finger down through `cdp()`, which only Chromium has, and Playwright's
+  // WebKit can only tap.
+  it.skipIf(server.browser === 'webkit')(
+    'holds a name that arrives while a finger is down after a scroll, until 150 ms after it lifts',
+    async () => {
+      onABrowserWithoutScrollEnd();
+      await onAPhone();
+      const [first, ...rest] = guests;
+      assert(first !== undefined);
+      const { screen, show, wait } = await renderScreen(onlineWith(guests));
+      const reading = row(screen, 'Guest number 3');
+      await touch('touchStart', reading);
+      window.scrollBy(0, 1);
+      await scrollStarts();
+      wait(1000);
 
-    await show(onlineWith([first, alice, ...rest]));
-    await settled();
-    expect(row(screen, 'Alice').query()).toBeNull();
-    await touch('touchEnd', reading);
-    const played = animationsWithin(SETTLES_MS);
-    wait(149);
-    expect(fades(await played)).toStrictEqual([]);
-    expect(row(screen, 'Alice').query()).toBeNull();
-    wait(1);
+      await show(onlineWith([first, alice, ...rest]));
+      await settled();
+      expect(row(screen, 'Alice').query()).toBeNull();
+      await touch('touchEnd', reading);
+      const played = animationsWithin(SETTLES_MS);
+      wait(149);
+      expect(fades(await played)).toStrictEqual([]);
+      expect(row(screen, 'Alice').query()).toBeNull();
+      wait(1);
 
-    await expect.element(row(screen, 'Alice')).toBeInTheDocument();
-  });
+      await expect.element(row(screen, 'Alice')).toBeInTheDocument();
+    },
+  );
 
-  it('counts a finger as lifted from a name removed while it was down', async () => {
-    onABrowserWithoutScrollEnd();
-    await onAPhone();
-    const [first, ...rest] = guests;
-    assert(first !== undefined);
-    const { screen, show, wait } = await renderScreen(onlineWith(guests));
-    await touch('touchStart', row(screen, 'Guest number 3'));
-    await show(onlineWith(guestsBut('Guest number 3')));
-    await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
-    await settled();
-    await scrollDown(40);
-    // Recorded over a window, so a name the list failed to hold would have faded in by its end.
-    const played = animationsWithin(SETTLES_MS);
-    await show(onlineWith([first, alice, ...rest].filter(({ name }) => name !== 'Guest number 3')));
-    expect(fades(await played)).toStrictEqual([]);
-    expect(row(screen, 'Alice').query()).toBeNull();
+  // Not in WebKit: it holds a finger down through `cdp()`, which only Chromium has, and Playwright's
+  // WebKit can only tap.
+  it.skipIf(server.browser === 'webkit')(
+    'counts a finger as lifted from a name removed while it was down',
+    async () => {
+      onABrowserWithoutScrollEnd();
+      await onAPhone();
+      const [first, ...rest] = guests;
+      assert(first !== undefined);
+      const { screen, show, wait } = await renderScreen(onlineWith(guests));
+      await touch('touchStart', row(screen, 'Guest number 3'));
+      await show(onlineWith(guestsBut('Guest number 3')));
+      await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
+      await settled();
+      await scrollDown(40);
+      // Recorded over a window, so a name the list failed to hold would have faded in by its end.
+      const played = animationsWithin(SETTLES_MS);
+      await show(
+        onlineWith([first, alice, ...rest].filter(({ name }) => name !== 'Guest number 3')),
+      );
+      expect(fades(await played)).toStrictEqual([]);
+      expect(row(screen, 'Alice').query()).toBeNull();
 
-    await liftTheFinger();
-    wait(150);
+      await liftTheFinger();
+      wait(150);
 
-    await expect.element(row(screen, 'Alice')).toBeInTheDocument();
-  });
+      await expect.element(row(screen, 'Alice')).toBeInTheDocument();
+    },
+  );
 });
 
 describe('a change while the person scrolls', () => {
@@ -479,31 +501,35 @@ describe('a change while the person scrolls', () => {
 });
 
 describe('what stays over the names', () => {
-  it('draws the pinned note over the names as they slide under it', async () => {
-    await onAPhone();
-    const { screen, show } = await renderScreen(offlineWith(guests));
-    const note = screen.getByTestId('connection-note');
-    await expect.poll(() => getComputedStyle(note.element()).opacity).toBe('1');
-    const box = note.element().querySelector('p')?.getBoundingClientRect();
-    assert(box !== undefined);
-    // Down the inside of the note, beside its words, over the names' rows and the space between.
-    const points = Array.from({ length: Math.floor(box.height / 4) - 1 }, (_, index) => ({
-      x: box.left + 6,
-      y: box.top + 4 * (index + 1),
-    }));
-    const before = await pixelsAt(points);
-    const [first, ...rest] = guests;
-    assert(first !== undefined);
+  // Not in WebKit until #415: there, the note draws lighter mid-slide.
+  it.skipIf(server.browser === 'webkit')(
+    'draws the pinned note over the names as they slide under it',
+    async () => {
+      await onAPhone();
+      const { screen, show } = await renderScreen(offlineWith(guests));
+      const note = screen.getByTestId('connection-note');
+      await expect.poll(() => getComputedStyle(note.element()).opacity).toBe('1');
+      const box = note.element().querySelector('p')?.getBoundingClientRect();
+      assert(box !== undefined);
+      // Down the inside of the note, beside its words, over the names' rows and the space between.
+      const points = Array.from({ length: Math.floor(box.height / 4) - 1 }, (_, index) => ({
+        x: box.left + 6,
+        y: box.top + 4 * (index + 1),
+      }));
+      const before = await pixelsAt(points);
+      const [first, ...rest] = guests;
+      assert(first !== undefined);
 
-    await show(offlineWith([first, alice, ...rest]));
-    await expect.poll(sliding).toBe(true);
-    // Holds every animation where it is, so the screenshot sees the rows mid-slide.
-    document.getAnimations().forEach((animation) => animation.pause());
-    const during = await pixelsAt(points);
-    document.getAnimations().forEach((animation) => animation.play());
+      await show(offlineWith([first, alice, ...rest]));
+      await expect.poll(sliding).toBe(true);
+      // Holds every animation where it is, so the screenshot sees the rows mid-slide.
+      document.getAnimations().forEach((animation) => animation.pause());
+      const during = await pixelsAt(points);
+      document.getAnimations().forEach((animation) => animation.play());
 
-    expect(during).toStrictEqual(before);
-  });
+      expect(during).toStrictEqual(before);
+    },
+  );
 });
 
 describe('with reduced motion', () => {

@@ -2,7 +2,7 @@
 // the page plays, which animations.testing.ts records.
 
 import { expect } from 'vitest';
-import { cdp } from 'vitest/browser';
+import { userEvent } from 'vitest/browser';
 
 import type { Played } from './animations.testing';
 
@@ -43,13 +43,15 @@ export function millisecondsOf(token: string) {
 
 /**
  * The output of each stop of a `linear()` easing, however it's spaced, and whether or not the
- * browser has written in where each stop falls.
+ * browser has written in where each stop falls. Each is rounded to two decimal places, as WebKit
+ * writes them, so an easing read from the page compares with the token it came from in either
+ * browser.
  */
 export function stopsOf(easing: string) {
   return easing
     .slice(easing.indexOf('(') + 1, easing.lastIndexOf(')'))
     .split(',')
-    .map((stop) => Number.parseFloat(stop));
+    .map((stop) => Math.round(Number.parseFloat(stop) * 100) / 100);
 }
 
 /** When the page next scrolls, on `performance.now()`'s clock: its first `scroll` event from now. */
@@ -68,17 +70,14 @@ export function scrollEnds(): Promise<number> {
 
 /**
  * Scrolls the page down by `by` pixels with the mouse wheel, through the browser's own input, as a
- * person scrolls: over several frames, then the scroll ends. A synthesized touch doesn't scroll the
- * test's frame, so the wheel stands in for a finger. Resolves once the scroll is done.
+ * person scrolls: the browser scrolls smoothly over several frames, then the scroll ends. A
+ * synthesized touch doesn't scroll the test's frame, so the wheel stands in for a finger. It works
+ * in Chromium and WebKit alike. Resolves once the scroll is done.
  */
 export async function scrollDown(by: number) {
-  await cdp().send('Input.synthesizeScrollGesture', {
-    x: Math.round(window.innerWidth / 2),
-    y: Math.round(window.innerHeight / 2),
-    yDistance: -by,
-    speed: 400,
-    gestureSourceType: 'mouse',
-  });
+  const ended = scrollEnds();
+  await userEvent.wheel(document.body, { delta: { y: by } });
+  await ended;
 }
 
 /**

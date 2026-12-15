@@ -32,7 +32,14 @@ async function renderModal(props: Partial<Parameters<typeof IdentityModal>[0]> =
       />
     );
   }
+  // The sheet rises into view by scrolling. A tap before the rise ends can land on what has moved
+  // under the finger by the time it lifts, as it did in WebKit under load, so wait for it to end.
+  // `scrollend` doesn't bubble, so it's heard on its way down to the sheet.
+  const risen = new Promise((resolve) => {
+    document.addEventListener('scrollend', resolve, { capture: true, once: true });
+  });
   const screen = await render(modalOf([alex, sam]));
+  await risen;
   return {
     screen,
     scheduler,

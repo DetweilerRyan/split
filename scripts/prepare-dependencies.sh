@@ -117,6 +117,15 @@ if [ -n "$(missing_webkit_libs)" ]; then
   if ! sudo -n env APT_CONFIG="$apt_config" npx --no-install playwright install-deps webkit; then
     echo "WARNING: could not install WebKit's system libraries."
   fi
+  # Playwright's list for Debian 13 lacks libbacktrace0, which its WebKit build links against.
+  if ! sudo -n env APT_CONFIG="$apt_config" apt-get install -y --no-install-recommends libbacktrace0; then
+    echo "WARNING: could not install libbacktrace0."
+  fi
+  # The hardened image runs no ldconfig trigger, so the loader's cache doesn't list what apt
+  # installed, and Playwright, which reads the cache, reports such libraries as missing.
+  if ! sudo -n ldconfig; then
+    echo "WARNING: could not refresh the loader's cache."
+  fi
   rm -f "$apt_config"
 else
   echo "WebKit's system libraries are already installed."
