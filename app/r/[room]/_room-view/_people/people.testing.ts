@@ -21,3 +21,11 @@ export const ninePeople = [
 
 /** The small phone's viewport, 320px wide, for a story's `globals`. */
 export const smallPhone = { viewport: { value: 'smallPhone', isRotated: false } };
+
+/** Where a room's People page would be, for a story's links. */
+export const PEOPLE_HREF = '/r/AAAAAAAAAAAAAAAAAAAAAAA/people';
+
+/** Where a person's own page would be, under `PEOPLE_HREF`. */
+export function personHref(id: string) {
+  return `${PEOPLE_HREF}/${encodeURIComponent(id)}`;
+}

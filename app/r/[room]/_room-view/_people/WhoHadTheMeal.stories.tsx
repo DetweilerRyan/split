@@ -1,12 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, fn } from 'storybook/test';
+import { expect } from 'storybook/test';
 
-import { bartholomew, anneMarie, fivePeople, ninePeople, smallPhone } from './people.testing';
+import {
+  PEOPLE_HREF,
+  anneMarie,
+  bartholomew,
+  fivePeople,
+  ninePeople,
+  smallPhone,
+} from './people.testing';
 import { WhoHadTheMeal } from './WhoHadTheMeal';
 
 const meta = {
   component: WhoHadTheMeal,
-  args: { participants: fivePeople, onPeople: fn(), className: 'px-4 pt-4' },
+  args: { participants: fivePeople, peopleHref: PEOPLE_HREF, className: 'px-4 pt-4' },
   globals: smallPhone,
 } satisfies Meta<typeof WhoHadTheMeal>;
 
@@ -28,19 +35,23 @@ export const NinePeopleOnAPhone: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
 };
 
-/** Nobody on the bill yet, as when Claude creates a room without names. */
+/** Nobody on the bill yet, as when Claude creates a room without names: "Add people" leads to People. */
 export const NobodyYet: Story = {
   args: { participants: [] },
-  play: async ({ canvas, userEvent, args }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Add people' }));
-    await expect(args.onPeople).toHaveBeenCalledOnce();
+  play: async ({ canvas, args }) => {
+    await expect(canvas.getByRole('link', { name: 'Add people' })).toHaveAttribute(
+      'href',
+      args.peopleHref,
+    );
   },
 };
 
-/** People opens the people sheet. */
-export const PeopleOpensTheSheet: Story = {
-  play: async ({ canvas, userEvent, args }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'People on this bill' }));
-    await expect(args.onPeople).toHaveBeenCalledOnce();
+/** People is a link to the People page under the room. */
+export const PeopleLinksToThePeoplePage: Story = {
+  play: async ({ canvas, args }) => {
+    await expect(canvas.getByRole('link', { name: 'People on this bill' })).toHaveAttribute(
+      'href',
+      args.peopleHref,
+    );
   },
 };

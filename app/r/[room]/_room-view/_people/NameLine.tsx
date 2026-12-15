@@ -5,6 +5,11 @@ type NameLineProps = {
   readonly id: string;
   /** Why the name was refused, which the line says in place of any advice, or `null`. */
   readonly refused: string | null;
+  /**
+   * What happened to the name on another phone while it was being typed over, which the line says
+   * in place of any advice, or `null`.
+   */
+  readonly note?: string | null;
   /** What the name typed would do to how people are shown, or `null` when it's no one else's. */
   readonly advice: SameNameAdvice | null;
   /** Whom the advice is about, which words it: "You'll" or "They'll". */
@@ -12,20 +17,20 @@ type NameLineProps = {
 };
 
 /**
- * The line kept under a name field on the people sheet, two lines tall even when empty, so neither
- * the advice nor a refusal moves anything as it appears. It says a refusal when there is one, and
- * otherwise, while the name typed is someone else's, the #401 advice: how the person will be shown,
- * and that an initial helps. It's a polite live region, so a screen reader hears either as it
+ * The line kept under a name field on the people pages, two lines tall even when empty, so nothing
+ * it says moves anything as it appears. It says a refusal when there is one; otherwise a note of a
+ * rename made on another phone while the name was typed over; otherwise, while the name typed is
+ * someone else's, the #401 advice: how the person will be shown, and that an initial helps. It's a polite live region, so a screen reader hears either as it
  * appears, and it's always there, so the region sees each change.
  */
-export function NameLine({ id, refused, advice, whom }: NameLineProps) {
+export function NameLine({ id, refused, note = null, advice, whom }: NameLineProps) {
   return (
     <p
       id={id}
       aria-live="polite"
       className={`mt-1.5 min-h-10 text-[13px] leading-5 break-words ${refused === null ? 'text-slate-700' : 'font-semibold text-rose-700'}`}
     >
-      {refused ?? (advice !== null && <Advice advice={advice} whom={whom} />)}
+      {refused ?? note ?? (advice !== null && <Advice advice={advice} whom={whom} />)}
     </p>
   );
 }
