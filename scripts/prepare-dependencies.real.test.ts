@@ -61,33 +61,46 @@ echo "\tlibc.so.6 => /lib/libc.so.6"
 `,
     { mode: 0o755 },
   );
-  // apt: apt-cache lists the versions in served/<package>, newest first, as apt's sources serve
-  // them, then each in source/<package> as a source package's; dpkg-query gives the version in
-  // installed/<package>; apt-get records each call.
+  // apt: apt-cache's madison lists the versions in served/<package>, newest first, as apt's
+  // sources serve them, then each in source/<package> as a source package's. Its policy gives the
+  // version in installed/<package>, from the sources too when served/<package> lists it. apt-get
+  // records each call in apt-calls, and the configuration it's given in apt-get-configs.
   mkdirSync(join(cwd, 'served'));
   mkdirSync(join(cwd, 'installed'));
   mkdirSync(join(cwd, 'source'));
   writeFileSync(
     join(cwd, 'bin/apt-cache'),
     `#!/bin/sh
-[ -f "served/$2" ] && sed "s/.*/ $2 | & | http:\\/\\/example trixie\\/main amd64 Packages/" "served/$2"
-[ -f "source/$2" ] && sed "s/.*/ $2 | & | http:\\/\\/example trixie\\/main Sources/" "source/$2"
+package=$2
+if [ "$1" = madison ]; then
+  [ -f "served/$package" ] && sed "s/.*/ $package | & | http:\\/\\/example trixie\\/main amd64 Packages/" "served/$package"
+  [ -f "source/$package" ] && sed "s/.*/ $package | & | http:\\/\\/example trixie\\/main Sources/" "source/$package"
+  exit 0
+fi
+[ -f "installed/$package" ] || exit 0
+installed=$(cat "installed/$package")
+printf '%s:\\n  Installed: %s\\n  Version table:\\n *** %s 100\\n' "$package" "$installed" "$installed"
+if [ -f "served/$package" ] && grep -qxF "$installed" "served/$package"; then
+  echo "        500 http://example trixie/main amd64 Packages"
+fi
+echo "        100 /var/lib/dpkg/status"
+if [ -f "served/$package" ]; then
+  grep -vxF "$installed" "served/$package" | while read -r version; do
+    echo "     $version 500"
+    echo "        500 http://example trixie/main amd64 Packages"
+  done
+fi
 exit 0
 `,
     { mode: 0o755 },
   );
   writeFileSync(
-    join(cwd, 'bin/dpkg-query'),
-    `#!/bin/sh
-for package; do :; done
-[ -f "installed/$package" ] || exit 1
-tr -d '\n' < "installed/$package"
-`,
-    { mode: 0o755 },
-  );
-  writeFileSync(
     join(cwd, 'bin/apt-get'),
-    '#!/bin/sh\necho "$*" >> apt-calls\necho "apt-get $1" >> browser-calls\n',
+    `#!/bin/sh
+echo "$*" >> apt-calls
+echo "apt-get $1" >> browser-calls
+cat "\${APT_CONFIG:-/dev/null}" >> apt-get-configs
+`,
     { mode: 0o755 },
   );
   writeFileSync(join(cwd, 'bin/ldconfig'), '#!/bin/sh\necho ldconfig >> browser-calls\n', {
@@ -217,13 +230,20 @@ describe.skipIf(process.platform !== 'linux')('sandbox dependency setup', () => 
     ]);
   });
 
-  it("keeps the machine's own config files when WebKit's libraries replace a package", () => {
+  it("runs every apt step forbidding removal and keeping the machine's own config files", () => {
     const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'missing-libs-chromium'), 'libglib-2.0.so.0\n');
     writeFileSync(join(cwd, 'missing-libs-webkit'), 'libgstreamer-1.0.so.0\n');
+    writeFileSync(join(cwd, 'served/libcairo2'), '1.18.4-1+deb13u0+dhi0\n');
+    writeFileSync(join(cwd, 'installed/libcairo2'), '1.18.4-1+dhi0\n');
     expect(run().status).toBe(0);
-    expect(readFileSync(join(cwd, 'apt-config'), 'utf8')).toBe(
-      'Dpkg::Options { "--force-confdef"; "--force-confold"; };\n',
-    );
+    const config =
+      'APT::Get::Remove "false";\nDpkg::Options { "--force-confdef"; "--force-confold"; };\n';
+    // Playwright's install-deps, for Chromium and WebKit.
+    expect(readFileSync(join(cwd, 'apt-config'), 'utf8')).toBe(config.repeat(2));
+    // apt-get's update, the swap and libbacktrace0.
+    expect(readFileSync(join(cwd, 'apt-calls'), 'utf8').split('\n')).toHaveLength(4);
+    expect(readFileSync(join(cwd, 'apt-get-configs'), 'utf8')).toBe(config.repeat(3));
   });
 
   it('leaves every build alone when each installed one is served', () => {
@@ -233,7 +253,7 @@ describe.skipIf(process.platform !== 'linux')('sandbox dependency setup', () => 
     writeFileSync(join(cwd, 'installed/libcairo2'), '1.18.4-1+b1\n');
     expect(run().status).toBe(0);
     expect(readFileSync(join(cwd, 'apt-calls'), 'utf8')).toBe(
-      'install -y --no-install-recommends libbacktrace0\n',
+      'update -qq\ninstall -y --no-install-recommends libbacktrace0\n',
     );
   });
 

@@ -56,10 +56,18 @@ shell=$(ls -d "$browsers"/chromium_headless_shell-*/chrome-headless-shell-linux*
 missing_libs() {
   if [ -n "$shell" ]; then ldd "$shell" 2>/dev/null | grep 'not found' || true; fi
 }
+# Every apt step below runs with this configuration. It forbids removing a package, so a step that
+# would remove one fails instead. And it keeps a config file the machine has changed: browsers'
+# libraries upgrade some of the image's packages, such as util-linux, whose /etc/pam.d/su the
+# sandbox has changed, and dpkg would otherwise ask, with no one to answer, and stop half-configured.
+apt_config=$(mktemp)
+trap 'rm -f "$apt_config"' EXIT
+printf '%s\n' 'APT::Get::Remove "false";' 'Dpkg::Options { "--force-confdef"; "--force-confold"; };' \
+  > "$apt_config"
 if [ -n "$(missing_libs)" ]; then
   echo "Installing the system libraries headless Chromium needs..."
   # A failure is reported, not fatal: the launch check below says what is still missing.
-  if ! sudo -n npx --no-install playwright install-deps chromium; then
+  if ! sudo -n env APT_CONFIG="$apt_config" npx --no-install playwright install-deps chromium; then
     echo "WARNING: could not install Chromium's system libraries."
   fi
 else
@@ -88,28 +96,35 @@ served_builds() {
   pins=
   for package in $image_builds; do
     # Only binary packages: madison also lists the source packages' versions, the image's among them.
-    served=$(apt-cache madison "$package" 2>/dev/null | grep ' Packages$' | cut -d '|' -f 2 | tr -d ' ')
+    served=$(apt-cache madison "$package" 2>/dev/null | grep ' Packages$' | head -n 1 | cut -d '|' -f 2 | tr -d ' ')
     [ -n "$served" ] || continue
-    installed=$(dpkg-query -W -f '${Version}' "$package" 2>/dev/null || true)
-    if [ -n "$installed" ] && ! printf '%s\n' "$served" | grep -qxF "$installed"; then swap=yes; fi
-    pins="$pins $package=$(printf '%s\n' "$served" | head -n 1)"
+    if image_build "$package"; then swap=yes; fi
+    pins="$pins $package=$served"
   done
   if [ "$swap" = yes ]; then printf '%s\n' "$pins"; fi
 }
+# Whether the installed build of a package is the image's own: one that `apt-cache policy` lists
+# only from /var/lib/dpkg/status, the record of what's installed, and from no apt source.
+image_build() {
+  apt-cache policy "$1" 2>/dev/null | awk '
+    / \*\*\* / { installed = 1; next }
+    installed && /^ {5}[^ ]/ { exit }
+    installed && /^ {8}/ { if ($0 ~ /\/var\/lib\/dpkg\/status$/) status = 1; else served = 1 }
+    END { exit !(status && !served) }
+  '
+}
 if [ -n "$(missing_webkit_libs)" ]; then
   echo "Installing the system libraries WebKit needs..."
-  # WebKit's libraries upgrade some of the image's packages, such as util-linux, whose config
-  # files the sandbox has changed, such as /etc/pam.d/su. dpkg would ask whether to keep each, with
-  # no one to answer, and stop half-configured. This apt configuration keeps the changed files.
-  apt_config=$(mktemp)
-  printf 'Dpkg::Options { "--force-confdef"; "--force-confold"; };\n' > "$apt_config"
+  # The sources' lists first, so the served builds read below are the ones apt will fetch.
+  if ! sudo -n env APT_CONFIG="$apt_config" apt-get update -qq; then
+    echo "WARNING: could not update apt's lists."
+  fi
   pins=$(served_builds)
   if [ -n "$pins" ]; then
     echo "Replacing the image's own builds with the served ones:$pins"
     # Word splitting is wanted: $pins is a list of package=version words.
-    if ! { sudo -n env APT_CONFIG="$apt_config" apt-get update -qq \
-      && sudo -n env APT_CONFIG="$apt_config" apt-get install -y --allow-downgrades \
-        --no-install-recommends $pins; }; then
+    if ! sudo -n env APT_CONFIG="$apt_config" apt-get install -y --allow-downgrades \
+      --no-install-recommends $pins; then
       echo "WARNING: could not replace the image's own builds."
     fi
   fi
@@ -126,7 +141,6 @@ if [ -n "$(missing_webkit_libs)" ]; then
   if ! sudo -n ldconfig; then
     echo "WARNING: could not refresh the loader's cache."
   fi
-  rm -f "$apt_config"
 else
   echo "WebKit's system libraries are already installed."
 fi

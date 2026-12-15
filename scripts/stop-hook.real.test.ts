@@ -17,9 +17,9 @@ const hookOutput = z.object({
 // Fakes of the npm scripts the hook runs. `lint` fails when LINT_FAILS is set, `test` when a file
 // named tests-fail exists, `test:tooling` when tooling-fails exists, `check:entry-imports` when
 // entry-imports-fails exists, and `oxcrap:app` and `oxcrap:tooling` print crap-output and exit with
-// crap-status. `test` adds a line to test-runs saying whether it ran the motion tests, and
-// `oxcrap:app` prints crap-without-motion and exits 1 when the last run left them out. `test` also
-// fails when motion-fails exists and it ran the motion tests.
+// crap-status. `test` adds a line to test-runs saying whether it ran quick, without the motion
+// tests and WebKit, or in full, and `oxcrap:app` prints crap-without-motion and exits 1 when the
+// last run was quick. `test` also fails when motion-fails exists and it ran in full.
 const scripts = {
   lint: 'node -e "if (process.env.LINT_FAILS) { console.log(\'lint: 1 problem\'); process.exit(1) }"',
   test: 'node fake-test.mjs',
@@ -31,20 +31,20 @@ const scripts = {
     "node -e \"const fs = require('fs'); if (fs.existsSync('entry-imports-fails')) { console.log('app/page.tsx imports zod statically'); process.exit(1) }\"",
 } as const;
 const fakeTest = `import { appendFileSync, existsSync } from 'node:fs';
-const motion = process.env.SPLITSMART_SKIP_MOTION === '1' ? 'without motion' : 'with motion';
+const motion = process.env.SPLITSMART_QUICK_TESTS === '1' ? 'quick' : 'full';
 appendFileSync('test-runs', motion + '\\n');
 if (existsSync('tests-fail')) {
   console.log('FAIL adds up');
   process.exit(1);
 }
-if (existsSync('motion-fails') && motion === 'with motion') {
+if (existsSync('motion-fails') && motion === 'full') {
   console.log('FAIL slides the rows below');
   process.exit(1);
 }
 `;
 const fakeCrap = `import { existsSync, readFileSync } from 'node:fs';
 const read = (file, otherwise) => (existsSync(file) ? readFileSync(file, 'utf8') : otherwise);
-if (existsSync('crap-without-motion') && read('test-runs', '').endsWith('without motion\\n')) {
+if (existsSync('crap-without-motion') && read('test-runs', '').endsWith('quick\\n')) {
   console.log(read('crap-without-motion', ''));
   process.exit(1);
 }
@@ -306,15 +306,15 @@ describe('stop-hook', () => {
     expect(context).not.toContain('npm run oxcrap:app');
   });
 
-  it('runs the app’s tests without the motion tests, and stops there when oxCrap finds nothing', () => {
+  it('runs the app’s tests without the motion tests or WebKit, and stops there when oxCrap finds nothing', () => {
     const cwd = repository();
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
 
     expect(hook(cwd, { stop_hook_active: false })).toMatchObject({ status: 0, stdout: '' });
-    expect(readFileSync(join(cwd, 'test-runs'), 'utf8')).toBe('without motion\n');
+    expect(readFileSync(join(cwd, 'test-runs'), 'utf8')).toBe('quick\n');
   });
 
-  it('runs the tests again with the motion tests before giving CRAP advice, and gives that run’s', () => {
+  it('runs the tests again in full before giving CRAP advice, and gives that run’s', () => {
     const cwd = repository();
     write(cwd, {
       'src/grade.ts': 'export const grade = 1;\n',
@@ -322,7 +322,7 @@ describe('stop-hook', () => {
     });
 
     expect(hook(cwd, { stop_hook_active: false })).toMatchObject({ status: 0, stdout: '' });
-    expect(readFileSync(join(cwd, 'test-runs'), 'utf8')).toBe('without motion\nwith motion\n');
+    expect(readFileSync(join(cwd, 'test-runs'), 'utf8')).toBe('quick\nfull\n');
 
     write(cwd, { 'crap-output': 'CRAP findings: grade is over the limits.', 'crap-status': '1' });
     const { context } = hook(cwd, { stop_hook_active: false });
@@ -340,10 +340,10 @@ describe('stop-hook', () => {
       'motion-fails': '',
     });
 
-    // Even when the hook inherits the variable, its full run includes the motion tests.
-    const { context } = hook(cwd, { stop_hook_active: false }, { SPLITSMART_SKIP_MOTION: '1' });
+    // Even when the hook inherits the variable, its full run includes the motion tests and WebKit.
+    const { context } = hook(cwd, { stop_hook_active: false }, { SPLITSMART_QUICK_TESTS: '1' });
 
-    expect(readFileSync(join(cwd, 'test-runs'), 'utf8')).toBe('without motion\nwith motion\n');
+    expect(readFileSync(join(cwd, 'test-runs'), 'utf8')).toBe('quick\nfull\n');
     expect(context).toContain(
       '`npm test` fails, so it wrote no coverage report and no CRAP score was calculated. Fix the tests first:\nFAIL slides the rows below',
     );

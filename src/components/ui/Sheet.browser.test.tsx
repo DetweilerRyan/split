@@ -333,23 +333,19 @@ describe('Sheet', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  // Not in WebKit: it drags a finger through `cdp()`, which only Chromium has, and Playwright's
-  // WebKit can only tap.
-  it.skipIf(server.browser === 'webkit')(
-    'scrolls its content to the top on Home, and stays open on the next press',
-    async () => {
-      const { sheet, heading, openTop, onClose } = await openSheet({ content: rows });
-      const first = sheet.getByText('Row 1', { exact: true });
-      await drag(sheet.getByText('Row 5', { exact: true }), -300);
-      await expect.element(first).not.toBeInViewport();
-      await userEvent.click(sheet.getByText('Row 12', { exact: true }));
-      await userEvent.keyboard('{Home}');
-      await expect.element(first).toBeInViewport({ ratio: 1 });
-      await userEvent.keyboard('{Home}{ArrowUp}');
-      await expectStillOpen(heading, openTop);
-      expect(onClose).not.toHaveBeenCalled();
-    },
-  );
+  it('scrolls its content to the top on Home, and stays open on the next press', async () => {
+    const { sheet, heading, openTop, onClose } = await openSheet({ content: rows });
+    const first = sheet.getByText('Row 1', { exact: true });
+    // The scroll down isn't what this checks, so the wheel gives it, in both browsers.
+    await userEvent.wheel(sheet.getByText('Row 5', { exact: true }), { delta: { y: 300 } });
+    await expect.element(first).not.toBeInViewport();
+    await userEvent.click(sheet.getByText('Row 12', { exact: true }));
+    await userEvent.keyboard('{Home}');
+    await expect.element(first).toBeInViewport({ ratio: 1 });
+    await userEvent.keyboard('{Home}{ArrowUp}');
+    await expectStillOpen(heading, openTop);
+    expect(onClose).not.toHaveBeenCalled();
+  });
 
   it('closes on a tap on the scrim above it, not on a tap inside it', async () => {
     const { sheet, heading, openTop, onClose } = await openSheet();
@@ -401,9 +397,9 @@ describe('Sheet', () => {
   );
 
   // Not in WebKit: it drags a finger through `cdp()`, which only Chromium has, and Playwright's
-  // WebKit can only tap.
+  // WebKit can only tap. The wheel's version below runs in both.
   it.skipIf(server.browser === 'webkit')(
-    'scrolls content taller than the screen inside itself, keeping its heading in view',
+    'scrolls content taller than the screen inside itself at a finger, keeping its heading in view',
     async () => {
       const { sheet, heading, openTop } = await openSheet({ content: rows });
       await expect.element(sheet.getByText('Row 40')).not.toBeInViewport();
@@ -412,6 +408,14 @@ describe('Sheet', () => {
       await expectStillOpen(heading, openTop);
     },
   );
+
+  it('scrolls content taller than the screen inside itself at the wheel, keeping its heading in view', async () => {
+    const { sheet, heading, openTop } = await openSheet({ content: rows });
+    await expect.element(sheet.getByText('Row 40')).not.toBeInViewport();
+    await userEvent.wheel(sheet.getByText('Row 5', { exact: true }), { delta: { y: 300 } });
+    await expect.element(sheet.getByText('Row 1', { exact: true })).not.toBeInViewport();
+    await expectStillOpen(heading, openTop);
+  });
 
   // Not in WebKit: it drags a finger through `cdp()`, which only Chromium has, and Playwright's
   // WebKit can only tap.

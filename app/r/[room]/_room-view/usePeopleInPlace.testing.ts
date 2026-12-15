@@ -69,10 +69,10 @@ export function scrollEnds(): Promise<number> {
 }
 
 /**
- * Scrolls the page down by `by` pixels with the mouse wheel, through the browser's own input, as a
- * person scrolls: the browser scrolls smoothly over several frames, then the scroll ends. A
- * synthesized touch doesn't scroll the test's frame, so the wheel stands in for a finger. It works
- * in Chromium and WebKit alike. Resolves once the scroll is done.
+ * Scrolls the page down by `by` pixels with the mouse wheel, through the browser's own input, and
+ * resolves once the scroll ends. The wheel stands in for a finger, which only Chromium can send,
+ * so the tests that use it run in WebKit too. It isn't a finger's scroll: in Chromium the page
+ * moves the whole way in one `scroll` event, and `scrollend` follows about 106 ms later.
  */
 export async function scrollDown(by: number) {
   const ended = scrollEnds();

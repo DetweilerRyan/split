@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from 'vitest';
-import { cdp, server } from 'vitest/browser';
+import { cdp, server, userEvent } from 'vitest/browser';
 
 import { scrollDown, scrollEnds, settled } from '../usePeopleInPlace.testing';
 import {
@@ -52,8 +52,8 @@ describe('someone another phone removes', () => {
     await expect.poll(() => topOf(next) + window.scrollY).toBe(leavingTop);
   });
 
-  // Not in WebKit until #416: there, after an earlier test scrolled the page, the page doesn't
-  // scroll to keep the reader's place.
+  // Not in WebKit until #416: there, once the page has scrolled smoothly, by the wheel or by a
+  // script, it no longer scrolls to keep the reader's place, even on a fresh page.
   it.skipIf(server.browser === 'webkit')(
     'keeps the room it left at a scroll the page makes itself, to keep the place of a name that lands above',
     async () => {
@@ -112,8 +112,9 @@ describe('someone another phone removes', () => {
     expect(topOf(third)).toBe(thirdsTop);
   });
 
-  // Not in WebKit: it presses a finger down and lifts it through `cdp()`, which only Chromium has. Playwright's
-  // own tap needs a touch-enabled context, which would change every other test's page.
+  // Not in WebKit: it presses a finger down and lifts it through `cdp()`, which only Chromium has.
+  // Playwright's own tap needs a touch-enabled context, which would change every other test's page.
+  // The mouse's version below runs in both.
   it.skipIf(server.browser === 'webkit')(
     'closes the room it left at a press on that room, which holds no name',
     async () => {
@@ -133,6 +134,24 @@ describe('someone another phone removes', () => {
       await expect.poll(() => topOf(row(screen, 'Carol'))).toBe(bobsTop);
     },
   );
+
+  it('closes the room it left at a mouse press on that room, which holds no name', async () => {
+    const { screen, show } = await renderScreen(onlineWith([alice, bob, carol]));
+    const bobsTop = topOf(row(screen, 'Bob'));
+    const room = row(screen, 'Bob').element().closest('li');
+    assert(room !== null);
+    const { left, width, top, height } = room.getBoundingClientRect();
+    await show(onlineWith([alice, carol]));
+    await expect.element(row(screen, 'Bob')).not.toBeInTheDocument();
+    await settled();
+
+    // What's drawn where Bob's row was: the room his row left, which holds no name to find.
+    const whereItWas = document.elementFromPoint(left + width / 2, top + height / 2);
+    assert(whereItWas !== null);
+    await userEvent.click(whereItWas);
+
+    await expect.poll(() => topOf(row(screen, 'Carol'))).toBe(bobsTop);
+  });
 
   it("says no one's on the receipt once everyone is removed, with no room left under the heading", async () => {
     const { screen, show } = await renderScreen(onlineWith([alice, bob]));
