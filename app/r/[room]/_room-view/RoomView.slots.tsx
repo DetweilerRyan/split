@@ -2,6 +2,7 @@
 // Only `RoomView.root.tsx` and the room's stories import it, so it names no global and imports
 // nothing that connects to the room or the network (docs/engineering/react.md).
 
+import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import type { Scheduler } from '@/utils/scheduler';
 
@@ -9,6 +10,7 @@ import { RoomBar } from './_app-bar/RoomBar';
 import { JoiningScreen, type JoiningScreenConfig } from './_joining-screen/JoiningScreen';
 import { AddSomeonePage } from './_people/AddSomeonePage';
 import { ChooseWhoYouAre } from './_people/ChooseWhoYouAre';
+import type { PageConnection } from './_people/PageBar';
 import { PeoplePage } from './_people/PeoplePage';
 import { PersonPage } from './_people/PersonPage';
 import { WhoHadTheMeal } from './_people/WhoHadTheMeal';
@@ -64,6 +66,10 @@ export type RoomSlotsDeps = {
 export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlotsConfig): RoomSlots {
   const { store, scheduler, frames } = deps;
   const editorDeps: ReceiptEditorDeps = { store, rateFetcher: deps.rateFetcher, now: deps.now };
+  /** The room's connection, as a people page's bar shows it, timed as the room's bar is. */
+  function connectionOf(whoIsHere: WhoIsHereLetIn): PageConnection {
+    return { whoIsHere, scheduler, statusSettlesMs: config.statusSettlesMs };
+  }
   return {
     bar: (props) => (
       <RoomBar {...props} scheduler={scheduler} statusSettlesMs={config.statusSettlesMs} />
@@ -77,12 +83,24 @@ export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlots
     people: (props) => <ParticipantCards {...props} scheduler={scheduler} frames={frames} />,
     whoHadTheMeal: (props) => <WhoHadTheMeal {...props} />,
     chooser: (props) => <ChooseWhoYouAre {...props} />,
-    peoplePage: (props) => <PeoplePage {...props} />,
-    personPage: (props) => (
-      <PersonPage {...props} scheduler={scheduler} refusalGapMs={config.refusalGapMs} />
+    peoplePage: ({ whoIsHere, ...props }) => (
+      <PeoplePage {...props} connection={connectionOf(whoIsHere)} />
     ),
-    addPage: (props) => (
-      <AddSomeonePage {...props} scheduler={scheduler} refusalGapMs={config.refusalGapMs} />
+    personPage: ({ whoIsHere, ...props }) => (
+      <PersonPage
+        {...props}
+        connection={connectionOf(whoIsHere)}
+        scheduler={scheduler}
+        refusalGapMs={config.refusalGapMs}
+      />
+    ),
+    addPage: ({ whoIsHere, ...props }) => (
+      <AddSomeonePage
+        {...props}
+        connection={connectionOf(whoIsHere)}
+        scheduler={scheduler}
+        refusalGapMs={config.refusalGapMs}
+      />
     ),
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,

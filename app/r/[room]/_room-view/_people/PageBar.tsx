@@ -1,5 +1,13 @@
 import { ChevronLeft } from 'lucide-react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useRef } from 'react';
+
+import { ConnectionStatus } from '../ConnectionStatus';
+
+/**
+ * The room's connection, which each people page's bar shows as the room's bar does: who's here,
+ * and what times the status's announcement.
+ */
+export type PageConnection = ComponentProps<typeof ConnectionStatus>;
 
 type PageBarProps = {
   /** What leads the bar: Back, or Cancel. */
@@ -8,6 +16,12 @@ type PageBarProps = {
   readonly title: ReactNode;
   /** What ends the bar, such as Save, or nothing. */
   readonly end?: ReactNode;
+  readonly connection: PageConnection;
+  /**
+   * Whether the heading takes focus as the bar shows: `false` when the page puts focus elsewhere,
+   * or when it shows because the room answered rather than because the person moved.
+   */
+  readonly focusOnShow?: boolean;
 };
 
 /**
@@ -16,21 +30,28 @@ type PageBarProps = {
  * The actions are at the top, as the keyboard covers the bottom of the screen while a name is typed.
  * Its heading takes focus as the bar shows, so a screen reader starts on the new page, rather than
  * nowhere, where the room or the page before it was; a page that focuses its field takes it after.
+ * Under it, the room's connection shows as it does under the room's bar: a strip while offline,
+ * and the status a screen reader hears.
  */
-export function PageBar({ start, title, end }: PageBarProps) {
+export function PageBar({ start, title, end, connection, focusOnShow = true }: PageBarProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => headingRef.current?.focus(), []);
+  // Only as the bar first shows: the prop stays the same while it's shown.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- focus moves once, as the page opens.
+  useEffect(() => (focusOnShow ? headingRef.current?.focus() : undefined), []);
   return (
-    <div className="sticky top-0 z-10 flex min-h-14 items-center gap-0.5 border-b border-slate-200 bg-white px-1 py-1">
-      <div className="flex min-w-16 shrink-0 justify-start">{start}</div>
-      <h1
-        ref={headingRef}
-        tabIndex={-1}
-        className="min-w-0 flex-1 text-center text-[15px] leading-[19px] font-extrabold break-words text-slate-900 outline-none"
-      >
-        {title}
-      </h1>
-      <div className="flex min-w-16 shrink-0 justify-end">{end}</div>
+    <div className="sticky top-0 z-10 border-b border-slate-200 bg-white">
+      <div className="flex min-h-14 items-center gap-0.5 px-1 py-1">
+        <div className="flex min-w-16 shrink-0 justify-start">{start}</div>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="min-w-0 flex-1 text-center text-[15px] leading-[19px] font-extrabold break-words text-slate-900 outline-none"
+        >
+          {title}
+        </h1>
+        <div className="flex min-w-16 shrink-0 justify-end">{end}</div>
+      </div>
+      <ConnectionStatus {...connection} />
     </div>
   );
 }

@@ -29,7 +29,7 @@ describe('createPagePlace', () => {
     places.toTop();
     expect(window.scrollY).toBe(0);
     far.blur();
-    places.restore(place);
+    places.restore(place, null);
 
     expect(window.scrollY).toBe(1500);
     expect(document.activeElement).toBe(far);
@@ -44,7 +44,7 @@ describe('createPagePlace', () => {
     const place = places.save();
     far.remove();
 
-    places.restore(place);
+    places.restore(place, null);
 
     expect(window.scrollY).toBe(800);
     expect(document.activeElement).toBe(document.body);

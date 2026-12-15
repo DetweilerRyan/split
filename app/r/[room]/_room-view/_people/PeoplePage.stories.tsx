@@ -9,6 +9,9 @@ import {
   ninePeople,
   personHref,
   smallPhone,
+  connectionFor,
+  offline,
+  reconnecting,
 } from './people.testing';
 import { PeoplePage } from './PeoplePage';
 
@@ -20,6 +23,8 @@ const meta = {
     onBack: fn(),
     personHref,
     addHref: `${PEOPLE_HREF}/new`,
+    returnedFrom: null,
+    connection: connectionFor(),
   },
   globals: smallPhone,
   parameters: { layout: 'fullscreen' },
@@ -57,5 +62,32 @@ export const Back: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
     await expect(args.onBack).toHaveBeenCalledOnce();
+  },
+};
+
+/**
+ * Offline, as the room's bar shows it: the strip under the bar says changes will sync when the
+ * phone reconnects, and a screen reader hears the room's status.
+ */
+export const Offline: Story = {
+  args: { connection: offline },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('Offline. Your changes will sync when you reconnect.'),
+    ).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Offline. 2 people were here. Your changes will sync when you reconnect.',
+    );
+  },
+};
+
+/**
+ * Reconnecting, as the room's bar shows it: no strip, which shows only once the phone is offline,
+ * and a screen reader hears that it's reconnecting.
+ */
+export const Reconnecting: Story = {
+  args: { connection: reconnecting },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent('Reconnecting. 2 people were here.');
   },
 };

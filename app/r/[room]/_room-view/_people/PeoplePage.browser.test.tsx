@@ -2,15 +2,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
-import type { Participant } from '@/domain/receipt/roomSnapshot';
+import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 
 import { RoomLinkContext } from '../RoomLink';
-import { PEOPLE_HREF, anneMarie, bob, fivePeople, personHref, secondBob } from './people.testing';
+import {
+  PEOPLE_HREF,
+  anneMarie,
+  connectionFor,
+  bob,
+  fivePeople,
+  personHref,
+  secondBob,
+} from './people.testing';
 import { PeoplePage } from './PeoplePage';
 
 const ADD_HREF = `${PEOPLE_HREF}/new`;
 
-async function renderPage(participants: readonly Participant[] = fivePeople) {
+async function renderPage(
+  participants: readonly Participant[] = fivePeople,
+  returnedFrom: ParticipantId | null = null,
+) {
   const onBack = vi.fn();
   const follow = vi.fn<(href: string) => void>();
   const screen = await render(
@@ -21,6 +32,8 @@ async function renderPage(participants: readonly Participant[] = fivePeople) {
         onBack={onBack}
         personHref={personHref}
         addHref={ADD_HREF}
+        returnedFrom={returnedFrom}
+        connection={connectionFor()}
       />
     </RoomLinkContext>,
   );
@@ -70,6 +83,21 @@ describe('PeoplePage', () => {
       .toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it('puts focus back on the row of the person whose page it was reached back from', async () => {
+    const { screen } = await renderPage(fivePeople, bob.id);
+    await expect.element(screen.getByRole('link', { name: 'Bob', exact: true })).toHaveFocus();
+  });
+
+  it('puts focus on its heading when the person it was reached back from has gone', async () => {
+    const { screen } = await renderPage(
+      fivePeople.filter(({ id }) => id !== bob.id),
+      bob.id,
+    );
+    await expect
+      .element(screen.getByRole('heading', { level: 1, name: 'People on this bill' }))
+      .toHaveFocus();
   });
 
   it('says when nobody is on the bill yet, and still offers Add someone', async () => {

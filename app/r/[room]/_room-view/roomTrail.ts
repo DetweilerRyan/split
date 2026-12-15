@@ -3,37 +3,35 @@
 // page goes to the one it's under. When that's the page before it in the browser's history, Back
 // goes back there, so the browser's own Back doesn't return to the page just left. When it isn't,
 // as when a person's page was opened from a link, it replaces the page with the one it's under.
+//
+// Each entry the room makes in the browser's history keeps its trail in its state, which the
+// browser keeps with the entry through Back, Forward and a reload, and Next keeps beside its own.
 
 import type { RoomId } from '@/domain/room/roomId';
 import { type RoomPage, peoplePath, roomPath } from '@/domain/room/roomPath';
 
 /**
- * The paths of the room's pages this tab has shown, in the browser's history, as far as the room
- * has seen it: the last is the page shown, the one before it the page Back in the browser returns
- * to. It holds one path when the room has seen nothing before the page shown, and none only
- * before it has seen any.
+ * The paths of the room's pages in the browser's history, up to and including the entry shown: the
+ * last is the page shown, the one before it the page Back in the browser returns to.
  */
 export type RoomTrail = readonly string[];
 
-/** The trail on first showing `path`: the room has seen nothing before it. */
-export function trailFrom(path: string): RoomTrail {
-  return [path];
+/** The key of the trail in a history entry's state. */
+const TRAIL_KEY = 'splitRoomTrail';
+
+/** A history entry's state, holding `trail`. */
+export function stateWith(trail: RoomTrail): Readonly<Record<string, RoomTrail>> {
+  return { [TRAIL_KEY]: trail };
 }
 
 /**
- * The trail once the page shows `path`. The page before is taken to be the one the browser went
- * back to, and any other a page it went on to, as following a link does. Returns `trail` itself
- * while the page shows its last path, so a render can tell nothing changed.
+ * The trail a history entry's `state` keeps, or `null` for none, as in an entry the room didn't
+ * make, such as the page first opened.
  */
-export function followed(trail: RoomTrail, path: string): RoomTrail {
-  if (trail.at(-1) === path) return trail;
-  if (trail.at(-2) === path) return trail.slice(0, -1);
-  return [...trail, path];
-}
-
-/** The trail once the page shown is replaced with `path`, in the history as in the address. */
-export function replaced(trail: RoomTrail, path: string): RoomTrail {
-  return [...trail.slice(0, -1), path];
+export function trailIn(state: unknown): RoomTrail | null {
+  if (typeof state !== 'object' || state === null || !(TRAIL_KEY in state)) return null;
+  const trail: unknown = state[TRAIL_KEY];
+  return Array.isArray(trail) && trail.every((path) => typeof path === 'string') ? trail : null;
 }
 
 /** The path of the page `page` is under: the People page for a person or adding someone. */

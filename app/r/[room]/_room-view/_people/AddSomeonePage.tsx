@@ -5,7 +5,7 @@ import type { Scheduler } from '@/utils/scheduler';
 
 import { useRefusal } from '../useRefusal';
 import { NameLine } from './NameLine';
-import { BAR_ACTION, PageBar } from './PageBar';
+import { BAR_ACTION, PageBar, type PageConnection } from './PageBar';
 import { addAdvice, peopleNameRefusal } from './peopleNames';
 
 type AddSomeonePageProps = {
@@ -22,6 +22,7 @@ type AddSomeonePageProps = {
   readonly scheduler: Pick<Scheduler, 'after'>;
   /** How long, in milliseconds, a refusal stays empty before it's said again. */
   readonly refusalGapMs: number;
+  readonly connection: PageConnection;
 };
 
 /**
@@ -36,6 +37,7 @@ export function AddSomeonePage({
   onAdd,
   scheduler,
   refusalGapMs,
+  connection,
 }: AddSomeonePageProps) {
   const [name, setName] = useState('');
   const { refused, refuse } = useRefusal(scheduler, refusalGapMs);
@@ -62,6 +64,8 @@ export function AddSomeonePage({
           </button>
         }
         title="Add someone"
+        connection={connection}
+        focusOnShow={false}
         end={
           <button type="submit" form={formId} className={`${BAR_ACTION} font-extrabold`}>
             Add

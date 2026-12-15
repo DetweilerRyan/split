@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import type {
   Participant,
@@ -19,7 +19,7 @@ import type { JoiningRoom, Remembering } from './_joining-screen/JoiningScreen';
 import { joiningRoom } from './joiningRoom';
 import type { PagePlace, PagePlaces } from './pagePlace';
 import { RoomLinkContext } from './RoomLink';
-import { type RoomTrail, followed, pageAbove, replaced, trailFrom, wayBack } from './roomTrail';
+import { type RoomTrail, pageAbove, wayBack } from './roomTrail';
 import { ToastContext } from './Toast';
 import { useIdentity } from './useIdentity';
 import { useReceiptStore } from './useReceiptStore';
@@ -115,6 +115,9 @@ export type RoomSlots = {
   readonly peoplePage: (props: {
     readonly participants: readonly Participant[];
     readonly youId: ParticipantId | null;
+    readonly whoIsHere: WhoIsHereLetIn;
+    /** The person whose page was left for this one, whose row takes focus, or `null`. */
+    readonly returnedFrom: ParticipantId | null;
     readonly onBack: () => void;
     readonly personHref: (id: ParticipantId) => string;
     readonly addHref: string;
@@ -131,10 +134,12 @@ export type RoomSlots = {
     readonly onRename: (id: ParticipantId, name: string) => void;
     readonly onRemove: (id: ParticipantId) => void;
     readonly peopleHref: string;
+    readonly whoIsHere: WhoIsHereLetIn;
   }) => ReactNode;
   /** The page that adds someone, at `/r/<room>/people/new`. */
   readonly addPage: (props: {
     readonly participants: readonly Participant[];
+    readonly whoIsHere: WhoIsHereLetIn;
     readonly onCancel: () => void;
     readonly onAdd: (name: string) => void;
   }) => ReactNode;
@@ -236,12 +241,15 @@ export type RoomViewDeps = {
   };
   /**
    * Moves between the room's pages in the browser's history, without loading anything, so it works
-   * offline: to a page, back to the one before, or replacing the one shown.
+   * offline: to a page, back to the one before, or replacing the one shown. A page pushed or
+   * replaced keeps its trail, the paths up to it, which `trail` reads back from the entry shown.
    */
   readonly navigation: {
-    readonly push: (path: string) => void;
-    readonly replace: (path: string) => void;
+    readonly push: (path: string, trail: RoomTrail) => void;
+    readonly replace: (path: string, trail: RoomTrail) => void;
     readonly back: () => void;
+    /** The trail the entry shown keeps, or `null` when the room didn't make it. */
+    readonly trail: () => RoomTrail | null;
   };
   /** Where the page is scrolled to and what has focus, kept while the room's other pages show. */
   readonly pagePlace: PagePlaces;
@@ -282,8 +290,7 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
   );
   const remembered = useRememberedName(deps.rememberedName);
   const sharing = useSharing(roomId, snapshot, deps.clipboard, toast.showToast, origin);
-  const pages = useRoomPages(roomId, path, deps);
-  const { page } = pages;
+  const { page, roomRef, returnedFrom, follow, leave } = useRoomPages(roomId, path, deps);
   // The room's sheets show only while the room does: once you're nobody, such as when someone
   // removes you, or while another of its pages shows, what you had open is gone, so neither
   // joining again nor coming back brings it back.
@@ -318,19 +325,21 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
 
   const you = identity.you;
   return (
-    <RoomLinkContext value={pages.follow}>
+    <RoomLinkContext value={follow}>
       {otherPage(page, {
         roomId,
         slots,
         participants: snapshot.participants,
         roomAnswered: snapshot.copy === 'current',
         youId: you.id,
-        leave: pages.leave,
+        whoIsHere,
+        returnedFrom: returnedFrom,
+        leave: leave,
         rename: (id, name) => connection.store.renameParticipant(id, name),
         add: (name) => connection.store.addParticipant(name),
         remove: identity.remove,
       })}
-      <div className="min-h-screen" hidden={page.kind !== 'room'}>
+      <div ref={roomRef} className="min-h-screen" hidden={page.kind !== 'room'}>
         {slots.bar({
           whoIsHere,
           you,
@@ -386,7 +395,7 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
               participants: snapshot.participants,
               youId: identity.activeId,
               onSelect: identity.choose,
-              onPeople: () => pages.follow(peoplePath(roomId)),
+              onPeople: () => follow(peoplePath(roomId)),
             })}
           {sheets.shown === 'details' &&
             slots.restaurantModal({
@@ -418,6 +427,9 @@ type OtherPageProps = {
   readonly participants: readonly Participant[];
   readonly roomAnswered: boolean;
   readonly youId: ParticipantId;
+  readonly whoIsHere: WhoIsHereLetIn;
+  /** The person whose page was left for the one shown, or `null`. */
+  readonly returnedFrom: ParticipantId | null;
   /** Leaves the page shown for the one it's under. */
   readonly leave: () => void;
   readonly rename: (id: ParticipantId, name: string) => void;
@@ -431,7 +443,7 @@ type OtherPageProps = {
  * page or the page that adds someone. Each change made on a page leaves it for the People page.
  */
 function otherPage(page: RoomPage, props: OtherPageProps): ReactNode {
-  const { roomId, slots, participants, youId, leave } = props;
+  const { roomId, slots, participants, youId, whoIsHere, leave } = props;
   switch (page.kind) {
     case 'room':
       return null;
@@ -442,27 +454,37 @@ function otherPage(page: RoomPage, props: OtherPageProps): ReactNode {
         onBack: leave,
         personHref: (id) => personPath(roomId, id),
         addHref: addPersonPath(roomId),
+        returnedFrom: props.returnedFrom,
+        whoIsHere,
       });
     case 'person':
-      return slots.personPage({
-        participants,
-        id: page.id,
-        roomAnswered: props.roomAnswered,
-        youId,
-        onBack: leave,
-        onRename: (id, name) => {
-          props.rename(id, name);
-          leave();
-        },
-        onRemove: (id) => {
-          props.remove(id);
-          leave();
-        },
-        peopleHref: peoplePath(roomId),
-      });
+      // Keyed by whose page it is, so moving to another person's page starts afresh, with nothing
+      // typed over their name.
+      return (
+        <Fragment key={page.id ?? 'nobody'}>
+          {slots.personPage({
+            participants,
+            id: page.id,
+            roomAnswered: props.roomAnswered,
+            youId,
+            onBack: leave,
+            onRename: (id, name) => {
+              props.rename(id, name);
+              leave();
+            },
+            onRemove: (id) => {
+              props.remove(id);
+              leave();
+            },
+            peopleHref: peoplePath(roomId),
+            whoIsHere,
+          })}
+        </Fragment>
+      );
     case 'add':
       return slots.addPage({
         participants,
+        whoIsHere,
         onCancel: leave,
         onAdd: (name) => {
           props.add(name);
@@ -489,11 +511,62 @@ function useRoomPages(
 ) {
   // The layout shows the room only under its own paths, so any other is taken as the room.
   const page: RoomPage = roomPageOf(path) ?? { kind: 'room' };
-  const [trail, setTrail] = useState<RoomTrail>(() => trailFrom(path));
-  // React's pattern for state that follows a prop: set it during render, and render again at once.
-  const nextTrail = followed(trail, path);
-  if (nextTrail !== trail) setTrail(nextTrail);
   const inRoom = page.kind === 'room';
+  const { roomRef, keepRoomPlace } = useRoomPlace(path, inRoom, pagePlace);
+  const returnedFrom = useReturnedFrom(path);
+  /** The paths up to the entry shown, as it keeps them, or the entry alone. */
+  function trail(): RoomTrail {
+    return navigation.trail() ?? [path];
+  }
+  /** Leaves the page shown for the one it's under. */
+  function leave() {
+    const above = pageAbove(roomId, page);
+    const shown = trail();
+    if (wayBack(shown, above) === 'back') navigation.back();
+    else navigation.replace(above, [...shown.slice(0, -1), above]);
+  }
+  return {
+    /** The page the path names. */
+    page,
+    /** The person whose page was left for this one, or `null`. */
+    returnedFrom,
+    roomRef,
+    leave,
+    /**
+     * Shows the room's page at `href`, keeping the room's place if it's leaving the room. A link to
+     * the page this one is under leaves it, as Back does, so Back there doesn't return here.
+     */
+    follow: (href: string) => {
+      if (href === path) return;
+      if (!inRoom && href === pageAbove(roomId, page)) {
+        leave();
+        return;
+      }
+      if (inRoom) keepRoomPlace();
+      navigation.push(href, [...trail(), href]);
+    },
+  };
+}
+
+/** The person whose page was left for the one at `path`, or `null`. */
+function useReturnedFrom(path: string): ParticipantId | null {
+  // React's pattern for state that follows a prop: set it during render, and render again.
+  const [paths, setPaths] = useState<{ readonly shown: string; readonly before: string | null }>({
+    shown: path,
+    before: null,
+  });
+  if (paths.shown !== path) setPaths({ shown: path, before: paths.shown });
+  const left = paths.before === null ? null : roomPageOf(paths.before);
+  return left?.kind === 'person' ? left.id : null;
+}
+
+/**
+ * Where the room was scrolled and what had focus, kept by `keepRoomPlace` as it's left, and given
+ * back on returning to it. When what had focus has gone, such as the chooser that led to People,
+ * the first control in `roomRef`, your name in its bar, takes it. Any other page starts at its top.
+ */
+function useRoomPlace(path: string, inRoom: boolean, pagePlace: PagePlaces) {
+  const roomRef = useRef<HTMLDivElement>(null);
   const roomPlace = useRef<PagePlace | null>(null);
   const pathShown = useRef(path);
   useLayoutEffect(() => {
@@ -503,27 +576,13 @@ function useRoomPages(
       pagePlace.toTop();
       return;
     }
-    if (roomPlace.current !== null) pagePlace.restore(roomPlace.current);
+    if (roomPlace.current !== null) pagePlace.restore(roomPlace.current, roomRef.current);
     roomPlace.current = null;
   }, [path, inRoom, pagePlace]);
   return {
-    /** The page the path names. */
-    page,
-    /** Shows the room's page at `href`, keeping the room's place if it's leaving the room. */
-    follow: (href: string) => {
-      if (href === path) return;
-      if (inRoom) roomPlace.current = pagePlace.save();
-      navigation.push(href);
-    },
-    /** Leaves the page shown for the one it's under. */
-    leave: () => {
-      const above = pageAbove(roomId, page);
-      if (wayBack(nextTrail, above) === 'back') {
-        navigation.back();
-        return;
-      }
-      setTrail(replaced(nextTrail, above));
-      navigation.replace(above);
+    roomRef,
+    keepRoomPlace: () => {
+      roomPlace.current = pagePlace.save();
     },
   };
 }

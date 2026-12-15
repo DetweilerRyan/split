@@ -153,6 +153,8 @@ function FakePeoplePage(props: PropsOf<'peoplePage'>) {
   return (
     <main aria-label="People page">
       <p>People page, as {props.youId}</p>
+      <p>People page while {props.whoIsHere.status}</p>
+      <p>Returned from {props.returnedFrom ?? 'nobody'}</p>
       <button onClick={props.onBack}>People back</button>
       {props.participants.map((person) => (
         <RoomLink key={person.id} href={props.personHref(person.id)}>
@@ -172,6 +174,7 @@ function FakePersonPage(props: PropsOf<'personPage'>) {
         Page of {person?.name ?? 'nobody'}, {props.roomAnswered ? 'answered' : 'not answered'}, as{' '}
         {props.youId}
       </p>
+      <p>Person page while {props.whoIsHere.status}</p>
       <input aria-label="Name" />
       <button onClick={props.onBack}>Person back</button>
       {props.id !== null && (
@@ -189,6 +192,7 @@ function FakeAddPage(props: PropsOf<'addPage'>) {
   return (
     <main aria-label="Add page">
       <p>Adding to {props.participants.length} people</p>
+      <p>Add page while {props.whoIsHere.status}</p>
       <button onClick={props.onCancel}>Cancel adding</button>
       <button onClick={() => props.onAdd('Jamie')}>Add Jamie</button>
     </main>
@@ -326,6 +330,8 @@ async function renderRoom(
   saved: string | null = alexId,
   remembered: string | null = null,
   path: string = ROOM,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the fake history moves through its own entries, as the browser's does.
+  history: ReturnType<typeof fakeHistory> = fakeHistory(path),
 ) {
   // The heading's details have no setter, as only an assistant writes them, so they go straight
   // into the room's document, as the assistant's room holds them.
@@ -349,7 +355,6 @@ async function renderRoom(
     ...(saved === null ? {} : { [`splitsmart-user-${roomId}`]: saved }),
     ...(remembered === null ? {} : { [REMEMBERED_NAME_KEY]: remembered }),
   });
-  const history = fakeHistory(path);
   const place = fakePagePlace();
   const deps = {
     navigation: history.navigation,
@@ -730,11 +735,81 @@ describe('RoomView', () => {
       .toBeVisible();
   });
 
+  it('goes back to the room from People reached through “See who’s on this bill” on a removed person’s page', async () => {
+    const { screen, store, link, button, history } = await renderRoom();
+    await link('People');
+    await link("Sam's page");
+    store.removeParticipant(samId);
+    await expect.element(screen.getByText(`Page of nobody, answered, as ${alexId}`)).toBeVisible();
+    await link('See who’s on this bill');
+    await expect.element(screen.getByRole('main', { name: 'People page' })).toBeVisible();
+    await button('People back');
+    await expect.element(screen.getByRole('banner')).toBeVisible();
+    expect(history.behind()).toStrictEqual([ROOM]);
+  });
+
+  it('goes back through the history after a reload, which keeps each page’s way there', async () => {
+    const before = await renderRoom();
+    await before.link('People');
+    await before.screen.unmount();
+    const { screen, button, history } = await renderRoom(
+      ['Alex', 'Sam'],
+      alexId,
+      null,
+      before.history.shown(),
+      before.history,
+    );
+    await button('People back');
+    await expect.element(screen.getByRole('banner')).toBeVisible();
+    expect(history.behind()).toStrictEqual([ROOM]);
+  });
+
+  it('starts another person’s page afresh, with nothing typed on the page before', async () => {
+    const { screen, link, history } = await renderRoom();
+    await link('People');
+    await link("Sam's page");
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Name' }), 'Typed for Sam');
+    history.navigation.push(personPath(roomId, alexId), []);
+    await expect.element(screen.getByText(`Page of Alex, answered, as ${alexId}`)).toBeVisible();
+    await expect.element(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('');
+  });
+
+  it('tells the People page whose page it was reached back from', async () => {
+    const { screen, link, button } = await renderRoom();
+    await link('People');
+    await expect.element(screen.getByText('Returned from nobody')).toBeVisible();
+    await link("Sam's page");
+    await button('Person back');
+    await expect.element(screen.getByText(`Returned from ${samId}`)).toBeVisible();
+  });
+
+  it('gives each page the room’s connection', async () => {
+    const { screen, store, link } = await renderRoom();
+    store.setWhoIsHere({ status: 'offline', wereHere: [] });
+    await link('People');
+    await expect.element(screen.getByText('People page while offline')).toBeVisible();
+    await link("Sam's page");
+    await expect.element(screen.getByText('Person page while offline')).toBeVisible();
+    store.setWhoIsHere({ status: 'reconnecting', here: [] });
+    await expect.element(screen.getByText('Person page while reconnecting')).toBeVisible();
+  });
+
+  it('gives focus back in the room, or to its first control when what had it has gone', async () => {
+    const { screen, button, place } = await renderRoom();
+    await button('Who am I');
+    await button('To People');
+    await button('People back');
+    await expect.element(screen.getByRole('banner')).toBeVisible();
+    const fallback = place.restoredWith()[0]?.[1];
+    if (!(fallback instanceof HTMLElement)) throw new Error('No room to fall back on.');
+    expect(fallback.contains(screen.getByRole('banner').element())).toBe(true);
+  });
+
   it('closes a sheet that was open when another page shows', async () => {
     const { button, dialog, history } = await renderRoom();
     await button('Share');
     await expect.element(dialog('Share')).toBeVisible();
-    history.navigation.push(peoplePath(roomId));
+    history.navigation.push(peoplePath(roomId), []);
     await expect.element(dialog('Share')).not.toBeInTheDocument();
     history.goBack();
     expect(shareSheet()).toBeNull();

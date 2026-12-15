@@ -1,11 +1,12 @@
 import { ChevronRight, Plus } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
 import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 
 import { PersonCircle } from '../PersonCircle';
 import { RoomLink } from '../RoomLink';
 import { ShownName } from '../ShownName';
-import { BackButton, PageBar } from './PageBar';
+import { BackButton, PageBar, type PageConnection } from './PageBar';
 
 type PeoplePageProps = {
   /** Everyone on the bill, in the order they were added (#397). */
@@ -18,6 +19,13 @@ type PeoplePageProps = {
   readonly personHref: (id: ParticipantId) => string;
   /** The address of the page that adds someone. */
   readonly addHref: string;
+  /**
+   * Whose page this one was reached back from, whose row takes focus as it opens, so a keyboard or
+   * screen reader carries on from where it was; `null` when it was reached from elsewhere, and its
+   * heading takes focus.
+   */
+  readonly returnedFrom: ParticipantId | null;
+  readonly connection: PageConnection;
 };
 
 /**
@@ -28,10 +36,25 @@ type PeoplePageProps = {
  * name. Two people with the same initial are told apart by their names, "Bob" and "Bob 2". Your own row is tinted and says "You, on this
  * phone" on a second line, as the chooser marks it. The list follows the room live.
  */
-export function PeoplePage({ participants, youId, onBack, personHref, addHref }: PeoplePageProps) {
+export function PeoplePage({
+  participants,
+  youId,
+  onBack,
+  personHref,
+  addHref,
+  returnedFrom,
+  connection,
+}: PeoplePageProps) {
+  const returnRow = useRef<HTMLAnchorElement>(null);
+  useEffect(() => returnRow.current?.focus(), []);
   return (
     <div className="flex min-h-dvh flex-col bg-white">
-      <PageBar start={<BackButton onBack={onBack} />} title="People on this bill" />
+      <PageBar
+        start={<BackButton onBack={onBack} />}
+        title="People on this bill"
+        connection={connection}
+        focusOnShow={!participants.some(({ id }) => id === returnedFrom)}
+      />
       <div className="px-4 pt-2 pb-6">
         {participants.length === 0 ? (
           <p className="py-3 text-sm text-slate-700">Nobody’s on this bill yet.</p>
@@ -42,6 +65,7 @@ export function PeoplePage({ participants, youId, onBack, personHref, addHref }:
               return (
                 <li key={person.id}>
                   <RoomLink
+                    ref={person.id === returnedFrom ? returnRow : undefined}
                     href={personHref(person.id)}
                     aria-current={you ? 'true' : undefined}
                     className={`-mx-4 flex min-h-14 items-center gap-3 border-b px-4 py-2.5 ${you ? 'border-indigo-100 bg-indigo-50' : 'border-slate-100 hover:bg-slate-50'}`}

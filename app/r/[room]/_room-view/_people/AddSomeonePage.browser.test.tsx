@@ -5,7 +5,7 @@ import { userEvent } from 'vitest/browser';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { AddSomeonePage } from './AddSomeonePage';
-import { fivePeople } from './people.testing';
+import { connectionFor, fivePeople } from './people.testing';
 
 /** How long a refusal stays empty before it's said again, as a test sets it. */
 const REFUSAL_GAP_MS = 100;
@@ -18,6 +18,7 @@ async function renderPage() {
       participants={fivePeople}
       scheduler={scheduler}
       refusalGapMs={REFUSAL_GAP_MS}
+      connection={connectionFor()}
       {...handlers}
     />,
   );

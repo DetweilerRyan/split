@@ -4,7 +4,7 @@ import { expect, fn, waitFor } from 'storybook/test';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { AddSomeonePage } from './AddSomeonePage';
-import { fivePeople, smallPhone } from './people.testing';
+import { fivePeople, smallPhone, connectionFor, offline, reconnecting } from './people.testing';
 
 /** Stands still until a story lets a refusal's gap pass. */
 const scheduler = fakeScheduler();
@@ -17,6 +17,7 @@ const meta = {
     onAdd: fn(),
     scheduler,
     refusalGapMs: 100,
+    connection: connectionFor(),
   },
   globals: smallPhone,
   parameters: { layout: 'fullscreen' },
@@ -72,5 +73,32 @@ export const Cancelled: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
     await expect(args.onCancel).toHaveBeenCalledOnce();
     await expect(args.onAdd).not.toHaveBeenCalled();
+  },
+};
+
+/**
+ * Offline, as the room's bar shows it: the strip under the bar says changes will sync when the
+ * phone reconnects, and a screen reader hears the room's status.
+ */
+export const Offline: Story = {
+  args: { connection: offline },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('Offline. Your changes will sync when you reconnect.'),
+    ).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Offline. 2 people were here. Your changes will sync when you reconnect.',
+    );
+  },
+};
+
+/**
+ * Reconnecting, as the room's bar shows it: no strip, which shows only once the phone is offline,
+ * and a screen reader hears that it's reconnecting.
+ */
+export const Reconnecting: Story = {
+  args: { connection: reconnecting },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent('Reconnecting. 2 people were here.');
   },
 };
