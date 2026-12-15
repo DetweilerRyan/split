@@ -9,7 +9,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 describe('vitest.config.ts', () => {
   it("keeps each browser project's dependency cache in this run's own folder", async () => {
     const vitest = await createVitest(
-      { config: 'vitest.config.ts', project: ['browser', 'storybook'], watch: false },
+      { config: 'vitest.config.ts', project: ['browser', 'motion', 'storybook'], watch: false },
       { logLevel: 'silent' },
     );
     onTestFinished(async () => {
@@ -22,6 +22,10 @@ describe('vitest.config.ts', () => {
         path.dirname(path.dirname(project.vite.config.cacheDir)),
       ]),
     );
-    expect(caches).toStrictEqual({ 'browser (chromium)': own, 'storybook (chromium)': own });
+    expect(caches).toStrictEqual({
+      'browser (chromium)': own,
+      'motion (chromium)': own,
+      'storybook (chromium)': own,
+    });
   });
 });
