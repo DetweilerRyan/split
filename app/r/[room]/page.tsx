@@ -7,8 +7,10 @@ import { RoomViewRoot } from '../../RoomApp.root';
 type RoomParams = { readonly params: Promise<{ readonly room: string }> };
 
 /**
- * The tab's title for a link that names no room, which the route's not-found page shows. Only the
- * root not-found page can export metadata, so the page names it. A room keeps the app's title.
+ * The tab's title for a link that names no room, as the route's not-found page names it. The
+ * not-found page's metadata titles the 404's first HTML, and this keeps the title once the browser
+ * renders the page from Next's payload, which carries the page's metadata. A room keeps the app's
+ * title.
  */
 export async function generateMetadata({ params }: RoomParams): Promise<Metadata> {
   return decodeRoomParam((await params).room) === null
