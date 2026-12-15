@@ -34,6 +34,28 @@ describe('someone another phone adds', () => {
     await expect.element(row(screen, 'Alice')).toBeInTheDocument();
     await expect.poll(() => topOf(reading)).toBe(readingTop);
   });
+
+  // In WebKit, measuring the page while it sends a `scroll` event turned its scroll anchoring off
+  // for good (#416), so a name landing above moved the one being read down.
+  it("keeps the name at the top of the screen where it is when a name lands above it, after a scroll of the person's own", async () => {
+    await onAPhone();
+    const { screen, show } = await renderScreen(onlineWith(guests));
+    await show(onlineWith(guestsBut('Guest number 2')));
+    await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
+    await settled();
+    await scrollDown(40);
+    await settled();
+    const reading = row(screen, 'Guest number 9');
+    reading.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    const readingTop = topOf(reading);
+    const [first, ...rest] = guestsBut('Guest number 2');
+    assert(first !== undefined);
+
+    await show(onlineWith([first, alice, ...rest]));
+
+    await expect.element(row(screen, 'Alice')).toBeInTheDocument();
+    await expect.poll(() => topOf(reading)).toBe(readingTop);
+  });
 });
 
 describe('someone another phone removes', () => {
@@ -52,32 +74,27 @@ describe('someone another phone removes', () => {
     await expect.poll(() => topOf(next) + window.scrollY).toBe(leavingTop);
   });
 
-  // Not in WebKit until #416: there, once the page has scrolled smoothly, by the wheel or by a
-  // script, it no longer scrolls to keep the reader's place, even on a fresh page.
-  it.skipIf(server.browser === 'webkit')(
-    'keeps the room it left at a scroll the page makes itself, to keep the place of a name that lands above',
-    async () => {
-      await onAPhone();
-      const [first, ...rest] = guests;
-      assert(first !== undefined);
-      const { screen, show } = await renderScreen(onlineWith(guests));
-      const reading = row(screen, 'Guest number 9');
-      reading.element().scrollIntoView({ block: 'start', behavior: 'instant' });
-      await show(onlineWith(guests.filter((guest) => guest.name !== 'Guest number 10')));
-      await expect.element(row(screen, 'Guest number 10')).not.toBeInTheDocument();
-      await settled();
-      const ended = scrollEnds();
+  it('keeps the room it left at a scroll the page makes itself, to keep the place of a name that lands above', async () => {
+    await onAPhone();
+    const [first, ...rest] = guests;
+    assert(first !== undefined);
+    const { screen, show } = await renderScreen(onlineWith(guests));
+    const reading = row(screen, 'Guest number 9');
+    reading.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+    await show(onlineWith(guests.filter((guest) => guest.name !== 'Guest number 10')));
+    await expect.element(row(screen, 'Guest number 10')).not.toBeInTheDocument();
+    await settled();
+    const ended = scrollEnds();
 
-      await show(
-        onlineWith([first, alice, ...rest].filter(({ name }) => name !== 'Guest number 10')),
-      );
-      await ended;
-      await settled();
+    await show(
+      onlineWith([first, alice, ...rest].filter(({ name }) => name !== 'Guest number 10')),
+    );
+    await ended;
+    await settled();
 
-      // The page scrolled to keep Guest number 9 in place, and the room stays below it.
-      expect(document.querySelectorAll('[data-gap]')).toHaveLength(1);
-    },
-  );
+    // The page scrolled to keep Guest number 9 in place, and the room stays below it.
+    expect(document.querySelectorAll('[data-gap]')).toHaveLength(1);
+  });
 
   it('closes the room it left at once while it is off the screen', async () => {
     await onAPhone();

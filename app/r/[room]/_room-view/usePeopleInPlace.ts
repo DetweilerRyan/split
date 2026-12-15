@@ -518,9 +518,13 @@ function closeGapsWhenDue(
   const presses = followPresses(list, () => {
     if (!scrolling) closeNow();
   });
+  // Measuring the gaps lays the page out. In WebKit, laying it out while a `scroll` event is sent
+  // drops that layout's scroll anchoring and turns the page's anchoring off from then on, so the
+  // reader's place stops being kept (#416). A scroll measures them in its frame instead.
+  const closing = inTheFrame(page, closeOffScreen);
   function scrolled() {
     presses.scrolled();
-    if (presses.now() !== 'onARow') closeOffScreen();
+    if (presses.now() !== 'onARow') closing.ask();
   }
   // A scroll the page makes itself closes only the gaps it takes off the screen.
   const ownScrolls = followOwnScrolls(page, scheduler);
@@ -542,6 +546,28 @@ function closeGapsWhenDue(
       ownScrolls.stop();
       presses.stop();
       page.removeEventListener('scroll', scrolled);
+      closing.cancel();
+    },
+  };
+}
+
+/**
+ * Calls `run` in `page`'s next animation frame, after the frame's `scroll` events and before it's
+ * drawn, once however often `ask` is called before then. `cancel` stops a call that's waiting.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
+function inTheFrame(page: Document, run: () => void) {
+  const view = page.defaultView;
+  let frame: number | undefined;
+  return {
+    ask() {
+      frame ??= view?.requestAnimationFrame(() => {
+        frame = undefined;
+        run();
+      });
+    },
+    cancel() {
+      if (frame !== undefined) view?.cancelAnimationFrame(frame);
     },
   };
 }
