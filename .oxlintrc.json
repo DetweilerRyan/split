@@ -12,7 +12,8 @@
     "./scripts/lint/vi.ts",
     "./scripts/lint/intl.ts",
     "./scripts/lint/naming.ts",
-    "./scripts/lint/ambient.ts"
+    "./scripts/lint/ambient.ts",
+    "./scripts/lint/motion.ts"
   ],
   // The owner's decision (#120): type-aware linting, with tsrs as its backend. oxlint uses tsrs
   // because it's the only backend installed; don't also install oxlint-tsgolint.
@@ -536,6 +537,12 @@
         "property/no-random": "error",
         "property/example-origin": "error"
       }
+    },
+    {
+      // #406: a motion test makes only the waits the testing documents allow.
+      // scripts/lint/motion.readme.md says what the rule refuses and allows.
+      "files": ["**/*.motion.browser.test.ts", "**/*.motion.browser.test.tsx"],
+      "rules": { "motion/no-wait": "error" }
     },
     {
       // A test nests describe, it, fc.property and the callbacks inside by design (#76), and may use
