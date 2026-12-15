@@ -2,16 +2,21 @@ import type { DataTable } from 'playwright-bdd';
 
 import { Given, Then, When } from '../screenplay/fixtures';
 import { expect } from '../screenplay/matchers';
-import { NamesInOrder, PeopleOnTheReceipt } from '../screenplay/questions';
+import { NameField, NamesInOrder, PeopleOnTheReceipt } from '../screenplay/questions';
 import {
+  AddSomeone,
   Claim,
   GetTheConnectionBack,
   HearTheyWereRemoved,
   JoinHereWithNewName,
+  JoinAsThemselves,
   JoinRoomWithNewName,
   LoseTheConnection,
   OpenRoomLinkFrom,
+  OpenRoomPage,
   RemoveFromTheReceipt,
+  Rename,
+  StartRenaming,
 } from '../screenplay/tasks';
 
 Given(
@@ -59,6 +64,65 @@ When(
     await actorCalled(person).attemptsTo(RemoveFromTheReceipt(name));
   },
 );
+
+When(
+  '{word} renames/renamed {string} to {string}',
+  async ({ actorCalled }, person: string, name: string, newName: string) => {
+    await actorCalled(person).attemptsTo(Rename(name, newName));
+  },
+);
+
+Given(
+  '{word} renamed {string} to {string} in the room {word} created',
+  async ({ actorCalled }, person: string, name: string, newName: string, assistant: string) => {
+    await actorCalled(person).attemptsTo(
+      OpenRoomLinkFrom(actorCalled(assistant)),
+      JoinAsThemselves,
+      Rename(name, newName),
+    );
+  },
+);
+
+// The phone opens the room and joins online, then loses the connection before renaming: a phone
+// can't open a link without one.
+Given(
+  '{word} renamed {string} to {string} in the room {word} created, without a connection',
+  async ({ actorCalled }, person: string, name: string, newName: string, assistant: string) => {
+    await actorCalled(person).attemptsTo(
+      OpenRoomLinkFrom(actorCalled(assistant)),
+      JoinAsThemselves,
+      LoseTheConnection,
+      Rename(name, newName),
+    );
+  },
+);
+
+When(
+  '{word} starts renaming {string} to {string}',
+  async ({ actorCalled }, person: string, name: string, newName: string) => {
+    await actorCalled(person).attemptsTo(StartRenaming(name, newName));
+  },
+);
+
+Then(
+  '{word} sees that {string} would show as {string}',
+  async ({ actorCalled }, person: string, _name: string, shown: string) => {
+    await expect(actorCalled(person).answer(NameField)).toHaveAccessibleDescription(
+      new RegExp(`show as ${shown}\\.`),
+    );
+  },
+);
+
+When(
+  '{word} adds another {string} to the people on the receipt',
+  async ({ actorCalled }, person: string, name: string) => {
+    await actorCalled(person).attemptsTo(AddSomeone(name));
+  },
+);
+
+When('{word} opens {page}', async ({ actorCalled }, person: string, page: string) => {
+  await actorCalled(person).attemptsTo(OpenRoomPage(page));
+});
 
 Then(
   '{word} sees the people on the receipt in this order:',

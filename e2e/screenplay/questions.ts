@@ -342,3 +342,11 @@ export function PeopleOnTheReceipt({ page }: Actor): Locator {
 export function NamesInOrder(rows: readonly TableRow[]): readonly string[] {
   return rows.map((row) => cell(row, 'name', 'people in order'));
 }
+
+/**
+ * The name field on a person's page or the page that adds someone. Its description is the line
+ * under it, which says what the name typed would show as, when it's someone else's.
+ */
+export function NameField({ page }: Actor): Locator {
+  return page.getByRole('textbox', { name: 'Name', exact: true });
+}

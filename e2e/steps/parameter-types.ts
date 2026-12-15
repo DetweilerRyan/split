@@ -6,6 +6,7 @@ import {
   phones,
   receiptDetails,
   rememberings,
+  roomPagePattern,
   roomWindows,
 } from '../screenplay/tasks';
 
@@ -32,6 +33,16 @@ defineWords('old link', oldLinks);
 defineWords('link change', linkChanges);
 defineWords('detail', receiptDetails);
 defineWords('remembering', rememberings);
+
+/**
+ * One of the room's pages beside the room itself, in the table's words: "the People page", "the
+ * page that adds someone", or a person's page, such as "Bob's page".
+ */
+defineParameterType({
+  name: 'page',
+  regexp: roomPagePattern,
+  transformer: (text: string): string => text,
+});
 
 /**
  * A person's name as the room shows it: one or more words, each starting with a capital, such as
