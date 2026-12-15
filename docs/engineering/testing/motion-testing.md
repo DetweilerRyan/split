@@ -146,6 +146,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **Record what a change plays with `animationsWithin`, from `app/r/[room]/_room-view/animations.testing.ts`.** The examples' other helpers are made up, in its style.
   - **It records each CSS animation and CSS transition,** a transition by the property it moves, such as `opacity`. It doesn't record an animation a script starts with `element.animate`. So `expect(await played).toStrictEqual([])` checks that no CSS animation or transition played.
   - **A hover or focus transition counts too,** such as one on a button the test has just tapped, so `toStrictEqual([])` fails on it as on any other.
+  - **Given an element, it records only on that element and inside it.** Pass the part the test is about when something outside it may play, such as a hover where the pointer was left by an earlier file.
 - **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts` for a list `usePeopleInPlace` lays out.**
 - **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change. Update the rule above with its path.
 
