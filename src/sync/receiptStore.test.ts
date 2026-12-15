@@ -198,3 +198,22 @@ describe('the ids of what the store adds', () => {
     ]);
   });
 });
+
+describe('renaming someone', () => {
+  it('publishes the new name, keeping their id, colour and the number their place gives them', () => {
+    const store = storeOver();
+    store.addParticipant('Bob');
+    const rob = store.addParticipant('Rob');
+    assert(rob !== null);
+    const published = vi.fn();
+    store.subscribe(published);
+
+    store.renameParticipant(rob.id, 'Bob');
+
+    expect(published).toHaveBeenCalledOnce();
+    expect(store.getSnapshot().participants).toStrictEqual([
+      { id: personIdNumbered(1), name: 'Bob', number: null, colorIdx: 0 },
+      { id: personIdNumbered(2), name: 'Bob', number: 2, colorIdx: 1 },
+    ]);
+  });
+});

@@ -24,6 +24,7 @@ import {
   readItems,
   readPeople,
   removePerson,
+  renamePerson,
   setClaims,
   setExchange,
   setMeta,
@@ -129,6 +130,11 @@ export class ReceiptStore {
 
   removeParticipant(id: ParticipantId): void {
     removePerson(this.ydoc, id);
+  }
+
+  /** Gives the person `id` a new name, as `renamePerson` in the domain does. */
+  renameParticipant(id: ParticipantId, name: string): void {
+    renamePerson(this.ydoc, id, name);
   }
 
   toggleClaim(itemId: ItemId, participantId: ParticipantId): void {

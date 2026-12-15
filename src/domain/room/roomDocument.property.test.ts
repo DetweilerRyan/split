@@ -21,6 +21,7 @@ import {
   readItems,
   readPeople,
   removePerson,
+  renamePerson,
   setExchange,
   setMeta,
   storedMeta,
@@ -43,6 +44,12 @@ type ExchangeWritten = { readonly base: string; readonly exchange: Exchange };
 type Happening =
   | { readonly kind: 'join'; readonly phone: number; readonly name: string }
   | { readonly kind: 'remove'; readonly phone: number; readonly which: number }
+  | {
+      readonly kind: 'rename';
+      readonly phone: number;
+      readonly which: number;
+      readonly name: string;
+    }
   | {
       readonly kind: 'claim';
       readonly phone: number;
@@ -68,6 +75,7 @@ const exchange: fc.Arbitrary<Exchange> = fc.oneof(
 const happening: fc.Arbitrary<Happening> = fc.oneof(
   fc.record({ kind: fc.constant('join' as const), phone, name }),
   fc.record({ kind: fc.constant('remove' as const), phone, which: fc.nat() }),
+  fc.record({ kind: fc.constant('rename' as const), phone, which: fc.nat(), name }),
   fc.record({ kind: fc.constant('claim' as const), phone, which: fc.nat(), item: fc.nat() }),
   fc.record({ kind: fc.constant('exchange' as const), phone, exchange }),
   fc.record({ kind: fc.constant('rate' as const), phone, rate }),
@@ -110,6 +118,8 @@ type Log = {
   readonly joined: readonly ParticipantId[];
   /** Each person's id, as each removal on any phone removed it. */
   readonly removed: readonly ParticipantId[];
+  /** Each name each person was given, joining or renamed, on any phone. */
+  readonly named: readonly { readonly id: ParticipantId; readonly name: string }[];
   /** Each exchange written, as written, with the receipt's currency it was written from. */
   readonly exchanges: readonly ExchangeWritten[];
   /** Each item's id, as each phone added it. */
@@ -159,13 +169,23 @@ function happen(phones: readonly Y.Doc[], what: Happening, record: Log): Log {
       const id = personId(record.joined.length + 1);
       return addPerson(doc, what.name, id) === null
         ? record
-        : { ...record, joined: [...record.joined, id] };
+        : {
+            ...record,
+            joined: [...record.joined, id],
+            named: [...record.named, { id, name: what.name }],
+          };
     }
     case 'remove': {
       const removed = people[what.which % Math.max(people.length, 1)];
       if (removed === undefined) return record;
       removePerson(doc, removed.id);
       return { ...record, removed: [...record.removed, removed.id] };
+    }
+    case 'rename': {
+      const renamed = people[what.which % Math.max(people.length, 1)];
+      if (renamed === undefined) return record;
+      renamePerson(doc, renamed.id, what.name);
+      return { ...record, named: [...record.named, { id: renamed.id, name: what.name }] };
     }
     case 'claim': {
       const person = people[what.which % Math.max(people.length, 1)];
@@ -218,7 +238,7 @@ function happen(phones: readonly Y.Doc[], what: Happening, record: Log): Log {
   }
 }
 
-const noneYet: Log = { joined: [], removed: [], exchanges: [], items: [] };
+const noneYet: Log = { joined: [], removed: [], named: [], exchanges: [], items: [] };
 
 /** Has every phone hear every other. */
 function settle(phones: readonly Y.Doc[]): void {
@@ -340,6 +360,22 @@ describe('a room several phones change at once', () => {
               .map(({ id }) => id)
               .toSorted(),
           ).toStrictEqual(kept.toSorted());
+        });
+      }),
+    );
+  });
+
+  // A rename writes over the person's stored name, so it never adds or brings back anyone; their
+  // number comes from their place, so it isn't checked here.
+  it('shows each person by a name they joined with or were renamed to', () => {
+    fc.assert(
+      fc.property(happenings, (what) => {
+        const { phones, record } = runAndSettle(what);
+
+        phones.forEach((doc) => {
+          readPeople(doc).forEach(({ id, name: shown }) => {
+            expect(record.named).toContainEqual({ id, name: shown });
+          });
         });
       }),
     );

@@ -23,6 +23,7 @@ import {
   readItems,
   readPeople,
   removePerson,
+  renamePerson,
   setClaims,
   setExchange,
   setMeta,
@@ -256,6 +257,95 @@ describe('removing a person', () => {
     addPerson(room, 'Bob', person(3));
 
     expect(itemsIn(room)[0]?.claims).toStrictEqual({ [person(1)]: false, [person(3)]: false });
+  });
+});
+
+describe('renaming a person', () => {
+  it('writes the new name, trimmed, over the stored one, keeping their id, place, colour and claims', () => {
+    const doc = new Y.Doc();
+    addItem(doc, item('burger'), { name: 'Burger', en: '', eur: amount(12) });
+    addPerson(doc, 'Alice', person(1));
+    addPerson(doc, 'Bob', person(2));
+    toggleClaim(doc, item('burger'), person(2));
+
+    renamePerson(doc, person(2), '  Robert ');
+
+    const row = doc.getMap('persons').get(person(2));
+    assert(row instanceof Y.Map);
+    expect(row.toJSON()).toStrictEqual({ name: 'Robert' });
+    expect(readPeople(doc)).toStrictEqual([
+      { id: person(1), name: 'Alice', number: null, colorIdx: 0 },
+      { id: person(2), name: 'Robert', number: null, colorIdx: 1 },
+    ]);
+    expect(itemsIn(doc)[0]?.claims).toStrictEqual({ [person(1)]: false, [person(2)]: true });
+  });
+
+  it('writes nothing for a name with no letter or digit', () => {
+    const doc = new Y.Doc();
+    addPerson(doc, 'Bob', person(1));
+
+    renamePerson(doc, person(1), ' -- ');
+
+    expect(namesIn(doc)).toStrictEqual(['Bob']);
+  });
+
+  it('writes nothing for someone removed, and adds nobody', () => {
+    const doc = new Y.Doc();
+    addPerson(doc, 'Alice', person(1));
+    addPerson(doc, 'Bob', person(2));
+    removePerson(doc, person(2));
+
+    renamePerson(doc, person(2), 'Robert');
+
+    expect(namesIn(doc)).toStrictEqual(['Alice']);
+    expect(doc.getMap('persons').has(person(2))).toBe(false);
+  });
+
+  it('shows someone renamed to a name someone earlier has with a number, by their place', () => {
+    const doc = new Y.Doc();
+    addPerson(doc, 'Bob', person(1));
+    addPerson(doc, 'Rob', person(2));
+
+    renamePerson(doc, person(2), 'bob');
+
+    expect(namesIn(doc)).toStrictEqual(['Bob', 'bob 2']);
+  });
+
+  it('shows the next with the name by the name alone, once the first renamed is renamed away', () => {
+    const doc = new Y.Doc();
+    addPerson(doc, 'Bob', person(1));
+    addPerson(doc, 'Bob', person(2));
+
+    renamePerson(doc, person(1), 'Robert');
+
+    expect(namesIn(doc)).toStrictEqual(['Robert', 'Bob']);
+  });
+
+  it('ends two renames of one person at the same moment with the same name on both phones', () => {
+    const room = new Y.Doc();
+    addPerson(room, 'Bob', person(1));
+    const other = phoneWith(room);
+    renamePerson(room, person(1), 'Robert');
+    renamePerson(other, person(1), 'Bobby');
+
+    hearEachOther(room, other);
+
+    expect(namesIn(other)).toStrictEqual(namesIn(room));
+    expect(['Robert', 'Bobby']).toContain(namesIn(room)[0]);
+  });
+
+  it('keeps someone removed at the same moment as a rename removed, on both phones', () => {
+    const room = new Y.Doc();
+    addPerson(room, 'Alice', person(1));
+    addPerson(room, 'Bob', person(2));
+    const other = phoneWith(room);
+    removePerson(room, person(2));
+    renamePerson(other, person(2), 'Robert');
+
+    hearEachOther(room, other);
+
+    expect(namesIn(room)).toStrictEqual(['Alice']);
+    expect(namesIn(other)).toStrictEqual(['Alice']);
   });
 });
 
