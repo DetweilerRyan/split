@@ -5,8 +5,9 @@ import { expect, waitFor } from 'storybook/test';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
-import { fakeScheduler, pageFrames } from '@/utils/scheduler.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 
+import { fakeAnimationFrames } from './animationFrames.testing';
 import { ParticipantCards } from './ParticipantCards';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
@@ -51,7 +52,7 @@ const meta = {
     snapshot: dinnerWith({}),
     removedHere: [],
     scheduler: fakeScheduler(),
-    frames: pageFrames(),
+    frames: fakeAnimationFrames(),
   },
 } satisfies Meta<typeof ParticipantCards>;
 
@@ -143,7 +144,7 @@ function ChangingCards({
       snapshot={snapshot}
       removedHere={[]}
       scheduler={arrives}
-      frames={pageFrames()}
+      frames={fakeAnimationFrames()}
     />
   );
 }

@@ -8,9 +8,10 @@ import { showsCharge } from '@/domain/receipt/receiptTotal';
 import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { Scheduler } from '@/utils/scheduler';
 
+import type { AnimationFrames } from './animationFrames';
 import { ShownName } from './ShownName';
 import { UnreadableNote } from './UnreadableNote';
-import { type AnimationFrames, usePeopleInPlace } from './usePeopleInPlace';
+import { usePeopleInPlace } from './usePeopleInPlace';
 import { useViewerLocale } from './viewerLocale';
 
 type ParticipantCardsProps = {
