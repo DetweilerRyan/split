@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { useState } from 'react';
 import { createPageHide, PageHideContext } from './pageHide';
 import { type RoomViewDeps, RoomView } from './RoomView';
@@ -195,13 +195,13 @@ function browserServices() {
 }
 
 /**
- * The room a `/r/<segment>` URL names, or a redirect to `/` when it names none. `param` is the
+ * The room a `/r/<segment>` URL names, or the route's not-found page when it names none. `param` is the
  * route's `room` parameter, as Next gives it, unchecked. Each room gets its own `RoomRoot`, so
  * moving to another room starts it afresh.
  */
 export default function RoomViewRoot({ param }: { readonly param: unknown }) {
   const roomId = decodeRoomParam(param);
-  if (roomId === null) redirect('/');
+  if (roomId === null) notFound();
   return <RoomRoot key={roomId} roomId={roomId} />;
 }
 

@@ -1,5 +1,12 @@
 import { defineParameterType } from 'playwright-bdd';
-import { oldLinks, phones, receiptDetails, rememberings, roomWindows } from '../screenplay/tasks';
+import {
+  linkChanges,
+  oldLinks,
+  phones,
+  receiptDetails,
+  rememberings,
+  roomWindows,
+} from '../screenplay/tasks';
 
 /**
  * Defines the parameter type `{name}`, which matches only one of `words` and gives the step the
@@ -21,6 +28,7 @@ function defineWords(name: string, words: readonly string[]): void {
 defineWords('phone', phones);
 defineWords('window', roomWindows);
 defineWords('old link', oldLinks);
+defineWords('link change', linkChanges);
 defineWords('detail', receiptDetails);
 defineWords('remembering', rememberings);
 

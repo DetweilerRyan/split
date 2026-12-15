@@ -13,10 +13,6 @@ Feature: Open SplitSmart without a room link
       When Alice opens SplitSmart without a link
       Then Alice is told to have an assistant start a room from the receipt
 
-    Scenario: Opening a room link that names no room says how to start a room
-      When Alice opens a room link that names no room
-      Then Alice is told to have an assistant start a room from the receipt
-
   Rule: An old link asks for a new room link
 
     Scenario: An old receipt link asks for a new room link

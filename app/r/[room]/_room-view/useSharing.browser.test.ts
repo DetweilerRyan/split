@@ -34,19 +34,21 @@ async function setup(target: CopyTarget | null = fakeClipboard(), origin = site)
 describe('useSharing', () => {
   it("links to the room's page on this site", async () => {
     const hook = await setup();
-    expect(hook.current().url).toBe('https://split.example/r/XhoMLXs_ShmMbgAAAAAAAw');
+    expect(hook.current().url).toBe('https://split.example/r/XhoMLXs_ShmMbgAAAAAAAwy');
   });
 
   it('links to the room on the deployment it is given, such as a preview', async () => {
     const hook = await setup(fakeClipboard(), 'https://split-git-branch.vercel.app');
-    expect(hook.current().url).toBe('https://split-git-branch.vercel.app/r/XhoMLXs_ShmMbgAAAAAAAw');
+    expect(hook.current().url).toBe(
+      'https://split-git-branch.vercel.app/r/XhoMLXs_ShmMbgAAAAAAAwy',
+    );
   });
 
   it('copies the room link, then says so', async () => {
     const hook = await setup();
     await hook.act(() => hook.current().copyLink());
     expect(hook.clipboard?.writeText).toHaveBeenCalledExactlyOnceWith(
-      'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAw',
+      'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAwy',
     );
     await expect.poll(() => hook.showToast.mock.calls).toEqual([['Room link copied.']]);
   });

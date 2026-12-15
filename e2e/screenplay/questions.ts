@@ -278,6 +278,13 @@ export function StepsToStartARoom({ page }: Actor): Locator {
     .getByRole('listitem');
 }
 
+/** What a room link that carries no room says, under the heading "This room link doesn't work". */
+export function BrokenRoomLinkNotice({ page }: Actor): Locator {
+  return page
+    .getByRole('region', { name: "This room link doesn't work", exact: true })
+    .getByRole('paragraph');
+}
+
 /** What a phone is told under the heading "This room is full", when the room it opens is full. */
 export function RoomFullNotice({ page }: Actor): Locator {
   return page
