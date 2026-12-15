@@ -59,7 +59,9 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 - **Give a test that needs a fresh page a file of its own,** named `<Component>.<topic>.browser.test.tsx`. Vitest runs a file's tests in one page, so a page's state, such as user activation, carries from test to test. Cleanup doesn't reset it.
 - **Rely on the browser project's setup file for the app's stylesheet,** which runs before every test, so visibility reflects the real styles. Don't import the stylesheet in a test.
 - **Interact with `userEvent` from `vitest/browser`.** Don't add `@testing-library/user-event`, and don't dispatch DOM events by hand.
-- **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own. Two exceptions: waiting for animations to start or to finish, below, and [Motion testing](motion-testing.md#writing-one)'s recording window.
+- **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own.
+  - **For a value no locator reaches,** such as where an element sits, assert with `expect.poll` or `vi.waitFor`, which retry the same way.
+  - **Three exceptions:** waiting for animations to start or to finish, and for a scroll to start or to end, both below, and [Motion testing](motion-testing.md#writing-one)'s recording window.
 - **Wait for animations to start or to finish, not for time to pass.**
   - **During a view transition, measure the live page without waiting.** Its layout is already final; only the transition's snapshots move.
   - **Wait for the change's animations to finish before checking what the person sees or taps.** That covers:
@@ -103,7 +105,22 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
   await new Promise((resolve) => setTimeout(resolve, 1000));
   ```
 
-- **Keep actions, such as clicks, outside the assertion.**
+- **Wait for a scroll to start or to end with its event, not for time to pass,** when the test needs the page to have scrolled, or to have stopped: `scroll` as it starts, and `scrollend` once it ends.
+  - **Start listening before you await the action that scrolls,** so the event can't fire first. The page fires both at a frame, never within the call that scrolls.
+  - **Wait through a helper that names the event,** such as `scrollEnds()` in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts`.
+
+  ```ts
+  // ✅ Listens before the change that scrolls the page, then waits for the scroll to end
+  const ended = scrollEnds();
+  await show(listWithANameAbove);
+  await ended;
+
+  // ❌ Waits for a guess at how long the scroll takes
+  await show(listWithANameAbove);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  ```
+
+- **Keep actions, such as clicks, outside the assertion.** Pausing animations is an action too: wait for them to start, then pause them after the wait.
 - **Assert absence with `await expect.element(locator).not.toBeInTheDocument()`.**
 - **Don't wrap calls in React's `act`.** `vitest-browser-react` wraps rendering in `act`, and `expect.element` retries until React has updated. The one exception is the `act` that `renderHook` returns, which you use to call a hook's own functions.
 - **Test a hook through the component that uses it.** Use `renderHook` from `vitest-browser-react` instead only in one of these cases:

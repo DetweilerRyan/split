@@ -17,8 +17,10 @@ Why the rules in [motion testing](motion-testing.md) are as they are, where they
 - **The split, on 2026-12-14:** #399's `ParticipantCards.people-in-place.browser.test.tsx` held only motion tests, so it became `ParticipantCards.motion.browser.test.tsx`. Of `JoiningScreen.people-in-place.browser.test.tsx`'s 28 tests, 20 moved to `JoiningScreen.motion.browser.test.tsx`. The 8 outcome tests stayed in the behaviour-named file, and the helpers both use moved to `JoiningScreen.testing.tsx`. No test's body changed, and both before and after, the files ran 36 tests.
   - **Not merged into `JoiningScreen.browser.test.tsx`.** Its own `renderScreen`, `receipt`, `alice` and `bob` differed from the people-in-place ones, so merging meant renaming inside test bodies.
 - **Waiting for animations to finish belongs to [component and hook testing](component-and-hook-testing.md#writing-one), not here:** the session's call on #402, on 2026-12-14, after its review. Five of the joining screen's outcome tests then called `settled()`, which waits until no animation runs. Kept only here, the rule would never reach them, and "waiting" could be read as "timing", putting one test in both files.
-- **Left for a follow-up issue,** as the owner chose: a Vitest project for motion files only, run one file at a time, and a lint rule scoped to motion files.
+- **Left for a follow-up issue,** as the owner chose: a Vitest project for motion files only, run one file at a time, and a lint rule scoped to motion files. [#406](https://github.com/DetweilerRyan/split/issues/406) added both, on 2026-12-15, as [A project of its own](#a-project-of-its-own) records.
 - **Gaps on 2026-12-14,** for that issue: `Sheet.reduced-motion.browser.test.tsx`, and tests in `RoomBackground`'s, `InviteCard`'s and `RoomBar`'s browser tests, emulated reduced motion outside a motion file.
+  - **Closed on #406, on 2026-12-15.** `Sheet.reduced-motion.browser.test.tsx` became `Sheet.motion.browser.test.tsx`. The other four tests moved to `RoomBackground.motion.browser.test.tsx`, `InviteCard.motion.browser.test.tsx` and `RoomBar.motion.browser.test.tsx`, with the helpers both files of a module use in its `.testing.tsx`. Six tests moved, and no test's body changed but its imports. The four modules' browser test files ran 70 tests before, and 70 across their browser and motion files after. The browser and motion projects together ran 718 tests before and after.
+  - **The Sheet's file kept its reason for a file of its own,** that reduced motion can't reach another file's tests. A motion file of its own now gives it that.
 
 ## Where the rules came from
 
@@ -44,6 +46,24 @@ Why the rules in [motion testing](motion-testing.md) are as they are, where they
 - **The helpers stay beside `usePeopleInPlace`.** On 2026-12-14, the two animated lists, the people's cards and the joining screen's names, both used `usePeopleInPlace`. Their tests imported `usePeopleInPlace.testing.ts`, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) places a helper that one module's tests share. #400 asked to move them only if a second animated list existed.
   - **Not counted as a second list,** on 2026-12-14: the room bar's stack of faces. Its keyframes predate #399, and its tests checked computed styles, not the page's animations.
   - **Reopen when:** a test of motion outside `usePeopleInPlace`'s lists needs them.
+
+## A project of its own
+
+- **Asked for on #406,** as #402's owner chose. The session's calls on #406, on 2026-12-15, are below.
+- **One file at a time, after the other projects in its run.** A motion test records over windows of real time, so a busy machine can make a frame land late. `fileParallelism: false` runs its files one at a time, and `sequence.groupOrder: 1` starts them once `unit` and `browser` have finished, so no other test file shares the machine with them. One at a time alone would still have run beside the browser project's files.
+  - **Seen on 2026-12-15,** before the change: in a run of 149 browser tests with several files at once, the Sheet's "takes a tap on a control inside it while it's still rising" failed once, and passed in two full runs. It times a rise in `Sheet.browser.test.tsx`, which #406 didn't move.
+- **The cost, measured on 2026-12-15** in the sandbox, 16 cores, at a load average under 1.5, two runs each:
+  - **`vitest run --project unit --project browser`, as `npm test`'s first pass ran before:** 64.3 and 64.6 seconds, with the motion files among the browser project's.
+  - **`vitest run --project unit --project browser --project motion`, as it runs now:** 88.7 and 88.0 seconds, about 24 seconds more.
+  - **The motion project alone:** 32 seconds, 34 tests in 6 files, most of it the joining screen's 18 seconds and the people's cards' 8, whose recording windows are fixed.
+- **`npm test` runs it, in its first pass,** with `unit` and `browser`. So the definition of done, which runs `npm test`, covers it with no new script, and its coverage joins the report oxCrap reads, as the motion tests' did in `browser`.
+- **Options not taken:**
+  - **A script of its own, such as `npm run test:motion`,** which the definition of done would then have to list. A second Vitest run would also write a second coverage report, emptying the first.
+  - **Running it beside `real`, `polyfill` and `storybook`,** in `npm test`'s second pass. That pass runs with coverage off, and the storybook project's Chromium would share the machine.
+  - **Several files at once, but apart from the browser project.** The measured cost is mostly the recording windows, not the machine, so it would save little of the 24 seconds.
+- **`animationsWithin` records CSS transitions too,** from #406, on 2026-12-15. #402's re-check of 50eaeca found it recorded only CSS animations, so `expect(await played).toStrictEqual([])` couldn't catch a transition playing. Each transition is recorded by the property it moves, with its duration and the effect's easing, since a transition's timing function eases the whole effect, not its keyframes. All the motion tests passed unchanged with it. An animation a script starts with `element.animate` isn't recorded: on 2026-12-15, the app started none.
+- **The people-in-place test of a finger lifted from a removed name moved to the motion file,** on #406, on 2026-12-15, as the session's call, and gained a recording window. #402's last re-check found that it checked a held name wasn't shown with `settled()` and one look, both of which could pass before React committed. The window started before the change, and its end checks no fade played and the name is still absent. With the hold broken by hand, the test then failed. Recording made it a motion test, so it moved.
+- **The lint rule** is [`motion/no-wait`](../../../scripts/lint/motion.readme.md), with its reasons in [its sidecar](../../../scripts/lint/motion.meta.md). The waits it allows, and the change to `pausedMidSlide`, are in [component and hook testing's sidecar](component-and-hook-testing.meta.md).
 
 ## A WebKit project for motion tests
 
