@@ -78,7 +78,7 @@ Two kinds of test sit outside these projects:
 - **Give input in a way both browsers take,** such as `userEvent`, a command in `vitest.config.ts`, or Playwright's own input. `cdp()`, the Chrome DevTools Protocol, works only in Chromium. Scroll with `userEvent.wheel`, not a `cdp()` scroll gesture.
 - **Skip a test in WebKit only when it can't run there as it is,** with `it.skipIf(server.browser === 'webkit')`, `server` from `vitest/browser`, and a comment beside it that says why:
   - **it needs what only `cdp()` gives:** a finger touched, held down or dragged, or the browser's accessibility tree. Put such a check in a test of its own, so the rest of what the test checks still runs in WebKit. When the finger is only how the test gets somewhere, scroll with the wheel or press with the mouse instead; when it's what the test checks, add a test that does the same with the wheel or the mouse, which runs in both;
-  - **it compares pixels during a view transition,** which [motion testing](motion-testing.md#screenshots-and-pixels) says Playwright's WebKit can't draw;
+  - **it compares pixels that need a `::view-transition-new` image drawn.** Read [motion testing's Screenshots and pixels](motion-testing.md#screenshots-and-pixels) before skipping one. Put such a comparison in a test of its own, so the rest of what the test checks still runs in WebKit;
   - **the app is wrong in WebKit.** File an issue, link it in the comment, and remove the skip with the fix.
 
   Never skip a test in WebKit because it's slow or flaky there; find out why, as for any failing test.
