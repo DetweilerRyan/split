@@ -15,7 +15,7 @@ const hookOutput = z.object({
 });
 
 // Fakes of the npm scripts the hook runs. `lint` fails when LINT_FAILS is set, `test` when a file
-// named tests-fail exists, `test:tooling` when tooling-fails exists, `check:entry-imports` when
+// named tests-fail exists, `test:tooling` when tooling-fails exists or SPLITSMART_QUICK_TESTS is 1, `check:entry-imports` when
 // entry-imports-fails exists, and `oxcrap:app` and `oxcrap:tooling` print crap-output and exit with
 // crap-status. `test` adds a line to test-runs saying whether it ran quick, without the motion
 // tests and WebKit, or in full, and `oxcrap:app` prints crap-without-motion and exits 1 when the
@@ -24,7 +24,7 @@ const scripts = {
   lint: 'node -e "if (process.env.LINT_FAILS) { console.log(\'lint: 1 problem\'); process.exit(1) }"',
   test: 'node fake-test.mjs',
   'test:tooling':
-    "node -e \"const fs = require('fs'); if (fs.existsSync('tooling-fails')) { console.log('FAIL the tool'); process.exit(1) }\"",
+    "node -e \"const fs = require('fs'); if (fs.existsSync('tooling-fails') || process.env.SPLITSMART_QUICK_TESTS === '1') { console.log('FAIL the tool'); process.exit(1) }\"",
   'oxcrap:app': 'node fake-crap.mjs',
   'oxcrap:tooling': 'node fake-crap.mjs',
   'check:entry-imports':
@@ -216,6 +216,16 @@ describe('stop-hook', () => {
     expect(context).not.toContain('npm test');
     expect(context).not.toContain('npm run oxcrap:tooling');
     expect(context).not.toContain('check:entry-imports');
+  });
+
+  it('runs the tooling tests without an inherited SPLITSMART_QUICK_TESTS, which would break them', () => {
+    const cwd = repository();
+    write(cwd, { 'scripts/tool.ts': 'export {};\n' });
+
+    expect(hook(cwd, { stop_hook_active: false }, { SPLITSMART_QUICK_TESTS: '1' })).toMatchObject({
+      status: 0,
+      stdout: '',
+    });
   });
 
   it('counts a change to the CRAP config as an app change, running the app’s tests', () => {

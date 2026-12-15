@@ -217,7 +217,11 @@ function advice(input: HookInput) {
     }
   }
   if (tooling) {
-    const tools = run('npm', ['run', 'test:tooling', '--silent'], root);
+    // Empty, so one the hook inherited can't shorten vitest.config.ts's projects, which the
+    // tooling's tests load.
+    const tools = run('npm', ['run', 'test:tooling', '--silent'], root, {
+      SPLITSMART_QUICK_TESTS: '',
+    });
     if (tools.status !== 0) {
       sections.push(
         `\`npm run test:tooling\` fails, so no CRAP score was calculated for oxCrap. Fix the tests first:\n${tail(tools.output, 60)}`,
