@@ -23,7 +23,7 @@ describe('RoomBar', () => {
       const played = animationsWithin(SETTLES_MS, stack);
       await rerender({ whoIsHere: { status: 'online', here: table.slice(1, 3) } });
       // Bea's face plays its fade out for a millisecond, which ends it and takes it away. Dana's
-      // face doesn't fade in, and neither Carlo's nor the stack slides.
+      // face doesn't fade in, and Carlo's doesn't slide.
       expect((await played).map(({ name, duration }) => ({ name, duration }))).toStrictEqual([
         { name: 'face-out', duration: 1 },
       ]);

@@ -40,7 +40,9 @@ function playedOf(animation: Readonly<Animation>, at: number): Played | undefine
  * Every CSS animation and CSS transition the page plays from now until `ms` have passed, each
  * once, read at every frame: anywhere on the page, or given `on`, only on that element and inside
  * it. Start it before the change that may animate, so the first frame isn't missed. A view
- * transition's animations are on the page's pseudo-elements, which no event announces.
+ * transition's animations are on the page's pseudo-elements, which no event announces. A recording
+ * given `on` misses them, since they're on the document's pseudo-elements, not inside `on`: don't
+ * narrow a test of a view transition.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `on` is a DOM element, which no readonly type describes; it's only read.
 export function animationsWithin(ms: number, on?: Element): Promise<readonly Played[]> {
