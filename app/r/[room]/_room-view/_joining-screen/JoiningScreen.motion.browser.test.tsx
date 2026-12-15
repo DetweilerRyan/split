@@ -501,7 +501,9 @@ describe('a change while the person scrolls', () => {
 });
 
 describe('what stays over the names', () => {
-  // Not in WebKit until #415: there, the note draws lighter mid-slide.
+  // Not in WebKit: Playwright's Linux WebKit draws no `::view-transition-new` image, so its
+  // screenshot can't see the note's snapshot, as docs/engineering/testing/motion-testing.md says
+  // (#415). A real iPhone is #394's to check.
   it.skipIf(server.browser === 'webkit')(
     'draws the pinned note over the names as they slide under it',
     async () => {
