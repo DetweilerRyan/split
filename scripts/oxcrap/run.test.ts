@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { CODE_FILES } from './config.ts';
+import { parseAliases } from './aliases.ts';
 import { type Host, isUrl, listing, outcome, outside, resolveImport, run, USAGE } from './run.ts';
 
 // run.ts over files in memory. The feature contract in features/ checks the real program end to
@@ -342,6 +343,34 @@ describe('run', () => {
     );
   });
 
+  it('counts a lookup table a file imports through an alias the tsconfig.json beside the config gives', () => {
+    const kinds = `export const KINDS = { ${Array.from({ length: 11 }, (_, i) => `k${i}: () => ${i}`).join(', ')} };\n`;
+    const grade =
+      "import { KINDS } from '@/kinds';\nexport function grade(k: string) {\n  return KINDS[k]();\n}\n";
+    const code = { '/repo/lib/kinds.ts': kinds, '/repo/src/grade.ts': grade };
+    const files = { ...code, '/repo/coverage.json': report(code) };
+    const times = { '/repo/coverage.json': 2 };
+    const args = ['--coverage', 'coverage.json', 'src'];
+    const tsconfig = '{ "compilerOptions": { "paths": { "@/*": ["./lib/*"] } } }';
+    expect(oxcrap(args, { ...files, '/repo/tsconfig.json': tsconfig }, times).stdout[0]).toContain(
+      'src/grade.ts:2:8: grade: CRAP 156, complexity 12, coverage 0%',
+    );
+    // Without it, `@/kinds` is a package's name, so the table isn't followed.
+    expect(oxcrap(args, files, times).stdout).toEqual(['No CRAP findings.']);
+  });
+
+  it('refuses a tsconfig.json beside the config that isn’t JSON with comments', () => {
+    const { files, times } = project();
+    const broken = { ...files, '/repo/tsconfig.json': '{ "compilerOptions": ' };
+    expect(oxcrap(['--coverage', 'coverage.json', 'src'], broken, times)).toEqual({
+      status: 1,
+      stdout: [],
+      stderr: [
+        '"tsconfig.json" isn\'t valid JSON with comments, so oxCrap can\'t read its import aliases.',
+      ],
+    });
+  });
+
   it('refuses files that match nothing', () => {
     const files = {
       '/repo/.oxcraprc.json': '{ "coverage": "coverage.json" }',
@@ -513,6 +542,49 @@ describe('resolveImport', () => {
     ['./missing', undefined],
   ])('%s from src/grade.ts is %s', (from, expected) => {
     expect(resolveImport(files, '/repo/src/grade.ts', from)).toBe(expected);
+  });
+
+  const aliases = parseAliases(
+    '{ "compilerOptions": { "paths": { "@/*": ["./missing/*", "./src/*"], "~": ["./src/lib"] } } }',
+    '/repo',
+  );
+
+  it.each([
+    ['@/kinds', '/repo/src/kinds.ts'],
+    ['@/kinds.js', '/repo/src/kinds.ts'],
+    ['@/lib', '/repo/src/lib/index.ts'],
+    ['@/widgets', '/repo/src/widgets/index.tsx'],
+    ['~', '/repo/src/lib/index.ts'],
+    ['@/missing', undefined],
+    ['./kinds', '/repo/src/kinds.ts'],
+  ])('%s through an alias from src/grade.ts is %s', (from, expected) => {
+    expect(resolveImport(files, '/repo/src/grade.ts', from, aliases)).toBe(expected);
+  });
+
+  it.each(['kinds', 'vendor/./kinds', '.kinds', '/repo/src/kinds'])(
+    'names no file for %s, which is no relative path, even beside a file it could name',
+    (from) => {
+      const beside = host({
+        '/repo/src/kinds.ts': '',
+        '/repo/src/vendor/kinds.ts': '',
+        '/repo/src/.kinds.ts': '',
+      });
+      expect(resolveImport(beside, '/repo/src/grade.ts', from, aliases)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ['.', '/repo/src/index.ts'],
+    ['..', '/repo/index.ts'],
+  ])('%s from src/grade.ts is the folder’s index, %s', (from, expected) => {
+    const indexes = host({ '/repo/src/index.ts': '', '/repo/index.ts': '' });
+    expect(resolveImport(indexes, '/repo/src/grade.ts', from)).toBe(expected);
+  });
+
+  it('names no file for a package, even beside a file of its name', () => {
+    expect(resolveImport(files, '/repo/src/grade.ts', 'kinds', aliases)).toBeUndefined();
+    expect(resolveImport(files, '/repo/src/grade.ts', 'kinds')).toBeUndefined();
+    expect(resolveImport(files, '/repo/src/grade.ts', '@/kinds')).toBeUndefined();
   });
 });
 

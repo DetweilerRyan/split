@@ -277,9 +277,10 @@ function passedToCall(node: AstNode, parent: AstNode) {
 }
 
 /**
- * A file's functions, comments and simple statements. `imported(from)` gives what the module a
- * relative import names exports, `from` as the file writes it, so the tables and functions it
- * imports count as they do in their own module; with none given, only the file's own do.
+ * A file's functions, comments and simple statements. `imported(from)` gives what the module an
+ * import names exports, relative or aliased, `from` as the file writes it, so the tables and
+ * functions it imports count as they do in their own module; with none given, only the file's own
+ * do.
  */
 export function parse(
   file: string,
