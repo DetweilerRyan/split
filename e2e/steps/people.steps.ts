@@ -4,7 +4,6 @@ import { Given, Then, When } from '../screenplay/fixtures';
 import { expect } from '../screenplay/matchers';
 import { NamesInOrder, PeopleOnTheReceipt } from '../screenplay/questions';
 import {
-  ChangeToAnother,
   Claim,
   GetTheConnectionBack,
   HearTheyWereRemoved,
@@ -47,13 +46,6 @@ Given(
     await claimer.attemptsTo(LoseTheConnection, Claim(item));
     await actorCalled(remover).attemptsTo(RemoveFromTheReceipt(removed));
     await claimer.attemptsTo(GetTheConnectionBack, HearTheyWereRemoved);
-  },
-);
-
-When(
-  '{word} changes who they are on the receipt to another {string}',
-  async ({ actorCalled }, person: string, name: string) => {
-    await actorCalled(person).attemptsTo(ChangeToAnother(name));
   },
 );
 

@@ -55,7 +55,7 @@ Feature: Know which receipt you're splitting, on any phone
 
     Scenario: Who you are and sharing stay in reach at the end of a long receipt
       When Alice moves down to the last item
-      Then Alice can still reach who's at the table, the room's menu and Share
+      Then Alice can still reach who they are, the room's menu and Share
 
     Scenario: Editing stays in the room's menu at the end of a long receipt
       When Alice moves down to the last item
