@@ -6,6 +6,7 @@ import type { Actor, Notes, Task } from './actor';
 import {
   ItemRow,
   JoiningScreen,
+  NameField,
   NameToChoose,
   ReceiptHeading,
   NameTheirPhoneRemembers,
@@ -499,7 +500,7 @@ export function JoinFullRoomOf(host: Actor): Task {
 }
 
 /** The windows the room opens over itself, in the words of the people at the table. */
-export const roomWindows = ['share', 'restaurant details', "who's at the table"] as const;
+export const roomWindows = ['share', 'restaurant details', 'who you are'] as const;
 export type RoomWindow = (typeof roomWindows)[number];
 
 /** Opens the ⋮ menu in the room's bar. */
@@ -529,7 +530,7 @@ function opening(
         open: (it) => chooseFromMenu(it, 'Restaurant details Address, phone and website'),
         title: /.+/,
       };
-    case "who's at the table":
+    case 'who you are':
       // From the menu, whose item is named the same whatever name the actor is shown by.
       return {
         open: (it) => chooseFromMenu(it, /^Change who you are/),
@@ -645,13 +646,103 @@ export async function HearTheyWereRemoved(actor: Actor): Promise<void> {
   await expect(actor.answer(JoiningScreen)).toBeVisible();
 }
 
-/** Removes `name` from the people on the receipt, from the window of who's at the table. */
+/** Waits until the room's page called `title` shows, by the heading in its bar. */
+function SeeThePage(title: string | Readonly<RegExp>): Task {
+  return async (actor) => {
+    await expect(actor.page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  };
+}
+
+/** Opens the People page from who had the meal, under the room's heading. */
+export async function OpenThePeoplePage(actor: Actor): Promise<void> {
+  await actor.page.getByRole('link', { name: 'People on this bill', exact: true }).click();
+  await SeeThePage('People on this bill')(actor);
+}
+
+/**
+ * `name` as a pattern that matches it whole, whatever characters it holds, and followed by "You, on
+ * this phone" where it's the actor's own.
+ */
+function whole(name: string): RegExp {
+  const escaped = name.replaceAll(/[.*+?^$|()[\]{}\\]/g, String.raw`\$&`);
+  return new RegExp(`^${escaped}(?: You, on this phone)?$`);
+}
+
+/** Opens the page of `name`, from their row on the People page. */
+export function OpenPersonPage(name: string): Task {
+  return async (actor) => {
+    await OpenThePeoplePage(actor);
+    await actor.page.getByRole('link', { name: whole(name) }).click();
+    await SeeThePage(whole(name))(actor);
+  };
+}
+
+/** Opens the page that adds someone, from the People page. */
+export async function OpenTheAddPage(actor: Actor): Promise<void> {
+  await OpenThePeoplePage(actor);
+  await actor.page.getByRole('link', { name: 'Add someone', exact: true }).click();
+  await SeeThePage('Add someone')(actor);
+}
+
+/** The pages of the room beside the room itself, in the words of the people at the table. */
+export const roomPagePattern = /the People page|the page that adds someone|[A-Z][\w.]*'s page/;
+
+/** Opens one of the room's pages, named as `roomPagePattern` names it, and waits until it shows. */
+export function OpenRoomPage(page: string): Task {
+  if (page === 'the People page') return OpenThePeoplePage;
+  if (page === 'the page that adds someone') return OpenTheAddPage;
+  return OpenPersonPage(page.replace(/'s page$/, ''));
+}
+
+/** Leaves the People page by Back, and waits until the room shows. */
+async function BackToTheRoom(actor: Actor): Promise<void> {
+  await actor.page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(actor.page.getByRole('banner')).toBeVisible();
+}
+
+/** Opens the page of `name`, and types `newName` over their name, without saving it. */
+export function StartRenaming(name: string, newName: string): Task {
+  return async (actor) => {
+    await OpenPersonPage(name)(actor);
+    await actor.answer(NameField).fill(newName);
+  };
+}
+
+/**
+ * Renames `name` to `newName` on their page, saves it, and goes back to the room, through the
+ * People page Save returns to.
+ */
+export function Rename(name: string, newName: string): Task {
+  return async (actor) => {
+    await StartRenaming(name, newName)(actor);
+    await actor.page.getByRole('button', { name: 'Save', exact: true }).click();
+    await SeeThePage('People on this bill')(actor);
+    await BackToTheRoom(actor);
+  };
+}
+
+/** Adds someone named `name` on the page that adds someone, and goes back to the room. */
+export function AddSomeone(name: string): Task {
+  return async (actor) => {
+    await OpenTheAddPage(actor);
+    await actor.answer(NameField).fill(name);
+    await actor.page.getByRole('button', { name: 'Add', exact: true }).click();
+    await SeeThePage('People on this bill')(actor);
+    await BackToTheRoom(actor);
+  };
+}
+
+/**
+ * Removes `name` from the people on the receipt, from their page, and goes back to the room, or,
+ * having removed themselves, waits for the joining screen.
+ */
 export function RemoveFromTheReceipt(name: string): Task {
   return async (actor) => {
-    await OpenWindow("who's at the table")(actor);
-    const window = actor.page.getByRole('dialog', { name: 'Who are you on this bill?' });
-    await window.getByRole('button', { name: `Remove ${name}`, exact: true }).click();
-    await window.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(window).toBeHidden();
+    await OpenPersonPage(name)(actor);
+    await actor.page.getByRole('button', { name: 'Remove from the bill', exact: true }).click();
+    await actor.page.getByRole('button', { name: 'Remove', exact: true }).click();
+    const people = actor.page.getByRole('heading', { level: 1, name: 'People on this bill' });
+    await expect(people.or(actor.answer(JoiningScreen))).toBeVisible();
+    if (await people.isVisible()) await BackToTheRoom(actor);
   };
 }
