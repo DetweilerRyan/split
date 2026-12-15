@@ -7,3 +7,6 @@ ae6eb79c16c05969380553d24fa3d16a90fbe27a
 
 # Sort Tailwind classes with oxfmt (#319)
 d100607b915485fcfe9b9662e961bda1233cdb84
+
+# Sort imports with oxfmt (#412)
+5a7451a7b504877652ba4829eaf92b0bf8eb227e
