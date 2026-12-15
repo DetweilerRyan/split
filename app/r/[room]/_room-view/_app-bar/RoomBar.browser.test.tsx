@@ -1,23 +1,17 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { type Locator, commands, page, userEvent } from 'vitest/browser';
+import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 import { RoomBar } from './RoomBar';
-import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
-
-/** How long the room's status must stay the same before it's announced, as a test sets it. */
-const STATUS_SETTLES_MS = 2000;
-
-const alexandria = {
-  id: personIdFor('alexandria'),
-  name: 'Alexandria',
-  number: null,
-  colorIdx: 0,
-} as const;
-
-const table = ['Bea', 'Carlo', 'Dana', 'Eli', 'Fran', 'Gio', 'Hana', 'Ivo', 'Jun'].map(
-  (name, index) => ({ id: String(index + 1), name }),
-);
+import {
+  type Props,
+  STATUS_SETTLES_MS,
+  alexandria,
+  handlers,
+  online,
+  renderBar,
+  table,
+} from './RoomBar.testing';
 
 /** `count` people besides you, the first of them the table's. */
 function crowd(count: number) {
@@ -27,60 +21,9 @@ function crowd(count: number) {
   }));
 }
 
-/** Online, with the first `count` of the table here. */
-function online(count: number) {
-  return { status: 'online', here: table.slice(0, count) } as const;
-}
-
-type Props = Parameters<typeof RoomBar>[0];
-
-function handlers() {
-  return { onIdentity: vi.fn(), onEdit: vi.fn(), onShare: vi.fn(), onDetails: vi.fn() };
-}
-
-async function renderBar(props: Partial<Props> = {}) {
-  const actions = handlers();
-  // It stands still until a test advances it, so a status is announced only when a test says.
-  const scheduler = fakeScheduler();
-  const all: Props = {
-    you: alexandria,
-    whoIsHere: online(2),
-    editing: false,
-    ...actions,
-    scheduler,
-    statusSettlesMs: STATUS_SETTLES_MS,
-    ...props,
-  };
-  const screen = await render(<RoomBar {...all} />);
-  return {
-    screen,
-    /** What the stack of faces in Share draws, left to right: each initial, then any +N. */
-    circles: () =>
-      screen
-        .getByTestId('share-circle')
-        .elements()
-        .map((circle) => circle.getAttribute('data-label')),
-    ...actions,
-    bar: screen.getByRole('banner'),
-    /** The status a screen reader hears. */
-    status: screen.getByRole('banner').getByRole('status'),
-    rerender: (next: Partial<Props>) => screen.rerender(<RoomBar {...all} {...next} />),
-    /** Lets `ms` pass on the scheduler that times the status. */
-    wait: (ms: number) => {
-      scheduler.advance(ms);
-    },
-  };
-}
-
 /** How wide the word "Share" is drawn in Share: 1px or less when it's only there to be read. */
 function wordWidth(bar: Locator) {
   return bar.getByText('Share', { exact: true }).element().getBoundingClientRect().width;
-}
-
-/** Turns reduced motion on for this test, and off again after it. */
-async function reduceMotion() {
-  await commands.emulateReducedMotion(true);
-  onTestFinished(() => commands.emulateReducedMotion(false));
 }
 
 describe('RoomBar', () => {
@@ -174,18 +117,6 @@ describe('RoomBar', () => {
       const { circles, rerender } = await renderBar({ whoIsHere: online(3) });
       await rerender({ whoIsHere: { status: 'online', here: table.slice(1, 3) } });
       await vi.waitFor(() => expect(circles()).toStrictEqual(['C', 'D']));
-    });
-
-    it('with reduced motion, takes a face away at once and shows a new one without animating', async () => {
-      await reduceMotion();
-      const { screen, circles, rerender } = await renderBar({ whoIsHere: online(2) });
-      await rerender({ whoIsHere: { status: 'online', here: table.slice(1, 3) } });
-      await vi.waitFor(() => expect(circles()).toStrictEqual(['C', 'D']), {
-        timeout: 100,
-      });
-      const joined = screen.getByTestId('share-circle').last().element();
-      expect(getComputedStyle(joined).animationName).toBe('none');
-      expect(getComputedStyle(joined.parentElement ?? joined).transitionProperty).toBe('none');
     });
   });
 
@@ -297,14 +228,6 @@ describe('RoomBar', () => {
     await expect
       .element(strip)
       .toHaveTextContent('Offline. Your changes will sync when you reconnect.');
-  });
-
-  it('shows the offline message at once with reduced motion', async () => {
-    await reduceMotion();
-    const { bar } = await renderBar({ whoIsHere: { status: 'offline', wereHere: [] } });
-    expect(getComputedStyle(bar.getByTestId('offline-strip').element()).transitionProperty).toBe(
-      'none',
-    );
   });
 
   it.each([

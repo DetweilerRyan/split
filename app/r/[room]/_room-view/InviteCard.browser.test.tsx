@@ -1,5 +1,5 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { commands, userEvent } from 'vitest/browser';
+import { describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import type { ReactNode } from 'react';
 import { participantNamed } from '@/sync/receiptStore.testing';
@@ -7,8 +7,7 @@ import { qrSvgPath } from '@/utils/qr';
 import { RoomBar } from './_app-bar/RoomBar';
 import { InviteCard } from './InviteCard';
 import { fakeScheduler } from '@/utils/scheduler.testing';
-
-const url = 'https://split.example/r/trattoria-luigi-7f3k';
+import { renderCard, url } from './InviteCard.testing';
 
 /** The card's name, as one button: its words. */
 const card =
@@ -16,12 +15,6 @@ const card =
 
 /** The slim row's name, once the card is hidden: its words. */
 const rowName = 'Invite the table Show QR';
-
-async function renderCard() {
-  const onShare = vi.fn();
-  const screen = await render(<InviteCard url={url} onShare={onShare} shortLinkKeeps={8} />);
-  return { screen, onShare };
-}
 
 const others = ['Bea', 'Carlo', 'Dana'].map((name, index) => ({ id: String(index + 1), name }));
 
@@ -268,18 +261,5 @@ describe('InviteCard', () => {
     expect(box()).toStrictEqual(first);
     await screen.rerender(roomTop(3, card));
     expect(box()).toStrictEqual(first);
-  });
-
-  it('animates the change, and changes at once with reduced motion', async () => {
-    const { screen } = await renderCard();
-    const form = screen
-      .getByRole('button', { name: 'Hide invite' })
-      .element()
-      .closest('.duration-300');
-    expect(getComputedStyle(form ?? document.body).transitionDuration).toBe('0.3s');
-
-    await commands.emulateReducedMotion(true);
-    onTestFinished(() => commands.emulateReducedMotion(false));
-    expect(getComputedStyle(form ?? document.body).transitionProperty).toBe('none');
   });
 });

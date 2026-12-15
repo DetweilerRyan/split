@@ -11,7 +11,7 @@
     "start": "next start",
     "storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook dev -p 6006 --host 0.0.0.0 --ci",
     "build-storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build -o storybook-static --quiet",
-    "test": "vitest run --project unit --project browser && vitest run --project real --project polyfill --project storybook --coverage.enabled=false --passWithNoTests",
+    "test": "vitest run --project unit --project browser --project motion && vitest run --project real --project polyfill --project storybook --coverage.enabled=false --passWithNoTests",
     "test:tooling": "vitest run -c vitest.tooling.config.ts && vitest run -c vitest.tooling-real.config.ts && bddgen -c scripts/oxcrap/features/playwright.config.ts && playwright test -c scripts/oxcrap/features/playwright.config.ts",
     "test:mutation": "node scripts/mutation.ts",
     "test:mutation:changed": "node scripts/mutation.ts --changed",

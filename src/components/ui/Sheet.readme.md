@@ -153,7 +153,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
   - the keyboard shortening the screen and a tap mid-rise;
   - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when its opener is tapped.
 - **[`Sheet.escape.browser.test.tsx`](Sheet.escape.browser.test.tsx)** checks Escape on a fresh page, pressed twice, with and without a question.
-- **[`Sheet.reduced-motion.browser.test.tsx`](Sheet.reduced-motion.browser.test.tsx)** checks it opens and closes at once under reduced motion.
+- **[`Sheet.motion.browser.test.tsx`](Sheet.motion.browser.test.tsx)** checks it opens and closes at once under reduced motion.
 - **[`Sheet.stories.tsx`](Sheet.stories.tsx)** shows it open, with "Done", and with long content, at 390px and 320px, and axe checks each story.
 
 ## Changing this document

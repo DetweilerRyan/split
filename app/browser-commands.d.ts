@@ -1,4 +1,4 @@
-// The commands vitest.config.ts gives the `browser` project's tests, through `commands` from
+// The commands vitest.config.ts gives the `browser` and `motion` projects' tests, through `commands` from
 // `vitest/browser`.
 export {};
 
