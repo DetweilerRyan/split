@@ -1130,3 +1130,39 @@ describe('ambient/no-global-declarations, from scripts/lint/ambient.ts', () => {
     ]);
   });
 });
+
+describe('motion/no-wait, from scripts/lint/motion.ts', () => {
+  /** A test that sleeps, on its second line. */
+  const sleeps =
+    'export async function slept() {\n  await new Promise((resolve) => setTimeout(resolve, 600));\n}\n';
+
+  /** The motion plugin's problems among `files`' problems. */
+  function motionProblems(files: Readonly<Record<string, string>>) {
+    return lint(files).problems.filter((problem) => problem.includes('[motion('));
+  }
+
+  it('reports a wait of its own in a motion test, of either extension, at any depth', () => {
+    expect(
+      motionProblems({
+        'app/Card.motion.browser.test.ts': sleeps,
+        'app/r/[room]/Card.motion.browser.test.tsx': sleeps,
+      }),
+    ).toEqual([
+      'app/Card.motion.browser.test.ts:2 [motion(no-wait)]',
+      'app/Card.motion.browser.test.ts:2 [motion(no-wait)]',
+      'app/r/[room]/Card.motion.browser.test.tsx:2 [motion(no-wait)]',
+      'app/r/[room]/Card.motion.browser.test.tsx:2 [motion(no-wait)]',
+    ]);
+  });
+
+  it('leaves other tests and the helpers motion tests import alone', () => {
+    expect(
+      motionProblems({
+        'app/Card.browser.test.tsx': sleeps,
+        'app/Card.reduced-motion.browser.test.tsx': sleeps,
+        'app/Card.testing.ts': sleeps,
+        'app/Card.test.ts': sleeps,
+      }),
+    ).toEqual([]);
+  });
+});
