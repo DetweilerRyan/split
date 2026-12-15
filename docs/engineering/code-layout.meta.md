@@ -80,10 +80,10 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
 - **Private `_` folders stay relative,** as #138 proposed: they keep a module's parts beside it, so a relative path to them is short and moves with the module.
 - **[#411](https://github.com/DetweilerRyan/split/pull/411) rewrote `src/`'s imports on 2026-12-15:** 99 `../` imports, tests, stories and test helpers included. By then no file in `app/` imported `src/` by a relative path.
 - **oxCrap follows an import through the alias** from #411 on, since it counts a lookup table imported from another module. [Its sidecar](../../scripts/oxcrap/oxcrap.meta.md#imports-through-a-tsconfig-alias-are-followed) says how.
-- **Not settled by the owner, as of 2026-12-15,** and asked on #138:
-  - how `app/`'s folders import each other, since `@/` maps only to `src/`;
-  - whether `scripts/`, `e2e/` and `.storybook/` follow the rule, when Node runs much of `scripts/` directly, without `tsconfig.json`'s `paths`;
-  - whether `npm run lint` checks the rule, with oxlint's `no-restricted-imports`. Until then, review holds it.
+- **The owner's answers to #411's open questions,** in the session on 2026-12-15, [recorded on #411](https://github.com/DetweilerRyan/split/pull/411#issuecomment-7742180940):
+  - **"Allow ../ within app/":** no second alias. On 2026-12-15, `app/` had 44 `../` imports, most of them a route's private part importing its parent folder, which the colocation chosen on #108 and #112 keeps short and local. A second alias such as `@app/*` would have needed entries in `tsconfig.json`, Vitest and Storybook, and moving `@/` to the root would have rewritten every `@/` import.
+  - **"scripts/ stays relative":** Node runs `scripts/` directly, without `tsconfig.json`'s `paths`. The seven imports from `e2e/`, `.storybook/` and `app/` that reach `src/` or `e2e/` by a relative path are [#419](https://github.com/DetweilerRyan/split/issues/419)'s.
+  - **Lint: "Yes, follow-up issue",** [#418](https://github.com/DetweilerRyan/split/issues/418). Until it lands, review holds the rule.
 
 ### Shared folders are checked
 
