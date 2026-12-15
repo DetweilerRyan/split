@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
-import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { sheetRises } from '@/components/ui/Sheet.testing';
+import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { IdentityModal } from './IdentityModal';
