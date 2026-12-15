@@ -55,7 +55,13 @@ The sheet was built on [#361](https://github.com/DetweilerRyan/split/issues/361)
 ## Focus
 
 - **Focus moves to the first control when it opens,** its ✕ or "Done", as `showModal` does. Not taken on #367: focusing the dialog itself, since Chrome ignores `autofocus` on a `<dialog>`.
-- **Rising back works out the sheet's styles before it opens again,** found on [#414](https://github.com/DetweilerRyan/split/issues/414) on 2026-12-15. In Playwright's Linux WebKit, a sheet brought back mid-slide left focus on the page's `<body>`. The leaving sheet stays shown, so WebKit keeps its styles from before `inert` came off, and `showModal` picks what to focus by those: everything in it still inert, so it focuses nothing. A plain closed `<dialog>` isn't shown, so WebKit works its styles out afresh and focuses its button. `riseBack` now calls `checkVisibility()`, which works them out, after lifting `inert` and while `data-leaving` still keeps the sheet shown, so its scroll position survives. Chromium focuses the button either way. Not taken: focusing the first control by hand after `showModal`, which would repeat the browser's own choice of what to focus. Playwright's Linux WebKit isn't iOS Safari, so whether an iPhone does the same is unchecked (#394).
+- **Rising back works out the sheet's styles before it opens again,** since [#414](https://github.com/DetweilerRyan/split/issues/414) on 2026-12-15.
+  - **Found:** in Playwright's Linux WebKit, a sheet brought back mid-slide left focus on the page's `<body>`. Chromium focused its first control.
+  - **Why:** a leaving sheet stays shown, so WebKit keeps the styles it worked out while the sheet was inert. `showModal` picks what to focus by those, and finds nothing.
+  - **A plain closed `<dialog>` focuses fine,** since it isn't shown, so WebKit works its styles out afresh.
+  - **The fix:** `riseBack` reads the dialog's `clientHeight` after lifting `inert`, which works the styles out in every engine. `checkVisibility()` did too, but Safari has it only since 17.4.
+  - **Not taken:** focusing the first control by hand after `showModal`, which would repeat the browser's own choice.
+  - **Unchecked on an iPhone:** Playwright's Linux WebKit isn't iOS Safari (#394).
 - **`focusOnClose` takes a ref, not a callback,** so it works whether the sheet closes itself or its caller unmounts it.
 - **Focus returns as the sheet starts leaving,** not once it's gone, since the dialog closes then. Browser tests check, while it's still on screen, that focus is on the opener, that no dialog is in the accessibility tree, and that Tab reaches the page.
 - **Arrow Up, Page Up and Home do nothing when they'd scroll the dialog itself.** One press scrolled the sheet away and closed it, which #367's review found.

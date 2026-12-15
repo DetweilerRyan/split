@@ -110,6 +110,47 @@ async function untilStill(locator: Locator) {
   return tops.at(-1);
 }
 
+/**
+ * Taps `opener` in the page, at once, at the first scroll that carries `heading` below `below` as
+ * the sheet slides away, and gives where `heading` is just after the tap. A tap through
+ * `userEvent` is a round trip to Playwright, which WebKit's slide, about 250 ms, can outlast under
+ * load. This listens on the window as the scroll comes down to the sheet, so the tap lands before
+ * the sheet hears that scroll, and before it can be gone.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- elements are DOM nodes, which a readonly type can't describe.
+function tapAsItSlidesPast(heading: Element, below: number, opener: HTMLElement): Promise<number> {
+  return new Promise((resolve) => {
+    function scrolled() {
+      if (heading.getBoundingClientRect().top <= below) return;
+      window.removeEventListener('scroll', scrolled, true);
+      // Not `userEvent`, which can't tap at a given scroll: testing conventions ask for it, but
+      // its round trip lets the slide end first under load (#414's review).
+      opener.click();
+      resolve(heading.getBoundingClientRect().top);
+    }
+    window.addEventListener('scroll', scrolled, true);
+  });
+}
+
+/** Brings a sheet back as it slides away, and gives where its heading was just after the tap. */
+async function riseBackMidSlide({
+  sheet,
+  heading,
+  opener,
+  openTop,
+}: {
+  readonly sheet: Locator;
+  readonly heading: Locator;
+  readonly opener: Locator;
+  readonly openTop: number | undefined;
+}) {
+  const openerElement = opener.element();
+  assert(openerElement instanceof HTMLElement);
+  const tapped = tapAsItSlidesPast(heading.element(), (openTop ?? 0) + 20, openerElement);
+  await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+  return tapped;
+}
+
 type PageProps = {
   readonly onClose: () => void;
   readonly onGone: () => void;
@@ -560,17 +601,34 @@ describe('Sheet', () => {
   });
 
   it('rises again from where it is when its opener is tapped as it slides away', async () => {
-    const { sheet, heading, opener, openTop, onGone } = await openSheet({ content: rows });
-    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
-    await expect
-      .poll(() => heading.element().getBoundingClientRect().top)
-      .toBeGreaterThan((openTop ?? 0) + 20);
-    await userEvent.click(opener);
-    // Read at once: it carries on from part way down, rather than jumping open.
-    expect(heading.element().getBoundingClientRect().top).toBeGreaterThan((openTop ?? 0) + 5);
+    const opened = await openSheet({ content: rows });
+    const { sheet, heading, openTop, onGone } = opened;
+    const tappedAt = await riseBackMidSlide(opened);
+    // It carries on from part way down, rather than jumping open.
+    expect(tappedAt).toBeGreaterThan((openTop ?? 0) + 5);
     await expectStillOpen(heading, openTop);
     expect(onGone).not.toHaveBeenCalled();
     await expect.element(sheet.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('keeps the page behind it from being reached by Tab again once it rises back', async () => {
+    const opened = await openSheet({ content: rows });
+    const { screen, heading, opener, openTop } = opened;
+    await riseBackMidSlide(opened);
+    await expectStillOpen(heading, openTop);
+    const behind = [
+      opener,
+      screen.getByRole('textbox', { name: 'Your name' }),
+      screen.getByRole('button', { name: 'Save draft' }),
+      screen.getByRole('button', { name: 'Drop the sheet' }),
+    ].map((locator) => locator.element());
+    // Back from its first control, as well as on from its last: the page comes before it.
+    for (const keys of ['{Shift>}{Tab}{/Shift}', '{Tab}']) {
+      for (let press = 0; press < 5; press += 1) {
+        await userEvent.keyboard(keys);
+        expect(behind).not.toContain(document.activeElement);
+      }
+    }
   });
 
   it('finishes closing when the page grows while it slides away, as a phone’s keyboard goes', async () => {
