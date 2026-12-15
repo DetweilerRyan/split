@@ -2,8 +2,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 
 import { type Participant, shownName } from '@/domain/receipt/roomSnapshot';
 
+import { type Here, PersonCircle, hereWords, initial } from '../PersonCircle';
 import { ShownName } from '../ShownName';
-import { type Here, PersonCircle, hereWords, initial } from './NameRow';
 
 /**
  * The name this phone remembers, as the receipt has it now:
