@@ -55,7 +55,7 @@ Why the rules in [motion testing](motion-testing.md) are as they are, where they
 - **The cost, measured on 2026-12-15** in the sandbox, 16 cores, at a load average under 1.5, two runs each:
   - **`vitest run --project unit --project browser`, as `npm test`'s first pass ran before:** 64.3 and 64.6 seconds, with the motion files among the browser project's.
   - **`vitest run --project unit --project browser --project motion`, as it runs now:** 88.7 and 88.0 seconds, about 24 seconds more.
-  - **The motion project alone:** 32 seconds, 34 tests in 6 files, most of it the joining screen's 18 seconds and the people's cards' 8, whose recording windows are fixed.
+  - **The motion project alone:** 32 to 33 seconds, 35 tests in 6 files, most of it the joining screen's 18 seconds and the people's cards' 8, whose recording windows are fixed.
 - **`npm test` runs it, in its first pass,** with `unit` and `browser`. So the definition of done, which runs `npm test`, covers it with no new script, and its coverage joins the report oxCrap reads, as the motion tests' did in `browser`.
 - **Options not taken:**
   - **A script of its own, such as `npm run test:motion`,** which the definition of done would then have to list. A second Vitest run would also write a second coverage report, emptying the first.
