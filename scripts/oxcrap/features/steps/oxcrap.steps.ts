@@ -14,6 +14,7 @@ import {
   runsTests,
   runsVitest,
   runsTheCheck,
+  writesAliasedTable,
   writesFile,
   writesFileWithByteOrderMark,
   writesFileWithNoFunctions,
@@ -88,6 +89,13 @@ Given(
   '{word} has a file {string}:',
   ({ actorCalled }, name: string, path: string, text: string) => {
     actorCalled(name).attemptsTo(writesFile(path, text));
+  },
+);
+
+Given(
+  '{word} has a table {string} of {int} handlers in {string}, behind the alias {string}',
+  ({ actorCalled }, name: string, table: string, handlers: number, path: string, alias: string) => {
+    actorCalled(name).attemptsTo(writesAliasedTable(table, handlers, path, alias));
   },
 );
 

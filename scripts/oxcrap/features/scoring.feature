@@ -88,14 +88,7 @@ Feature: Scoring functions
       """
 
   Scenario: A table imported through the tsconfig.json's alias still counts its cases
-    Given Dana has a file "tsconfig.json":
-      """
-      { "compilerOptions": { "paths": { "@/*": ["./lib/*"] } } }
-      """
-    And Dana has a file "lib/rules.ts":
-      """
-      export const RULES = { k0: () => 0, k1: () => 1, k2: () => 2, k3: () => 3, k4: () => 4, k5: () => 5, k6: () => 6, k7: () => 7, k8: () => 8, k9: () => 9 };
-      """
+    Given Dana has a table "RULES" of 10 handlers in "lib/rules.ts", behind the alias "@/*"
     And Dana has a file "src/grade.ts", which the tests ran none of:
       """
       import { RULES } from '@/rules';
