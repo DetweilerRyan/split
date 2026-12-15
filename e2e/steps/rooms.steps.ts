@@ -118,7 +118,7 @@ When('{word} moves/moved down to the last item', async ({ actorCalled }, person:
 });
 
 Then(
-  "{word} can still reach who's at the table, the room's menu and Share",
+  "{word} can still reach who they are, the room's menu and Share",
   async ({ actorCalled }, person: string) => {
     const actor = actorCalled(person);
     await expect.poll(() => actor.answer(ControlsOutOfReach)).toStrictEqual([]);

@@ -40,3 +40,4 @@ Feature: Use the room without barriers
         | share              |
         | restaurant details |
         | who's at the table |
+        | who you are        |

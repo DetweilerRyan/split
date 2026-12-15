@@ -277,21 +277,6 @@ export function JoinAsAnother(name: string): Task {
   };
 }
 
-/**
- * Changes who they are, from the window of who's at the table, to `name`, which someone on the
- * receipt already has: asked whether they're that person, they join as another person with it.
- */
-export function ChangeToAnother(name: string): Task {
-  return async (actor) => {
-    await OpenWindow("who's at the table")(actor);
-    const window = actor.page.getByRole('dialog', { name: 'Who are you on this bill?' });
-    await window.getByRole('textbox', { name: 'Your name' }).fill(name);
-    await window.getByRole('button', { name: 'Join', exact: true }).click();
-    await window.getByRole('button', { name: `No, join as another ${name}`, exact: true }).click();
-    await expect(window).toBeHidden();
-  };
-}
-
 /** Whether a join leaves the phone remembering the name, as a scenario says it. */
 export const rememberings = ['remembering it', 'without remembering it'] as const;
 export type Remembering = (typeof rememberings)[number];

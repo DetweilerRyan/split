@@ -33,10 +33,10 @@ Feature: Share a name with someone on the receipt
       Then Carol sees "Carol" and "Carol 2" among the people on the receipt
       And Caroline sees the people on the receipt in the same order as Carol
 
-    Scenario: Someone in the room who changes to a name on the receipt is shown with a number
+    Scenario: Someone in the room who adds a name on the receipt sees it shown with a number
       Given Rob joined the receipt room Claude created with a new name, "Rob"
-      When Rob changes who they are on the receipt to another "Bob"
-      Then Rob is in the room as Bob 2
+      When Rob adds another "Bob" to the people on the receipt
+      Then Rob sees "Bob" and "Bob 2" among the people on the receipt
 
   Rule: A name no longer shared is shown without its number
 

@@ -144,7 +144,7 @@ function isOnScreen(control: Locator): Promise<boolean> {
 export async function ControlsOutOfReach(actor: Actor): Promise<readonly string[]> {
   const bar = actor.page.getByRole('banner');
   const controls: readonly (readonly [string, Locator])[] = [
-    ["who's at the table", actor.answer(YouInTheBar(actor.name))],
+    ['who they are', actor.answer(YouInTheBar(actor.name))],
     ["the room's menu", bar.getByRole('button', { name: 'More actions', exact: true })],
     ['Share', actor.answer(ShareInTheBar)],
   ];
