@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { hostname } from 'node:os';
 import path from 'node:path';
 import { createVitest } from 'vitest/node';
@@ -27,5 +28,26 @@ describe('vitest.config.ts', () => {
       'motion (chromium)': own,
       'storybook (chromium)': own,
     });
+  });
+});
+
+// The Stop hook leaves the motion tests out by setting SPLITSMART_SKIP_MOTION=1 (#409), which only
+// a fresh load of the config reads, so this lists the motion project's files in a Vitest of its own.
+describe("vitest.config.ts's motion project", () => {
+  /** The motion files Vitest finds, with SPLITSMART_SKIP_MOTION set to `skip`. */
+  function motionFiles(skip: string) {
+    const result = spawnSync(
+      process.execPath,
+      ['node_modules/vitest/vitest.mjs', 'list', '--project', 'motion', '--filesOnly'],
+      { encoding: 'utf8', env: { ...process.env, SPLITSMART_SKIP_MOTION: skip } },
+    );
+    return result.stdout.split('\n').filter((line) => line.includes('.motion.browser.test.'));
+  }
+
+  it('runs no files when SPLITSMART_SKIP_MOTION is 1, and every motion file otherwise', () => {
+    expect(motionFiles('1')).toStrictEqual([]);
+    expect(motionFiles('')).toContainEqual(
+      expect.stringContaining('JoiningScreen.motion.browser.test.tsx'),
+    );
   });
 });

@@ -17,7 +17,8 @@ const hookOutput = z.object({
 // named tests-fail exists, `test:tooling` when tooling-fails exists, `check:entry-imports` when
 // entry-imports-fails exists, and `oxcrap:app` and `oxcrap:tooling` print crap-output and exit with
 // crap-status. `test` adds a line to test-runs saying whether it ran the motion tests, and
-// `oxcrap:app` prints crap-without-motion and exits 1 when the last run left them out.
+// `oxcrap:app` prints crap-without-motion and exits 1 when the last run left them out. `test` also
+// fails when motion-fails exists and it ran the motion tests.
 const scripts = {
   lint: 'node -e "if (process.env.LINT_FAILS) { console.log(\'lint: 1 problem\'); process.exit(1) }"',
   test: 'node fake-test.mjs',
@@ -33,6 +34,10 @@ const motion = process.env.SPLITSMART_SKIP_MOTION === '1' ? 'without motion' : '
 appendFileSync('test-runs', motion + '\\n');
 if (existsSync('tests-fail')) {
   console.log('FAIL adds up');
+  process.exit(1);
+}
+if (existsSync('motion-fails') && motion === 'with motion') {
+  console.log('FAIL slides the rows below');
   process.exit(1);
 }
 `;
@@ -67,7 +72,7 @@ function repository() {
     'fake-crap.mjs': fakeCrap,
     'fake-test.mjs': fakeTest,
     '.gitignore':
-      'tests-fail\ntooling-fails\nentry-imports-fails\ncrap-output\ncrap-status\ncrap-without-motion\ntest-runs\n',
+      'tests-fail\ntooling-fails\nentry-imports-fails\ncrap-output\ncrap-status\ncrap-without-motion\ntest-runs\nmotion-fails\n',
     'src/keep.ts': 'export const keep = 1;\n',
   });
   git(cwd, 'init', '--quiet', '--initial-branch=main');
@@ -322,6 +327,24 @@ describe('stop-hook', () => {
     const { context } = hook(cwd, { stop_hook_active: false });
     expect(context).toContain(
       '`npm run oxcrap:app` reports:\nCRAP findings: grade is over the limits.',
+    );
+    expect(context).not.toContain('no motion coverage');
+  });
+
+  it('says the tests fail when the partial run passes but a motion test fails in the full run, whatever it inherits', () => {
+    const cwd = repository();
+    write(cwd, {
+      'src/grade.ts': 'export const grade = 1;\n',
+      'crap-without-motion': 'CRAP findings: slide is over the limits, with no motion coverage.',
+      'motion-fails': '',
+    });
+
+    // Even when the hook inherits the variable, its full run includes the motion tests.
+    const { context } = hook(cwd, { stop_hook_active: false }, { SPLITSMART_SKIP_MOTION: '1' });
+
+    expect(readFileSync(join(cwd, 'test-runs'), 'utf8')).toBe('without motion\nwith motion\n');
+    expect(context).toContain(
+      '`npm test` fails, so it wrote no coverage report and no CRAP score was calculated. Fix the tests first:\nFAIL slides the rows below',
     );
     expect(context).not.toContain('no motion coverage');
   });

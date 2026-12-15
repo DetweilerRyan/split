@@ -135,16 +135,15 @@ function stateFile(root: string, session: string) {
  * of that run instead: no CRAP advice rests on the partial report.
  */
 function appCrap(root: string): string | undefined {
-  for (const env of [{ SPLITSMART_SKIP_MOTION: '1' }, {}]) {
-    const tests = run('npm', ['test', '--silent'], root, env);
+  // The second run sets the variable empty, so one the hook inherited can't skip motion there too.
+  for (const skip of ['1', '']) {
+    const tests = run('npm', ['test', '--silent'], root, { SPLITSMART_SKIP_MOTION: skip });
     if (tests.status !== 0) {
       return `\`npm test\` fails, so it wrote no coverage report and no CRAP score was calculated. Fix the tests first:\n${tail(tests.output, 60)}`;
     }
     const crap = run('npm', ['run', 'oxcrap:app', '--silent'], root);
     if (crap.status === 0) return undefined;
-    if (Object.keys(env).length === 0) {
-      return `\`npm run oxcrap:app\` reports:\n${tail(crap.output, 80)}`;
-    }
+    if (skip === '') return `\`npm run oxcrap:app\` reports:\n${tail(crap.output, 80)}`;
   }
   return undefined;
 }
