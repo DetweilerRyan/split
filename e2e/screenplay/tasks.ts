@@ -401,11 +401,27 @@ export async function OpenTheAppWithoutALink(actor: Actor): Promise<void> {
   await page.goto('/');
 }
 
-/** Opens a room link whose id isn't a room's, and waits to be sent to the home page instead. */
-export async function OpenARoomLinkThatNamesNoRoom(actor: Actor): Promise<void> {
-  const page = await actor.browseTheWeb();
-  await page.goto('/r/not-a-room');
-  await page.waitForURL((url) => url.pathname === '/');
+/** How a room link can be broken on its way to someone, by their names in a scenario. */
+export const linkChanges = ['with one character changed', 'cut short'] as const;
+export type LinkChange = (typeof linkChanges)[number];
+
+/** The room link `link` broken as `change` says: its first character swapped for another, or its last left off. */
+function broken(link: string, change: LinkChange): string {
+  const url = new URL(link);
+  const segment = url.pathname.replace(/^\/r\//, '');
+  const changed =
+    change === 'cut short'
+      ? segment.slice(0, -1)
+      : `${segment.startsWith('A') ? 'B' : 'A'}${segment.slice(1)}`;
+  return `${url.origin}/r/${changed}`;
+}
+
+/** Opens the link another actor's tool call returned, broken as `change` says. */
+export function OpenBrokenRoomLinkFrom(assistant: Actor, change: LinkChange): Task {
+  return async (actor) => {
+    const page = await actor.browseTheWeb();
+    await page.goto(broken(actor.answer(RoomLinkFrom(assistant)), change));
+  };
 }
 
 /** A receipt as an old link carried it, in its hash. */

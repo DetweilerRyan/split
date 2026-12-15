@@ -9,17 +9,38 @@ const base64url = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678
 /** A room id as createRoomId makes it. */
 const roomId = fc.uuid({ version: 4 }).map((uuid) => roomIdSchema.parse(`urn:split:room:${uuid}`));
 
+/** A room's segment, and a place in it from its first character to its last. */
+const segmentAndPlace = fc.tuple(
+  roomId.map((id) => encodeRoomId(id)),
+  fc.nat({ max: 22 }),
+);
+
 /** A room's segment with one character changed to any other a link could hold, as when retyped. */
 const oneCharacterChanged = fc
+  .tuple(segmentAndPlace, fc.constantFrom(...base64url, '+', '/', '=', '.', '~', '%', ' '))
+  .map(([[segment, at], character]) => ({
+    segment,
+    changed: `${segment.slice(0, at)}${character}${segment.slice(at + 1)}`,
+  }));
+
+/** A room's segment with one letter's case flipped, where it has a letter there. */
+const oneCaseFlipped = segmentAndPlace.map(([segment, at]) => {
+  const char = segment.charAt(at);
+  const flipped = char === char.toUpperCase() ? char.toLowerCase() : char.toUpperCase();
+  return { segment, changed: `${segment.slice(0, at)}${flipped}${segment.slice(at + 1)}` };
+});
+
+/** A room's segment with two neighbouring characters swapped, and the two characters. */
+const twoNeighboursSwapped = fc
   .tuple(
-    roomId,
+    roomId.map((id) => encodeRoomId(id)),
     fc.nat({ max: 21 }),
-    fc.constantFrom(...base64url, '+', '/', '=', '.', '~', '%', ' '),
   )
-  .map(([id, at, character]) => {
-    const segment = encodeRoomId(id);
-    return `${segment.slice(0, at)}${character}${segment.slice(at + 1)}`;
-  });
+  .map(([segment, at]) => ({
+    segment,
+    pair: segment.slice(at, at + 2),
+    changed: `${segment.slice(0, at)}${segment.charAt(at + 1)}${segment.charAt(at)}${segment.slice(at + 2)}`,
+  }));
 
 /** `text` base64url-encoded, with or without its padding, as an older link carried a room id. */
 function base64urlOf(text: string, padded: boolean) {
@@ -39,7 +60,7 @@ const notASegment = fc.oneof(
       maxLength: 4,
     })
     .map((suffix) => `split-${suffix}`),
-  fc.tuple(roomId, fc.nat({ max: 21 })).map(([id, cut]) => encodeRoomId(id).slice(0, cut)),
+  fc.tuple(roomId, fc.nat({ max: 22 })).map(([id, cut]) => encodeRoomId(id).slice(0, cut)),
   fc
     .tuple(
       roomId,
@@ -48,19 +69,19 @@ const notASegment = fc.oneof(
     .map(([id, more]) => `${encodeRoomId(id)}${more}`),
 );
 
-/** 22 characters base64url writes, in any order, of which some name a room by chance. */
+/** 23 characters base64url writes, in any order, of which some name a room by chance. */
 const anySegmentShaped = fc.string({
   unit: fc.constantFrom(...base64url),
-  minLength: 22,
-  maxLength: 22,
+  minLength: 23,
+  maxLength: 23,
 });
 
 describe('room URL segments', () => {
-  it('decodes every room id from the segment it encodes to, of 22 base64url characters', () => {
+  it('decodes every room id from the segment it encodes to, of 23 base64url characters', () => {
     fc.assert(
       fc.property(roomId, (id) => {
         const segment = encodeRoomId(id);
-        expect(segment).toMatch(/^[\w-]{22}$/);
+        expect(segment).toMatch(/^[\w-]{23}$/);
         expect(decodeRoomSegment(segment)).toBe(id);
       }),
     );
@@ -68,7 +89,7 @@ describe('room URL segments', () => {
 
   it('decodes a room id only from the one segment that id encodes to', () => {
     fc.assert(
-      fc.property(fc.oneof(oneCharacterChanged, anySegmentShaped, fc.string()), (segment) => {
+      fc.property(fc.oneof(anySegmentShaped, fc.string()), (segment) => {
         const decoded = decodeRoomSegment(segment);
         expect(decoded === null ? null : encodeRoomId(decoded)).toBeOneOf([null, segment]);
       }),
@@ -79,6 +100,27 @@ describe('room URL segments', () => {
     fc.assert(
       fc.property(notASegment, (segment) => {
         expect(decodeRoomSegment(segment)).toBeNull();
+      }),
+    );
+  });
+
+  it("reads no room from a segment with one character changed, or one letter's case flipped", () => {
+    fc.assert(
+      fc.property(fc.oneof(oneCharacterChanged, oneCaseFlipped), ({ segment, changed }) => {
+        expect(decodeRoomSegment(changed)).toBe(
+          changed === segment ? decodeRoomSegment(segment) : null,
+        );
+      }),
+    );
+  });
+
+  // Luhn mod 64 misses a swap only of the characters worth 0 and 63, which add the same either way.
+  it('reads no room from a segment with two neighbours swapped, unless they are A and _', () => {
+    fc.assert(
+      fc.property(twoNeighboursSwapped, ({ segment, pair, changed }) => {
+        const decoded = decodeRoomSegment(changed);
+        const missed = changed === segment || pair === 'A_' || pair === '_A';
+        expect(decoded).toBe(missed ? decoded : null);
       }),
     );
   });

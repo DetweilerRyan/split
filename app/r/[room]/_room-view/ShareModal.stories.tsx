@@ -15,7 +15,7 @@ const meta = {
     );
   },
   args: {
-    url: 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAg',
+    url: 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAgS',
     open: true,
     onClose: fn(),
     onGone: fn(),

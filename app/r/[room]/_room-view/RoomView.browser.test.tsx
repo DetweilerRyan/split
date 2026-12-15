@@ -519,7 +519,7 @@ describe('RoomView', () => {
 
   it("opens the same share dialog from the invite card, which shows the room's link", async () => {
     const { button, dialog } = await renderRoom();
-    const link = 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAw';
+    const link = 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAwy';
     await button(`Invite with ${link}`);
     await expect.element(dialog('Share').getByText(`Link ${link}`)).toBeVisible();
   });
@@ -533,7 +533,7 @@ describe('RoomView', () => {
 
   it("opens the share dialog from the bar with the room's link, copies it, and closes", async () => {
     const { button, dialog, clipboard } = await renderRoom();
-    const link = 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAw';
+    const link = 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAwy';
     await button('Share');
     await expect.element(dialog('Share').getByText(`Link ${link}`)).toBeVisible();
     await button('Copy link');
@@ -551,7 +551,7 @@ describe('RoomView', () => {
     expect(copied).toContain('Trattoria Da Enzo');
     expect(copied).toContain('10,00\u00a0€');
     expect(copied).not.toContain('€10.00');
-    expect(copied).not.toContain('/r/XhoMLXs_ShmMbgAAAAAAAw');
+    expect(copied).not.toContain('/r/XhoMLXs_ShmMbgAAAAAAAwy');
   });
 
   it('shows the editor, and gives the items editing, while editing from the bar', async () => {

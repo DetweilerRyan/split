@@ -10,32 +10,44 @@ import {
 
 const uuid = '3f2b1c4d-1111-4222-8333-444455556666';
 const roomId = createRoomId(() => uuid);
-/** The 16 bytes of `uuid`, base64url-encoded. */
-const segment = 'PyscTRERQiKDM0REVVVmZg';
+/** The 16 bytes of `uuid`, base64url-encoded, then their check character, `f`. */
+const segment = 'PyscTRERQiKDM0REVVVmZgf';
 
 describe('room URL segments', () => {
-  it("encodes a room id as its UUID's 16 bytes, base64url-encoded, and decodes it back", () => {
+  it("encodes a room id as its UUID's 16 bytes, base64url-encoded, then a check character, and decodes it back", () => {
     expect(encodeRoomId(roomId)).toBe(segment);
     expect(decodeRoomSegment(segment)).toBe(roomId);
   });
 
   it.each([
-    ['its version digit changed', 'PyscTRERAiKDM0REVVVmZg'],
-    ['its variant changed', 'PyscTRERQiLDM0REVVVmZg'],
-    ['bits set past the UUID in its last character', 'PyscTRERQiKDM0REVVVmZh'],
-    ['a character that base64url never uses', 'PyscTRERQiKDM0REVVV+Zg'],
+    ['a character changed', 'QyscTRERQiKDM0REVVVmZgf'],
+    ['two neighbours swapped', 'yPscTRERQiKDM0REVVVmZgf'],
+    ['its check character changed', 'PyscTRERQiKDM0REVVVmZga'],
+  ])(
+    'reads no room from a segment with %s, whose check character no longer matches',
+    (_case, mistyped) => {
+      expect(decodeRoomSegment(mistyped)).toBeNull();
+    },
+  );
+
+  // Each segment's check character matches its first 22 characters, so only the UUID's rules refuse it.
+  it.each([
+    ['its version digit changed', 'PyscTRERAiKDM0REVVVmZgv'],
+    ['its variant changed', 'PyscTRERQiLDM0REVVVmZge'],
+    ['bits set past the UUID in its last character', 'PyscTRERQiKDM0REVVVmZhd'],
+    ['a character that base64url never uses', 'PyscTRERQiKDM0REVVV+Zgf'],
   ])('reads no room from a segment with %s', (_case, mistyped) => {
     expect(decodeRoomSegment(mistyped)).toBeNull();
   });
 
-  it('reads another room from a segment with a character changed that keeps a version 4 UUID', () => {
-    expect(decodeRoomSegment('QyscTRERQiKDM0REVVVmZg')).toBe(
+  it('reads another room from a segment with a character changed and its check character made again', () => {
+    expect(decodeRoomSegment('QyscTRERQiKDM0REVVVmZge')).toBe(
       'urn:split:room:432b1c4d-1111-4222-8333-444455556666',
     );
   });
 
   it.each([
-    ['cut short', segment.slice(0, 21)],
+    ['cut short', segment.slice(0, 22)],
     ['with a character more', `${segment}A`],
     ['padded', `${segment}==`],
     ['empty', ''],
