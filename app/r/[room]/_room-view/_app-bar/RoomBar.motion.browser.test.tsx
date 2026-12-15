@@ -1,7 +1,10 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
-
+import { animationsWithin } from '../animations.testing';
 import { online, renderBar, table } from './RoomBar.testing';
+
+/** Long enough for any of the bar's animations to start and finish: its longest lasts 450 ms. */
+const SETTLES_MS = 600;
 
 /** Turns reduced motion on for this test, and off again after it. */
 async function reduceMotion() {
@@ -13,14 +16,15 @@ describe('RoomBar', () => {
   describe('Share', () => {
     it('with reduced motion, takes a face away at once and shows a new one without animating', async () => {
       await reduceMotion();
-      const { screen, circles, rerender } = await renderBar({ whoIsHere: online(2) });
+      const { circles, rerender } = await renderBar({ whoIsHere: online(2) });
+      const played = animationsWithin(SETTLES_MS);
       await rerender({ whoIsHere: { status: 'online', here: table.slice(1, 3) } });
-      await vi.waitFor(() => expect(circles()).toStrictEqual(['C', 'D']), {
-        timeout: 100,
-      });
-      const joined = screen.getByTestId('share-circle').last().element();
-      expect(getComputedStyle(joined).animationName).toBe('none');
-      expect(getComputedStyle(joined.parentElement ?? joined).transitionProperty).toBe('none');
+      // Bea's face plays its fade out for a millisecond, which ends it and takes it away. Dana's
+      // face doesn't fade in, and Carlo's doesn't slide into Bea's place.
+      expect((await played).map(({ name, duration }) => ({ name, duration }))).toStrictEqual([
+        { name: 'face-out', duration: 1 },
+      ]);
+      expect(circles()).toStrictEqual(['C', 'D']);
     });
   });
 
