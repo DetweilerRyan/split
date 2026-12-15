@@ -4,7 +4,7 @@ import { expect, fn, waitFor } from 'storybook/test';
 
 import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
-import { fakeScheduler } from '@/utils/scheduler.testing';
+import { fakeScheduler, pageFrames } from '@/utils/scheduler.testing';
 
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { JoiningScreen, type JoiningRoom, type ReceiptToJoin } from './JoiningScreen';
@@ -61,6 +61,7 @@ const meta = {
     onJoinAs: fn(),
     onJoinWithNewName: fn(),
     scheduler,
+    frames: pageFrames(),
     config: {
       refusalGapMs: 100,
       progressAfterMs: 400,

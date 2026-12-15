@@ -45,6 +45,7 @@ async function renderCards(people: readonly Participant[], copy: 'saved' | 'curr
         snapshot={useReceiptStore(store)}
         removedHere={removedHere}
         scheduler={scheduler}
+        frames={window}
       />
     );
   }

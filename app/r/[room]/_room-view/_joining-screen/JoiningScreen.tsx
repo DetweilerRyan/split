@@ -21,7 +21,7 @@ import { joiningAsAnother } from '@/domain/room/shownNames';
 import type { Scheduler } from '@/utils/scheduler';
 
 import { UnreadableNote } from '../UnreadableNote';
-import { usePeopleInPlace } from '../usePeopleInPlace';
+import { type AnimationFrames, usePeopleInPlace } from '../usePeopleInPlace';
 import { useRefusal } from '../useRefusal';
 import { useSettledStatus } from '../useSettledStatus';
 import { useViewerLocale } from '../viewerLocale';
@@ -104,6 +104,8 @@ type JoiningScreenProps = {
    * is said again, as `useRefusal` says. Pass the same one on every render.
    */
   readonly scheduler: Pick<Scheduler, 'after'>;
+  /** What times the list's measurements, as `usePeopleInPlace` says. Pass the same one on every render. */
+  readonly frames: AnimationFrames;
   readonly config: JoiningScreenConfig;
 };
 
@@ -177,6 +179,7 @@ export function JoiningScreen({
   onJoinAs,
   onJoinWithNewName,
   scheduler,
+  frames,
   config,
 }: JoiningScreenProps) {
   const progressShows = useAfter(scheduler, config.progressAfterMs);
@@ -210,6 +213,7 @@ export function JoiningScreen({
           onJoinAs={onJoinAs}
           onJoinWithNewName={onJoinWithNewName}
           scheduler={scheduler}
+          frames={frames}
           refusalGapMs={config.refusalGapMs}
         />
       ) : (
@@ -243,7 +247,7 @@ function arrivalAfter(notThem: Participant | null): Arrival {
 
 type QuestionProps = Pick<
   JoiningScreenProps,
-  'roomAnswered' | 'onJoinAs' | 'onJoinWithNewName' | 'scheduler'
+  'roomAnswered' | 'onJoinAs' | 'onJoinWithNewName' | 'scheduler' | 'frames'
 > & {
   readonly step: Step;
   /** Goes on to "Who are you?" from "Join as …?", as `JoinAsRemembered` says. */
@@ -268,6 +272,7 @@ function Question({
   onJoinAs,
   onJoinWithNewName,
   scheduler,
+  frames,
   refusalGapMs,
 }: QuestionProps) {
   const receiptLine = <JoiningLine receipt={receipt} />;
@@ -293,6 +298,7 @@ function Question({
           onJoinAs={onJoinAs}
           onJoinWithNewName={onJoinWithNewName}
           scheduler={scheduler}
+          frames={frames}
           refusalGapMs={refusalGapMs}
         />
       );
@@ -511,7 +517,7 @@ function Placeholder({ shown }: { readonly shown: boolean }) {
 
 type ChoosingProps = Pick<
   JoiningScreenProps,
-  'roomAnswered' | 'onJoinAs' | 'onJoinWithNewName' | 'scheduler'
+  'roomAnswered' | 'onJoinAs' | 'onJoinWithNewName' | 'scheduler' | 'frames'
 > & {
   readonly refusalGapMs: number;
   /** The line saying which receipt is being joined, under the heading. */
@@ -531,6 +537,7 @@ function Choosing({
   onJoinAs,
   onJoinWithNewName,
   scheduler,
+  frames,
   refusalGapMs,
 }: ChoosingProps) {
   const [name, setName] = useState(() => (arrival.kind === 'notThem' ? arrival.name : ''));
@@ -592,6 +599,7 @@ function Choosing({
         presence={presence}
         roomAnswered={roomAnswered}
         scheduler={scheduler}
+        frames={frames}
         sameName={findParticipant(people, name)}
         onJoinAs={(id) => onJoinAs(id, remembering)}
       />
@@ -716,7 +724,7 @@ function hereOf(presence: Presence, person: Participant): Here {
   }
 }
 
-type NameListProps = Pick<JoiningScreenProps, 'roomAnswered' | 'scheduler'> & {
+type NameListProps = Pick<JoiningScreenProps, 'roomAnswered' | 'scheduler' | 'frames'> & {
   readonly people: readonly Participant[];
   readonly presence: Presence;
   /** The person whose name is the one typed, if anyone's is. */
@@ -734,6 +742,7 @@ function NameList({
   presence,
   roomAnswered,
   scheduler,
+  frames,
   sameName,
   onJoinAs,
 }: NameListProps) {
@@ -743,6 +752,7 @@ function NameList({
     loading: !roomAnswered,
     removedHere: [],
     scheduler,
+    frames,
   });
   const empty = rows.length === 0;
   // The list stays on the page while it's empty, since React fades in a name only into a list

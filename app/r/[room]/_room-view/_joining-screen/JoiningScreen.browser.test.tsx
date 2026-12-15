@@ -50,6 +50,7 @@ async function renderScreen(room: JoiningRoom = online, rememberedName: string |
         roomAnswered
         {...handlers}
         scheduler={scheduler}
+        frames={window}
         config={{
           refusalGapMs: REFUSAL_GAP_MS,
           progressAfterMs: PROGRESS_AFTER_MS,
