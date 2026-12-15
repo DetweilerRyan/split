@@ -2,7 +2,7 @@
 
 ## What this kind of test is
 
-A test that records, seeks or times the animations a page plays, or emulates reduced motion, is a motion test. Its file is `<module>.motion.browser.test.tsx`, beside the module it covers, or `<module>.motion.browser.test.ts` when it holds no JSX. It runs in Vitest's `browser` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it.
+A test that records, seeks or times the animations a page plays, or emulates reduced motion, is a motion test. Its file is `<module>.motion.browser.test.tsx`, beside the module it covers, or `<module>.motion.browser.test.ts` when it holds no JSX. It runs in Vitest's `motion` project, one file at a time, after the other projects in its run, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it.
 
 A motion test is a [component or hook test](component-and-hook-testing.md) too, and follows that document's rules as well as this one's. [React](../react.md#motion) says how motion is written, and [Layout and motion](../../user-experience/layout-and-motion.md#animation) says which motion to use.
 
@@ -77,6 +77,8 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - **[Component and hook testing](component-and-hook-testing.md#writing-one) lists this window among the exceptions to its ban on waits of your own.**
   - **Make the window long enough for any animation the change could play to start and finish.**
   - **After the window, assert on the page without waiting again:** the window is long enough for what the change plays to finish.
+- **Make only the waits [component and hook testing](component-and-hook-testing.md#writing-one) allows,** and the recording window above. `npm run lint` refuses a timer, a frame or a promise built in a motion file, through [`motion/no-wait`](../../../scripts/lint/motion.readme.md).
+  - **Wait through a helper that names what it waits for,** such as `scrollEnds()`. Wrong: `await new Promise((resolve) => document.addEventListener('scroll', resolve, { once: true }))` in the test.
 - **Read each token from the page's computed style,** so the test follows the stylesheet.
   - **Compare a `linear()` easing by its stops' outputs.** The browser may write in where each stop falls. This holds while the tokens' stops are evenly spaced, as they are.
 
@@ -127,6 +129,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
 - **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts` for a list `usePeopleInPlace` lays out.** The examples above use made-up helpers in their style.
+  - **Its `animationsWithin` records each CSS animation and CSS transition,** a transition by the property it moves, such as `opacity`. It doesn't record an animation a script starts with `element.animate`. So `expect(await played).toStrictEqual([])` checks that no CSS animation or transition played.
 - **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change. Update the rule above with its path.
 
 ### Screenshots and pixels
