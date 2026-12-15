@@ -11,7 +11,11 @@ async function renderSheet() {
     <ChooseWhoYouAre participants={fivePeople} youId={anneMarie.id} open {...handlers} />,
   );
   const sheet = screen.getByRole('dialog', { name: 'Who are you on this bill?' });
-  await expect.element(sheet).toBeVisible();
+  // Taps only once the sheet has risen: a tap mid-rise can press on a row and lift on another,
+  // as WebKit's slower rise showed. The sheet is up once its last control is all on screen.
+  await expect
+    .element(sheet.getByRole('button', { name: 'People on this bill' }))
+    .toBeInViewport({ ratio: 1 });
   return { screen, sheet, ...handlers };
 }
 

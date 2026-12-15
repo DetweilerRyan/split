@@ -6,10 +6,10 @@ type NameLineProps = {
   /** Why the name was refused, which the line says in place of any advice, or `null`. */
   readonly refused: string | null;
   /**
-   * What happened to the name on another phone while it was being typed over, which the line says
+   * The name another phone gave the person while theirs was being typed over, which the line says
    * in place of any advice, or `null`.
    */
-  readonly note?: string | null;
+  readonly renamedTo?: string | null;
   /** What the name typed would do to how people are shown, or `null` when it's no one else's. */
   readonly advice: SameNameAdvice | null;
   /** Whom the advice is about, which words it: "You'll" or "They'll". */
@@ -23,7 +23,11 @@ type NameLineProps = {
  * someone else's, the #401 advice: how the person will be shown, and that an initial helps. It's a polite live region, so a screen reader hears either as it
  * appears, and it's always there, so the region sees each change.
  */
-export function NameLine({ id, refused, note = null, advice, whom }: NameLineProps) {
+export function NameLine({ id, refused, renamedTo = null, advice, whom }: NameLineProps) {
+  const note =
+    renamedTo === null
+      ? null
+      : `Renamed to “${renamedTo}” on another phone. Saving replaces it with yours.`;
   return (
     <p
       id={id}

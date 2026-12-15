@@ -92,6 +92,26 @@ export function PersonPage(props: PersonPageProps) {
 /** A name typed over the person's, and the name they had when typing began. */
 type Draft = { readonly text: string; readonly over: string };
 
+/**
+ * The name in the field: the person's saved name, following a rename from another phone, until a
+ * name is typed over it. After that it keeps what's typed, and `renamedTo` is the name another
+ * phone gave them since typing began, or `null` while nobody has.
+ */
+function useNameDraft(saved: string) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  if (draft === null)
+    return {
+      name: saved,
+      renamedTo: null,
+      type: (text: string) => setDraft({ text, over: saved }),
+    };
+  return {
+    name: draft.text,
+    renamedTo: draft.over === saved ? null : saved,
+    type: (text: string) => setDraft({ text, over: draft.over }),
+  };
+}
+
 function PersonForm({
   participants,
   person,
@@ -102,16 +122,12 @@ function PersonForm({
   scheduler,
   refusalGapMs,
 }: PersonPageProps & { readonly person: Participant }) {
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [asking, setAsking] = useState(false);
+  const { name, renamedTo, type } = useNameDraft(person.name);
   const { refused, refuse } = useRefusal(scheduler, refusalGapMs);
-  const removeAgain = useRef(false);
   const formId = useId();
   const fieldId = useId();
   const lineId = useId();
   const you = person.id === youId;
-  const name = draft?.text ?? person.name;
-  const renamedElsewhere = draft !== null && draft.over !== person.name;
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -163,7 +179,7 @@ function PersonForm({
             className="min-h-12 w-full min-w-0 flex-1 rounded-xl border-2 border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-indigo-500 aria-[invalid=true]:border-rose-600"
             value={name}
             onChange={(event) => {
-              setDraft({ text: event.target.value, over: draft?.over ?? person.name });
+              type(event.target.value);
               refuse(null);
             }}
           />
@@ -171,11 +187,7 @@ function PersonForm({
         <NameLine
           id={lineId}
           refused={refused}
-          note={
-            renamedElsewhere
-              ? `Renamed to “${person.name}” on another phone. Saving replaces it with yours.`
-              : null
-          }
+          renamedTo={renamedTo}
           advice={renameAdvice(participants, person.id, name)}
           whom={you ? 'you' : 'them'}
         />
@@ -183,35 +195,53 @@ function PersonForm({
           <>
             {/* Keeps Remove under the on-screen keyboard while a name is typed, where the browser fits the page above it. */}
             <div className="min-h-[200px] flex-1" />
-            {asking ? (
-              <RemoveQuestion
-                person={person}
-                onCancel={() => {
-                  removeAgain.current = true;
-                  setAsking(false);
-                }}
-                onRemove={() => onRemove(person.id)}
-              />
-            ) : (
-              <button
-                // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- A ref callback is given the DOM's own mutable element, which it focuses.
-                ref={(button: HTMLButtonElement | null) => {
-                  if (button === null || !removeAgain.current) return;
-                  removeAgain.current = false;
-                  button.focus();
-                }}
-                type="button"
-                className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white text-[15px] font-bold text-rose-700 hover:bg-rose-50"
-                onClick={() => setAsking(true)}
-              >
-                <Trash2 size={18} aria-hidden="true" />
-                Remove from the bill
-              </button>
-            )}
+            <RemoveFromTheBill person={person} onRemove={onRemove} />
           </>
         )}
       </form>
     </div>
+  );
+}
+
+type RemoveFromTheBillProps = {
+  readonly person: Participant;
+  readonly onRemove: (id: ParticipantId) => void;
+};
+
+/**
+ * "Remove from the bill", which asks first, as removing deletes their claims for good. Cancelling
+ * the question gives focus back to the button.
+ */
+function RemoveFromTheBill({ person, onRemove }: RemoveFromTheBillProps) {
+  const [asking, setAsking] = useState(false);
+  const removeAgain = useRef(false);
+  if (asking) {
+    return (
+      <RemoveQuestion
+        person={person}
+        onCancel={() => {
+          removeAgain.current = true;
+          setAsking(false);
+        }}
+        onRemove={() => onRemove(person.id)}
+      />
+    );
+  }
+  return (
+    <button
+      // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- A ref callback is given the DOM's own mutable element, which it focuses.
+      ref={(button: HTMLButtonElement | null) => {
+        if (button === null || !removeAgain.current) return;
+        removeAgain.current = false;
+        button.focus();
+      }}
+      type="button"
+      className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white text-[15px] font-bold text-rose-700 hover:bg-rose-50"
+      onClick={() => setAsking(true)}
+    >
+      <Trash2 size={18} aria-hidden="true" />
+      Remove from the bill
+    </button>
   );
 }
 

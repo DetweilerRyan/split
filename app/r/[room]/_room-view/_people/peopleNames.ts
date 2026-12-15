@@ -47,13 +47,23 @@ export function renameAdvice(
   const numbers = shownNumbers(people.map((person, at) => (at === index ? name : person.name)));
   const own = numbers[index] ?? null;
   if (own !== null) return { kind: 'numbered', name, number: own };
-  const otherIndex = numbers.findIndex(
-    (number, at) => at !== index && number !== null && people[at]?.number === null,
-  );
-  const other = people[otherIndex];
-  const number = numbers[otherIndex] ?? null;
-  if (other === undefined || number === null) return null;
-  return { kind: 'another', name, other: { name: other.name, number } };
+  const other = newlyNumbered(people, numbers);
+  return other === null ? null : { kind: 'another', name, other };
+}
+
+/**
+ * The person shown by their name alone now who `numbers`, the numbers after a rename, would show
+ * with a number, or `null` for nobody.
+ */
+function newlyNumbered(
+  people: readonly Participant[],
+  numbers: readonly (number | null)[],
+): (Pick<Participant, 'name'> & { readonly number: number }) | null {
+  for (const [at, person] of people.entries()) {
+    const number = numbers[at] ?? null;
+    if (person.number === null && number !== null) return { name: person.name, number };
+  }
+  return null;
 }
 
 /** The advice for adding someone named `typed` after everyone on the bill, or `null` for none. */

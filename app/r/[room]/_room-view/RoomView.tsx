@@ -282,20 +282,19 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
   );
   const remembered = useRememberedName(deps.rememberedName);
   const sharing = useSharing(roomId, snapshot, deps.clipboard, toast.showToast, origin);
-  const sheets = useRoomSheet();
-  const page = roomPageOf(path) ?? { kind: 'room' };
-  const pages = useRoomPages(roomId, path, page, deps);
+  const pages = useRoomPages(roomId, path, deps);
+  const { page } = pages;
+  // The room's sheets show only while the room does: once you're nobody, such as when someone
+  // removes you, or while another of its pages shows, what you had open is gone, so neither
+  // joining again nor coming back brings it back.
+  const sheets = useRoomSheet(page.kind === 'room' && identity.you !== null);
   // Whether you joined on this page, so the room's heading takes focus from the joining screen.
   const [joinedHere, setJoinedHere] = useState(false);
   const { whoIsHere } = snapshot;
   if (whoIsHere.status === 'full') return slots.full;
-  // A sheet belongs to the room, so it goes when another of the room's pages shows.
-  if (page.kind !== 'room' && sheets.shown !== undefined) sheets.clear();
   // Nobody is in the room until they've said who they are, so none of it renders until then.
   if (identity.you === null) {
-    // Once you're nobody, such as when someone removes you, what you had open in the room is gone:
-    // it's cleared as the room goes, so joining again doesn't bring it back.
-    if (sheets.shown !== undefined) sheets.clear();
+    // Editing goes with the room too.
     if (editing) setEditing(false);
     return slots.joining({
       room: joiningRoom({ ...snapshot, whoIsHere }),
@@ -320,40 +319,17 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
   const you = identity.you;
   return (
     <RoomLinkContext value={pages.follow}>
-      {page.kind === 'people' &&
-        slots.peoplePage({
-          participants: snapshot.participants,
-          youId: you.id,
-          onBack: pages.leave,
-          personHref: (id) => personPath(roomId, id),
-          addHref: addPersonPath(roomId),
-        })}
-      {page.kind === 'person' &&
-        slots.personPage({
-          participants: snapshot.participants,
-          id: page.id,
-          roomAnswered: snapshot.copy === 'current',
-          youId: you.id,
-          onBack: pages.leave,
-          onRename: (id, name) => {
-            connection.store.renameParticipant(id, name);
-            pages.leave();
-          },
-          onRemove: (id) => {
-            identity.remove(id);
-            pages.leave();
-          },
-          peopleHref: peoplePath(roomId),
-        })}
-      {page.kind === 'add' &&
-        slots.addPage({
-          participants: snapshot.participants,
-          onCancel: pages.leave,
-          onAdd: (name) => {
-            connection.store.addParticipant(name);
-            pages.leave();
-          },
-        })}
+      {otherPage(page, {
+        roomId,
+        slots,
+        participants: snapshot.participants,
+        roomAnswered: snapshot.copy === 'current',
+        youId: you.id,
+        leave: pages.leave,
+        rename: (id, name) => connection.store.renameParticipant(id, name),
+        add: (name) => connection.store.addParticipant(name),
+        remove: identity.remove,
+      })}
       <div className="min-h-screen" hidden={page.kind !== 'room'}>
         {slots.bar({
           whoIsHere,
@@ -435,6 +411,71 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
   );
 }
 
+/** What the room's other pages are given, besides the page the path names. */
+type OtherPageProps = {
+  readonly roomId: RoomId;
+  readonly slots: RoomSlots;
+  readonly participants: readonly Participant[];
+  readonly roomAnswered: boolean;
+  readonly youId: ParticipantId;
+  /** Leaves the page shown for the one it's under. */
+  readonly leave: () => void;
+  readonly rename: (id: ParticipantId, name: string) => void;
+  /** Adds someone, without making them who this phone is, as joining does. */
+  readonly add: (name: string) => void;
+  readonly remove: (id: ParticipantId) => void;
+};
+
+/**
+ * The page shown in place of the room, if it's another of its pages: the People page, a person's
+ * page or the page that adds someone. Each change made on a page leaves it for the People page.
+ */
+function otherPage(page: RoomPage, props: OtherPageProps): ReactNode {
+  const { roomId, slots, participants, youId, leave } = props;
+  switch (page.kind) {
+    case 'room':
+      return null;
+    case 'people':
+      return slots.peoplePage({
+        participants,
+        youId,
+        onBack: leave,
+        personHref: (id) => personPath(roomId, id),
+        addHref: addPersonPath(roomId),
+      });
+    case 'person':
+      return slots.personPage({
+        participants,
+        id: page.id,
+        roomAnswered: props.roomAnswered,
+        youId,
+        onBack: leave,
+        onRename: (id, name) => {
+          props.rename(id, name);
+          leave();
+        },
+        onRemove: (id) => {
+          props.remove(id);
+          leave();
+        },
+        peopleHref: peoplePath(roomId),
+      });
+    case 'add':
+      return slots.addPage({
+        participants,
+        onCancel: leave,
+        onAdd: (name) => {
+          props.add(name);
+          leave();
+        },
+      });
+    default: {
+      const unhandled: never = page;
+      return unhandled;
+    }
+  }
+}
+
 /**
  * Moving between the room's pages: following a link to one, and leaving one for the page it's
  * under, back along the way the person came where it can. Leaving the room keeps where it was
@@ -444,9 +485,10 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
 function useRoomPages(
   roomId: RoomId,
   path: string,
-  page: RoomPage,
   { navigation, pagePlace }: Pick<RoomViewDeps, 'navigation' | 'pagePlace'>,
 ) {
+  // The layout shows the room only under its own paths, so any other is taken as the room.
+  const page: RoomPage = roomPageOf(path) ?? { kind: 'room' };
   const [trail, setTrail] = useState<RoomTrail>(() => trailFrom(path));
   // React's pattern for state that follows a prop: set it during render, and render again at once.
   const nextTrail = followed(trail, path);
@@ -465,6 +507,8 @@ function useRoomPages(
     roomPlace.current = null;
   }, [path, inRoom, pagePlace]);
   return {
+    /** The page the path names. */
+    page,
     /** Shows the room's page at `href`, keeping the room's place if it's leaving the room. */
     follow: (href: string) => {
       if (href === path) return;
@@ -494,22 +538,23 @@ type SheetName = 'identity' | 'details' | 'share';
 type RoomSheet = { readonly name: SheetName; readonly open: boolean } | null;
 
 /**
- * Which sheet the room shows. Showing a sheet that's on its way out brings it back up from where it
+ * Which sheet the room shows, while `roomShown` says the room shows; otherwise none, taken away at
+ * once. Showing a sheet that's on its way out brings it back up from where it
  * is. Showing another replaces it at once, so the one leaving goes without finishing its slide.
  *
  * Only the sheet shown is mounted, and a sheet calls `onClose` and `onGone` only while it's mounted,
  * so a call always comes from the sheet shown, and none checks which sheet it came from. Each sheet
  * is given the same `props`. Its state resets once it's gone, since the room unmounts it.
  */
-function useRoomSheet() {
+function useRoomSheet(roomShown: boolean) {
   const [sheet, setSheet] = useState<RoomSheet>(null);
+  // Taken away at once, with no slide, as the room it belongs to goes.
+  if (!roomShown && sheet !== null) setSheet(null);
   return {
     shown: sheet?.name,
     /** Whether a sheet is up, and makes the page behind it inert. */
     up: sheet?.open === true,
     show: (name: SheetName) => setSheet({ name, open: true }),
-    /** Takes the sheet away at once, with no slide, as when the room it belongs to goes. */
-    clear: () => setSheet(null),
     /** What the sheet shown is given to open and close it. */
     props: {
       open: sheet?.open === true,
