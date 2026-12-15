@@ -75,13 +75,14 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
 
 ### Cross-folder imports use the alias
 
-- **The owner, in the session on [#134](https://github.com/DetweilerRyan/split/pull/134), 2026-11-25,** recorded on [#138](https://github.com/DetweilerRyan/split/issues/138): "i'm a fan of using the @ alias to cleanup imports from utils and others". On #134, three property tests had moved to importing `Frozen` from `@/utils/frozen` rather than `../../utils/frozen`.
-- **The rule:** an import from another folder of `src/` goes through `@/`, from `app/` and from `src/` alike. A relative import is only for the same folder, or for a module's own private `_` folders below it, which keep their parts apart from the rest of the codebase.
+- **The owner, in the session on [#134](https://github.com/DetweilerRyan/split/pull/134), 2026-11-25,** [recorded there](https://github.com/DetweilerRyan/split/pull/134#issuecomment-7153126626) and quoted on [#138](https://github.com/DetweilerRyan/split/issues/138): "i'm a fan of using the @ alias to cleanup imports from utils and others". On #134, three property tests had moved to importing `Frozen` from `@/utils/frozen` rather than `../../utils/frozen`. [The rule](code-layout.md#where-a-module-goes) is under "Where a module goes".
 - **Why:** an alias names where a module lives, the same from every importer, so moving the importer doesn't change the import, and a reader doesn't count `../`s.
-- **Rewritten on #138, on 2026-12-15:** the 99 `../` imports `src/` then had, tests, stories and test helpers included. None in `app/` imported `src/` by a relative path by then.
+- **Private `_` folders stay relative,** as #138 proposed: they keep a module's parts beside it, so a relative path to them is short and moves with the module.
+- **[#411](https://github.com/DetweilerRyan/split/pull/411) rewrote `src/`'s imports on 2026-12-15:** 99 `../` imports, tests, stories and test helpers included. By then no file in `app/` imported `src/` by a relative path.
+- **oxCrap follows an import through the alias** from #411 on, since it counts a lookup table imported from another module. [Its sidecar](../../scripts/oxcrap/oxcrap.meta.md#imports-through-a-tsconfig-alias-are-followed) says how.
 - **Not settled by the owner, as of 2026-12-15,** and asked on #138:
   - how `app/`'s folders import each other, since `@/` maps only to `src/`;
-  - whether `scripts/` follows the rule, when Node runs much of it directly, without `tsconfig.json`'s `paths`;
+  - whether `scripts/`, `e2e/` and `.storybook/` follow the rule, when Node runs much of `scripts/` directly, without `tsconfig.json`'s `paths`;
   - whether `npm run lint` checks the rule, with oxlint's `no-restricted-imports`. Until then, review holds it.
 
 ### Shared folders are checked
