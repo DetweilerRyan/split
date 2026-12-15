@@ -14,8 +14,9 @@ import {
 } from '@/sync/receiptStore.testing';
 import { createRememberedName } from '@/sync/rememberedName';
 import { createSavedIdentity, savedIdentityKey } from '@/sync/savedIdentity';
-import { fakeScheduler, pageFrames } from '@/utils/scheduler.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 
+import { fakeAnimationFrames } from './animationFrames.testing';
 import type { RateFetcher } from './exchangeRateState';
 import { fakeRateFetcher } from './exchangeRateState.testing';
 import { fakePageHide } from './pageHide.testing';
@@ -79,7 +80,7 @@ function BoundRoom({ room, saved, rateFetcher }: RoomProps) {
     };
     const slots = roomSlots(
       roomId,
-      { store, rateFetcher, now, scheduler, frames: pageFrames() },
+      { store, rateFetcher, now, scheduler, frames: fakeAnimationFrames() },
       slotsConfig,
     );
     return { deps, slots };

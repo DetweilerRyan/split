@@ -20,8 +20,9 @@ import {
 import { joiningAsAnother } from '@/domain/room/shownNames';
 import type { Scheduler } from '@/utils/scheduler';
 
+import type { AnimationFrames } from '../animationFrames';
 import { UnreadableNote } from '../UnreadableNote';
-import { type AnimationFrames, usePeopleInPlace } from '../usePeopleInPlace';
+import { usePeopleInPlace } from '../usePeopleInPlace';
 import { useRefusal } from '../useRefusal';
 import { useSettledStatus } from '../useSettledStatus';
 import { useViewerLocale } from '../viewerLocale';

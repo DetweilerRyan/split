@@ -7,6 +7,7 @@ import type { Scheduler } from '@/utils/scheduler';
 
 import { RoomBar } from './_app-bar/RoomBar';
 import { JoiningScreen, type JoiningScreenConfig } from './_joining-screen/JoiningScreen';
+import type { AnimationFrames } from './animationFrames';
 import type { Clock, RateFetcher } from './exchangeRateState';
 import { IdentityModal } from './IdentityModal';
 import { InviteCard } from './InviteCard';
@@ -21,7 +22,6 @@ import { type ItemsStore, RoomItems } from './RoomItems';
 import type { RoomSlots } from './RoomView';
 import { ShareModal } from './ShareModal';
 import { Toast } from './Toast';
-import type { AnimationFrames } from './usePeopleInPlace';
 
 /** The values the room's plan and design set for the slots' components. */
 export type RoomSlotsConfig = {

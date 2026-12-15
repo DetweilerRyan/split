@@ -9,6 +9,7 @@ import {
 
 import type { Scheduler } from '@/utils/scheduler';
 
+import { type AnimationFrames, inTheFrame } from './animationFrames';
 import { type PlacedRow, placeRows, withoutGaps } from './peopleInPlace';
 
 /**
@@ -77,12 +78,6 @@ export type PeopleInPlaceOptions = {
    */
   readonly frames: AnimationFrames;
 };
-
-/**
- * Runs a function in the page's next animation frame, and cancels one that's waiting: the room's
- * composition root passes its `window`.
- */
-export type AnimationFrames = Pick<Window, 'requestAnimationFrame' | 'cancelAnimationFrame'>;
 
 /**
  * The rows that list `people`, in their order, for a list whose rows are each a `<ViewTransition>`,
@@ -561,26 +556,6 @@ function closeGapsWhenDue(
       presses.stop();
       page.removeEventListener('scroll', scrolled);
       closing.cancel();
-    },
-  };
-}
-
-/**
- * Calls `run` in the next animation frame of `frames`, after the frame's `scroll` events and before
- * it's drawn, once however often `ask` is called before then. `cancel` stops a call that's waiting.
- */
-function inTheFrame(frames: AnimationFrames, run: () => void) {
-  let frame: number | undefined;
-  return {
-    ask() {
-      frame ??= frames.requestAnimationFrame(() => {
-        frame = undefined;
-        run();
-      });
-    },
-    cancel() {
-      if (frame !== undefined) frames.cancelAnimationFrame(frame);
-      frame = undefined;
     },
   };
 }
