@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
@@ -7,21 +7,17 @@ import { CallerOfSheet } from './Sheet.testing';
 const title = 'There’s already an account named Bob. Is that you?';
 
 /**
- * Where `element` is a frame after the second Escape, read in the page. The sheet scrolls closed
- * in about 100 ms in WebKit, so a read after `userEvent.keyboard` returns, a round trip to
- * Playwright, could come after the scroll ends under load.
+ * Whether `dialog` was sliding away when it closed: the sheet marks it `data-leaving` before it
+ * closes it, and a dialog the browser closed itself has no mark. Unlike where the sheet is, this
+ * doesn't depend on timing: WebKit's slide takes about 100 ms, which a slow frame under load can
+ * pass whole.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an element is a DOM node, which a readonly type can't describe.
-function boxAFrameAfterTheSecondEscape(element: Element): Promise<DOMRect> {
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a dialog is a DOM node, which a readonly type can't describe.
+function slidingWhenClosed(dialog: HTMLDialogElement): Promise<boolean> {
   return new Promise((resolve) => {
-    let escapes = 0;
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a keyboard event's target is a DOM node, which a readonly type can't describe.
-    function pressed({ key }: Readonly<KeyboardEvent>) {
-      if (key !== 'Escape' || ++escapes < 2) return;
-      document.removeEventListener('keydown', pressed, true);
-      requestAnimationFrame(() => resolve(element.getBoundingClientRect()));
-    }
-    document.addEventListener('keydown', pressed, true);
+    dialog.addEventListener('close', () => resolve(dialog.hasAttribute('data-leaving')), {
+      once: true,
+    });
   });
 }
 
@@ -39,12 +35,12 @@ describe('Sheet on Escape, before any tap', () => {
     );
     const sheet = screen.getByRole('dialog', { name: title });
     await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
-    const closeButton = sheet.getByRole('button', { name: 'Close' }).element();
-    const boxAfterEscapes = boxAFrameAfterTheSecondEscape(closeButton);
+    const dialog = sheet.element();
+    assert(dialog instanceof HTMLDialogElement);
+    const sliding = slidingWhenClosed(dialog);
     await userEvent.keyboard('{Escape}{Escape}');
-    // A frame after, a sheet the browser closed itself would already be hidden.
-    const box = await boxAfterEscapes;
-    expect(box.height > 0 && box.top < window.innerHeight).toBe(true);
+    // A sheet the browser closed itself would vanish at once, with no slide.
+    expect(await sliding).toBe(true);
     await expect.poll(() => onGone.mock.calls.length).toBe(1);
     expect(onClose).toHaveBeenCalledOnce();
   });

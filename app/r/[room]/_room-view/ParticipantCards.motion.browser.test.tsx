@@ -86,6 +86,9 @@ describe("each person's card", () => {
     await settled();
     await userEvent.click(screen.getByRole('heading', { name: 'Per-person totals' }));
     await expect.poll(() => topOfCard('Cy')).toBe(bensTop);
+    // The cards move as the view transition starts, which plays on after. Under load it would
+    // still be playing as the next test records the whole page.
+    await settled();
   });
 
   it('changes what someone owes in place, playing nothing', async () => {
