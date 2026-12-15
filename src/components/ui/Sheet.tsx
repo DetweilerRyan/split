@@ -371,12 +371,17 @@ function slideAway(dialog: SheetScroller, gone: () => void) {
  * Brings a sheet on its way out back up from where it is: modal again, which moves focus into it,
  * then rising. Opening scrolls its first control into view at once, so it starts again from where
  * it was before it rises. It doesn't snap until it's fully open, since a snap would jump it there.
+ *
+ * WebKit picks what opening focuses by the sheet's styles as last worked out, which still have it
+ * inert, so it would focus nothing (#414). Asking whether the sheet shows works them out again
+ * first, while it's still shown, so it keeps its place.
  */
 function riseBack(dialog: SheetScroller) {
   const from = dialog.scrollTop;
   dialog.toggleAttribute(RISING_BACK, true);
-  dialog.toggleAttribute(LEAVING, false);
   dialog.toggleAttribute('inert', false);
+  dialog.checkVisibility();
+  dialog.toggleAttribute(LEAVING, false);
   dialog.showModal();
   dialog.scrollTo({ top: from, behavior: 'instant' });
   dialog.scrollTo({ top: dialog.scrollHeight });
@@ -440,6 +445,7 @@ type SheetScroller = {
   }) => void;
   readonly close: () => void;
   readonly showModal: () => void;
+  readonly checkVisibility: () => boolean;
   readonly toggleAttribute: (name: string, force: boolean) => boolean;
   readonly hasAttribute: (name: string) => boolean;
 };
