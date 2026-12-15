@@ -112,7 +112,7 @@ async function untilStill(locator: Locator) {
 
 /**
  * Taps `opener` in the page, at once, at the first scroll that carries `heading` below `below` as
- * the sheet slides away, and gives where `heading` is just after the tap. A tap through
+ * the sheet slides away, and gives where `heading` is once the sheet has come back. A tap through
  * `userEvent` is a round trip to Playwright, which WebKit's slide, about 250 ms, can outlast under
  * load. This listens on the window as the scroll comes down to the sheet, so the tap lands before
  * the sheet hears that scroll, and before it can be gone.
@@ -126,13 +126,14 @@ function tapAsItSlidesPast(heading: Element, below: number, opener: HTMLElement)
       // Not `userEvent`, which can't tap at a given scroll: testing conventions ask for it, but
       // its round trip lets the slide end first under load (#414's review).
       opener.click();
-      resolve(heading.getBoundingClientRect().top);
+      // React brings the sheet back in a microtask the tap queued, so read once that has run.
+      queueMicrotask(() => resolve(heading.getBoundingClientRect().top));
     }
     window.addEventListener('scroll', scrolled, true);
   });
 }
 
-/** Brings a sheet back as it slides away, and gives where its heading was just after the tap. */
+/** Brings a sheet back as it slides away, and gives where its heading is once it has come back. */
 async function riseBackMidSlide({
   sheet,
   heading,
