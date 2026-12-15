@@ -230,6 +230,7 @@ This section describes the code on 2026-11-24, when [#84](https://github.com/Det
   - **The changed lines' first run** left two survivors, each an empty alias list that a mutant filled with a string, which matches nothing: `aliasesIn`'s return with no tsconfig.json, and `resolveImport`'s default. `aliasesIn` now parses `{}` when there's no file, and `resolveImport` takes its aliases with no default.
   - **The second run** scored 100: 1,989 killed, 14 timed out, none survived.
   - **`aliases.ts`'s example tests** kill every mutant its property kills.
+  - **After the nearest-tsconfig search and dropping `baseUrl`,** a third run scored 100: 1,989 killed, 15 timed out, one of them the search recursing forever with its stop removed, none survived.
 
 ### A membership test adds 1
 
