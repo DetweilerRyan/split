@@ -22,7 +22,6 @@ tester.run('no-wait', noWait, {
     'await expect.poll(() => document.activeViewTransition).toBeNull();',
     "await expect.poll(() => document.getAnimations().filter(({ playState }) => playState === 'running')).toStrictEqual([]);",
     "await vi.waitFor(() => expect(circles()).toStrictEqual(['C', 'D']), { timeout: 100 });",
-    'await vi.waitUntil(() => ready());',
     'await Promise.all(document.getAnimations().map(({ finished }) => finished));',
     'await document.activeViewTransition?.finished;',
     // The waits the helpers name: a recording window, and a scroll starting or ending.
@@ -43,6 +42,14 @@ tester.run('no-wait', noWait, {
     'await Promise.all([a, b]);',
   ],
   invalid: [
+    // Vitest's retry that asserts nothing.
+    {
+      code: 'await vi.waitUntil(() => ready());\nawait vi["waitUntil"](() => ready());',
+      errors: [
+        { messageId: 'waitUntil', line: 1 },
+        { messageId: 'waitUntil', line: 2 },
+      ],
+    },
     // A sleep, however it's built.
     {
       code: 'await new Promise((resolve) => setTimeout(resolve, 600));',

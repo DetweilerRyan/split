@@ -13,6 +13,7 @@ The plugin is one file, [`motion.ts`](motion.ts), with no runtime dependencies. 
 
 - **A timer or a frame:** the globals `setTimeout`, `setInterval`, `requestAnimationFrame` and `requestIdleCallback`, wherever they're named, called or not, and the same names read from `window`, `globalThis` or `self`, as `window.setTimeout` or `self['setTimeout']`.
 - **A promise built in the file:** `new Promise(…)` and `Promise.withResolvers()`, of the global `Promise`. A wait for an event goes in a helper that names it instead.
+- **`vi.waitUntil(…)`,** which retries until a value is truthy but asserts nothing. Assert with `expect.poll` or `vi.waitFor` instead.
 
 ```ts
 // ❌ Waits for a guess at how long the slide plays
@@ -37,11 +38,11 @@ To fix one, make a wait the testing documents allow: an assertion that retries, 
 
 ## What it allows
 
-- **Vitest's retries:** `expect.element`, `expect.poll`, `vi.waitFor` and `vi.waitUntil`.
+- **Vitest's retrying assertions:** `expect.element`, `expect.poll` and `vi.waitFor`.
 - **Awaiting what the page gives:** an animation's `finished`, `document.activeViewTransition?.finished`, and `Promise.all` or `Promise.resolve`.
 - **A call to a helper,** such as `animationsWithin`, `settled()`, `scrollStarts()` or `scrollEnds()`.
 - **A fake scheduler's time,** such as `wait(149)` or `scheduler.advance(1)`, which a test moves by hand.
-- **A name that isn't the global:** another object's method or key, such as `scheduler.setTimeout` or `{ setTimeout: 1 }`, a local that shadows a timer or `Promise`, and `Promise` as a type.
+- **A name that isn't the global:** another object's method or key, such as a fake's `clock.setTimeout` or `{ setTimeout: 1 }`, a local that shadows a timer or `Promise`, and `Promise` as a type.
 
 ## What it doesn't report
 
@@ -51,6 +52,11 @@ A clean run doesn't prove a motion test makes only the waits the documents allow
 - **A retry used to wait rather than to assert,** such as `expect.poll(() => true)`, which syntax can't tell from an assertion.
 - **A loop of your own,** such as `while (!done()) await userEvent.tab()`, which syntax can't tell from a loop that does work.
 - **An action inside an assertion's callback,** such as pausing animations inside `expect.poll`. [Component and hook testing](../../docs/engineering/testing/component-and-hook-testing.md#writing-one) keeps actions outside the assertion.
+- **A timer or a promise reached another way,** which still waits:
+  - `new globalThis.Promise(…)`, or `Promise` read from `window` or `self`;
+  - a timer destructured from the global object, as `const { setTimeout } = window`;
+  - a timer read through another path to the window, as `document.defaultView.setTimeout`;
+  - the browser's global `scheduler`, as `scheduler.postTask(f, { delay: 100 })` or `scheduler.yield()`. The rule can't tell it from a fake scheduler a test names `scheduler`, as the repository's tests do.
 - **A wait in any other test,** since `.oxlintrc.json` turns it on for motion files only.
 
 ## Tests

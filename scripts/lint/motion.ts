@@ -1,7 +1,7 @@
 // A local oxlint JS plugin for motion tests, `<module>.motion.browser.test.ts(x)`. Its one rule,
-// `motion/no-wait`, reports each wait a test builds for itself, out of a timer, a frame or a
-// promise, where the testing documents allow only the waits they list. `.oxlintrc.json` turns it on
-// for motion files only. motion.readme.md beside this file says what it reports and allows.
+// `motion/no-wait`, reports each wait a test builds for itself, out of a timer, a frame, a promise
+// or `vi.waitUntil`, where the testing documents allow only the waits they list. `.oxlintrc.json`
+// turns it on for motion files only. motion.readme.md beside this file says what it reports and allows.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
 // erases: no enums, namespaces or parameter properties.
 import type { Context, NodeOf, Rule } from './rule.ts';
@@ -53,6 +53,7 @@ export const noWait: Rule = {
     docs: { description: 'Disallow a wait a motion test builds for itself' },
     messages: {
       timer: `Wait for what the test needs, not for \`{{name}}\`: a timer or a frame lands on a different frame each run. Record over a window with \`animationsWithin\`, or wait for animations or a scroll to start or end, as ${WHY}.`,
+      waitUntil: `Assert with \`expect.poll\` or \`vi.waitFor\`, not \`vi.waitUntil\`, which waits without asserting anything: ${WHY}.`,
       promise: `Wait through a helper that names what it waits for, such as \`scrollEnds()\`, not a promise built here: ${WHY}.`,
     },
     schema: [],
@@ -69,6 +70,14 @@ export const noWait: Rule = {
           GLOBAL_OBJECTS.has(node.object.name)
         ) {
           context.report({ node, messageId: 'timer', data: { name } });
+        }
+        // `vi.waitUntil`, Vitest's retry that asserts nothing. vi/by-name keeps `vi` by its name.
+        if (
+          name === 'waitUntil' &&
+          node.object.type === 'Identifier' &&
+          node.object.name === 'vi'
+        ) {
+          context.report({ node, messageId: 'waitUntil' });
         }
       },
       'Program:exit'(node) {
