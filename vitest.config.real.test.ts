@@ -11,7 +11,13 @@ import { createVitest } from 'vitest/node';
 describe('vitest.config.ts', () => {
   it("keeps each browser project's dependency cache in this run's own folder", async () => {
     const vitest = await createVitest(
-      { config: 'vitest.config.ts', project: ['browser', 'motion', 'storybook'], watch: false },
+      {
+        config: 'vitest.config.ts',
+        project: ['browser', 'motion', 'storybook'],
+        watch: false,
+        // Vitest refuses V8's coverage for a WebKit instance, as `npm test`'s second pass runs them.
+        coverage: { enabled: false },
+      },
       { logLevel: 'silent' },
     );
     onTestFinished(async () => {
@@ -26,7 +32,9 @@ describe('vitest.config.ts', () => {
     );
     expect(caches).toStrictEqual({
       'browser (chromium)': own,
+      'browser (webkit)': own,
       'motion (chromium)': own,
+      'motion (webkit)': own,
       'storybook (chromium)': own,
     });
   });
@@ -39,7 +47,15 @@ describe("vitest.config.ts's motion project", () => {
   function motionFiles(skip: string) {
     const result = spawnSync(
       process.execPath,
-      ['node_modules/vitest/vitest.mjs', 'list', '--project', 'motion', '--filesOnly'],
+      [
+        'node_modules/vitest/vitest.mjs',
+        'list',
+        '--project',
+        'motion',
+        '--filesOnly',
+        // As above: Vitest refuses V8's coverage for the WebKit instance.
+        '--coverage.enabled=false',
+      ],
       { encoding: 'utf8', env: { ...process.env, SPLITSMART_SKIP_MOTION: skip } },
     );
     return result.stdout.split('\n').filter((line) => line.includes('.motion.browser.test.'));
