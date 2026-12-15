@@ -11,14 +11,14 @@ import { logFailedRequests } from './scripts/log-failed-requests';
 // The app's tests, which `npm test` runs, in four projects chosen by file name, and a fifth,
 // `polyfill`, that reruns the domain's, sync's and services' unit tests on temporal-polyfill;
 // docs/engineering/testing/testing-conventions.md says which a test belongs in.
-// `<module>.browser.test.ts(x)` runs in headless Chromium through Playwright, and so does
-// `<module>.motion.browser.test.ts(x)`, in a project of its own, `motion`, one file at a time,
+// `<module>.browser.test.ts(x)` runs in headless Chromium and WebKit through Playwright, and so
+// does `<module>.motion.browser.test.ts(x)`, in a project of its own, `motion`, one file at a time,
 // after the others; `<module>.real.test.ts` and `<module>.real.property.test.ts` run in Node with
 // real programs and files, and every other
 // `<module>.test.ts(x)` runs in Node, `<module>.property.test.ts` included. Only the unit, browser
-// and motion projects count towards the coverage report oxCrap reads: `npm test` runs `real` and
-// `polyfill` in a second pass with coverage off, as docs/engineering/testing/crap-testing-practices.md
-// says. A sixth project, `service`, holds `<module>.service.test.ts`: tests against a local copy of
+// and motion projects' Chromium runs count towards the coverage report oxCrap reads: `npm test`
+// runs `real`, `polyfill` and the WebKit runs in a second pass with coverage off, as
+// docs/engineering/testing/crap-testing-practices.md says, since V8's coverage reads only Chromium. A sixth project, `service`, holds `<module>.service.test.ts`: tests against a local copy of
 // a service the app's server calls, which `npm run test:service` runs, not `npm test`, since they
 // need Docker. The tooling's Vitest tests are vitest.tooling.config.ts's and
 // vitest.tooling-real.config.ts's, which `npm run test:tooling` runs.
@@ -46,10 +46,11 @@ const ignored = [
 const runs = fileURLToPath(new URL('./node_modules/.vite/runs', import.meta.url));
 
 /**
- * A project of the app's tests in headless Chromium, as `browser` and `motion` are: `test` names it
- * and says which files it runs, and how.
+ * A project of the app's tests in headless Chromium and WebKit, as `browser` and `motion` are:
+ * `test` names it and says which files it runs, and how. Each browser is an instance of its own,
+ * named `<project> (chromium)` and `<project> (webkit)`.
  */
-function chromium(test: {
+function inBrowsers(test: {
   readonly name: string;
   readonly include: readonly string[];
   readonly exclude: readonly string[];
@@ -96,7 +97,9 @@ function chromium(test: {
         // The same locale and time zone on every machine, so a test can expect a time written
         // as the person reads it, such as "2:05 PM", from a fixed instant.
         provider: playwright({ contextOptions: { locale: 'en-US', timezoneId: 'UTC' } }),
-        instances: [{ browser: 'chromium' }],
+        // WebKit is Playwright's Linux build, not Safari: it catches the engine's own bugs, not an
+        // iPhone's (docs/engineering/testing/testing-conventions.md#which-browsers-the-tests-run-in).
+        instances: [{ browser: 'chromium' }, { browser: 'webkit' }],
         // Lets a test turn the browser's reduced-motion setting on and off, to check what
         // changes instantly under it. app/browser-commands.d.ts declares it for the tests.
         commands: {
@@ -188,12 +191,12 @@ export default defineConfig({
           globalSetup: ['app/service-tests.global-setup.ts'],
         },
       },
-      chromium({
+      inBrowsers({
         name: 'browser',
         include: [...browserTests],
         exclude: [...ignored, ...motionTests],
       }),
-      chromium({
+      inBrowsers({
         name: 'motion',
         include: [...motionTests],
         // The Stop hook (scripts/stop-hook.ts) sets SPLITSMART_SKIP_MOTION=1, as the owner asked
