@@ -12,6 +12,7 @@ import {
   millisecondsOf,
   moves,
   scrollEnds,
+  scrollStarts,
   settled,
   stopsOf,
   scrollDown,
@@ -71,16 +72,15 @@ async function pixelsAt(points: readonly { readonly x: number; readonly y: numbe
   ]);
 }
 
-/** Holds every animation where it is, once a row starts to slide, so a screenshot sees it. */
-function pausedMidSlide() {
-  const animations = document.getAnimations();
-  const sliding = animations.some(
-    (animation) =>
-      animation instanceof CSSAnimation &&
-      animation.animationName.startsWith('-ua-view-transition-group-anim'),
-  );
-  if (sliding) animations.forEach((animation) => animation.pause());
-  return sliding;
+/** Whether a row has started to slide: the browser's own animation, for a view transition's group. */
+function sliding() {
+  return document
+    .getAnimations()
+    .some(
+      (animation) =>
+        animation instanceof CSSAnimation &&
+        animation.animationName.startsWith('-ua-view-transition-group-anim'),
+    );
 }
 
 /**
@@ -413,9 +413,7 @@ describe("on a browser that doesn't say when a scroll ends", () => {
     const reading = row(screen, 'Guest number 3');
     await touch('touchStart', reading);
     window.scrollBy(0, 1);
-    await new Promise((resolve) => {
-      document.addEventListener('scroll', resolve, { once: true });
-    });
+    await scrollStarts();
     wait(1000);
 
     await show(onlineWith([first, alice, ...rest]));
@@ -430,6 +428,29 @@ describe("on a browser that doesn't say when a scroll ends", () => {
 
     await expect.element(row(screen, 'Alice')).toBeInTheDocument();
   });
+
+  it('counts a finger as lifted from a name removed while it was down', async () => {
+    onABrowserWithoutScrollEnd();
+    await onAPhone();
+    const [first, ...rest] = guests;
+    assert(first !== undefined);
+    const { screen, show, wait } = await renderScreen(onlineWith(guests));
+    await touch('touchStart', row(screen, 'Guest number 3'));
+    await show(onlineWith(guestsBut('Guest number 3')));
+    await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
+    await settled();
+    await scrollDown(40);
+    // Recorded over a window, so a name the list failed to hold would have faded in by its end.
+    const played = animationsWithin(SETTLES_MS);
+    await show(onlineWith([first, alice, ...rest].filter(({ name }) => name !== 'Guest number 3')));
+    expect(fades(await played)).toStrictEqual([]);
+    expect(row(screen, 'Alice').query()).toBeNull();
+
+    await liftTheFinger();
+    wait(150);
+
+    await expect.element(row(screen, 'Alice')).toBeInTheDocument();
+  });
 });
 
 describe('a change while the person scrolls', () => {
@@ -440,9 +461,7 @@ describe('a change while the person scrolls', () => {
     const { screen, show } = await renderScreen(onlineWith(guests));
     const ended = scrollEnds();
     const played = animationsWithin(2000);
-    const started = new Promise((resolve) => {
-      document.addEventListener('scroll', resolve, { once: true });
-    });
+    const started = scrollStarts();
 
     // Long enough that the name arrives while the page still scrolls.
     const scrolling = scrollDown(300);
@@ -475,7 +494,9 @@ describe('what stays over the names', () => {
     assert(first !== undefined);
 
     await show(offlineWith([first, alice, ...rest]));
-    await expect.poll(pausedMidSlide).toBe(true);
+    await expect.poll(sliding).toBe(true);
+    // Holds every animation where it is, so the screenshot sees the rows mid-slide.
+    document.getAnimations().forEach((animation) => animation.pause());
     const during = await pixelsAt(points);
     document.getAnimations().forEach((animation) => animation.play());
 

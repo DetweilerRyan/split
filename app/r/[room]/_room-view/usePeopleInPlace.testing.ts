@@ -6,8 +6,9 @@ import { expect } from 'vitest';
 import { cdp } from 'vitest/browser';
 
 /**
- * An animation the page played: its keyframes' name, how long it lasted, how they eased, and when
- * the page first played it, on `performance.now()`'s clock.
+ * An animation the page played: its keyframes' name, or for a CSS transition the property it
+ * moves; how long it lasted, how it eased, and when the page first played it, on
+ * `performance.now()`'s clock.
  */
 export type Played = {
   readonly name: string;
@@ -17,9 +18,32 @@ export type Played = {
 };
 
 /**
- * Every animation the page plays from now until `ms` have passed, each once, read at every frame.
- * Start it before the change that may animate, so the first frame isn't missed. A view
- * transition's animations are on the page's pseudo-elements, which no event announces.
+ * What `animation` plays, if it's a CSS animation or a CSS transition, read at `at`. The page's
+ * stylesheet plays nothing else: an animation a script starts, through `element.animate`, isn't
+ * recorded.
+ */
+function playedOf(animation: Readonly<Animation>, at: number): Played | undefined {
+  const { effect } = animation;
+  if (!(effect instanceof KeyframeEffect)) return undefined;
+  const duration = Number(effect.getTiming().duration);
+  if (animation instanceof CSSAnimation) {
+    // A CSS animation's timing function eases each of its keyframes, not the whole effect.
+    const easing = String(effect.getKeyframes()[0]?.easing);
+    return { name: animation.animationName, duration, easing, at };
+  }
+  if (animation instanceof CSSTransition) {
+    // A CSS transition's timing function eases the whole effect.
+    const easing = String(effect.getTiming().easing);
+    return { name: animation.transitionProperty, duration, easing, at };
+  }
+  return undefined;
+}
+
+/**
+ * Every CSS animation and CSS transition the page plays from now until `ms` have passed, each
+ * once, read at every frame. Start it before the change that may animate, so the first frame isn't
+ * missed. A view transition's animations are on the page's pseudo-elements, which no event
+ * announces.
  */
 export function animationsWithin(ms: number): Promise<readonly Played[]> {
   const played = new Map<Animation, Played>();
@@ -27,20 +51,8 @@ export function animationsWithin(ms: number): Promise<readonly Played[]> {
   return new Promise((resolve) => {
     function look() {
       for (const animation of document.getAnimations()) {
-        const { effect } = animation;
-        if (
-          animation instanceof CSSAnimation &&
-          effect instanceof KeyframeEffect &&
-          !played.has(animation)
-        ) {
-          // A CSS animation's timing function eases each of its keyframes, not the whole effect.
-          played.set(animation, {
-            name: animation.animationName,
-            duration: Number(effect.getTiming().duration),
-            easing: String(effect.getKeyframes()[0]?.easing),
-            at: performance.now(),
-          });
-        }
+        const seen = played.has(animation) ? undefined : playedOf(animation, performance.now());
+        if (seen !== undefined) played.set(animation, seen);
       }
       if (performance.now() < until) requestAnimationFrame(look);
       else resolve([...played.values()]);
@@ -93,6 +105,13 @@ export function stopsOf(easing: string) {
     .slice(easing.indexOf('(') + 1, easing.lastIndexOf(')'))
     .split(',')
     .map((stop) => Number.parseFloat(stop));
+}
+
+/** When the page next scrolls, on `performance.now()`'s clock: its first `scroll` event from now. */
+export function scrollStarts(): Promise<number> {
+  return new Promise((resolve) => {
+    document.addEventListener('scroll', () => resolve(performance.now()), { once: true });
+  });
 }
 
 /** When the page's next scroll ends, on `performance.now()`'s clock. */
