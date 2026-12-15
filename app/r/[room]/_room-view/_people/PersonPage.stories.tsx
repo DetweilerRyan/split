@@ -6,8 +6,21 @@ import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { PEOPLE_HREF, anneMarie, bartholomew, fivePeople, smallPhone } from './people.testing';
+import {
+  PEOPLE_HREF,
+  anneMarie,
+  bartholomew,
+  fivePeople,
+  secondBob,
+  smallPhone,
+} from './people.testing';
 import { PersonPage } from './PersonPage';
+
+/** The letter on the page's circle, which is drawn, and hidden from screen readers. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Storybook gives the story its DOM element, which is mutable, to read only.
+function circleLetter(canvasElement: HTMLElement) {
+  return canvasElement.querySelector('[data-initial]')?.getAttribute('data-initial');
+}
 
 /** Stands still until a story lets a refusal's gap pass. */
 const scheduler = fakeScheduler();
@@ -52,8 +65,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Bartholomew's page as it opens, on a small phone: his long name wraps in the bar, the field holds
- * it, not focused, so no keyboard, and Remove from the bill is at the bottom.
+ * Bartholomew's page as it opens, on a small phone: his long name wraps in the bar, his circle, "B"
+ * in his colour, sits beside the field, which holds his name, not focused, so no keyboard, and
+ * Remove from the bill is at the bottom.
  */
 export const Plain: Story = {};
 
@@ -65,15 +79,22 @@ export const PlainOnAPhone: Story = {
 /** Your own page: "You, on this phone" under the name in the bar. */
 export const Yours: Story = { args: { id: anneMarie.id } };
 
-/** The field tapped and a name typed: the keyboard would be up, with Remove under it. */
+/**
+ * The field tapped and "Tolly" typed: the keyboard would be up, with Remove under it. The circle
+ * keeps "B", the saved name's, until Save, as the bar keeps his name.
+ */
 export const Typing: Story = {
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     const field = canvas.getByRole('textbox', { name: 'Name' });
     await userEvent.clear(field);
-    await userEvent.type(field, 'Bart F.-R.');
+    await userEvent.type(field, 'Tolly');
     await expect(field).toHaveFocus();
+    await expect(circleLetter(canvasElement)).toBe('B');
   },
 };
+
+/** Bob 2's page: the circle shows "B", as Bob's does, and the bar's "Bob 2" tells them apart. */
+export const SecondBob: Story = { args: { id: secondBob.id } };
 
 /**
  * Bartholomew, added first, renamed "Bob": by join order he'd show as "Bob", and the Bob already
@@ -158,7 +179,10 @@ export const OnlyPerson: Story = {
   },
 };
 
-/** Renamed "Robert" on another phone before anything was typed here: the field just follows. */
+/**
+ * Renamed "Robert" on another phone before anything was typed here: the field, the bar and the
+ * circle, now "R", just follow.
+ */
 export const RenamedOnAnotherPhone: Story = {
   render: (args) => (
     <ChangedOnAnotherPhone
@@ -168,17 +192,19 @@ export const RenamedOnAnotherPhone: Story = {
       )}
     />
   ),
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     anotherPhone.advance(CHANGE_AFTER_MS);
     await waitFor(() =>
       expect(canvas.getByRole('textbox', { name: 'Name' })).toHaveValue('Robert'),
     );
+    await expect(circleLetter(canvasElement)).toBe('R');
   },
 };
 
 /**
  * Renamed "Robert" on another phone while "Bart" was typed here: the field keeps "Bart", and the
- * line says what happened, and that saving replaces it.
+ * line says what happened, and that saving replaces it. The bar and the circle show the saved
+ * name, now "Robert".
  */
 export const RenamedOnAnotherPhoneWhileTyping: Story = {
   render: (args) => (

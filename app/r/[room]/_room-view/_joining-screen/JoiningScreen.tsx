@@ -21,6 +21,7 @@ import { joiningAsAnother } from '@/domain/room/shownNames';
 import type { Scheduler } from '@/utils/scheduler';
 
 import type { AnimationFrames } from '../animationFrames';
+import { type Here } from '../PersonCircle';
 import { UnreadableNote } from '../UnreadableNote';
 import { usePeopleInPlace } from '../usePeopleInPlace';
 import { useRefusal } from '../useRefusal';
@@ -30,7 +31,7 @@ import { type Asking, IsThatYouSheet } from './IsThatYouSheet';
 import { joinAnswer } from './joinAnswer';
 import { JoinAsRemembered, type RememberedOnReceipt } from './JoinAsRemembered';
 import { NameField } from './NameField';
-import { type Here, NameRow } from './NameRow';
+import { NameRow } from './NameRow';
 
 /** What the joining screen says about the receipt being joined. */
 export type ReceiptToJoin = Pick<RoomSnapshot, 'title' | 'mealType' | 'purchasedAt'>;

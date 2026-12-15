@@ -5,6 +5,7 @@ import { type SubmitEvent, useId, useRef, useState } from 'react';
 import { type Participant, type ParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { Scheduler } from '@/utils/scheduler';
 
+import { PersonCircle } from '../PersonCircle';
 import { ShownName } from '../ShownName';
 import { useRefusal } from '../useRefusal';
 import { NameLine } from './NameLine';
@@ -38,10 +39,12 @@ type PersonPageProps = {
 
 /**
  * A person's own page (#404), under the People page, as Splitwise and Settle Up have it: Back,
- * their name and Save at the top, above the on-screen keyboard; the name's field, which brings the
- * keyboard up only when tapped; the line kept under it; and "Remove from the bill" at the bottom,
+ * their name and Save at the top, above the on-screen keyboard; their circle, as the joining screen
+ * draws it, beside the name's field, so it adds no height above the keyboard; the field, which
+ * brings the keyboard up only when tapped; the line kept under it; and "Remove from the bill" at the bottom,
  * after a gap, so it stays under the keyboard while a name is typed, and asks before it removes.
- * Save, or the keyboard's Done, saves; a name no different leaves without saving. The page follows
+ * Save, or the keyboard's Done, saves; a name no different leaves without saving. The circle and
+ * the bar keep the saved name until then, since they say whose page it is. The page follows
  * the room live: a rename on another phone shows in the field until a name is typed over it, and
  * after that it's said under the field. A person who isn't on the bill, from an old link or
  * removed on another phone while the page is open, is said so, with the way to People.
@@ -132,19 +135,23 @@ function PersonForm({
         <label htmlFor={fieldId} className="text-[13px] leading-[18px] font-bold text-slate-700">
           Name
         </label>
-        <input
-          id={fieldId}
-          autoComplete="off"
-          enterKeyHint="done"
-          aria-invalid={refused !== null}
-          aria-describedby={lineId}
-          className="mt-1.5 min-h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-indigo-500 aria-[invalid=true]:border-rose-600"
-          value={name}
-          onChange={(event) => {
-            setDraft({ text: event.target.value, over: draft?.over ?? person.name });
-            refuse(null);
-          }}
-        />
+        <div className="mt-1.5 flex items-center gap-3">
+          {/* The saved name's circle, which changes on Save, or when another phone renames them. */}
+          <PersonCircle person={person} here="no" size="card" />
+          <input
+            id={fieldId}
+            autoComplete="off"
+            enterKeyHint="done"
+            aria-invalid={refused !== null}
+            aria-describedby={lineId}
+            className="min-h-12 w-full min-w-0 flex-1 rounded-xl border-2 border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-indigo-500 aria-[invalid=true]:border-rose-600"
+            value={name}
+            onChange={(event) => {
+              setDraft({ text: event.target.value, over: draft?.over ?? person.name });
+              refuse(null);
+            }}
+          />
+        </div>
         <NameLine
           id={lineId}
           refused={refused}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 
+import { PersonCircle } from '../PersonCircle';
 import { ShownName } from '../ShownName';
 import { BackButton, PageBar } from './PageBar';
 
@@ -22,7 +23,9 @@ type PeoplePageProps = {
 /**
  * "People on this bill" (#404), a page of its own under the room, as the bill-splitting apps have
  * it: Back, then everyone in the order they were added, each a link to their own page, where
- * they're renamed or removed, then "Add someone". Your own row is tinted and says "You, on this
+ * they're renamed or removed, then "Add someone". Each row starts with the person's circle, as the
+ * joining screen draws it: their initial in their colour, hidden from screen readers beside the
+ * name. Two people with the same initial are told apart by their names, "Bob" and "Bob 2". Your own row is tinted and says "You, on this
  * phone" on a second line, as the chooser marks it. The list follows the room live.
  */
 export function PeoplePage({ participants, youId, onBack, personHref, addHref }: PeoplePageProps) {
@@ -41,8 +44,9 @@ export function PeoplePage({ participants, youId, onBack, personHref, addHref }:
                   <Link
                     href={personHref(person.id)}
                     aria-current={you ? 'true' : undefined}
-                    className={`-mx-4 flex min-h-14 items-center gap-2 border-b px-4 py-2.5 ${you ? 'border-indigo-100 bg-indigo-50' : 'border-slate-100 hover:bg-slate-50'}`}
+                    className={`-mx-4 flex min-h-14 items-center gap-3 border-b px-4 py-2.5 ${you ? 'border-indigo-100 bg-indigo-50' : 'border-slate-100 hover:bg-slate-50'}`}
                   >
+                    <PersonCircle person={person} here="no" size="row" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-[15px] leading-5 font-bold break-words text-slate-900">
                         <ShownName person={person} />

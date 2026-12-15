@@ -29,8 +29,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Five people, with long names that wrap whole, on a small phone, two of them Bob. Anne-Marie's
- * row, this phone's, is tinted and says "You, on this phone".
+ * Five people, with long names that wrap whole beside their circles, on a small phone. Bob and Bob 2
+ * both have a "B" circle, in different colours, and are told apart by the number beside the name.
+ * Anne-Marie's row, this phone's, is tinted and says "You, on this phone" under her name.
  */
 export const People: Story = {
   play: async ({ canvas }) => {
