@@ -162,7 +162,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - Take both in the same run.
   - Compare the two at chosen points on a solid area of the thing that stays drawn, never against a stored baseline.
   - Wrong: comparing the whole screenshot, or a whole region, to check that a bar is "drawn over" the list.
-- **Skip in WebKit a pixel comparison taken during a view transition.** Playwright's Linux WebKit draws no `::view-transition-new` image, so its screenshot can't see the snapshot.
+- **Skip in WebKit a pixel comparison that needs a `::view-transition-new` image drawn.** Playwright's Linux WebKit leaves those images out of its screenshots.
   - Say so in the skip's comment, as [testing conventions](testing-conventions.md#which-browsers-the-tests-run-in) asks.
 - **Never loosen a screenshot comparison's threshold to stop it flaking.** Find what moved, and seek or wait for it.
   - Wrong: raising a comparison's `threshold` or allowed different pixels until the flaky test passes.

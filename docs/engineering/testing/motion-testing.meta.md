@@ -51,18 +51,29 @@ Why the rules in [motion testing](motion-testing.md) are as they are, where they
   - **It records on the stack of faces only,** through `animationsWithin`'s element, added then. In a full `npm test`, the pointer, left by an earlier motion file, sat over Share, and the button's 150 ms hover `background-color` transition was recorded too. Moving the pointer away first was the option not taken: the test is about the faces, and any later file could leave the pointer elsewhere.
   - **Option not taken:** dropping the timeout and keeping the computed-style checks, as the issue suggested. A style of `none` on one face says nothing of the face that left, or of the slide of the one that moved.
 
-## WebKit draws no new image in a view transition
+## Playwright's WebKit leaves new images out of its screenshots
 
 - **The owner's decision on [#415](https://github.com/DetweilerRyan/split/issues/415)** ([comment](https://github.com/DetweilerRyan/split/issues/415#issuecomment-7746807221)), given in a Claude Code session on 2026-12-15: "Accept, keep the skip". #415 was filed when the joining screen's pinned-note test failed in WebKit, on [#417](https://github.com/DetweilerRyan/split/pull/417).
-- **The case:** in WebKit, the pinned note drew lighter mid-slide, such as `rgb(250, 251, 253)` where it was `rgb(241, 245, 249)` at rest. Chromium drew it the same.
+- **The case:** in WebKit, the pinned note drew lighter mid-slide, such as `rgb(250, 251, 253)` where it was `rgb(241, 245, 249)` at rest. Chromium drew it the same mid-slide as at rest.
 - **What the probes found, on 2026-12-15, with Playwright 1.65 and its Linux WebKit, `webkit-2388`:**
-  - **Every element's `::view-transition-new` image drew nothing in a screenshot.** With the whole page captured, old images hidden and new images held still, WebKit's screenshot showed only the page's background colour, 2 colours in all. Chromium's showed the page, 333 colours.
+  - **Every element's `::view-transition-new` image was missing from WebKit's screenshots.** With the whole page captured, old images hidden and new images held still, WebKit's screenshot showed only the page's background colour, 2 colours in all. Chromium's showed the page, 333 colours.
   - **The note's place in the transition was empty.** The app's stylesheet hid the note's old image, leaving only its new one. A red background given to the note's `::view-transition-new` showed red over the rows. Moving that pseudo-element or making it transparent left the visible note unchanged.
   - **So the note seen mid-slide was the one on the page,** beneath the transition's layer. The rows' snapshots, sliding and cross-fading over it, are partly see-through, and their white lightened it.
   - **The note's own styles weren't the cause:** its background is opaque, and its opacity, shadow and `view-transition-name` didn't change the result.
-- **Probably Playwright's WebKit only, not Safari.** Real Safari would look broken in every view transition if it drew no new image. Headed WebKit under Xvfb crashed on `startViewTransition`, so its on-screen drawing couldn't be checked. An iPhone check is [#394](https://github.com/DetweilerRyan/split/issues/394)'s.
+- **Only screenshots are evidence, so the finding is worded as what WebKit's screenshots leave out, not what it draws on screen.** Headed WebKit under Xvfb crashed on `startViewTransition`, so its on-screen drawing couldn't be checked.
+  - **The screenshot is the likely fault.** On 2026-12-15, `app/index.css` set `:root { view-transition-name: none; }`, so a correct browser wouldn't paint the captured note on the page during a transition. WebKit's screenshot showed it there.
+  - **Real Safari would look broken in every view transition** if it drew no new image. An iPhone check is [#394](https://github.com/DetweilerRyan/split/issues/394)'s.
+  - **No upstream bug was found.** On 2026-12-15, a search of `microsoft/playwright`'s issues for "view transition webkit screenshot" and "view-transition" found none about this.
+- **A general rule, not one skip: the session's call on #415, on 2026-12-15.** The owner decided the one test's skip. Every pixel test that needs a new image drawn would fail in WebKit the same way, so motion testing says to skip one.
+  - **Option not taken: skip the one test and write no rule.** The next such test would fail in WebKit and need the same investigation.
 - **Option not taken: show the note's old image instead of its new one.** The test then passed in both browsers, and the note looked the same at rest. But an old image is a still picture taken as the transition starts. A note that changed during a slide would freeze, so on a reconnect it would vanish at once instead of fading.
-- **Reopen when:** a Playwright update's WebKit draws new images, or an iPhone check shows Safari draws the note lighter too.
+- **How to check again,** such as after a Playwright update:
+  1. Remove the WebKit skip on the joining screen's "draws the pinned note over the names as they slide under it", and run it in `motion (webkit)`.
+  2. Or, in a page of its own whose `:root` keeps its `view-transition-name`, start a view transition that moves named elements.
+  3. Hide every `::view-transition-old` with `display: none`, and give every `::view-transition-new` `animation: none`.
+  4. Once the animations start, pause them, and take a Playwright screenshot in WebKit and in Chromium.
+  5. If WebKit's shows the page as Chromium's does, WebKit draws new images in its screenshots.
+- **Reopen when:** that check passes in WebKit, an upstream bug about it is found, or an iPhone check shows Safari draws the note lighter too.
 
 ## A project of its own
 
