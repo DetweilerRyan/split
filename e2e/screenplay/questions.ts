@@ -278,6 +278,11 @@ export function StepsToStartARoom({ page }: Actor): Locator {
     .getByRole('listitem');
 }
 
+/** The status the app answered the link the actor checked last with. */
+export function LinkStatus(actor: Actor): number {
+  return actor.recall('linkStatus');
+}
+
 /** What a room link that carries no room says, under the heading "This room link doesn't work". */
 export function BrokenRoomLinkNotice({ page }: Actor): Locator {
   return page

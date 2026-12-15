@@ -1,7 +1,13 @@
 import { expect } from '@playwright/test';
 import { Then, When } from '../screenplay/fixtures';
-import { BrokenRoomLinkNotice, OldLinkNotice, StepsToStartARoom } from '../screenplay/questions';
 import {
+  BrokenRoomLinkNotice,
+  LinkStatus,
+  OldLinkNotice,
+  StepsToStartARoom,
+} from '../screenplay/questions';
+import {
+  CheckRoomLink,
   type LinkChange,
   type OldLink,
   OpenBrokenRoomLinkFrom,
@@ -53,3 +59,22 @@ Then(
     );
   },
 );
+
+When('{word} checks the room link it was given', async ({ actorCalled }, assistant: string) => {
+  await actorCalled(assistant).attemptsTo(CheckRoomLink(null));
+});
+
+When(
+  '{word} checks the room link it was given, {link change}',
+  async ({ actorCalled }, assistant: string, change: LinkChange) => {
+    await actorCalled(assistant).attemptsTo(CheckRoomLink(change));
+  },
+);
+
+Then('{word} finds a page at the link', ({ actorCalled }, assistant: string) => {
+  expect(actorCalled(assistant).answer(LinkStatus)).toBe(200);
+});
+
+Then("{word} is told there's no page at the link", ({ actorCalled }, assistant: string) => {
+  expect(actorCalled(assistant).answer(LinkStatus)).toBe(404);
+});
