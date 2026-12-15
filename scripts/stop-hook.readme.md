@@ -13,8 +13,8 @@ The app is `src/`, `app/`, `instrumentation-client.ts`, `next.config.ts`, `tscon
 3. **Stays quiet if neither has changed since this session's last stop.** It compares a fingerprint: the commit, every change git sees there, and new files' contents, so an edit made any way counts, through a tool, a shell command or a commit. The fingerprint is saved per session in the repository's git folder before the checks run, so what they find is reported once, and again only after the next change.
 
 4. **Runs `npm run lint`.** Failures come first in the advice.
-5. **If the app changed, runs `npm test`,** which writes the coverage report. If a test fails, it says so and skips oxCrap: a failing run writes no report, so there's nothing to score.
-6. **Runs `npm run oxcrap:app`** if those tests passed, and passes on its findings. They end with oxCrap's `Get help:` line.
+5. **If the app changed, runs `npm test` without the motion tests,** with `SPLITSMART_SKIP_MOTION=1`, which `vitest.config.ts` reads. That skips about 30 seconds a stop. It writes the coverage report. If a test fails, it says so and skips oxCrap: a failing run writes no report, so there's nothing to score.
+6. **Runs `npm run oxcrap:app`** if those tests passed. If it reports anything, it runs `npm test` again with the motion tests, then oxCrap again, and passes on that run's findings, or a test that fails. They end with oxCrap's `Get help:` line. Without the motion tests' coverage, a score can only come out higher, so a run that finds nothing needs no second one.
 7. **If the app changed, runs `npm run check:entry-imports`,** whether or not the tests passed, since it reads Next's module graph, not the coverage report.
 8. **If tooling changed, runs `npm run test:tooling`,** then, if it passed, **`npm run oxcrap:tooling`**, which scores oxCrap's own code.
 9. **Sends what failed to Claude** as `hookSpecificOutput.additionalContext`, ending with "This is advice; the definition of done fails on each of these." If everything passed, it sends nothing.
@@ -44,7 +44,7 @@ It prints the JSON it would send Claude, or nothing.
 ## Changing it
 
 - **Which paths count as changes:** `APP` and `TOOLING` at the top of `stop-hook.ts`.
-- **What it runs:** the `npm run lint`, `npm test`, `npm run oxcrap:app`, `npm run check:entry-imports`, `npm run test:tooling` and `npm run oxcrap:tooling` calls in `advice`. Each is a [definition-of-done check](../AGENTS.md#definition-of-done), so the hook and CI stay in step.
+- **What it runs:** the `npm run lint`, `npm test` (in `appCrap`), `npm run oxcrap:app`, `npm run check:entry-imports`, `npm run test:tooling` and `npm run oxcrap:tooling` calls in `advice`. Each is a [definition-of-done check](../AGENTS.md#definition-of-done), so the hook and CI stay in step.
 - **Its tests:** [`stop-hook.real.test.ts`](stop-hook.real.test.ts) runs it on throwaway git repositories, with fake npm scripts. Add a case there for any change.
 - **Turning it off:** remove its entry from `.claude/settings.json`.
 - **Starting a session's fingerprint afresh:** delete its file from the `claude-stop-hook` folder that `git rev-parse --git-path claude-stop-hook` names. Fingerprints older than 7 days are deleted on their own.
