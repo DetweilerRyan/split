@@ -3,6 +3,7 @@
 
 import { expect } from 'vitest';
 import { cdp } from 'vitest/browser';
+
 import type { Played } from './animations.testing';
 
 /** Long enough for any of the list's animations to start and finish. */

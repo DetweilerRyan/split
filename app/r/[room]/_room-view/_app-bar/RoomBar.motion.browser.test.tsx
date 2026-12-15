@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
+
 import { animationsWithin } from '../animations.testing';
 import { online, renderBar, table } from './RoomBar.testing';
 

@@ -7,6 +7,7 @@ import { type Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeOver } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
+import { animationsWithin } from '../animations.testing';
 import {
   SETTLES_MS,
   fades,
@@ -19,7 +20,6 @@ import {
   scrollDown,
   tokenOf,
 } from '../usePeopleInPlace.testing';
-import { animationsWithin } from '../animations.testing';
 import { useReceiptStore } from '../useReceiptStore';
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
