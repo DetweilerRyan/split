@@ -541,13 +541,14 @@ describe('resolveImport', () => {
     ['../src/kinds', '/repo/src/kinds.ts'],
     ['./missing', undefined],
   ])('%s from src/grade.ts is %s', (from, expected) => {
-    expect(resolveImport(files, '/repo/src/grade.ts', from)).toBe(expected);
+    expect(resolveImport(files, '/repo/src/grade.ts', from, [])).toBe(expected);
   });
 
-  const aliases = parseAliases(
-    '{ "compilerOptions": { "paths": { "@/*": ["./missing/*", "./src/*"], "~": ["./src/lib"] } } }',
-    '/repo',
-  );
+  const aliases =
+    parseAliases(
+      '{ "compilerOptions": { "paths": { "@/*": ["./missing/*", "./src/*"], "~": ["./src/lib"] } } }',
+      '/repo',
+    ) ?? [];
 
   it.each([
     ['@/kinds', '/repo/src/kinds.ts'],
@@ -578,13 +579,13 @@ describe('resolveImport', () => {
     ['..', '/repo/index.ts'],
   ])('%s from src/grade.ts is the folder’s index, %s', (from, expected) => {
     const indexes = host({ '/repo/src/index.ts': '', '/repo/index.ts': '' });
-    expect(resolveImport(indexes, '/repo/src/grade.ts', from)).toBe(expected);
+    expect(resolveImport(indexes, '/repo/src/grade.ts', from, [])).toBe(expected);
   });
 
   it('names no file for a package, even beside a file of its name', () => {
     expect(resolveImport(files, '/repo/src/grade.ts', 'kinds', aliases)).toBeUndefined();
-    expect(resolveImport(files, '/repo/src/grade.ts', 'kinds')).toBeUndefined();
-    expect(resolveImport(files, '/repo/src/grade.ts', '@/kinds')).toBeUndefined();
+    expect(resolveImport(files, '/repo/src/grade.ts', 'kinds', [])).toBeUndefined();
+    expect(resolveImport(files, '/repo/src/grade.ts', '@/kinds', [])).toBeUndefined();
   });
 });
 

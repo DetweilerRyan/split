@@ -329,8 +329,8 @@ function printed(
  */
 function aliasesIn(host: Host, root: string) {
   const path = join(root, 'tsconfig.json');
-  if (!host.exists(path)) return [];
-  const aliases = parseAliases(host.read(path), root);
+  // Without one, there are no aliases, as with one that sets no `paths`.
+  const aliases = parseAliases(host.exists(path) ? host.read(path) : '{}', root);
   if (aliases === undefined) {
     throw new Error(
       `"${shown(host, path)}" isn't valid JSON with comments, so oxCrap can't read its import aliases.`,
@@ -360,7 +360,7 @@ export function resolveImport(
   host: Host,
   importer: string,
   from: string,
-  aliases: readonly Alias[] = [],
+  aliases: readonly Alias[],
 ) {
   const bases = /^\.\.?(\/|$)/.test(from)
     ? [resolve(dirname(importer), from)]

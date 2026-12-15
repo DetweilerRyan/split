@@ -93,12 +93,12 @@ describe('an aliased import', () => {
         const importer = posix.join('/repo', ...test.importer, 'importer.ts');
         const fromHere = posix.relative(posix.dirname(importer), `/repo/${test.folder}/${written}`);
         const relative = fromHere.startsWith('.') ? fromHere : `./${fromHere}`;
-        const aliases = parseAliases(tsconfig(test, written), '/repo');
+        const aliases = parseAliases(tsconfig(test, written), '/repo') ?? [];
         const found = host(files);
         expect(resolveImport(found, importer, `${test.prefix}${written}`, aliases)).toBe(
-          resolveImport(found, importer, relative),
+          resolveImport(found, importer, relative, []),
         );
-        expect(resolveImport(found, importer, relative)).toBe(target);
+        expect(resolveImport(found, importer, relative, [])).toBe(target);
       }),
     );
   });
