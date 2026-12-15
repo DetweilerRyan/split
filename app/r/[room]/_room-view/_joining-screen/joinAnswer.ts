@@ -1,4 +1,5 @@
 import { type Participant, findParticipant } from '@/domain/receipt/roomSnapshot';
+
 import { nameRefusal } from '../nameRefusal';
 
 /**

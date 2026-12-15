@@ -1,13 +1,15 @@
 import { assert, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+
 import { amountSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { computeReceiptMath } from '@/domain/receipt/math';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { itemIdSchema } from '@/domain/receipt/roomSnapshot';
-import { seedUpdate } from './seedCodec';
+
 import { ReceiptStore } from './receiptStore';
 import { personIdNumbered, personIdsInTurn, storeOver } from './receiptStore.testing';
+import { seedUpdate } from './seedCodec';
 
 // The document's layout and its changes are the domain's, and src/domain/room/roomDocument's tests
 // cover them. These cover what the store adds: publishing each change, and keeping what it read.

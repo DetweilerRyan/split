@@ -1,10 +1,12 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { type Locator, page, userEvent } from 'vitest/browser';
+
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
-import { participantNamed } from '@/sync/receiptStore.testing';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
+import { participantNamed } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
 

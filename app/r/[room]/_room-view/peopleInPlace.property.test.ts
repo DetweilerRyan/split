@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { type PlacedRow, placeRows, withoutGaps } from './peopleInPlace';
 
 type Person = { readonly id: string };

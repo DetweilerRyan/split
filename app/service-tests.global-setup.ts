@@ -3,7 +3,9 @@
 // LIVEBLOCKS_DEV_SERVER_URL. Each test reads its URL with `inject('liveblocksDevServerUrl')`.
 
 import { execFileSync } from 'node:child_process';
+
 import type { TestProject } from 'vitest/node';
+
 import {
   LIVEBLOCKS_DEV_SERVER_IMAGE,
   LIVEBLOCKS_DEV_SERVER_PORT,

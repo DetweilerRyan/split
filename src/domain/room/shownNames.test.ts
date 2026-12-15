@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { joiningAsAnother, numberJoining, shownNames, shownNumbers } from './shownNames';
 
 describe('shownNames', () => {

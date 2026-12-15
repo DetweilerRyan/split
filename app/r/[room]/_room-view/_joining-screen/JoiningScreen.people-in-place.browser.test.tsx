@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from 'vitest';
 import { cdp } from 'vitest/browser';
+
 import { scrollDown, scrollEnds, settled } from '../usePeopleInPlace.testing';
 import {
   alice,

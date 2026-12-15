@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
+
 import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { RoomBar } from './RoomBar';
 
 /** How long the room's status must stay the same before it's announced, as the stories set it. */

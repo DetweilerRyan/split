@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
+
 import AppError, { AppErrorScreen } from './error';
 
 /** An error as the browser gets one the server threw: Next.js's generic message and a digest. */

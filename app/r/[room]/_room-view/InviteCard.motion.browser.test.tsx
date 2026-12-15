@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
+
 import { renderCard } from './InviteCard.testing';
 
 describe('InviteCard', () => {

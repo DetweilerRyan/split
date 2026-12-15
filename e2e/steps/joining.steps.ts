@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
+
 import { Given, Then, When } from '../screenplay/fixtures';
 import {
   FacesOnShare,

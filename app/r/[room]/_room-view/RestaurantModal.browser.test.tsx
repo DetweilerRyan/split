@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { userEvent } from 'vitest/browser';
+
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
+
 import { RestaurantModal } from './RestaurantModal';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { findAllows } from './allow.ts';
 import { COUNT_ALL, COUNT_SEPARATELY, type Counting } from './complexity.ts';
 import { parse } from './functions.ts';

@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { sourceOf } from './graph.ts';
 
 /** A folder or file name: never `node_modules`, though it may look like it. */

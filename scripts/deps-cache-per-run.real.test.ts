@@ -3,9 +3,11 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
+
+import { describe, expect, it, onTestFinished } from 'vitest';
 import type { Plugin } from 'vitest/config';
 import { createViteServer } from 'vitest/node';
-import { describe, expect, it, onTestFinished } from 'vitest';
+
 import { depsCachePerRun } from './deps-cache-per-run';
 
 /** A plugin that sets `cacheDir`, as Storybook's Vitest addon does. */

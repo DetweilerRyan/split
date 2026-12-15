@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { defaultCurrencyCode } from '@/domain/money/currency';
-import { page, type Locator } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { page, type Locator } from 'vitest/browser';
+
+import { defaultCurrencyCode } from '@/domain/money/currency';
 import {
   type RoomMeta,
   type RoomSnapshot,
@@ -9,10 +10,11 @@ import {
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
+import { personIdFor, storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { ParticipantCards } from './ParticipantCards';
 import { fakeViewerLocale } from './viewerLocale.testing';
-import { personIdFor, storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 
 const ryan = personIdFor('ryan');
 const jameson = personIdFor('jameson');

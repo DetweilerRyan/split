@@ -1,5 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
 import { roomPath } from '@/domain/room/roomPath';
 

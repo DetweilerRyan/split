@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+
 import {
   MAX_RATE,
   RATE_PAST_LIMIT,
@@ -11,6 +12,7 @@ import {
   tipPastLimit,
 } from '@/domain/money/amount';
 import { currencyCodeSchema } from '@/domain/money/currency';
+
 import { MAX_ITEMS, MAX_ROSTER, MAX_TEXT, receiptSeedSchema } from './receiptSeed';
 import { formatSeedIssues, seedProblems as problems } from './seedIssues.testing';
 

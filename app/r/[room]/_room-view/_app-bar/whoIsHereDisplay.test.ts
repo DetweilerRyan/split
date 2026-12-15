@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { whoIsHereDisplay } from './whoIsHereDisplay';
 
 const bea = { id: '1', name: 'Bea' };

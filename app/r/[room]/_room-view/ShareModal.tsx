@@ -1,7 +1,9 @@
 import { Copy } from 'lucide-react';
+
 import { Sheet } from '@/components/ui/Sheet';
-import { Toast } from './Toast';
 import { qrSvgPath } from '@/utils/qr';
+
+import { Toast } from './Toast';
 
 type ShareModalProps = {
   readonly url: string;

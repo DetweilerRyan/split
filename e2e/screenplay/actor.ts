@@ -1,5 +1,6 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import type { z } from 'zod';
+
 import type { receiptSeedSchema } from '../../src/domain/receipt/receiptSeed';
 import type { ReadonlyURL } from '../../src/utils/types/readonlyURL';
 import { allowedHosts, serversFor } from '../thisMachine';

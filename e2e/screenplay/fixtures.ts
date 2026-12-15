@@ -1,4 +1,5 @@
 import { createBdd, test as base } from 'playwright-bdd';
+
 import { assertNoBarriers, scanForBarriers } from './accessibility';
 import { type Actor, createActor } from './actor';
 

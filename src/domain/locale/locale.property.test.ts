@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { localeSchema, timeZoneSchema } from './locale';
 
 // What parsing promises the code below a root: a locale or time zone that parses can be handed to

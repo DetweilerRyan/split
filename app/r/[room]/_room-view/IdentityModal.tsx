@@ -1,8 +1,7 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+
 import { Sheet } from '@/components/ui/Sheet';
-import { Toast } from './Toast';
-import type { Scheduler } from '@/utils/scheduler';
 import {
   type Participant,
   type ParticipantId,
@@ -10,9 +9,12 @@ import {
   shownName,
 } from '@/domain/receipt/roomSnapshot';
 import { joiningAsAnother } from '@/domain/room/shownNames';
+import type { Scheduler } from '@/utils/scheduler';
+
+import { nameRefusal } from './nameRefusal';
 import { SameNameAdvice } from './SameNameAdvice';
 import { ShownName } from './ShownName';
-import { nameRefusal } from './nameRefusal';
+import { Toast } from './Toast';
 import { useRefusal } from './useRefusal';
 
 type IdentityModalProps = {

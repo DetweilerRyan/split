@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CallerOfSheet } from '@/components/ui/Sheet.testing';
-import { page as browserPage, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { page as browserPage, userEvent } from 'vitest/browser';
+
+import { CallerOfSheet } from '@/components/ui/Sheet.testing';
+
 import { Toast, ToastContext, type ToastState } from './Toast';
 
 function page(toast: ToastState) {

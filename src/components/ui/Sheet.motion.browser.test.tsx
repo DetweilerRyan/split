@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { commands, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { commands, userEvent } from 'vitest/browser';
+
 import { CallerOfSheet } from './Sheet.testing';
 
 const title = 'There’s already an account named Bob. Is that you?';

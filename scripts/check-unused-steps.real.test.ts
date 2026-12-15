@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 const script = fileURLToPath(new URL('./check-unused-steps.ts', import.meta.url));

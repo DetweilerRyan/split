@@ -4,6 +4,7 @@ import {
   type RoomSnapshot,
   type WhoIsHereLetIn,
 } from '@/domain/receipt/roomSnapshot';
+
 import type { JoiningRoom } from './_joining-screen/JoiningScreen';
 
 /** What the room's phone knows that the joining screen shows. */

@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { hostname } from 'node:os';
 import path from 'node:path';
-import { createVitest } from 'vitest/node';
+
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { createVitest } from 'vitest/node';
 
 // vitest.config.ts's browser projects must each keep their dependency cache in this run's own
 // folder (#227). Storybook's addon sets a `cacheDir` of its own, so this fails if the addon's comes

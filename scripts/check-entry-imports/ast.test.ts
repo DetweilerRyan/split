@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { children, isNode, lineAt, within } from './ast.ts';
 
 const name = { type: 'Identifier', start: 4, end: 5, name: 'a' };

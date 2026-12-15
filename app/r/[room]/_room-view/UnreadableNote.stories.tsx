@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect } from 'storybook/test';
+
 import { UnreadableNote } from './UnreadableNote';
 
 const meta = {

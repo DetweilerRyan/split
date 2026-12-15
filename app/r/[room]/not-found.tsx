@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+
 import { BrokenRoomLink } from './_broken-room-link/BrokenRoomLink';
 
 /** The 404's title, in its first HTML, which an assistant or a link preview reads. */

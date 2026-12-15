@@ -19,6 +19,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
+
 import { type Outcome, run } from './run.ts';
 
 /** The snapshot `next analyze` saves, so the export reads this run's graph and no older one. */

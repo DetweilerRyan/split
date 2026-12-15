@@ -1,6 +1,7 @@
 // Links to the restaurant a receipt names: its website, a map of its address, and its phone.
 
 import { z } from 'zod';
+
 import type { ReadonlyURL } from '@/utils/types/readonlyURL';
 
 /**

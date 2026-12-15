@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useEffect, useState } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
+
 import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { JoiningScreen, type JoiningRoom, type ReceiptToJoin } from './JoiningScreen';
 

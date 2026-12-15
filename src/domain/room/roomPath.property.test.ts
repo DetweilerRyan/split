@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { roomIdSchema } from './roomId';
 import { decodeRoomSegment, encodeRoomId } from './roomPath';
 

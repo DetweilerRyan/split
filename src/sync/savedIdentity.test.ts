@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { roomIdSchema } from '@/domain/room/roomId';
+
 import { fakeDevice } from './deviceStorage.testing';
 import { createSavedIdentity, savedIdentityKey } from './savedIdentity';
-import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 
 const roomId = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000001');
 const sam = personIdFor('sam');

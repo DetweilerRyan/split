@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
+import { testLocale } from '@/domain/locale/locale.testing';
+
 import {
   convertsTo,
   currencyCodeSchema,
@@ -10,7 +13,6 @@ import {
   toMinor,
 } from './currency';
 import iso4217 from './iso4217.json' with { type: 'json' };
-import { testLocale } from '@/domain/locale/locale.testing';
 
 describe('isValidCurrency', () => {
   it.each([['EUR'], ['eur'], { code: 'EUR' }, 978, null, undefined])(

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+
 import { testLocale, testTimeZone } from '@/domain/locale/locale.testing';
+
 import { ViewerLocaleContext } from './viewerLocale';
 
 /** A wrapper a test renders a component in, such as a fake's, which provides a context. */

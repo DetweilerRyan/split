@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+
 import type { Covered, Task } from './actor.ts';
 
 /** Writes `content` to `path` in the actor's project, making its folders. */

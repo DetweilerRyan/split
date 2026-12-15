@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
+
 import {
   LIVEBLOCKS_DEV_SECRET_KEY,
   LIVEBLOCKS_DEV_SERVER_IMAGE,

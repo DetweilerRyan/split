@@ -1,4 +1,5 @@
 import type * as Y from 'yjs';
+
 import type { Amount, Rate } from '@/domain/money/amount';
 import type { CurrencyCode } from '@/domain/money/currency';
 import type { RateDate } from '@/domain/money/rateDate';

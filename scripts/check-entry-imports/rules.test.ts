@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { type Source, isAllowed, isListed, lazyRule } from './rules.ts';
 
 /** The app module at `path`. */

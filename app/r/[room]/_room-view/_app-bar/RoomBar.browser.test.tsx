@@ -1,7 +1,9 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { type Locator, page, userEvent } from 'vitest/browser';
+
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { RoomBar } from './RoomBar';
 import {
   type Props,

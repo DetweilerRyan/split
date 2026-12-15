@@ -1,14 +1,16 @@
-import { fakePageHide } from '../pageHide.testing';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { type Locator, page, userEvent } from 'vitest/browser';
+
 import { amountSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { type ReceiptItem, itemIdSchema } from '@/domain/receipt/roomSnapshot';
-import { ItemRow } from './ItemRow';
-import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
-import { fakeViewerLocale } from '../viewerLocale.testing';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
+import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+
+import { fakePageHide } from '../pageHide.testing';
+import { fakeViewerLocale } from '../viewerLocale.testing';
+import { ItemRow } from './ItemRow';
 
 /** An item's price as the room reads it from what's stored: a number, or text a peer wrote. */
 function price(stored: number | string) {

@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { type DataTable, defineParameterType } from 'playwright-bdd';
+
 import { type Covered, SHARES } from '../screenplay/actor.ts';
 import { Given, Then, When } from '../screenplay/fixtures.ts';
 import {

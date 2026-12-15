@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
-import { type CurrencyCode, convertsTo } from '@/domain/money/currency';
-import type { Rate } from '@/domain/money/amount';
-import type { RateDate } from '@/domain/money/rateDate';
+
 import type { TimeZone } from '@/domain/locale/locale';
+import type { Rate } from '@/domain/money/amount';
+import { type CurrencyCode, convertsTo } from '@/domain/money/currency';
+import type { RateDate } from '@/domain/money/rateDate';
+
 import {
   type CheckRecord,
   type Clock,

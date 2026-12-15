@@ -4,7 +4,9 @@
 // namespaces or parameter properties.
 
 import { posix } from 'node:path';
+
 import { type Program, Visitor } from 'oxc-parser';
+
 import { type AstNode, type Span, children, isNode, lineAt, parse, within } from './ast.ts';
 import { TEMPORAL_POLYFILL } from './rules.ts';
 import { linesOf, temporalUses } from './uses.ts';

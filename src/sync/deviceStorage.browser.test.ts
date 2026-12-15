@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { createDeviceStorage } from './deviceStorage';
 
 afterEach(() => window.localStorage.clear());

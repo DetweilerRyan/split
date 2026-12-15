@@ -1,10 +1,12 @@
 import { useState } from 'react';
+
 import {
   type Person,
   type WhoIsHere,
   type WhoIsHereLetIn,
   peopleHeldBy,
 } from '@/domain/receipt/roomSnapshot';
+
 import { type RoomSignal, nextWhoIsHere } from './whoIsHere';
 
 /** The people at the table, in the order they arrive. */

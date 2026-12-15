@@ -1,9 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { ToastContext } from './Toast';
-import { useIdentity } from './useIdentity';
-import { useRememberedName } from './useRememberedName';
-import { useSharing } from './useSharing';
-import { useToast } from './useToast';
+
 import type {
   Participant,
   ParticipantId,
@@ -11,9 +7,15 @@ import type {
   WhoIsHereLetIn,
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import { useReceiptStore } from './useReceiptStore';
+
 import type { JoiningRoom, Remembering } from './_joining-screen/JoiningScreen';
 import { joiningRoom } from './joiningRoom';
+import { ToastContext } from './Toast';
+import { useIdentity } from './useIdentity';
+import { useReceiptStore } from './useReceiptStore';
+import { useRememberedName } from './useRememberedName';
+import { useSharing } from './useSharing';
+import { useToast } from './useToast';
 
 /** What each sheet the room shows is given: `Sheet`'s `open`, `onClose` and `onGone`. */
 type DialogProps = {

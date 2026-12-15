@@ -1,4 +1,5 @@
 import { defineParameterType } from 'playwright-bdd';
+
 import {
   linkChanges,
   oldLinks,

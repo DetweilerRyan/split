@@ -1,6 +1,6 @@
 import { type Amount, amountOrZero } from '@/domain/money/amount';
-import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 import { type CurrencyCode, fromMinor, toMinor } from '@/domain/money/currency';
+import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 
 /**
  * How far a receipt's items are from its printed total, in major units of its currency, each

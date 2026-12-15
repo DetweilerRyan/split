@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { type RoomId, roomIdSchema } from '@/domain/room/roomId';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { type OpenedRoom, type RoomLoader, RoomLoadError, createRoomLoads } from './roomLoads';
 
 type Room = { readonly title: string };

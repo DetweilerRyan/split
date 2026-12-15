@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
+
 import { roomIdSchema } from '@/domain/room/roomId';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
-import { createSavedIdentity } from '@/sync/savedIdentity';
-import { useReceiptStore } from './useReceiptStore';
-import { useIdentity } from './useIdentity';
 import { personIdNumbered, storeOver } from '@/sync/receiptStore.testing';
+import { createSavedIdentity } from '@/sync/savedIdentity';
+
+import { useIdentity } from './useIdentity';
+import { useReceiptStore } from './useReceiptStore';
 
 // The ids the store gives the people it adds, in turn.
 const second = personIdNumbered(2);

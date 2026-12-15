@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatError } from './graph.ts';
+
 import { client, exportOf, inPackage, moduleLine, pageRoute } from './graph.testing.ts';
+import { formatError } from './graph.ts';
 import { run } from './run.ts';
 
 const roomApp = client('app/RoomApp.root.tsx');

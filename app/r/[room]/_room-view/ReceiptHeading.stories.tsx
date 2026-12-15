@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
+
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
+
 import { ReceiptHeading } from './ReceiptHeading';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

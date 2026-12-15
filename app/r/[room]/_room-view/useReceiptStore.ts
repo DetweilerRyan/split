@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 
 /** The room's snapshot from `store`, read again whenever the store says it has changed. */

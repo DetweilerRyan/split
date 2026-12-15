@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
+
 import { fakeDevice } from '@/sync/deviceStorage.testing';
 import { REMEMBERED_NAME_KEY, createRememberedName } from '@/sync/rememberedName';
+
 import { useRememberedName } from './useRememberedName';
 
 /** The hook over the name remembered on `device`. */

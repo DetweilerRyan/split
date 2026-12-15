@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
+
 import { Toast, ToastContext, type ToastState } from './Toast';
 
 /** The toast's state while it shows `message`, with fakes for holding it up. */

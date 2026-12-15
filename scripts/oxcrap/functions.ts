@@ -2,6 +2,7 @@
 // findings and its complexity, and its comments.
 
 import { parseSync } from 'oxc-parser';
+
 import {
   type AstNode,
   children,

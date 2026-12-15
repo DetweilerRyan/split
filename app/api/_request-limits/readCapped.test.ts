@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { readCapped } from './readCapped';
 
 function post(body: BodyInit | null, headers: Readonly<Record<string, string>> = {}) {

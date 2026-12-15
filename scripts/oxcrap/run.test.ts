@@ -1,7 +1,9 @@
 import { posix } from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
-import { CODE_FILES } from './config.ts';
+
 import { parseAliases } from './aliases.ts';
+import { CODE_FILES } from './config.ts';
 import {
   aliasesIn,
   type Host,

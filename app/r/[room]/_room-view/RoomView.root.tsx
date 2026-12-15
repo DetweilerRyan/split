@@ -1,11 +1,6 @@
 import { useState } from 'react';
-import { createPageHide, PageHideContext } from './pageHide';
-import { type RoomViewDeps, RoomView } from './RoomView';
-import { type RoomSlotsConfig, type RoomSlotsDeps, roomSlots } from './RoomView.slots';
-import { createScheduler } from '@/utils/scheduler';
-import { type RoomLoads, createRoomLoads } from './roomLoads';
-import { useBuiltFor } from './useBuiltFor';
-import { useRetained } from './useRetained';
+
+import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { createItemId, createParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { parsePublicEnv } from '@/env';
@@ -23,7 +18,14 @@ import {
   openRoom,
 } from '@/sync/yjsProvider';
 import type { RetainedCacheConfig } from '@/utils/retainedCache';
-import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
+import { createScheduler } from '@/utils/scheduler';
+
+import { createPageHide, PageHideContext } from './pageHide';
+import { type RoomLoads, createRoomLoads } from './roomLoads';
+import { type RoomViewDeps, RoomView } from './RoomView';
+import { type RoomSlotsConfig, type RoomSlotsDeps, roomSlots } from './RoomView.slots';
+import { useBuiltFor } from './useBuiltFor';
+import { useRetained } from './useRetained';
 import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
 
 /**

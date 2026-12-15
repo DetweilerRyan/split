@@ -1,15 +1,13 @@
-import { createMcpHandler } from 'mcp-handler';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+
+import { createMcpHandler } from 'mcp-handler';
+
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { createParticipantId } from '@/domain/receipt/roomSnapshot';
-import { type GuardMcpConfig, guardMcp } from './_mcp-route/mcpGuard';
-import {
-  type CreateReceiptRoomDeps,
-  createReceiptRoom,
-  receiptRoomOutputSchema,
-  receiptRoomToolDescription,
-} from './_mcp-route/createReceiptRoom';
+import { serverEnv } from '@/env';
+import { seedUpdate } from '@/sync/seedCodec';
+
 import {
   isServerNotSetUp,
   keepClientOnFirstUse,
@@ -17,8 +15,13 @@ import {
 } from '../_liveblocks/liveblocks';
 import { isRateLimited } from '../_request-limits/rateLimit';
 import { readCapped } from '../_request-limits/readCapped';
-import { serverEnv } from '@/env';
-import { seedUpdate } from '@/sync/seedCodec';
+import {
+  type CreateReceiptRoomDeps,
+  createReceiptRoom,
+  receiptRoomOutputSchema,
+  receiptRoomToolDescription,
+} from './_mcp-route/createReceiptRoom';
+import { type GuardMcpConfig, guardMcp } from './_mcp-route/mcpGuard';
 
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 

@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { ItemList } from './_item-list/ItemList';
-import { UnclaimedBanner } from './UnclaimedBanner';
+
 import { computeReceiptMath } from '@/domain/receipt/math';
 import type {
   ItemFields,
@@ -9,6 +8,9 @@ import type {
   Participant,
   RoomSnapshot,
 } from '@/domain/receipt/roomSnapshot';
+
+import { ItemList } from './_item-list/ItemList';
+import { UnclaimedBanner } from './UnclaimedBanner';
 import { useReceiptStore } from './useReceiptStore';
 
 type ItemFilter = 'all' | 'unclaimed' | 'mine';

@@ -1,8 +1,10 @@
 import { fileURLToPath } from 'node:url';
+
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
-import { playwright } from '@vitest/browser-playwright';
 import react from '@vitejs/plugin-react';
+import { playwright } from '@vitest/browser-playwright';
 import { type TestProjectInlineConfiguration, configDefaults, defineConfig } from 'vitest/config';
+
 import { depsCachePerRun } from './scripts/deps-cache-per-run';
 import { logFailedRequests } from './scripts/log-failed-requests';
 

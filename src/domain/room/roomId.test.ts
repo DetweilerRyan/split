@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { createRoomId, parseRoomId, roomIdFromUuid, roomIdSchema, roomUuid } from './roomId';
 
 const uuid = '3f2b1c4d-1111-4222-8333-444455556666';

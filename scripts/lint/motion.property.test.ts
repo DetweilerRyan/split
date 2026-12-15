@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
+
 import { noWait } from './motion.ts';
 
 // Random motion test files from a small grammar that knows what it writes: which lines the rule

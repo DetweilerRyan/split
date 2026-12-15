@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
+
 import { computeReceiptMath } from '@/domain/receipt/math';
 import { type StoredItem, participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
+
 import { UnclaimedBanner } from './UnclaimedBanner';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

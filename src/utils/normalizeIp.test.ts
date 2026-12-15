@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { normalizeIp } from './normalizeIp';
 
 describe('normalizeIp', () => {

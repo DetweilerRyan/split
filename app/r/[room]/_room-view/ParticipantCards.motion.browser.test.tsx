@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { assert, describe, expect, it, onTestFinished } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { userEvent } from 'vitest/browser';
+
 import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { ParticipantCards } from './ParticipantCards';
 import {
   SETTLES_MS,

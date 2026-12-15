@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { type Retained, createRetainedCache } from './retainedCache';
 import { controlledLoads, settled } from './retainedCache.testing';
 import { fakeScheduler } from './scheduler.testing';

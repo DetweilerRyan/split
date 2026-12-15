@@ -1,5 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+
 import { type Participant, shownName } from '@/domain/receipt/roomSnapshot';
+
 import { ShownName } from '../ShownName';
 import { type Here, PersonCircle, hereWords, initial } from './NameRow';
 

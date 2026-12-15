@@ -1,7 +1,9 @@
 import { useId } from 'react';
-import type { Participant, ReceiptItem } from '@/domain/receipt/roomSnapshot';
+
 import { formatMoney, type CurrencyCode } from '@/domain/money/currency';
 import { type ClaimProgress, type ReceiptMath, claimProgress } from '@/domain/receipt/math';
+import type { Participant, ReceiptItem } from '@/domain/receipt/roomSnapshot';
+
 import { useViewerLocale } from './viewerLocale';
 
 /** What computeReceiptMath leaves unassigned on top of the items. */

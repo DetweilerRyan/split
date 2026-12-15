@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import { participantNamed } from '@/sync/receiptStore.testing';
+
 import { joinAnswer } from './joinAnswer';
 
 const alice = participantNamed('Alice', 0);

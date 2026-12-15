@@ -10,6 +10,7 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { hostname } from 'node:os';
 import path from 'node:path';
+
 import type { Plugin } from 'vitest/config';
 
 /** Whether the process `pid` is running. `EPERM` means it is, under another user. */

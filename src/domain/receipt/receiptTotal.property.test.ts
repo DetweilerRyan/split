@@ -1,11 +1,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { type Amount, amountSchema } from '@/domain/money/amount';
 import {
   type CurrencyCode,
   currencyCodeSchema,
   defaultCurrencyCode,
 } from '@/domain/money/currency';
+
 import { totalMismatch } from './receiptTotal';
 
 /** Currencies with 0, 2, 3 and 4 decimals, and the decimals ISO 4217 gives each. */

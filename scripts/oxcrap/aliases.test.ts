@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { aliasTargets, parseAliases } from './aliases.ts';
 
 /** The aliases a tsconfig.json in /repo gives, with `paths` and any other compiler options. */

@@ -1,11 +1,3 @@
-import {
-  type Participant,
-  type ParticipantId,
-  type ReceiptItem,
-  type RoomSnapshot,
-  type TipFallback,
-  bankChargeCurrency,
-} from './roomSnapshot';
 import { amountOrZero } from '@/domain/money/amount';
 import {
   type CurrencyCode,
@@ -14,6 +6,15 @@ import {
   fromMinor,
   toMinor,
 } from '@/domain/money/currency';
+
+import {
+  type Participant,
+  type ParticipantId,
+  type ReceiptItem,
+  type RoomSnapshot,
+  type TipFallback,
+  bankChargeCurrency,
+} from './roomSnapshot';
 
 export type PersonTotal = {
   readonly participant: RoomSnapshot['participants'][number];

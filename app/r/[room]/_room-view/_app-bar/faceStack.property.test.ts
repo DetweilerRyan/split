@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { faceCap, restack, settledStack, stackSpots, withoutLeft } from './faceStack';
 
 /** The other people online, in the order they arrived: any ids, `more` among them, and any names. */

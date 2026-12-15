@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatError, readGraph, sourceOf } from './graph.ts';
+
 import { BOOTSTRAP, client, exportOf, inPackage, moduleLine, pageRoute } from './graph.testing.ts';
+import { formatError, readGraph, sourceOf } from './graph.ts';
 
 /** A route line's coverage when Next read all its entries. */
 const EXACT = { entries: 'exact', groups: 'exact' };

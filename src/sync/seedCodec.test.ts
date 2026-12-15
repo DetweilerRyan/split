@@ -1,14 +1,16 @@
 import { assert, describe, expect, expectTypeOf, it } from 'vitest';
 import * as Y from 'yjs';
 import type { z } from 'zod';
-import { seedUpdate } from './seedCodec';
+
 import { rateDateText } from '@/domain/money/rateDate';
 import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { createRoomId, roomIdSchema } from '@/domain/room/roomId';
 import { encodeRoomId, roomPath } from '@/domain/room/roomPath';
-import { savedIdentityKey, type SavedIdentityKey } from './savedIdentity';
-import { type OpenRoomConfig, type OpenRoomDeps, openRoom, indexedDbName } from './yjsProvider';
+
 import { idsInTurn, personIdNumbered, personIdsInTurn, storeOver } from './receiptStore.testing';
+import { savedIdentityKey, type SavedIdentityKey } from './savedIdentity';
+import { seedUpdate } from './seedCodec';
+import { type OpenRoomConfig, type OpenRoomDeps, openRoom, indexedDbName } from './yjsProvider';
 
 /** A seed as an agent writes it. */
 type WrittenSeed = z.input<typeof receiptSeedSchema>;

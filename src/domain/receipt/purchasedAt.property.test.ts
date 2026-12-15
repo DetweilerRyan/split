@@ -1,7 +1,9 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type PurchasedAt, purchasedAtSchema } from './purchasedAt';
+
 import type { DeepReadonly } from '@/utils/types/deepReadonly';
+
+import { type PurchasedAt, purchasedAtSchema } from './purchasedAt';
 
 const FIRST_DAY = Temporal.PlainDate.from('0001-01-01');
 const DAYS_TO_LAST = FIRST_DAY.until(Temporal.PlainDate.from('9999-12-31')).days;

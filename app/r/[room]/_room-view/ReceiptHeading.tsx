@@ -1,8 +1,10 @@
-import { useEffect, useId, useRef } from 'react';
 import { CalendarDays, MapPin } from 'lucide-react';
+import { useEffect, useId, useRef } from 'react';
+
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
+
 import { UnreadableNote } from './UnreadableNote';
 import { useViewerLocale } from './viewerLocale';
 

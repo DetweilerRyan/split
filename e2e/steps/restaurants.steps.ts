@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+
 import { Then, When } from '../screenplay/fixtures';
 import { RestaurantDetails } from '../screenplay/questions';
 import { JoinAsThemselves, OpenDetailsFromTheHeading, OpenRoomLinkFrom } from '../screenplay/tasks';

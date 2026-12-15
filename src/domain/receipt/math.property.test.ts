@@ -1,13 +1,10 @@
 import fc from 'fast-check';
-import { currencyCodeSchema, toMinor } from '@/domain/money/currency';
 import { describe, expect, it } from 'vitest';
-import {
-  type RoomSnapshot,
-  type TipFallback,
-  itemIdSchema,
-  receiptItemFieldsSchema,
-  roomMetaSchema,
-} from './roomSnapshot';
+
+import { MAX_MINOR, MAX_RATE, maxAmount } from '@/domain/money/amount';
+import { currencyCodeSchema, toMinor } from '@/domain/money/currency';
+import type { DeepReadonly } from '@/utils/types/deepReadonly';
+
 import {
   type PersonTotal,
   allocateMinor,
@@ -17,9 +14,14 @@ import {
   isClaimed,
   shareItems,
 } from './math';
-import type { DeepReadonly } from '@/utils/types/deepReadonly';
-import { MAX_MINOR, MAX_RATE, maxAmount } from '@/domain/money/amount';
 import { MAX_ITEMS } from './receiptSeed';
+import {
+  type RoomSnapshot,
+  type TipFallback,
+  itemIdSchema,
+  receiptItemFieldsSchema,
+  roomMetaSchema,
+} from './roomSnapshot';
 import { personIdFor } from './roomSnapshot.testing';
 
 /** A currency as a receipt might name it, with the code it stands for and its decimals. */

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { IdentityModal } from './IdentityModal';
-import { fakeScheduler } from '@/utils/scheduler.testing';
+import { userEvent } from 'vitest/browser';
+
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
+import { IdentityModal } from './IdentityModal';
 
 const alex = { id: personIdFor('alex'), name: 'Alex', number: null, colorIdx: 0 } as const;
 const sam = { id: personIdFor('sam'), name: 'Sam', number: null, colorIdx: 1 } as const;

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { z } from 'zod';
+
 import { type Scan, scanForBarriers } from './accessibility';
 import type { Actor, Question } from './actor';
 import { cell, type TableRow } from './tables';

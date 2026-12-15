@@ -1,7 +1,9 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { page, userEvent } from 'vitest/browser';
+
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
+
 import { ReceiptHeading } from './ReceiptHeading';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

@@ -2,7 +2,9 @@ import { createSocket } from 'node:dgram';
 import { type EventEmitter, once } from 'node:events';
 import { createServer as createHttpServer } from 'node:http';
 import { connect, createServer, type AddressInfo } from 'node:net';
+
 import { chromium, expect, test } from '@playwright/test';
+
 import { createActor } from './screenplay/actor';
 
 // Every actor's browser may reach only the app and the dev server

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { currencyCodeSchema, currencyExponent, formatMoney, fromMinor, toMinor } from './currency';
+
 import { testLocale } from '@/domain/locale/locale.testing';
+
+import { currencyCodeSchema, currencyExponent, formatMoney, fromMinor, toMinor } from './currency';
 
 // Chromium's Intl gives RSD 0 decimals where Node's gives 2 (#258), so these run in Chromium too,
 // beside the unit tests in Node: every device must count a currency's decimals alike.

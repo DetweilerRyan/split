@@ -1,6 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import type { Person, WhoIsHere } from '@/domain/receipt/roomSnapshot';
+
 import { type RoomSignal, nextWhoIsHere } from './whoIsHere';
 
 /** Other people as the awareness might read them at any moment. */

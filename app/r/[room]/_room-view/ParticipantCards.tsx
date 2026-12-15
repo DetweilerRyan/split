@@ -1,13 +1,15 @@
 import { ViewTransition, useId } from 'react';
-import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import { ShownName } from './ShownName';
+
 import { formatRate } from '@/domain/money/amount';
 import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import { type PersonTotal, type ReceiptMath, computeReceiptMath } from '@/domain/receipt/math';
 import { showsCharge } from '@/domain/receipt/receiptTotal';
-import { UnreadableNote } from './UnreadableNote';
+import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { Scheduler } from '@/utils/scheduler';
+
+import { ShownName } from './ShownName';
+import { UnreadableNote } from './UnreadableNote';
 import { usePeopleInPlace } from './usePeopleInPlace';
 import { useViewerLocale } from './viewerLocale';
 

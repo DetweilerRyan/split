@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { nextConfig } from './next.config';
 
 const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';

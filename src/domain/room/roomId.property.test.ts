@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { parseRoomId } from './roomId';
 
 /** A room id as createRoomId makes it. */

@@ -1,7 +1,8 @@
 import { StrictMode, useRef, useState, type ReactNode } from 'react';
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { cdp, page, userEvent, type Locator } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { cdp, page, userEvent, type Locator } from 'vitest/browser';
+
 import { type DiscardWarning, Sheet } from './Sheet';
 import { CallerOfSheet } from './Sheet.testing';
 

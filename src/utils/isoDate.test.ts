@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { writesAsIsoDate } from './isoDate';
 
 describe('writesAsIsoDate', () => {

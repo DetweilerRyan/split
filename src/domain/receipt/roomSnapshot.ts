@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import {
   type Amount,
   amountSchema,
@@ -13,10 +14,11 @@ import {
   defaultCurrencyCode,
 } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
-import { purchasedAtSchema } from './purchasedAt';
-import { phoneSchema, websiteSchema } from './restaurantLinks';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 import { storedTextSchema } from '@/utils/schemas/storedText';
+
+import { purchasedAtSchema } from './purchasedAt';
+import { phoneSchema, websiteSchema } from './restaurantLinks';
 
 // A person's id, `urn:split:person:<uuid>`, made once, when the person is added, in the session
 // id's format. It's random rather than made from the name, so two people may share a name, and

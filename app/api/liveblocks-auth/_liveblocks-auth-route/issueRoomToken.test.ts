@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import type { RoomId } from '@/domain/room/roomId';
 import type { SessionUserId } from '@/domain/user/sessionUserId';
-import { type RoomTokenGranter, issueRoomToken } from './issueRoomToken';
+
 import { ServerNotSetUpError } from '../../_liveblocks/liveblocks';
+import { type RoomTokenGranter, issueRoomToken } from './issueRoomToken';
 
 const roomId = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
 const userId = 'urn:split:user:session:9a8b7c6d-5555-4666-9777-888899990000';

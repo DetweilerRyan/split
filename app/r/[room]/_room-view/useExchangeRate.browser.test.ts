@@ -1,15 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import * as Y from 'yjs';
+
+import { testTimeZone } from '@/domain/locale/locale.testing';
 import { rateSchema } from '@/domain/money/amount';
 import { type CurrencyCode, currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema, rateDateText } from '@/domain/money/rateDate';
-import { useReceiptStore } from './useReceiptStore';
-import type { FetchRate, RateFetcher, RefreshStatus } from './exchangeRateState';
-import { useExchangeRate } from './useExchangeRate';
-import { rateReply } from './exchangeRateState.testing';
-import { testTimeZone } from '@/domain/locale/locale.testing';
 import { storeOver } from '@/sync/receiptStore.testing';
+
+import type { FetchRate, RateFetcher, RefreshStatus } from './exchangeRateState';
+import { rateReply } from './exchangeRateState.testing';
+import { useExchangeRate } from './useExchangeRate';
+import { useReceiptStore } from './useReceiptStore';
 
 // 12:00 UTC on 24 November 2026, when the hook first renders.
 const openedAt = Temporal.Instant.from('2026-11-24T12:00Z').epochMilliseconds;

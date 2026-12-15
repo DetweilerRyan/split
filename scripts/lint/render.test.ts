@@ -1,5 +1,6 @@
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, expect, it } from 'vitest';
+
 import plugin, { noParse } from './render.ts';
 
 // oxlint's RuleTester parses each case with oxlint's own parser, in this process, and runs the

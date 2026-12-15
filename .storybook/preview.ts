@@ -3,7 +3,9 @@
 // stories are written.
 
 import type { Preview } from '@storybook/nextjs-vite';
+
 import { loadTemporalPolyfill } from '../src/polyfills/temporal';
+
 import '../app/index.css';
 
 const preview: Preview = {

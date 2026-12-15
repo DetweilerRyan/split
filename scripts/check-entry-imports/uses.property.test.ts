@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { readTemporalUses } from './uses.ts';
 
 /** A line's code, given a number to name what it declares, and whether it reads `Temporal`. */

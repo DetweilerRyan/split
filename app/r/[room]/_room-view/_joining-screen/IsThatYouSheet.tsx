@@ -1,5 +1,6 @@
 import { Sheet } from '@/components/ui/Sheet';
 import { type Participant, shownName } from '@/domain/receipt/roomSnapshot';
+
 import { SameNameAdvice } from '../SameNameAdvice';
 
 /**

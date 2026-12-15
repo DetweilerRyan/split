@@ -10,7 +10,9 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+
 import { afterAll, describe, expect, it } from 'vitest';
+
 import {
   CONFIG_FOLDER_PREFIX,
   listPropertyOnlyMutants,

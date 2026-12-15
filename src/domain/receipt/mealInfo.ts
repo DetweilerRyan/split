@@ -1,6 +1,7 @@
-import type { PurchasedAt } from './purchasedAt';
-import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 import type { Locale, TimeZone } from '@/domain/locale/locale';
+import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
+
+import type { PurchasedAt } from './purchasedAt';
 
 /**
  * The purchase time's day and time of day, in `locale`, the person's, with no time when the receipt

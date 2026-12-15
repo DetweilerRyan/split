@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { rateSchema } from '@/domain/money/amount';
 import { type CurrencyCode, currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';

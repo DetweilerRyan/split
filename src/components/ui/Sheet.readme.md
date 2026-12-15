@@ -12,6 +12,7 @@ A phone's modal view should enter from the edge it belongs to and follow the fin
 
 ```tsx
 import { useState, type ReactNode } from 'react';
+
 import { Sheet } from '@/components/ui/Sheet';
 
 type NicknameSheetProps = {

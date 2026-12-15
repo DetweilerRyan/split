@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
+
 import { noClasses, noModuleLet, noThis } from './functional.ts';
 
 // Random programs from a small grammar that knows what it writes: how many classes the rule must

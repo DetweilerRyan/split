@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+
 import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import type { ParticipantId } from '@/domain/receipt/roomSnapshot';
 import { seedRoom } from '@/domain/room/roomDocument';

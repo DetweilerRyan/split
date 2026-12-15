@@ -5,6 +5,7 @@
 
 import { dirname, isAbsolute, join, posix as posixPath, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+
 import { type Alias, aliasTargets, parseAliases } from './aliases.ts';
 import { type Allow, type Finding, findAllows } from './allow.ts';
 import { check, crapOf, order, type Scored, scores } from './check.ts';

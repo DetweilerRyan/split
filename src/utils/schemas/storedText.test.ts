@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { storedTextSchema } from './storedText';
 
 describe('storedTextSchema', () => {

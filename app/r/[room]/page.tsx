@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+
 import { decodeRoomParam } from '@/domain/room/roomPath';
+
 import { RoomViewRoot } from '../../RoomApp.root';
 
 /** The room's link segment, as Next gives it. */

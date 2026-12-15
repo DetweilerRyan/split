@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
-import { type CurrencyCode, currencyExponent, defaultCurrencyCode } from './currency';
+
 import type { Locale } from '@/domain/locale/locale';
+import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
+
+import { type CurrencyCode, currencyExponent, defaultCurrencyCode } from './currency';
 
 /**
  * An amount or rate as it's stored or typed: a number, or text a field gives as the person types.

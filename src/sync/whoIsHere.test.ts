@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
+
 import { type LiveblocksStatus, type RoomSignal, nextWhoIsHere } from './whoIsHere';
 
 const bea = { id: '1', name: 'Bea' };

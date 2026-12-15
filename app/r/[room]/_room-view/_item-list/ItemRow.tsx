@@ -1,5 +1,10 @@
-import { Fragment, type ReactNode, useId } from 'react';
 import { Check, Trash2 } from 'lucide-react';
+import { Fragment, type ReactNode, useId } from 'react';
+
+import type { Locale } from '@/domain/locale/locale';
+import { amountFromField, zeroAmount } from '@/domain/money/amount';
+import { formatMoney, fromMinor, type CurrencyCode } from '@/domain/money/currency';
+import type { ItemShare } from '@/domain/receipt/math';
 import type {
   ItemFields,
   ItemId,
@@ -7,15 +12,12 @@ import type {
   ParticipantId,
   ReceiptItem,
 } from '@/domain/receipt/roomSnapshot';
-import { formatMoney, fromMinor, type CurrencyCode } from '@/domain/money/currency';
-import type { ItemShare } from '@/domain/receipt/math';
-import { amountFromField, zeroAmount } from '@/domain/money/amount';
 import { mergeClasses } from '@/utils/mergeClasses';
+
 import { AmountText, UnreadableAmount } from '../AmountText';
 import { DecimalInput, commitTyped } from '../DecimalInput';
-import { useViewerLocale } from '../viewerLocale';
 import { ShownName } from '../ShownName';
-import type { Locale } from '@/domain/locale/locale';
+import { useViewerLocale } from '../viewerLocale';
 
 type ItemRowProps = {
   readonly item: ReceiptItem;

@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+
 import { type Rate, encodeAmount, rateSchema } from '@/domain/money/amount';
 import {
   type CurrencyCode,
@@ -21,6 +22,7 @@ import {
   parseParticipantId,
   participantFieldsSchema,
 } from '@/domain/receipt/roomSnapshot';
+
 import { shownNumbers } from './shownNames';
 
 // The room's document is a small star schema, each table a top-level shared type. Its layout, and

@@ -1,4 +1,7 @@
 import { useId } from 'react';
+
+import { formatMoney, type CurrencyCode } from '@/domain/money/currency';
+import { shareItems } from '@/domain/receipt/math';
 import type {
   ItemFields,
   ItemId,
@@ -6,10 +9,9 @@ import type {
   ParticipantId,
   ReceiptItem,
 } from '@/domain/receipt/roomSnapshot';
-import { formatMoney, type CurrencyCode } from '@/domain/money/currency';
-import { shareItems } from '@/domain/receipt/math';
-import { ItemRow } from './ItemRow';
+
 import { useViewerLocale } from '../viewerLocale';
+import { ItemRow } from './ItemRow';
 
 type ItemListProps = {
   /** All of the receipt's items, in the receipt's order, which their shares turn on. */

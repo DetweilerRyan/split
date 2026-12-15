@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { rateSchema } from '@/domain/money/amount';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
+
 import {
   type CachedRate,
   type ExchangeRate,

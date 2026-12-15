@@ -1,7 +1,8 @@
 import { z } from 'zod';
+
 import { roomIdSchema } from '@/domain/room/roomId';
-import { sessionUserIdSchema } from '@/domain/user/sessionUserId';
 import type { RoomId } from '@/domain/room/roomId';
+import { sessionUserIdSchema } from '@/domain/user/sessionUserId';
 import type { SessionUserId } from '@/domain/user/sessionUserId';
 import { type ErrorRoute, requestErrorLine } from '@/utils/requestErrorLine';
 

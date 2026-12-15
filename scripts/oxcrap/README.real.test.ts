@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
+
 import { DEFAULTS } from './config.ts';
 
 // The README lists the config's defaults for people; config.ts owns them, and config.test.ts
