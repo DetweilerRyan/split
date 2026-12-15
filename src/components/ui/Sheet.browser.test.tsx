@@ -559,23 +559,19 @@ describe('Sheet', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  // Not in WebKit until #414: there, focus stays on the page when the sheet rises again.
-  it.skipIf(server.browser === 'webkit')(
-    'rises again from where it is when its opener is tapped as it slides away',
-    async () => {
-      const { sheet, heading, opener, openTop, onGone } = await openSheet({ content: rows });
-      await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
-      await expect
-        .poll(() => heading.element().getBoundingClientRect().top)
-        .toBeGreaterThan((openTop ?? 0) + 20);
-      await userEvent.click(opener);
-      // Read at once: it carries on from part way down, rather than jumping open.
-      expect(heading.element().getBoundingClientRect().top).toBeGreaterThan((openTop ?? 0) + 5);
-      await expectStillOpen(heading, openTop);
-      expect(onGone).not.toHaveBeenCalled();
-      await expect.element(sheet.getByRole('button', { name: 'Close' })).toHaveFocus();
-    },
-  );
+  it('rises again from where it is when its opener is tapped as it slides away', async () => {
+    const { sheet, heading, opener, openTop, onGone } = await openSheet({ content: rows });
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await expect
+      .poll(() => heading.element().getBoundingClientRect().top)
+      .toBeGreaterThan((openTop ?? 0) + 20);
+    await userEvent.click(opener);
+    // Read at once: it carries on from part way down, rather than jumping open.
+    expect(heading.element().getBoundingClientRect().top).toBeGreaterThan((openTop ?? 0) + 5);
+    await expectStillOpen(heading, openTop);
+    expect(onGone).not.toHaveBeenCalled();
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
 
   it('finishes closing when the page grows while it slides away, as a phone’s keyboard goes', async () => {
     onTestFinished(() => page.viewport(414, 896));
