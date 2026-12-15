@@ -1,8 +1,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
+
 import { roomIdSchema } from './roomId';
-import { decodeRoomSegment, encodeRoomId } from './roomPath';
+import { decodePersonSegment, decodeRoomSegment, encodePersonId, encodeRoomId } from './roomPath';
 
 /** The characters base64url writes, in the order of the values they stand for. */
 const base64url = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -146,6 +148,24 @@ describe('room URL segments', () => {
         const decoded = decodeRoomSegment(changed);
         const missed = changed === segment || pair === 'A_' || pair === '_A';
         expect(decoded).toBe(missed ? decoded : null);
+      }),
+    );
+  });
+});
+
+/** A person id as createParticipantId makes it. */
+const personId = fc
+  .uuid({ version: 4 })
+  .map((uuid) => participantIdSchema.parse(`urn:split:person:${uuid}`));
+
+describe('person URL segments', () => {
+  it('decodes every person id this app makes back from its segment, in 22 characters', () => {
+    fc.assert(
+      fc.property(personId, (id) => {
+        const segment = encodePersonId(id);
+
+        expect(segment).toMatch(/^[\w-]{22}$/);
+        expect(decodePersonSegment(segment)).toBe(id);
       }),
     );
   });

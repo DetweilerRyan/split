@@ -27,7 +27,8 @@ import { phoneSchema, websiteSchema } from './restaurantLinks';
 const participantIdPattern =
   /^urn:split:person:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const PARTICIPANT_ID_PREFIX = 'urn:split:person:';
+/** What every person's id starts with, before its UUID. */
+export const PARTICIPANT_ID_PREFIX = 'urn:split:person:';
 
 export const participantIdSchema = z
   .string()

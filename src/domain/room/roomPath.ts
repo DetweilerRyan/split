@@ -1,3 +1,9 @@
+import {
+  type ParticipantId,
+  PARTICIPANT_ID_PREFIX,
+  parseParticipantId,
+} from '@/domain/receipt/roomSnapshot';
+
 import { type RoomId, roomIdFromUuid, roomUuid } from './roomId';
 
 // A room's URL is `/r/<segment>`, where the segment is the 16 bytes of the room id's UUID,
@@ -31,13 +37,13 @@ function checkCharacter(text: string): string {
 
 /** The room's URL segment: its UUID's bytes, base64url-encoded, then their check character. */
 export function encodeRoomId(roomId: RoomId): string {
-  const uuid = uuidSegment(roomId);
+  const uuid = uuidSegment(roomUuid(roomId));
   return `${uuid}${checkCharacter(uuid)}`;
 }
 
 /** The UUID's 16 bytes, base64url-encoded without padding. */
-function uuidSegment(roomId: RoomId): string {
-  const hex = roomUuid(roomId).replaceAll('-', '');
+function uuidSegment(uuid: string): string {
+  const hex = uuid.replaceAll('-', '');
   const bytes = String.fromCharCode(
     ...Array.from({ length: 16 }, (_, i) => Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16)),
   );
@@ -52,13 +58,16 @@ function uuidSegment(roomId: RoomId): string {
 export function decodeRoomSegment(segment: string): RoomId | null {
   const [, uuid, check] = segmentPattern.exec(segment) ?? [];
   if (uuid === undefined || check !== checkCharacter(uuid)) return null;
-  const bytes = atob(`${uuid.replaceAll('-', '+').replaceAll('_', '/')}==`);
+  return roomIdFromUuid(uuidOf(uuid));
+}
+
+/** The UUID, in lower case, whose 16 bytes the 22 base64url characters `encoded` hold. */
+function uuidOf(encoded: string): string {
+  const bytes = atob(`${encoded.replaceAll('-', '+').replaceAll('_', '/')}==`);
   const hex = Array.from(bytes, (char) => char.charCodeAt(0).toString(16).padStart(2, '0')).join(
     '',
   );
-  return roomIdFromUuid(
-    `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
-  );
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export function roomPath(roomId: RoomId): string {
@@ -77,4 +86,66 @@ export function decodeRoomParam(param: unknown): RoomId | null {
 export function parseRoomPath(pathname: string): RoomId | null {
   const segment = /^\/r\/([^/]+)\/?$/.exec(pathname)?.[1];
   return segment === undefined ? null : decodeRoomSegment(segment);
+}
+
+// The pages under a room (#404): its People page at `/r/<segment>/people`, a person's page at
+// `/r/<segment>/people/<person>`, and adding someone at `/r/<segment>/people/new`. A person's
+// segment is their id's UUID's 16 bytes, base64url-encoded without padding: 22 characters, with no
+// check character, since a mistyped one names nobody on the bill rather than someone else. The
+// owner approved them on #410.
+
+/** A person's segment's form: 22 base64url characters, the last carrying 2 bits and 4 zero bits. */
+const personSegmentPattern = /^[\w-]{21}[AQgw]$/;
+
+/** The person's URL segment: their id's UUID's bytes, base64url-encoded. */
+export function encodePersonId(id: ParticipantId): string {
+  return uuidSegment(id.slice(PARTICIPANT_ID_PREFIX.length));
+}
+
+/**
+ * The person id a URL segment carries, in lower case, as the app makes ids, or `null` when it
+ * carries none: any segment `encodePersonId` doesn't make.
+ */
+export function decodePersonSegment(segment: string): ParticipantId | null {
+  if (!personSegmentPattern.test(segment)) return null;
+  return parseParticipantId(`${PARTICIPANT_ID_PREFIX}${uuidOf(segment)}`);
+}
+
+/** The room's People page. */
+export function peoplePath(roomId: RoomId): string {
+  return `${roomPath(roomId)}/people`;
+}
+
+/** The page of the person `id`, under the room's People page. */
+export function personPath(roomId: RoomId, id: ParticipantId): string {
+  return `${peoplePath(roomId)}/${encodePersonId(id)}`;
+}
+
+/** The page that adds someone, under the room's People page. */
+export function addPersonPath(roomId: RoomId): string {
+  return `${peoplePath(roomId)}/new`;
+}
+
+/**
+ * Which of a room's pages a path shows: the room itself, its People page, a person's page, with
+ * the id its segment carries or `null` for none, or the page that adds someone.
+ */
+export type RoomPage =
+  | { readonly kind: 'room' }
+  | { readonly kind: 'people' }
+  | { readonly kind: 'person'; readonly id: ParticipantId | null }
+  | { readonly kind: 'add' };
+
+/**
+ * The room's page `pathname` shows, read from what follows the room's segment, or `null` for a path
+ * that isn't one of a room's pages. It doesn't check the room's segment: the route has.
+ */
+export function roomPageOf(pathname: string): RoomPage | null {
+  const [r, room, people, person, ...more] = pathname.split('/').filter((part) => part !== '');
+  if (r !== 'r' || room === undefined || more.length > 0) return null;
+  if (people === undefined) return { kind: 'room' };
+  if (people !== 'people') return null;
+  if (person === undefined) return { kind: 'people' };
+  if (person === 'new') return { kind: 'add' };
+  return { kind: 'person', id: decodePersonSegment(person) };
 }
