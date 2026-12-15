@@ -27,12 +27,15 @@ export type Table = {
 };
 /** A module's tables, by the name a read uses. */
 export type Tables = ReadonlyMap<string, Table>;
-/** A name a module imports from a relative path: `import { imported as local } from from`. */
+/** A name a module imports: `import { imported as local } from from`. */
 export type Import = { readonly local: string; readonly imported: string; readonly from: string };
 
 /** What a module exports that another's tables can use: its tables, and its functions' names. */
 export type Exports = { readonly tables: Tables; readonly functions: ReadonlySet<string> };
-/** The exports of the module a relative import names, `from` as the file writes it, if it's found. */
+/**
+ * The exports of the module an import names, relative or aliased, `from` as the file writes it, if
+ * it's found.
+ */
 export type Imported = (from: string) => Exports | undefined;
 
 /**
@@ -230,12 +233,14 @@ function added(call: AstNode) {
   return undefined;
 }
 
-/** The names a module imports from relative paths. */
+/**
+ * The names a module imports. Which of them name a module oxCrap reads, through a relative path or
+ * an alias, is `Imported`'s to say.
+ */
 function importsOf(program: AstNode): readonly Import[] {
   return parseNodes(program.body).flatMap((statement) => {
     if (statement.type !== 'ImportDeclaration' || !isNode(statement.source)) return [];
     const from = String(statement.source.value);
-    if (!/^\.\.?(\/|$)/.test(from)) return [];
     // Only an ImportSpecifier has an `imported` name: a default or namespace import has none, and
     // nor does a string, as in `import { 'a-b' as c }`.
     return parseNodes(statement.specifiers).flatMap((specifier) =>

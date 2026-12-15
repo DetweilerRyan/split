@@ -4,6 +4,7 @@
 // file; why it works this way is in oxcrap.meta.md.
 import { dirname, isAbsolute, join, posix as posixPath, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import { type Alias, aliasTargets, parseAliases } from './aliases.ts';
 import { type Allow, type Finding, findAllows } from './allow.ts';
 import { check, crapOf, order, type Scored, scores } from './check.ts';
 import { CODE_FILES, CONFIG_NAMES, type Config, merge, parseConfig } from './config.ts';
@@ -236,6 +237,7 @@ function findings(
   report: Report,
   reportPath: string,
   config: Config,
+  aliases: readonly Alias[],
 ) {
   const byPath = coverageByPath(host, sources, report, reportPath);
   const scored: Scored[] = [];
@@ -249,7 +251,7 @@ function findings(
     const source = host.read(path);
     if (source.startsWith(BYTE_ORDER_MARK)) marked.add(file);
     const parsed = parse(file, source, config.counting, (from) =>
-      exportsAt(host, resolveImport(host, path, from), modules),
+      exportsAt(host, resolveImport(host, path, from, aliases), modules),
     );
     const coverage = coverageOf(parsed.functions, byPath.get(pathKey(host, path)));
     for (const fn of parsed.functions) {
@@ -305,7 +307,8 @@ function score(host: Host, args: readonly string[]): Outcome {
     return isAbsolute(file) ? file : join(root, file);
   }
   const report = readReport(host, coverage, files.matched.map(absolute));
-  const found = findings(host, files.scored.map(absolute), report, coverage, config);
+  const aliases = aliasesIn(host, root);
+  const found = findings(host, files.scored.map(absolute), report, coverage, config, aliases);
   return printed(found, help, values.verbose);
 }
 
@@ -320,7 +323,23 @@ function printed(
   return { ...result, stdout: [listing(found.scores), ...result.stdout] };
 }
 
-/** The extensions and index files a relative import may leave off, in the order tried. */
+/**
+ * The import aliases the `paths` of the tsconfig.json in `root` gives, or none without one. A
+ * tsconfig.json oxCrap can't read fails the run, rather than leave its aliases unfollowed.
+ */
+function aliasesIn(host: Host, root: string) {
+  const path = join(root, 'tsconfig.json');
+  if (!host.exists(path)) return [];
+  const aliases = parseAliases(host.read(path), root);
+  if (aliases === undefined) {
+    throw new Error(
+      `"${shown(host, path)}" isn't valid JSON with comments, so oxCrap can't read its import aliases.`,
+    );
+  }
+  return aliases;
+}
+
+/** The extensions and index files an import may leave off, in the order tried. */
 const IMPORT_ENDINGS: readonly string[] = [
   '',
   '.ts',
@@ -333,13 +352,21 @@ const IMPORT_ENDINGS: readonly string[] = [
 ];
 
 /**
- * The file a relative import in `importer` names, or nothing if there's none. A `.js` name also
- * finds the `.ts` file it compiles from, as TypeScript resolves it.
+ * The file an import in `importer` names, relative or through one of `aliases`, or nothing if
+ * there's none, as for a package. A `.js` name also finds the `.ts` file it compiles from, as
+ * TypeScript resolves it.
  */
-export function resolveImport(host: Host, importer: string, from: string) {
-  const base = resolve(dirname(importer), from);
-  const stems = [base, base.replace(/\.(m?)js(x?)$/, '.$1ts$2')];
-  return stems
+export function resolveImport(
+  host: Host,
+  importer: string,
+  from: string,
+  aliases: readonly Alias[] = [],
+) {
+  const bases = /^\.\.?(\/|$)/.test(from)
+    ? [resolve(dirname(importer), from)]
+    : aliasTargets(aliases, from);
+  return bases
+    .flatMap((base) => [base, base.replace(/\.(m?)js(x?)$/, '.$1ts$2')])
     .flatMap((stem) => IMPORT_ENDINGS.map((ending) => stem + ending))
     .find((path) => host.exists(path) && !host.isDirectory(path));
 }

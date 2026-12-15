@@ -211,6 +211,22 @@ This section describes the code on 2026-11-24, when [#84](https://github.com/Det
   - `complexity` and `walk` went over through `FUNCTION_TYPES.has`, which became the `isFunctionType` predicate;
   - `walk` split its per-node recording into `record`.
 
+### Imports through a tsconfig alias are followed
+
+- **Why:** the owner chose "Follow relative imports" on [#82](https://github.com/DetweilerRyan/split/issues/82#issuecomment-7114376828), so moving a table or its handlers into another module can't dodge the count, as [lookup tables count](#lookup-tables-count) says. On 2026-12-15, [#411](https://github.com/DetweilerRyan/split/pull/411) made `@/` the form of every import between `src/`'s folders, by the owner's decision on #134, quoted on [#138](https://github.com/DetweilerRyan/split/issues/138). An independent review of #411 found oxCrap followed only imports starting with `.`, so the dodge was open again across `src/`. No score changed that day.
+- **It reads `tsconfig.json`'s `paths`,** in the folder oxCrap scores, rather than a mapping of its own. That keeps one owner for the alias. `scripts/check-entry-imports/parse.ts` maps `@/` to `src/` itself, but oxCrap imports nothing from outside its folder ([below](#nothing-imported-from-outside-the-folder)), so it couldn't share that.
+  - **It reads what TypeScript does for `paths`:** a `*` in a key, `baseUrl`, targets tried in order, the longest prefix winning, a key without a `*` matching only itself.
+  - **Not `extends`.** On 2026-12-15, the repository's tsconfig.json had none. A project whose `paths` come from a base config would need it.
+  - **A tsconfig.json it can't parse fails the run,** rather than leave its aliases unfollowed without a word.
+  - **When oxCrap scores itself,** from `scripts/oxcrap/`, there's no tsconfig.json, so no alias.
+- **Which imports to follow moved from `tables.ts` to `run.ts`.** `tables.ts` lists every named import, and `resolveImport` names a file only for a relative path or an alias, never for a package, even when a file beside the importer has the package's name. Three example tests in `tables.test.ts` that expected a package import left out of the list changed to expect it listed, and `run.test.ts` gained their cases for `resolveImport`.
+- **Tests, on 2026-12-15:**
+  - `aliases.test.ts` checks each rule above.
+  - `aliases.property.test.ts` checks that an aliased import names the file the relative import of the same module names. It varies the alias's prefix and folder, `baseUrl`, the module's depth, an index file, the ending written, and decoys: a shorter alias and a key without a `*` that's the specifier less its last character. Breaking the longest-prefix rule, exact matching or `baseUrl` made it fail. It passed a two-minute soak with 3,887,723 inputs.
+  - **The lookup-table property** gained a dimension: the other module is named by `./other.ts`, `@/other` or `~/lib/other`. Putting back `tables.ts`'s filter on relative paths made it, and an example test, fail. With its `numRuns` taken out, it passed a two-minute soak with 76,450 inputs.
+  - **A feature scenario** in `scoring.feature` scores a table imported through `@/`.
+- **Mutation testing,** on 2026-12-15: MUTATION
+
 ### A membership test adds 1
 
 - **The owner chose option (a) on [#263](https://github.com/DetweilerRyan/split/issues/263),** in a Claude Code session on 2026-12-08 ([decision](https://github.com/DetweilerRyan/split/issues/263#issuecomment-7526314809)): "A membership test adds 1 whatever the table's size; dispatch tables still count per entry." It replaces #82's rule that a membership test counts one less than the table's entries.

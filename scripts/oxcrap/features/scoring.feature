@@ -86,3 +86,23 @@ Feature: Scoring functions
       Usage: node scripts/oxcrap/oxcrap.ts [-c <config>] [--coverage <report>] [--help-url <url>] [--verbose] [<path>...]
       Give the coverage report with --coverage, or as "coverage" in .oxcraprc.json.
       """
+
+  Scenario: A table imported through the tsconfig.json's alias still counts its cases
+    Given Dana has a file "tsconfig.json":
+      """
+      { "compilerOptions": { "paths": { "@/*": ["./lib/*"] } } }
+      """
+    And Dana has a file "lib/rules.ts":
+      """
+      export const RULES = { k0: () => 0, k1: () => 1, k2: () => 2, k3: () => 3, k4: () => 4, k5: () => 5, k6: () => 6, k7: () => 7, k8: () => 8, k9: () => 9 };
+      """
+    And Dana has a file "src/grade.ts", which the tests ran none of:
+      """
+      import { RULES } from '@/rules';
+      export function grade(k: string) {
+        return RULES[k]();
+      }
+      """
+    When Dana runs "oxcrap --coverage coverage.json src"
+    Then Dana's check fails
+    And Dana sees "src/grade.ts:2:8: grade: CRAP 132, complexity 11, coverage 0%."

@@ -10,7 +10,9 @@ import type { Imported } from './tables.ts';
 // way of many, and adds code that must, or must not, change the answer. The answer comes from code
 // with no table at all, never from tables.ts:
 // - **Where the table lives:** in the file, imported whole, or with its handlers imported, under
-//   their own names or aliased (`import { h0 as u0 }`), which the table names by the alias.
+//   their own names or aliased (`import { h0 as u0 }`), which the table names by the alias. An
+//   import names the other module by a relative path or through a tsconfig.json alias, such as
+//   `@/other`, which run.ts resolves alike (#138).
 // - **How its handlers are written:** as arrows in the table, or every entry naming one function
 //   the file declares, exports or default-exports. A default-exported function expression,
 //   `export default (function h() {})`, binds no `h` in the module, so it reads as no table.
@@ -50,6 +52,9 @@ type Decoy = {
   readonly style: 'declaration' | 'arrow' | 'expression';
 };
 type Shadow = 'none' | 'param' | 'local' | 'hoistedVar' | 'siblingBlock';
+/** The other module, by a relative path or through an alias. */
+const SPECIFIERS = ['./other.ts', '@/other', '~/lib/other'] as const;
+type Specifier = (typeof SPECIFIERS)[number];
 type Case = {
   readonly names: readonly string[];
   readonly kind: Kind;
@@ -63,6 +68,8 @@ type Case = {
   readonly key: number;
   readonly decoys: readonly Decoy[];
   readonly shadow: Shadow;
+  /** How an import names the other module. */
+  readonly specifier: Specifier;
 };
 
 const countings: fc.Arbitrary<Counting> = fc.record({
@@ -196,6 +203,7 @@ const rest = fc.record({
     { maxLength: 3 },
   ),
   shadow: fc.constantFrom<Shadow>('none', 'param', 'local', 'hoistedVar', 'siblingBlock'),
+  specifier: fc.constantFrom(...SPECIFIERS),
 });
 
 const cases: fc.Arbitrary<Case> = fc
@@ -384,7 +392,7 @@ function decoyCode(decoy: Decoy, i: number) {
   }[decoy.style];
 }
 
-/** The two modules: the file scored, `main`, and `./other.ts`, if the case imports from it. */
+/** The two modules: the file scored, `main`, and `other`, if the case imports from it. */
 function modules(test: Case, table: string) {
   const handlers = test.names.map((_, i) => `export function h${i}() { return ${i}; }`);
   function decoys(where: Decoy['where']) {
@@ -397,11 +405,11 @@ function modules(test: Case, table: string) {
   const main: string[] = [];
   if (test.placement === 'importedTable') {
     other.push(`export const T = ${definition(test)};`, ...addition(test));
-    main.push("import { T } from './other.ts';");
+    main.push(`import { T } from '${test.specifier}';`);
   } else if (test.placement === 'importedHandlers') {
     other.push(...handlers);
     const specifiers = test.names.map((_, i) => (test.aliased ? `h${i} as u${i}` : `h${i}`));
-    main.push(`import { ${specifiers.join(', ')} } from './other.ts';`);
+    main.push(`import { ${specifiers.join(', ')} } from '${test.specifier}';`);
     main.push(`const T = ${definition(test)};`, ...addition(test));
   } else if (test.placement === 'namedHandler' && isDispatch(test.kind)) {
     main.push(namedHandler(test), `const T = ${definition(test)};`, ...addition(test));
@@ -414,11 +422,11 @@ function modules(test: Case, table: string) {
   return { main: main.join('\n'), other: other.join('\n') };
 }
 
-/** `run`'s complexity in a case's main module, with `./other.ts` as the case writes it. */
+/** `run`'s complexity in a case's main module, with `other` as the case names it. */
 function score(test: Case, table: string, counting: Counting) {
   const { main, other } = modules(test, table);
   function imported(from: string): ReturnType<Imported> {
-    return from === './other.ts' ? moduleExports('other.ts', other) : undefined;
+    return from === test.specifier ? moduleExports('other.ts', other) : undefined;
   }
   return parse('main.ts', main, counting, imported).functions.find((fn) => fn.label === 'run')
     ?.complexity;

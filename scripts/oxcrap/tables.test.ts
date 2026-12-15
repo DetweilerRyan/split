@@ -301,8 +301,10 @@ describe('which tables count', () => {
     expect(found.exported.functions.size).toBe(0);
   });
 
-  it('doesn’t follow an import from a package path with ./ inside it', () => {
-    expect(tables("import { A } from 'vendor/./a.ts';").imports).toEqual([]);
+  it('lists an import from a package path with ./ inside it, for run.ts to name no file for', () => {
+    expect(tables("import { A } from 'vendor/./a.ts';").imports).toEqual([
+      { local: 'A', imported: 'A', from: 'vendor/./a.ts' },
+    ]);
   });
 
   it('reads no table through an import its module doesn’t export as one', () => {
@@ -323,11 +325,11 @@ describe('which tables count', () => {
     expect([...found.exported.functions]).toEqual(['f']);
   });
 
-  it('follows imports from . and .., and not from packages', () => {
+  it('lists imports from . and .., aliases and packages alike, for run.ts to resolve', () => {
     const found = tables(
-      "import { A } from '..';\nimport { B } from '.';\nimport { C } from '.config';",
+      "import { A } from '..';\nimport { B } from '.';\nimport { C } from '.config';\nimport { D } from '@/d';",
     );
-    expect(found.imports.map((i) => i.local)).toEqual(['A', 'B']);
+    expect(found.imports.map((i) => i.local)).toEqual(['A', 'B', 'C', 'D']);
   });
 
   it('lists the functions a module exports, however it exports them', () => {
@@ -359,6 +361,7 @@ describe('which tables count', () => {
     expect(found.imports).toEqual([
       { local: 'A', imported: 'A', from: './a.ts' },
       { local: 'C', imported: 'B', from: './a.ts' },
+      { local: 'E', imported: 'E', from: 'package' },
     ]);
     expect([...found.exported.tables.keys()]).toEqual(['T', 'U']);
   });
@@ -510,6 +513,20 @@ describe('reading a table', () => {
       "import { KINDS as K } from './types.ts';\nexport function is(x: string) { return K.has(x); }";
     expect(complexities(code, COUNT_ALL, imported)).toEqual({ is: 1 + 1 });
     expect(complexities(code)).toEqual({ is: 1 });
+    expect(complexities(code, COUNT_ALL, () => undefined)).toEqual({ is: 1 });
+  });
+
+  it('counts a table an aliased import names, when the module it names is found', () => {
+    function imported(from: string): Exports | undefined {
+      if (from !== '@/types') return undefined;
+      return {
+        tables: new Map([['KINDS', { kind: 'set', entries: 4, dispatch: false }]]),
+        functions: new Set(),
+      };
+    }
+    const code =
+      "import { KINDS } from '@/types';\nexport function is(x: string) { return KINDS.has(x); }";
+    expect(complexities(code, COUNT_ALL, imported)).toEqual({ is: 1 + 1 });
     expect(complexities(code, COUNT_ALL, () => undefined)).toEqual({ is: 1 });
   });
 
