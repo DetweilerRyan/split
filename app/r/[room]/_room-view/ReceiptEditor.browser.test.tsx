@@ -1,9 +1,7 @@
-import { fakePageHide } from './pageHide.testing';
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { ReceiptEditor } from './ReceiptEditor';
-import type { RateFetcher } from './exchangeRateState';
+import { userEvent } from 'vitest/browser';
+
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import {
@@ -13,6 +11,10 @@ import {
   refreshExchangeRate,
 } from '@/services/exchangeRates';
 import { storeOver } from '@/sync/receiptStore.testing';
+
+import type { RateFetcher } from './exchangeRateState';
+import { fakePageHide } from './pageHide.testing';
+import { ReceiptEditor } from './ReceiptEditor';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 // 14:00 UTC on 30 November 2026, when the editor opens: 15:00 in Rome, the person's time zone.

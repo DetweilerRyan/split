@@ -1,15 +1,17 @@
 import fc from 'fast-check';
-import { defaultCurrencyCode } from '@/domain/money/currency';
 import { describe, expect, it } from 'vitest';
+
+import { testLocale } from '@/domain/locale/locale.testing';
+import { defaultCurrencyCode } from '@/domain/money/currency';
+import type { DeepReadonly } from '@/utils/types/deepReadonly';
+
+import { buildExportText } from './exportText';
 import {
   type RoomSnapshot,
   itemIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from './roomSnapshot';
-import { buildExportText } from './exportText';
-import type { DeepReadonly } from '@/utils/types/deepReadonly';
-import { testLocale } from '@/domain/locale/locale.testing';
 import { personIdFor } from './roomSnapshot.testing';
 
 const names = ['Ana', 'Ben', 'Cy', 'Dee'] as const;

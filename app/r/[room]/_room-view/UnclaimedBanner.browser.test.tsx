@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { userEvent } from 'vitest/browser';
+
 import { amountSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { type ReceiptItem, itemIdSchema } from '@/domain/receipt/roomSnapshot';
-import { UnclaimedBanner } from './UnclaimedBanner';
-import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
-import { fakeViewerLocale } from './viewerLocale.testing';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
+import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+
+import { UnclaimedBanner } from './UnclaimedBanner';
+import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** An item's price as the room reads it from the number stored. */
 function price(stored: number) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
+
 import { useViewerLocale } from './viewerLocale';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

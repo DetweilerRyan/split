@@ -1,6 +1,7 @@
 import { ipAddress } from '@vercel/functions';
-import { normalizeIp } from '@/utils/normalizeIp';
 import { z } from 'zod';
+
+import { normalizeIp } from '@/utils/normalizeIp';
 
 /** A JSON-RPC message calling a tool. */
 const toolCall = z.object({ method: z.literal('tools/call') });

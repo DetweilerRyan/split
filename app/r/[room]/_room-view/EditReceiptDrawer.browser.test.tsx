@@ -1,11 +1,13 @@
-import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
-import { fakePageHide } from './pageHide.testing';
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { userEvent } from 'vitest/browser';
+
 import { type RoomMeta, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
+
 import { EditReceiptDrawer } from './EditReceiptDrawer';
 import type { RefreshStatus } from './exchangeRateState';
+import { fakePageHide } from './pageHide.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** The receipt's details, as the room stores them. */

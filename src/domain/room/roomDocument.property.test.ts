@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
+
 import { amountSchema, rateSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
@@ -12,6 +13,7 @@ import {
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
+
 import {
   addItem,
   addPerson,

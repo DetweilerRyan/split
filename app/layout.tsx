@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
+
 import { fontHosts, fontStylesheet } from './fonts';
+
 import './index.css';
 
 export const metadata: Metadata = {

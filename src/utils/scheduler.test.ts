@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { createScheduler, MAX_DELAY_MS } from './scheduler';
 
 /** A platform whose clock reads `time`, and whose timers hand out ids from 7 up. */

@@ -1,9 +1,11 @@
-import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
+
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { roomSnapshotOf } from '@/sync/receiptStore.testing';
-import { fakePageHide } from './pageHide.testing';
+
 import { EditReceiptDrawer } from './EditReceiptDrawer';
+import { fakePageHide } from './pageHide.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** 2026-03-06 at 19:45 UTC, when a story's rate was last checked. */

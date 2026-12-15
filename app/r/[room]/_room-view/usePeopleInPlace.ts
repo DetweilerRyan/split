@@ -6,7 +6,9 @@ import {
   useRef,
   useState,
 } from 'react';
+
 import type { Scheduler } from '@/utils/scheduler';
+
 import { type PlacedRow, placeRows, withoutGaps } from './peopleInPlace';
 
 /**

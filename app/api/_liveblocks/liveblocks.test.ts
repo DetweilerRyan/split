@@ -1,5 +1,10 @@
 import { type Liveblocks, LiveblocksError } from '@liveblocks/node';
 import { describe, expect, it, vi } from 'vitest';
+
+import { createRoomId } from '@/domain/room/roomId';
+import { createSessionUserId } from '@/domain/user/sessionUserId';
+import { type EnvVariables, serverEnv } from '@/env';
+
 import {
   isServerNotSetUp,
   keepClientOnFirstUse,
@@ -9,9 +14,6 @@ import {
   RoomServiceError,
   ServerNotSetUpError,
 } from './liveblocks';
-import { createRoomId } from '@/domain/room/roomId';
-import { createSessionUserId } from '@/domain/user/sessionUserId';
-import { type EnvVariables, serverEnv } from '@/env';
 
 const SECRET_KEY = 'LIVEBLOCKS_SECRET_KEY';
 /** How long one call may take, as the routes set it. */

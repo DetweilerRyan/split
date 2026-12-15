@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { parseSessionUserId } from './sessionUserId';
 
 /** A session user id as createSessionUserId makes it. */

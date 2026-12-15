@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn } from 'storybook/test';
+
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import {
   type StoredItem,
@@ -8,6 +9,7 @@ import {
   participantNamed,
   storeHolding,
 } from '@/sync/receiptStore.testing';
+
 import { fakeRateFetcher } from './exchangeRateState.testing';
 import { fakePageHide } from './pageHide.testing';
 import { ReceiptEditor } from './ReceiptEditor';

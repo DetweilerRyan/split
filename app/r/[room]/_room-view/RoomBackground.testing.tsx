@@ -3,7 +3,9 @@
 // RoomBackground.browser.test.tsx.
 
 import { render } from 'vitest-browser-react';
+
 import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
+
 import { RoomBackground } from './RoomBackground';
 
 /** The room online, with no one here. */

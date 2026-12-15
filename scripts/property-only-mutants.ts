@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { checkableModule, isTooling, type Output, readModuleTests } from './example-tests.ts';
 import { requireStarted } from './spawned.ts';
 

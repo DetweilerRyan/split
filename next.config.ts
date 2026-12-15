@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+
 import { checkDeployedEnv, type EnvVariables, parsePublicEnv, throwawayDistDir } from './src/env';
 
 /**

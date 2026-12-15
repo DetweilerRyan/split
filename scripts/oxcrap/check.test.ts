@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import type { Allow } from './allow.ts';
 import { check, crapOf, type Scored, scores } from './check.ts';
 import type { Fn } from './functions.ts';

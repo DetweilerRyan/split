@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from 'vitest';
-import { coverageOf, type FileCoverage, newerThan, parseReport } from './coverage.ts';
+
 import { COUNT_ALL, COUNT_SEPARATELY, type Counting } from './complexity.ts';
+import { coverageOf, type FileCoverage, newerThan, parseReport } from './coverage.ts';
 import { parse } from './functions.ts';
 
 /** An istanbul file entry with one statement per listed line, run or not. */

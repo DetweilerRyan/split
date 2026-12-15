@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+
+import { testTimeZone } from '@/domain/locale/locale.testing';
 import { rateSchema } from '@/domain/money/amount';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+
 import {
   type CheckRecord,
   type RateState,
@@ -16,7 +19,6 @@ import {
   sendsRefresh,
   typedRateDate,
 } from './exchangeRateState';
-import { testTimeZone } from '@/domain/locale/locale.testing';
 
 const eur = currencyCodeSchema.decode('EUR');
 const usd = currencyCodeSchema.decode('USD');

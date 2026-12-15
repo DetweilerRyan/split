@@ -1,14 +1,16 @@
 import { CalendarDays, Globe, MapPin, Phone, Utensils } from 'lucide-react';
+
 import { Sheet } from '@/components/ui/Sheet';
-import { Toast } from './Toast';
-import { UnreadableNote } from './UnreadableNote';
+import type { Locale } from '@/domain/locale/locale';
 import { purchaseTimeText } from '@/domain/receipt/mealInfo';
 import { mapsLink, phoneLink } from '@/domain/receipt/restaurantLinks';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import type { ReadonlyURL } from '@/utils/types/readonlyURL';
+
+import { Toast } from './Toast';
+import { UnreadableNote } from './UnreadableNote';
 import { useViewerLocale } from './viewerLocale';
-import type { Locale } from '@/domain/locale/locale';
 
 /** What the receipt says about the restaurant. */
 type RestaurantDetails = Pick<

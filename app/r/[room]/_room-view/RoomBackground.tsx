@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+
 import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
+
 import { whoIsHereDisplay } from './_app-bar/whoIsHereDisplay';
 
 type RoomBackgroundProps = {

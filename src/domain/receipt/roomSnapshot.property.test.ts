@@ -1,7 +1,10 @@
 import fc from 'fast-check';
-import { currencyCodeSchema } from '@/domain/money/currency';
-import { amountOrZero, maxAmount } from '@/domain/money/amount';
 import { describe, expect, it } from 'vitest';
+
+import { amountOrZero, maxAmount } from '@/domain/money/amount';
+import { currencyCodeSchema } from '@/domain/money/currency';
+import iso4217 from '@/domain/money/iso4217.json' with { type: 'json' };
+
 import {
   MAX_ITEM_ID,
   createItemId,
@@ -11,7 +14,6 @@ import {
   parseParticipantId,
   roomMetaSchema,
 } from './roomSnapshot';
-import iso4217 from '@/domain/money/iso4217.json' with { type: 'json' };
 
 /**
  * How one character of a word is written: as it is, upper-cased, with its accent as a separate

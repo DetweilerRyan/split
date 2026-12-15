@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { checkDeployedEnv, mcpServerUrl, parsePublicEnv, serverEnv, throwawayDistDir } from './env';
 
 const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';

@@ -1,10 +1,12 @@
 import { StrictMode, Suspense, startTransition, useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { userEvent } from 'vitest/browser';
+
 import { createRetainedCache } from '@/utils/retainedCache';
 import { controlledLoads } from '@/utils/retainedCache.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { type RetainedValues, useRetained } from './useRetained';
 
 type Room = 'lupa' | 'joes';

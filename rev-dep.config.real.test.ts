@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 // The rules in .rev-dep.config.jsonc, which docs/engineering/dependency-direction.md describes. If a

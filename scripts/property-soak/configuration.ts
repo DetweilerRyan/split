@@ -5,8 +5,8 @@
 
 import fc from 'fast-check';
 
-import { reportPlugin } from './report.ts';
 import { skipToPlugin } from './replay.ts';
+import { reportPlugin } from './report.ts';
 import type { Soak } from './variables.ts';
 
 /**

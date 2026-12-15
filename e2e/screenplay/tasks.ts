@@ -1,7 +1,8 @@
 import { expect, request } from '@playwright/test';
-import type { Actor, Notes, Task } from './actor';
-import { liveblocksDevServerUrl } from '../liveblocksDevServer';
+
 import { parseRoomPath } from '../../src/domain/room/roomPath';
+import { liveblocksDevServerUrl } from '../liveblocksDevServer';
+import type { Actor, Notes, Task } from './actor';
 import {
   ItemRow,
   JoiningScreen,

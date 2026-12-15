@@ -1,17 +1,19 @@
 import { assert, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
+
 import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import type { RoomId } from '@/domain/room/roomId';
 import { parseRoomPath } from '@/domain/room/roomPath';
-import { seedUpdate } from '@/sync/seedCodec';
 import { personIdsInTurn } from '@/sync/receiptStore.testing';
+import { seedUpdate } from '@/sync/seedCodec';
+
+import { ServerNotSetUpError } from '../../_liveblocks/liveblocks';
 import {
   type RoomHost,
   createReceiptRoom,
   receiptRoomOutputSchema,
   receiptRoomToolDescription,
 } from './createReceiptRoom';
-import { ServerNotSetUpError } from '../../_liveblocks/liveblocks';
 
 const origin = 'https://split.example';
 const uuids = ['3f2b1c4d-1111-4222-8333-444455556666', '9a8b7c6d-5555-4666-9777-888899990000'];

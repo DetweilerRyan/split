@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+
+import { testLocale } from '@/domain/locale/locale.testing';
 import { currencyCodeSchema, formatMoney, defaultCurrencyCode } from '@/domain/money/currency';
+
+import { buildExportText } from './exportText';
 import {
   type RoomMeta,
   type RoomSnapshot,
@@ -7,8 +11,6 @@ import {
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from './roomSnapshot';
-import { buildExportText } from './exportText';
-import { testLocale } from '@/domain/locale/locale.testing';
 import { personIdFor, storedDetails } from './roomSnapshot.testing';
 
 /** The participant id of the participant named `name`. */

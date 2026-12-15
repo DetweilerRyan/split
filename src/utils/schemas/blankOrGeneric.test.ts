@@ -1,5 +1,6 @@
-import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import { blankOrGenericSchema } from './blankOrGeneric';
 
 /** A codec from text to the whole number it spells, with its own message. */

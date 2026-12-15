@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { blankOrGenericSchema } from '@/utils/schemas/blankOrGeneric';
+
 import {
   MAX_RATE,
   MIN_TIP,
@@ -24,6 +24,8 @@ import {
   defaultCurrencyCode,
 } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
+import { blankOrGenericSchema } from '@/utils/schemas/blankOrGeneric';
+
 import { purchasedAtSchema } from './purchasedAt';
 import {
   type TotalMismatch,

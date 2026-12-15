@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 // The plugin as `npm run lint` runs it: the real oxlint with the repository's .oxlintrc.json, on a

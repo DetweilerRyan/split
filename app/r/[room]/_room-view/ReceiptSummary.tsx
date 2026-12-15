@@ -1,6 +1,9 @@
 import { Info } from 'lucide-react';
+
+import type { Locale } from '@/domain/locale/locale';
 import { amountOrZero, formatRate } from '@/domain/money/amount';
 import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
+import { rateDateText } from '@/domain/money/rateDate';
 import { computeReceiptMath } from '@/domain/receipt/math';
 import {
   addsTaxOrService,
@@ -8,12 +11,11 @@ import {
   showsCharge,
   totalMismatch,
 } from '@/domain/receipt/receiptTotal';
-import { rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+
 import { AmountText } from './AmountText';
 import { UnreadableNote } from './UnreadableNote';
 import { useViewerLocale } from './viewerLocale';
-import type { Locale } from '@/domain/locale/locale';
 
 type ReceiptSummaryProps = {
   readonly snapshot: RoomSnapshot;

@@ -1,12 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
-import { render } from 'vitest-browser-react';
 import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-react';
+import { userEvent } from 'vitest/browser';
+
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { qrSvgPath } from '@/utils/qr';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { RoomBar } from './_app-bar/RoomBar';
 import { InviteCard } from './InviteCard';
-import { fakeScheduler } from '@/utils/scheduler.testing';
 import { renderCard, url } from './InviteCard.testing';
 
 /** The card's name, as one button: its words. */

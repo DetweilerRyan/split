@@ -1,9 +1,11 @@
 import { StrictMode, Suspense, useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
+
 import { createRetainedCache } from '@/utils/retainedCache';
 import { controlledLoads, settled } from '@/utils/retainedCache.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { useBuiltFor } from './useBuiltFor';
 import { type RetainedValues, useRetained } from './useRetained';
 

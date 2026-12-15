@@ -8,6 +8,7 @@ import {
   useState,
   type SubmitEvent,
 } from 'react';
+
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import {
   type Participant,
@@ -16,18 +17,19 @@ import {
   findParticipant,
   shownName,
 } from '@/domain/receipt/roomSnapshot';
+import { joiningAsAnother } from '@/domain/room/shownNames';
 import type { Scheduler } from '@/utils/scheduler';
+
 import { UnreadableNote } from '../UnreadableNote';
-import { useRefusal } from '../useRefusal';
 import { usePeopleInPlace } from '../usePeopleInPlace';
+import { useRefusal } from '../useRefusal';
 import { useSettledStatus } from '../useSettledStatus';
 import { useViewerLocale } from '../viewerLocale';
 import { type Asking, IsThatYouSheet } from './IsThatYouSheet';
+import { joinAnswer } from './joinAnswer';
 import { JoinAsRemembered, type RememberedOnReceipt } from './JoinAsRemembered';
 import { NameField } from './NameField';
 import { type Here, NameRow } from './NameRow';
-import { joinAnswer } from './joinAnswer';
-import { joiningAsAnother } from '@/domain/room/shownNames';
 
 /** What the joining screen says about the receipt being joined. */
 export type ReceiptToJoin = Pick<RoomSnapshot, 'title' | 'mealType' | 'purchasedAt'>;

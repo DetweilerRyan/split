@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { COUNT_ALL, COUNT_SEPARATELY } from './complexity.ts';
 import { parse } from './functions.ts';
 

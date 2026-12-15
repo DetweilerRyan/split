@@ -2,9 +2,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Plugin } from 'vitest/config';
 import { createViteServer } from 'vitest/node';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+
 import { logFailedRequests } from './log-failed-requests';
 
 /**

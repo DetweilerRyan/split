@@ -1,5 +1,6 @@
 import { rateSchema } from '@/domain/money/amount';
 import { rateDateSchema } from '@/domain/money/rateDate';
+
 import type { RateFetcher, Reply } from './exchangeRateState';
 
 /** A rate the provider gives, and the day it's from, as written; `null` when it gives none. */

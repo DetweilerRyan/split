@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
+
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { useToast } from './useToast';
 
 /** How long the room's toast stays up, as its root sets it. */

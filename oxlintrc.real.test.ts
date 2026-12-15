@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { parse } from 'jsonc-parser';
 import { describe, expect, it, onTestFinished } from 'vitest';
 

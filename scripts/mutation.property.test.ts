@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { changedRanges } from './mutation.ts';
 
 // Random diffs in the format `diffArgs` asks git for, built from files and hunks the generator

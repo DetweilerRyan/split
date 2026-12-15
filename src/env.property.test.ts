@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { mcpServerUrl, parsePublicEnv, serverEnv, throwawayDistDir } from './env';
 
 /** Whitespace a setting may carry around its value, which reading it trims. */

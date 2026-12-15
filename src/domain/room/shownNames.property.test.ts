@@ -1,6 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { nameKey } from '@/domain/receipt/roomSnapshot';
+
 import { shownNames } from './shownNames';
 
 // Names that often share their words, written in different cases and forms, numbered or not, and

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { createScheduler } from './scheduler';
 
 // The root passes the real window, and a browser refuses a timer called as another object's

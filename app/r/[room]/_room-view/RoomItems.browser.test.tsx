@@ -1,13 +1,15 @@
-import { fakePageHide } from './pageHide.testing';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { RoomItems } from './RoomItems';
-import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
+import { userEvent } from 'vitest/browser';
+
 import { amountSchema } from '@/domain/money/amount';
+import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { storeOver } from '@/sync/receiptStore.testing';
+
+import { fakePageHide } from './pageHide.testing';
+import { RoomItems } from './RoomItems';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** Adds `name` to the bill in `store`, and the participant it added. */

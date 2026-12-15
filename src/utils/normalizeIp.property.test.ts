@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { normalizeIp } from './normalizeIp';
 
 /** An IPv6 address as eight 16-bit groups, with plenty of zeros to compress. */

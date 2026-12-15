@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
+
 import { noDefaultLocale, noDefaultTimeZone } from './intl.ts';
 
 // Random files from a small grammar that knows what it writes: for each line, what each rule

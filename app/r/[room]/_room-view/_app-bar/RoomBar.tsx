@@ -1,10 +1,12 @@
 import { Pencil, Share2, Store, UserRound } from 'lucide-react';
+
 import { type Participant, type WhoIsHereLetIn, shownName } from '@/domain/receipt/roomSnapshot';
-import { ShownName } from '../ShownName';
 import { mergeClasses } from '@/utils/mergeClasses';
+
+import { ShownName } from '../ShownName';
+import { useSettledStatus } from '../useSettledStatus';
 import { MoreMenu } from './MoreMenu';
 import { ShareButton } from './ShareButton';
-import { useSettledStatus } from '../useSettledStatus';
 import { OFFLINE_MESSAGE, whoIsHereDisplay } from './whoIsHereDisplay';
 
 type RoomBarProps = {

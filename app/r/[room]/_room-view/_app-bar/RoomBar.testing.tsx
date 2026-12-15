@@ -3,8 +3,10 @@
 
 import { vi } from 'vitest';
 import { render } from 'vitest-browser-react';
+
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { RoomBar } from './RoomBar';
 
 /** How long the room's status must stay the same before it's announced, as a test sets it. */

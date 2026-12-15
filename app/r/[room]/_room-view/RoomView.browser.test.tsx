@@ -1,18 +1,20 @@
 import { use } from 'react';
-import * as Y from 'yjs';
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { ToastContext } from './Toast';
-import { roomIdSchema } from '@/domain/room/roomId';
-import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
+import { userEvent } from 'vitest/browser';
+import * as Y from 'yjs';
+
 import { amountSchema } from '@/domain/money/amount';
-import { type RoomSlots, RoomView } from './RoomView';
-import { fakeScheduler } from '@/utils/scheduler.testing';
+import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
+import { roomIdSchema } from '@/domain/room/roomId';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
+import { personIdNumbered, storeOver } from '@/sync/receiptStore.testing';
 import { REMEMBERED_NAME_KEY, createRememberedName } from '@/sync/rememberedName';
 import { createSavedIdentity } from '@/sync/savedIdentity';
-import { personIdNumbered, storeOver } from '@/sync/receiptStore.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
+import { type RoomSlots, RoomView } from './RoomView';
+import { ToastContext } from './Toast';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 // The ids the room gives Alex and Sam, added in turn, and Jamie, who joins after them.

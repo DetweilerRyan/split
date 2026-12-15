@@ -1,5 +1,7 @@
 import { posix } from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
+
 import { type Entry, findFiles, type Glob } from './files.ts';
 
 // files.ts over files in memory. oxcrap.ts gives it Node's fs.globSync; the feature contract in

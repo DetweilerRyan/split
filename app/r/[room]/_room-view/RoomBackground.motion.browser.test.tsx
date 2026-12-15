@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
+
 import { offline, renderBackground } from './RoomBackground.testing';
 
 describe('RoomBackground', () => {

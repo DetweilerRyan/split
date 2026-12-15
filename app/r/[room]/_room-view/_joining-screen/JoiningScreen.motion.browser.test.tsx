@@ -1,10 +1,12 @@
 import { assert, describe, expect, it, onTestFinished } from 'vitest';
-import { cdp, commands, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { cdp, commands, page, userEvent } from 'vitest/browser';
 import * as Y from 'yjs';
+
 import { type Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeOver } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import {
   SETTLES_MS,
   animationsWithin,

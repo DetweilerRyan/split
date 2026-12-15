@@ -1,5 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
+import { testLocale } from '@/domain/locale/locale.testing';
+
 import {
   MAX_RATE,
   RATE_PAST_LIMIT,
@@ -17,7 +20,6 @@ import {
 } from './amount';
 import { type CurrencyCode, currencyCodeSchema } from './currency';
 import iso4217 from './iso4217.json' with { type: 'json' };
-import { testLocale } from '@/domain/locale/locale.testing';
 
 /** Any number above 0 up to `max`, from the smallest a double holds. */
 function upTo(max: number) {

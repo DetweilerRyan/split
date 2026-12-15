@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
-import { ShareModal } from './ShareModal';
+
 import { useSheetCaller } from '@/components/ui/Sheet.testing';
+
+import { ShareModal } from './ShareModal';
 
 const meta = {
   component: ShareModal,

@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+
 import { loadTemporalPolyfill } from '@/polyfills/temporal';
 
 // Each loader installs the Temporal polyfill, where the browser lacks `Temporal`, before it

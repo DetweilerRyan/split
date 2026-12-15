@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { problems } from './problems.ts';
 
 /** What every refusal's error ends with. */

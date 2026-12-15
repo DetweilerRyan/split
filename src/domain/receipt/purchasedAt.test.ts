@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+
 import { type PurchasedAt, purchasedAtSchema } from './purchasedAt';
 
 /** Whether this `Temporal` has the calendar `id`. */

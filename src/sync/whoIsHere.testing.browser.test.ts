@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
+
 import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
+
 import { theTable, useSimulatedTable } from './whoIsHere.testing';
 
 async function simulate(start: WhoIsHereLetIn) {

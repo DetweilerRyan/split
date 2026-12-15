@@ -1,10 +1,11 @@
-import { type Participant, type RoomSnapshot, shownName } from './roomSnapshot';
+import type { Locale } from '@/domain/locale/locale';
 import { type Amount, formatRate } from '@/domain/money/amount';
 import { formatMoney, fromMinor } from '@/domain/money/currency';
-import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 import { type RateDate, rateDateText } from '@/domain/money/rateDate';
+import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
+
 import { computeReceiptMath, type ReceiptMath, splitItemMinor } from './math';
-import type { Locale } from '@/domain/locale/locale';
+import { type Participant, type RoomSnapshot, shownName } from './roomSnapshot';
 
 /**
  * An amount as the summary writes it: formatted when it's above 0, its text marked when it didn't

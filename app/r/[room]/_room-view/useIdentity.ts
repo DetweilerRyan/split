@@ -1,6 +1,8 @@
+import { useState } from 'react';
+
 import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import { useState } from 'react';
+
 import { useActiveIdentity } from './useActiveIdentity';
 
 /** What `useIdentity` needs of the room: it adds and removes participants, and sets who you are. */

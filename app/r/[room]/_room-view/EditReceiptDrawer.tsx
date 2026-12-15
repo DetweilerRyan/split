@@ -1,14 +1,7 @@
-import { useId, useState, type SubmitEvent } from 'react';
 import { Plus } from 'lucide-react';
-import { bankChargeCurrency } from '@/domain/receipt/roomSnapshot';
-import type { RoomMetaFields, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import {
-  type CurrencyCode,
-  convertsTo,
-  currencyCodeSchema,
-  currencyLabel,
-  listCurrencies,
-} from '@/domain/money/currency';
+import { useId, useState, type SubmitEvent } from 'react';
+
+import type { Locale, TimeZone } from '@/domain/locale/locale';
 import {
   type Amount,
   type Rate,
@@ -18,8 +11,18 @@ import {
   tipFromField,
   zeroAmount,
 } from '@/domain/money/amount';
+import {
+  type CurrencyCode,
+  convertsTo,
+  currencyCodeSchema,
+  currencyLabel,
+  listCurrencies,
+} from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
+import { bankChargeCurrency } from '@/domain/receipt/roomSnapshot';
+import type { RoomMetaFields, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
+
 import { UnreadableAmount } from './AmountText';
 import {
   DecimalInput,
@@ -28,10 +31,9 @@ import {
   commitTyped,
   refusalMessage,
 } from './DecimalInput';
-import { UnreadableNote } from './UnreadableNote';
 import { NO_RATE_MESSAGE, type RefreshStatus } from './exchangeRateState';
+import { UnreadableNote } from './UnreadableNote';
 import { useViewerLocale } from './viewerLocale';
-import type { Locale, TimeZone } from '@/domain/locale/locale';
 
 /**
  * What committing a field's text did, in the drawer's own terms: accepted it, whether or not that

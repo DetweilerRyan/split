@@ -1,14 +1,16 @@
-import { IndexeddbPersistence } from 'y-indexeddb';
-import * as Y from 'yjs';
 import { type LiveblocksErrorContext, createClient } from '@liveblocks/client';
 import { getYjsProviderForRoom } from '@liveblocks/yjs';
+import { IndexeddbPersistence } from 'y-indexeddb';
+import * as Y from 'yjs';
 import { z } from 'zod';
-import type { liveblocksAuthEndpoint } from './liveblocksAuth';
-import type { RoomId } from '@/domain/room/roomId';
-import { storedTextSchema } from '@/utils/schemas/storedText';
-import { type Scheduler, timerDelay } from '@/utils/scheduler';
-import { type NewIds, ReceiptStore } from './receiptStore';
+
 import { type ParticipantId, type Person, parseParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { RoomId } from '@/domain/room/roomId';
+import { type Scheduler, timerDelay } from '@/utils/scheduler';
+import { storedTextSchema } from '@/utils/schemas/storedText';
+
+import type { liveblocksAuthEndpoint } from './liveblocksAuth';
+import { type NewIds, ReceiptStore } from './receiptStore';
 import {
   type LiveblocksStatus,
   type LostConnectionEvent,

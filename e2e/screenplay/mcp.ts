@@ -1,6 +1,7 @@
 // The one module that imports the MCP client SDK, so replacing it changes only this file.
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+
 import type { ReadonlyURL } from '../../src/utils/types/readonlyURL';
 
 export type McpSession = Pick<Client, 'callTool' | 'close'>;

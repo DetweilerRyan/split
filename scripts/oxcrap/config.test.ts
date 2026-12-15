@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { ConfigError, DEFAULTS, merge, OPTIONS, parseConfig } from './config.ts';
 import schemaFile from './configuration_schema.json' with { type: 'json' };
 

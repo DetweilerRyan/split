@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { type Counting } from './complexity.ts';
 import { moduleExports, parse } from './functions.ts';
 import type { Imported } from './tables.ts';

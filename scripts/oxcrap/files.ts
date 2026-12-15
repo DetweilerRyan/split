@@ -4,6 +4,7 @@
 // passed in, so oxcrap.ts gives it the real fs.globSync and a test gives it files in memory.
 
 import { relative, resolve, sep } from 'node:path';
+
 import ignore from 'ignore';
 
 /** A file or folder the search finds, as fs.globSync gives one with `withFileTypes`. */

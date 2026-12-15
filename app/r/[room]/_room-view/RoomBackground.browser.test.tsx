@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { RoomBackground } from './RoomBackground';
 import { offline, online, renderBackground } from './RoomBackground.testing';
 

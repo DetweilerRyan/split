@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+
 import {
   type ItemId,
   type Participant,
@@ -10,6 +11,7 @@ import {
   shownName,
 } from '@/domain/receipt/roomSnapshot';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
+
 import { type NewIds, ReceiptStore, claimKey } from './receiptStore';
 
 /**

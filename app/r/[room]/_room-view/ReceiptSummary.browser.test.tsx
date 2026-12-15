@@ -1,8 +1,8 @@
-import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { defaultCurrencyCode } from '@/domain/money/currency';
-import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { type Locator, page, userEvent } from 'vitest/browser';
+
+import { defaultCurrencyCode } from '@/domain/money/currency';
 import {
   type RoomMeta,
   type RoomSnapshot,
@@ -10,7 +10,9 @@ import {
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { EMPTY_SNAPSHOT } from '@/sync/receiptStore.testing';
+
 import { ReceiptSummary } from './ReceiptSummary';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

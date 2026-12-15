@@ -1,8 +1,10 @@
-import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn } from 'storybook/test';
+
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { storeHolding } from '@/sync/receiptStore.testing';
+
 import type { RateFetcher } from './exchangeRateState';
 import { fakeRateFetcher } from './exchangeRateState.testing';
 import { fakePageHide } from './pageHide.testing';

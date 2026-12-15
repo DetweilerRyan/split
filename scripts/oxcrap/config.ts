@@ -5,6 +5,7 @@
 
 import Ajv, { type ErrorObject } from 'ajv';
 import { type ParseError, parse, printParseErrorCode, visit } from 'jsonc-parser';
+
 import { COUNT_ALL, type Counting } from './complexity.ts';
 import schema from './configuration_schema.json' with { type: 'json' };
 

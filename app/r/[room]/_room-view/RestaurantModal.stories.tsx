@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
-import { roomSnapshotOf } from '@/sync/receiptStore.testing';
-import { roomIdSchema } from '@/domain/room/roomId';
-import { RestaurantModal } from './RestaurantModal';
+
 import { useSheetCaller } from '@/components/ui/Sheet.testing';
+import { roomIdSchema } from '@/domain/room/roomId';
+import { roomSnapshotOf } from '@/sync/receiptStore.testing';
+
+import { RestaurantModal } from './RestaurantModal';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** The restaurant's details in a room that stores `meta`, as the room stores them. */

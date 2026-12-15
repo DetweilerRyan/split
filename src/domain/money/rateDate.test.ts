@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+
 import { rateDateSchema, rateDateText } from './rateDate';
 
 describe('rateDateSchema', () => {

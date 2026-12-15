@@ -1,7 +1,9 @@
 import { ChevronRight, LinkIcon, Maximize2, QrCode, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+
 import { mergeClasses } from '@/utils/mergeClasses';
 import { qrSvgPath } from '@/utils/qr';
+
 import { shortRoomLink } from './shortRoomLink';
 
 type InviteCardProps = {

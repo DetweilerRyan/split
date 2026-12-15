@@ -1,7 +1,9 @@
-import fc from 'fast-check';
 import { createRequire } from 'node:module';
 import { matchesGlob } from 'node:path';
+
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { literalGlob, unglobbable } from './property-only-mutants.ts';
 
 // literalGlob's glob goes to two readers: Stryker's `mutate`, read by minimatch, which Node's

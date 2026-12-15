@@ -1,14 +1,16 @@
 import { type Liveblocks, LiveblocksError } from '@liveblocks/node';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
+import { createRoomId } from '@/domain/room/roomId';
+import { createSessionUserId } from '@/domain/user/sessionUserId';
+
 import {
   liveblocksRoomProvisioner,
   liveblocksRoomTokenIssuer,
   RoomServiceError,
   ServerNotSetUpError,
 } from './liveblocks';
-import { createRoomId } from '@/domain/room/roomId';
-import { createSessionUserId } from '@/domain/user/sessionUserId';
 
 /** How long a call may take: longer than any refusal here, which answers at once. */
 const CALL_TIMEOUT_MS = 8_000;

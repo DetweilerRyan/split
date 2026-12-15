@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { createSessionUserId, parseSessionUserId } from './sessionUserId';
 
 const sessionUserId = 'urn:split:user:session:3f2b1c4d-1111-4222-8333-444455556666';

@@ -1,10 +1,12 @@
-import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useEffect, useState } from 'react';
 import { expect, waitFor } from 'storybook/test';
+
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import { fakeScheduler } from '@/utils/scheduler.testing';
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { ParticipantCards } from './ParticipantCards';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

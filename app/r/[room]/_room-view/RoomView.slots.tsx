@@ -2,10 +2,13 @@
 // Only `RoomView.root.tsx` and the room's stories import it, so it names no global and imports
 // nothing that connects to the room or the network (docs/engineering/react.md).
 
+import type { RoomId } from '@/domain/room/roomId';
+import type { Scheduler } from '@/utils/scheduler';
+
 import { RoomBar } from './_app-bar/RoomBar';
+import { JoiningScreen, type JoiningScreenConfig } from './_joining-screen/JoiningScreen';
 import type { Clock, RateFetcher } from './exchangeRateState';
 import { IdentityModal } from './IdentityModal';
-import { JoiningScreen, type JoiningScreenConfig } from './_joining-screen/JoiningScreen';
 import { InviteCard } from './InviteCard';
 import { ParticipantCards } from './ParticipantCards';
 import { type ReceiptEditorDeps, ReceiptEditor } from './ReceiptEditor';
@@ -14,12 +17,10 @@ import { ReceiptSummary } from './ReceiptSummary';
 import { RestaurantModal } from './RestaurantModal';
 import { RoomBackground } from './RoomBackground';
 import { RoomFull, type RoomFullConfig } from './RoomFull';
-import type { Scheduler } from '@/utils/scheduler';
 import { type ItemsStore, RoomItems } from './RoomItems';
 import type { RoomSlots } from './RoomView';
 import { ShareModal } from './ShareModal';
 import { Toast } from './Toast';
-import type { RoomId } from '@/domain/room/roomId';
 
 /** The values the room's plan and design set for the slots' components. */
 export type RoomSlotsConfig = {

@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
+
 import { Given, Then } from '../screenplay/fixtures';
 import { RefusalReason } from '../screenplay/questions';
 import {

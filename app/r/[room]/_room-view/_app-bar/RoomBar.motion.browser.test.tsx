@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { commands } from 'vitest/browser';
+
 import { online, renderBar, table } from './RoomBar.testing';
 
 /** Turns reduced motion on for this test, and off again after it. */

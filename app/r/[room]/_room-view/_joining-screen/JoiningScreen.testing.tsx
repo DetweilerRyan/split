@@ -4,11 +4,13 @@
 // JoiningScreen.people-in-place.browser.test.tsx.
 
 import { assert, expect, onTestFinished } from 'vitest';
-import { type Locator, cdp, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { type Locator, cdp, page } from 'vitest/browser';
+
 import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
 

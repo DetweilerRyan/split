@@ -1,5 +1,6 @@
 import { parseSync } from 'oxc-parser';
 import { describe, expect, it } from 'vitest';
+
 import { type AstNode, COUNT_SEPARATELY, type Counting } from './complexity.ts';
 import { parse } from './functions.ts';
 import { recursive, shadowedUses } from './recursion.ts';

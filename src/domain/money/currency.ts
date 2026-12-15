@@ -1,7 +1,9 @@
 import { z } from 'zod';
+
+import type { Locale } from '@/domain/locale/locale';
+
 // scripts/iso4217/ generates it from SIX's ISO 4217 lists, and its README says what it holds.
 import iso4217 from './iso4217.json' with { type: 'json' };
-import type { Locale } from '@/domain/locale/locale';
 
 /**
  * Every code that decodes: SIX's current and historic codes, and any an earlier run listed. A room

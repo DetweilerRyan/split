@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+
 import { amountSchema } from '@/domain/money/amount';
 import { defaultCurrencyCode } from '@/domain/money/currency';
+import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { type RoomId, roomIdSchema } from '@/domain/room/roomId';
 import { createRetainedCache } from '@/utils/retainedCache';
 import { settled } from '@/utils/retainedCache.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { ReceiptStore } from './receiptStore';
 import { idsInTurn } from './receiptStore.testing';
 import { type OpenRoomConfig, type OpenRoomDeps, openRoom, indexedDbName } from './yjsProvider';
-import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),

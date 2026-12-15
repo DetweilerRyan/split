@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
+
 import plugin from './property.ts';
 
 // Random property-test files from a small grammar that knows what it writes: for each piece, which

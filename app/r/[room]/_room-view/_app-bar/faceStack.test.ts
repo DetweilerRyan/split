@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { restack, settledStack, shareFaces, stackSpots, withoutLeft } from './faceStack';
 
 const ana = { id: '1', name: 'Ana' };

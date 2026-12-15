@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+
+import { testLocale, testTimeZone } from '@/domain/locale/locale.testing';
+import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+
 import { formatPurchaseTime, purchaseDayText, purchaseTimeText } from './mealInfo';
 import { purchasedAtSchema } from './purchasedAt';
-import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
-import { testLocale, testTimeZone } from '@/domain/locale/locale.testing';
 
 describe('formatPurchaseTime', () => {
   it('gives the day and the time as the receipt shows them, when it shows a time', () => {

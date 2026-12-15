@@ -1,4 +1,5 @@
 import type { Participant } from '@/domain/receipt/roomSnapshot';
+
 import { ShownName } from './ShownName';
 
 type SameNameAdviceProps = {

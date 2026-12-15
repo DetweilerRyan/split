@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+
+import { testLocale } from '@/domain/locale/locale.testing';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
-import { type CurrencyCode, currencyCodeSchema, toMinor } from './currency';
+
 import {
   MAX_MINOR,
   MAX_RATE,
@@ -23,7 +25,7 @@ import {
   tipRefusal,
   tipSchema,
 } from './amount';
-import { testLocale } from '@/domain/locale/locale.testing';
+import { type CurrencyCode, currencyCodeSchema, toMinor } from './currency';
 
 const eur = currencyCodeSchema.decode('EUR');
 const inEur = amountSchema(eur);

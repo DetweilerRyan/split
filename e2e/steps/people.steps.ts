@@ -1,4 +1,5 @@
 import type { DataTable } from 'playwright-bdd';
+
 import { Given, Then, When } from '../screenplay/fixtures';
 import { expect } from '../screenplay/matchers';
 import { NamesInOrder, PeopleOnTheReceipt } from '../screenplay/questions';

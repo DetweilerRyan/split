@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { userEvent } from 'vitest/browser';
+
+import { testLocale } from '@/domain/locale/locale.testing';
 import { type CurrencyCode, currencyCodeSchema } from '@/domain/money/currency';
+
 import {
   DecimalInput,
   commitTyped,
@@ -12,7 +15,6 @@ import {
 } from './DecimalInput';
 import { fakePageHide } from './pageHide.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
-import { testLocale } from '@/domain/locale/locale.testing';
 
 const message = 'Type a number, such as 12.50.';
 

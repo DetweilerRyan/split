@@ -1,5 +1,7 @@
 import { type ReactNode, useId } from 'react';
+
 import { type Participant, shownName } from '@/domain/receipt/roomSnapshot';
+
 import { ShownName } from '../ShownName';
 
 /**

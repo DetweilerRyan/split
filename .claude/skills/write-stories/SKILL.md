@@ -22,6 +22,7 @@ Follow [Stories](../../../docs/engineering/stories.md) for where a story lives a
 ```tsx
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
+
 import { SeatCounter } from './SeatCounter';
 
 const meta = {

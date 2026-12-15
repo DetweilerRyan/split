@@ -1,7 +1,9 @@
-import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
+
+import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
+
 import { ReceiptSummary } from './ReceiptSummary';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

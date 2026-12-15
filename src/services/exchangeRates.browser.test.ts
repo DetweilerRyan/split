@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { type CachedRate, rateSources } from './exchangeRates';
 
 // The cache only performs IndexedDB's effects, so this test passes it the real window, as

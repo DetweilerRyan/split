@@ -3,6 +3,7 @@
 
 import { vi } from 'vitest';
 import { render } from 'vitest-browser-react';
+
 import { InviteCard } from './InviteCard';
 
 /** The room's link. */

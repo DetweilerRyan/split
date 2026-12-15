@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { requireStarted } from './spawned.ts';
 
 describe('requireStarted', () => {

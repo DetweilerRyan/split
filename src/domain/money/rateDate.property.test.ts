@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { rateDateSchema } from './rateDate';
 
 const FIRST_DAY = Temporal.PlainDate.from('0001-01-01');

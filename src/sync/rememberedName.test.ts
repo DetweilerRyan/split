@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+
+import { roomIdSchema } from '@/domain/room/roomId';
+
 import { fakeDevice } from './deviceStorage.testing';
 import { REMEMBERED_NAME_KEY, createRememberedName } from './rememberedName';
 import { savedIdentityKey } from './savedIdentity';
-import { roomIdSchema } from '@/domain/room/roomId';
 
 describe('REMEMBERED_NAME_KEY', () => {
   // The key holds the name each phone remembers, so it must never change.

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
+
 import { createPageHide, usePageHide } from './pageHide';
 import { fakePageHide } from './pageHide.testing';
 

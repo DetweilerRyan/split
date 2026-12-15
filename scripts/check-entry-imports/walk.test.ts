@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { readGraph } from './graph.ts';
+
 import { BOOTSTRAP, client, exportOf, inPackage, moduleLine, pageRoute } from './graph.testing.ts';
+import { readGraph } from './graph.ts';
 import { nameOf, walk } from './walk.ts';
 
 const roomApp = client('app/RoomApp.root.tsx');

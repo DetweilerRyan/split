@@ -1,10 +1,12 @@
 import { type ComponentProps, useEffect, useId, useState } from 'react';
+
+import type { Locale } from '@/domain/locale/locale';
 import { MIN_TIP, type TypedField, fieldText } from '@/domain/money/amount';
 import { type CurrencyCode, currencyExponent } from '@/domain/money/currency';
+import { mergeClasses } from '@/utils/mergeClasses';
+
 import { usePageHide } from './pageHide';
 import { useViewerLocale } from './viewerLocale';
-import type { Locale } from '@/domain/locale/locale';
-import { mergeClasses } from '@/utils/mergeClasses';
 
 /**
  * The example number the field's error shows, 12.5 as `locale`, the person's, writes decimals, such

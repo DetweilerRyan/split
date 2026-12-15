@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
+
 import { computeReceiptMath } from '@/domain/receipt/math';
 import { type StoredItem, participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
+
 import { fakePageHide } from '../pageHide.testing';
-import { ItemList } from './ItemList';
 import { fakeViewerLocale } from '../viewerLocale.testing';
+import { ItemList } from './ItemList';
 
 const ryan = participantNamed('Ryan', 0);
 const sam = participantNamed('Sam', 1);

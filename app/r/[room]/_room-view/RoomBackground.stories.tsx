@@ -1,16 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
+
 import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { RoomBar } from './_app-bar/RoomBar';
 import { InviteCard } from './InviteCard';
 import { fakePageHide } from './pageHide.testing';
 import { ReceiptHeading } from './ReceiptHeading';
 import { RoomBackground } from './RoomBackground';
 import { RoomItems } from './RoomItems';
-import { fakeScheduler } from '@/utils/scheduler.testing';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 const alexandria = participantNamed('Alexandria', 0);

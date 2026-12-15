@@ -2,11 +2,11 @@
 // it ended, and dating a rate typed by hand. useExchangeRate.ts
 // holds the hook that uses them.
 
+import type { TimeZone } from '@/domain/locale/locale';
 import type { Rate } from '@/domain/money/amount';
 import { type CurrencyCode, convertsTo } from '@/domain/money/currency';
 import { type RateDate, rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import type { TimeZone } from '@/domain/locale/locale';
 
 /** What the room says when it has no rate and couldn't get one: in the editor, and as a toast. */
 export const NO_RATE_MESSAGE = "Couldn't get a rate. Type one, or refresh when you're online.";

@@ -1,5 +1,6 @@
-import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import { parsedFieldGenericSchema } from './parsedFieldGeneric';
 
 /** A codec from text to the whole number it spells, for reading through the schema. */

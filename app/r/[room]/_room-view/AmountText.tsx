@@ -1,5 +1,6 @@
 import { type Amount, amountOrZero } from '@/domain/money/amount';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
+
 import { UnreadableNote } from './UnreadableNote';
 
 type AmountTextProps = {

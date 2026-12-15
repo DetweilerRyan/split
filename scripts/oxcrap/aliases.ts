@@ -4,6 +4,7 @@
 // file.
 
 import { resolve } from 'node:path';
+
 import { type ParseError, parse } from 'jsonc-parser';
 
 /**

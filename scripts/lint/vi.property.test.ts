@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
+
 import { byName } from './vi.ts';
 
 // Random test files from a small grammar that knows what it writes: which lines the rule must

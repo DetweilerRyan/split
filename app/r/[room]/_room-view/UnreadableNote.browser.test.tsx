@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
+
 import { UnreadableNote } from './UnreadableNote';
 
 describe('UnreadableNote', () => {

@@ -1,4 +1,5 @@
 import { ipAddress } from '@vercel/functions';
+
 import { normalizeIp } from '@/utils/normalizeIp';
 
 /** The guard's verdict on a token request: its body, as text, or the answer that refuses it. */
