@@ -23,8 +23,8 @@ export function SameNameAdvice({ another }: SameNameAdviceProps) {
         .
       </p>
       <p>
-        Adding an initial, like “{another.name} M.”, helps everyone tell you apart. You can change
-        it any time.
+        Adding an initial, like “{another.name} M.”, helps everyone tell you apart. You can rename
+        yourself under People once you've joined.
       </p>
     </div>
   );

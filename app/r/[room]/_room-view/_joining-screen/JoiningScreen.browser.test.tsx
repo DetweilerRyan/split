@@ -175,7 +175,7 @@ describe('JoiningScreen', () => {
     await expect
       .element(sheet.getByText(/^Adding an initial/))
       .toHaveTextContent(
-        'Adding an initial, like “bob M.”, helps everyone tell you apart. You can change it any time.',
+        "Adding an initial, like “bob M.”, helps everyone tell you apart. You can rename yourself under People once you've joined.",
       );
   });
 
