@@ -26,8 +26,7 @@ const SCROLL_KEYS: ReadonlySet<string> = new Set([
 
 /**
  * Follows the person's own scroll on `page`. A scroll is theirs when it scrolls what they steered
- * within `stopsMs` before, or what's inside it, or carries on such a scroll, as a flick's momentum
- * does. Calls `scrolled` at every scroll.
+ * within `stopsMs` before, or carries on such a scroll, as a flick's momentum does. Calls `scrolled` at every scroll.
  */
 export function followOwnScroll(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page it watches, a DOM document.
@@ -90,10 +89,14 @@ export function followOwnScroll(
   };
 }
 
-/** Whether `steer`, within `stopsMs` before `now`, scrolls `target` or what holds it. */
+/**
+ * Whether `steer`, within `stopsMs` before `now`, is a scroll of `target` itself. Not of what's
+ * inside it: the page holds every sheet, and a sheet rising as the page scrolls is no scroll of
+ * the person's.
+ */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
 function holds(steer: Steer | null, target: Element, now: number, stopsMs: number): boolean {
-  return steer !== null && now - steer.at < stopsMs && steer.scroller.contains(target);
+  return steer !== null && now - steer.at < stopsMs && steer.scroller === target;
 }
 
 /**

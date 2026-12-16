@@ -293,10 +293,16 @@ type Reading = {
   readonly ownScroll: boolean;
 };
 
-/** Whether the person's own scroll moves `control`, as what it scrolls holds it. */
+/**
+ * Whether the person's own scroll moves `control`, as what it scrolls holds it. A dialog on the page
+ * scrolls apart from it, so the page's scroll moves nothing in one.
+ */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
 function ownScrollMoves(control: Element, at: PageNow): boolean {
-  return at.ownScroller?.contains(control) === true;
+  const scroller = at.ownScroller;
+  if (scroller === null || !scroller.contains(control)) return false;
+  const dialog = control.closest('dialog');
+  return dialog === null || dialog.contains(scroller);
 }
 
 /** What the settling knows of a control after a read finds `reading`, given what it knew `before`. */

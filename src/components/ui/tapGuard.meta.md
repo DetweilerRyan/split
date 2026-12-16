@@ -34,11 +34,12 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 
 - **The owner chose "Exempt your own scroll" on 2026-12-16** ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). **(house choice)**
 - **250 ms with no scroll counts as stopped.** It's the spike's guess, kept as `SCROLL_STOPS_MS`, to tune. **(opinion)**
-- **A scroll is the person's own when it scrolls what they steered within 250 ms before, or what's inside it, or carries on such a scroll,** as a flick's momentum does. The spike counted only the first; a long flick's tail would then have waited. **(house choice)**
+- **A scroll is the person's own when it scrolls what they steered within 250 ms before, or carries on such a scroll,** as a flick's momentum does. The spike counted only the first; a long flick's tail would then have waited. **(house choice)**
 - **What they steered is the nearest element that can scroll, around where the wheel or the touch was, or what has focus for a key.** At first, on 2026-12-16, any wheel, finger move or scroll key made the next scroll anywhere the person's own. #451's review found a finger's jitter as it tapped an opener made the sheet's rise "own": its controls took a tap about 250 ms after it rose instead of 500 ms. **(evidence)**, from a motion test that fails with the first rule.
 - **A touch counts once the browser takes it over to pan, with a `pointercancel`,** not at any `touchmove`, which a tap makes too. **(house choice)**
 - **Space on a control, and any key in a field, steers nothing,** as `usePeopleInPlace.ts` already had it: Space presses a button, and a field takes the keys. **(house choice)**
 - **Only what the person's scroll moves is exempt.** A control outside what they scroll still counts its moves. **(house choice)**
+- **A scroll of something inside what they steered isn't theirs, and nor does a scroll of the page move what's in a dialog,** from #451's re-check on 2026-12-16. The page holds every sheet, so a sheet a script or the keyboard opened as the person scrolled the page rose as part of their scroll, and its controls took a tap at once. **(evidence)**, from a motion test that fails in WebKit with the earlier rule.
 - **It reads time from the scheduler passed in,** where the spike read `performance.now()`. A test on a fake clock then decides when the scroll stopped. **(house choice)**
 - **A tap while the scroll goes on stops it and does nothing.** A phone's browser stops a flick at a touch, so the guard only stops the click. A wheel's smooth scroll carries on. **(opinion)**
 
