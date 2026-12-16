@@ -160,6 +160,11 @@ describe('JoiningScreen', () => {
       name: "There's already a Bob on this receipt. Is that you?",
     });
     await expect.element(sheet).toBeVisible();
+    // WebKit's sheet rises slowly, so a tap mid-rise lands where the button was a moment ago: wait
+    // until its last control is wholly on screen.
+    await expect
+      .element(sheet.getByRole('button', { name: 'No, join as another Bob' }))
+      .toBeInViewport({ ratio: 1 });
     await userEvent.click(sheet.getByRole('button', { name: "Yes, I'm that Bob" }));
     expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id, 'forget');
     expect(onJoinWithNewName).not.toHaveBeenCalled();
