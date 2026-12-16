@@ -47,22 +47,22 @@ The `app/`, `src/components/`, `src/hooks/` and `src/components/ui/` rows are UI
 
 Each top-level folder that code imports from another, and how:
 
-| Folder              | How a module outside it imports it                                                      |
-| :------------------ | :-------------------------------------------------------------------------------------- |
-| `src/`              | Through the `@/` alias                                                                  |
-| `app/`              | Relatively. It has no alias                                                             |
-| `e2e/`              | Only `playwright.config.ts` imports it, relatively                                      |
-| `test-environment/` | Only `playwright.config.ts`, a `*.global-setup.ts` and `scripts/` import it, relatively |
+| Folder              | How a module outside it imports it                                                              |
+| :------------------ | :---------------------------------------------------------------------------------------------- |
+| `src/`              | Through the `@/` alias                                                                          |
+| `app/`              | Relatively. It has no alias                                                                     |
+| `e2e/`              | Relatively, only from the files [Dependency direction](dependency-direction.md#the-rules) names |
+| `test-environment/` | Relatively, only from the files [Dependency direction](dependency-direction.md#the-rules) names |
 
 - **Import a module in another folder of `src/` through the `@/` alias,** such as `@/domain/<subject>/<module>`, from `app/` and from `src/` alike. Within `src/`, import relatively only from the same folder, as `./<module>`, or from a module's own private `_` folders below it. `npm run lint` refuses a `../` import anywhere in `src/`, tests and stories included, as [Dependency direction](dependency-direction.md#when-it-fails) says.
 - Wrong: `import { couponCode } from '../coupon/couponCode'` in `src/domain/basket/basketTotal.ts`. It reads `@/domain/coupon/couponCode`.
 - **Import `src/` through `@/` from any other folder but `scripts/`,** such as `e2e/` or `.storybook/`.
 - Wrong: `import { seatPlan } from '../../src/domain/table/seatPlan'` in `e2e/screenplay/<module>.ts`. It reads `@/domain/table/seatPlan`.
-- **A file at the repository's root may import another folder relatively,** as `./src/<module>`.
+- **A file at the repository's root may import another folder relatively,** as `./src/<module>`, except `e2e/` and `test-environment/`, which only the importers [Dependency direction](dependency-direction.md#the-rules) names may import.
 - **Within `app/`, import another of its folders relatively,** `../` included. `.storybook/` imports `app/` relatively too.
 - **Import relatively in `scripts/`,** which Node runs without `tsconfig.json`'s aliases.
 - Wrong: `import { roundCents } from '@/utils/roundCents'` in `scripts/<script>.ts`. Node can't resolve it, so it reads `../src/utils/roundCents.ts`.
-- **Import `e2e/` only from `e2e/` and `playwright.config.ts`,** the end-to-end suite's root. [A rule](dependency-direction.md#the-rules) checks it.
+- **Import `e2e/` only from the end-to-end suite,** its own files and its root. [Dependency direction](dependency-direction.md#the-rules) names them, and checks it.
 - Wrong: `import { DEV_TOKEN } from '../../../e2e/devServer'` in `app/api/_rooms/rooms.service.test.ts`. The fact goes in `test-environment/`, and reaches the test through its root.
 - **Give a test what it needs from `test-environment/` through its suite's root,** not by an import.
   - **A Vitest test reads it with `inject()`,** from what its `*.global-setup.ts` provides.

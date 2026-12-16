@@ -24,20 +24,31 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **Checked on 2026-12-11:** the test that refuses outside importers fails against the config without the rule.
 - **The "wrong" example in the document is the case above,** with its names made up.
 
-### Only the end-to-end suite imports `e2e/`, and only roots and scripts import `test-environment/`
+### Only the end-to-end suite imports `e2e/`, and only suite roots import `test-environment/`
 
 - **The owner's decision on [#431](https://github.com/DetweilerRyan/split/pull/431), on 2026-12-16:** "New root test-environment/". [Code layout's sidecar](code-layout.meta.md#no-e2e-alias-and-test-environment) records the decision, its case and its sources.
 - **`restrictedDirectImportersDetection`,** as for oxCrap above: each rule limits who imports a folder.
 - **The root `playwright.config.ts` is written `./playwright.config.ts`.** rev-dep 3.3.0 matches a pattern without a slash at any depth, so a bare `playwright.config.ts` let `app/x/playwright.config.ts` import `e2e/`, in a trial on 2026-12-16. `./` and `/` each anchored it to the root. A bare name also overlapped `scripts/**/*`, through `scripts/oxcrap/features/playwright.config.ts`.
-- **`test-environment/` lists no importer of its own.** It held one file on 2026-12-16, and the owner's design named only the roots and `scripts/`.
+- **Two side doors, closed the same day.** A review of `3d9c7f12` found production code could reach the dev server's key with lint passing, in two ways:
+  - **through a global setup:** `app/probe/evil.global-setup.ts` re-exported the key, and `app/api/probe/route.ts` imported it. The root rule let a route import any setup file.
+  - **through `scripts/`:** `scripts/probe-leak.ts` re-exported it, and `app/probe/p7.ts` imported it. No rule kept `app/` out of `scripts/`.
+- **The owner, in a Claude Code session on 2026-12-16,** [recorded on #431](https://github.com/DetweilerRyan/split/pull/431#issuecomment-7757579431): "Close both".
+  - **Only a test may import a `*.global-setup.ts`.** Nothing else did on 2026-12-16, and Vitest loads one by path. It left the root rule's entry for an entry of its own, so a global setup still may import no root.
+  - **`scripts/` left `test-environment/`'s importers,** narrowing the rule approved earlier. `scripts/prepare-sandbox.sh` reads the folder in a `node -e` string, which rev-dep doesn't see.
+  - **`*.setup.ts` stayed in the root rule,** the session's call. It may import neither `test-environment/` nor `e2e/`, so it isn't the same door.
+- **Files in `test-environment/` may import each other,** the owner's "Allow it" the same day, as `e2e/`, `scripts/oxcrap/` and `app/api/` may.
 - **Its tests, on 2026-12-16,** refused an importer of each folder from each of these:
   - a parent path, a path back up through a folder, and a look-alike folder;
   - a type-only import, a re-export and a dynamic `import()`;
   - `app/`, `src/`, a test, a root file other than the root `playwright.config.ts`, and a `playwright.config.ts` below the root;
   - for `e2e/`, also `scripts/`, a global setup and `test-environment/`;
-  - for `test-environment/`, also `e2e/`.
-- **Checked on 2026-12-16:** both refusing tests fail against the config without the rules. Probe files in `app/` and `src/` of the real repository, each importing both folders, were refused four times, then removed.
-- **`scripts/prepare-sandbox.sh` imports `test-environment/` in a shell string,** through `node -e`, which rev-dep doesn't see. The rule allows `scripts/` anyway.
+  - for `test-environment/`, also `e2e/` and, from "Close both", `scripts/`.
+- **Each side door is a refused case** of its own, failing where production code steps through it.
+- **Checked on 2026-12-16:**
+  - **Both first refusing tests failed** against the config without the rules.
+  - **Probe files in `app/` and `src/` of the real repository,** each importing both folders, were refused four times, then removed.
+  - **The side doors' case, the narrowed refusing case and the allowed case failed** against `3d9c7f12`'s config, before "Close both" and "Allow it".
+  - **The review's four probe files,** recreated in the real repository, were refused twice, at the route and at the script, then removed.
 
 ### The `src/` layers
 

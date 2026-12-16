@@ -91,7 +91,6 @@
             "app/**/layout.tsx",
             "app/**/*.root.tsx",
             "**/*.setup.ts",
-            "**/*.global-setup.ts",
           ],
           "allowImporters": [
             "app/**/route.ts",
@@ -101,6 +100,12 @@
             "**/*.test.{ts,tsx}",
             "**/*.stories.tsx",
           ],
+        },
+        // A global setup, `*.global-setup.ts`: only a test may import it, since Vitest loads it by
+        // path and it may import test-environment/. The owner's decision on #431, "Close both".
+        {
+          "files": ["**/*.global-setup.ts"],
+          "allowImporters": ["**/*.test.{ts,tsx}"],
         },
         // A container's `<Name>.slots.tsx`: only a root, by name, and stories may import it, as
         // docs/engineering/react.md says. The session's call on #377.
@@ -127,10 +132,15 @@
           "allowImporters": ["e2e/**/*", "./playwright.config.ts"],
         },
         // test-environment/, the services the test suites run against: only a suite's root, which
-        // hands its tests what they need, and scripts/ may import it. The owner's decision on #431.
+        // hands its tests what they need, and its own files may import it. The owner's decisions on
+        // #431. scripts/prepare-sandbox.sh reads it in a shell string, which rev-dep doesn't see.
         {
           "files": ["test-environment/**/*"],
-          "allowImporters": ["./playwright.config.ts", "**/*.global-setup.ts", "scripts/**/*"],
+          "allowImporters": [
+            "./playwright.config.ts",
+            "**/*.global-setup.ts",
+            "test-environment/**/*",
+          ],
         },
       ],
       "unresolvedImportsDetection": { "enabled": true, "reportNonLiteralImports": true },

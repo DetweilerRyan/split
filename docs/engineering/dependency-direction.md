@@ -20,7 +20,7 @@ Some code in this repository may import only from certain places. [rev-dep](http
 
 **Only `e2e/` and the root `playwright.config.ts` may import a file under `e2e/`,** so the end-to-end suite stays its own, as [Code layout](code-layout.md#imports) says. The same detection checks it. Wrong: a service test imports the dev server's key from `e2e/`.
 
-**Only the root `playwright.config.ts`, a `*.global-setup.ts` and `scripts/` may import a file under `test-environment/`,** the services the test suites run against. A suite's root hands its tests what they need, as [Code layout](code-layout.md#imports) says. The same detection checks it.
+**Only the root `playwright.config.ts`, a `*.global-setup.ts` and another file in `test-environment/` may import a file under `test-environment/`,** the services the test suites run against. A suite's root hands its tests what they need, as [Code layout](code-layout.md#imports) says. The same detection checks it. `scripts/prepare-sandbox.sh` reads it in a `node -e` string, which rev-dep doesn't see. Wrong: a script re-exports the dev server's key, and app code imports the script.
 
 **Below a composition root, nothing may import our own layers,** types included, as [Composition roots](composition-roots.md#the-strict-import-rule) says. They are `src/sync/`, `src/services/` and every module under `app/api/_<name>/`. The same detection checks every file in `app/` and `src/`, with `denyImporters`, so no other folder there can pass them on. It exempts files by name alone:
 
@@ -30,9 +30,10 @@ Some code in this repository may import only from certain places. [rev-dep](http
 - Vitest tests, stories and test helpers;
 - the files of our own layers themselves.
 
-Three more rules stop an exempt file from passing our own layers on, each checked by the same detection:
+Four more rules stop an exempt file from passing our own layers on, each checked by the same detection:
 
-- **Only one of the app's roots, a test or a story may import one of the app's roots or a setup file.** A setup file may import neither.
+- **Only one of the app's roots, a test or a story may import one of the app's roots or a `*.setup.ts`.** A setup file may import neither.
+- **Only a test may import a `*.global-setup.ts`,** since it may import `test-environment/`. Vitest loads it by path. Wrong: a route imports the dev server's key, which a global setup re-exports.
 - **Only one of the app's roots or a story may import a `*.slots.tsx`,** as [React](react.md#containers) says.
 - **Only a test or a story may import a test or a story.** A test helper's rule is above.
 
@@ -59,6 +60,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **`Restricted Direct Importers Issues` naming a file in `src/sync/`, `src/services/` or `app/api/_<name>/`:** code below a composition root imports one of our own layers. Declare what it needs in its own terms, and have the root pass it in, as [Composition roots](composition-roots.md#the-strict-import-rule) says. Never add the file to the rule's exemptions.
 - **`Restricted Direct Importers Issues` naming a file in `e2e/`:** a file outside the end-to-end suite imports it. Move what both need to `test-environment/`, if it's about a service the tests run against.
 - **`Restricted Direct Importers Issues` naming a file in `test-environment/`:** a test or other module imports it. Have the suite's root pass the test what it needs, as [Code layout](code-layout.md#imports) says.
+- **`Restricted Direct Importers Issues` naming a `*.global-setup.ts`:** a file that isn't a test imports it. Take what the code needs from elsewhere: a global setup is for Vitest alone.
 - **`Restricted Direct Importers Issues` naming a root or a setup file,** such as a `.root.tsx` or a `page.tsx`: a file that isn't one of the app's roots, a test or a story imports it. Have the root pass the code what it needs instead.
 - **`Restricted Direct Importers Issues` naming a `.slots.tsx` file:** a file other than one of the app's roots or a story imports it. Take what the code needs from the root instead.
 - **`Restricted Direct Importers Issues` naming a test or a story:** a file that isn't one imports it. Move what both need into a module of its own, or a test helper.
