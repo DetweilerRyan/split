@@ -49,7 +49,6 @@ export function sheetRises(withinMs = 3000): Promise<void> {
       resolve();
     }
     const timer = setTimeout(() => {
-      stop();
       document.removeEventListener('scrollend', risen, { capture: true });
       reject(new Error(`The sheet didn't finish rising within ${withinMs} ms.`));
     }, withinMs);
