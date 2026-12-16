@@ -188,7 +188,7 @@ function browserServices() {
   return {
     roomDeps,
     slotsDeps,
-    origin: location.origin,
+    origin: window.location.origin,
     // Made by the first `RoomRoot` this page loads, and kept: Fast Refresh keeps it too, so an
     // edit to `roomsConfig`, or to the loader and the modules it calls, shows only after a reload.
     rooms: (cache.__splitRooms ??= createRoomLoads(

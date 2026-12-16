@@ -136,6 +136,12 @@
     // built-in's prototype. The polyfill entry's polyfills are the one exception, from packages.
     "no-global-assign": "error",
     "no-extend-native": "error",
+    // #437: after Proxy and Date, the browser globals whose names read like a local's, such as
+    // `stop`, `name` or `parent`, so a slip that calls `window.stop()` with no local in scope fails
+    // lint. Code that means one writes `window.stop()`. The list is ESLint's
+    // confusing-browser-globals, less the names TypeScript's DOM library doesn't declare, plus
+    // `origin`. Every override that sets this rule repeats it, and oxlintrc.real.test.ts fails when
+    // one leaves a name out.
     "no-restricted-globals": [
       "error",
       {
@@ -145,6 +151,226 @@
       {
         "name": "Date",
         "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+      },
+      {
+        "name": "addEventListener",
+        "message": "Nothing in scope is named addEventListener, so this is the browser's window.addEventListener. Write window.addEventListener if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "blur",
+        "message": "Nothing in scope is named blur, so this is the browser's window.blur. Write window.blur if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "close",
+        "message": "Nothing in scope is named close, so this is the browser's window.close. Write window.close if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "closed",
+        "message": "Nothing in scope is named closed, so this is the browser's window.closed. Write window.closed if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "confirm",
+        "message": "Nothing in scope is named confirm, so this is the browser's window.confirm. Write window.confirm if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "event",
+        "message": "Nothing in scope is named event, so this is the browser's window.event. Write window.event if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "external",
+        "message": "Nothing in scope is named external, so this is the browser's window.external. Write window.external if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "focus",
+        "message": "Nothing in scope is named focus, so this is the browser's window.focus. Write window.focus if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "frameElement",
+        "message": "Nothing in scope is named frameElement, so this is the browser's window.frameElement. Write window.frameElement if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "frames",
+        "message": "Nothing in scope is named frames, so this is the browser's window.frames. Write window.frames if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "history",
+        "message": "Nothing in scope is named history, so this is the browser's window.history. Write window.history if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "innerHeight",
+        "message": "Nothing in scope is named innerHeight, so this is the browser's window.innerHeight. Write window.innerHeight if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "innerWidth",
+        "message": "Nothing in scope is named innerWidth, so this is the browser's window.innerWidth. Write window.innerWidth if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "length",
+        "message": "Nothing in scope is named length, so this is the browser's window.length. Write window.length if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "location",
+        "message": "Nothing in scope is named location, so this is the browser's window.location. Write window.location if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "locationbar",
+        "message": "Nothing in scope is named locationbar, so this is the browser's window.locationbar. Write window.locationbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "menubar",
+        "message": "Nothing in scope is named menubar, so this is the browser's window.menubar. Write window.menubar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "moveBy",
+        "message": "Nothing in scope is named moveBy, so this is the browser's window.moveBy. Write window.moveBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "moveTo",
+        "message": "Nothing in scope is named moveTo, so this is the browser's window.moveTo. Write window.moveTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "name",
+        "message": "Nothing in scope is named name, so this is the browser's window.name. Write window.name if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "onblur",
+        "message": "Nothing in scope is named onblur, so this is the browser's window.onblur. Write window.onblur if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "onerror",
+        "message": "Nothing in scope is named onerror, so this is the browser's window.onerror. Write window.onerror if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "onfocus",
+        "message": "Nothing in scope is named onfocus, so this is the browser's window.onfocus. Write window.onfocus if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "onload",
+        "message": "Nothing in scope is named onload, so this is the browser's window.onload. Write window.onload if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "onresize",
+        "message": "Nothing in scope is named onresize, so this is the browser's window.onresize. Write window.onresize if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "onunload",
+        "message": "Nothing in scope is named onunload, so this is the browser's window.onunload. Write window.onunload if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "open",
+        "message": "Nothing in scope is named open, so this is the browser's window.open. Write window.open if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "opener",
+        "message": "Nothing in scope is named opener, so this is the browser's window.opener. Write window.opener if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "origin",
+        "message": "Nothing in scope is named origin, so this is the browser's window.origin. Write window.origin if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "outerHeight",
+        "message": "Nothing in scope is named outerHeight, so this is the browser's window.outerHeight. Write window.outerHeight if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "outerWidth",
+        "message": "Nothing in scope is named outerWidth, so this is the browser's window.outerWidth. Write window.outerWidth if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "pageXOffset",
+        "message": "Nothing in scope is named pageXOffset, so this is the browser's window.pageXOffset. Write window.pageXOffset if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "pageYOffset",
+        "message": "Nothing in scope is named pageYOffset, so this is the browser's window.pageYOffset. Write window.pageYOffset if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "parent",
+        "message": "Nothing in scope is named parent, so this is the browser's window.parent. Write window.parent if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "print",
+        "message": "Nothing in scope is named print, so this is the browser's window.print. Write window.print if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "removeEventListener",
+        "message": "Nothing in scope is named removeEventListener, so this is the browser's window.removeEventListener. Write window.removeEventListener if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "resizeBy",
+        "message": "Nothing in scope is named resizeBy, so this is the browser's window.resizeBy. Write window.resizeBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "resizeTo",
+        "message": "Nothing in scope is named resizeTo, so this is the browser's window.resizeTo. Write window.resizeTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "screen",
+        "message": "Nothing in scope is named screen, so this is the browser's window.screen. Write window.screen if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "screenLeft",
+        "message": "Nothing in scope is named screenLeft, so this is the browser's window.screenLeft. Write window.screenLeft if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "screenTop",
+        "message": "Nothing in scope is named screenTop, so this is the browser's window.screenTop. Write window.screenTop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "screenX",
+        "message": "Nothing in scope is named screenX, so this is the browser's window.screenX. Write window.screenX if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "screenY",
+        "message": "Nothing in scope is named screenY, so this is the browser's window.screenY. Write window.screenY if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "scroll",
+        "message": "Nothing in scope is named scroll, so this is the browser's window.scroll. Write window.scroll if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "scrollbars",
+        "message": "Nothing in scope is named scrollbars, so this is the browser's window.scrollbars. Write window.scrollbars if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "scrollBy",
+        "message": "Nothing in scope is named scrollBy, so this is the browser's window.scrollBy. Write window.scrollBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "scrollTo",
+        "message": "Nothing in scope is named scrollTo, so this is the browser's window.scrollTo. Write window.scrollTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "scrollX",
+        "message": "Nothing in scope is named scrollX, so this is the browser's window.scrollX. Write window.scrollX if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "scrollY",
+        "message": "Nothing in scope is named scrollY, so this is the browser's window.scrollY. Write window.scrollY if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "self",
+        "message": "Nothing in scope is named self, so this is the browser's window.self. Write window.self if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "status",
+        "message": "Nothing in scope is named status, so this is the browser's window.status. Write window.status if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "statusbar",
+        "message": "Nothing in scope is named statusbar, so this is the browser's window.statusbar. Write window.statusbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "stop",
+        "message": "Nothing in scope is named stop, so this is the browser's window.stop. Write window.stop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "toolbar",
+        "message": "Nothing in scope is named toolbar, so this is the browser's window.toolbar. Write window.toolbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+      },
+      {
+        "name": "top",
+        "message": "Nothing in scope is named top, so this is the browser's window.top. Write window.top if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
       }
     ],
     "no-restricted-properties": [
@@ -275,8 +501,9 @@
       // Core and shell (#299): only a composition root names a global. Everything below one receives
       // what it needs as an argument, a prop or a context the root provides
       // (docs/engineering/code-design-principles.md). The next override exempts the roots; the last
-      // override applies this list to src/domain/ again. Proxy, Date and the vi bans repeat the
-      // top-level bans, since an override's options replace them.
+      // override applies this list to src/domain/ again. Proxy, Date, the mistakable globals (#437)
+      // and the vi bans repeat the top-level bans, since an override's options replace them. Six of
+      // the mistakable globals, such as `location`, were in this list already, and keep its message.
       // console stays allowed, and so does AbortSignal.timeout, as the owner decided on #299.
       "files": ["app/**", "src/**"],
       "rules": {
@@ -409,6 +636,202 @@
           {
             "name": "process",
             "message": "Only a composition root names a global. Take what this code needs from the process as an argument from the root that builds this code (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "blur",
+            "message": "Nothing in scope is named blur, so this is the browser's window.blur. Write window.blur if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "close",
+            "message": "Nothing in scope is named close, so this is the browser's window.close. Write window.close if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "closed",
+            "message": "Nothing in scope is named closed, so this is the browser's window.closed. Write window.closed if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "event",
+            "message": "Nothing in scope is named event, so this is the browser's window.event. Write window.event if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "external",
+            "message": "Nothing in scope is named external, so this is the browser's window.external. Write window.external if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "focus",
+            "message": "Nothing in scope is named focus, so this is the browser's window.focus. Write window.focus if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "frameElement",
+            "message": "Nothing in scope is named frameElement, so this is the browser's window.frameElement. Write window.frameElement if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "frames",
+            "message": "Nothing in scope is named frames, so this is the browser's window.frames. Write window.frames if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "innerHeight",
+            "message": "Nothing in scope is named innerHeight, so this is the browser's window.innerHeight. Write window.innerHeight if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "innerWidth",
+            "message": "Nothing in scope is named innerWidth, so this is the browser's window.innerWidth. Write window.innerWidth if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "length",
+            "message": "Nothing in scope is named length, so this is the browser's window.length. Write window.length if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "locationbar",
+            "message": "Nothing in scope is named locationbar, so this is the browser's window.locationbar. Write window.locationbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "menubar",
+            "message": "Nothing in scope is named menubar, so this is the browser's window.menubar. Write window.menubar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "moveBy",
+            "message": "Nothing in scope is named moveBy, so this is the browser's window.moveBy. Write window.moveBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "moveTo",
+            "message": "Nothing in scope is named moveTo, so this is the browser's window.moveTo. Write window.moveTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "name",
+            "message": "Nothing in scope is named name, so this is the browser's window.name. Write window.name if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onblur",
+            "message": "Nothing in scope is named onblur, so this is the browser's window.onblur. Write window.onblur if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onerror",
+            "message": "Nothing in scope is named onerror, so this is the browser's window.onerror. Write window.onerror if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onfocus",
+            "message": "Nothing in scope is named onfocus, so this is the browser's window.onfocus. Write window.onfocus if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onload",
+            "message": "Nothing in scope is named onload, so this is the browser's window.onload. Write window.onload if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onresize",
+            "message": "Nothing in scope is named onresize, so this is the browser's window.onresize. Write window.onresize if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onunload",
+            "message": "Nothing in scope is named onunload, so this is the browser's window.onunload. Write window.onunload if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "open",
+            "message": "Nothing in scope is named open, so this is the browser's window.open. Write window.open if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "opener",
+            "message": "Nothing in scope is named opener, so this is the browser's window.opener. Write window.opener if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "origin",
+            "message": "Nothing in scope is named origin, so this is the browser's window.origin. Write window.origin if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "outerHeight",
+            "message": "Nothing in scope is named outerHeight, so this is the browser's window.outerHeight. Write window.outerHeight if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "outerWidth",
+            "message": "Nothing in scope is named outerWidth, so this is the browser's window.outerWidth. Write window.outerWidth if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "pageXOffset",
+            "message": "Nothing in scope is named pageXOffset, so this is the browser's window.pageXOffset. Write window.pageXOffset if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "pageYOffset",
+            "message": "Nothing in scope is named pageYOffset, so this is the browser's window.pageYOffset. Write window.pageYOffset if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "parent",
+            "message": "Nothing in scope is named parent, so this is the browser's window.parent. Write window.parent if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "print",
+            "message": "Nothing in scope is named print, so this is the browser's window.print. Write window.print if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "resizeBy",
+            "message": "Nothing in scope is named resizeBy, so this is the browser's window.resizeBy. Write window.resizeBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "resizeTo",
+            "message": "Nothing in scope is named resizeTo, so this is the browser's window.resizeTo. Write window.resizeTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screen",
+            "message": "Nothing in scope is named screen, so this is the browser's window.screen. Write window.screen if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenLeft",
+            "message": "Nothing in scope is named screenLeft, so this is the browser's window.screenLeft. Write window.screenLeft if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenTop",
+            "message": "Nothing in scope is named screenTop, so this is the browser's window.screenTop. Write window.screenTop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenX",
+            "message": "Nothing in scope is named screenX, so this is the browser's window.screenX. Write window.screenX if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenY",
+            "message": "Nothing in scope is named screenY, so this is the browser's window.screenY. Write window.screenY if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scroll",
+            "message": "Nothing in scope is named scroll, so this is the browser's window.scroll. Write window.scroll if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollbars",
+            "message": "Nothing in scope is named scrollbars, so this is the browser's window.scrollbars. Write window.scrollbars if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollBy",
+            "message": "Nothing in scope is named scrollBy, so this is the browser's window.scrollBy. Write window.scrollBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollTo",
+            "message": "Nothing in scope is named scrollTo, so this is the browser's window.scrollTo. Write window.scrollTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollX",
+            "message": "Nothing in scope is named scrollX, so this is the browser's window.scrollX. Write window.scrollX if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollY",
+            "message": "Nothing in scope is named scrollY, so this is the browser's window.scrollY. Write window.scrollY if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "status",
+            "message": "Nothing in scope is named status, so this is the browser's window.status. Write window.status if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "statusbar",
+            "message": "Nothing in scope is named statusbar, so this is the browser's window.statusbar. Write window.statusbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "stop",
+            "message": "Nothing in scope is named stop, so this is the browser's window.stop. Write window.stop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "toolbar",
+            "message": "Nothing in scope is named toolbar, so this is the browser's window.toolbar. Write window.toolbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "top",
+            "message": "Nothing in scope is named top, so this is the browser's window.top. Write window.top if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
           }
         ],
         "no-restricted-properties": [
@@ -449,7 +872,8 @@
     {
       // #299: the composition roots, which docs/engineering/nextjs.md names, may name a global. So
       // may tests and their helpers, setup files a tool runs, and polyfills, whose job is the global.
-      // Proxy, Date, vi.stubGlobal, vi.useFakeTimers and vi.stubEnv stay banned, as at the top level.
+      // Proxy, Date, the mistakable globals (#437), vi.stubGlobal, vi.useFakeTimers and vi.stubEnv
+      // stay banned, as at the top level.
       "files": [
         "app/**/route.ts",
         "app/**/page.tsx",
@@ -479,6 +903,226 @@
           {
             "name": "Date",
             "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "name": "addEventListener",
+            "message": "Nothing in scope is named addEventListener, so this is the browser's window.addEventListener. Write window.addEventListener if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "blur",
+            "message": "Nothing in scope is named blur, so this is the browser's window.blur. Write window.blur if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "close",
+            "message": "Nothing in scope is named close, so this is the browser's window.close. Write window.close if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "closed",
+            "message": "Nothing in scope is named closed, so this is the browser's window.closed. Write window.closed if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "confirm",
+            "message": "Nothing in scope is named confirm, so this is the browser's window.confirm. Write window.confirm if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "event",
+            "message": "Nothing in scope is named event, so this is the browser's window.event. Write window.event if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "external",
+            "message": "Nothing in scope is named external, so this is the browser's window.external. Write window.external if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "focus",
+            "message": "Nothing in scope is named focus, so this is the browser's window.focus. Write window.focus if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "frameElement",
+            "message": "Nothing in scope is named frameElement, so this is the browser's window.frameElement. Write window.frameElement if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "frames",
+            "message": "Nothing in scope is named frames, so this is the browser's window.frames. Write window.frames if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "history",
+            "message": "Nothing in scope is named history, so this is the browser's window.history. Write window.history if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "innerHeight",
+            "message": "Nothing in scope is named innerHeight, so this is the browser's window.innerHeight. Write window.innerHeight if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "innerWidth",
+            "message": "Nothing in scope is named innerWidth, so this is the browser's window.innerWidth. Write window.innerWidth if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "length",
+            "message": "Nothing in scope is named length, so this is the browser's window.length. Write window.length if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "location",
+            "message": "Nothing in scope is named location, so this is the browser's window.location. Write window.location if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "locationbar",
+            "message": "Nothing in scope is named locationbar, so this is the browser's window.locationbar. Write window.locationbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "menubar",
+            "message": "Nothing in scope is named menubar, so this is the browser's window.menubar. Write window.menubar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "moveBy",
+            "message": "Nothing in scope is named moveBy, so this is the browser's window.moveBy. Write window.moveBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "moveTo",
+            "message": "Nothing in scope is named moveTo, so this is the browser's window.moveTo. Write window.moveTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "name",
+            "message": "Nothing in scope is named name, so this is the browser's window.name. Write window.name if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onblur",
+            "message": "Nothing in scope is named onblur, so this is the browser's window.onblur. Write window.onblur if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onerror",
+            "message": "Nothing in scope is named onerror, so this is the browser's window.onerror. Write window.onerror if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onfocus",
+            "message": "Nothing in scope is named onfocus, so this is the browser's window.onfocus. Write window.onfocus if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onload",
+            "message": "Nothing in scope is named onload, so this is the browser's window.onload. Write window.onload if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onresize",
+            "message": "Nothing in scope is named onresize, so this is the browser's window.onresize. Write window.onresize if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onunload",
+            "message": "Nothing in scope is named onunload, so this is the browser's window.onunload. Write window.onunload if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "open",
+            "message": "Nothing in scope is named open, so this is the browser's window.open. Write window.open if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "opener",
+            "message": "Nothing in scope is named opener, so this is the browser's window.opener. Write window.opener if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "origin",
+            "message": "Nothing in scope is named origin, so this is the browser's window.origin. Write window.origin if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "outerHeight",
+            "message": "Nothing in scope is named outerHeight, so this is the browser's window.outerHeight. Write window.outerHeight if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "outerWidth",
+            "message": "Nothing in scope is named outerWidth, so this is the browser's window.outerWidth. Write window.outerWidth if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "pageXOffset",
+            "message": "Nothing in scope is named pageXOffset, so this is the browser's window.pageXOffset. Write window.pageXOffset if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "pageYOffset",
+            "message": "Nothing in scope is named pageYOffset, so this is the browser's window.pageYOffset. Write window.pageYOffset if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "parent",
+            "message": "Nothing in scope is named parent, so this is the browser's window.parent. Write window.parent if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "print",
+            "message": "Nothing in scope is named print, so this is the browser's window.print. Write window.print if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "removeEventListener",
+            "message": "Nothing in scope is named removeEventListener, so this is the browser's window.removeEventListener. Write window.removeEventListener if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "resizeBy",
+            "message": "Nothing in scope is named resizeBy, so this is the browser's window.resizeBy. Write window.resizeBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "resizeTo",
+            "message": "Nothing in scope is named resizeTo, so this is the browser's window.resizeTo. Write window.resizeTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screen",
+            "message": "Nothing in scope is named screen, so this is the browser's window.screen. Write window.screen if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenLeft",
+            "message": "Nothing in scope is named screenLeft, so this is the browser's window.screenLeft. Write window.screenLeft if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenTop",
+            "message": "Nothing in scope is named screenTop, so this is the browser's window.screenTop. Write window.screenTop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenX",
+            "message": "Nothing in scope is named screenX, so this is the browser's window.screenX. Write window.screenX if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenY",
+            "message": "Nothing in scope is named screenY, so this is the browser's window.screenY. Write window.screenY if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scroll",
+            "message": "Nothing in scope is named scroll, so this is the browser's window.scroll. Write window.scroll if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollbars",
+            "message": "Nothing in scope is named scrollbars, so this is the browser's window.scrollbars. Write window.scrollbars if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollBy",
+            "message": "Nothing in scope is named scrollBy, so this is the browser's window.scrollBy. Write window.scrollBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollTo",
+            "message": "Nothing in scope is named scrollTo, so this is the browser's window.scrollTo. Write window.scrollTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollX",
+            "message": "Nothing in scope is named scrollX, so this is the browser's window.scrollX. Write window.scrollX if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollY",
+            "message": "Nothing in scope is named scrollY, so this is the browser's window.scrollY. Write window.scrollY if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "self",
+            "message": "Nothing in scope is named self, so this is the browser's window.self. Write window.self if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "status",
+            "message": "Nothing in scope is named status, so this is the browser's window.status. Write window.status if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "statusbar",
+            "message": "Nothing in scope is named statusbar, so this is the browser's window.statusbar. Write window.statusbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "stop",
+            "message": "Nothing in scope is named stop, so this is the browser's window.stop. Write window.stop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "toolbar",
+            "message": "Nothing in scope is named toolbar, so this is the browser's window.toolbar. Write window.toolbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "top",
+            "message": "Nothing in scope is named top, so this is the browser's window.top. Write window.top if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
           }
         ],
         "no-restricted-properties": [
@@ -810,6 +1454,202 @@
           {
             "name": "process",
             "message": "src/domain/ has no effects: take what this gives as an argument, and let the shell pass it in (core and shell, docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "blur",
+            "message": "Nothing in scope is named blur, so this is the browser's window.blur. Write window.blur if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "close",
+            "message": "Nothing in scope is named close, so this is the browser's window.close. Write window.close if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "closed",
+            "message": "Nothing in scope is named closed, so this is the browser's window.closed. Write window.closed if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "event",
+            "message": "Nothing in scope is named event, so this is the browser's window.event. Write window.event if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "external",
+            "message": "Nothing in scope is named external, so this is the browser's window.external. Write window.external if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "focus",
+            "message": "Nothing in scope is named focus, so this is the browser's window.focus. Write window.focus if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "frameElement",
+            "message": "Nothing in scope is named frameElement, so this is the browser's window.frameElement. Write window.frameElement if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "frames",
+            "message": "Nothing in scope is named frames, so this is the browser's window.frames. Write window.frames if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "innerHeight",
+            "message": "Nothing in scope is named innerHeight, so this is the browser's window.innerHeight. Write window.innerHeight if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "innerWidth",
+            "message": "Nothing in scope is named innerWidth, so this is the browser's window.innerWidth. Write window.innerWidth if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "length",
+            "message": "Nothing in scope is named length, so this is the browser's window.length. Write window.length if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "locationbar",
+            "message": "Nothing in scope is named locationbar, so this is the browser's window.locationbar. Write window.locationbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "menubar",
+            "message": "Nothing in scope is named menubar, so this is the browser's window.menubar. Write window.menubar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "moveBy",
+            "message": "Nothing in scope is named moveBy, so this is the browser's window.moveBy. Write window.moveBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "moveTo",
+            "message": "Nothing in scope is named moveTo, so this is the browser's window.moveTo. Write window.moveTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "name",
+            "message": "Nothing in scope is named name, so this is the browser's window.name. Write window.name if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onblur",
+            "message": "Nothing in scope is named onblur, so this is the browser's window.onblur. Write window.onblur if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onerror",
+            "message": "Nothing in scope is named onerror, so this is the browser's window.onerror. Write window.onerror if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onfocus",
+            "message": "Nothing in scope is named onfocus, so this is the browser's window.onfocus. Write window.onfocus if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onload",
+            "message": "Nothing in scope is named onload, so this is the browser's window.onload. Write window.onload if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onresize",
+            "message": "Nothing in scope is named onresize, so this is the browser's window.onresize. Write window.onresize if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "onunload",
+            "message": "Nothing in scope is named onunload, so this is the browser's window.onunload. Write window.onunload if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "open",
+            "message": "Nothing in scope is named open, so this is the browser's window.open. Write window.open if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "opener",
+            "message": "Nothing in scope is named opener, so this is the browser's window.opener. Write window.opener if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "origin",
+            "message": "Nothing in scope is named origin, so this is the browser's window.origin. Write window.origin if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "outerHeight",
+            "message": "Nothing in scope is named outerHeight, so this is the browser's window.outerHeight. Write window.outerHeight if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "outerWidth",
+            "message": "Nothing in scope is named outerWidth, so this is the browser's window.outerWidth. Write window.outerWidth if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "pageXOffset",
+            "message": "Nothing in scope is named pageXOffset, so this is the browser's window.pageXOffset. Write window.pageXOffset if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "pageYOffset",
+            "message": "Nothing in scope is named pageYOffset, so this is the browser's window.pageYOffset. Write window.pageYOffset if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "parent",
+            "message": "Nothing in scope is named parent, so this is the browser's window.parent. Write window.parent if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "print",
+            "message": "Nothing in scope is named print, so this is the browser's window.print. Write window.print if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "resizeBy",
+            "message": "Nothing in scope is named resizeBy, so this is the browser's window.resizeBy. Write window.resizeBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "resizeTo",
+            "message": "Nothing in scope is named resizeTo, so this is the browser's window.resizeTo. Write window.resizeTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screen",
+            "message": "Nothing in scope is named screen, so this is the browser's window.screen. Write window.screen if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenLeft",
+            "message": "Nothing in scope is named screenLeft, so this is the browser's window.screenLeft. Write window.screenLeft if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenTop",
+            "message": "Nothing in scope is named screenTop, so this is the browser's window.screenTop. Write window.screenTop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenX",
+            "message": "Nothing in scope is named screenX, so this is the browser's window.screenX. Write window.screenX if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "screenY",
+            "message": "Nothing in scope is named screenY, so this is the browser's window.screenY. Write window.screenY if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scroll",
+            "message": "Nothing in scope is named scroll, so this is the browser's window.scroll. Write window.scroll if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollbars",
+            "message": "Nothing in scope is named scrollbars, so this is the browser's window.scrollbars. Write window.scrollbars if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollBy",
+            "message": "Nothing in scope is named scrollBy, so this is the browser's window.scrollBy. Write window.scrollBy if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollTo",
+            "message": "Nothing in scope is named scrollTo, so this is the browser's window.scrollTo. Write window.scrollTo if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollX",
+            "message": "Nothing in scope is named scrollX, so this is the browser's window.scrollX. Write window.scrollX if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "scrollY",
+            "message": "Nothing in scope is named scrollY, so this is the browser's window.scrollY. Write window.scrollY if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "status",
+            "message": "Nothing in scope is named status, so this is the browser's window.status. Write window.status if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "statusbar",
+            "message": "Nothing in scope is named statusbar, so this is the browser's window.statusbar. Write window.statusbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "stop",
+            "message": "Nothing in scope is named stop, so this is the browser's window.stop. Write window.stop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "toolbar",
+            "message": "Nothing in scope is named toolbar, so this is the browser's window.toolbar. Write window.toolbar if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+          },
+          {
+            "name": "top",
+            "message": "Nothing in scope is named top, so this is the browser's window.top. Write window.top if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
           }
         ],
         "no-restricted-properties": [

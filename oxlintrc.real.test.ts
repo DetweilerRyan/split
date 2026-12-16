@@ -340,6 +340,8 @@ describe('.oxlintrc.json’s code design principle checks', () => {
       status: 1,
       problems: [
         'app/now.ts:1 [eslint(no-restricted-globals)]',
+        // A bare self is also one of #437's mistakable globals.
+        'e2e/self.ts:1 [eslint(no-restricted-globals)]',
         'e2e/self.ts:1 [eslint(no-restricted-properties)]',
         'scripts/global.ts:1 [eslint(no-restricted-properties)]',
         'scripts/window.ts:1 [eslint(no-restricted-properties)]',
@@ -464,6 +466,70 @@ const platformGlobals = [
   'process',
 ];
 const rootGlobals = [...globalObjects, ...browserGlobals, ...platformGlobals];
+// The browser globals whose names read like a local's, from #437: ESLint's
+// confusing-browser-globals list, less the names TypeScript's DOM library doesn't declare, plus
+// `origin`. Every file names one through `window`, so a bare name is a slip.
+const mistakableGlobals = [
+  'addEventListener',
+  'blur',
+  'close',
+  'closed',
+  'confirm',
+  'event',
+  'external',
+  'focus',
+  'frameElement',
+  'frames',
+  'history',
+  'innerHeight',
+  'innerWidth',
+  'length',
+  'location',
+  'locationbar',
+  'menubar',
+  'moveBy',
+  'moveTo',
+  'name',
+  'onblur',
+  'onerror',
+  'onfocus',
+  'onload',
+  'onresize',
+  'onunload',
+  'open',
+  'opener',
+  'origin',
+  'outerHeight',
+  'outerWidth',
+  'pageXOffset',
+  'pageYOffset',
+  'parent',
+  'print',
+  'removeEventListener',
+  'resizeBy',
+  'resizeTo',
+  'screen',
+  'screenLeft',
+  'screenTop',
+  'screenX',
+  'screenY',
+  'scroll',
+  'scrollbars',
+  'scrollBy',
+  'scrollTo',
+  'scrollX',
+  'scrollY',
+  'self',
+  'status',
+  'statusbar',
+  'stop',
+  'toolbar',
+  'top',
+];
+/** `rootGlobals`, each as a file that may name a global names it: a mistakable one through `window`. */
+const rootGlobalsNamed = rootGlobals.map((name) =>
+  mistakableGlobals.includes(name) ? `window.${name}` : name,
+);
 // The clock and randomness, reached through a property of a global the rule allows.
 const hiddenInputs = ['Temporal.Now.instant()', 'Math.random()'];
 // Folders that aren't roots, below app/ and src/, src/domain/ among them.
@@ -491,8 +557,8 @@ function refusalsIn(folders: readonly string[], names: readonly string[], rule: 
   return folders.flatMap((folder) => readRefusals(folder, names, rule)).toSorted();
 }
 
-/** Every global and hidden input a root may name, read in one file. */
-const everyGlobal = `export const reads = [${[...rootGlobals, ...hiddenInputs, 'process.env.HOME'].join(', ')}];\n`;
+/** Every global and hidden input a root may name, read in one file, as `rootGlobalsNamed` names it. */
+const everyGlobal = `export const reads = [${[...rootGlobalsNamed, ...hiddenInputs, 'process.env.HOME'].join(', ')}];\n`;
 
 /** Proxy, Date, vi.stubGlobal, vi.useFakeTimers and vi.stubEnv, which no override lets a file use. */
 const alwaysBanned = [
@@ -791,7 +857,7 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     const folders = ['scripts', 'e2e', '.'];
 
     // Only the intl rules, which cover every folder, report `navigator` handed on.
-    expect(lint(readsIn(folders, [...rootGlobals, ...hiddenInputs]))).toEqual({
+    expect(lint(readsIn(folders, [...rootGlobalsNamed, ...hiddenInputs]))).toEqual({
       status: 1,
       problems: navigatorHandedOn(folders).toSorted(),
     });
@@ -952,6 +1018,89 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     expect(output).toContain(
       `"help": "Pass the code the variables, or the value it needs, instead of changing process.env, which every module that reads it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."`,
     );
+  });
+});
+
+describe('.oxlintrc.json’s mistakable browser globals (#437)', () => {
+  // One of each kind of file: roots, code below a root, src/domain/, tests, test helpers, stories,
+  // setup files, polyfills, and the folders outside app/ and src/.
+  const everyKind = [
+    'app/page.tsx',
+    'app/api/rooms/route.ts',
+    'app/r/[room]/_room-view/RoomView.root.tsx',
+    'app/r/[room]/_room-view/RoomView.tsx',
+    'app/page.test.ts',
+    'app/browser-tests.setup.ts',
+    'src/components/ui/Sheet.tsx',
+    'src/components/ui/Sheet.testing.tsx',
+    'src/components/ui/Sheet.stories.tsx',
+    'src/components/ui/Sheet.browser.test.tsx',
+    'src/domain/split.ts',
+    'src/domain/split.test.ts',
+    'src/polyfills/temporal.ts',
+    'e2e/steps/room.ts',
+    'e2e/thisMachine.test.ts',
+    'scripts/tool.ts',
+    '.storybook/preview.tsx',
+    'vitest.config.ts',
+  ];
+
+  it('refuses a bare stop(); in src/, and says to write window.stop if that’s meant', () => {
+    const { status, output } = runOxlint({
+      'src/components/ui/Sheet.testing.tsx': 'export function rises(): void {\n  stop();\n}\n',
+    });
+
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "src/components/ui/Sheet.testing.tsx:2:3: Unexpected use of 'stop'. Nothing in scope is named stop, so this is the browser's window.stop. Write window.stop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md).",
+    );
+  });
+
+  it('refuses each mistakable global, bare, in every kind of file', () => {
+    const reads = `export const reads = [\n${mistakableGlobals.map((name) => `  ${name},\n`).join('')}];\n`;
+
+    expect(restrictions(Object.fromEntries(everyKind.map((path) => [path, reads])))).toEqual({
+      status: 1,
+      problems: everyKind
+        .flatMap((path) =>
+          mistakableGlobals.map(
+            (_, index) => `${path}:${index + 2} [eslint(no-restricted-globals)]`,
+          ),
+        )
+        .toSorted(),
+    });
+  });
+
+  it('lets a local, a parameter or an import of the same name, and window.stop where a global may be', () => {
+    const files = {
+      'src/components/ui/Sheet.testing.tsx':
+        'function stop(): void {}\nexport function rises(): void {\n  stop();\n}\n',
+      'src/domain/greet.ts': 'export function greet(name: string): string {\n  return name;\n}\n',
+      'e2e/steps/close.ts': 'export function close(): void {}\n',
+      'e2e/steps/room.ts': "import { close } from './close';\n\nclose();\n",
+      'app/page.test.ts': 'window.stop();\n',
+      'scripts/tool.ts': 'export const named = window.name;\n',
+    };
+
+    expect(lint(files)).toEqual({ status: 0, problems: [] });
+  });
+
+  it('keeps every name in each list of restricted globals, so no override drops one', () => {
+    type Rules = Readonly<Record<string, readonly (string | Restriction)[] | undefined>>;
+    const { rules, overrides } = parse(readFileSync(config, 'utf8')) as {
+      readonly rules: Rules;
+      readonly overrides: readonly { readonly rules: Rules }[];
+    };
+    const lists = [rules, ...overrides.map((override) => override.rules)]
+      .map((set) => set['no-restricted-globals'])
+      .filter((list) => list !== undefined);
+
+    expect(lists).toHaveLength(4);
+    for (const list of lists) {
+      // The first element is the severity. A later string is a global's bare name.
+      const names = list.slice(1).map((entry) => (typeof entry === 'string' ? entry : entry.name));
+      expect(names).toEqual(expect.arrayContaining(mistakableGlobals));
+    }
   });
 });
 

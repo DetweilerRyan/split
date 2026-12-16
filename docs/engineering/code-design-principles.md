@@ -48,6 +48,7 @@ Essential logic is the users' problem itself: how a receipt is split, rounded an
   - **Write an adapter only when it adds logic.** Otherwise the root passes the global itself, or the object it belongs to, since a one-line adapter is a pass-through _deep modules_ removes.
   - **Reading a global through `globalThis` or `self` still names it.**
   - **A test and a polyfill may name a global too.** A test arranges its case, and a polyfill's job is the global, so `src/polyfills/` is exempt.
+  - **Name a browser global whose name reads like a local's through `window`,** such as `window.stop()` or `window.name`. A bare `stop()` with no local in scope calls the page's, so `npm run lint` refuses the bare name in every file.
   - **Test it by asking whether a test could pass a fake without replacing a global.**
   - **[React](react.md#containers) and [Next.js](nextjs.md#composition-roots) say which files are roots.**
 - **A business decision your change adds or edits in a component or hook goes in the domain,** and the UI calls it.
