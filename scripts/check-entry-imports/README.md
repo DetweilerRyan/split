@@ -15,11 +15,13 @@ A server component, and what only it imports, runs on the server, so the graph l
 
 It requires:
 
-- **Each module the browser loads before the polyfill is allowed:** Next.js, React, a stylesheet, or a module [`rules.ts`](rules.ts) lists. Any other app module or package fails. The list holds:
-  - each Next.js route file in `app/`, outside a private folder whose name starts with `_`: `page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `global-not-found`, `forbidden`, `unauthorized` and `default`;
-  - `app/RoomApp.root.tsx`;
-  - `instrumentation-client.ts` or `.js`, at the root or in `src/`;
-  - the modules its `ALLOWED` list names: the polyfill loader in `src/polyfills/`.
+- **Each module the browser loads before the polyfill is allowed:** Next.js, React, a stylesheet, or a module [`rules.ts`](rules.ts) lists. Any other app module or package fails.
+  - **A stylesheet is any module whose path ends in `.css`,** the app's or a package's. The check follows nothing it loads, such as another stylesheet or a font, since none of them runs.
+  - **The list holds:**
+    - each Next.js route file in `app/`, outside a private folder whose name starts with `_`: `page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `global-not-found`, `forbidden`, `unauthorized` and `default`;
+    - `app/RoomApp.root.tsx`;
+    - `instrumentation-client.ts` or `.js`, at the root or in `src/`;
+    - the modules its `ALLOWED` list names: the polyfill loader in `src/polyfills/`.
 - **A listed module's own code doesn't read `Temporal`,** except a RoomApp loader's own statements after its await. The check reads each listed module the browser loads before the polyfill from its source, since the graph shows imports, not a global.
   - **It refuses** the name `Temporal`, as in `Temporal.Now`, and a property named `Temporal`, as in `globalThis.Temporal` or `const { Temporal: T } = globalThis`. A string key counts too, as in `globalThis['Temporal']`, under any parentheses, casts or `!`.
   - **It passes** a type, a comment, another string, a key in an object or class, `typeof Temporal`, and `'Temporal' in globalThis`.

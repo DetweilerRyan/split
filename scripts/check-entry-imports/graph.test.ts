@@ -112,6 +112,7 @@ describe('readGraph', () => {
     expect(graph.modules.get(page)).toEqual({
       source: { kind: 'app', path: 'app/page.tsx' },
       dynamicEntry: false,
+      stylesheet: false,
       sync: [client('app/a.ts')],
       async: [client('app/b.ts', 'ecmascript, next/dynamic entry')],
     });
