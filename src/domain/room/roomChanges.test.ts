@@ -109,42 +109,49 @@ describe('joining', () => {
     ]);
   });
 
+  /** The colours of the people listed in `room`. */
+  function coloursOf(room: Room): readonly number[] {
+    return readRoom(room).people.map(({ colourIdx }) => colourIdx);
+  }
+
+  /** The colour a join of person `n` by `phone` is given, in the room Ana and Bob are in. */
+  function joinColour(n: number, phone: string): number {
+    const join = makeChange(anaAndBob(), phone, { kind: 'join', person: person(n), name: 'Cleo' });
+    return join.kind === 'join' ? join.colour : -1;
+  }
+
   it('gives a joining person a colour nobody listed has, and they keep it after a removal', () => {
+    const [ana, bob] = coloursOf(anaAndBob());
     const room = made(anaAndBob(), 'phone-c', [
-      { kind: 'remove', person: person(1) },
       { kind: 'join', person: person(3), name: 'Cleo' },
+      { kind: 'remove', person: person(1) },
     ]);
 
-    expect(readRoom(room).people.map(({ colourIdx }) => colourIdx)).toStrictEqual([1, 0]);
+    expect(ana).not.toBe(bob);
+    expect(coloursOf(room)).toStrictEqual([bob, joinColour(3, 'phone-c')]);
+    expect([ana, bob]).not.toContain(joinColour(3, 'phone-c'));
   });
 
-  it('gives the same colour to two people who joined at once, on different phones', () => {
-    const cleo = makeChange(anaAndBob(), 'phone-c', {
-      kind: 'join',
-      person: person(3),
-      name: 'Cleo',
-    });
-    const dan = makeChange(anaAndBob(), 'phone-d', {
-      kind: 'join',
-      person: person(4),
-      name: 'Dan',
-    });
+  it('picks among the least used colours by the joining person’s id, whichever phone joins them', () => {
+    const listed = coloursOf(anaAndBob());
+    const colours = Array.from({ length: 40 }, (_, n) => joinColour(n + 3, 'phone-c'));
 
-    expect(
-      readRoom(applyChanges(anaAndBob(), [cleo, dan])).people.map(({ colourIdx }) => colourIdx),
-    ).toStrictEqual([0, 1, 2, 2]);
+    expect(joinColour(3, 'phone-d')).toBe(colours[0]);
+    expect(new Set(colours)).toStrictEqual(
+      new Set([0, 1, 2, 3, 4, 5, 6].filter((colour) => !listed.includes(colour))),
+    );
   });
 
-  it('picks the colour fewest people show once all seven are taken', () => {
+  it('gives seven people seven colours, then picks among the least used', () => {
     const joins = Array.from({ length: 9 }, (_, n): RoomIntent => ({
       kind: 'join',
       person: person(n + 1),
       name: 'Ana',
     }));
+    const colours = coloursOf(made(emptyRoom(), 'a', joins));
 
-    expect(
-      readRoom(made(emptyRoom(), 'a', joins)).people.map(({ colourIdx }) => colourIdx),
-    ).toStrictEqual([0, 1, 2, 3, 4, 5, 6, 0, 1]);
+    expect(new Set(colours.slice(0, 7)).size).toBe(7);
+    expect(colours[8]).not.toBe(colours[7]);
   });
 
   it('keeps someone listed after a removed person where they were', () => {
