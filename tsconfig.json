@@ -35,14 +35,20 @@
         "name": "next"
       }
     ],
+    // docs/engineering/code-layout.md says which import uses which alias. vitest.config.ts's
+    // `resolve.alias` repeats each, since Vitest doesn't read these.
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@e2e/*": ["./e2e/*"]
     }
   },
   "include": [
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    // `**` skips folders whose names start with a dot, so Storybook's config is named, to be
+    // type-checked and to resolve `@/` (#419).
+    ".storybook/**/*.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
