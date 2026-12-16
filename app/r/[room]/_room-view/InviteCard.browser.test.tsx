@@ -7,6 +7,7 @@ import { participantNamed } from '@/sync/receiptStore.testing';
 import { qrSvgPath } from '@/utils/qr';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
+import { unquoted } from '../../../packagedFonts';
 import { RoomBar } from './_app-bar/RoomBar';
 import { InviteCard } from './InviteCard';
 import { renderCard, url } from './InviteCard.testing';
@@ -68,19 +69,16 @@ describe('InviteCard', () => {
     const { screen } = await renderCard();
     const title = screen.getByText('Splitting with the table?').element();
     const style = getComputedStyle(title);
-    // Browsers differ in whether they quote a family's name.
-    function unquoted(family: string) {
-      return family.replaceAll('"', '').trim();
-    }
-    expect(unquoted(style.fontFamily.split(',')[0] ?? '')).toBe('Plus Jakarta Sans');
+    const [first, ...fallbacks] = style.fontFamily.split(',');
+    expect(unquoted(first ?? '')).toBe('Plus Jakarta Sans');
     const faces = Array.from(document.fonts).filter(
       ({ family, weight }) =>
         unquoted(family) === 'Plus Jakarta Sans' && weight === style.fontWeight,
     );
     expect(faces.length).toBeGreaterThan(0);
     expect(faces.map(({ status }) => status)).toStrictEqual(faces.map(() => 'loaded'));
-    // The title's words, on one line, in its font and in the fallback alone: the two differ only
-    // if the font is drawn.
+    // The title's words, on one line, in its font stack and in the stack without Plus Jakarta Sans:
+    // the two differ only if Plus Jakarta Sans is drawn.
     function widthIn(fontFamily: string) {
       const copy = document.createElement('span');
       copy.textContent = title.textContent;
@@ -92,7 +90,7 @@ describe('InviteCard', () => {
       copy.remove();
       return width;
     }
-    expect(widthIn(style.fontFamily)).not.toBe(widthIn('sans-serif'));
+    expect(widthIn(style.fontFamily)).not.toBe(widthIn(fallbacks.join(',')));
   });
 
   it("draws the room's link as its code", async () => {
@@ -220,8 +218,7 @@ describe('InviteCard', () => {
   // The production link, shortened, needs about 210px in JetBrains Mono at 12px, measured in the
   // built Storybook: 20px more than the field has on a 320px phone, where it ends in the ellipsis,
   // and from about 340px it fits. The owner accepted that cut on #316, on 2026-12-10, keeping the
-  // short link and its font size. At 320px the test checks that the field cuts rather than
-  // overflows.
+  // short link and its font size.
   it('shows the whole production link on a 390px phone', async () => {
     const screen = await render(
       <div style={{ width: 390, paddingInline: 16 }}>
@@ -249,6 +246,7 @@ describe('InviteCard', () => {
     const link = screen.getByText('split.detweiler.me/r/3f9c2a1e…').element();
     const field = screen.getByTestId('invite-link').element().getBoundingClientRect();
     expect(getComputedStyle(link).textOverflow).toBe('ellipsis');
+    expect(link.scrollWidth).toBeGreaterThan(link.clientWidth);
     expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(field.right);
   });
 
