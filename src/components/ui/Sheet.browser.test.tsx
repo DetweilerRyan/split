@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-react';
 import { cdp, page, server, userEvent, type Locator } from 'vitest/browser';
 
 import { type DiscardWarning, Sheet } from './Sheet';
-import { CallerOfSheet } from './Sheet.testing';
+import { atScrollWhere, CallerOfSheet } from './Sheet.testing';
 
 const title = 'There’s already an account named Bob. Is that you?';
 
@@ -82,14 +82,6 @@ async function drag(from: Locator, distance: number, milliseconds = 100) {
   await touch('touchEnd', undefined, at(steps + 1));
 }
 
-/** Taps the middle of `target` with a finger, where it is now, without waiting for it to settle. */
-async function tap(target: Locator) {
-  const point = middle(target);
-  const start = now();
-  await touch('touchStart', point, start);
-  await touch('touchEnd', undefined, start + 0.05);
-}
-
 /**
  * Waits until `locator` has stopped moving: in the same place at three reads in a row, 200 ms
  * apart, and gives its top. Unlike Playwright's own wait for a still element, it doesn't scroll the
@@ -111,47 +103,69 @@ async function untilStill(locator: Locator) {
 }
 
 /**
- * Taps `opener` in the page, at once, at the first scroll that carries `heading` below `below` as
- * the sheet slides away, and gives where `heading` is once the sheet has come back. A tap through
- * `userEvent` is a round trip to Playwright, which WebKit's slide, about 250 ms, can outlast under
- * load. This listens on the window as the scroll comes down to the sheet, so the tap lands before
- * the sheet hears that scroll, and before it can be gone.
+ * Resolves at the next `scrollend` of `scroller`, such as the sheet's content once a key has
+ * scrolled it. Call it before the action that scrolls, so the end can't come first.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- elements are DOM nodes, which a readonly type can't describe.
-function tapAsItSlidesPast(heading: Element, below: number, opener: HTMLElement): Promise<number> {
+function scrollEndsOf(scroller: Element): Promise<void> {
   return new Promise((resolve) => {
-    // It measures in the `scroll` listener, which testing conventions allow here: nothing on this
-    // page relies on scroll anchoring afterwards.
-    function scrolled() {
-      if (heading.getBoundingClientRect().top <= below) return;
-      window.removeEventListener('scroll', scrolled, true);
-      // Not `userEvent`, which can't tap at a given scroll: testing conventions ask for it, but
-      // its round trip lets the slide end first under load (#414's review).
-      opener.click();
-      // React brings the sheet back in a microtask the tap queued, so read once that has run.
-      queueMicrotask(() => resolve(heading.getBoundingClientRect().top));
-    }
-    window.addEventListener('scroll', scrolled, true);
+    scroller.addEventListener('scrollend', () => resolve(), { once: true });
   });
 }
 
-/** Brings a sheet back as it slides away, and gives where its heading is once it has come back. */
-async function riseBackMidSlide({
-  sheet,
-  heading,
-  opener,
-  openTop,
-}: {
-  readonly sheet: Locator;
-  readonly heading: Locator;
-  readonly opener: Locator;
-  readonly openTop: number | undefined;
-}) {
+/** What can say where it is on screen, such as an element. */
+type Placed = { readonly getBoundingClientRect: () => DOMRect };
+
+/** The sheet's heading and its close button, which tell where it is. */
+type SheetParts = { readonly heading: Placed; readonly close: Placed };
+
+/**
+ * Closes the sheet, and taps its opener in the page, at once, at the first scroll after which
+ * `slid` holds as the sheet slides away. Gives the tops of its heading and close button once it
+ * has come back, before it moves on.
+ */
+async function riseBackMidSlide(
+  {
+    sheet,
+    heading,
+    opener,
+  }: { readonly sheet: Locator; readonly heading: Locator; readonly opener: Locator },
+  slid: (parts: SheetParts) => boolean,
+) {
   const openerElement = opener.element();
   assert(openerElement instanceof HTMLElement);
-  const tapped = tapAsItSlidesPast(heading.element(), (openTop ?? 0) + 20, openerElement);
-  await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+  const close = sheet.getByRole('button', { name: 'Close' });
+  const parts = { heading: heading.element(), close: close.element() };
+  const tapped = atScrollWhere(
+    () => slid(parts),
+    () => {
+      // Not `userEvent`, which can't tap at a given scroll: testing conventions ask for it, but
+      // its round trip lets the slide end first under load (#414's review).
+      openerElement.click();
+      // React brings the sheet back in a microtask the tap queued, so read once that has run.
+      return new Promise<{ readonly heading: number; readonly close: number }>((resolve) => {
+        queueMicrotask(() =>
+          resolve({
+            heading: parts.heading.getBoundingClientRect().top,
+            close: parts.close.getBoundingClientRect().top,
+          }),
+        );
+      });
+    },
+  );
+  await userEvent.click(close);
   return tapped;
+}
+
+/** Whether the heading has slid more than 20 px down from where it was open, at `openTop`. */
+function slidPast(openTop: number | undefined) {
+  return ({ heading }: Pick<SheetParts, 'heading'>) =>
+    heading.getBoundingClientRect().top > (openTop ?? 0) + 20;
+}
+
+/** Whether the close button has slid out of sight, below the screen's bottom edge. */
+function closeOutOfSight({ close }: Pick<SheetParts, 'close'>) {
+  return close.getBoundingClientRect().top >= window.innerHeight;
 }
 
 type PageProps = {
@@ -384,7 +398,11 @@ describe('Sheet', () => {
     await userEvent.wheel(sheet.getByText('Row 5', { exact: true }), { delta: { y: 300 } });
     await expect.element(first).not.toBeInViewport();
     await userEvent.click(sheet.getByText('Row 12', { exact: true }));
+    // Row 1 shows whole a few pixels before the content reaches its top, and the next press must
+    // find it there, at rest (#428).
+    const scrolledUp = scrollEndsOf(sheet.getByRole('region', { name: title }).element());
     await userEvent.keyboard('{Home}');
+    await scrolledUp;
     await expect.element(first).toBeInViewport({ ratio: 1 });
     await userEvent.keyboard('{Home}{ArrowUp}');
     await expectStillOpen(heading, openTop);
@@ -588,16 +606,25 @@ describe('Sheet', () => {
 
   it('moves focus only once when its caller drops it mid-slide', async () => {
     const { screen, sheet, heading, openTop, onGone } = await openSheet({ focus: 'name' });
-    const name = screen.getByRole('textbox', { name: 'Your name' });
+    const name = screen.getByRole('textbox', { name: 'Your name' }).element();
+    const drop = screen.getByRole('button', { name: 'Drop the sheet' }).element();
+    assert(name instanceof HTMLElement && drop instanceof HTMLElement);
+    const parts = { heading: heading.element() };
+    // Once closing has sent focus to the field, and the sheet is part way down.
+    const dropped = atScrollWhere(
+      () => document.activeElement === name && slidPast(openTop)(parts),
+      () => {
+        // The person taps somewhere that isn't a control, which leaves nothing focused, then the
+        // page drops the sheet on its way out. Focusing the field again would open a phone's
+        // keyboard.
+        name.blur();
+        // Not `userEvent`, which can't tap at a given scroll: testing conventions ask for it, but
+        // its round trip lets the slide end first under load (#428).
+        drop.click();
+      },
+    );
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
-    await expect.element(name).toHaveFocus();
-    await expect
-      .poll(() => heading.element().getBoundingClientRect().top)
-      .toBeGreaterThan((openTop ?? 0) + 20);
-    // The person taps somewhere that isn't a control, which leaves nothing focused, then the page
-    // drops the sheet on its way out. Focusing the field again would open a phone's keyboard.
-    name.element().blur();
-    await userEvent.click(screen.getByRole('button', { name: 'Drop the sheet' }));
+    await dropped;
     await expect.element(sheet).not.toBeInTheDocument();
     expect(onGone).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(document.body);
@@ -606,9 +633,20 @@ describe('Sheet', () => {
   it('rises again from where it is when its opener is tapped as it slides away', async () => {
     const opened = await openSheet({ content: rows });
     const { sheet, heading, openTop, onGone } = opened;
-    const tappedAt = await riseBackMidSlide(opened);
+    const cameBack = await riseBackMidSlide(opened, slidPast(openTop));
     // It carries on from part way down, rather than jumping open.
-    expect(tappedAt).toBeGreaterThan((openTop ?? 0) + 5);
+    expect(cameBack.heading).toBeGreaterThan((openTop ?? 0) + 5);
+    await expectStillOpen(heading, openTop);
+    expect(onGone).not.toHaveBeenCalled();
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('rises again from out of sight when its opener is tapped once its close has slid out of sight', async () => {
+    const opened = await openSheet({ content: rows });
+    const { sheet, heading, openTop, onGone } = opened;
+    const cameBack = await riseBackMidSlide(opened, closeOutOfSight);
+    // It carries on from out of sight, rather than jumping its close into view as it takes focus.
+    expect(cameBack.close).toBeGreaterThanOrEqual(window.innerHeight);
     await expectStillOpen(heading, openTop);
     expect(onGone).not.toHaveBeenCalled();
     await expect.element(sheet.getByRole('button', { name: 'Close' })).toHaveFocus();
@@ -617,7 +655,7 @@ describe('Sheet', () => {
   it('keeps the page behind it from being reached by Tab again once it rises back', async () => {
     const opened = await openSheet({ content: rows });
     const { screen, heading, opener, openTop } = opened;
-    await riseBackMidSlide(opened);
+    await riseBackMidSlide(opened, slidPast(openTop));
     await expectStillOpen(heading, openTop);
     const behind = [
       opener,
@@ -661,30 +699,44 @@ describe('Sheet', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  // Not in WebKit: it taps with a finger through `cdp()`, which only Chromium has. Playwright's
-  // own tap needs a touch-enabled context, which would change every other test's page.
-  it.skipIf(server.browser === 'webkit')(
-    'takes a tap on a control inside it while it’s still rising',
-    async () => {
-      const onTap = vi.fn();
-      const screen = await render(
-        <CallerOfSheet title={title} applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
-          <button onClick={onTap}>Yes, I’m Bob</button>
-        </CallerOfSheet>,
-      );
-      const heading = screen.getByRole('heading', { name: title });
-      const button = screen.getByRole('button', { name: 'Yes, I’m Bob' });
-      // The sheet starts rising from below the screen, so wait until the button is in view, then tap
-      // it at once, where it is.
-      await expect.element(button).toBeInViewport();
-      const tappedAt = heading.element().getBoundingClientRect().top;
-      await tap(button);
-      const restedAt = await untilStill(heading);
-      // The sheet was still moving when the button was tapped.
-      expect(tappedAt).not.toBe(restedAt);
-      expect(onTap).toHaveBeenCalledOnce();
-    },
-  );
+  it('lets a tap reach a control inside it while it’s still rising', async () => {
+    const onTap = vi.fn();
+    const button = page.getByRole('button', { name: 'Yes, I’m Bob' });
+    // At the first scroll that shows 20 px of the button, what a tap at the middle of what shows
+    // would land on, read there, while the sheet still rises. A tap sent then, through `userEvent`
+    // or `cdp()`, is a round trip the rise can outlast under load (#428), and nothing can hold a
+    // scroll still. A tall button leaves most of the rise for that scroll to come in.
+    const midRise = atScrollWhere(
+      () => {
+        const shown = button.query();
+        return shown !== null && shown.getBoundingClientRect().top < window.innerHeight - 20;
+      },
+      () => {
+        const shown = button.element();
+        const box = shown.getBoundingClientRect();
+        const dialog = shown.closest('dialog');
+        assert(dialog !== null);
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          (box.top + Math.min(box.bottom, window.innerHeight)) / 2,
+        );
+        return {
+          reaches: hit === shown,
+          rising: dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1,
+        };
+      },
+    );
+    await render(
+      <CallerOfSheet title={title} applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
+        <button className="h-96 w-full" onClick={onTap}>
+          Yes, I’m Bob
+        </button>
+      </CallerOfSheet>,
+    );
+    expect(await midRise).toStrictEqual({ reaches: true, rising: true });
+    await userEvent.click(button);
+    expect(onTap).toHaveBeenCalledOnce();
+  });
 });
 
 /** A discard warning whose question the person answers with `answer`, every time. */

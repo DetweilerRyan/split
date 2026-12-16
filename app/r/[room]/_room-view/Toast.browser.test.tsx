@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page as browserPage, userEvent } from 'vitest/browser';
 
-import { CallerOfSheet } from '@/components/ui/Sheet.testing';
+import { atScrollWhere, CallerOfSheet } from '@/components/ui/Sheet.testing';
 
 import { Toast, ToastContext, type ToastState } from './Toast';
 
@@ -130,12 +130,20 @@ describe('Toast', () => {
     const close = sheet.getByRole('button', { name: 'Close' });
     await expect.element(close).toBeInViewport({ ratio: 1 });
     const dialog = sheet.element();
-    const openTop = close.element().getBoundingClientRect().top;
+    const closeElement = close.element();
+    const message = screen.getByText('Summary copied.').element();
+    const openTop = closeElement.getBoundingClientRect().top;
+    // Read at the first scroll that carries the sheet down, before it can be gone: a read after
+    // `userEvent`'s round trip can find it gone under load (#428).
+    const seen = atScrollWhere(
+      () => closeElement.getBoundingClientRect().top > openTop,
+      () => ({ topmost: topmostAt(message, dialog), goneThen: onGone.mock.calls.length > 0 }),
+    );
     await userEvent.click(close);
-    await expect.poll(() => close.element().getBoundingClientRect().top).toBeGreaterThan(openTop);
-    expect(topmostAt(screen.getByText('Summary copied.').element(), dialog)).toBe('the toast');
+    const { topmost, goneThen } = await seen;
+    expect(topmost).toBe('the toast');
     // It was still sliding away when the check ran.
-    expect(onGone).not.toHaveBeenCalled();
+    expect(goneThen).toBe(false);
   });
 
   it('stays behind an open sheet, which is in the browser’s top layer', async () => {

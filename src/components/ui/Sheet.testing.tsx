@@ -55,3 +55,26 @@ export function sheetRises(withinMs = 3000): Promise<void> {
     document.addEventListener('scrollend', risen, { capture: true, once: true });
   });
 }
+
+/**
+ * Runs `act` at the first scroll, from now, after which `ready` holds, such as a sheet's heading
+ * having slid past a point on its way out, and resolves with what `act` gives.
+ *
+ * Use it to act at a point in a sheet's slide, not to wait for one: a `userEvent` action after a
+ * wait is a round trip to Playwright, which the slide, about 250 ms in WebKit, can outlast under
+ * load. This listens on the window as the scroll comes down to the sheet, so `act` runs before the
+ * sheet hears that scroll, and so before it can be gone, even when that scroll is its last.
+ *
+ * `ready` and `act` run inside the `scroll` listener, so they may lay the page out there. Testing
+ * conventions allow that only in a test that doesn't rely on scroll anchoring afterwards (#416).
+ */
+export function atScrollWhere<Result>(ready: () => boolean, act: () => Result): Promise<Result> {
+  return new Promise((resolve) => {
+    function scrolled() {
+      if (!ready()) return;
+      window.removeEventListener('scroll', scrolled, true);
+      resolve(act());
+    }
+    window.addEventListener('scroll', scrolled, true);
+  });
+}
