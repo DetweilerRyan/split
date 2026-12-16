@@ -35,15 +35,18 @@ Two more rules stop a suite's root passing `test-environment/` on, each checked 
 - Vitest tests, stories and test helpers;
 - the files of our own layers themselves.
 
-**Only the browser tests' setup file, Storybook's preview and tests may import `app/packagedFonts.ts`,** so the app keeps loading its fonts as `app/fonts.ts` says. The same detection checks it. Wrong: `app/layout.tsx` imports it, so the app ships the test fonts.
-
-**No file but `app/packagedFonts.ts` may import a Fontsource package (`@fontsource/*`),** directly or through another file. rev-dep's `restrictedImportsDetection` checks it, and reports a breach under `Restricted Imports Issues`.
-
 Three more rules stop an exempt file from passing our own layers on, each checked by the same detection:
 
 - **Only one of the app's roots, a test or a story may import one of the app's roots or a `*.setup.ts`.** A setup file may import neither.
 - **Only one of the app's roots or a story may import a `*.slots.tsx`,** as [React](react.md#containers) says.
 - **Only a test or a story may import a test or a story.** A test helper's rule is above.
+
+**Only the browser tests' setup file, Storybook's preview and tests may import `app/packagedFonts.ts`,** so the app keeps loading its fonts as `app/fonts.ts` says. rev-dep's `restrictedDirectImportersDetection` checks JavaScript and TypeScript imports of it. Wrong: `app/layout.tsx` imports it, so the app ships the test fonts.
+
+**No file but `app/packagedFonts.ts` may name a Fontsource package (`@fontsource/*`).** Two checks cover it:
+
+- **rev-dep's `restrictedImportsDetection`** refuses a JavaScript or TypeScript import of one, in any file, directly or through another file. It reports a breach under `Restricted Imports Issues`.
+- **[`scripts/check-packaged-fonts.ts`](../../scripts/check-packaged-fonts.ts)** fails any CSS, JavaScript or TypeScript file under `app/` or `src/` that names `@fontsource` anywhere in its text. rev-dep reads neither CSS nor string paths, so this covers a CSS `@import` or `url()`, and a string such as a `<link>`'s `href`. `npm run lint` runs it.
 
 The `src/` rules are the layers in [Code layout](code-layout.md). For `src/domain/` and `src/services/`, an override in [`.oxlintrc.json`](../../.oxlintrc.json) keeps out the npm packages those layers may not use, which rev-dep can't check. Another keeps Yjs and Liveblocks out of `app/`, except `app/api/` and tests. Only an adapter may name them, as [Composition roots](composition-roots.md#our-own-layers-and-libraries) says. A `src/` override refuses a `../` import, as [Code layout](code-layout.md#imports) says, with oxlint's `import/no-relative-parent-imports`. The `src/domain/` override also refuses JSX, since JSX imports React without an import statement. oxlint reports a breach as `eslint(no-restricted-imports)`, `import(no-relative-parent-imports)` or `react(jsx-filename-extension)`. A last `src/domain/` override refuses every global only a composition root may name, in its tests and test helpers too, for [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it). Each error says what to do instead, except `import(no-relative-parent-imports)`, whose own help doesn't apply; [When it fails](#when-it-fails) says what to do.
 
@@ -75,6 +78,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **`Restricted Direct Importers Issues` naming a test or a story:** a file that isn't one imports it. Move what both need into a module of its own, or a test helper.
 - **`Restricted Direct Importers Issues` naming `app/packagedFonts.ts`:** a file other than the browser tests' setup, Storybook's preview or a test imports it. Let the setup or the preview load the fonts instead.
 - **`Restricted Imports Issues` naming an `@fontsource/` package:** a file other than `app/packagedFonts.ts` imports it. Add the face to `app/packagedFonts.ts` instead.
+- **`names a Fontsource package`, from `check-packaged-fonts.ts`:** a stylesheet or a string under `app/` or `src/` names one. Load the face from `app/packagedFonts.ts` instead.
 - **`Module Boundary Issues` with `(NOT ALLOWED)`:** a file imports from outside what its rule allows. Change the import: move the code it needs inside the folder, or pass it in as a parameter. Changing what the rule allows changes the rule, so follow [Adding or changing a rule](#adding-or-changing-a-rule).
 - **`import(no-relative-parent-imports)` in `src/`:** the file imports from a parent folder. Import the module through `@/`, such as `@/domain/<subject>/<module>`, as [Code layout](code-layout.md#imports) says. The rule's own help, to move the file or make a package, doesn't apply.
 - **`eslint(no-restricted-imports)` in `src/domain/` or `src/services/`:** the file imports a package its layer keeps out. Move the code that needs the package to a layer that may use it, as [Code layout](code-layout.md) says.
