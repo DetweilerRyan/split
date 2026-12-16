@@ -13,12 +13,19 @@ import {
   type Room,
   type RoomChange,
   type RoomChangeKind,
+  type RoomIntent,
   applyChange,
   applyChanges,
+  compact,
+  emptyCopy,
   emptyRoom,
   isLater,
-  nextStamp,
+  makeChange,
+  mergeRooms,
+  messageFor,
   readRoom,
+  receive,
+  record,
 } from './roomChanges';
 
 const eur = currencyCodeSchema.decode('EUR');
@@ -36,17 +43,23 @@ function item(id: string): ItemId {
   return itemIdSchema.parse(id);
 }
 
-/** A change `phone` made at `tick`, whose id is `id`. */
-function change(id: string, tick: number, phone: string, kind: RoomChangeKind): RoomChange {
-  return { ...kind, id, at: { tick, phone } };
+/** The `seq`th change `phone` made, at `tick`. */
+function change(seq: number, tick: number, phone: string, kind: RoomChangeKind): RoomChange {
+  return { ...kind, seq, at: { tick, phone } };
 }
 
-/** A room where Ana and Bob joined, in that order, and the server has fries. */
+/** `room` once `phone` makes and applies each change it means, in turn. */
+function made(room: Room, phone: string, intents: readonly RoomIntent[]): Room {
+  return intents.reduce((now, intent) => applyChange(now, makeChange(now, phone, intent)), room);
+}
+
+/** A room where the euro is the currency, the fries are on the receipt, and Ana and Bob joined. */
 function anaAndBob(): Room {
-  return applyChanges(emptyRoom(eur), [
-    change('fries', 1, 'a', { kind: 'addItem', item: item('fries'), name: 'Fries' }),
-    change('ana', 2, 'a', { kind: 'join', person: person(1), name: 'Ana' }),
-    change('bob', 3, 'b', { kind: 'join', person: person(2), name: 'Bob' }),
+  return made(emptyRoom(), 'opener', [
+    { kind: 'currency', currency: eur },
+    { kind: 'addItem', item: item('fries'), name: 'Fries' },
+    { kind: 'join', person: person(1), name: 'Ana' },
+    { kind: 'join', person: person(2), name: 'Bob' },
   ]);
 }
 
@@ -60,185 +73,198 @@ describe('stamps', () => {
     expect(isLater({ tick: 1, phone: 'z' }, { tick: 2, phone: 'a' })).toBe(false);
   });
 
-  it('breaks a tie by phone, so every phone picks the same write', () => {
+  it('breaks a tie by phone, so every copy picks the same write', () => {
     expect(isLater({ tick: 1, phone: 'b' }, { tick: 1, phone: 'a' })).toBe(true);
     expect(isLater({ tick: 1, phone: 'a' }, { tick: 1, phone: 'b' })).toBe(false);
   });
 
-  it('stamps the next change one tick past the room it was made on', () => {
-    expect(nextStamp(anaAndBob().tick, 'c')).toStrictEqual({ tick: 4, phone: 'c' });
+  it('stamps a phone’s next change one tick past the room, as its next in sequence', () => {
+    expect(makeChange(anaAndBob(), 'phone-c', { kind: 'remove', person: person(1) })).toMatchObject(
+      { seq: 1, at: { tick: 5, phone: 'phone-c' } },
+    );
+    expect(makeChange(anaAndBob(), 'opener', { kind: 'remove', person: person(1) })).toMatchObject({
+      seq: 5,
+    });
   });
 });
 
 describe('joining', () => {
-  it('places someone who joined offline after everyone the server already had', () => {
-    // Cleo joined offline at tick 3, before Bob, whose phone reached the server first. Yjs put Cleo
-    // before Bob on every phone once they heard each other; the server places her after him.
-    const room = applyChanges(anaAndBob(), [
-      change('cleo', 3, 'c', { kind: 'join', person: person(3), name: 'Cleo' }),
-    ]);
+  it('lists two people who joined offline at once after everyone already listed', () => {
+    const cleo = makeChange(anaAndBob(), 'phone-c', {
+      kind: 'join',
+      person: person(3),
+      name: 'Cleo',
+    });
+    const dan = makeChange(anaAndBob(), 'phone-d', {
+      kind: 'join',
+      person: person(4),
+      name: 'Dan',
+    });
 
-    expect(readRoom(room).people).toStrictEqual([
-      { id: person(1), name: 'Ana', colourIdx: 0 },
-      { id: person(2), name: 'Bob', colourIdx: 1 },
-      { id: person(3), name: 'Cleo', colourIdx: 2 },
+    expect(names(applyChanges(anaAndBob(), [dan, cleo]))).toStrictEqual([
+      'Ana',
+      'Bob',
+      'Cleo',
+      'Dan',
     ]);
   });
 
-  it('keeps a removed person’s place, so nobody after them changes colour', () => {
-    const room = applyChanges(anaAndBob(), [
-      change('remove-ana', 4, 'a', { kind: 'remove', person: person(1) }),
-      change('cleo', 5, 'c', { kind: 'join', person: person(3), name: 'Cleo' }),
+  it('gives a joining person a colour nobody listed has, and they keep it after a removal', () => {
+    const room = made(anaAndBob(), 'phone-c', [
+      { kind: 'remove', person: person(1) },
+      { kind: 'join', person: person(3), name: 'Cleo' },
     ]);
 
-    expect(readRoom(room).people.map(({ colourIdx }) => colourIdx)).toStrictEqual([1, 2]);
+    expect(readRoom(room).people.map(({ colourIdx }) => colourIdx)).toStrictEqual([1, 0]);
   });
 
-  it('wraps colours after seven people', () => {
-    const joins = Array.from({ length: 8 }, (_, n) =>
-      change(`join-${String(n)}`, n + 1, 'a', {
-        kind: 'join',
-        person: person(n + 1),
-        name: 'Ana',
-      }),
-    );
+  it('gives the same colour to two people who joined at once, on different phones', () => {
+    const cleo = makeChange(anaAndBob(), 'phone-c', {
+      kind: 'join',
+      person: person(3),
+      name: 'Cleo',
+    });
+    const dan = makeChange(anaAndBob(), 'phone-d', {
+      kind: 'join',
+      person: person(4),
+      name: 'Dan',
+    });
 
     expect(
-      readRoom(applyChanges(emptyRoom(eur), joins)).people.map(({ colourIdx }) => colourIdx),
-    ).toStrictEqual([0, 1, 2, 3, 4, 5, 6, 0]);
+      readRoom(applyChanges(anaAndBob(), [cleo, dan])).people.map(({ colourIdx }) => colourIdx),
+    ).toStrictEqual([0, 1, 2, 2]);
   });
 
-  it('ignores a second join for someone already in the room, under another change id', () => {
-    const room = anaAndBob();
-    const again = applyChange(
-      room,
-      change('ana-again', 9, 'c', { kind: 'join', person: person(1), name: 'Anna' }),
-    );
+  it('picks the colour fewest people show once all seven are taken', () => {
+    const joins = Array.from({ length: 9 }, (_, n): RoomIntent => ({
+      kind: 'join',
+      person: person(n + 1),
+      name: 'Ana',
+    }));
 
-    expect(readRoom(again)).toStrictEqual(readRoom(room));
-    expect(again.nextPersonPlace).toBe(room.nextPersonPlace);
+    expect(
+      readRoom(made(emptyRoom(), 'a', joins)).people.map(({ colourIdx }) => colourIdx),
+    ).toStrictEqual([0, 1, 2, 3, 4, 5, 6, 0, 1]);
+  });
+
+  it('keeps someone listed after a removed person where they were', () => {
+    const room = made(anaAndBob(), 'phone-c', [
+      { kind: 'join', person: person(3), name: 'Cleo' },
+      { kind: 'remove', person: person(2) },
+    ]);
+
+    expect(names(room)).toStrictEqual(['Ana', 'Cleo']);
   });
 });
 
-describe('a change sent twice', () => {
+describe('a change that arrives twice, or early', () => {
   it('is applied once, so a phone that reloads before hearing back may send it again', () => {
-    const cleo = change('cleo', 4, 'c', { kind: 'join', person: person(3), name: 'Cleo' });
+    const cleo = makeChange(anaAndBob(), 'phone-c', {
+      kind: 'join',
+      person: person(3),
+      name: 'Cleo',
+    });
     const once = applyChange(anaAndBob(), cleo);
 
     expect(applyChange(once, cleo)).toBe(once);
   });
+
+  it('waits for the phone’s earlier changes, so a copy never skips one', () => {
+    const first = change(1, 5, 'phone-c', { kind: 'rename', person: person(1), name: 'Annie' });
+    const second = change(2, 6, 'phone-c', { kind: 'rename', person: person(2), name: 'Bobby' });
+    const early = applyChange(anaAndBob(), second);
+
+    expect(early.version['phone-c']).toBeUndefined();
+    expect(names(early)).toStrictEqual(['Ana', 'Bob']);
+    expect(names(applyChanges(early, [first, second]))).toStrictEqual(['Annie', 'Bobby']);
+  });
 });
 
 describe('renaming', () => {
-  it('keeps the latest rename, even when an earlier one reaches the server after it', () => {
-    const room = applyChanges(anaAndBob(), [
-      change('later', 6, 'b', { kind: 'rename', person: person(1), name: 'Anabel' }),
-      change('earlier', 5, 'a', { kind: 'rename', person: person(1), name: 'Annie' }),
-    ]);
+  it('keeps the latest rename, whichever arrives first', () => {
+    const earlier = change(1, 5, 'phone-a', { kind: 'rename', person: person(1), name: 'Annie' });
+    const later = change(1, 6, 'phone-b', { kind: 'rename', person: person(1), name: 'Anabel' });
 
-    expect(names(room)).toStrictEqual(['Anabel', 'Bob']);
+    expect(names(applyChanges(anaAndBob(), [later, earlier]))).toStrictEqual(['Anabel', 'Bob']);
   });
 
   it('never brings back someone removed', () => {
-    const room = applyChanges(anaAndBob(), [
-      change('remove-ana', 4, 'a', { kind: 'remove', person: person(1) }),
-      change('rename-ana', 5, 'b', { kind: 'rename', person: person(1), name: 'Annie' }),
-    ]);
+    const removal = change(1, 5, 'phone-a', { kind: 'remove', person: person(1) });
+    const rename = change(1, 6, 'phone-b', { kind: 'rename', person: person(1), name: 'Annie' });
 
-    expect(names(room)).toStrictEqual(['Bob']);
+    expect(names(applyChanges(anaAndBob(), [removal, rename]))).toStrictEqual(['Bob']);
   });
 
-  it('skips a rename of someone the server hasn’t heard of', () => {
-    const room = anaAndBob();
+  it('keeps a rename that arrives before the join it’s about, and shows it once the join does', () => {
+    const join = change(1, 5, 'phone-c', {
+      kind: 'join',
+      person: person(3),
+      name: 'Cleo',
+      after: person(2),
+      colour: 2,
+    });
+    const rename = change(1, 6, 'phone-d', { kind: 'rename', person: person(3), name: 'Clio' });
+    const early = applyChange(anaAndBob(), rename);
 
-    expect(
-      readRoom(
-        applyChange(
-          room,
-          change('rename', 4, 'a', { kind: 'rename', person: person(9), name: 'Zed' }),
-        ),
-      ),
-    ).toStrictEqual(readRoom(room));
+    expect(names(early)).toStrictEqual(['Ana', 'Bob']);
+    expect(names(applyChange(early, join))).toStrictEqual(['Ana', 'Bob', 'Clio']);
   });
 });
 
 describe('claims', () => {
   /** A claim or unclaim of the fries, by Ana unless `who` says otherwise. */
-  function claim(id: string, tick: number, claimed: boolean, who = person(1)): RoomChange {
-    return change(id, tick, 'a', { kind: 'claim', item: item('fries'), person: who, claimed });
+  function claim(seq: number, tick: number, claimed: boolean, who = person(1)): RoomChange {
+    return change(seq, tick, 'phone-a', {
+      kind: 'claim',
+      item: item('fries'),
+      person: who,
+      claimed,
+    });
   }
 
-  it('keeps the latest claim or unclaim of an item by one person', () => {
-    const room = applyChanges(anaAndBob(), [claim('unclaim', 6, false), claim('claim', 5, true)]);
+  it('keeps the latest claim or unclaim of an item by one person, whichever arrives first', () => {
+    const unclaim = change(1, 6, 'phone-b', {
+      kind: 'claim',
+      item: item('fries'),
+      person: person(1),
+      claimed: false,
+    });
 
-    expect(readRoom(room).items).toStrictEqual([
+    expect(readRoom(applyChanges(anaAndBob(), [unclaim, claim(1, 5, true)])).items).toStrictEqual([
       { id: item('fries'), name: 'Fries', claimedBy: [] },
     ]);
   });
 
-  it('lists each item’s claims in the order its claimants joined', () => {
-    const room = applyChanges(anaAndBob(), [
-      claim('claim-bob', 4, true, person(2)),
-      claim('claim-ana', 5, true, person(1)),
-    ]);
+  it('lists each item’s claims in the order its claimants are listed', () => {
+    const room = applyChanges(anaAndBob(), [claim(1, 5, true, person(2)), claim(2, 6, true)]);
 
     expect(readRoom(room).items[0]?.claimedBy).toStrictEqual([person(1), person(2)]);
   });
 
-  it('deletes a removed person’s claims, and stores none made for them after', () => {
-    const room = applyChanges(anaAndBob(), [
-      claim('claim', 4, true),
-      change('remove-ana', 5, 'b', { kind: 'remove', person: person(1) }),
-      claim('claim-again', 6, true),
-    ]);
+  it('hides a removed person’s claims, even one made after the removal', () => {
+    const removal = change(1, 6, 'phone-b', { kind: 'remove', person: person(1) });
+    const room = applyChanges(anaAndBob(), [claim(1, 5, true), removal, claim(2, 7, true)]);
 
-    expect(room.claims).toStrictEqual({});
+    expect(readRoom(room).items[0]?.claimedBy).toStrictEqual([]);
   });
 
-  it('deletes a deleted item’s claims, and stores none made on it after', () => {
-    const room = applyChanges(anaAndBob(), [
-      claim('claim', 4, true),
-      change('delete', 5, 'b', { kind: 'deleteItem', item: item('fries') }),
-      claim('claim-again', 6, true),
-    ]);
+  it('hides a deleted item, and its claims with it', () => {
+    const deletion = change(1, 6, 'phone-b', { kind: 'deleteItem', item: item('fries') });
 
-    expect(room.claims).toStrictEqual({});
-    expect(readRoom(room).items).toStrictEqual([]);
-  });
-
-  it('stores no claim on an item the server hasn’t heard of', () => {
-    const room = applyChange(
-      anaAndBob(),
-      change('claim', 4, 'a', {
-        kind: 'claim',
-        item: item('bread'),
-        person: person(1),
-        claimed: true,
-      }),
+    expect(readRoom(applyChanges(anaAndBob(), [claim(1, 5, true), deletion])).items).toStrictEqual(
+      [],
     );
-
-    expect(room.claims).toStrictEqual({});
-  });
-
-  it('skips removing or deleting what the server hasn’t heard of', () => {
-    const room = anaAndBob();
-    const after = applyChanges(room, [
-      change('remove', 4, 'a', { kind: 'remove', person: person(9) }),
-      change('delete', 5, 'a', { kind: 'deleteItem', item: item('bread') }),
-    ]);
-
-    expect(readRoom(after)).toStrictEqual(readRoom(room));
   });
 });
 
 describe('items', () => {
-  it('lists items in the order the server heard of them, ignoring one added twice', () => {
-    const room = applyChanges(anaAndBob(), [
-      change('bread', 4, 'a', { kind: 'addItem', item: item('bread'), name: 'Bread' }),
-      change('bread-again', 5, 'b', { kind: 'addItem', item: item('bread'), name: 'Rolls' }),
+  it('lists an item after the ones its phone listed, keeping the first name it was added with', () => {
+    const room = made(anaAndBob(), 'phone-a', [
+      { kind: 'addItem', item: item('bread'), name: 'Bread' },
+      { kind: 'addItem', item: item('wine'), name: 'Wine' },
     ]);
 
-    expect(readRoom(room).items.map(({ name }) => name)).toStrictEqual(['Fries', 'Bread']);
+    expect(readRoom(room).items.map(({ name }) => name)).toStrictEqual(['Fries', 'Bread', 'Wine']);
   });
 });
 
@@ -246,21 +272,90 @@ describe('the exchange', () => {
   const fromEur: Exchange = { base: eur, currency: usd, rate: 1.08, date: '2026-12-16' };
 
   it('reads as written while the receipt is in the currency it’s from', () => {
-    const room = applyChange(
-      anaAndBob(),
-      change('x', 4, 'a', { kind: 'exchange', exchange: fromEur }),
-    );
+    const room = made(anaAndBob(), 'phone-a', [{ kind: 'exchange', exchange: fromEur }]);
 
     expect(readRoom(room).exchange).toStrictEqual(fromEur);
   });
 
   it('reads as none once the receipt’s currency changes, even if the rate was written later', () => {
     const room = applyChanges(anaAndBob(), [
-      change('currency', 4, 'b', { kind: 'currency', currency: gbp }),
-      change('x', 5, 'a', { kind: 'exchange', exchange: fromEur }),
+      change(1, 5, 'phone-b', { kind: 'currency', currency: gbp }),
+      change(1, 6, 'phone-a', { kind: 'exchange', exchange: fromEur }),
     ]);
 
     expect(readRoom(room)).toMatchObject({ currency: gbp, exchange: null });
+  });
+
+  it('reads no currency until a copy hears one', () => {
+    expect(readRoom(emptyRoom()).currency).toBeNull();
+  });
+});
+
+describe('changes no copy can trust', () => {
+  it('counts an ill-formed change as applied, so the phone’s next ones still apply, and skips it', () => {
+    const blank = change(1, 5, 'phone-a', { kind: 'rename', person: person(1), name: '  ' });
+    const next = change(2, 6, 'phone-a', { kind: 'rename', person: person(2), name: 'Bobby' });
+    const room = applyChanges(anaAndBob(), [blank, next]);
+
+    expect(names(room)).toStrictEqual(['Ana', 'Bobby']);
+    expect(room.version['phone-a']).toBe(2);
+  });
+
+  it('skips a change of a kind it doesn’t know, so a copy on an older app keeps syncing', () => {
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- stands in for a change from a newer app, whose kind this app's types can't name.
+    const fromNewerApp: RoomChange = JSON.parse(
+      '{"kind":"split","item":"fries","parts":2,"seq":1,"at":{"tick":5,"phone":"phone-a"}}',
+    );
+    const room = applyChange(anaAndBob(), fromNewerApp);
+
+    expect(readRoom(room)).toStrictEqual(readRoom(anaAndBob()));
+    expect(room.version['phone-a']).toBe(1);
+  });
+
+  it('picks the same write on every copy when a reused phone id stamps two writes alike', () => {
+    const one = change(1, 5, 'phone-a', { kind: 'rename', person: person(1), name: 'Annie' });
+    const other = change(1, 5, 'phone-a', { kind: 'rename', person: person(1), name: 'Anabel' });
+    const onOne = applyChange(anaAndBob(), one);
+    const onOther = applyChange(anaAndBob(), other);
+
+    expect(mergeRooms(onOne, onOther)).toEqual(mergeRooms(onOther, onOne));
+  });
+});
+
+describe('a long-lived room', () => {
+  it('lists a thousand people, each joined after the last, without running out of stack', () => {
+    const joins = Array.from({ length: 1000 }, (_, n): RoomIntent => ({
+      kind: 'join',
+      person: person(n + 1),
+      name: 'Ana',
+    }));
+
+    expect(readRoom(made(emptyRoom(), 'a', joins)).people).toHaveLength(1000);
+  });
+
+  it('sends the whole room to a copy that lacks changes it dropped, and that copy catches up', () => {
+    const server = compact(
+      record(record(emptyCopy(), 'opener', { kind: 'currency', currency: eur }), 'opener', {
+        kind: 'join',
+        person: person(1),
+        name: 'Ana',
+      }),
+    );
+    const message = messageFor(server, {});
+
+    expect(message.kind).toBe('whole');
+    expect(readRoom(receive(emptyCopy(), message).room)).toStrictEqual(readRoom(server.room));
+  });
+
+  it('keeps sending its own unsent changes one by one after it merges a whole room', () => {
+    const phone = record(emptyCopy(), 'phone-a', { kind: 'currency', currency: gbp });
+    const server = compact(record(emptyCopy(), 'opener', { kind: 'currency', currency: eur }));
+    const merged = receive(phone, messageFor(server, phone.room.version));
+
+    expect(messageFor(merged, server.room.version)).toStrictEqual({
+      kind: 'changes',
+      changes: phone.log,
+    });
   });
 });
 
@@ -269,10 +364,21 @@ describe('every pair of changes two phones make at once, about the same person a
   function kinds(phone: 'a' | 'b'): Readonly<Record<string, RoomChangeKind>> {
     const theirs = phone === 'a';
     return {
-      join: { kind: 'join', person: person(theirs ? 3 : 4), name: theirs ? 'Cleo' : 'Dan' },
+      join: {
+        kind: 'join',
+        person: person(theirs ? 3 : 4),
+        name: theirs ? 'Cleo' : 'Dan',
+        after: person(2),
+        colour: 2,
+      },
       rename: { kind: 'rename', person: person(1), name: theirs ? 'Annie' : 'Anabel' },
       remove: { kind: 'remove', person: person(1) },
-      'add an item': { kind: 'addItem', item: item(theirs ? 'bread' : 'olives'), name: 'Bread' },
+      'add an item': {
+        kind: 'addItem',
+        item: item(theirs ? 'bread' : 'olives'),
+        name: 'Bread',
+        after: item('fries'),
+      },
       'delete the item': { kind: 'deleteItem', item: item('fries') },
       claim: { kind: 'claim', item: item('fries'), person: person(1), claimed: true },
       unclaim: { kind: 'claim', item: item('fries'), person: person(1), claimed: false },
@@ -293,21 +399,10 @@ describe('every pair of changes two phones make at once, about the same person a
     };
   }
 
-  /** What a room reads, leaving out the order joins and new items arrived in, which may differ. */
-  function settled(room: Room) {
-    const shown = readRoom(room);
-    return {
-      people: shown.people.map(({ id, name }) => `${id} ${name}`).toSorted(),
-      items: shown.items.map(({ id, claimedBy }) => `${id} ${claimedBy.join(' ')}`).toSorted(),
-      currency: shown.currency,
-      exchange: shown.exchange,
-    };
-  }
-
   const ticks = [
-    ['earlier', 4, 5],
+    ['earlier', 5, 6],
     ['at the same tick', 5, 5],
-    ['later', 5, 4],
+    ['later', 6, 5],
   ] as const;
   const cases = Object.keys(kinds('a')).flatMap((onA) =>
     Object.keys(kinds('b')).flatMap((onB) =>
@@ -315,23 +410,25 @@ describe('every pair of changes two phones make at once, about the same person a
     ),
   );
 
-  // Every pair, every order and a resend, rather than the share of them a random run reaches.
+  // Every pair, every order, a resend, and a whole-room merge, rather than the share of them a
+  // random run reaches.
   it.each(cases)(
-    'reads the same whichever reaches the server first: $onA on one phone, $when, and $onB on another',
+    'reads the same however they meet: $onA on one phone, $when, and $onB on another',
     ({ onA, onB, tickA, tickB }) => {
       const fromA = kinds('a')[onA];
       const fromB = kinds('b')[onB];
       if (fromA === undefined || fromB === undefined) throw new Error('No such kind.');
-      const a = change('from-a', tickA, 'phone-a', fromA);
-      const b = change('from-b', tickB, 'phone-b', fromB);
-      const deliveries = [
-        [a, b],
-        [b, a],
-        [a, b, a],
-        [b, a, b],
-      ].map((order) => settled(applyChanges(anaAndBob(), order)));
+      const a = change(1, tickA, 'phone-a', fromA);
+      const b = change(1, tickB, 'phone-b', fromB);
+      const met = [
+        applyChanges(anaAndBob(), [a, b]),
+        applyChanges(anaAndBob(), [b, a]),
+        applyChanges(anaAndBob(), [a, b, a]),
+        applyChanges(anaAndBob(), [b, a, b]),
+        mergeRooms(applyChange(anaAndBob(), a), applyChange(anaAndBob(), b)),
+      ];
 
-      deliveries.forEach((delivered) => expect(delivered).toStrictEqual(deliveries[0]));
+      met.forEach((room) => expect(room).toEqual(met[0]));
     },
   );
 });
