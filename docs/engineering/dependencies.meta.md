@@ -16,6 +16,19 @@ Only the owner approves a new dependency, because each one adds something to ins
 
 [#319](https://github.com/DetweilerRyan/split/pull/319), merged on 2026-12-09, installed them with `npm install --save-exact --before=2026-11-25`. That kept the indirect `enhanced-resolve` at 5.27.0 and `tapable` at 2.3.4, since 5.27.2 and 2.3.6 were under two weeks old.
 
+On [#422](https://github.com/DetweilerRyan/split/issues/422), on 2026-12-15, the owner approved the Fontsource packages for the app's three fonts, as dev dependencies. Their answer, "@fontsource packages", chose them over committing the font files or loosening the tests. Browser tests and stories load the fonts from them, so text measures the same on every machine.
+
+- **Added on 2026-12-16:** `@fontsource/plus-jakarta-sans`, `@fontsource/jetbrains-mono` and `@fontsource/fraunces`, each at 5.3.0, released on 2026-07-19. 5.3.1, released on 2026-12-06, and Fraunces' 5.3.2, on 2026-12-12, were under two weeks old.
+- **Static, not variable:** the static packages name each family as `app/index.css` does, such as `Plus Jakarta Sans`. The `@fontsource-variable/` packages name it `Plus Jakarta Sans Variable`, so they would have needed the app's stylesheet changed. The static files also let the tests load only the weights `app/fonts.ts` asks Google Fonts for.
+- **The evaluation, on 2026-12-16,** from npm and a trial install outside the repository:
+  - **Real:** the `fontsource` organisation publishes them from [`fontsource/font-files`](https://github.com/fontsource/font-files), which [fontsource.org](https://fontsource.org) links to.
+  - **Maintained:** two npm maintainers, with releases in July and December 2026.
+  - **Safe:** `npm audit` found no vulnerability in the trial.
+  - **Licence:** SIL Open Font License 1.1, for each font.
+  - **What comes with them:** no dependencies and no install scripts. Unpacked, they are about 1.0 MB, 1.8 MB and 1.9 MB. Nothing reaches the client bundle, since only tests and stories import them.
+  - **Fit:** Vite serves the files from `node_modules`, so tests and stories make no request and need no host in the kit's network policy.
+- **Baselines not taken:** committing the font files would add binaries for the repository to update by hand. Loosening the tests would hide the machine's fallback font rather than remove it.
+
 ## Exact versions, at least two weeks old
 
 - **Exact pins.** On 2026-11-21, the packages added since #35 were pinned exactly, as the approved proposals on #35 and #38 said. The procedure first said to keep the range style of the older entries (`^`). It was corrected to match practice in [#39](https://github.com/DetweilerRyan/split/pull/39) on 2026-11-21.

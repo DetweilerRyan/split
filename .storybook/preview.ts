@@ -1,10 +1,12 @@
-// What every story renders with: the app's stylesheet, the App Router's stubs, the app's
+// What every story renders with: the app's stylesheet and fonts, the App Router's stubs, the app's
 // polyfill, a phone's viewport and the accessibility check. docs/engineering/stories.md says how
 // stories are written.
 
 import type { Preview } from '@storybook/nextjs-vite';
 
 import { loadTemporalPolyfill } from '@/polyfills/temporal';
+
+import { packagedFontsLoaded } from '../app/packagedFonts';
 
 import '../app/index.css';
 
@@ -38,10 +40,10 @@ const preview: Preview = {
   },
   initialGlobals: { viewport: { value: 'phone', isRotated: false } },
   // Safari has no Temporal yet, so each story waits for the polyfill instrumentation-client.ts
-  // loads for the app.
+  // loads for the app. It waits for the app's fonts too, so a story's play can't measure a fallback.
   loaders: [
     async () => {
-      await loadTemporalPolyfill();
+      await Promise.all([loadTemporalPolyfill(), packagedFontsLoaded(document.fonts)]);
       return {};
     },
   ],

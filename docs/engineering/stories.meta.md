@@ -54,6 +54,7 @@ The coordinator's brief for #305 asked for stories of the room view's presentati
 - **The kit allowed `storybook.js.org` on 2026-12-09,** as the [owner chose](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7562776793). Storybook 11.0.3's dev server fetches `versions.json` there for its update check, and `whats-new/v1` for its What's new notice. The spike, and the first version of the setup, said wrongly that Storybook reached no host with telemetry off.
 - **Fonts came from `app/fonts.ts`, which `app/layout.tsx` also read on 2026-12-09,** so the two can't drift. The owner's browser fetched them, not the sandbox.
   - **Story tests left them out:** Storybook puts `previewHead` into each test's page, so `npm test` made 41 requests to `fonts.googleapis.com`. On 2026-12-09, `main.ts` skipped the links when `VITEST` was set. A run through a logging proxy on 2026-12-09 saw 41 font requests without the guard and none with it.
+  - **#422 replaced them on 2026-12-16** with the Fontsource packages, which the preview imports and its loader waits for. Story tests had rendered in the machine's fallback font, so a story's measurement differed from machine to machine. Stories and their tests now use the same files, with no request. [Dependencies' sidecar](dependencies.meta.md#owner-approval) records the approval.
 - **The polyfills:** on 2026-12-09, the preview's loader awaited Temporal's and `<dialog closedby>`'s, as the app did before its own code. Chromium needs neither; Safari wasn't checked.
 
 ## The MCP server and Claude Code
