@@ -264,8 +264,10 @@ describe('import/no-relative-parent-imports in src/', () => {
     });
   });
 
-  it('refuses a ../ import however it’s written, in a test too', () => {
+  it('refuses a ../ import however it’s written, in a test and a story too', () => {
     const { status, problems } = lint({
+      'src/components/x/X.stories.tsx':
+        "import { args } from '../shared/args';\nexport { args };\n",
       'src/domain/basket/basketTotal.test.ts': [
         "import type { Coupon } from '../coupon/coupon';",
         "export { couponCode } from '../coupon/couponCode';",
@@ -287,6 +289,7 @@ describe('import/no-relative-parent-imports in src/', () => {
             `src/domain/basket/basketTotal.test.ts:${line} [import(no-relative-parent-imports)]`,
         ),
         'src/domain/basket/basketTotal.test.ts:1 [oxc(no-barrel-file)]',
+        'src/components/x/X.stories.tsx:1 [import(no-relative-parent-imports)]',
       ].toSorted(),
     });
   });
