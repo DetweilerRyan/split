@@ -67,3 +67,9 @@ On [#434](https://github.com/DetweilerRyan/split/issues/434), on 2026-12-16, the
   The rule still applies to their updates and to every other package. The 10.x line was old enough, but its Vitest addon needs Vitest 3 or 4, and on 2026-12-09 the repository had Vitest 5.
 
 - **Older entries** with `^` ranges were left as they were on 2026-11-21. Changing them is a separate decision.
+
+## Security updates of a transitive dependency
+
+- **Vite 6.4.5 to 6.4.6, on [#449](https://github.com/DetweilerRyan/split/issues/449), on 2026-12-16.** 6.4.5 was in the range of [GHSA-p4f5-76q4-ffq7](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7), a critical remote code execution through the dev server, fixed in 6.4.6. Vite is in no `package.json` entry: Storybook's packages, `@vitejs/plugin-react` and Vitest all share one copy. The owner chose to update it then.
+  - **Only the lockfile changed.** Storybook 11.0.3 accepts `^6.3.0 || ^7.0.0 || ^8.0.0`, so no `overrides` entry was needed. `npm update vite` took the top of that range, Vite 8.4.4, which swaps Rollup for Rolldown and rewrote about 1,400 lockfile lines. So the `node_modules/vite` entry's version, `resolved` and `integrity` were edited to 6.4.6's, whose dependencies match 6.4.5's, and `npm install` then left the lockfile unchanged.
+  - **Old enough:** 6.4.6 was released on 2026-11-09, five weeks before.
