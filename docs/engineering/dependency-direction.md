@@ -25,7 +25,7 @@ Some code in this repository may import only from certain places. [rev-dep](http
 Two more rules stop a suite's root passing `test-environment/` on, each checked by the same detection:
 
 - **Only a test may import a `*.global-setup.ts`.** Vitest loads it by path. Wrong: a route imports the dev server's key, which a global setup re-exports.
-- **Nothing may import the root `playwright.config.ts`,** whose config holds the dev server's key and URL. Playwright loads it by path. A `playwright.config.ts` below the root isn't covered.
+- **Nothing may import the root `playwright.config.ts`,** whose config holds the dev server's key and URL. Playwright loads it by path. A `playwright.config.ts` below the root isn't covered. Wrong: a route imports `playwright.config.ts` to read the dev server's key from `webServer`'s `env`.
 
 **Below a composition root, nothing may import our own layers,** types included, as [Composition roots](composition-roots.md#the-strict-import-rule) says. They are `src/sync/`, `src/services/` and every module under `app/api/_<name>/`. The same detection checks every file in `app/` and `src/`, with `denyImporters`, so no other folder there can pass them on. It exempts files by name alone:
 
