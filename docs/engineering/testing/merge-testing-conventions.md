@@ -17,7 +17,9 @@ Every such test also follows [Testing conventions](testing-conventions.md). A pr
 - **Generate rounds of offline changes.** In each round, each phone makes a few changes without hearing the others, then some phones send and some hear back.
   - **Make sending and hearing optional in each round,** so a phone can stay offline across rounds.
   - **Keep a free walk of single steps beside the rounds,** for orders rounds don't make. For example, a phone hears in the middle of another's burst.
-- **Deliver what the real network can deliver:** in any order across phones, more than once, and late.
+- **Deliver what the real network can deliver:** in any order, more than once, late, cut short, and passed on by another phone.
+- **Sync copies in pairs, phone to phone as well as through the server,** when the design lets phones sync directly.
+- **Let any copy drop its log at any step,** when the design compacts.
 - **Generate the faults the design assumes away,** such as two tabs on one phone, or a reload between sending and hearing back. Then either handle each one, or keep a test that shows the code relies on its assumption.
 - **Make phones pick the same row often.** Choose among few people and items, and give the table's most common changes more weight.
 - **Generate a written value as given, not as a toggle of what the phone sees.** Two phones that see the same room toggle the same way, so they never write opposite values.
@@ -35,6 +37,20 @@ For example, in each round every phone makes up to four changes. A shuffled subs
 - **Check the state's own invariants after every step,** on the server and on every phone, not only once the run ends. For example: every claim points at a person and an item the room still lists.
 - **Check that a rebuild from the full log equals the state kept as changes arrive,** wherever the code keeps both.
 - **Compare an optimised merge with a plain one written to be obviously right,** wherever both exist.
+
+## Testing each production contract
+
+- **Give each contract in [Merge design](../merge-design.md#meet-each-production-contract) a test of its own,** named for what it promises.
+- **Test the contracts below as these bullets say:**
+  - **Sync by difference:** count the changes a message carries against the difference between the two copies' versions.
+  - **Compact safely:** check that a copy receiving sent changes reads the same as a whole-state merge of the two copies.
+  - **Grow with the rows:** rewrite one value hundreds of times, and check the stored size grows by digits only.
+  - **Stay fast:** build a room far larger than a real one, such as 1,000 people, within the default test timeout.
+  - **Check each change on its own:** generate ill-formed values, and check that the phone's later changes still apply.
+  - **Skip what it doesn't know:** apply a change of a kind the code doesn't name, read from JSON.
+  - **Never reuse a writer id:** merge two writes that share a stamp, in both orders.
+  - **Store exactly:** pass every copy through its storage format between steps.
+- **Plant one bug for each contract,** and check its test fails. List the bugs, and which tests caught each, in the pull request.
 
 ## Every pair, not a sample
 
