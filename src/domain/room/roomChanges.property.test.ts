@@ -10,27 +10,36 @@ import {
 } from '@/domain/receipt/roomSnapshot';
 
 import {
-  type Exchange,
-  type Room,
   type RoomChange,
-  type RoomChangeKind,
+  type RoomCopy,
+  type RoomIntent,
   type ShownRoom,
-  type Stamp,
-  applyChanges,
-  emptyRoom,
+  type SyncMessage,
+  type Version,
+  compact,
+  emptyCopy,
   isLater,
-  nextStamp,
+  isWellFormed,
+  mergeRooms,
+  messageFor,
   readRoom,
+  receive,
+  record,
 } from './roomChanges';
 
-// Phones that each keep the changes they made until the server has them, send them now and then,
-// and now and then hear the room back, as phones at a table with patchy signal do. The server
-// applies each change as it arrives, through the same `applyChange` the phones read with.
+// Copies of one room that merge as equals: three phones, and a server that only stores and
+// relays. Each phone makes changes offline, then copies sync in pairs, phone to phone as well as
+// through the server, over a network that may deliver twice, cut a delivery short, or shuffle it.
+// Any copy may drop its log, and then sends its whole room.
 
 const PHONES = 3;
-const PHONE_NAMES = ['phone-a', 'phone-b', 'phone-c'] as const;
+/** Copy 0 is the server; the rest are phones. */
+const NAMES = ['server', 'phone-a', 'phone-b', 'phone-c'] as const;
+const COPIES = NAMES.length;
 
-/** What happens on the phones in a room, in turn. */
+type Fault = 'none' | 'twice' | 'cut' | 'shuffled';
+
+/** What happens to the copies of a room, in turn. */
 type Happening =
   | { readonly kind: 'join'; readonly phone: number; readonly name: string }
   | { readonly kind: 'remove'; readonly phone: number; readonly which: number }
@@ -55,28 +64,39 @@ type Happening =
       readonly rate: number;
     }
   | { readonly kind: 'currency'; readonly phone: number; readonly currency: string }
-  | { readonly kind: 'addItem'; readonly phone: number }
+  | { readonly kind: 'addItem'; readonly phone: number; readonly name: string }
   | { readonly kind: 'deleteItem'; readonly phone: number; readonly which: number }
-  /** The phone sends every change it holds, as it does on reconnecting, even ones sent before. */
-  | { readonly kind: 'send'; readonly phone: number }
-  /** The phone hears the room back, and forgets the changes the server has. */
-  | { readonly kind: 'hear'; readonly phone: number };
+  /** Copy `to` asks copy `from` for what it lacks, over a network that may fail as `fault` says. */
+  | {
+      readonly kind: 'sync';
+      readonly to: number;
+      readonly from: number;
+      readonly fault: Fault;
+      readonly seed: number;
+    }
+  /** The copy drops its log, to save space. */
+  | { readonly kind: 'compact'; readonly copy: number };
 
 const phone = fc.nat({ max: PHONES - 1 });
-// Few names, so two phones often join with the same one, or with the name of someone removed.
-const name = fc.constantFrom('Bob', 'bob', 'Ana', 'Zoë', '李');
+// Few names, so two phones often join with the same one; blank ones make an ill-formed change.
+const name = fc.oneof(
+  { arbitrary: fc.constantFrom('Bob', 'bob', 'Ana', 'Zoë', '李'), weight: 9 },
+  fc.constantFrom('', '   '),
+);
 const currencyText = fc.constantFrom('EUR', 'GBP', 'USD');
-const rate = fc.constantFrom(0.85, 1.08, 150.5, 2);
+// A rate below zero makes an ill-formed change.
+const rate = fc.constantFrom(0.85, 1.08, 150.5, 2, -1);
 // Which person or item a change is about, from the few at the table, so phones often pick the same
-// one: with any whole number, a claim and an unclaim of one pair raced in 3.5% of runs.
+// one: with any whole number, a claim and an unclaim of one pair raced in 3.5% of runs on #448.
 const which = fc.nat({ max: 3 });
+const copyIndex = fc.nat({ max: COPIES - 1 });
 
 const changing = [
   fc.record({ kind: fc.constant('join' as const), phone, name }),
   fc.record({ kind: fc.constant('remove' as const), phone, which }),
   fc.record({ kind: fc.constant('rename' as const), phone, which, name }),
   // Claims weigh three times the rest, as the table's most common change; at one weight, a claim
-  // and an unclaim of one pair raced in under 5% of runs.
+  // and an unclaim of one pair raced in under 5% of runs on #448.
   {
     arbitrary: fc.record({
       kind: fc.constant('claim' as const),
@@ -89,21 +109,31 @@ const changing = [
   },
   fc.record({ kind: fc.constant('exchange' as const), phone, currency: currencyText, rate }),
   fc.record({ kind: fc.constant('currency' as const), phone, currency: currencyText }),
-  fc.record({ kind: fc.constant('addItem' as const), phone }),
+  fc.record({ kind: fc.constant('addItem' as const), phone, name }),
   fc.record({ kind: fc.constant('deleteItem' as const), phone, which }),
 ] as const;
-const happening: fc.Arbitrary<Happening> = fc.oneof(
-  ...changing,
-  { arbitrary: fc.record({ kind: fc.constant('send' as const), phone }), weight: 2 },
-  { arbitrary: fc.record({ kind: fc.constant('hear' as const), phone }), weight: 2 },
+
+const fault: fc.Arbitrary<Fault> = fc.oneof(
+  { arbitrary: fc.constant('none' as const), weight: 3 },
+  fc.constantFrom('twice' as const, 'cut' as const, 'shuffled' as const),
 );
-const phoneIndexes = Array.from({ length: PHONES }, (_, index) => index);
+/** A sync between two different copies, either of which may be a phone or the server. */
+const sync = fc
+  .record({ to: copyIndex, offset: fc.nat({ max: COPIES - 2 }), fault, seed: fc.nat() })
+  .map(({ to, offset, fault: failing, seed }) => ({
+    kind: 'sync' as const,
+    to,
+    from: (to + 1 + offset) % COPIES,
+    fault: failing,
+    seed,
+  }));
+const compaction = fc.record({ kind: fc.constant('compact' as const), copy: copyIndex });
+
 /**
- * A round at the table: each phone makes a few changes without hearing the others, then some
- * phones send, in any order, one maybe twice, and some hear back. A phone that doesn't send stays
- * offline into the next round. Changes made in one round are concurrent, which a random walk of
- * sends and hears rarely makes: measured on #448, it raced a rename and a removal of one person in
- * 0% of runs, and rounds in 22%.
+ * A round at the table: each phone makes a few changes without hearing the others, then copies
+ * sync in pairs, and maybe one drops its log. A phone left out of the syncs stays offline into the
+ * next round. Changes made in one round are concurrent, which a random walk rarely makes: measured
+ * on #448, it raced a rename and a removal of one person in 0% of runs, and rounds in 22%.
  */
 const round: fc.Arbitrary<readonly Happening[]> = fc
   .record({
@@ -111,56 +141,37 @@ const round: fc.Arbitrary<readonly Happening[]> = fc
       minLength: PHONES,
       maxLength: PHONES,
     }),
-    senders: fc.shuffledSubarray(phoneIndexes),
-    sentAgain: fc.option(phone),
-    hearers: fc.subarray(phoneIndexes),
+    syncs: fc.array(sync, { maxLength: 6 }),
+    compacted: fc.option(compaction, { freq: 3 }),
   })
-  .map(({ bursts, senders, sentAgain, hearers }) => [
+  .map(({ bursts, syncs, compacted }) => [
     ...bursts.flatMap((burst, index) => burst.map((what) => ({ ...what, phone: index }))),
-    ...[...senders, ...(sentAgain === null ? [] : [sentAgain])].map((index) => ({
-      kind: 'send' as const,
-      phone: index,
-    })),
-    ...hearers.map((index) => ({ kind: 'hear' as const, phone: index })),
+    ...syncs,
+    ...(compacted === null ? [] : [compacted]),
   ]);
-/** Rounds mostly, and sometimes a free walk of changes, sends and hears, for what rounds miss. */
+/** Rounds mostly, and sometimes a free walk of changes and syncs, for what rounds miss. */
 const happenings: fc.Arbitrary<readonly Happening[]> = fc.oneof(
   { arbitrary: fc.array(round, { maxLength: 6 }).map((rounds) => rounds.flat()), weight: 3 },
-  { arbitrary: fc.array(happening, { maxLength: 40 }), weight: 1 },
+  {
+    arbitrary: fc.array(
+      fc.oneof(...changing, { arbitrary: sync, weight: 3 }, { arbitrary: compaction, weight: 1 }),
+      { maxLength: 40 },
+    ),
+    weight: 1,
+  },
 );
-/** Changes only, so the phones never reach the server while they make them. */
-const offlineHappenings = fc.array(fc.oneof(...changing), { maxLength: 30 });
 
-type Phone = {
-  readonly name: string;
-  /** The room as this phone last heard it from the server. */
-  readonly heard: Room;
-  /** The changes this phone made that the server hadn't applied when it last heard. */
-  readonly unsent: readonly RoomChange[];
+/** A change, with what its phone showed and held when it made it. */
+type Made = { readonly change: RoomChange; readonly before: ShownRoom; readonly knew: Version };
+
+type World = {
+  readonly copies: readonly RoomCopy[];
+  readonly made: readonly Made[];
+  /** The network's faults and the sync patterns a run reached, for measuring the generator. */
+  readonly events: readonly string[];
 };
-
-/** A change written down, with the stamp it was made with. */
-type Named = { readonly id: ParticipantId; readonly name: string; readonly at: Stamp };
-
-/** What the phones did, to check the room against. */
-type Log = {
-  readonly joined: readonly ParticipantId[];
-  readonly removed: readonly ParticipantId[];
-  readonly named: readonly Named[];
-  readonly deleted: readonly ItemId[];
-  readonly exchanges: readonly Exchange[];
-  readonly changes: readonly RoomChange[];
-  readonly itemsAdded: number;
-  /** For each change, the ids of the changes its phone had applied when it made it. */
-  readonly knew: Readonly<Record<string, readonly string[]>>;
-  /** The id of each change each time a phone sent it. */
-  readonly sent: readonly string[];
-};
-
-type World = { readonly server: Room; readonly phones: readonly Phone[]; readonly log: Log };
 
 const eur = currencyCodeSchema.decode('EUR');
-const fries = itemIdSchema.parse('fries');
 
 function code(text: string): CurrencyCode {
   return currencyCodeSchema.decode(text);
@@ -172,309 +183,283 @@ function personId(made: number): ParticipantId {
   return createParticipantId(() => `00000000-0000-4000-8000-${digits}`);
 }
 
-const seated = [
-  { id: personId(901), name: 'Ana' },
-  { id: personId(902), name: 'Bob' },
-  { id: personId(903), name: 'Cleo' },
-] as const;
-
-/** The changes that open the room: two items, and three people already at the table. */
-const OPENING: readonly RoomChange[] = [
-  {
-    id: 'opening-fries',
-    at: { tick: 1, phone: 'server' },
-    kind: 'addItem',
-    item: fries,
-    name: 'Fries',
-  },
-  {
-    id: 'opening-wine',
-    at: { tick: 2, phone: 'server' },
-    kind: 'addItem',
-    item: itemIdSchema.parse('wine'),
-    name: 'Wine',
-  },
-  ...seated.map(({ id, name: seatedName }, index): RoomChange => ({
-    id: `opening-${seatedName}`,
-    at: { tick: 3 + index, phone: 'server' },
-    kind: 'join',
-    person: id,
-    name: seatedName,
-  })),
-];
-
-/**
- * The room as the server stores it between calls: written as JSON and read back, as a Convex
- * document is, so a value JSON can't hold shows up as a difference.
- */
-function stored(room: Room): Room {
-  // oxlint-disable-next-line typescript/no-unsafe-return -- stands in for Convex storage, reading back a value written from a Room on the line itself.
-  return JSON.parse(JSON.stringify(room));
+function itemId(made: number): ItemId {
+  return itemIdSchema.parse(`item-${String(made)}`);
 }
 
 /**
- * A room every phone has heard, with two items and three people, so phones change the same rows
+ * A copy as it's stored between steps: written as JSON and read back, as a Convex document or
+ * IndexedDB holds it, so a value JSON can't hold shows up as a difference.
+ */
+function stored(copy: RoomCopy): RoomCopy {
+  // oxlint-disable-next-line typescript/no-unsafe-return -- stands in for storage, reading back a value written from a RoomCopy on the line itself.
+  return JSON.parse(JSON.stringify(copy));
+}
+
+function copyAt(world: World, index: number): RoomCopy {
+  const copy = world.copies[index];
+  if (copy === undefined) throw new Error(`There is no copy ${String(index)}.`);
+  return copy;
+}
+
+function withCopy(world: World, index: number, copy: RoomCopy): readonly RoomCopy[] {
+  return world.copies.map((each, at) => (at === index ? stored(copy) : each));
+}
+
+/** `world` once copy `index` makes the change it means, if it means one. */
+function make(world: World, index: number, intent: RoomIntent | null): World {
+  if (intent === null) return world;
+  const copy = copyAt(world, index);
+  const next = record(copy, NAMES[index] ?? 'nobody', intent);
+  const change = next.log.at(-1);
+  if (change === undefined) throw new Error('record() logged no change.');
+  return {
+    ...world,
+    copies: withCopy(world, index, next),
+    made: [...world.made, { change, before: readRoom(copy.room), knew: copy.room.version }],
+  };
+}
+
+/**
+ * A room every copy has heard, with two items and three people, so phones change the same rows
  * from their first round. Starting with one item and nobody, two phones changed the same person
  * in under 1% of runs, measured on #448.
  */
 function opening(): World {
-  const server = stored(applyChanges(emptyRoom(eur), OPENING));
-  return {
-    server,
-    phones: PHONE_NAMES.map((phoneName) => ({ name: phoneName, heard: server, unsent: [] })),
-    log: {
-      joined: seated.map(({ id }) => id),
-      removed: [],
-      named: OPENING.flatMap((change) =>
-        change.kind === 'join' ? [{ id: change.person, name: change.name, at: change.at }] : [],
-      ),
-      deleted: [],
-      exchanges: [],
-      changes: [],
-      itemsAdded: 0,
-      knew: {},
-      sent: [],
-    },
-  };
+  const opened = [
+    { kind: 'currency', currency: eur },
+    { kind: 'addItem', item: itemIdSchema.parse('fries'), name: 'Fries' },
+    { kind: 'addItem', item: itemIdSchema.parse('wine'), name: 'Wine' },
+    { kind: 'join', person: personId(901), name: 'Ana' },
+    { kind: 'join', person: personId(902), name: 'Bob' },
+    { kind: 'join', person: personId(903), name: 'Cleo' },
+  ] as const satisfies readonly RoomIntent[];
+  const server = opened.reduce<World>((world, intent) => make(world, 0, intent), {
+    copies: NAMES.map(() => emptyCopy()),
+    made: [],
+    events: [],
+  });
+  const heard = receive(emptyCopy(), messageFor(copyAt(server, 0), {}));
+  return { ...server, copies: server.copies.map((each, at) => (at === 0 ? each : stored(heard))) };
 }
 
-/** The room as `on` shows it: what it heard, with the changes the server doesn't have yet. */
-function viewOf(on: Phone): Room {
-  return applyChanges(on.heard, on.unsent);
-}
-
-function withPhone(world: World, index: number, changed: Phone): readonly Phone[] {
-  return world.phones.map((each, at) => (at === index ? changed : each));
-}
-
-/** `world` once phone `index` makes `kind`, with `log` written down as it made it. */
-function make(
-  world: World,
-  index: number,
-  kind: RoomChangeKind,
-  log: (at: Stamp) => Partial<Log>,
-): World {
-  const on = world.phones[index];
-  if (on === undefined) throw new Error(`There is no phone ${String(index)}.`);
-  const at = nextStamp(viewOf(on).tick, on.name);
-  const change: RoomChange = { ...kind, id: `change-${String(world.log.changes.length)}`, at };
-  return {
-    ...world,
-    phones: withPhone(world, index, { ...on, unsent: [...on.unsent, change] }),
-    log: {
-      ...world.log,
-      ...log(at),
-      changes: [...world.log.changes, change],
-      knew: { ...world.log.knew, [change.id]: viewOf(on).applied },
-    },
-  };
-}
-
-/** Picks the `which`th of `list`, wrapped, or nothing from an empty list. */
-function pick<T>(list: readonly T[], which: number): T | undefined {
-  return list[which % Math.max(list.length, 1)];
-}
-
-/** Makes `what` happen in `world`. */
-function happen(world: World, what: Happening): World {
-  const on = world.phones[what.phone];
-  if (on === undefined) throw new Error(`There is no phone ${String(what.phone)}.`);
-  const shown = readRoom(viewOf(on));
-  const { log } = world;
+/** The change a phone that shows `shown` means by `what`, numbered `made`. */
+function intentOf(what: Happening, shown: ShownRoom, made: number): RoomIntent | null {
+  function person(n: number) {
+    return shown.people[n % Math.max(shown.people.length, 1)]?.id;
+  }
+  function item(n: number) {
+    return shown.items[n % Math.max(shown.items.length, 1)]?.id;
+  }
   switch (what.kind) {
-    case 'join': {
-      const id = personId(log.joined.length + 1);
-      return make(world, what.phone, { kind: 'join', person: id, name: what.name }, (at) => ({
-        joined: [...log.joined, id],
-        named: [...log.named, { id, name: what.name, at }],
-      }));
+    case 'join':
+      return { kind: 'join', person: personId(made), name: what.name };
+    case 'addItem':
+      return { kind: 'addItem', item: itemId(made), name: what.name };
+    case 'rename': {
+      const id = person(what.which);
+      return id === undefined ? null : { kind: 'rename', person: id, name: what.name };
     }
     case 'remove': {
-      const person = pick(shown.people, what.which);
-      if (person === undefined) return world;
-      return make(world, what.phone, { kind: 'remove', person: person.id }, () => ({
-        removed: [...log.removed, person.id],
-      }));
-    }
-    case 'rename': {
-      const person = pick(shown.people, what.which);
-      if (person === undefined) return world;
-      return make(
-        world,
-        what.phone,
-        { kind: 'rename', person: person.id, name: what.name },
-        (at) => ({ named: [...log.named, { id: person.id, name: what.name, at }] }),
-      );
-    }
-    case 'claim': {
-      const person = pick(shown.people, what.which);
-      const item = pick(shown.items, what.item);
-      if (person === undefined || item === undefined) return world;
-      return make(
-        world,
-        what.phone,
-        { kind: 'claim', item: item.id, person: person.id, claimed: what.claimed },
-        () => ({}),
-      );
-    }
-    case 'exchange': {
-      // As a phone writes a rate it fetched, from the receipt's currency it shows now.
-      const exchange: Exchange = {
-        base: shown.currency,
-        currency: code(what.currency),
-        rate: what.rate,
-        date: '2026-12-16',
-      };
-      return make(world, what.phone, { kind: 'exchange', exchange }, () => ({
-        exchanges: [...log.exchanges, exchange],
-      }));
-    }
-    case 'currency': {
-      // As the app does: the currency changes, and the exchange is written again from it, its
-      // rate cleared until one is fetched for the new currency.
-      const currency = code(what.currency);
-      const changed = make(world, what.phone, { kind: 'currency', currency }, () => ({}));
-      if (shown.exchange === null) return changed;
-      const exchange: Exchange = { ...shown.exchange, base: currency, rate: null, date: null };
-      return make(changed, what.phone, { kind: 'exchange', exchange }, () => ({
-        exchanges: [...changed.log.exchanges, exchange],
-      }));
-    }
-    case 'addItem': {
-      // Random on a real phone, so never the same twice.
-      const item = itemIdSchema.parse(`item-${String(log.itemsAdded + 1)}`);
-      return make(world, what.phone, { kind: 'addItem', item, name: 'Bread' }, () => ({
-        itemsAdded: log.itemsAdded + 1,
-      }));
+      const id = person(what.which);
+      return id === undefined ? null : { kind: 'remove', person: id };
     }
     case 'deleteItem': {
-      const item = pick(shown.items, what.which);
-      if (item === undefined) return world;
-      return make(world, what.phone, { kind: 'deleteItem', item: item.id }, () => ({
-        deleted: [...log.deleted, item.id],
-      }));
+      const id = item(what.which);
+      return id === undefined ? null : { kind: 'deleteItem', item: id };
     }
-    case 'send':
+    case 'claim': {
+      const id = person(what.which);
+      const on = item(what.item);
+      return id === undefined || on === undefined
+        ? null
+        : { kind: 'claim', item: on, person: id, claimed: what.claimed };
+    }
+    case 'currency':
+      return { kind: 'currency', currency: code(what.currency) };
+    case 'exchange':
       return {
-        ...world,
-        server: stored(applyChanges(world.server, on.unsent)),
-        log: { ...log, sent: [...log.sent, ...on.unsent.map((change) => change.id)] },
+        kind: 'exchange',
+        exchange: {
+          base: shown.currency ?? eur,
+          currency: code(what.currency),
+          rate: what.rate,
+          date: null,
+        },
       };
-    case 'hear':
-      return {
-        ...world,
-        phones: withPhone(world, what.phone, {
-          ...on,
-          heard: world.server,
-          unsent: on.unsent.filter((change) => !world.server.applied.includes(change.id)),
-        }),
-      };
+    case 'sync':
+    case 'compact':
+      return null;
   }
 }
 
-/** Every phone sends what it holds, then every phone hears the room back. */
-function settle(world: World): World {
-  const sent = world.phones.reduce(
-    (now, _phone, index) => happen(now, { kind: 'send', phone: index }),
-    world,
+/** `changes` in an order `seed` picks, one phone's changes no longer in the order it made them. */
+function shuffled(changes: readonly RoomChange[], seed: number): readonly RoomChange[] {
+  function key(index: number) {
+    return (Math.imul(index + 1, 2_654_435_761) ^ seed) >>> 0;
+  }
+  return changes
+    .map((change, index) => ({ change, key: key(index) }))
+    .toSorted((a, b) => a.key - b.key)
+    .map(({ change }) => change);
+}
+
+/** What arrives of `message` over a network that fails as `fault` says. */
+function deliveries(message: SyncMessage, fault: Fault, seed: number): readonly SyncMessage[] {
+  if (message.kind === 'whole') return fault === 'cut' ? [] : [message];
+  switch (fault) {
+    case 'none':
+      return [message];
+    case 'twice':
+      return [message, message];
+    case 'cut':
+      return [{ kind: 'changes', changes: message.changes.slice(0, message.changes.length / 2) }];
+    case 'shuffled':
+      return [{ kind: 'changes', changes: shuffled(message.changes, seed) }];
+  }
+}
+
+type Sync = Extract<Happening, { readonly kind: 'sync' }>;
+
+/** The faults and patterns one sync reached, for measuring the generator. */
+function syncEvents(what: Sync, message: SyncMessage): readonly string[] {
+  const changes = message.kind === 'changes' ? message.changes : [];
+  const reordered =
+    what.fault === 'shuffled' &&
+    shuffled(changes, what.seed).some((change, index) => change !== changes[index]);
+  return [
+    ...(message.kind === 'whole' ? ['a whole room sent'] : []),
+    ...(what.fault === 'twice' && changes.length > 0 ? ['a change delivered twice'] : []),
+    ...(what.fault === 'cut' && changes.length > 1 ? ['a delivery cut short'] : []),
+    ...(reordered ? ['a delivery out of order'] : []),
+    ...(what.to !== 0 && what.from !== 0 ? ['two phones syncing with each other'] : []),
+    ...(what.from !== 0 && changes.some(({ at }) => at.phone !== NAMES[what.from])
+      ? ['a phone passing on another phone’s change']
+      : []),
+  ];
+}
+
+function syncStep(world: World, what: Sync): World {
+  const message = messageFor(copyAt(world, what.from), copyAt(world, what.to).room.version);
+  const received = deliveries(message, what.fault, what.seed).reduce(
+    receive,
+    copyAt(world, what.to),
   );
-  return sent.phones.reduce(
-    (now, _phone, index) => happen(now, { kind: 'hear', phone: index }),
-    sent,
-  );
-}
-
-function run(world: World, what: readonly Happening[]): World {
-  return what.reduce(happen, world);
-}
-
-/** What every phone shows once the room has settled. */
-function shownOnEveryPhone(world: World): readonly ShownRoom[] {
-  return world.phones.map((each) => readRoom(viewOf(each)));
-}
-
-/** Orders by id, the same on every machine. */
-function byId(a: { readonly id: string }, b: { readonly id: string }): number {
-  return a.id < b.id ? -1 : 1;
-}
-
-/** `shown`, leaving out what depends on the order the server heard of people and items. */
-function whatever(shown: ShownRoom) {
   return {
-    people: shown.people.map(({ id, name: shownName }) => ({ id, name: shownName })).toSorted(byId),
-    items: shown.items
-      .map(({ id, claimedBy }) => ({ id, claimedBy: claimedBy.toSorted() }))
-      .toSorted(byId),
-    currency: shown.currency,
-    exchange: shown.exchange,
+    ...world,
+    copies: withCopy(world, what.to, received),
+    events: [...world.events, ...syncEvents(what, message)],
   };
 }
 
-describe('a room whose phones send their changes to a server now and then', () => {
-  it('reads the same on every phone, once each has sent and heard', () => {
+function step(world: World, what: Happening): World {
+  switch (what.kind) {
+    case 'sync':
+      return syncStep(world, what);
+    case 'compact':
+      return { ...world, copies: withCopy(world, what.copy, compact(copyAt(world, what.copy))) };
+    case 'join':
+    case 'remove':
+    case 'rename':
+    case 'claim':
+    case 'exchange':
+    case 'currency':
+    case 'addItem':
+    case 'deleteItem': {
+      const index = what.phone + 1;
+      const shown = readRoom(copyAt(world, index).room);
+      return make(world, index, intentOf(what, shown, world.made.length));
+    }
+  }
+}
+
+/** `world` once each of `what` happens, calling `each` with the world before and after each. */
+function run(
+  world: World,
+  what: readonly Happening[],
+  each: (before: World, after: World) => void = () => undefined,
+): World {
+  return what.reduce((before, happening) => {
+    const after = step(before, happening);
+    each(before, after);
+    return after;
+  }, world);
+}
+
+/** `world` once every copy has sent the server what it lacks, and heard back. */
+function settle(world: World): World {
+  const phoneCopies = NAMES.map((_, index) => index).slice(1);
+  const plain = { kind: 'sync' as const, fault: 'none' as const, seed: 0 };
+  return run(world, [
+    ...phoneCopies.map((from) => ({ ...plain, to: 0, from })),
+    ...phoneCopies.map((to) => ({ ...plain, to, from: 0 })),
+  ]);
+}
+
+type ChangeOf<K extends RoomChange['kind']> = Extract<RoomChange, { readonly kind: K }>;
+
+/** The well-formed changes of one kind the copies made. */
+function madeOf<K extends RoomChange['kind']>(world: World, kind: K): readonly ChangeOf<K>[] {
+  return world.made
+    .map(({ change }) => change)
+    .filter((change): change is ChangeOf<K> => change.kind === kind)
+    .filter(isWellFormed);
+}
+
+/** The latest of `changes`, or null when there are none. */
+function latestOf<T extends RoomChange>(changes: readonly T[]): T | null {
+  return changes.reduce<T | null>((a, b) => (a === null || isLater(b.at, a.at) ? b : a), null);
+}
+
+function settledView(world: World): ShownRoom {
+  return readRoom(copyAt(world, 0).room);
+}
+
+/** Whether `a` comes before `b` in `ids`. */
+function isBefore(ids: readonly string[], a: string, b: string): boolean {
+  return ids.indexOf(a) < ids.indexOf(b);
+}
+
+/** Expects every two ids listed both `then` and `now` to be in the same order in each. */
+function expectSameOrder(then: readonly string[], now: readonly string[]): void {
+  const both = then.filter((id) => now.includes(id));
+  both.forEach((a) => both.forEach((b) => expect(isBefore(now, a, b)).toBe(isBefore(then, a, b))));
+}
+
+describe('copies of a room that merge as equals', () => {
+  it('reads the same on every copy once each has synced through the server', () => {
     fc.assert(
       fc.property(happenings, (what) => {
-        const [first, ...rest] = shownOnEveryPhone(settle(run(opening(), what)));
-        rest.forEach((shown) => expect(shown).toStrictEqual(first));
+        const [first, ...rest] = settle(run(opening(), what)).copies.map(({ room }) => room);
+
+        rest.forEach((room) => expect(room).toEqual(first));
       }),
     );
   });
 
-  // The rule Yjs couldn't keep (docs/engineering/sync.meta.md, "An offline join can move
-  // people"): a join made offline was placed after the last person that phone knew of, so people
-  // who joined on other phones meanwhile could come after it, and change colour.
-  it('never moves anyone the server lists, nor changes their colour, whatever reaches it later', () => {
+  it('merges whole rooms to the same room in any order and grouping, and twice to the same', () => {
     fc.assert(
-      fc.property(happenings, happenings, (before, after) => {
-        const earlier = run(opening(), before);
-        const listed = readRoom(earlier.server).people.map(({ id, colourIdx }) => ({
-          id,
-          colourIdx,
-        }));
+      fc.property(happenings, copyIndex, (what, pick) => {
+        const rooms = run(opening(), what).copies.map(({ room }) => room);
+        const [a, b, c] = [0, 1, 2].map((n) => rooms[(pick + n) % COPIES] ?? emptyCopy().room);
+        if (a === undefined || b === undefined || c === undefined) throw new Error('No room.');
 
-        shownOnEveryPhone(settle(run(earlier, after))).forEach((shown) => {
-          const now = shown.people.map(({ id, colourIdx }) => ({ id, colourIdx }));
-          const stayed = listed.filter(({ id }) => now.some((person) => person.id === id));
-          expect(now.filter(({ id }) => stayed.some((person) => person.id === id))).toStrictEqual(
-            stayed,
-          );
-        });
+        expect(mergeRooms(a, b)).toEqual(mergeRooms(b, a));
+        expect(mergeRooms(mergeRooms(a, b), c)).toEqual(mergeRooms(a, mergeRooms(b, c)));
+        expect(mergeRooms(a, a)).toEqual(a);
       }),
     );
   });
 
-  it('lists people in the order the server heard of their joins, not the order they were made in', () => {
+  it('gives the room a whole-room merge gives when a copy sends only the changes another lacks', () => {
     fc.assert(
       fc.property(happenings, (what) => {
-        const settled = settle(run(opening(), what));
-        const joinedInTurn = settled.server.applied.flatMap((id) => {
-          const change = [...OPENING, ...settled.log.changes].find((made) => made.id === id);
-          return change?.kind === 'join' && !settled.log.removed.includes(change.person)
-            ? [change.person]
-            : [];
-        });
-        shownOnEveryPhone(settled).forEach((shown) => {
-          expect(shown.people.map(({ id }) => id)).toStrictEqual(joinedInTurn);
-        });
-      }),
-    );
-  });
-
-  // Places count everyone who joined, removed people included (docs/engineering/sync.md), so two
-  // people shown near each other can be seven places apart. Found by the seeded rounds on #448: the
-  // property checked positions in the shown list, which removals, rare before, made wrong.
-  it('gives no two people fewer than seven places apart the same colour', () => {
-    fc.assert(
-      fc.property(happenings, (what) => {
-        const { server } = settle(run(opening(), what));
-        const placed = readRoom(server).people.map(({ id, colourIdx }) => ({
-          colourIdx,
-          place: server.people[id]?.place ?? Number.NaN,
-        }));
-        placed.forEach((one, at) =>
-          placed.slice(at + 1).forEach((other) => {
-            if (Math.abs(one.place - other.place) < 7) {
-              expect(other.colourIdx).not.toBe(one.colourIdx);
+        const { copies } = run(opening(), what);
+        copies.forEach((to) =>
+          copies.forEach((from) => {
+            const message = messageFor(from, to.room.version);
+            if (message.kind === 'changes') {
+              expect(receive(to, message).room).toEqual(mergeRooms(to.room, from.room));
             }
           }),
         );
@@ -482,158 +467,219 @@ describe('a room whose phones send their changes to a server now and then', () =
     );
   });
 
-  it('reads the same whatever order the phones’ offline changes reach the server in, and however often', () => {
+  it('never changes the order of two people, or two items, a copy already lists', () => {
     fc.assert(
-      fc.property(
-        happenings,
-        offlineHappenings,
-        fc.shuffledSubarray([0, 1, 2], { minLength: PHONES, maxLength: PHONES }),
-        phone,
-        (before, offline, order, resent) => {
-          const offlineWorld = run(settle(run(opening(), before)), offline);
-          const batches = offlineWorld.phones.map((each) => each.unsent);
-          const inTurn = applyChanges(offlineWorld.server, batches.flat());
-          const shuffled = [...order, resent].reduce(
-            (room, index) => applyChanges(room, batches[index] ?? []),
-            offlineWorld.server,
-          );
-          expect(whatever(readRoom(shuffled))).toStrictEqual(whatever(readRoom(inTurn)));
-        },
-      ),
+      fc.property(happenings, (what) => {
+        run(opening(), what, (before, after) => {
+          before.copies.forEach((copy, index) => {
+            const then = readRoom(copy.room);
+            const now = readRoom(copyAt(after, index).room);
+            expectSameOrder(
+              then.people.map(({ id }) => id),
+              now.people.map(({ id }) => id),
+            );
+            expectSameOrder(
+              then.items.map(({ id }) => id),
+              now.items.map(({ id }) => id),
+            );
+          });
+        });
+      }),
     );
   });
 
-  it('changes nothing when the server gets a change it already has', () => {
+  it('lists each person after everyone their phone listed when they joined', () => {
     fc.assert(
       fc.property(happenings, (what) => {
         const settled = settle(run(opening(), what));
-        expect(applyChanges(settled.server, settled.log.changes.toReversed())).toStrictEqual(
-          settled.server,
+        const listed = settledView(settled).people.map(({ id }) => id);
+        settled.made.forEach(({ change, before }) => {
+          if (change.kind !== 'join' || !listed.includes(change.person)) return;
+          before.people
+            .filter(({ id }) => listed.includes(id))
+            .forEach(({ id }) => expect(isBefore(listed, id, change.person)).toBe(true));
+        });
+      }),
+    );
+  });
+
+  it('keeps the colour each person joined with, unlike any their phone listed while under seven', () => {
+    fc.assert(
+      fc.property(happenings, (what) => {
+        const settled = settle(run(opening(), what));
+        const shown = settledView(settled).people;
+        settled.made.forEach(({ change, before }) => {
+          if (change.kind !== 'join') return;
+          const person = shown.find(({ id }) => id === change.person);
+          if (person === undefined) return;
+
+          expect(person.colourIdx).toBe(change.colour);
+          if (before.people.length < 7) {
+            expect(before.people.map(({ colourIdx }) => colourIdx)).not.toContain(change.colour);
+          }
+        });
+      }),
+    );
+  });
+
+  it('lists exactly the people who joined, less those removed', () => {
+    fc.assert(
+      fc.property(happenings, (what) => {
+        const settled = settle(run(opening(), what));
+        const removed = new Set(madeOf(settled, 'remove').map(({ person }): string => person));
+        const expected = madeOf(settled, 'join')
+          .map(({ person }): string => person)
+          .filter((person) => !removed.has(person));
+
+        expect(settledView(settled).people.map(({ id }): string => id)).toStrictEqual(
+          expect.arrayContaining(expected),
         );
+        expect(settledView(settled).people).toHaveLength(expected.length);
       }),
     );
   });
 
-  it('lists exactly the people who joined and were not removed, each once, whatever their names', () => {
+  it('shows each person by their latest name', () => {
     fc.assert(
       fc.property(happenings, (what) => {
         const settled = settle(run(opening(), what));
-        const kept = settled.log.joined.filter((id) => !settled.log.removed.includes(id));
-        shownOnEveryPhone(settled).forEach((shown) => {
-          expect(shown.people.map(({ id }) => id).toSorted()).toStrictEqual(kept.toSorted());
+        const named = [...madeOf(settled, 'join'), ...madeOf(settled, 'rename')];
+        settledView(settled).people.forEach(({ id, name: shown }) => {
+          expect(shown).toBe(latestOf(named.filter(({ person }) => person === id))?.name);
         });
       }),
     );
   });
 
-  it('shows each person by the name of the latest join or rename of them, whatever order they arrived in', () => {
+  it('shows each claim as the latest claim or unclaim of that pair', () => {
     fc.assert(
       fc.property(happenings, (what) => {
         const settled = settle(run(opening(), what));
-        shownOnEveryPhone(settled).forEach((shown) => {
-          shown.people.forEach(({ id, name: shownName }) => {
-            const latest = settled.log.named
-              .filter((named) => named.id === id)
-              .reduce((a, b) => (isLater(b.at, a.at) ? b : a));
-            expect(shownName).toBe(latest.name);
+        const claims = madeOf(settled, 'claim');
+        const shown = settledView(settled);
+        shown.items.forEach((item) => {
+          shown.people.forEach((person) => {
+            const latest = latestOf(
+              claims.filter((claim) => claim.item === item.id && claim.person === person.id),
+            );
+            expect(item.claimedBy.includes(person.id)).toBe(latest?.claimed ?? false);
           });
         });
       }),
     );
   });
 
-  it('shows each claim as the latest claim or unclaim of that pair, whatever order they arrived in', () => {
+  it('shows the latest currency, and the latest exchange only while it’s from that currency', () => {
     fc.assert(
       fc.property(happenings, (what) => {
         const settled = settle(run(opening(), what));
-        const claims = settled.log.changes.filter(
-          (change): change is Extract<RoomChange, { readonly kind: 'claim' }> =>
-            change.kind === 'claim',
-        );
-        shownOnEveryPhone(settled).forEach((shown) => {
-          shown.items.forEach((item) => {
-            shown.people.forEach((person) => {
-              const latest = claims
-                .filter((claim) => claim.item === item.id && claim.person === person.id)
-                .reduce<(typeof claims)[number] | null>(
-                  (a, b) => (a === null || isLater(b.at, a.at) ? b : a),
-                  null,
-                );
-              expect(item.claimedBy.includes(person.id)).toBe(latest?.claimed ?? false);
-            });
-          });
-        });
-      }),
-    );
-  });
+        const currency = latestOf(madeOf(settled, 'currency'))?.currency ?? null;
+        const exchange = latestOf(madeOf(settled, 'exchange'))?.exchange ?? null;
+        const shown = settledView(settled);
 
-  it('shows no deleted item, and no claim by anyone removed', () => {
-    fc.assert(
-      fc.property(happenings, (what) => {
-        const settled = settle(run(opening(), what));
-        shownOnEveryPhone(settled).forEach((shown) => {
-          shown.items.forEach((item) => {
-            expect(settled.log.deleted).not.toContain(item.id);
-            settled.log.removed.forEach((id) => expect(item.claimedBy).not.toContain(id));
-          });
-        });
-      }),
-    );
-  });
-
-  it('reads the exchange as one phone wrote it, and only beside the receipt currency it is from', () => {
-    fc.assert(
-      fc.property(happenings, (what) => {
-        const settled = settle(run(opening(), what));
-        shownOnEveryPhone(settled).forEach((shown) => {
-          if (shown.exchange === null) return;
-          expect(settled.log.exchanges).toContainEqual(shown.exchange);
-          expect(shown.exchange.base).toBe(shown.currency);
-        });
+        expect(shown.currency).toBe(currency);
+        expect(shown.exchange).toStrictEqual(exchange?.base === currency ? exchange : null);
       }),
     );
   });
 });
 
-/** Checks the rules the room's tables keep whatever happens, on the server and on a phone. */
-function expectWellFormed(room: Room, changes: readonly RoomChange[]): void {
-  const people = Object.values(room.people);
-  const items = Object.values(room.items);
-  Object.keys(room.claims).forEach((key) => {
-    const [item, person] = key.split('::');
-    const claimant = people.find((each) => each.id === person);
-    const claimed = items.find((each) => each.id === item);
-    expect(claimant?.removed).toBe(false);
-    expect(claimed?.deleted).toBe(false);
+describe('what keeps copies of a room working for as long as the room lasts', () => {
+  it('keeps each copy’s log able to send every change it holds after the ones it dropped', () => {
+    fc.assert(
+      fc.property(happenings, (what) => {
+        run(opening(), what, (_, after) => {
+          after.copies.forEach(({ room, log, compacted }) => {
+            Object.entries(room.version).forEach(([writer, held]) => {
+              const from = compacted[writer] ?? 0;
+              const logged = log.filter(({ at }) => at.phone === writer).map(({ seq }) => seq);
+
+              expect(logged).toStrictEqual(
+                Array.from({ length: held - from }, (_, index) => from + index + 1),
+              );
+            });
+            log.forEach(({ at }) => expect(room.tick).toBeGreaterThanOrEqual(at.tick));
+          });
+        });
+      }),
+    );
   });
-  expect(new Set(people.map(({ place }) => place)).size).toBe(people.length);
-  expect(new Set(items.map(({ place }) => place)).size).toBe(items.length);
-  people.forEach(({ place }) => expect(place).toBeLessThan(room.nextPersonPlace));
-  items.forEach(({ place }) => expect(place).toBeLessThan(room.nextItemPlace));
-  expect(new Set(room.applied).size).toBe(room.applied.length);
-  changes
-    .filter((change) => room.applied.includes(change.id))
-    .forEach((change) => expect(change.at.tick).toBeLessThanOrEqual(room.tick));
+
+  it('sends another copy exactly the changes it lacks, and no others', () => {
+    fc.assert(
+      fc.property(happenings, (what) => {
+        const { copies } = run(opening(), what);
+        copies.forEach((to) =>
+          copies.forEach((from) => {
+            const message = messageFor(from, to.room.version);
+            if (message.kind === 'whole') return;
+            const lacking = Object.entries(from.room.version).reduce(
+              (sum, [writer, held]) => sum + Math.max(0, held - (to.room.version[writer] ?? 0)),
+              0,
+            );
+
+            expect(message.changes).toHaveLength(lacking);
+          }),
+        );
+      }),
+    );
+  });
+
+  it('keeps a room’s size to its rows, however often their values are rewritten', () => {
+    fc.assert(
+      fc.property(happenings, fc.integer({ min: 2, max: 200 }), (what, rewrites) => {
+        const start = settle(run(opening(), what));
+        const [ana] = settledView(start).people;
+        const [item] = settledView(start).items;
+        if (ana === undefined || item === undefined) return;
+        function rewrite(copy: RoomCopy, n: number): RoomCopy {
+          if (ana === undefined || item === undefined) return copy;
+          return record(
+            record(copy, 'phone-a', { kind: 'rename', person: ana.id, name: `Ana ${String(n)}` }),
+            'phone-a',
+            { kind: 'claim', item: item.id, person: ana.id, claimed: n % 2 === 0 },
+          );
+        }
+        function size(times: number) {
+          return JSON.stringify(
+            Array.from({ length: times }, (_, n) => n).reduce(rewrite, copyAt(start, 1)).room,
+          ).length;
+        }
+
+        // Only the digits of the latest tick, sequence number and name grow.
+        expect(size(rewrites) - size(1)).toBeLessThanOrEqual(12);
+      }),
+    );
+  });
+});
+
+/** What a change is about, to tell when two changes race on one row. */
+function rowOf(change: RoomChange): string {
+  switch (change.kind) {
+    case 'join':
+    case 'rename':
+    case 'remove':
+      return change.person;
+    case 'addItem':
+    case 'deleteItem':
+      return change.item;
+    case 'claim':
+      return `${change.item}::${change.person}`;
+    case 'currency':
+    case 'exchange':
+      return 'the exchange';
+  }
 }
 
-/** Whether neither phone had heard of the other's change when it made its own. */
-function concurrent(log: Log, a: RoomChange, b: RoomChange): boolean {
+/** Whether neither phone had applied the other's change when it made its own. */
+function concurrent(a: Made, b: Made): boolean {
   return (
-    a.at.phone !== b.at.phone &&
-    !(log.knew[b.id] ?? []).includes(a.id) &&
-    !(log.knew[a.id] ?? []).includes(b.id)
+    (a.knew[b.change.at.phone] ?? 0) < b.change.seq &&
+    (b.knew[a.change.at.phone] ?? 0) < a.change.seq
   );
 }
 
-function aboutPerson(change: RoomChange): ParticipantId | null {
-  return 'person' in change ? change.person : null;
-}
-
-function aboutItem(change: RoomChange): ItemId | null {
-  return 'item' in change ? change.item : null;
-}
-
-/** Each race on one row the rules decide, by the kinds of the two changes. */
+/** The races the rules decide: two changes made at once, by their kinds, on related rows. */
 const RACES: Readonly<Record<string, (a: RoomChange, b: RoomChange) => boolean>> = {
   'a rename and a removal of one person': (a, b) =>
     a.kind === 'rename' && b.kind === 'remove' && a.person === b.person,
@@ -646,71 +692,42 @@ const RACES: Readonly<Record<string, (a: RoomChange, b: RoomChange) => boolean>>
   'a claim and a deletion of the item': (a, b) =>
     a.kind === 'claim' && b.kind === 'deleteItem' && a.item === b.item,
   'a claim and an unclaim of one pair': (a, b) =>
-    a.kind === 'claim' &&
-    b.kind === 'claim' &&
-    a.person === b.person &&
-    a.item === b.item &&
-    a.claimed !== b.claimed,
+    a.kind === 'claim' && b.kind === 'claim' && rowOf(a) === rowOf(b) && a.claimed !== b.claimed,
   'two exchanges': (a, b) => a.kind === 'exchange' && b.kind === 'exchange',
   'a currency and an exchange': (a, b) => a.kind === 'currency' && b.kind === 'exchange',
   'two joins': (a, b) => a.kind === 'join' && b.kind === 'join',
+  'two items added': (a, b) => a.kind === 'addItem' && b.kind === 'addItem',
+  'a tie on ticks, on one row': (a, b) => a.at.tick === b.at.tick && rowOf(a) === rowOf(b),
 };
-
-/** Whether two changes are about the same person or item. */
-function sameRow([a, b]: readonly [RoomChange, RoomChange]): boolean {
-  return (
-    (aboutPerson(a) !== null && aboutPerson(a) === aboutPerson(b)) ||
-    (aboutItem(a) !== null && aboutItem(a) === aboutItem(b))
-  );
-}
 
 /** The races and faults a run reached. */
 function reached(what: readonly Happening[]): ReadonlySet<string> {
-  const { log, server } = settle(run(opening(), what));
-  const pairs = log.changes.flatMap((a) =>
-    log.changes.filter((b) => a !== b && concurrent(log, a, b)).map((b) => [a, b] as const),
+  const world = settle(run(opening(), what));
+  const pairs = world.made.flatMap((a, index) =>
+    world.made.slice(index + 1).flatMap((b) => (concurrent(a, b) ? [[a, b] as const] : [])),
   );
-  const races = Object.entries(RACES)
-    .filter(([, race]) => pairs.some(([a, b]) => race(a, b)))
-    .map(([label]) => label);
-  const lateOlder = pairs.some(
-    (pair) =>
-      sameRow(pair) &&
-      pair[0].at.tick < pair[1].at.tick &&
-      server.applied.indexOf(pair[0].id) > server.applied.indexOf(pair[1].id),
+  const races = Object.entries(RACES).flatMap(([race, is]) =>
+    pairs.some(([a, b]) => is(a.change, b.change) || is(b.change, a.change)) ? [race] : [],
   );
-  const tie = pairs.some((pair) => sameRow(pair) && pair[0].at.tick === pair[1].at.tick);
-  return new Set([
-    ...races,
-    ...(lateOlder ? ['an older write reaching the server after a newer one, on one row'] : []),
-    ...(tie ? ['a tie on ticks, on one row'] : []),
-    ...(new Set(log.sent).size < log.sent.length ? ['a change sent twice'] : []),
-  ]);
+  const illFormed = world.made.some(({ change }) => !isWellFormed(change))
+    ? ['an ill-formed change']
+    : [];
+  return new Set([...races, ...illFormed, ...world.events]);
 }
 
-describe('the rooms the phones are generated into', () => {
-  it('keeps the room well formed after every step, on the server and on every phone', () => {
-    fc.assert(
-      fc.property(happenings, (what) => {
-        what.reduce((world, happened) => {
-          const next = happen(world, happened);
-          const changes = [...OPENING, ...next.log.changes];
-          expectWellFormed(next.server, changes);
-          next.phones.forEach((each) => expectWellFormed(viewOf(each), changes));
-          return next;
-        }, opening());
-      }),
-    );
-  });
-
+describe('the rooms the copies are generated into', () => {
   // A race the generator stops reaching is a race no property tests, and every property still
-  // passes. Measured on #448, each was reached in 11% to 61% of runs; 5% of 1,000 leaves room for
-  // chance and still fails a generator that stops reaching one.
+  // passes. 5% of 1,000 runs leaves room for chance and still fails a generator that stops
+  // reaching one.
   it.each([
     ...Object.keys(RACES),
-    'an older write reaching the server after a newer one, on one row',
-    'a tie on ticks, on one row',
-    'a change sent twice',
+    'an ill-formed change',
+    'a whole room sent',
+    'a change delivered twice',
+    'a delivery cut short',
+    'a delivery out of order',
+    'two phones syncing with each other',
+    'a phone passing on another phone’s change',
   ])('reaches %s in at least 5% of runs', (race) => {
     // oxlint-disable-next-line property/no-random -- measures how often the generator reaches a race, over many runs, which no single replayable input can.
     const runs = fc.sample(happenings, 1000).map(reached);
