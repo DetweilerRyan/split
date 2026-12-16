@@ -44,6 +44,40 @@ Name two or three candidates, and always include the two baselines: writing it o
 
 Removing a dependency undoes the same steps in one change.
 
+## Checking for known advisories
+
+`npm run audit` fails on a high or critical advisory that `npm audit` reports in any dependency, dev ones included, unless [`allowed-advisories.json`](../../allowed-advisories.json) allows it. It says which ones reach what ships.
+
+- **Run it whenever a change touches `package.json` or `package-lock.json`,** with the [definition-of-done checks](../../AGENTS.md#definition-of-done), and say in the pull request that it passed. It isn't one of them, since a new advisory can fail it with no change to the repository.
+  - Wrong: adding `npm run audit` to `AGENTS.md`'s definition of done, or to `ci.yml`'s `Definition of done` job.
+- **The Audit workflow runs it daily,** and on each push to `main`, as [CI](ci.md#the-audit-workflow) says.
+- **When it fails, update the package past the advisory,** as [After approval](#after-approval) says, its exception for a security fix included. The fix may be only the lockfile, when the release that fixes it is in its parent's range.
+- **Allow an advisory only when the owner agrees,** under "For the owner to confirm": when no release fixes it, or when it can't reach this repository, such as a Windows-only one. Never allow one to make the check pass.
+  - Wrong: allowing `ws`'s high advisory to get a pull request through, when a release that fixes it is in its parents' ranges.
+- **An entry in `allowed-advisories.json`** is an object in its array, `[]` when nothing is allowed, with these fields, each a non-empty string:
+
+  | Field     | Holds                                                                    |
+  | :-------- | :----------------------------------------------------------------------- |
+  | `id`      | The advisory's GHSA id, as `npm audit` names it: `GHSA-xxxx-xxxx-xxxx`   |
+  | `package` | The package the advisory is in, as `npm audit` names it                  |
+  | `reason`  | Why it's allowed, and the issue tracking the fix when there is one       |
+  | `added`   | The day it was added, `YYYY-MM-DD`                                       |
+  | `expires` | The day the check starts failing on it again, 1 to 90 days after `added` |
+
+  ```json
+  [
+    {
+      "id": "GHSA-ghv9-86vm-4v8m",
+      "package": "cross-spawn",
+      "reason": "Windows-only, and the repository runs only on Linux and macOS. Fix tracked in #<n>.",
+      "added": "2026-12-16",
+      "expires": "2027-03-16"
+    }
+  ]
+  ```
+
+- **The check also fails on a malformed entry, an expired one, or one for an advisory `npm audit` no longer reports as high or critical.** Renew an expired entry only with a new reason, and the owner's agreement again. Remove one that no longer applies.
+
 ## Changing this document
 
 The reasons for these rules, their sources, and the cases behind them are in [dependencies.meta.md](dependencies.meta.md). Read it only when changing or questioning a rule here.

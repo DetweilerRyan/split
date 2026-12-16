@@ -1,0 +1,35 @@
+# Runs `npm run audit`: fails on a high or critical advisory in the dependencies that
+# allowed-advisories.json doesn't allow. Advisories appear with no change to the repository, so it
+# runs daily as well as on main. docs/engineering/ci.md says how it runs and what to do when it fails.
+name: Audit
+
+on:
+  schedule:
+    # Daily, at 06:17 UTC, off the hour when GitHub's scheduled runs queue up.
+    - cron: '17 6 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Dependency advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No npm ci: npm audit reads package-lock.json, and the script imports no package.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: Dependency advisories
+        run: npm run audit
