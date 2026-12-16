@@ -113,10 +113,9 @@ export function followSettling(
    * plays, what moved since `transitionFrom` still counts as moving.
    */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
-  function read(control: Element, at: PageNow, transitionFrom: number | null = null): boolean {
+  function read(control: Element, at: PageNow, transitionFrom: number | null): boolean {
     const box = boxOf(control);
-    const hidden =
-      box === null || covered(control, box, at) || animatedWithin(control, at.animated);
+    const hidden = unseen(control, box, at);
     const before = seen.get(control);
     const next =
       before === undefined
@@ -155,7 +154,7 @@ export function followSettling(
     readyAt(control: Element): number {
       // Read once more, so a move nothing woke the reads for still counts.
       const at = pageNow();
-      read(control, at);
+      read(control, at, null);
       loop.wake();
       // While a view transition plays, the page under it is already where it ends, and in Chromium
       // its boxes may not show a move on the transition's first frame: hold every control.
@@ -396,6 +395,12 @@ const SCROLL_KEYS: ReadonlySet<string> = new Set([
   'End',
   ' ',
 ]);
+
+/** Whether `control`, drawn at `box`, can't be seen: not drawn, moving or fading in, or covered. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+function unseen(control: Element, box: Box | null, at: PageNow): boolean {
+  return box === null || covered(control, box, at) || animatedWithin(control, at.animated);
+}
 
 /** Whether `control` is behind a modal dialog, or under a cover drawn over it. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.

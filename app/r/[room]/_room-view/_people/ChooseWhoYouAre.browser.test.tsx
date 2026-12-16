@@ -2,20 +2,22 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
+import { sheetRises } from '@/components/ui/Sheet.testing';
+
 import { ChooseWhoYouAre } from './ChooseWhoYouAre';
 import { anneMarie, bob, fivePeople } from './people.testing';
 
 async function renderSheet() {
   const handlers = { onClose: vi.fn(), onGone: vi.fn(), onSelect: vi.fn(), onPeople: vi.fn() };
+  const risen = sheetRises();
   const screen = await render(
     <ChooseWhoYouAre participants={fivePeople} youId={anneMarie.id} open {...handlers} />,
   );
   const sheet = screen.getByRole('dialog', { name: 'Who are you on this bill?' });
   // Taps only once the sheet has risen: a tap mid-rise can press on a row and lift on another,
-  // as WebKit's slower rise showed. The sheet is up once its last control is all on screen.
-  await expect
-    .element(sheet.getByRole('button', { name: 'People on this bill' }))
-    .toBeInViewport({ ratio: 1 });
+  // as WebKit's slower rise showed. Its last control is all on screen before then, since the
+  // sheet leaves room below it.
+  await risen;
   return { screen, sheet, ...handlers };
 }
 
