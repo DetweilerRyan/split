@@ -7,6 +7,10 @@ export type ToastState = {
   readonly pause: () => void;
   /** Lets the message clear again, after the time it had left. */
   readonly resume: () => void;
+  /** SPIKE (#442): whether a tap dismisses it; until then taps pass through it. */
+  readonly takesTaps?: boolean;
+  /** SPIKE (#442): clears the message at once. */
+  readonly dismiss?: () => void;
 };
 
 function noop() {
@@ -35,7 +39,7 @@ export const ToastContext = createContext<ToastState>({ message: '', pause: noop
  * it holds the message, such as one in a dialog closed from the keyboard, lets it clear again.
  */
 export function Toast({ over }: { readonly over: 'thePage' | 'aSheet' }) {
-  const { message, pause, resume } = useContext(ToastContext);
+  const { message, pause, resume, takesTaps = true, dismiss } = useContext(ToastContext);
   const holding = useRef(false);
   // The latest `resume`, so unmounting calls it, while a re-render with a new one doesn't.
   const latestResume = useRef(resume);
@@ -66,13 +70,16 @@ export function Toast({ over }: { readonly over: 'thePage' | 'aSheet' }) {
       // Right-aligned and as wide as its message, but never closer than 1rem to either edge, so a
       // long message wraps inside a phone's screen. In front of the page's own layers and of a
       // sheet sliding away, which is `z-50`; an open sheet is in the browser's top layer, above it.
-      className={`fixed right-4 bottom-4 z-[60] max-w-[calc(100vw-2rem)] ${over === 'thePage' ? '[view-transition-name:toast]' : ''}`}
+      className={`fixed right-4 bottom-4 z-[60] max-w-[calc(100vw-2rem)] ${over === 'thePage' ? '[view-transition-name:toast]' : ''} ${takesTaps ? '' : 'pointer-events-none'}`}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> is for the result of a calculation; this is a notice.
       role="status"
       aria-live="polite"
       aria-atomic="true"
       onPointerEnter={hold}
       onPointerLeave={release}
+      // SPIKE (#442): once it takes taps, a tap dismisses it and does nothing else.
+      // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- spike: a pointer-only dismissal; the toast clears itself for keyboard users.
+      onClick={() => dismiss?.()}
     >
       {message !== '' && (
         <p className="rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white shadow-lg">

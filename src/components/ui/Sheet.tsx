@@ -137,8 +137,11 @@ export function Sheet({
       }}
     >
       {/* The space above the sheet, part of the scrim; hidden from a screen reader, as above. */}
-      <div aria-hidden="true" className="h-full snap-start" onClick={close} />
-      <div className="mx-auto flex max-h-[calc(100dvh-2.5rem)] w-full max-w-lg snap-end flex-col rounded-t-3xl border border-b-0 border-slate-200 bg-white shadow-2xl">
+      <div aria-hidden="true" data-tap-target className="h-full snap-start" onClick={close} />
+      <div
+        data-sheet-panel
+        className="mx-auto flex max-h-[calc(100dvh-2.5rem)] w-full max-w-lg snap-end flex-col rounded-t-3xl border border-b-0 border-slate-200 bg-white shadow-2xl"
+      >
         <div
           aria-hidden="true"
           className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-slate-300"
