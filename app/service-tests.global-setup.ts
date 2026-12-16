@@ -4,13 +4,12 @@
 
 import { execFileSync } from 'node:child_process';
 
-import type { TestProject } from 'vitest/node';
-
 import {
   LIVEBLOCKS_DEV_SERVER_IMAGE,
   LIVEBLOCKS_DEV_SERVER_PORT,
   liveblocksDevServerExternalUrl,
-} from '../e2e/liveblocksDevServer';
+} from '@e2e/liveblocksDevServer';
+import type { TestProject } from 'vitest/node';
 
 // oxlint-disable-next-line ambient/no-global-declarations -- Vitest types `inject()` by augmenting `vitest`'s ProvidedContext; this adds only a URL string.
 declare module 'vitest' {

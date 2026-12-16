@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { LIVEBLOCKS_DEV_SECRET_KEY } from '@e2e/liveblocksDevServer';
 import { Liveblocks, LiveblocksError } from '@liveblocks/node';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import * as Y from 'yjs';
@@ -10,7 +11,6 @@ import { createRoomId } from '@/domain/room/roomId';
 import { createSessionUserId } from '@/domain/user/sessionUserId';
 import type { ServerEnv } from '@/env';
 
-import { LIVEBLOCKS_DEV_SECRET_KEY } from '../../../e2e/liveblocksDevServer';
 import {
   RoomServiceError,
   ServerNotSetUpError,

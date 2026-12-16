@@ -91,6 +91,20 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
   - **`./` and a private `./_<name>/` folder stay allowed,** the session's call: the owner's rule is about `../`, and the private-folder rule above keeps them relative.
   - **It needs no setting:** the `import` plugin was already on, and the rule reads the import string, so `@/` needs no resolver.
 
+### Imports from outside `src/` use the aliases
+
+- **The owner decided on [#411](https://github.com/DetweilerRyan/split/pull/411), on 2026-12-15:** `scripts/` stays relative, and the seven imports from app-side test code get a follow-up, [#419](https://github.com/DetweilerRyan/split/issues/419).
+- **#419 rewrote them on 2026-12-16,** with `main` at `978b0571`. Five reached `src/`: four in `e2e/` and one in `.storybook/preview.ts`. Two in `app/`'s service tests reached `e2e/liveblocksDevServer`.
+- **Each tool was run to see it resolve the aliases, on 2026-12-16.** A negative control pointed each import at a missing module and saw the tool fail:
+  - **Playwright 1.65.0 and playwright-bdd 9.2.1 read `tsconfig.json`'s `paths`** with no setting. `bddgen` loads the steps, and through them a runtime `@/` import in the screenplay. A missing `@/` module failed with "Cannot find package '@/domain'". `bddgen` also loaded an `@e2e/` import from the screenplay in a trial. `npm run test:e2e` then passed.
+  - **Vitest 5.0.5 needs each alias in `vitest.config.ts`'s `resolve.alias`.** With `@e2e` added there, `npm run test:service` passed, and a missing `@e2e/` module failed to load.
+  - **Storybook 11.0.3 resolved `@/` in `.storybook/preview.ts`,** through the `vite-tsconfig-paths` that `@storybook/nextjs-vite` bundles. A missing module failed the build with "Rollup failed to resolve import". No Storybook file imports `@e2e/`, so Storybook wasn't run with it.
+  - **`tsc`, rev-dep and oxCrap read `tsconfig.json`'s `paths`.** `tsc` and rev-dep's unresolved-imports check each reported a missing `@e2e/` module.
+- **`@e2e/*` was the session's call,** since tsconfig and Vitest were the only changes it needed. The alternative was keeping the two `app/` imports relative, three folders up from `app/api/_liveblocks/`.
+- **A root file's `./src/` and `./e2e/` imports stayed,** the session's call: they climb no folder, and #419 counted only `../` imports. On 2026-12-16, four root files imported that way, `next.config.ts` and `playwright.config.ts` among them.
+- **`.storybook/` joined `tsconfig.json`'s `include`.** TypeScript's `**` skips folders whose names start with a dot, so `tsc` hadn't checked `.storybook/`. Without `paths`, oxlint's type-aware rules saw `@/` imports there as error types, and `typescript/no-unsafe-call` failed.
+- **oxfmt sorts `@e2e/` with the packages,** not with `@/`. Its `internalPattern` defaults to `~/`, `@/` and `#`. Adding `@e2e/` would replace the default `sortImports` setting the owner chose on [#174](https://github.com/DetweilerRyan/split/issues/174), so #419 asked the owner instead.
+
 ### Shared folders are checked
 
 On 2026-11-24, [`scripts/check-shared-folders.ts`](../../scripts/check-shared-folders.ts) joined `npm run lint`, to fail a module in `src/components/` or `src/hooks/` that isn't imported from two or more folders. Before it, only review stopped a module one route uses from going there. Asked for on [#118](https://github.com/DetweilerRyan/split/issues/118), with the owner's choices [recorded there](https://github.com/DetweilerRyan/split/issues/118#issuecomment-7146409983):

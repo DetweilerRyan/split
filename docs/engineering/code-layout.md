@@ -30,6 +30,13 @@ The `app/`, `src/components/`, `src/hooks/` and `src/components/ui/` rows are UI
   - **Move it to `src/components/` or `src/hooks/`** when a second route needs it, not before. `npm run lint` fails a module there that isn't imported from two or more folders, not counting tests and test helpers, through [`scripts/check-shared-folders.ts`](../../scripts/check-shared-folders.ts).
   - **Import a module in another folder of `src/` through the `@/` alias,** such as `@/domain/<subject>/<module>`, from `app/` and from `src/` alike. Within `src/`, import relatively only from the same folder, as `./<module>`, or from a module's own private `_` folders below it. `npm run lint` refuses a `../` import anywhere in `src/`, tests and stories included, as [Dependency direction](dependency-direction.md#when-it-fails) says. Within `app/`, import another of its folders relatively, `../` included.
   - Wrong: `import { couponCode } from '../coupon/couponCode'` in `src/domain/basket/basketTotal.ts`. It reads `@/domain/coupon/couponCode`.
+  - **Import `src/` through `@/` from a folder outside it,** such as `e2e/` or `.storybook/`, as well.
+  - Wrong: `import { seatPlan } from '../../src/domain/table/seatPlan'` in `e2e/screenplay/<module>.ts`. It reads `@/domain/table/seatPlan`.
+  - **Import `e2e/` through `@e2e/` from a folder outside it,** such as `@e2e/<module>` from `app/`. Within `e2e/`, import relatively.
+  - **A file at the repository's root may import `./src/` and `./e2e/` relatively.**
+  - **Import relatively in `scripts/`,** which Node runs without `tsconfig.json`'s aliases.
+  - Wrong: `import { roundCents } from '@/utils/roundCents'` in `scripts/<script>.ts`. Node can't resolve it, so it reads `../src/utils/roundCents.ts`.
+  - **Give a new alias an entry in both `tsconfig.json`'s `paths` and `vitest.config.ts`'s `resolve.alias`.** The other tools read `tsconfig.json`.
 - **A generic UI primitive goes in `src/components/ui/`, even while one folder uses it.** `npm run lint` skips that folder.
   - **A primitive would fit any app unchanged,** such as a `Popover` or a `Tabs`.
   - **It imports nothing that knows the app:** no domain type, store, service, nor module from `app/`.

@@ -2,7 +2,7 @@
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
-import type { ReadonlyURL } from '../../src/utils/types/readonlyURL';
+import type { ReadonlyURL } from '@/utils/types/readonlyURL';
 
 export type McpSession = Pick<Client, 'callTool' | 'close'>;
 export type ToolResult = Awaited<ReturnType<Client['callTool']>>;

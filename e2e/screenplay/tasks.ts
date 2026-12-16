@@ -1,6 +1,7 @@
 import { expect, request } from '@playwright/test';
 
-import { parseRoomPath } from '../../src/domain/room/roomPath';
+import { parseRoomPath } from '@/domain/room/roomPath';
+
 import { liveblocksDevServerUrl } from '../liveblocksDevServer';
 import type { Actor, Notes, Task } from './actor';
 import {
