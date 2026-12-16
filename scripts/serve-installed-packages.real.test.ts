@@ -2,10 +2,14 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { createViteServer } from 'vitest/node';
 
-import { installedPackageFolder, serveInstalledPackages } from './serve-installed-packages';
+import {
+  type WarningRecord,
+  installedPackageFolder,
+  serveInstalledPackages,
+} from './serve-installed-packages';
 
 /**
  * A checkout whose `node_modules` holds an installed package and npm's `.package-lock.json`, with
@@ -40,7 +44,7 @@ async function startServer(root: string, withPlugin: boolean): Promise<string> {
     root,
     configFile: false,
     logLevel: 'silent',
-    plugins: withPlugin ? [serveInstalledPackages()] : [],
+    plugins: withPlugin ? [serveInstalledPackages({})] : [],
     server: { port: 0, host: '127.0.0.1' },
   });
   onTestFinished(async () => {
@@ -56,19 +60,18 @@ async function startServer(root: string, withPlugin: boolean): Promise<string> {
 
 /**
  * The warnings Vite's logger gives while a dev server rooted at `root`, with the plugin, starts.
- * The server closes before this returns.
+ * The plugin records what it warned about in `env`. The server closes before this returns.
  */
-async function warningsFor(root: string): Promise<readonly string[]> {
-  // The plugin records the folder it warned about here; this puts it back when the test ends.
-  vi.stubEnv('SPLITSMART_WARNED_PACKAGES_FOLDER', process.env.SPLITSMART_WARNED_PACKAGES_FOLDER);
-  onTestFinished(() => {
-    vi.unstubAllEnvs();
-  });
+async function warningsFor(
+  root: string,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the plugin records the folder it warned about here.
+  env: WarningRecord,
+): Promise<readonly string[]> {
   const warnings: string[] = [];
   const server = await createViteServer({
     root,
     configFile: false,
-    plugins: [serveInstalledPackages()],
+    plugins: [serveInstalledPackages(env)],
     customLogger: {
       info: () => undefined,
       warn: (message) => {
@@ -135,14 +138,15 @@ describe('serveInstalledPackages', () => {
 
   it("warns once that the packages are outside the checkout, so its lockfile isn't used", async () => {
     const { installed, worktree } = await checkoutWithWorktree();
-    expect(await warningsFor(worktree)).toEqual([
+    const env = {};
+    expect(await warningsFor(worktree, env)).toEqual([
       `Serving packages from ${installed}, outside this checkout; run npm ci here so they match this branch's lockfile.`,
     ]);
-    expect(await warningsFor(worktree)).toEqual([]);
+    expect(await warningsFor(worktree, env)).toEqual([]);
   });
 
   it("doesn't warn when the packages are the root's own", async () => {
     const { checkout } = await checkoutWithWorktree();
-    expect(await warningsFor(checkout)).toEqual([]);
+    expect(await warningsFor(checkout, {})).toEqual([]);
   });
 });
