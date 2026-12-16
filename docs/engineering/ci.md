@@ -10,6 +10,15 @@
 - **A failing run doesn't block merging.** The `guard on main` ruleset requires no status checks. It requires a pull request, linear history and a rebase merge, and blocks force-pushes and deletion.
 - **A pull request needs no CI run.** [Submitting work](../delivery/submitting-work.md#draft-until-done) says when to wait for one.
 
+## The Audit workflow
+
+[`.github/workflows/audit.yml`](../../.github/workflows/audit.yml) runs `npm run audit`, the check of known advisories that [Choosing and adding dependencies](dependencies.md#checking-for-known-advisories) describes. It isn't a definition-of-done check, so `ci.yml` doesn't run it.
+
+- **It runs daily at 06:17 UTC, on every push to `main`, and when run by hand,** from the Actions tab or with `gh workflow run audit.yml --ref <branch>`. A schedule runs on `main` only.
+- **It needs no secrets,** and reads only the repository.
+- **A failed run is the owner's notice of a new advisory.** GitHub emails it to whoever last changed the workflow's `cron` line, and turns the schedule off after 60 days with no activity in the repository. Run it by hand to turn it back on.
+- **When a run fails,** reproduce it with `npm run audit`, then follow [Checking for known advisories](dependencies.md#checking-for-known-advisories) in a pull request. Don't re-run it hoping it passes.
+
 ## The Firewall workflow
 
 [`.github/workflows/firewall.yml`](../../.github/workflows/firewall.yml) applies [`vercel/firewall.json`](../../vercel/firewall.json) as the Vercel project's whole firewall configuration. It runs when either file changes on `main`, and can be run by hand on `main`.

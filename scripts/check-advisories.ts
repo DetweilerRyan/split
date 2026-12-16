@@ -1,0 +1,270 @@
+#!/usr/bin/env node
+// Fails when `npm audit` reports a high or critical advisory in the dependencies, dev ones
+// included, that allowed-advisories.json doesn't allow. It also fails on an entry of that file that
+// is malformed, has expired, or allows an advisory npm audit no longer reports as high or
+// critical. It says which advisories reach what ships, from a second audit with `--omit=dev`.
+// `npm run audit` runs it from the repository root, and so does the Audit workflow, daily.
+// docs/engineering/dependencies.md says when to run it, what to do when it fails, and the allow
+// list's format. Why it works this way is in docs/engineering/dependencies.meta.md, under
+// "Checking for known advisories"; read that only when changing or questioning the script.
+//
+// Usage: node scripts/check-advisories.ts
+// Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
+// namespaces or parameter properties.
+
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** The allow list, from the repository root. */
+export const ALLOW_LIST = 'allowed-advisories.json';
+
+/** The most days an allow-list entry may run, from the day it was added to its expiry. */
+export const MAX_DAYS = 90;
+
+/** The severities the check fails on. Moderate and low ones are left to the person updating. */
+const FAILING: readonly string[] = ['high', 'critical'];
+
+/** One advisory npm audit reports in one package. */
+export type Advisory = {
+  readonly id: string;
+  readonly package: string;
+  readonly severity: string;
+  readonly title: string;
+  readonly url: string;
+};
+
+/** An allow-list entry, as docs/engineering/dependencies.md describes it. */
+export type Allowed = {
+  readonly id: string;
+  readonly package: string;
+  readonly reason: string;
+  readonly added: string;
+  readonly expires: string;
+};
+
+const GHSA = /^GHSA(-[0-9a-z]{4}){3}$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The GHSA id at the end of an advisory's GitHub URL, or '' when it has none. */
+function ghsaOf(url: string): string {
+  const id = url.split('/').at(-1) ?? '';
+  return GHSA.test(id) ? id : '';
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/**
+ * The high and critical advisories in `npm audit --json`'s report, one per id and package, sorted.
+ * Each package's `via` holds an object for each advisory in the package itself, and a name for
+ * each dependency that brings one in; the names are left out, since that package reports its own.
+ */
+export function advisoriesIn(report: unknown): readonly Advisory[] {
+  const vulnerabilities = isRecord(report) ? report.vulnerabilities : undefined;
+  if (!isRecord(vulnerabilities)) return [];
+  const found = new Map<string, Advisory>();
+  for (const entry of Object.values(vulnerabilities)) {
+    const via = isRecord(entry) ? entry.via : undefined;
+    for (const item of Array.isArray(via) ? via : []) {
+      if (!isRecord(item)) continue;
+      const url = text(item.url);
+      const advisory: Advisory = {
+        id: ghsaOf(url) === '' ? url : ghsaOf(url),
+        package: text(item.name),
+        severity: text(item.severity),
+        title: text(item.title),
+        url,
+      };
+      if (FAILING.includes(advisory.severity)) {
+        found.set(`${advisory.id} ${advisory.package}`, advisory);
+      }
+    }
+  }
+  return [...found.values()].sort((a, b) => {
+    const byPackage = a.package.localeCompare(b.package, 'en');
+    return byPackage === 0 ? a.id.localeCompare(b.id, 'en') : byPackage;
+  });
+}
+
+/** Whether `date` is a real calendar date written as YYYY-MM-DD. */
+function isDate(date: string): boolean {
+  if (!ISO_DATE.test(date)) return false;
+  try {
+    return Temporal.PlainDate.from(date, { overflow: 'reject' }).toString() === date;
+  } catch {
+    return false;
+  }
+}
+
+/** What is wrong with an allow-list entry, at its index, or nothing when it's well formed. */
+function entryProblems(entry: unknown, index: number): readonly string[] {
+  const where = `${ALLOW_LIST}'s entry ${index + 1}`;
+  if (!isRecord(entry)) return [`${where} isn't an object.`];
+  const missing = ['id', 'package', 'reason', 'added', 'expires'].filter(
+    (field) => text(entry[field]).trim() === '',
+  );
+  if (missing.length > 0) return [`${where} has no ${missing.join(', ')}.`];
+  const id = text(entry.id);
+  const added = text(entry.added);
+  const expires = text(entry.expires);
+  const named = `${where}, ${id} in ${text(entry.package)},`;
+  const problems: string[] = [];
+  if (!GHSA.test(id))
+    problems.push(`${named} has an id that isn't a GHSA id, GHSA-xxxx-xxxx-xxxx.`);
+  for (const [key, date] of [
+    ['added', added],
+    ['expires', expires],
+  ] as const) {
+    if (!isDate(date)) problems.push(`${named} has an ${key} date that isn't YYYY-MM-DD: ${date}.`);
+  }
+  if (problems.length > 0) return problems;
+  const days = Temporal.PlainDate.from(added).until(expires).days;
+  if (days < 1 || days > MAX_DAYS) {
+    return [`${named} must expire 1 to ${MAX_DAYS} days after it was added, not ${days}.`];
+  }
+  return [];
+}
+
+/** The allow list's entries, or what is wrong with it. */
+export function parseAllowList(
+  json: string,
+): { readonly entries: readonly Allowed[] } | { readonly errors: readonly string[] } {
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch (error) {
+    return { errors: [`${ALLOW_LIST} isn't valid JSON: ${String(error)}`] };
+  }
+  if (!Array.isArray(value)) return { errors: [`${ALLOW_LIST} must hold an array of entries.`] };
+  const errors = value.flatMap((entry, index) => entryProblems(entry, index));
+  if (errors.length > 0) return { errors };
+  return {
+    entries: value.filter(isRecord).map((entry) => ({
+      id: text(entry.id),
+      package: text(entry.package),
+      reason: text(entry.reason),
+      added: text(entry.added),
+      expires: text(entry.expires),
+    })),
+  };
+}
+
+function key(item: { readonly id: string; readonly package: string }): string {
+  return `${item.id} ${item.package}`;
+}
+
+/** What the check found: what fails it, and the allowed advisories that are still reported. */
+export type Findings = { readonly errors: readonly string[]; readonly allowed: readonly string[] };
+
+/**
+ * Checks the advisories against the allow list on `today`, a YYYY-MM-DD date. `shipping` holds
+ * the advisories that also reach what ships, from the audit with `--omit=dev`. An entry expires at
+ * the start of its `expires` day.
+ */
+export function check(
+  advisories: readonly Advisory[],
+  shipping: readonly Advisory[],
+  entries: readonly Allowed[],
+  today: string,
+): Findings {
+  const ships = new Set(shipping.map(key));
+  const allowedKeys = new Set(entries.map(key));
+  const reported = new Set(advisories.map(key));
+  const unallowed = advisories
+    .filter((advisory) => !allowedKeys.has(key(advisory)))
+    .map(
+      (advisory) =>
+        `${advisory.severity} advisory ${advisory.id} in ${advisory.package}, ` +
+        `${ships.has(key(advisory)) ? 'which ships' : 'a dev dependency'}: ${advisory.title} ${advisory.url}`,
+    );
+  const expired = entries
+    .filter((entry) => entry.expires <= today)
+    .map(
+      (entry) =>
+        `${ALLOW_LIST}'s entry for ${entry.id} in ${entry.package} expired on ${entry.expires}. ` +
+        'Update the package past the advisory, or give the entry a new reason, date and expiry.',
+    );
+  const stale = entries
+    .filter((entry) => !reported.has(key(entry)))
+    .map(
+      (entry) =>
+        `${ALLOW_LIST} allows ${entry.id} in ${entry.package}, which npm audit no longer reports ` +
+        'as high or critical. Remove the entry.',
+    );
+  const advice =
+    unallowed.length > 0
+      ? [
+          'Update each package past its advisory, as docs/engineering/dependencies.md says. When ' +
+            `that can't be done, or the advisory doesn't apply, ask the owner to allow it in ${ALLOW_LIST}.`,
+        ]
+      : [];
+  return {
+    errors: [...unallowed, ...advice, ...expired, ...stale],
+    allowed: entries
+      .filter((entry) => entry.expires > today && reported.has(key(entry)))
+      .map(
+        (entry) =>
+          `Allowed until ${entry.expires}: ${entry.id} in ${entry.package}. ${entry.reason}`,
+      ),
+  };
+}
+
+/** `npm audit --json`'s report, with `args` added, or its error when it gave none. */
+function audit(args: readonly string[]): { readonly report: unknown } | { readonly error: string } {
+  const result = spawnSync('npm', ['audit', '--json', ...args], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  // npm audit exits 1 when it finds any advisory, so only a report without its list is an error.
+  try {
+    const report: unknown = JSON.parse(result.stdout);
+    if (isRecord(report) && isRecord(report.vulnerabilities)) return { report };
+  } catch {
+    // Not JSON: reported below with what npm printed.
+  }
+  const output = `${result.stdout}${result.stderr}`.trim();
+  const shown = output === '' ? `It exited with ${result.status ?? result.signal}.` : output;
+  return { error: `${['npm audit --json', ...args].join(' ')} gave no report:\n${shown}` };
+}
+
+function run(): number {
+  const path = join(process.cwd(), ALLOW_LIST);
+  if (!existsSync(path)) {
+    console.error(`${ALLOW_LIST} is missing. It holds an array, [] when nothing is allowed.`);
+    return 1;
+  }
+  const allowList = parseAllowList(readFileSync(path, 'utf8'));
+  if ('errors' in allowList) {
+    for (const error of allowList.errors) console.error(error);
+    return 1;
+  }
+  const all = audit([]);
+  if ('error' in all) {
+    console.error(all.error);
+    return 1;
+  }
+  const shipped = audit(['--omit=dev']);
+  if ('error' in shipped) {
+    console.error(shipped.error);
+    return 1;
+  }
+  const { errors, allowed } = check(
+    advisoriesIn(all.report),
+    advisoriesIn(shipped.report),
+    allowList.entries,
+    Temporal.Now.plainDateISO('UTC').toString(),
+  );
+  for (const line of allowed) console.log(line);
+  for (const error of errors) console.error(error);
+  if (errors.length > 0) return 1;
+  console.log(`npm audit reports no high or critical advisory that ${ALLOW_LIST} doesn't allow.`);
+  return 0;
+}
+
+if (import.meta.main) process.exitCode = run();
