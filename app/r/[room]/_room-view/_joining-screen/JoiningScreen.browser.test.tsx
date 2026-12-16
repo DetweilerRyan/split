@@ -185,7 +185,9 @@ describe('JoiningScreen', () => {
 
   it('joins at once as another person with the name, as typed, on no', async () => {
     const { screen, joinWith, onJoinAs, onJoinWithNewName } = await renderScreen();
+    const risen = sheetRises();
     await joinWith('bob');
+    await risen;
     await userEvent.click(screen.getByRole('button', { name: 'No, join as another bob' }));
     expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('bob', 'forget');
     expect(onJoinAs).not.toHaveBeenCalled();
@@ -197,6 +199,7 @@ describe('JoiningScreen', () => {
       ...online,
       people: [alice, bob, secondBob],
     });
+    const risen = sheetRises();
     await joinWith('Bob 2');
     const sheet = screen.getByRole('dialog', {
       name: "There's already a Bob 2 on this receipt. Is that you?",
@@ -204,12 +207,14 @@ describe('JoiningScreen', () => {
     await expect
       .element(sheet.getByText(/^If you're someone else/))
       .toHaveTextContent("If you're someone else, you'll show as Bob 3.");
+    await risen;
     await userEvent.click(sheet.getByRole('button', { name: 'No, join as another Bob' }));
     expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'forget');
   });
 
   it('says the name you would show as again when someone else with the name joins while it asks', async () => {
     const { screen, joinWith, show, onJoinWithNewName } = await renderScreen();
+    const risen = sheetRises();
     await joinWith('Bob');
     const secondBob = { ...participantNamed('Bob', 2), id: personIdFor('second bob'), number: 2 };
     await show({ ...online, people: [alice, bob, secondBob] });
@@ -217,6 +222,7 @@ describe('JoiningScreen', () => {
     await expect
       .element(sheet.getByText(/^If you're someone else/))
       .toHaveTextContent("If you're someone else, you'll show as Bob 3.");
+    await risen;
     await userEvent.click(sheet.getByRole('button', { name: 'No, join as another Bob' }));
     expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'forget');
   });
@@ -227,12 +233,14 @@ describe('JoiningScreen', () => {
       ...online,
       people: [alice, bob, secondBob],
     });
+    const risen = sheetRises();
     await joinWith('Bob 2');
     await show({ ...online, people: [alice, { ...secondBob, number: null }] });
     const sheet = screen.getByRole('dialog');
     await expect
       .element(sheet.getByText(/^If you're someone else/))
       .toHaveTextContent("If you're someone else, you'll show as Bob 2.");
+    await risen;
     await userEvent.click(sheet.getByRole('button', { name: 'No, join as another Bob' }));
     expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'forget');
   });
@@ -643,7 +651,9 @@ describe('JoiningScreen', () => {
     it('asks again in the sheet when the name is kept, then joins as another Bob on no', async () => {
       const { screen, onJoinWithNewName } = await renderScreen(online, 'Bob');
       await userEvent.click(screen.getByRole('button', { name: "No, I'm a different Bob" }));
+      const risen = sheetRises();
       await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+      await risen;
       await userEvent.click(screen.getByRole('button', { name: 'No, join as another Bob' }));
       expect(onJoinWithNewName).toHaveBeenCalledExactlyOnceWith('Bob', 'forget');
     });
