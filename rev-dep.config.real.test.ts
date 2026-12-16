@@ -238,6 +238,19 @@ describe('.rev-dep.config.jsonc', () => {
     },
   );
 
+  // `ruled` holds app/browser-tests.setup.ts for its own rule, and it's a setup file too, so no
+  // case above leaves the setup files' glob matching nothing. Dropping both setup files leaves three
+  // globs matching nothing: the setup files' in two rules, and app/browser-tests.setup.ts's.
+  it('fails when no file matches the setup files’ glob, so it can’t quietly stop applying', () => {
+    const rest = Object.fromEntries(
+      Object.entries(layout).filter(([key]) => !key.endsWith('.setup.ts')),
+    );
+    const { status, output } = check({ 'scripts/other.ts': keep }, rest);
+
+    expect(output).toContain('Config lint: 3 error(s)');
+    expect(status).toBe(1);
+  });
+
   it('leaves files outside the ruled folders free to import from anywhere', () => {
     const { status } = check({
       ...target('src/x'),
