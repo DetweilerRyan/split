@@ -37,6 +37,11 @@ describe('problems', () => {
       '<link rel="stylesheet" href="/node_modules/@fontsource/fraunces/600-italic.css" />\n',
     ],
     ['an import', 'src/fonts.ts', "import '@fontsource/fraunces/600-italic.css';\n"],
+    [
+      'a variable package',
+      'src/fonts.ts',
+      "import '@fontsource-variable/fraunces/wght-italic.css';\n",
+    ],
   ])('fails %s', (_way, file, text) => {
     expect(problems([{ file, text }])).toStrictEqual([
       `${file} names a Fontsource package. Only ${PACKAGED_FONTS} may load them, for browser ` +

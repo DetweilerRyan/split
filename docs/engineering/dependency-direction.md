@@ -99,7 +99,10 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **Our own layers passed on through a file outside `app/` and `src/`,** such as a module under `scripts/` or `e2e/` that re-exports `src/sync/` for code below a root to import. The rules check only who imports a file directly, and cover only `app/` and `src/`.
 - **A file in a folder named like an exempt file,** such as `app/x/page.tsx/evil.ts`. rev-dep matches each name against folders too, so the file counts as a page in every rule: it may import our own layers, and only what may import a page may import it.
 - **That a root is its container's only caller,** as [React](react.md#containers) asks. The rules check who imports a root, not who renders the container.
-- **Which npm packages a folder uses,** as long as `package.json` declares them. Only the `.oxlintrc.json` overrides above check that, for `src/domain/`, `src/services/` and `app/`.
+- **Which npm packages a folder uses,** as long as `package.json` declares them. The `.oxlintrc.json` overrides above check that for `src/domain/`, `src/services/` and `app/`. rev-dep's `@fontsource/*` rule checks one family of packages in every file.
+- **A Fontsource path that `check-packaged-fonts.ts` can't see.** rev-dep still refuses a JavaScript or TypeScript import of the packages in every file. The script misses:
+  - files it doesn't read: `.cjs`, `.cts`, `.scss`, `.html` and `.mdx` files, `public/`, and root files such as `instrumentation-client.ts`;
+  - a path written as `%40fontsource`, or built from parts.
 
 A type handed on with no import would get past these rules too. [`ambient/no-global-declarations`](../../scripts/lint/ambient.readme.md) and `tsconfig.json`'s `"moduleDetection": "force"` close each such route; the rule's README says which closes what, and what neither checks.
 
