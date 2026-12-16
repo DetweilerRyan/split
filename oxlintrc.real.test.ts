@@ -467,8 +467,8 @@ const platformGlobals = [
 ];
 const rootGlobals = [...globalObjects, ...browserGlobals, ...platformGlobals];
 // The browser globals whose names read like a local's, from #437: ESLint's
-// confusing-browser-globals list, less the names TypeScript's DOM library doesn't declare, plus
-// `origin`. Every file names one through `window`, so a bare name is a slip.
+// confusing-browser-globals list, less the obsolete `opera`, `defaultStatus` and `defaultstatus`,
+// plus `origin`. Every file names one through `window`, so a bare name is a slip.
 const mistakableGlobals = [
   'addEventListener',
   'blur',
@@ -477,6 +477,7 @@ const mistakableGlobals = [
   'confirm',
   'event',
   'external',
+  'find',
   'focus',
   'frameElement',
   'frames',
@@ -1041,8 +1042,10 @@ describe('.oxlintrc.json’s mistakable browser globals (#437)', () => {
     'e2e/steps/room.ts',
     'e2e/thisMachine.test.ts',
     'scripts/tool.ts',
-    '.storybook/preview.tsx',
+    '.storybook/preview.ts',
     'vitest.config.ts',
+    'postcss.config.js',
+    'scripts/tool.mjs',
   ];
 
   it('refuses a bare stop(); in src/, and says to write window.stop if that’s meant', () => {
@@ -1052,8 +1055,21 @@ describe('.oxlintrc.json’s mistakable browser globals (#437)', () => {
 
     expect(status).toBe(1);
     expect(output).toContain(
-      "src/components/ui/Sheet.testing.tsx:2:3: Unexpected use of 'stop'. Nothing in scope is named stop, so this is the browser's window.stop. Write window.stop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md).",
+      "src/components/ui/Sheet.testing.tsx:2:3: Unexpected use of 'stop'. Nothing in scope is named stop, so this is the global stop (window.stop in a browser). Write window.stop if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md).",
     );
+  });
+
+  it('says below a root, where window is refused too, to take the global from the root', () => {
+    const { status, output } = runOxlint({
+      'src/components/ui/Sheet.tsx': 'export function rises(): void {\n  stop();\n}\n',
+      'src/domain/split.ts': 'export function split(): void {\n  stop();\n}\n',
+    });
+    const message =
+      "Unexpected use of 'stop'. Nothing in scope is named stop, so this is the global stop (window.stop in a browser), which only a composition root may name. Declare or import the local you meant, or take it from the root (core and shell, docs/engineering/code-design-principles.md).";
+
+    expect(status).toBe(1);
+    expect(output).toContain(`src/components/ui/Sheet.tsx:2:3: ${message}`);
+    expect(output).toContain(`src/domain/split.ts:2:3: ${message}`);
   });
 
   it('refuses each mistakable global, bare, in every kind of file', () => {
@@ -1091,9 +1107,13 @@ describe('.oxlintrc.json’s mistakable browser globals (#437)', () => {
       readonly rules: Rules;
       readonly overrides: readonly { readonly rules: Rules }[];
     };
-    const lists = [rules, ...overrides.map((override) => override.rules)]
-      .map((set) => set['no-restricted-globals'])
-      .filter((list) => list !== undefined);
+    // Any key that names the rule, `eslint/no-restricted-globals` included, so a prefixed key in a
+    // later override can't drop the list unseen.
+    const lists = [rules, ...overrides.map((override) => override.rules)].flatMap((set) =>
+      Object.entries(set)
+        .filter(([key]) => key.endsWith('no-restricted-globals'))
+        .map(([, list]) => list ?? []),
+    );
 
     expect(lists).toHaveLength(4);
     for (const list of lists) {
