@@ -38,6 +38,7 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
 
 `npm run lint` checks several of these rules in every `*.property.test.ts`, through the local plugin [`property/*`](../../../scripts/lint/property.readme.md). Its README lists what each rule reports and what to write instead.
 
+- **For code that merges changes several phones make at once,** also follow [Merge testing conventions](merge-testing-conventions.md), which say how to simulate the phones.
 - **Generate every way the input can be written, not just its plainest form.** List the rules the code decides, from its issue's decisions or its README, and give the arbitrary a dimension for each:
   - **where the thing lives,** such as in the file or imported from another;
   - **the forms it can take,** such as wrappers, casts or aliases;
