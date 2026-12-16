@@ -38,8 +38,7 @@
     // docs/engineering/code-layout.md says which import uses which alias. vitest.config.ts's
     // `resolve.alias` repeats each, since Vitest doesn't read these.
     "paths": {
-      "@/*": ["./src/*"],
-      "@e2e/*": ["./e2e/*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": [

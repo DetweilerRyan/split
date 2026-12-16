@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
 
+import type { CastOptions } from './e2e/screenplay/fixtures';
+import { hostResolverRules } from './e2e/thisMachine';
 import {
   LIVEBLOCKS_DEV_SECRET_KEY,
   LIVEBLOCKS_DEV_SERVER_IMAGE,
@@ -8,9 +10,7 @@ import {
   LIVEBLOCKS_TEST_SERVER_PORT,
   liveblocksDevServerIsExternal,
   liveblocksDevServerUrl,
-} from './e2e/liveblocksDevServer';
-import type { CastOptions } from './e2e/screenplay/fixtures';
-import { hostResolverRules, serversFor } from './e2e/thisMachine';
+} from './test-environment/liveblocksDevServer';
 
 // End-to-end acceptance tests: Gherkin features in e2e/features, run by Playwright Test through
 // playwright-bdd. docs/engineering/testing/end-to-end-testing.md says how to write them. The app and
@@ -61,13 +61,15 @@ export default defineConfig<object, CastOptions>({
   reporter: 'list',
   use: {
     baseURL: appUrl,
+    // The cast's own option: the tests read the dev server's address from here, not by import.
+    liveblocksDevServerUrl,
     trace: 'retain-on-failure',
     // What e2e/screenplay/actor.ts's routes don't see. The resolver rules fail every lookup but
     // the app's and the dev server's, which stops a worker's WebSocket, WebTransport and WebRTC
     // over TCP. They don't stop WebRTC sending UDP to an IP address, which the policy stops.
     launchOptions: {
       args: [
-        `--host-resolver-rules=${hostResolverRules(serversFor(appUrl))}`,
+        `--host-resolver-rules=${hostResolverRules([appUrl, liveblocksDevServerUrl])}`,
         '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       ],
     },

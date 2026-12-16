@@ -1,13 +1,7 @@
 // The servers an actor's browser may reach: the app, at the tests' base URL, and the Liveblocks dev
-// server, which in CI is a service container rather than localhost. e2e/screenplay/actor.ts routes
-// everything else away, and playwright.config.ts stops the browser resolving any other host and port.
-
-import { liveblocksDevServerUrl } from './liveblocksDevServer';
-
-/** The URLs of the servers an actor's browser may reach: the app at `baseURL`, and the dev server. */
-export function serversFor(baseURL: string): readonly string[] {
-  return [baseURL, liveblocksDevServerUrl];
-}
+// server, which in CI is a service container rather than localhost. Each function takes their URLs,
+// which playwright.config.ts names. e2e/screenplay/actor.ts routes everything else away, and
+// playwright.config.ts stops the browser resolving any other host and port.
 
 /**
  * The `host` of each server, name and port, as the URLs Playwright's routes give: an IPv6 address

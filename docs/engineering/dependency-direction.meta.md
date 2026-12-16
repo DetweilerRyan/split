@@ -24,6 +24,21 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **Checked on 2026-12-11:** the test that refuses outside importers fails against the config without the rule.
 - **The "wrong" example in the document is the case above,** with its names made up.
 
+### Only the end-to-end suite imports `e2e/`, and only roots and scripts import `test-environment/`
+
+- **The owner's decision on [#431](https://github.com/DetweilerRyan/split/pull/431), on 2026-12-16:** "New root test-environment/". [Code layout's sidecar](code-layout.meta.md#no-e2e-alias-and-test-environment) records the decision, its case and its sources.
+- **`restrictedDirectImportersDetection`,** as for oxCrap above: each rule limits who imports a folder.
+- **The root `playwright.config.ts` is written `./playwright.config.ts`.** rev-dep 3.3.0 matches a pattern without a slash at any depth, so a bare `playwright.config.ts` let `app/x/playwright.config.ts` import `e2e/`, in a trial on 2026-12-16. `./` and `/` each anchored it to the root. A bare name also overlapped `scripts/**/*`, through `scripts/oxcrap/features/playwright.config.ts`.
+- **`test-environment/` lists no importer of its own.** It held one file on 2026-12-16, and the owner's design named only the roots and `scripts/`.
+- **Its tests, on 2026-12-16,** refused an importer of each folder from each of these:
+  - a parent path, a path back up through a folder, and a look-alike folder;
+  - a type-only import, a re-export and a dynamic `import()`;
+  - `app/`, `src/`, a test, a root file other than the root `playwright.config.ts`, and a `playwright.config.ts` below the root;
+  - for `e2e/`, also `scripts/`, a global setup and `test-environment/`;
+  - for `test-environment/`, also `e2e/`.
+- **Checked on 2026-12-16:** both refusing tests fail against the config without the rules. Probe files in `app/` and `src/` of the real repository, each importing both folders, were refused four times, then removed.
+- **`scripts/prepare-sandbox.sh` imports `test-environment/` in a shell string,** through `node -e`, which rev-dep doesn't see. The rule allows `scripts/` anyway.
+
 ### The `src/` layers
 
 - **Asked for on [#94](https://github.com/DetweilerRyan/split/issues/94),** to keep the import direction one way between the layers in [code layout](code-layout.md). Why the layers are as they are, with the owner's words, is in [its sidecar](code-layout.meta.md), including why `src/sync/` isn't allowed `src/services/`.

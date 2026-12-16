@@ -3,9 +3,10 @@ import { type EventEmitter, once } from 'node:events';
 import { createServer as createHttpServer } from 'node:http';
 import { connect, createServer, type AddressInfo } from 'node:net';
 
-import { chromium, expect, test } from '@playwright/test';
+import { chromium, expect, test as base } from '@playwright/test';
 
-import { createActor } from './screenplay/actor';
+import { createActor, serversFrom } from './screenplay/actor';
+import type { CastOptions } from './screenplay/fixtures';
 
 // Every actor's browser may reach only the app and the dev server
 // (docs/engineering/testing/end-to-end-testing.md): this checks that an actor's browser can't
@@ -260,11 +261,17 @@ async function serveProbePage(others: OtherServers) {
   };
 }
 
+/** Playwright's test, with the dev server's address playwright.config.ts sets, as the cast has. */
+const test = base.extend<object, Pick<CastOptions, 'liveblocksDevServerUrl'>>({
+  liveblocksDevServerUrl: ['', { option: true, scope: 'worker' }],
+});
+
 test("an actor's browser reaches no other server, by any way a page has", async ({
   browser,
   baseURL,
+  liveblocksDevServerUrl,
 }) => {
-  if (baseURL === undefined) throw new Error('playwright.config.ts must set use.baseURL.');
+  const servers = serversFrom(baseURL, liveblocksDevServerUrl);
 
   await test.step('every way reaches them from a browser nothing blocks', async () => {
     const other = await listenForOtherServers();
@@ -285,7 +292,7 @@ test("an actor's browser reaches no other server, by any way a page has", async 
 
   await test.step("nothing reaches them from an actor's browser", async () => {
     const other = await listenForOtherServers();
-    const actor = createActor('Probe', browser, baseURL, { lacksTemporal: false });
+    const actor = createActor('Probe', browser, servers, { lacksTemporal: false });
     try {
       const page = await actor.browseTheWeb();
       await page.context().route(serviceWorkerPath, (route) =>

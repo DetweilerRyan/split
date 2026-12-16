@@ -2,7 +2,6 @@ import { expect, request } from '@playwright/test';
 
 import { parseRoomPath } from '@/domain/room/roomPath';
 
-import { liveblocksDevServerUrl } from '../liveblocksDevServer';
 import type { Actor, Notes, Task } from './actor';
 import {
   ItemRow,
@@ -491,7 +490,7 @@ const ROOM_IS_FULL = 4005;
 export function JoinFullRoomOf(host: Actor): Task {
   return async (actor) => {
     const page = await actor.browseTheWeb();
-    const roomServer = new URL(liveblocksDevServerUrl).host;
+    const roomServer = new URL(actor.liveblocksDevServerUrl).host;
     await page.context().routeWebSocket(
       (url) => url.host === roomServer,
       (socket) => socket.close({ code: ROOM_IS_FULL, reason: 'Room is already full' }),

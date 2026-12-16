@@ -22,6 +22,7 @@ A test of a module that calls a third-party service from the app's server, run a
   ```
 
 - **It reaches only the local copy,** as [Tests stay offline](testing-conventions.md#tests-stay-offline) says. Use the copy's fixed keys, such as `sk_localdev`, never a real one.
+- **Read the copy's address and keys with `inject()`,** from what the global setup provides, as [Code layout](../code-layout.md#imports) says.
 - **It's the module's contract test.** It checks what the fakes of the module promise, as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) says.
 
 ## Rules of its own

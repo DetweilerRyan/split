@@ -62,7 +62,7 @@ Follow [GitHub workflows](github-workflows.md) for any workflow change. These ru
   curl -s https://mcr.microsoft.com/v2/playwright/tags/list | grep -o '"v<version>-noble"'
   ```
 
-- **The Liveblocks dev server's image moves as one.** The `liveblocks` service in `ci.yml` and the `liveblocks` script in `package.json` must name the image [`e2e/liveblocksDevServer.ts`](../../e2e/liveblocksDevServer.ts) names, by the same reference: tag and digest. Change all three in the same commit.
+- **The Liveblocks dev server's image moves as one.** The `liveblocks` service in `ci.yml` and the `liveblocks` script in `package.json` must name the image [`test-environment/liveblocksDevServer.ts`](../../test-environment/liveblocksDevServer.ts) names, by the same reference: tag and digest. Change all three in the same commit.
 - **Run the entry imports check after the production build,** in the `Definition of done` job.
 - **Run the Storybook build after the entry imports check,** in the `Definition of done` job. The story tests run inside `npm test`, in the `Tests` step.
 - **Run every tooling test, and oxCrap's score of itself, in the `Tooling tests` job only.** Keep the other checks in the `Definition of done` job.

@@ -31,6 +31,7 @@ An end-to-end test checks a journey that a person or an assistant takes through 
   ```
 
 - **End-to-end tests use servers on this machine only:** the app, and Liveblocks' dev server in Docker. In CI, the dev server runs as a service container instead, at the host `LIVEBLOCKS_DEV_SERVER_URL` names.
+- **Read the dev server's address from the actor,** whose cast takes it from the `liveblocksDevServerUrl` option `playwright.config.ts` sets, as [Code layout](../code-layout.md#imports) says.
 - **Every actor's browser may reach only the app and the dev server.** For any other server, by host and port, every actor's browser:
   - refuses every HTTP request and WebSocket, a worker's included;
   - registers no service worker;

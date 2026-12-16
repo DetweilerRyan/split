@@ -24,7 +24,7 @@ On every start the script also provisions headless Chromium and WebKit, the brow
 - Every apt step runs with a configuration that forbids removing a package, so a step that would remove one fails instead, and that keeps config files the machine has changed.
 - It checks that each browser launches and renders a page (`scripts/check-browser.ts`).
 
-Then it pulls the image [`e2e/liveblocksDevServer.ts`](../../e2e/liveblocksDevServer.ts) names, unless it's already pulled, so a test run never downloads it.
+Then it pulls the image [`test-environment/liveblocksDevServer.ts`](../../test-environment/liveblocksDevServer.ts) names, unless it's already pulled, so a test run never downloads it.
 
 The kit also sets `TZ=Etc/UTC` for the agent's shells, by adding it once to `/etc/sandbox-persistent.sh`. When that file isn't writable, the log says so, and the shells keep their own zone. The dev container sets the same zone. Node 26's `Temporal` throws when it formats a date under a POSIX zone such as `EST5`.
 

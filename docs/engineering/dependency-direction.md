@@ -18,6 +18,10 @@ Some code in this repository may import only from certain places. [rev-dep](http
 
 **Only Vitest tests (`.test.` files), [stories](stories.md) (`.stories.tsx` files) and other `.testing` files may import a [test helper](testing/testing-conventions.md#which-project-a-test-belongs-in),** a file whose name holds `.testing.`, so test-only code can't reach the app. The same detection checks it.
 
+**Only `e2e/` and the root `playwright.config.ts` may import a file under `e2e/`,** so the end-to-end suite stays its own, as [Code layout](code-layout.md#imports) says. The same detection checks it. Wrong: a service test imports the dev server's key from `e2e/`.
+
+**Only the root `playwright.config.ts`, a `*.global-setup.ts` and `scripts/` may import a file under `test-environment/`,** the services the test suites run against. A suite's root hands its tests what they need, as [Code layout](code-layout.md#imports) says. The same detection checks it.
+
 **Below a composition root, nothing may import our own layers,** types included, as [Composition roots](composition-roots.md#the-strict-import-rule) says. They are `src/sync/`, `src/services/` and every module under `app/api/_<name>/`. The same detection checks every file in `app/` and `src/`, with `denyImporters`, so no other folder there can pass them on. It exempts files by name alone:
 
 - [the app's roots](composition-roots.md#the-strict-import-rule), by their names under `app/`;
@@ -53,6 +57,8 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **`Restricted Direct Importers Issues` naming a file in `scripts/oxcrap/`:** a file outside oxCrap imports it. Write what the code needs beside it, as [_earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) allows.
 - **`Restricted Direct Importers Issues` naming a `.testing` file:** a file that isn't a Vitest test, a story or another helper imports a test helper. Move what the code needs into the module, or into a module of its own.
 - **`Restricted Direct Importers Issues` naming a file in `src/sync/`, `src/services/` or `app/api/_<name>/`:** code below a composition root imports one of our own layers. Declare what it needs in its own terms, and have the root pass it in, as [Composition roots](composition-roots.md#the-strict-import-rule) says. Never add the file to the rule's exemptions.
+- **`Restricted Direct Importers Issues` naming a file in `e2e/`:** a file outside the end-to-end suite imports it. Move what both need to `test-environment/`, if it's about a service the tests run against.
+- **`Restricted Direct Importers Issues` naming a file in `test-environment/`:** a test or other module imports it. Have the suite's root pass the test what it needs, as [Code layout](code-layout.md#imports) says.
 - **`Restricted Direct Importers Issues` naming a root or a setup file,** such as a `.root.tsx` or a `page.tsx`: a file that isn't one of the app's roots, a test or a story imports it. Have the root pass the code what it needs instead.
 - **`Restricted Direct Importers Issues` naming a `.slots.tsx` file:** a file other than one of the app's roots or a story imports it. Take what the code needs from the root instead.
 - **`Restricted Direct Importers Issues` naming a test or a story:** a file that isn't one imports it. Move what both need into a module of its own, or a test helper.
@@ -68,6 +74,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 ## What it doesn't check
 
 - **A JSON or other asset import.** rev-dep doesn't check where an asset import lands, so `import p from '../../package.json' with { type: 'json' }` passes a rule it breaks.
+- **An import in a shell string,** such as the `import()` `scripts/prepare-sandbox.sh` passes to `node -e`.
 - **A file read with `new URL('../…', import.meta.url)`,** `import.meta.resolve()` or a `/// <reference path>`, none of which is an import it follows.
 - **A symlink to a file or a directory,** which counts as inside the folder it sits in.
 - **A `../` path in `src/` passed as a string,** such as `vi.mock('../x')`. It isn't an import, so `import/no-relative-parent-imports` doesn't see it.
