@@ -10,6 +10,10 @@ import type { Scheduler } from '@/utils/scheduler';
  */
 export function useToast(scheduler: Scheduler, toastMs: number) {
   const [message, setMessage] = useState('');
+  // SPIKE (#442): whether a tap on the toast dismisses it. For its first `TOAST_PASSES_MS`, taps
+  // pass through it to what's underneath; a new message starts that again (#441, rule 6).
+  const [takesTaps, setTakesTaps] = useState(false);
+  const cancelTaps = useRef<(() => void) | undefined>(undefined);
   // What cancels the pending clear, and when it's due, on the scheduler's monotonic clock; whether
   // it's paused; and, while paused, the time left, or `undefined` when there's no clear to resume.
   const cancel = useRef<(() => void) | undefined>(undefined);
@@ -21,6 +25,7 @@ export function useToast(scheduler: Scheduler, toastMs: number) {
     () => () => {
       cancel.current?.();
       cancel.current = undefined;
+      cancelTaps.current?.();
     },
     [],
   );
@@ -36,6 +41,9 @@ export function useToast(scheduler: Scheduler, toastMs: number) {
 
   function showToast(text: string) {
     setMessage(text);
+    setTakesTaps(false);
+    cancelTaps.current?.();
+    cancelTaps.current = scheduler.after(TOAST_PASSES_MS, () => setTakesTaps(true));
     // While paused there's no timer to replace: the new message waits, with its full time left.
     if (paused.current) {
       left.current = toastMs;
@@ -63,5 +71,16 @@ export function useToast(scheduler: Scheduler, toastMs: number) {
     left.current = undefined;
   }
 
-  return { message, showToast, pause, resume } as const;
+  /** Clears the message at once, as a tap on the toast does once it takes taps. */
+  function dismiss() {
+    cancel.current?.();
+    cancel.current = undefined;
+    left.current = undefined;
+    setMessage('');
+  }
+
+  return { message, showToast, pause, resume, takesTaps, dismiss } as const;
 }
+
+/** How long a new toast lets taps through to what's underneath (#441, rule 6). */
+export const TOAST_PASSES_MS = 500;
