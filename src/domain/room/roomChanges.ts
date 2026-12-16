@@ -333,18 +333,36 @@ function itemsInOrder(room: Room) {
   );
 }
 
-/** The colour fewest people in `room` show, the lowest on a tie. */
-function freshColour(room: Room): number {
+/** A whole number from `text`, the same on every copy: its 32-bit FNV-1a hash. */
+function hashOf(text: string): number {
+  let hash = 0x81_1c_9d_c5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01_00_01_93) >>> 0;
+  }
+  return hash;
+}
+
+/**
+ * The colour fewest people in `room` show. A tie goes by `person`'s id, so two people who join
+ * at once on phones that list the same people usually get different colours.
+ */
+function freshColour(room: Room, person: ParticipantId): number {
   const counts = Array.from({ length: COLOURS }, () => 0);
   for (const { colourIdx } of readRoom(room).people)
     counts[colourIdx] = (counts[colourIdx] ?? 0) + 1;
-  return counts.indexOf(Math.min(...counts));
+  const fewest = Math.min(...counts);
+  const unused = counts.flatMap((count, colour) => (count === fewest ? [colour] : []));
+  return unused[hashOf(person) % unused.length] ?? 0;
 }
 
 /** What `intent` does to `room`, putting a new person or item after the last it lists. */
 function placed(room: Room, intent: RoomIntent): RoomChangeKind {
   if (intent.kind === 'join') {
-    return { ...intent, after: peopleInOrder(room).at(-1)?.id ?? null, colour: freshColour(room) };
+    return {
+      ...intent,
+      after: peopleInOrder(room).at(-1)?.id ?? null,
+      colour: freshColour(room, intent.person),
+    };
   }
   if (intent.kind === 'addItem') {
     return { ...intent, after: itemsInOrder(room).at(-1)?.id ?? null };
