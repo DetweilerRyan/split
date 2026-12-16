@@ -263,3 +263,75 @@ describe('the exchange', () => {
     expect(readRoom(room)).toMatchObject({ currency: gbp, exchange: null });
   });
 });
+
+describe('every pair of changes two phones make at once, about the same person and item', () => {
+  /** Each kind of change, about Ana and the fries, with a value that differs between the phones. */
+  function kinds(phone: 'a' | 'b'): Readonly<Record<string, RoomChangeKind>> {
+    const theirs = phone === 'a';
+    return {
+      join: { kind: 'join', person: person(theirs ? 3 : 4), name: theirs ? 'Cleo' : 'Dan' },
+      rename: { kind: 'rename', person: person(1), name: theirs ? 'Annie' : 'Anabel' },
+      remove: { kind: 'remove', person: person(1) },
+      'add an item': { kind: 'addItem', item: item(theirs ? 'bread' : 'olives'), name: 'Bread' },
+      'delete the item': { kind: 'deleteItem', item: item('fries') },
+      claim: { kind: 'claim', item: item('fries'), person: person(1), claimed: true },
+      unclaim: { kind: 'claim', item: item('fries'), person: person(1), claimed: false },
+      currency: { kind: 'currency', currency: theirs ? gbp : usd },
+      exchange: {
+        kind: 'exchange',
+        exchange: {
+          base: eur,
+          currency: theirs ? usd : gbp,
+          rate: theirs ? 1.08 : 0.85,
+          date: null,
+        },
+      },
+      'exchange from another currency': {
+        kind: 'exchange',
+        exchange: { base: gbp, currency: usd, rate: 1.27, date: null },
+      },
+    };
+  }
+
+  /** What a room reads, leaving out the order joins and new items arrived in, which may differ. */
+  function settled(room: Room) {
+    const shown = readRoom(room);
+    return {
+      people: shown.people.map(({ id, name }) => `${id} ${name}`).toSorted(),
+      items: shown.items.map(({ id, claimedBy }) => `${id} ${claimedBy.join(' ')}`).toSorted(),
+      currency: shown.currency,
+      exchange: shown.exchange,
+    };
+  }
+
+  const ticks = [
+    ['earlier', 4, 5],
+    ['at the same tick', 5, 5],
+    ['later', 5, 4],
+  ] as const;
+  const cases = Object.keys(kinds('a')).flatMap((onA) =>
+    Object.keys(kinds('b')).flatMap((onB) =>
+      ticks.map(([when, tickA, tickB]) => ({ onA, onB, when, tickA, tickB })),
+    ),
+  );
+
+  // Every pair, every order and a resend, rather than the share of them a random run reaches.
+  it.each(cases)(
+    'reads the same whichever reaches the server first: $onA on one phone, $when, and $onB on another',
+    ({ onA, onB, tickA, tickB }) => {
+      const fromA = kinds('a')[onA];
+      const fromB = kinds('b')[onB];
+      if (fromA === undefined || fromB === undefined) throw new Error('No such kind.');
+      const a = change('from-a', tickA, 'phone-a', fromA);
+      const b = change('from-b', tickB, 'phone-b', fromB);
+      const deliveries = [
+        [a, b],
+        [b, a],
+        [a, b, a],
+        [b, a, b],
+      ].map((order) => settled(applyChanges(anaAndBob(), order)));
+
+      deliveries.forEach((delivered) => expect(delivered).toStrictEqual(deliveries[0]));
+    },
+  );
+});
