@@ -4,8 +4,15 @@
 // Vite's `server.fs.allow` leaves out, so the server refused the Fontsource fonts with 403: Chromium
 // failed to import the browser tests' setup, WebKit hung, and Storybook's dev server drew no fonts
 // (#445). It allows that one folder and no other, since Storybook's dev server listens on every
-// interface. vitest.config.ts adds it to every project, and .storybook/main.ts to Storybook's dev
-// server. Usage: `plugins: [serveInstalledPackages()]`.
+// interface. When the folder is outside the root it warns once, through Vite's logger, since the
+// main checkout's packages may not match this branch's lockfile.
+//
+// It finds the folder by npm's `.package-lock.json`, which is npm's own internal file, not a
+// documented interface. If npm stops writing it, the plugin adds nothing and the server refuses the
+// outside folder with 403 again, as it did before: it fails safe, never allowing more.
+//
+// vitest.config.ts adds it to every project, and .storybook/main.ts to Storybook's dev server.
+// Usage: `plugins: [serveInstalledPackages()]`.
 
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -28,7 +35,19 @@ export function installedPackageFolder(root: string): string | undefined {
   );
 }
 
-/** Adds the server root's `installedPackageFolder` to the folders it may serve. */
+/** The folders a warning has been given for in this process, so each is warned about once. */
+const warned = new Set<string>();
+
+/** Whether `folder` is outside `root`. */
+function isOutside(folder: string, root: string): boolean {
+  const relative = path.relative(root, folder);
+  return relative.startsWith('..') || path.isAbsolute(relative);
+}
+
+/**
+ * Adds the server root's `installedPackageFolder` to the folders it may serve, and warns, once a
+ * process, when that folder is outside the root.
+ */
 export function serveInstalledPackages(): Plugin {
   return {
     name: 'serve-installed-packages',
@@ -41,6 +60,12 @@ export function serveInstalledPackages(): Plugin {
       // Vite's own entries use forward slashes, which a Windows path has to match.
       const entry = folder.split(path.sep).join('/');
       if (!allow.includes(entry)) allow.push(entry);
+      if (isOutside(folder, config.root) && !warned.has(folder)) {
+        warned.add(folder);
+        config.logger.warn(
+          `Serving packages from ${folder}, outside this checkout; run npm ci here so they match this branch's lockfile.`,
+        );
+      }
     },
   };
 }
