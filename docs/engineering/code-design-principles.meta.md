@@ -770,15 +770,22 @@ The third pull request migrated the last two files on 2026-12-09, and deleted th
 ## Mistakable browser globals (#437)
 
 - **Asked for on [#437](https://github.com/DetweilerRyan/split/issues/437),** after a stray `stop();` landed in `sheetRises` (`src/components/ui/Sheet.testing.tsx`) on PR #435, where no local `stop` existed. It called `window.stop()`, which aborts the page's loading. Typecheck and lint passed it, since each name is a real `window` property; only an independent review caught it, on 2026-12-16.
-- **`no-restricted-globals`, oxlint's own rule,** as the issue asked. It reports only a reference no declaration in scope binds, so a local, a parameter or an import of the same name passes, and so does `window.stop()`.
-- **The list is ESLint's [`confusing-browser-globals`](https://github.com/facebook/create-react-app/tree/main/packages/confusing-browser-globals), less the four names TypeScript's DOM library doesn't declare, plus `origin`,** the session's call on #437.
-  - **Left out: `find`, `opera`, `defaultStatus` and `defaultstatus`.** Checked on 2026-12-16 against `lib.dom.d.ts` from the `@typescript/typescript-linux-x64` package that `typescript` 7.0 installs: none is declared, so `npm run typecheck` already refuses each bare one in every file it checks, `allowJs` included.
+- **`no-restricted-globals`, oxlint's own rule,** as the issue asked. On 2026-12-16, it reported only a reference no declaration in scope binds, so a local, a parameter or an import of the same name passed, and so did `window.stop()`.
+- **On 2026-12-16, the list was ESLint's [`confusing-browser-globals`](https://github.com/facebook/create-react-app/tree/main/packages/confusing-browser-globals), less three obsolete names, plus `origin`,** the session's calls on #437.
+  - **Left out: `opera`, `defaultStatus` and `defaultstatus`.** They're obsolete: TypeScript's `lib.dom.d.ts` declares none of them, and the HTML standard defines none of them.
+  - **Kept: `find`,** though `lib.dom.d.ts` doesn't declare it, after review round 1. `tsconfig.json` includes only `.ts` and `.tsx` files, and `allowJs` without `checkJs` reports no type errors in JavaScript, while oxlint lints `.js`, `.mjs`, `.cjs` and `.jsx`. So only lint would catch a bare `find()` there.
   - **Added: `origin`,** which `lib.dom.d.ts` declares and the ESLint list leaves out. `origin` is a likely name for a local holding a URL's origin, as the room's root names a field.
-- **Every list sets them, the exemptions' included.** An override's options replace the earlier ones, so a list without them would free its files. `oxlintrc.real.test.ts` fails when any of the four lists leaves a name out.
-  - **In the lists for `app/` and `src/` and for `src/domain/`, six were there already:** `self`, `location`, `history`, `confirm`, `addEventListener` and `removeEventListener`. They keep that list's message, since below a root even `window.location` is refused.
-  - **The messages say to write `window.<name>` if that's meant, or to declare or import the local,** as the issue asked.
+- **Every list sets them, the exemptions' included.** An override's options replace the earlier ones, so a list without them would free its files. `oxlintrc.real.test.ts` fails when any list leaves a name out, under any key ending in `no-restricted-globals`, `eslint/no-restricted-globals` included.
+  - **In the lists for `app/` and `src/` and for `src/domain/`, six were there already:** `self`, `location`, `history`, `confirm`, `addEventListener` and `removeEventListener`. They keep that list's message.
+  - **The messages there say to take the global from the root,** not to write `window.<name>`, since `window` is refused there too, as review round 1 found. The other two lists' messages say to write `window.<name>` if that's meant.
+  - **Each message calls it "the global stop (window.stop in a browser)",** since `scripts/` and parts of `e2e/` run in Node, where there is no `window`.
 - **Hits when it was turned on,** on 2026-12-16 at `main`'s 556c521c: one. `RoomView.root.tsx` read `location.origin` bare, and became `window.location.origin`. The `stop();` from #435 was gone already.
-- **Tests that name a global where one may be named now name these through `window`,** so the composition-root tests' fixtures read `window.location` and the like.
+- **The composition-root tests' fixtures read the six through `window`,** such as `window.location`, so they still show a root may name each global. The every-file-kind test covers the bare names.
+
+### What would reopen it
+
+- **A bare-name slip the list misses,** such as a new global a browser adds whose name reads like a local's.
+- **Churn from a listed name,** such as code that keeps writing `window.<name>` only to satisfy the rule where no local could be mistaken for it.
 
 ## An error's words (#380)
 
