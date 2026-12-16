@@ -332,7 +332,9 @@ describe('the tap guard', () => {
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
       await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
-      onTestFinished(() => cdp().send('Emulation.setTouchEmulationEnabled', { enabled: false }));
+      onTestFinished(async () => {
+        await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      });
       await cdp().send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
       for (let step = 1; step <= 8; step += 1) {
         await cdp().send('Input.dispatchTouchEvent', {
