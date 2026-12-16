@@ -140,9 +140,10 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['json'],
       reportsDirectory: 'coverage',
-      // Code only: V8's coverage tries to parse every file it's given, so a wider glob would read
-      // the Markdown, CSS and JSON beside the code, and print an error for each file it can't
-      // parse (#423). .oxcraprc.json's `files` scores the same files.
+      // Code only. Vitest's coverage provider transforms each included file no test loaded, so a
+      // wider glob would take in the Markdown beside the code, which its parser fails on, printing
+      // an error for each file (#423). These are the globs of .oxcraprc.json's `files`, so the
+      // report holds what oxCrap scores.
       include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
       // Stories aren't tests of themselves, and their project runs with coverage off.
       exclude: ['**/*.test.ts', '**/*.test.tsx', '**/*.stories.tsx'],
