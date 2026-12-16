@@ -107,7 +107,7 @@ const sync = [...yjs, ...providers];
 const storage = ['idb', 'idb-keyval', 'localforage', 'dexie/dist/dexie.mjs'];
 const server = ['next/server', '@vercel/functions', 'mcp-handler', '@modelcontextprotocol/server'];
 // Names that only start like a banned package, and relative paths with a banned package's name.
-const lookalikes = ['zod', 'reactive', 'next-intl', 'yjs-helpers', './y-axis', '../react/b'];
+const lookalikes = ['zod', 'reactive', 'next-intl', 'yjs-helpers', './y-axis', './react/b'];
 
 describe('.oxlintrc.json’s package bans', () => {
   it('refuses UI, Yjs, sync-provider, browser-storage and server packages in src/domain/', () => {
@@ -234,6 +234,79 @@ describe('.oxlintrc.json’s package bans', () => {
     const all = [...ui, ...sync, ...storage, ...server];
 
     expect(lint(importsOf('src/sync', all))).toEqual({ status: 0, problems: [] });
+  });
+});
+
+// The src/ override and each of the three src/ package-ban overrides after it, which replace its
+// options, so each must carry the ../ ban itself (#418).
+const srcFolders = ['src/utils', 'src/sync', 'src/domain', 'src/domain/room', 'src/services'];
+// A parent folder however the path reaches it, and the parent folder itself.
+const parents = ['../coupon/couponCode', '../../env', './../a', './a/../../b', '..', '../'];
+
+/** `importsOf(folder, names)` for each of `srcFolders`. */
+function importsInSrc(names: readonly string[]) {
+  return Object.fromEntries(
+    srcFolders.flatMap((folder) => Object.entries(importsOf(folder, names))),
+  );
+}
+
+describe('.oxlintrc.json’s ban on ../ imports in src/', () => {
+  it('refuses a ../ import in every src/ folder, including each override’s', () => {
+    expect(lint(importsInSrc(parents))).toEqual({
+      status: 1,
+      problems: srcFolders.flatMap((folder) => refusals(folder, parents)).toSorted(),
+    });
+  });
+
+  it('refuses a ../ import however it’s written, in a test too', () => {
+    const { status, problems } = lint({
+      'src/domain/basket/basketTotal.test.ts': [
+        "import type { Coupon } from '../coupon/coupon';",
+        "export { couponCode } from '../coupon/couponCode';",
+        "export * as money from '../money/money';",
+        'export function load() {',
+        "  return import('../coupon/coupon');",
+        '}',
+        'export type C = Coupon;',
+        '',
+      ].join('\n'),
+    });
+
+    expect({ status, problems }).toEqual({
+      status: 1,
+      // Its `export *` line makes it a barrel file too, which oxlint reports on its first line.
+      problems: [
+        ...[1, 2, 3, 5].map(
+          (line) => `src/domain/basket/basketTotal.test.ts:${line} [eslint(no-restricted-imports)]`,
+        ),
+        'src/domain/basket/basketTotal.test.ts:1 [oxc(no-barrel-file)]',
+      ].toSorted(),
+    });
+  });
+
+  it('lets src/ import through @/, from its own folder, and from a private folder below it', () => {
+    const allowed = ['@/domain/coupon/couponCode', './couponCode', './_summary/Row', './a..b'];
+
+    expect(lint(importsInSrc(allowed))).toEqual({ status: 0, problems: [] });
+  });
+
+  it('lets app/ import ../ within itself, and leaves scripts/ alone, as the owner decided on #411', () => {
+    const files = {
+      ...importsOf('app/r/[room]/_room-view', parents),
+      ...importsOf('app/api/rooms', parents),
+      ...importsOf('scripts/tools', parents),
+    };
+
+    expect(lint(files)).toEqual({ status: 0, problems: [] });
+  });
+
+  it('says to import through @/', () => {
+    // oxlint puts a pattern's message in the problem's help, which only its JSON output holds.
+    const { output } = runOxlint(importsOf('src/services', ['../domain/a']), 'json');
+
+    expect(output).toContain(
+      'src/ imports another src/ folder through @/, such as @/domain/<subject>/<module>, never ../.',
+    );
   });
 });
 

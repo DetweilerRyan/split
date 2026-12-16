@@ -83,7 +83,11 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
 - **The owner's answers to #411's open questions,** in the session on 2026-12-15, [recorded on #411](https://github.com/DetweilerRyan/split/pull/411#issuecomment-7742180940):
   - **"Allow ../ within app/":** no second alias. On 2026-12-15, `app/` had 44 `../` imports, most of them a route's private part importing its parent folder, which the colocation chosen on #108 and #112 keeps short and local. A second alias such as `@app/*` would have needed entries in `tsconfig.json`, Vitest and Storybook, and moving `@/` to the root would have rewritten every `@/` import.
   - **"scripts/ stays relative":** Node runs `scripts/` directly, without `tsconfig.json`'s `paths`. The seven imports from `e2e/`, `.storybook/` and `app/` that reach `src/` or `e2e/` by a relative path are [#419](https://github.com/DetweilerRyan/split/issues/419)'s.
-  - **Lint: "Yes, follow-up issue",** [#418](https://github.com/DetweilerRyan/split/issues/418). Until it lands, review holds the rule.
+  - **Lint: "Yes, follow-up issue",** [#418](https://github.com/DetweilerRyan/split/issues/418). Until it landed, review held the rule.
+- **#418 made `npm run lint` refuse a `../` import in `src/`,** on 2026-12-16, with a `no-restricted-imports` pattern in `.oxlintrc.json`. Its calls were the session's:
+  - **A string match, unlike oxCrap's folder rule,** which [dependency direction](dependency-direction.meta.md) moved to rev-dep. That rule is about where an import lands; this one is about how it's written, so the string is what to check.
+  - **It refuses a `..` segment anywhere in the path,** so `./../x` and `./a/../../b` fail too. `./` and a private `./_<name>/` folder stay allowed, since the owner's rule is about `../` and the private-folder rule above keeps them relative.
+  - **One `src/**` override, and the same pattern in each `src/` package-ban override,** since a later override's options replace an earlier one's. [`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts) checks a file under each, and fails when one override drops the pattern.
 
 ### Shared folders are checked
 
