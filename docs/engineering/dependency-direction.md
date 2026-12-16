@@ -35,6 +35,10 @@ Two more rules stop a suite's root passing `test-environment/` on, each checked 
 - Vitest tests, stories and test helpers;
 - the files of our own layers themselves.
 
+**Only the browser tests' setup file, Storybook's preview and tests may import `app/packagedFonts.ts`,** so the app keeps loading its fonts as `app/fonts.ts` says. The same detection checks it. Wrong: `app/layout.tsx` imports it, so the app ships the test fonts.
+
+**No file but `app/packagedFonts.ts` may import a Fontsource package (`@fontsource/*`),** directly or through another file. rev-dep's `restrictedImportsDetection` checks it, and reports a breach under `Restricted Imports Issues`.
+
 Three more rules stop an exempt file from passing our own layers on, each checked by the same detection:
 
 - **Only one of the app's roots, a test or a story may import one of the app's roots or a `*.setup.ts`.** A setup file may import neither.
@@ -69,6 +73,8 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **`Restricted Direct Importers Issues` naming a root or a setup file,** such as a `.root.tsx` or a `page.tsx`: a file that isn't one of the app's roots, a test or a story imports it. Have the root pass the code what it needs instead.
 - **`Restricted Direct Importers Issues` naming a `.slots.tsx` file:** a file other than one of the app's roots or a story imports it. Take what the code needs from the root instead.
 - **`Restricted Direct Importers Issues` naming a test or a story:** a file that isn't one imports it. Move what both need into a module of its own, or a test helper.
+- **`Restricted Direct Importers Issues` naming `app/packagedFonts.ts`:** a file other than the browser tests' setup, Storybook's preview or a test imports it. Let the setup or the preview load the fonts instead.
+- **`Restricted Imports Issues` naming an `@fontsource/` package:** a file other than `app/packagedFonts.ts` imports it. Add the face to `app/packagedFonts.ts` instead.
 - **`Module Boundary Issues` with `(NOT ALLOWED)`:** a file imports from outside what its rule allows. Change the import: move the code it needs inside the folder, or pass it in as a parameter. Changing what the rule allows changes the rule, so follow [Adding or changing a rule](#adding-or-changing-a-rule).
 - **`import(no-relative-parent-imports)` in `src/`:** the file imports from a parent folder. Import the module through `@/`, such as `@/domain/<subject>/<module>`, as [Code layout](code-layout.md#imports) says. The rule's own help, to move the file or make a package, doesn't apply.
 - **`eslint(no-restricted-imports)` in `src/domain/` or `src/services/`:** the file imports a package its layer keeps out. Move the code that needs the package to a layer that may use it, as [Code layout](code-layout.md) says.

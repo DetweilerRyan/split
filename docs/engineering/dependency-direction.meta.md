@@ -87,6 +87,17 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
   - Checked by hand in #283's review, on 2026-12-09. Widening the importers with any of those folders or `app/`, or narrowing the files to `src/**`, `.ts`, or `.ts` and `.tsx`, each fails a test.
 - **Stories may import a helper too,** as decided on [#305](https://github.com/DetweilerRyan/split/issues/305): a story gives the component fakes for what its composition root would pass, and builds them as tests do. On 2026-12-09, the pattern was `**/*.stories.tsx`, the only story file name [Stories](stories.md) allows, so a `.stories.ts` look-alike is refused. The tests refused it, and a file named `stories.tsx`, and allowed a story under `app/`.
 
+### Only the setup, the preview and tests import `app/packagedFonts.ts` (#422)
+
+- **The session's call on [#432](https://github.com/DetweilerRyan/split/pull/432), on 2026-12-16,** after its review found nothing kept the test fonts out of the app. The review added `import './packagedFonts';` to `app/layout.tsx`, and oxlint and rev-dep both passed.
+- **Two rules guard the two ways in:**
+  - `restrictedDirectImportersDetection` lets only `app/browser-tests.setup.ts`, `.storybook/preview.ts` and tests import `app/packagedFonts.ts`. rev-dep scans `.storybook/`: on 2026-12-16 it refused `.storybook/main.ts` importing the module.
+  - `restrictedImportsDetection` refuses `@fontsource/*` in every file but `app/packagedFonts.ts`, which its `graphExclude` leaves out. Every file is an entry point, so an import through another file is refused too. It matched a CSS import from the package, though rev-dep skips asset imports in its boundary checks (see the known gaps).
+- **Not an oxlint `no-restricted-imports` ban,** as the review first suggested. An oxlint override replaces an earlier one's options, so the ban would have had to be copied into each of the four overrides that set the rule. `typescript/no-restricted-imports` is the same rule in oxlint 1.93.0, so it couldn't hold the ban apart.
+- **Not a rename to `.testing.ts`:** the helper rule would then have had to allow setup files and the preview, for every helper.
+- **The throwaway project of [`rev-dep.config.real.test.ts`](../../rev-dep.config.real.test.ts) installs a stand-in `@fontsource/fraunces`,** and its `app/packagedFonts.ts` imports it. rev-dep fails a denied module no file imports. Its base layout swapped `app/keep.setup.ts` for `app/browser-tests.setup.ts`, which matches both the setup files' glob and the new rule's.
+- **Checked on 2026-12-16:** the tests refusing an importer of either kind failed against the config without the two rules.
+
 ### Nothing below a composition root imports our own layers (#370)
 
 - **The owner's decisions on [#370](https://github.com/DetweilerRyan/split/issues/370),** with the rule's reasons in [composition roots' sidecar](composition-roots.meta.md#the-strict-import-rule). The issue offered two tools: rev-dep's `moduleBoundaries`, or oxlint's `no-restricted-imports`, "whichever can tell roots apart".
@@ -188,7 +199,7 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **Browser storage through `globalThis` or `self` in `src/domain/`, closed on 2026-12-09.** `localStorage`, `sessionStorage` and `indexedDB` are globals, which the package ban couldn't see. From [#116](https://github.com/DetweilerRyan/split/issues/116), on 2026-11-24, `no-restricted-globals` in the domain override refused them, with the browser's other globals and its timers.
   - **`globalThis`, `self` and `window` were refused themselves** in `app/` and `src/` from [#299](https://github.com/DetweilerRyan/split/issues/299), on 2026-12-09. A last `src/domain/` override kept that ban on the domain's tests, as [the code design principles' sidecar](code-design-principles.meta.md#the-lint-rule) says.
 - **On 2026-11-24, a `.tsx` file in `src/domain/` without JSX passed.** It can't reach React without an import the ban refuses.
-- **An npm package that's declared but isn't meant to be used.** rev-dep checks that a package resolves, not which packages a folder may use. On 2026-11-24, the oxlint overrides covered this for `src/domain/` and `src/services/` only, and only for the packages they name.
+- **An npm package that's declared but isn't meant to be used.** rev-dep checks that a package resolves, not which packages a folder may use. On 2026-11-24, the oxlint overrides covered this for `src/domain/` and `src/services/` only, and only for the packages they name. From 2026-12-16, rev-dep's `restrictedImportsDetection` covered the Fontsource packages everywhere.
 - **Our own layers passed on through a file outside `app/` and `src/`,** such as a module under `scripts/` or `e2e/` that re-exports `src/sync/`, found on 2026-12-12. The rules check direct imports only, and cover only `app/` and `src/`. A root that re-exported the layers to code below it was closed the same day by the rule that only roots import a root. React's rule that a root is its container's only caller isn't checked: another root may import it.
 - **rev-dep 3.3.0 has no binary for Windows on ARM,** so on 2026-12-11 `npm run lint` couldn't run there.
 

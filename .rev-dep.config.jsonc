@@ -148,7 +148,26 @@
             "test-environment/**/*",
           ],
         },
+        // The fonts browser tests and stories load from packages (#422): only their setup and
+        // tests may import it, so the app keeps app/fonts.ts's. The session's call on #432.
+        {
+          "files": ["app/packagedFonts.ts"],
+          "allowImporters": [
+            "app/browser-tests.setup.ts",
+            ".storybook/preview.ts",
+            "**/*.test.{ts,tsx}",
+          ],
+        },
       ],
+      // The Fontsource packages, dev dependencies for tests and stories (#422): no file but
+      // app/packagedFonts.ts may import them, directly or through another file. Its entry in
+      // restrictedDirectImportersDetection keeps that file's importers in check.
+      "restrictedImportsDetection": {
+        "enabled": true,
+        "entryPoints": ["**/*"],
+        "graphExclude": ["app/packagedFonts.ts"],
+        "denyModules": ["@fontsource/*"],
+      },
       "unresolvedImportsDetection": { "enabled": true, "reportNonLiteralImports": true },
     },
   ],

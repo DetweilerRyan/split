@@ -19,15 +19,19 @@ Only the owner approves a new dependency, because each one adds something to ins
 On [#422](https://github.com/DetweilerRyan/split/issues/422), on 2026-12-15, the owner approved the Fontsource packages for the app's three fonts, as dev dependencies. Their answer, "@fontsource packages", chose them over committing the font files or loosening the tests. Browser tests and stories load the fonts from them, so text measures the same on every machine.
 
 - **Added on 2026-12-16:** `@fontsource/plus-jakarta-sans`, `@fontsource/jetbrains-mono` and `@fontsource/fraunces`, each at 5.3.0, released on 2026-07-19. 5.3.1, released on 2026-12-06, and Fraunces' 5.3.2, on 2026-12-12, were under two weeks old.
-- **Static, not variable:** the static packages name each family as `app/index.css` does, such as `Plus Jakarta Sans`. The `@fontsource-variable/` packages name it `Plus Jakarta Sans Variable`, so they would have needed the app's stylesheet changed. The static files also let the tests load only the weights `app/fonts.ts` asks Google Fonts for.
-- **The evaluation, on 2026-12-16,** from npm and a trial install outside the repository:
-  - **Real:** the `fontsource` organisation publishes them from [`fontsource/font-files`](https://github.com/fontsource/font-files), which [fontsource.org](https://fontsource.org) links to.
+- **Static, not variable:** each static file is one weight's instance, so tests load only the weights `app/fonts.ts` asks Google Fonts for. The variable Fraunces also carries an optical-size axis (`opsz`), which `font-optical-sizing: auto` would apply in tests and stories but not in the app. The static packages also name each family as `app/index.css` does; the `@fontsource-variable/` ones add `Variable`.
+- **The evaluation, on 2026-12-16,** from npm, [deps.dev](https://deps.dev/) and a trial install outside the repository:
+  - **Real:** the `fontsource` organisation publishes them from [`fontsource/font-files`](https://github.com/fontsource/font-files), which [fontsource.org](https://fontsource.org) links to. deps.dev showed SLSA provenance from that repository for each 5.3.0.
   - **Maintained:** two npm maintainers, with releases in July and December 2026.
-  - **Safe:** `npm audit` found no vulnerability in the trial.
-  - **Licence:** SIL Open Font License 1.1, for each font.
-  - **What comes with them:** no dependencies and no install scripts. Unpacked, they are about 1.0 MB, 1.8 MB and 1.9 MB. Nothing reaches the client bundle, since only tests and stories import them.
+  - **Safe:** `npm audit` found no vulnerability in the trial, and deps.dev listed no advisory for 5.3.0.
+  - **Licence:** SIL Open Font License 1.1, for each font, on npm and deps.dev.
+  - **What comes with them:** no dependencies and no install scripts. Unpacked, they are about 1.0 MB, 1.8 MB and 1.9 MB.
+  - **The client bundle:** two rules in [Dependency direction](dependency-direction.md#the-rules) keep the packages and `app/packagedFonts.ts` out of the app. #432's first version relied on convention alone: its review added `import './packagedFonts';` to `app/layout.tsx`, and lint passed.
   - **Fit:** Vite serves the files from `node_modules`, so tests and stories make no request and need no host in the kit's network policy.
-- **Baselines not taken:** committing the font files would add binaries for the repository to update by hand. Loosening the tests would hide the machine's fallback font rather than remove it.
+- **Baselines not taken:**
+  - **Already installed:** `@storybook/nextjs-vite` supports `next/font/google`, but it downloads the fonts from Google when it builds, so story tests would need the network. Vitest's browser project doesn't run Next's font loader at all. The app links Google's stylesheet, not `next/font`.
+  - **Writing it ourselves:** committing the font files would add binaries for the repository to update by hand.
+  - **Loosening the tests** would hide the machine's fallback font rather than remove it.
 
 ## Exact versions, at least two weeks old
 

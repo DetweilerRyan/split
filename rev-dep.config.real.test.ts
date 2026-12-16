@@ -14,6 +14,9 @@ const revDep = fileURLToPath(new URL('./node_modules/.bin/rev-dep', import.meta.
 
 const keep = 'export const k = 1;\n';
 
+/** A Fontsource package's face, which only app/packagedFonts.ts may import (#422). */
+const face = '@fontsource/fraunces/600-italic.css';
+
 /**
  * Names that only look like one of the app's roots: the wrong folder, a prefix, a plural or another
  * extension. Each must count as code below a root.
@@ -52,7 +55,8 @@ const ruled: Readonly<Record<string, string>> = {
   'app/keep/layout.tsx': keep,
   'app/keep.root.tsx': keep,
   'app/keep.slots.tsx': keep,
-  'app/keep.setup.ts': keep,
+  // The browser tests' setup: a setup file, and one of the importers app/packagedFonts.ts allows.
+  'app/browser-tests.setup.ts': keep,
   'app/keep.global-setup.ts': keep,
   'src/keep.testing.ts': keep,
   'src/keep.test.ts': keep,
@@ -60,6 +64,9 @@ const ruled: Readonly<Record<string, string>> = {
   'e2e/keep.ts': keep,
   'test-environment/keep.ts': keep,
   'playwright.config.ts': keep,
+  // rev-dep fails a denied module no file imports, so it imports the package `check` installs.
+  'app/packagedFonts.ts': `import '${face}';\nexport const o = 1;\n`,
+  '.storybook/preview.ts': keep,
 };
 
 /**
@@ -89,9 +96,14 @@ function check(files: Readonly<Record<string, string>>, base = layout) {
     'package.json': JSON.stringify({
       name: 'project',
       type: 'module',
-      devDependencies: { 'oxc-parser': '0.157.0' },
+      devDependencies: { 'oxc-parser': '0.157.0', '@fontsource/fraunces': '5.3.0' },
     }),
     'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }),
+    'node_modules/@fontsource/fraunces/package.json': JSON.stringify({
+      name: '@fontsource/fraunces',
+      version: '5.3.0',
+    }),
+    'node_modules/@fontsource/fraunces/600-italic.css': '',
     ...base,
     ...files,
   };
@@ -783,6 +795,63 @@ describe('.rev-dep.config.jsonc', () => {
         `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
       );
       expect(status).toBe(1);
+    });
+  });
+
+  // The fonts browser tests and stories load from packages (#422), which the app must not: only the
+  // browser tests' setup, Storybook's preview and tests may import app/packagedFonts.ts, and no
+  // file but it may import a Fontsource package, directly or through another file.
+  describe('app/packagedFonts.ts and the Fontsource packages', () => {
+    const fonts = 'app/packagedFonts';
+
+    it('fails each file but the setup, the preview and tests importing app/packagedFonts.ts', () => {
+      const importers = {
+        'app/layout.tsx': `import '../${fonts}.ts';\nexport const l = 1;\n`,
+        'app/r/view.tsx': `import { o } from '../../${fonts}.ts';\nexport const v = o;\n`,
+        'app/r/view.stories.tsx': `import { o } from '../../${fonts}.ts';\nexport const s = o;\n`,
+        'app/other.setup.ts': `import { o } from '../${fonts}.ts';\nexport const u = o;\n`,
+        'src/components/view.ts': `import { o } from '../../${fonts}.ts';\nexport const c = o;\n`,
+        '.storybook/main.ts': `import { o } from '../${fonts}.ts';\nexport const m = o;\n`,
+      };
+      const { status, output } = check(importers);
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of Object.keys(importers)) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${fonts}.ts`);
+      }
+      expect(output).toContain(
+        `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
+      );
+      expect(status).toBe(1);
+    });
+
+    it('fails each file but app/packagedFonts.ts importing a Fontsource package', () => {
+      const importers = {
+        'app/layout.tsx': `import '${face}';\nexport const l = 1;\n`,
+        'src/components/fonts.ts': `import '${face}';\nexport const c = 1;\n`,
+        'app/browser-tests.setup.ts': `import '${face}';\nexport const s = 1;\n`,
+        '.storybook/preview.ts': `import '${face}';\nexport const p = 1;\n`,
+        'app/r/view.test.tsx': `import '${face}';\nexport const t = 1;\n`,
+      };
+      const { status, output } = check(importers);
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of Object.keys(importers)) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${face}`);
+      }
+      expect(output).toContain(`Restricted Imports Issues (${Object.keys(importers).length})`);
+      expect(status).toBe(1);
+    });
+
+    it('lets the setup, the preview and a test import app/packagedFonts.ts', () => {
+      const { status, output } = check({
+        'app/browser-tests.setup.ts': `import { o } from './packagedFonts.ts';\nexport const s = o;\n`,
+        '.storybook/preview.ts': `import { o } from '../${fonts}.ts';\nexport const p = o;\n`,
+        'app/fonts.test.ts': `import { o } from './packagedFonts.ts';\nexport const t = o;\n`,
+      });
+
+      expect(output).toContain('All checks passed!');
+      expect(status).toBe(0);
     });
   });
 
