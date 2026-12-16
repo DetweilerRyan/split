@@ -35,7 +35,9 @@ On [#422](https://github.com/DetweilerRyan/split/issues/422), on 2026-12-15, the
 
 On [#434](https://github.com/DetweilerRyan/split/issues/434), on 2026-12-16, the owner approved the same three packages as runtime dependencies, answering "Yes, as a follow-up issue" to #432's question in a Claude Code session. The app loads its fonts from them, as [Next.js](nextjs.md#fonts) says.
 
-- **Moved to `dependencies` on 2026-12-16,** at 5.3.0, the version #432 added, with no other package. The evaluation above still held. Of the two rules that kept them out of the app, the one that stayed keeps them behind `app/packagedFonts.ts`.
+- **Moved to `dependencies` on 2026-12-16,** at 5.3.0, the version #432 added, with no other package. The evaluation above still held, except its answers on the client bundle and fit, which were about tests and stories. Of the two rules that kept them out of the app, the one that stayed keeps them behind `app/packagedFonts.ts`.
+  - **The client bundle, in the app's production build on 2026-12-16:** the packages add 41 `@font-face` rules, 16,021 bytes raw and 1,832 gzipped, to the render-blocking CSS chunk every page loads. The font files themselves load per page, as below.
+  - **Fit, on 2026-12-16:** Turbopack emits the font files to `/_next/static/media/`, with hashed names, on the app's own host, so the app needs no new host.
 - **Static, not variable, in the app too.** Sizes of the Latin subset's woff2 files, in bytes, on 2026-12-16: the static packages at 5.3.0, the `@fontsource-variable/` packages at 5.3.1 (Fraunces 5.3.2), and the files Google's stylesheet served for the app's address that day.
 
   | Faces                     | Static              | Variable                                   | Google's                                   |

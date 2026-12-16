@@ -121,6 +121,31 @@ describe('readGraph', () => {
     ).toBe(true);
   });
 
+  it('marks a module a stylesheet when Turbopack marks it css, whatever its path', () => {
+    const sheet = client('node_modules/@fontsource/x/400.css', 'css');
+    const reference = client('app/index.css', 'css, css client reference');
+    const script = client('app/looks-like.css', 'ecmascript');
+    const font = '[project]/app/font.woff2 (static in css, tag client)';
+    const graph = readGraph(
+      exportOf(
+        pageRoute('/', [sheet, reference, script]),
+        moduleLine(sheet),
+        moduleLine(reference),
+        moduleLine(script),
+        {
+          type: 'module',
+          ident: font,
+          path: '[project]/app/font.woff2',
+          dependencies: { sync: [], async: [], traced: [] },
+        },
+      ),
+    );
+
+    expect(
+      [sheet, reference, script, font].map((ident) => graph.modules.get(ident)?.stylesheet),
+    ).toEqual([true, true, false, false]);
+  });
+
   it('reads a route with no page, whose server entry lists no client components', () => {
     const graph = readGraph(
       exportOf({

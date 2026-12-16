@@ -39,7 +39,7 @@ function TotalRow({
   return (
     <div className="flex justify-between">
       <dt>Receipt total</dt>
-      <dd className="font-mono">
+      <dd className="font-mono font-medium">
         <AmountText amount={total} format={(amount) => formatMoney(amount, currency, locale)} />
       </dd>
     </div>
@@ -65,7 +65,7 @@ function AddedChargeRow({
   return (
     <div className="flex justify-between gap-3">
       <dt>{term}</dt>
-      <dd className="text-right font-mono break-all">
+      <dd className="text-right font-mono font-medium break-all">
         <AmountText amount={amount} format={(value) => formatMoney(value, currency, locale)} />
       </dd>
     </div>
@@ -87,7 +87,7 @@ function UnreadableTipRow({
   return (
     <div className="flex justify-between gap-3">
       <dt>{term}</dt>
-      <dd className="text-right font-mono break-all">
+      <dd className="text-right font-mono font-medium break-all">
         {tip.raw}
         <UnreadableNote what="amount" />
       </dd>
@@ -155,7 +155,7 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
         <dl className="space-y-1">
           <div className="flex justify-between">
             <dt>Currency</dt>
-            <dd className="font-mono">{math.currency}</dd>
+            <dd className="font-mono font-medium">{math.currency}</dd>
           </div>
           <div className="flex justify-between">
             <dt>Items</dt>
@@ -179,7 +179,9 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
           <UnreadableTipRow term="Card tip" tip={snapshot.cardTipEur} />
           <div className="flex justify-between">
             <dt>Card total</dt>
-            <dd className="font-mono">{formatMoney(math.cardTotal, math.currency, locale)}</dd>
+            <dd className="font-mono font-medium">
+              {formatMoney(math.cardTotal, math.currency, locale)}
+            </dd>
           </div>
           <UnreadableTipRow term="Cash tip" tip={snapshot.cashTipEur} />
           {displayCurrency !== null && math.effectiveRate !== null && (
@@ -187,7 +189,7 @@ export function ReceiptSummary({ snapshot, onCopySummary }: ReceiptSummaryProps)
               {(snapshot.bankUsd.kind === 'invalid' || amountOrZero(snapshot.bankUsd) > 0) && (
                 <div className="flex justify-between">
                   <dt>Bank charge</dt>
-                  <dd className="font-mono">
+                  <dd className="font-mono font-medium">
                     <AmountText
                       amount={snapshot.bankUsd}
                       format={(amount) => formatMoney(amount, displayCurrency, locale)}

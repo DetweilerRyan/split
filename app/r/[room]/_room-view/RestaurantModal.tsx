@@ -145,7 +145,7 @@ export function RestaurantModal({
           No restaurant details were found on this receipt.
         </p>
       )}
-      <p className="mt-4 truncate font-mono text-xs text-slate-500">room: {roomId}</p>
+      <p className="mt-4 truncate font-mono text-xs font-medium text-slate-500">room: {roomId}</p>
     </Sheet>
   );
 }

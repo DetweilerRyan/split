@@ -40,7 +40,7 @@ export function ShareModal({ url, open, onClose, onGone, onCopy }: ShareModalPro
         <path d={qr.path} fill="#0f172a" />
       </svg>
       <input
-        className="min-h-11 input font-mono text-xs"
+        className="min-h-11 input font-mono text-xs font-medium"
         readOnly
         value={url}
         aria-label="Room link"

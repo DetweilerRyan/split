@@ -17,7 +17,7 @@ export type GraphModule = {
   /** Whether Next marks it as a `next/dynamic` entry: the chunk a `next/dynamic` loader imports. */
   readonly dynamicEntry: boolean;
   /**
-   * Whether its path ends in `.css`: a stylesheet, the app's or a package's. A stylesheet runs no
+   * Whether Turbopack marks it `css`: a stylesheet, the app's or a package's. A stylesheet runs no
    * script, and loads only stylesheets and files such as fonts, so none of them can read `Temporal`.
    */
   readonly stylesheet: boolean;
@@ -124,8 +124,22 @@ function rootError(root: string, path: string): Error {
 
 /** Whether a module's identifier marks it a `next/dynamic` entry, in its closing parentheses. */
 function isDynamicEntry(ident: string): boolean {
-  const modifiers = /\(([^()]*)\)$/.exec(ident)?.[1] ?? '';
-  return modifiers.split(', ').includes('next/dynamic entry');
+  return modifiersOf(ident).includes('next/dynamic entry');
+}
+
+/**
+ * Whether a module's identifier marks it a stylesheet: `css` among its closing parentheses, as in
+ * `(css)` or `(css, css client reference)`. Turbopack names what it made of the file there, so a
+ * file it reads as JavaScript isn't one, whatever its path. A file a stylesheet's `url()` loads is
+ * marked `static in css`, not `css`.
+ */
+function isStylesheet(ident: string): boolean {
+  return modifiersOf(ident).includes('css');
+}
+
+/** The modifiers in a module identifier's closing parentheses, such as `ecmascript`. */
+function modifiersOf(ident: string): readonly string[] {
+  return (/\(([^()]*)\)$/.exec(ident)?.[1] ?? '').split(', ');
 }
 
 /** A module line's identifier and what it holds. */
@@ -138,13 +152,12 @@ function moduleOf(line: Line, packageRoots: ReadonlySet<string>): readonly [stri
   if (unknown !== undefined) {
     throw formatError(`${where} has a \`dependencies\` key "${unknown}" it doesn't know`);
   }
-  const path = text(line, 'path', where);
   return [
     ident,
     {
-      source: sourceOf(path, packageRoots),
+      source: sourceOf(text(line, 'path', where), packageRoots),
       dynamicEntry: isDynamicEntry(ident),
-      stylesheet: path.endsWith('.css'),
+      stylesheet: isStylesheet(ident),
       sync: texts(dependencies, 'sync', `${where}'s dependencies`),
       async: texts(dependencies, 'async', `${where}'s dependencies`),
     },
