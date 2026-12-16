@@ -22,6 +22,11 @@ Some code in this repository may import only from certain places. [rev-dep](http
 
 **Only the root `playwright.config.ts`, a `*.global-setup.ts` and another file in `test-environment/` may import a file under `test-environment/`,** the services the test suites run against. A suite's root hands its tests what they need, as [Code layout](code-layout.md#imports) says. The same detection checks it. `scripts/prepare-sandbox.sh` reads it in a `node -e` string, which rev-dep doesn't see. Wrong: a script re-exports the dev server's key, and app code imports the script.
 
+Two more rules stop a suite's root passing `test-environment/` on, each checked by the same detection:
+
+- **Only a test may import a `*.global-setup.ts`.** Vitest loads it by path. Wrong: a route imports the dev server's key, which a global setup re-exports.
+- **Nothing may import the root `playwright.config.ts`,** whose config holds the dev server's key and URL. Playwright loads it by path. A `playwright.config.ts` below the root isn't covered.
+
 **Below a composition root, nothing may import our own layers,** types included, as [Composition roots](composition-roots.md#the-strict-import-rule) says. They are `src/sync/`, `src/services/` and every module under `app/api/_<name>/`. The same detection checks every file in `app/` and `src/`, with `denyImporters`, so no other folder there can pass them on. It exempts files by name alone:
 
 - [the app's roots](composition-roots.md#the-strict-import-rule), by their names under `app/`;
@@ -30,14 +35,13 @@ Some code in this repository may import only from certain places. [rev-dep](http
 - Vitest tests, stories and test helpers;
 - the files of our own layers themselves.
 
-Four more rules stop an exempt file from passing our own layers on, each checked by the same detection:
+Three more rules stop an exempt file from passing our own layers on, each checked by the same detection:
 
 - **Only one of the app's roots, a test or a story may import one of the app's roots or a `*.setup.ts`.** A setup file may import neither.
-- **Only a test may import a `*.global-setup.ts`,** since it may import `test-environment/`. Vitest loads it by path. Wrong: a route imports the dev server's key, which a global setup re-exports.
 - **Only one of the app's roots or a story may import a `*.slots.tsx`,** as [React](react.md#containers) says.
 - **Only a test or a story may import a test or a story.** A test helper's rule is above.
 
-The `src/` rules are the layers in [Code layout](code-layout.md). For `src/domain/` and `src/services/`, an override in [`.oxlintrc.json`](../../.oxlintrc.json) keeps out the npm packages those layers may not use, which rev-dep can't check. Another keeps Yjs and Liveblocks out of `app/`, except `app/api/` and tests. Only an adapter may name them, as [Composition roots](composition-roots.md#our-own-layers-and-libraries) says. A `src/` override refuses a `../` import, as [Code layout](code-layout.md#where-a-module-goes) says, with oxlint's `import/no-relative-parent-imports`. The `src/domain/` override also refuses JSX, since JSX imports React without an import statement. oxlint reports a breach as `eslint(no-restricted-imports)`, `import(no-relative-parent-imports)` or `react(jsx-filename-extension)`. A last `src/domain/` override refuses every global only a composition root may name, in its tests and test helpers too, for [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it). Each error says what to do instead, except `import(no-relative-parent-imports)`, whose own help doesn't apply; [When it fails](#when-it-fails) says what to do.
+The `src/` rules are the layers in [Code layout](code-layout.md). For `src/domain/` and `src/services/`, an override in [`.oxlintrc.json`](../../.oxlintrc.json) keeps out the npm packages those layers may not use, which rev-dep can't check. Another keeps Yjs and Liveblocks out of `app/`, except `app/api/` and tests. Only an adapter may name them, as [Composition roots](composition-roots.md#our-own-layers-and-libraries) says. A `src/` override refuses a `../` import, as [Code layout](code-layout.md#imports) says, with oxlint's `import/no-relative-parent-imports`. The `src/domain/` override also refuses JSX, since JSX imports React without an import statement. oxlint reports a breach as `eslint(no-restricted-imports)`, `import(no-relative-parent-imports)` or `react(jsx-filename-extension)`. A last `src/domain/` override refuses every global only a composition root may name, in its tests and test helpers too, for [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it). Each error says what to do instead, except `import(no-relative-parent-imports)`, whose own help doesn't apply; [When it fails](#when-it-fails) says what to do.
 
 Every import in the repository must also resolve. An import rev-dep can't resolve fails, because no rule could check it. That includes an absolute path, a `file://` URL, `import(variable)`, and an npm package `package.json` doesn't declare.
 
@@ -61,11 +65,12 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **`Restricted Direct Importers Issues` naming a file in `e2e/`:** a file outside the end-to-end suite imports it. Move what both need to `test-environment/`, if it's about a service the tests run against.
 - **`Restricted Direct Importers Issues` naming a file in `test-environment/`:** a test or other module imports it. Have the suite's root pass the test what it needs, as [Code layout](code-layout.md#imports) says.
 - **`Restricted Direct Importers Issues` naming a `*.global-setup.ts`:** a file that isn't a test imports it. Take what the code needs from elsewhere: a global setup is for Vitest alone.
+- **`Restricted Direct Importers Issues` naming `playwright.config.ts`:** a file imports the end-to-end suite's root. Have the config pass what the code needs through `use`, as [Code layout](code-layout.md#imports) says.
 - **`Restricted Direct Importers Issues` naming a root or a setup file,** such as a `.root.tsx` or a `page.tsx`: a file that isn't one of the app's roots, a test or a story imports it. Have the root pass the code what it needs instead.
 - **`Restricted Direct Importers Issues` naming a `.slots.tsx` file:** a file other than one of the app's roots or a story imports it. Take what the code needs from the root instead.
 - **`Restricted Direct Importers Issues` naming a test or a story:** a file that isn't one imports it. Move what both need into a module of its own, or a test helper.
 - **`Module Boundary Issues` with `(NOT ALLOWED)`:** a file imports from outside what its rule allows. Change the import: move the code it needs inside the folder, or pass it in as a parameter. Changing what the rule allows changes the rule, so follow [Adding or changing a rule](#adding-or-changing-a-rule).
-- **`import(no-relative-parent-imports)` in `src/`:** the file imports from a parent folder. Import the module through `@/`, such as `@/domain/<subject>/<module>`, as [Code layout](code-layout.md#where-a-module-goes) says. The rule's own help, to move the file or make a package, doesn't apply.
+- **`import(no-relative-parent-imports)` in `src/`:** the file imports from a parent folder. Import the module through `@/`, such as `@/domain/<subject>/<module>`, as [Code layout](code-layout.md#imports) says. The rule's own help, to move the file or make a package, doesn't apply.
 - **`eslint(no-restricted-imports)` in `src/domain/` or `src/services/`:** the file imports a package its layer keeps out. Move the code that needs the package to a layer that may use it, as [Code layout](code-layout.md) says.
 - **`eslint(no-restricted-imports)` in `app/`:** the file imports Yjs or Liveblocks. Below a composition root, the root passes in what it needs, as [Composition roots](composition-roots.md) says. The root takes it from `src/sync/`, in the domain's words, as [Naming](naming.md#a-domain-states-name) says. Add to `src/sync/` when it has nothing to give.
 - **`react(jsx-filename-extension)` in `src/domain/`:** the file holds JSX, which is UI. Move it beside the component that renders it.
