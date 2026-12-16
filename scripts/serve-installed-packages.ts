@@ -38,10 +38,13 @@ export function installedPackageFolder(root: string): string | undefined {
 /**
  * The environment variable naming the folder this process has warned about, so the warning comes
  * once a run. A module-level flag wouldn't do: Vitest loads its config, and this module with it,
- * more than once a run, and such a flag warned once for each project. Processes this one starts
- * inherit it, so they don't warn again.
+ * more than once a run, and such a flag warned once for each project.
  */
 const WARNED = 'SPLITSMART_WARNED_PACKAGES_FOLDER';
+
+/** Where the plugin records the folder it has warned about: `process.env`, or a test's own. */
+// oxlint-disable-next-line readonly/types -- the plugin writes the folder it warned about here.
+export type WarningRecord = Record<string, string | undefined>;
 
 /** Whether `folder` is outside `root`. */
 function isOutside(folder: string, root: string): boolean {
@@ -50,10 +53,14 @@ function isOutside(folder: string, root: string): boolean {
 }
 
 /**
- * Adds the server root's `installedPackageFolder` to the folders it may serve, and warns, once a
- * process, when that folder is outside the root.
+ * Adds the server root's `installedPackageFolder` to the folders it may serve, and warns, once for
+ * each `env`, when that folder is outside the root. `env` is `process.env` but in tests, so the
+ * warning comes once a run, and processes this one starts don't warn again.
  */
-export function serveInstalledPackages(): Plugin {
+export function serveInstalledPackages(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- it records the folder it warned about here.
+  env: WarningRecord = process.env,
+): Plugin {
   return {
     name: 'serve-installed-packages',
     // After Vite has resolved `server.fs.allow`, whose default, the workspace root, a value set
@@ -65,8 +72,8 @@ export function serveInstalledPackages(): Plugin {
       // Vite's own entries use forward slashes, which a Windows path has to match.
       const entry = folder.split(path.sep).join('/');
       if (!allow.includes(entry)) allow.push(entry);
-      if (isOutside(folder, config.root) && process.env[WARNED] !== folder) {
-        process.env[WARNED] = folder;
+      if (isOutside(folder, config.root) && env[WARNED] !== folder) {
+        env[WARNED] = folder;
         config.logger.warn(
           `Serving packages from ${folder}, outside this checkout; run npm ci here so they match this branch's lockfile.`,
         );
