@@ -17,8 +17,9 @@ export type GraphModule = {
   /** Whether Next marks it as a `next/dynamic` entry: the chunk a `next/dynamic` loader imports. */
   readonly dynamicEntry: boolean;
   /**
-   * Whether Turbopack marks it `css`: a stylesheet, the app's or a package's. A stylesheet runs no
-   * script, and loads only stylesheets and files such as fonts, so none of them can read `Temporal`.
+   * Whether Turbopack marks it `css` or `css module`: a stylesheet, the app's or a package's. A
+   * stylesheet runs no script but a CSS Module's class names, and loads only stylesheets and files
+   * such as fonts, so none of them can read `Temporal`.
    */
   readonly stylesheet: boolean;
   readonly sync: readonly string[];
@@ -128,13 +129,14 @@ function isDynamicEntry(ident: string): boolean {
 }
 
 /**
- * Whether a module's identifier marks it a stylesheet: `css` among its closing parentheses, as in
- * `(css)` or `(css, css client reference)`. Turbopack names what it made of the file there, so a
- * file it reads as JavaScript isn't one, whatever its path. A file a stylesheet's `url()` loads is
- * marked `static in css`, not `css`.
+ * Whether a module's identifier marks it a stylesheet: `css` or `css module` among its closing
+ * parentheses, as in `(css)`, `(css, css client reference)` or `(css module)`. A `.module.css` file
+ * is two modules: its `(css module)` part exports only its class names, and imports only its
+ * `(css)` part. Turbopack names what it made of the file there, so a file it reads as JavaScript
+ * isn't one, whatever its path. A file a stylesheet's `url()` loads is marked `static in css`.
  */
 function isStylesheet(ident: string): boolean {
-  return modifiersOf(ident).includes('css');
+  return modifiersOf(ident).some((modifier) => modifier === 'css' || modifier === 'css module');
 }
 
 /** The modifiers in a module identifier's closing parentheses, such as `ecmascript`. */

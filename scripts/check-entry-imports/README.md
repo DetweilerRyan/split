@@ -16,7 +16,7 @@ A server component, and what only it imports, runs on the server, so the graph l
 It requires:
 
 - **Each module the browser loads before the polyfill is allowed:** Next.js, React, a stylesheet, or a module [`rules.ts`](rules.ts) lists. Any other app module or package fails.
-  - **A stylesheet is any module Turbopack marks `css`** in its identifier's closing parentheses, the app's or a package's, whatever its path. The check follows nothing it loads, such as another stylesheet or a font, since none of them runs.
+  - **A stylesheet is any module Turbopack marks `css` or `css module`** in its identifier's closing parentheses, the app's or a package's, whatever its path. A CSS Module's `css module` part exports only its class names. The check follows nothing it loads, such as another stylesheet or a font, since none of them runs.
   - **The list holds:**
     - each Next.js route file in `app/`, outside a private folder whose name starts with `_`: `page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `global-not-found`, `forbidden`, `unauthorized` and `default`;
     - `app/RoomApp.root.tsx`;

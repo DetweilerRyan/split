@@ -111,14 +111,14 @@ function PersonCard({ name, number, totals, snapshot, math }: PersonCardProps) {
         <div className="text-right font-mono font-medium">
           {totals.converted !== null && math.displayCurrency !== null ? (
             <>
-              <p className="font-extrabold text-indigo-700">
+              <p className="font-bold text-indigo-700">
                 {formatMoney(totals.converted, math.displayCurrency, locale)}
                 {math.isEstimatedRate ? ' est.' : ''}
               </p>
               <p className="text-xs text-slate-500">{fmt(totals.total)}</p>
             </>
           ) : (
-            <p className="font-extrabold text-indigo-700">{fmt(totals.total)}</p>
+            <p className="font-bold text-indigo-700">{fmt(totals.total)}</p>
           )}
         </div>
       </div>
