@@ -140,7 +140,10 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['json'],
       reportsDirectory: 'coverage',
-      include: ['src/**', 'app/**'],
+      // Code only: V8's coverage tries to parse every file it's given, so a wider glob would read
+      // the Markdown, CSS and JSON beside the code, and print an error for each file it can't
+      // parse (#423). .oxcraprc.json's `files` scores the same files.
+      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
       // Stories aren't tests of themselves, and their project runs with coverage off.
       exclude: ['**/*.test.ts', '**/*.test.tsx', '**/*.stories.tsx'],
     },
