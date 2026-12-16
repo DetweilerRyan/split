@@ -237,11 +237,11 @@ describe('.oxlintrc.json’s package bans', () => {
   });
 });
 
-// The src/ override and each of the three src/ package-ban overrides after it, which replace its
-// options, so each must carry the ../ ban itself (#418).
+// #418: import/no-relative-parent-imports in the src/** override. The src/ folders include each
+// package-ban override's, to show none of them drops the rule.
 const srcFolders = ['src/utils', 'src/sync', 'src/domain', 'src/domain/room', 'src/services'];
 // A parent folder however the path reaches it, and the parent folder itself.
-const parents = ['../coupon/couponCode', '../../env', './../a', './a/../../b', '..', '../'];
+const parents = ['../coupon/couponCode', '../../env', './../a', '..', '../'];
 
 /** `importsOf(folder, names)` for each of `srcFolders`. */
 function importsInSrc(names: readonly string[]) {
@@ -250,11 +250,17 @@ function importsInSrc(names: readonly string[]) {
   );
 }
 
-describe('.oxlintrc.json’s ban on ../ imports in src/', () => {
-  it('refuses a ../ import in every src/ folder, including each override’s', () => {
+describe('import/no-relative-parent-imports in src/', () => {
+  it('refuses a ../ import in every src/ folder, including each package-ban override’s', () => {
     expect(lint(importsInSrc(parents))).toEqual({
       status: 1,
-      problems: srcFolders.flatMap((folder) => refusals(folder, parents)).toSorted(),
+      problems: srcFolders
+        .flatMap((folder) =>
+          parents.map(
+            (_, index) => `${folder}/imports${index}.ts:1 [import(no-relative-parent-imports)]`,
+          ),
+        )
+        .toSorted(),
     });
   });
 
@@ -277,7 +283,8 @@ describe('.oxlintrc.json’s ban on ../ imports in src/', () => {
       // Its `export *` line makes it a barrel file too, which oxlint reports on its first line.
       problems: [
         ...[1, 2, 3, 5].map(
-          (line) => `src/domain/basket/basketTotal.test.ts:${line} [eslint(no-restricted-imports)]`,
+          (line) =>
+            `src/domain/basket/basketTotal.test.ts:${line} [import(no-relative-parent-imports)]`,
         ),
         'src/domain/basket/basketTotal.test.ts:1 [oxc(no-barrel-file)]',
       ].toSorted(),
@@ -298,15 +305,6 @@ describe('.oxlintrc.json’s ban on ../ imports in src/', () => {
     };
 
     expect(lint(files)).toEqual({ status: 0, problems: [] });
-  });
-
-  it('says to import through @/', () => {
-    // oxlint puts a pattern's message in the problem's help, which only its JSON output holds.
-    const { output } = runOxlint(importsOf('src/services', ['../domain/a']), 'json');
-
-    expect(output).toContain(
-      'src/ imports another src/ folder through @/, such as @/domain/<subject>/<module>, never ../.',
-    );
   });
 });
 

@@ -573,25 +573,10 @@
       }
     },
     {
-      // #418: src/ imports another src/ folder through @/, never ../, as the owner decided on
-      // #411 (docs/engineering/code-layout.md). The regex matches a `..` segment anywhere in the
-      // path, so './../x' is refused too; './' and './_<name>/' stay allowed. An override's options
-      // replace an earlier one's, so each src/ override below repeats this pattern. app/ may use
-      // ../ within itself, and scripts/ is out of scope, so neither gets it.
+      // #418: src/ imports another src/ folder through @/, never ../, and app/ and scripts/ may use
+      // ../ (docs/engineering/code-layout.md). Its sidecar says why this rule, and what it misses.
       "files": ["src/**"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "regex": "(^|/)\\.\\.(/|$)",
-                "message": "src/ imports another src/ folder through @/, such as @/domain/<subject>/<module>, never ../. Import relatively only from the same folder or a private _ folder below it (docs/engineering/code-layout.md)."
-              }
-            ]
-          }
-        ]
-      }
+      "rules": { "import/no-relative-parent-imports": "error" }
     },
     // The next two keep out the npm packages a layer in docs/engineering/code-layout.md may not
     // use, from #94. rev-dep checks which repository files a layer imports, not which packages;
@@ -611,10 +596,6 @@
               {
                 "regex": "^(react|react-dom|next|lucide-react|yjs|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
                 "message": "src/domain/ imports only src/domain/, src/utils/ and plain libraries such as zod: no UI, Yjs, sync provider, browser storage or server packages. Only src/domain/room/ may import yjs (docs/engineering/code-layout.md)."
-              },
-              {
-                "regex": "(^|/)\\.\\.(/|$)",
-                "message": "src/ imports another src/ folder through @/, such as @/domain/<subject>/<module>, never ../. Import relatively only from the same folder or a private _ folder below it (docs/engineering/code-layout.md)."
               }
             ]
           }
@@ -650,10 +631,6 @@
               {
                 "regex": "^(react|react-dom|next|lucide-react|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
                 "message": "src/domain/room/ imports only src/domain/, src/utils/, yjs and plain libraries such as zod: no UI, sync provider, browser storage or server packages (docs/engineering/code-layout.md)."
-              },
-              {
-                "regex": "(^|/)\\.\\.(/|$)",
-                "message": "src/ imports another src/ folder through @/, such as @/domain/<subject>/<module>, never ../. Import relatively only from the same folder or a private _ folder below it (docs/engineering/code-layout.md)."
               }
             ]
           }
@@ -672,10 +649,6 @@
               {
                 "regex": "^(react|react-dom|next|lucide-react|yjs|y-[^/]+|@liveblocks/[^/]+)(/.*)?$",
                 "message": "src/services/ imports no UI or sync packages (docs/engineering/code-layout.md)."
-              },
-              {
-                "regex": "(^|/)\\.\\.(/|$)",
-                "message": "src/ imports another src/ folder through @/, such as @/domain/<subject>/<module>, never ../. Import relatively only from the same folder or a private _ folder below it (docs/engineering/code-layout.md)."
               }
             ]
           }
