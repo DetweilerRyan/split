@@ -50,6 +50,13 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
   - **Reopen when:** moving to plugin-react 6.x is worth adding Vite 8 and `@rolldown/plugin-babel`. Corrected on #162, on 2026-12-01, from "Vitest moves to Vite 8", which Vitest's peer range already allowed.
   - **The case that showed why it matters:** in [review on #37](https://github.com/DetweilerRyan/split/pull/37#discussion_r4649234960), on 2026-11-21, the compiler memoized a `localStorage` read in `useActiveIdentity` on inputs that didn't include storage.
 
+## The app's fonts in the setup file
+
+- **Added for [#422](https://github.com/DetweilerRyan/split/issues/422) on 2026-12-16.** Tests rendered in the machine's fallback `sans-serif`, so a layout test could pass in one place and fail in another. In the owner's dev container on 2026-12-15, `InviteCard`'s 320px layout test failed: the sentence ended at 111px where the test allows 100. The sandbox fell back to WenQuanYi Zen Hei, which passed.
+- **The setup file loads every face and waits for each,** in `app/packagedFonts.ts`. A browser loads a face only when text first needs it, so `document.fonts.ready` alone resolves before a test renders anything.
+- **Checked on 2026-12-16:** with the fonts left out of the setup file, `InviteCard`'s font test failed in Chromium and WebKit, and passed with them. Its layout tests passed at 320, 390 and 430px with the fonts, with no tolerance changed.
+- **The Fontsource packages** were the owner's choice; [dependencies' sidecar](../dependencies.meta.md#owner-approval) records it.
+
 ## A root-provided context in a test
 
 - **Added for [#299](https://github.com/DetweilerRyan/split/issues/299), when a platform capability's context was given no working default,** on 2026-12-09, so its hook threw without a provider. A test must then render the provider with a fake, as the root does with the real one. [React's sidecar](../react.meta.md#composition-roots-299) has the context rule's reasons.
