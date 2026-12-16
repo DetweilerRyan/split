@@ -3,8 +3,11 @@ import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { cdp, page, server, userEvent, type Locator } from 'vitest/browser';
 
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { type DiscardWarning, Sheet } from './Sheet';
 import { atScrollWhere, CallerOfSheet } from './Sheet.testing';
+import { guardTaps } from './tapGuard.testing';
 
 const title = 'There’s already an account named Bob. Is that you?';
 
@@ -701,44 +704,26 @@ describe('Sheet', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('lets a tap reach a control inside it while it’s still rising', async () => {
+  it('ignores a tap on a control inside it until it has stayed still for 500 ms after rising', async () => {
     const onTap = vi.fn();
-    const button = page.getByRole('button', { name: 'Yes, I’m Bob' });
-    // At the first scroll that shows 20 px of the button, while the sheet still rises: what a tap
-    // at the middle of what shows would land on, and whether a click there reaches the button. A
-    // tap sent then, through `userEvent` or `cdp()`, is a round trip the rise can outlast under
-    // load (#428), and nothing can hold a scroll still. A tall button leaves most of the rise for
-    // that scroll to come in.
-    const midRise = atScrollWhere(
-      () => {
-        const shown = button.query();
-        return shown !== null && shown.getBoundingClientRect().top < window.innerHeight - 20;
-      },
-      () => {
-        const shown = button.element();
-        const box = shown.getBoundingClientRect();
-        const dialog = shown.closest('dialog');
-        assert(dialog !== null);
-        const hit = document.elementFromPoint(
-          box.left + box.width / 2,
-          (box.top + Math.min(box.bottom, window.innerHeight)) / 2,
-        );
-        const rising = dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1;
-        // Not `userEvent`, which can't tap at a given scroll: testing conventions ask for it, but
-        // its round trip lets the rise end first under load (#428).
-        if (hit instanceof HTMLElement) hit.click();
-        return { reaches: hit === shown, rising, taps: onTap.mock.calls.length };
-      },
-      { waitingFor: 'a scroll that shows 20 px of the button' },
-    );
-    await render(
+    const clock = fakeScheduler();
+    const { settled } = guardTaps(clock);
+    const screen = await render(
       <CallerOfSheet title={title} applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
-        <button className="h-96 w-full" onClick={onTap}>
-          Yes, I’m Bob
-        </button>
+        <button onClick={onTap}>Yes, I’m Bob</button>
       </CallerOfSheet>,
     );
-    expect(await midRise).toStrictEqual({ reaches: true, rising: true, taps: 1 });
+    const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
+    // A real tap, which waits for the button to stop moving, then lands while the clock, standing
+    // still since the sheet rose, says it's too soon.
+    await settled();
+    await userEvent.click(yes);
+    clock.advance(499);
+    await userEvent.click(yes);
+    expect(onTap).not.toHaveBeenCalled();
+    clock.advance(1);
+    await userEvent.click(yes);
+    expect(onTap).toHaveBeenCalledOnce();
   });
 });
 

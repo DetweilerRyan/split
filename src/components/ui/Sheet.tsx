@@ -138,7 +138,12 @@ export function Sheet({
     >
       {/* The space above the sheet, part of the scrim; hidden from a screen reader, as above. */}
       <div aria-hidden="true" className="h-full snap-start" onClick={close} />
-      <div className="mx-auto flex max-h-[calc(100dvh-2.5rem)] w-full max-w-lg snap-end flex-col rounded-t-3xl border border-b-0 border-slate-200 bg-white shadow-2xl">
+      {/* The sheet itself, which the tap guard counts as covering the page under it, so nothing it
+          still covers takes a tap as it slides away (src/components/ui/tapGuard.readme.md). */}
+      <div
+        data-tap-layer="cover"
+        className="mx-auto flex max-h-[calc(100dvh-2.5rem)] w-full max-w-lg snap-end flex-col rounded-t-3xl border border-b-0 border-slate-200 bg-white shadow-2xl"
+      >
         <div
           aria-hidden="true"
           className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-slate-300"
@@ -171,7 +176,8 @@ export function Sheet({
           aria-labelledby={titleId}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A scrolling region with no control in it can be scrolled from the keyboard only once it takes focus, which axe's scrollable-region-focusable asks for.
           tabIndex={0}
-          className="min-h-0 overflow-y-auto px-5 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+          // Room at the bottom for a notice in front of it, such as a toast, to scroll out from under.
+          className="min-h-0 scroll-pb-notice-room overflow-y-auto px-5 pt-1 pb-[max(var(--spacing-notice-room),env(safe-area-inset-bottom))]"
         >
           {typeof children === 'function' ? <Content render={children} close={close} /> : children}
         </section>
@@ -354,7 +360,7 @@ function agreesToClose(discardWarning: DiscardWarning | undefined) {
 
 /**
  * Ends the sheet's modal state and slides it out of sight. `inert` lets taps through to the page
- * and keeps focus out; the stylesheet's `sheet` utility keeps a leaving sheet showing, fixed in
+ * and keeps focus out, and the app's tap guard ignores a tap on what the panel still covers; the stylesheet's `sheet` utility keeps a leaving sheet showing, fixed in
  * front of the page, with no snapping, so nothing can stop it on its way out, such as the page
  * growing as a phone's keyboard goes. Closing the dialog returns focus to what opened it. A sheet
  * already out of sight, as after a swipe, has nowhere to scroll, so it's gone at once.

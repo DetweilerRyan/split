@@ -141,6 +141,8 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   await vi.waitFor(() => expect(coupons()).toStrictEqual([]), { timeout: 100 });
   ```
 
+- **Run the app's tap guard on real time in a motion test,** with `guardTaps(createScheduler(window))` from [`tapGuard.testing.ts`](../../../src/components/ui/tapGuard.testing.ts). A motion test shows what a person gets.
+  - Wrong: `guardTaps(fakeScheduler())` in a motion test, moving the clock on past the 500 ms by hand.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
 - **Record what a change plays with `animationsWithin`, from `app/r/[room]/_room-view/animations.testing.ts`.** The examples' other helpers are made up, in its style.

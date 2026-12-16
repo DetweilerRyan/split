@@ -98,3 +98,9 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
 ## Testing motion
 
 - **Moved to [motion testing's sidecar](motion-testing.meta.md)** with its rules, on 2026-12-14, as the owner asked on [#402](https://github.com/DetweilerRyan/split/pull/402#issuecomment-7716174944). The rule for waiting for animations stayed here, with its reasons above.
+
+## The tap guard on a fake clock
+
+- **An ordinary browser test drives the tap guard with a fake scheduler,** from the owner's direction on [#441](https://github.com/DetweilerRyan/split/issues/441) on 2026-12-16 ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781358327)). "Ignored" and "taken 500 ms later" are then `advance(499)` and `advance(1)`, whatever the machine's speed. **(house choice)**
+- **Await `settled()` before moving the clock on.** The spike on [#442](https://github.com/DetweilerRyan/split/issues/442#issuecomment-7780915704) had four tests fail without it: the guard stamped a move when it saw it, after the clock had moved. **(evidence)**
+- **A real tap, through `userEvent`, checks the flipped test of [#435](https://github.com/DetweilerRyan/split/issues/435).** It waits for the sheet to stop moving, then taps while the fake clock says it's too soon. A script's `click()` has `detail` 0, which the guard lets through as a screen reader's. **(house choice)**

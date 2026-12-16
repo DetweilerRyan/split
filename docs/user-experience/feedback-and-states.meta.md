@@ -31,6 +31,15 @@ The rules serve [_calm_](design-principles.md#1-calm-mostly-the-persons-own-inpu
 - **Superseded: the undo-first rule and "tell the person where they'll look" were removed,** since they repeated _calm_'s bullets. Removed in the eleventh review of #353, on 2026-12-10. Undo-first returned, with its scope, in the sixteenth review. **(house choice)**
 - **Undo is for a change that removes or overwrites something the person can't simply redo with the same control.** Unclaiming, or editing a field, needs no undo snackbar: the same control puts it back. The coordinating session's call in the sixteenth review of #353, on 2026-12-10. **(house choice)**
 
+- **A toast with nothing to tap, or another layer that appears without the person's action, lets taps through for 500 ms; then a tap dismisses the toast.** The owner's decisions on [#441](https://github.com/DetweilerRyan/split/issues/441), in a Claude Code session on 2026-12-16. The owner's reason was a phone notification appearing under a finger on its way to something else, as [the principles' sidecar](design-principles.meta.md#when-a-control-takes-a-tap) quotes. **(house choice)**
+  - **Tap-to-dismiss after 500 ms is a house choice:** no library or study the session found does it. **(house choice)**
+  - **A new message starts the 500 ms again,** since the person hasn't seen it yet. **(house choice)**
+  - **Wrong:** a toast that takes a tap from its first frame, or one whose tap reaches the control beneath it once it takes taps. **(house choice)**
+  - **A tap that passes through to a control beneath focuses that control, which dismisses the toast,** found by a test on 2026-12-16. The control the person tapped is then in view. **(house choice)**
+- **Dismissing a toast when focus lands on a control it covers** is WCAG [2.4.11 Focus Not Obscured](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html). **(evidence)**, unverified: not reread on 2026-12-16.
+- **Room at the bottom of the page and each sheet** follows technique [C43](https://www.w3.org/WAI/WCAG22/Techniques/css/C43), scroll padding to un-obscure content. **(evidence)**, unverified on the same grounds. The room is always there, not only while a toast shows, so nothing moves when one appears, as _calm_ asks. **(house choice)**
+- **Above the keyboard:** the room's layout asks Android's browsers to shrink the page for the keyboard, so a toast fixed to the bottom ends above it. An iPhone ignores that, and is unverified, as [Sheet's sidecar](../../src/components/ui/Sheet.meta.md#known-limits) says. **(house choice)**
+
 ## States
 
 - **Empty, full, offline and error** are the states the room has needed so far: full from #338, offline from [#316](https://github.com/DetweilerRyan/split/issues/316#issuecomment-7575331066). **(house choice)**
@@ -53,6 +62,8 @@ The rules serve [_calm_](design-principles.md#1-calm-mostly-the-persons-own-inpu
 - **The tint fades in on touch-down with the fast effects spring,** like any other colour change. The coordinating session's call in the sixth review of #353, on 2026-12-10. The two press rules became one, "Start showing every press on touch-down", in the seventh review of #353, on 2026-12-10. **(house choice)**
 - **A tint over the pressed control** is Material's state layer: the press shows at once, and the layout doesn't change, as _calm_ asks. Added with _continuity_ on 2026-12-10. **(opinion)**, from the session's knowledge of Material; no page on state layers was read.
 - **Touch-down to show, release to act, cancel on moving off or scrolling** is how platform buttons behave, so a person who starts a scroll on a button doesn't trigger it. **(opinion)**, from the session's knowledge of the platforms. WCAG 2.5.2, [Pointer Cancellation](https://www.w3.org/WAI/WCAG22/Understanding/pointer-cancellation.html), supports it. It asks that "the down-event of the pointer is not used to execute any part of the function", or that it can be aborted. **(evidence)**
+
+- **No press for a tap a control isn't taking yet,** the owner's decision on #441 on 2026-12-16, so an ignored tap doesn't look taken. Chromium still matches `:active` after the press's default is prevented, the spike on [#442](https://github.com/DetweilerRyan/split/issues/442#issuecomment-7780915704) found. **(house choice)**
 
 ## Controls
 

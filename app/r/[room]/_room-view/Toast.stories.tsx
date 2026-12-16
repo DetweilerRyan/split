@@ -3,9 +3,9 @@ import { expect, fn } from 'storybook/test';
 
 import { Toast, ToastContext, type ToastState } from './Toast';
 
-/** The toast's state while it shows `message`, with fakes for holding it up. */
+/** The toast's state while it shows `message`, with fakes for holding it up and dismissing it. */
 function showing(message: string): ToastState {
-  return { message, pause: fn(), resume: fn() };
+  return { message, pause: fn(), resume: fn(), dismiss: fn() };
 }
 
 const copied = showing('Room link copied.');

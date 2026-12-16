@@ -3,6 +3,8 @@ import { render } from 'vitest-browser-react';
 import { page as browserPage, userEvent } from 'vitest/browser';
 
 import { atScrollWhere, CallerOfSheet } from '@/components/ui/Sheet.testing';
+import { guardTaps } from '@/components/ui/tapGuard.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { Toast, ToastContext, type ToastState } from './Toast';
 
@@ -20,7 +22,7 @@ function page(toast: ToastState) {
 async function renderToast(message: string) {
   const pause = vi.fn();
   const resume = vi.fn();
-  const screen = await render(page({ message, pause, resume }));
+  const screen = await render(page({ message, pause, resume, dismiss: vi.fn() }));
   // The mouse stays where the last test left it, which may be where this toast now sits, and the
   // browser can then send it the pointer. So each test starts with the pointer elsewhere.
   await userEvent.hover(screen.getByRole('button', { name: 'Elsewhere' }));
@@ -71,7 +73,9 @@ describe('Toast', () => {
 
   it("leaves a sheet's toast unnamed, since two elements with one name would stop a transition", async () => {
     const screen = await render(
-      <ToastContext value={{ message: 'Saved.', pause: vi.fn(), resume: vi.fn() }}>
+      <ToastContext
+        value={{ message: 'Saved.', pause: vi.fn(), resume: vi.fn(), dismiss: vi.fn() }}
+      >
         <Toast over="aSheet" />
       </ToastContext>,
     );
@@ -102,7 +106,9 @@ describe('Toast', () => {
     const { screen, status, pause, resume } = await renderToast('Room link copied.');
     await userEvent.hover(status.getByText('Room link copied.'));
     const latestResume = vi.fn();
-    await screen.rerender(page({ message: 'Room link copied.', pause, resume: latestResume }));
+    await screen.rerender(
+      page({ message: 'Room link copied.', pause, resume: latestResume, dismiss: vi.fn() }),
+    );
     await screen.unmount();
     expect(resume).not.toHaveBeenCalled();
     expect(latestResume).toHaveBeenCalledOnce();
@@ -118,7 +124,9 @@ describe('Toast', () => {
     const onGone = vi.fn();
     const screen = await render(
       <>
-        <ToastContext value={{ message: 'Summary copied.', pause: vi.fn(), resume: vi.fn() }}>
+        <ToastContext
+          value={{ message: 'Summary copied.', pause: vi.fn(), resume: vi.fn(), dismiss: vi.fn() }}
+        >
           <Toast over="thePage" />
         </ToastContext>
         <CallerOfSheet title="Share" applies="nothing" onClose={vi.fn()} onGone={onGone}>
@@ -150,7 +158,9 @@ describe('Toast', () => {
   it('stays behind an open sheet, which is in the browser’s top layer', async () => {
     const screen = await render(
       <>
-        <ToastContext value={{ message: 'Summary copied.', pause: vi.fn(), resume: vi.fn() }}>
+        <ToastContext
+          value={{ message: 'Summary copied.', pause: vi.fn(), resume: vi.fn(), dismiss: vi.fn() }}
+        >
           <Toast over="thePage" />
         </ToastContext>
         <CallerOfSheet title="Share" applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
@@ -163,6 +173,57 @@ describe('Toast', () => {
     expect(topmostAt(screen.getByText('Summary copied.').element(), sheet.element())).toBe(
       'the sheet',
     );
+  });
+});
+
+describe('Toast, under the tap guard', () => {
+  /** The toast showing `message` over a button it covers, with the guard on a fake clock. */
+  async function overAButton(message: string) {
+    const dismiss = vi.fn();
+    const onBeneath = vi.fn();
+    const screen = await render(
+      <>
+        <button>Rename the receipt</button>
+        <button className="fixed right-0 bottom-0 h-24 w-full" onClick={onBeneath}>
+          Claim the bread
+        </button>
+        <ToastContext value={{ message, pause: vi.fn(), resume: vi.fn(), dismiss }}>
+          <Toast over="thePage" />
+        </ToastContext>
+      </>,
+    );
+    // Started once the page shows, so only the toast is new to it.
+    const clock = fakeScheduler();
+    guardTaps(clock);
+    return { screen, clock, dismiss, onBeneath, text: screen.getByText(message) };
+  }
+
+  it('lets a tap through to what it covers for its first 500 ms', async () => {
+    const { clock, onBeneath, text } = await overAButton('Room link copied.');
+    clock.advance(499);
+    // Forced, as a finger is: Playwright won't tap what lets taps through.
+    await userEvent.click(text, { force: true });
+    expect(onBeneath).toHaveBeenCalledOnce();
+  });
+
+  it('goes at a tap after that, which reaches nothing beneath it', async () => {
+    const { clock, dismiss, onBeneath, text } = await overAButton('Room link copied.');
+    clock.advance(500);
+    await userEvent.click(text);
+    expect(dismiss).toHaveBeenCalledOnce();
+    expect(onBeneath).not.toHaveBeenCalled();
+  });
+
+  it('goes when focus lands on a control it covers', async () => {
+    const { screen, dismiss } = await overAButton('Room link copied.');
+    screen.getByRole('button', { name: 'Claim the bread' }).element().focus();
+    expect(dismiss).toHaveBeenCalledOnce();
+  });
+
+  it('stays when focus lands on a control it doesn’t cover', async () => {
+    const { screen, dismiss } = await overAButton('Room link copied.');
+    screen.getByRole('button', { name: 'Rename the receipt' }).element().focus();
+    expect(dismiss).not.toHaveBeenCalled();
   });
 });
 

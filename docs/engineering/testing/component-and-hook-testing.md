@@ -120,6 +120,9 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
   await new Promise((resolve) => setTimeout(resolve, 500));
   ```
 
+- **Drive the app's tap guard on a fake scheduler in a test of this kind,** with `guardTaps(clock)` from [`tapGuard.testing.ts`](../../../src/components/ui/tapGuard.testing.ts). [Motion testing](motion-testing.md#writing-one) runs it on real time instead.
+  - **Await the guard's `settled()` before moving the clock on,** so it has seen every change first. Otherwise a control can look newer than it is.
+  - **Tap with `userEvent`,** which waits for the control to stop moving, then lands while the fake clock says it's too soon.
 - **Keep actions, such as clicks, outside the assertion.** Pausing animations is an action too: wait for them to start, then pause them after the wait.
 - **Assert absence with `await expect.element(locator).not.toBeInTheDocument()`.**
 - **Don't wrap calls in React's `act`.** `vitest-browser-react` wraps rendering in `act`, and `expect.element` retries until React has updated. The one exception is the `act` that `renderHook` returns, which you use to call a hook's own functions.

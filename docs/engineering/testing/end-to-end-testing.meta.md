@@ -95,3 +95,8 @@ Researched and settled on [#72](https://github.com/DetweilerRyan/split/issues/72
 - **Automated checks are a floor.** Deque reports that its axe-core rules found [57% of issues by volume](https://www.deque.com/blog/automated-testing-study-identifies-57-percent-of-digital-accessibility-issues) in 2021, covering 16 of WCAG 2.1 AA's 50 criteria. Deque sells axe tools, so treat the figure with care. On 2026-12-01, component tests checked what axe can't, such as focus, Escape and keyboard behaviour, as `ModalDialog`'s did.
 
 Why features are written in Gherkin with a Screenplay, linted and formatted, and why unused steps fail lint, moved with the rules to [feature testing conventions' sidecar](feature-testing-conventions.meta.md).
+
+## The tap guard is off
+
+- **The owner chose "Turn the guard off in e2e" on [#441](https://github.com/DetweilerRyan/split/issues/441), on 2026-12-16** ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). Playwright taps as soon as a control stops moving, which the guard would ignore. The spike counted about 22 tap sites in the screenplay, many on a sheet that had just risen. **(house choice)**
+- **Not taken: a screenplay helper that waits 500 ms after motion,** which the spike estimated at 10 to 30 seconds for the suite. **(house choice)**

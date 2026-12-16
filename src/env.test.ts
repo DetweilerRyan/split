@@ -4,11 +4,32 @@ import { checkDeployedEnv, mcpServerUrl, parsePublicEnv, serverEnv, throwawayDis
 
 const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';
 const SECRET = 'LIVEBLOCKS_SECRET_KEY';
+const TAP_GUARD = 'NEXT_PUBLIC_TAP_GUARD';
 
 describe('parsePublicEnv', () => {
   it("uses Liveblocks' own servers when no variable is set", () => {
-    expect(parsePublicEnv({})).toStrictEqual({ liveblocksBaseUrl: null });
+    expect(parsePublicEnv({})).toStrictEqual({ liveblocksBaseUrl: null, tapGuard: 'on' });
   });
+
+  it.each([
+    ['', 'on'],
+    ['on', 'on'],
+    [' off\n', 'off'],
+  ])('reads the tap guard setting %j as %j', (setting, read) => {
+    expect(parsePublicEnv({ [TAP_GUARD]: setting }).tapGuard).toBe(read);
+  });
+
+  it.each(['no', 'OFF', 'false'])(
+    'refuses a tap guard setting, %j, that isn’t on or off, naming the variable and its form',
+    (setting) => {
+      expect(() => parsePublicEnv({ [TAP_GUARD]: setting })).toThrow(
+        new Error(
+          'Some environment variables are malformed:\n' +
+            `- ${TAP_GUARD} must be on or off, or be left unset for on.`,
+        ),
+      );
+    },
+  );
 
   it.each(['', '  '])("reads a blank Liveblocks server, %j, as Liveblocks' own", (url) => {
     expect(parsePublicEnv({ [BASE_URL]: url }).liveblocksBaseUrl).toBeNull();

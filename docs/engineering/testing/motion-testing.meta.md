@@ -108,3 +108,8 @@ Why the rules in [motion testing](motion-testing.md) are as they are, where they
   - **A WebKit instance in CI only,** where it costs no install. Local runs, which the definition of done relies on, would then differ from CI's.
   - **Fixing the sandbox's apt conflicts in the kit.** It would change the image's hardened packages for one browser.
 - **Reopen when:** the sandbox image can install WebKit's libraries, or a motion bug turns up that only Safari shows.
+
+## The tap guard on real time
+
+- **A motion test runs the app's tap guard on real time; an ordinary browser test may use a fake clock.** The owner's words on [#441](https://github.com/DetweilerRyan/split/issues/441), on 2026-12-16: "when you say tests use a fake clock that should only appy to non *.motion.browser.tsx tests" ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781358327)). So a motion test shows what a person gets. **(house choice)**
+- **A motion test can't tap at an exact point of a slide through `userEvent`,** whose round trip lets the slide end first, as [#428](https://github.com/DetweilerRyan/split/issues/428) found. The test of [#440](https://github.com/DetweilerRyan/split/issues/440) sends the press and its click from `atScrollWhere`, to the element the browser's hit test picks. **(house choice)**
