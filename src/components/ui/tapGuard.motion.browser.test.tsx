@@ -173,6 +173,38 @@ describe('the tap guard as a sheet rises', () => {
     await userEvent.click(yes);
     expect(onYes).toHaveBeenCalledOnce();
   });
+
+  // The page holds every sheet, but a sheet scrolls apart from it: its rise as the person's scroll
+  // of the page carries on is no scroll of theirs.
+  it('counts the rise as a move though the person was scrolling the page', async () => {
+    const onYes = vi.fn();
+    const screen = await render(
+      <div className="h-[200dvh]">
+        <Opener onYes={onYes} />
+      </div>,
+    );
+    guarded();
+    const opener = screen.getByRole('button', { name: 'Change who you are' }).element();
+    const risen = sheetRises();
+    // Opened from a script, or the keyboard, as the page scrolls: a click with no tap.
+    const opened = atScrollWhere(
+      () => true,
+      () => {
+        if (opener instanceof HTMLElement) opener.click();
+      },
+      { waitingFor: 'a scroll of the page' },
+    );
+    await userEvent.wheel(document.body, { delta: { y: 200 } });
+    await opened;
+    await risen;
+    await wait(300);
+    const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
+    await userEvent.click(yes);
+    expect(onYes).not.toHaveBeenCalled();
+    await wait(HOLD_MS);
+    await userEvent.click(yes);
+    expect(onYes).toHaveBeenCalledOnce();
+  });
 });
 
 describe('the tap guard during a view transition', () => {
