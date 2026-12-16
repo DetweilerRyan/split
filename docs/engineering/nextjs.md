@@ -65,6 +65,11 @@ Only a composition root names a global, as [_core and shell_](code-design-princi
 - **What a build checks when the config loads is in [Deployment](deployment.md).**
 - **Build the config in the exported `nextConfig(variables)`,** which checks the environment, and export `nextConfig(process.env)` as the default. A test then passes variables, rather than changing `process.env`.
 
+## Fonts
+
+- **Load each font from its Fontsource package's CSS, in [`app/packagedFonts.ts`](../../app/packagedFonts.ts),** which the root layout, the browser tests' setup and Storybook's preview each import. Name its family in `app/index.css`'s `@theme`, as the package's CSS names it. Wrong: `next/font/local` pointing at a package's files, whose generated family names the tests and stories can't load; or a font host's stylesheet, which sends each visitor's address to the host.
+- **Add a weight or style as its own stylesheet from the static package,** such as `@fontsource/<family>/600-italic.css`, not the whole family or its variable package.
+
 ## Changing this document
 
 The reasons for these rules and the decisions behind them are in [nextjs.meta.md](nextjs.meta.md). Read it only when changing or questioning a rule here.

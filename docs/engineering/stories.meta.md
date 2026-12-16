@@ -55,6 +55,7 @@ The coordinator's brief for #305 asked for stories of the room view's presentati
 - **Fonts came from `app/fonts.ts`, which `app/layout.tsx` also read on 2026-12-09,** so the two can't drift. The owner's browser fetched them, not the sandbox.
   - **Story tests left them out:** Storybook puts `previewHead` into each test's page, so `npm test` made 41 requests to `fonts.googleapis.com`. On 2026-12-09, `main.ts` skipped the links when `VITEST` was set. A run through a logging proxy on 2026-12-09 saw 41 font requests without the guard and none with it.
   - **#422 replaced them on 2026-12-16** with the Fontsource packages, which the preview imports and its loader waits for. Story tests had rendered in the machine's fallback font, so a story's measurement differed from machine to machine. Stories and their tests now use the same files, with no request. [Dependencies' sidecar](dependencies.meta.md#owner-approval) records the approval.
+  - **#434 moved the app onto the same module on 2026-12-16,** so stories, tests and the app draw the same files.
 - **The polyfills:** on 2026-12-09, the preview's loader awaited Temporal's and `<dialog closedby>`'s, as the app did before its own code. Chromium needs neither; Safari wasn't checked.
 
 ## The MCP server and Claude Code

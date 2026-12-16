@@ -32,6 +32,9 @@
     "oxcrap:tooling": "node scripts/oxcrap/oxcrap.ts -c scripts/oxcrap/.oxcraprc.json"
   },
   "dependencies": {
+    "@fontsource/fraunces": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@fontsource/plus-jakarta-sans": "5.3.0",
     "@liveblocks/client": "3.25.1",
     "@liveblocks/node": "3.25.1",
     "@liveblocks/yjs": "3.25.1",
@@ -54,9 +57,6 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@cucumber/gherkin-utils": "12.0.2",
-    "@fontsource/fraunces": "5.3.0",
-    "@fontsource/jetbrains-mono": "5.3.0",
-    "@fontsource/plus-jakarta-sans": "5.3.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@playwright/test": "1.65.0",
     "@storybook/addon-a11y": "11.0.3",

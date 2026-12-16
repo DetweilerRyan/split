@@ -33,6 +33,22 @@ On [#422](https://github.com/DetweilerRyan/split/issues/422), on 2026-12-15, the
   - **Writing it ourselves:** committing the font files would add binaries for the repository to update by hand.
   - **Loosening the tests** would hide the machine's fallback font rather than remove it.
 
+On [#434](https://github.com/DetweilerRyan/split/issues/434), on 2026-12-16, the owner approved the same three packages as runtime dependencies, answering "Yes, as a follow-up issue" to #432's question in a Claude Code session. The app loads its fonts from them, as [Next.js](nextjs.md#fonts) says.
+
+- **Moved to `dependencies` on 2026-12-16,** at 5.3.0, the version #432 added, with no other package. The evaluation above still held. Of the two rules that kept them out of the app, the one that stayed keeps them behind `app/packagedFonts.ts`.
+- **Static, not variable, in the app too.** Sizes of the Latin subset's woff2 files, in bytes, on 2026-12-16: the static packages at 5.3.0, the `@fontsource-variable/` packages at 5.3.1 (Fraunces 5.3.2), and the files Google's stylesheet served for the app's address that day.
+
+  | Faces                     | Static              | Variable                                   | Google's                                   |
+  | :------------------------ | :------------------ | :----------------------------------------- | :----------------------------------------- |
+  | Plus Jakarta Sans 400–800 | 60,456, five files  | 27,348, weights 200–800                    | 21,568, weights 400–800                    |
+  | JetBrains Mono 500–700    | 65,600, three files | 40,404, weights 100–800                    | 31,104, weights 500–700                    |
+  | Fraunces 600 italic       | 23,032              | 45,552 by weight alone, 81,544 with `opsz` | 23,032, byte for byte the static package's |
+  | Every face                | 149,088             | 113,304                                    | 75,704                                     |
+  - **A visitor downloads only the faces a page draws.** In the production build on 2026-12-16, the home page drew Plus Jakarta Sans 400 and 800 and JetBrains Mono 500: 45,544 bytes, where Google's files for them were 52,672. A room's page, before it connected, drew Plus Jakarta Sans 400 and 600: 24,004 bytes, against Google's 21,568.
+  - **Latin Extended loads only for its characters,** under each face's `unicode-range`, from the packages as from Google. Its static files are about 10.8 KB per Plus Jakarta Sans weight, 7.5 KB per JetBrains Mono weight and 21.0 KB for Fraunces.
+  - **Variable lost, on 2026-12-16.** It needs packages the owner hadn't approved, and names each family with `Variable`. Fraunces' variable file is twice the static one, and its `opsz` and `full` files carry the optical-size axis, which `font-optical-sizing: auto` applies at each size, so the heading would change shape. JetBrains Mono's spans weights 100 to 800, so it outweighs Google's. Variable Plus Jakarta Sans and JetBrains Mono, with the static Fraunces, would save at most 58,304 bytes, on a page that draws every face.
+  - **Reopen when** most pages draw three or more Plus Jakarta Sans weights: three static files, about 36 KB, outweigh its variable file.
+
 ## Exact versions, at least two weeks old
 
 - **Exact pins.** On 2026-11-21, the packages added since #35 were pinned exactly, as the approved proposals on #35 and #38 said. The procedure first said to keep the range style of the older entries (`^`). It was corrected to match practice in [#39](https://github.com/DetweilerRyan/split/pull/39) on 2026-11-21.

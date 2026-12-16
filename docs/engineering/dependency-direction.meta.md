@@ -109,6 +109,13 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 
   The owner chose "Drop the script". [Dependency direction](dependency-direction.md#what-it-doesnt-check) lists CSS and string paths as a gap instead.
 
+### Only `app/packagedFonts.ts` imports a Fontsource package (#434)
+
+- **[#434](https://github.com/DetweilerRyan/split/issues/434) ended #422's restriction on 2026-12-16,** when the app moved onto the packages and the root layout began importing `app/packagedFonts.ts`.
+- **The importers rule on `app/packagedFonts.ts` went,** with its tests. So did the files the throwaway project held only for it, `app/browser-tests.setup.ts` and `.storybook/preview.ts`, and the test for the setup files' glob that its file had called for. `app/keep.setup.ts` holds that glob again, as before #432.
+- **The `@fontsource/*` rule stayed, for a new reason, the session's call on 2026-12-16:** it keeps the packages behind one module of ours, as [Choosing and adding dependencies](dependencies.md#after-approval) asks. `app/packagedFonts.ts` then lists every face the app, the tests and the stories load, and the tests' faces check reads that one list. Dropping it as well was the alternative; a face imported anywhere else would then load in the app only where its importer renders, and the tests' wait for the fonts would miss it.
+- **CSS and string paths still get past it,** as the known gaps below say.
+
 ### Nothing below a composition root imports our own layers (#370)
 
 - **The owner's decisions on [#370](https://github.com/DetweilerRyan/split/issues/370),** with the rule's reasons in [composition roots' sidecar](composition-roots.meta.md#the-strict-import-rule). The issue offered two tools: rev-dep's `moduleBoundaries`, or oxlint's `no-restricted-imports`, "whichever can tell roots apart".

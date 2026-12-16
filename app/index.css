@@ -3,7 +3,7 @@
 @theme {
   --font-sans: 'Plus Jakarta Sans', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
-  /* The room heading's meal line, in italic at weight 600, the one style app/fonts.ts loads. */
+  /* The room heading's meal line, in italic at weight 600, the one style app/packagedFonts.ts loads. */
   --font-display: 'Fraunces', serif;
 
   /* A face in Share joining or leaving the stack, and the +N bubble's number changing. */
