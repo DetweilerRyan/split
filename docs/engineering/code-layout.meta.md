@@ -75,7 +75,7 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
 
 ### Cross-folder imports use the alias
 
-- **The owner, in the session on [#134](https://github.com/DetweilerRyan/split/pull/134), 2026-11-25,** [recorded there](https://github.com/DetweilerRyan/split/pull/134#issuecomment-7153126626) and quoted on [#138](https://github.com/DetweilerRyan/split/issues/138): "i'm a fan of using the @ alias to cleanup imports from utils and others". On #134, three property tests had moved to importing `Frozen` from `@/utils/frozen` rather than `../../utils/frozen`. [The rule](code-layout.md#where-a-module-goes) is under "Where a module goes".
+- **The owner, in the session on [#134](https://github.com/DetweilerRyan/split/pull/134), 2026-11-25,** [recorded there](https://github.com/DetweilerRyan/split/pull/134#issuecomment-7153126626) and quoted on [#138](https://github.com/DetweilerRyan/split/issues/138): "i'm a fan of using the @ alias to cleanup imports from utils and others". On #134, three property tests had moved to importing `Frozen` from `@/utils/frozen` rather than `../../utils/frozen`. [The rule](code-layout.md#imports) is under "Imports".
 - **Why:** an alias names where a module lives, the same from every importer, so moving the importer doesn't change the import, and a reader doesn't count `../`s.
 - **Private `_` folders stay relative,** as #138 proposed: they keep a module's parts beside it, so a relative path to them is short and moves with the module.
 - **[#411](https://github.com/DetweilerRyan/split/pull/411) rewrote `src/`'s imports on 2026-12-15:** 99 `../` imports, tests, stories and test helpers included. By then no file in `app/` imported `src/` by a relative path.
@@ -91,19 +91,36 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
   - **`./` and a private `./_<name>/` folder stay allowed,** the session's call: the owner's rule is about `../`, and the private-folder rule above keeps them relative.
   - **It needs no setting:** the `import` plugin was already on, and the rule reads the import string, so `@/` needs no resolver.
 
-### Imports from outside `src/` use the aliases
+### Imports between top-level folders
 
 - **The owner decided on [#411](https://github.com/DetweilerRyan/split/pull/411), on 2026-12-15:** `scripts/` stays relative, and the seven imports from app-side test code get a follow-up, [#419](https://github.com/DetweilerRyan/split/issues/419).
-- **#419 rewrote them on 2026-12-16,** with `main` at `978b0571`. Five reached `src/`: four in `e2e/` and one in `.storybook/preview.ts`. Two in `app/`'s service tests reached `e2e/liveblocksDevServer`.
-- **Each tool was run to see it resolve the aliases, on 2026-12-16.** A negative control pointed each import at a missing module and saw the tool fail:
-  - **Playwright 1.65.0 and playwright-bdd 9.2.1 read `tsconfig.json`'s `paths`** with no setting. `bddgen` loads the steps, and through them a runtime `@/` import in the screenplay. A missing `@/` module failed with "Cannot find package '@/domain'". `bddgen` also loaded an `@e2e/` import from the screenplay in a trial. `npm run test:e2e` then passed.
-  - **Vitest 5.0.5 needs each alias in `vitest.config.ts`'s `resolve.alias`.** With `@e2e` added there, `npm run test:service` passed, and a missing `@e2e/` module failed to load.
-  - **Storybook 11.0.3 resolved `@/` in `.storybook/preview.ts`,** through the `vite-tsconfig-paths` that `@storybook/nextjs-vite` bundles. A missing module failed the build with "Rollup failed to resolve import". No Storybook file imports `@e2e/`, so Storybook wasn't run with it.
-  - **`tsc`, rev-dep and oxCrap read `tsconfig.json`'s `paths`.** `tsc` and rev-dep's unresolved-imports check each reported a missing `@e2e/` module.
-- **`@e2e/*` was the session's call,** since tsconfig and Vitest were the only changes it needed. The alternative was keeping the two `app/` imports relative, three folders up from `app/api/_liveblocks/`.
-- **A root file's `./src/` and `./e2e/` imports stayed,** the session's call: they climb no folder, and #419 counted only `../` imports. On 2026-12-16, four root files imported that way, `next.config.ts` and `playwright.config.ts` among them.
-- **`.storybook/` joined `tsconfig.json`'s `include`.** TypeScript's `**` skips folders whose names start with a dot, so `tsc` hadn't checked `.storybook/`. Without `paths`, oxlint's type-aware rules saw `@/` imports there as error types, and `typescript/no-unsafe-call` failed.
-- **oxfmt sorts `@e2e/` with the packages,** not with `@/`. Its `internalPattern` defaults to `~/`, `@/` and `#`. Adding `@e2e/` would replace the default `sortImports` setting the owner chose on [#174](https://github.com/DetweilerRyan/split/issues/174), so #419 asked the owner instead.
+- **[#431](https://github.com/DetweilerRyan/split/pull/431) rewrote them on 2026-12-16,** from `main` at `978b0571`. Five reached `src/`: four in `e2e/` and one in `.storybook/preview.ts`. They use `@/`. Two in `app/`'s service tests reached `e2e/liveblocksDevServer`.
+- **Each tool was run to see it resolve an alias, on 2026-12-16.** A negative control pointed each import at a missing module and saw the tool fail:
+  - **Playwright 1.65.0 and playwright-bdd 9.2.1 read `tsconfig.json`'s `paths`** with no setting. `bddgen` loads the steps, and through them a runtime `@/` import in the screenplay. A missing `@/` module failed with "Cannot find package '@/domain'". `playwright test --list` didn't show it, since it loads only type-only `@/` imports, which are erased.
+  - **Vitest 5.0.5 needs each alias in `vitest.config.ts`'s `resolve.alias`.** A trial `@e2e` alias there resolved, and a missing module under it failed to load.
+  - **Storybook 11.0.3 resolved `@/` in `.storybook/preview.ts`,** through the `vite-tsconfig-paths` that `@storybook/nextjs-vite` bundles. A missing module failed the build with "Rollup failed to resolve import".
+  - **`tsc`, rev-dep and oxCrap read `tsconfig.json`'s `paths`.** `scripts/check-entry-imports/parse.ts` maps `@/` to `src/` itself.
+- **`.storybook/` joined `tsconfig.json`'s `include`,** the session's call. TypeScript's `**` skips folders whose names start with a dot, so `tsc` hadn't checked `.storybook/`. Without `paths`, oxlint's type-aware rules saw `@/` imports there as error types, and `typescript/no-unsafe-call` failed.
+- **A root file's `./src/` imports stayed,** the session's call: they climb no folder, and #419 counted only `../` imports. On 2026-12-16, four root files imported that way, `next.config.ts` and `playwright.config.ts` among them.
+- **`app/` has no alias,** as the owner decided on #411 ("Allow ../ within app/", [above](#cross-folder-imports-use-the-alias)). On 2026-12-16, `.storybook/main.ts` and `preview.ts` imported `app/` relatively.
+
+#### No `@e2e/` alias, and `test-environment/`
+
+- **A first version of #431 added an `@e2e/*` alias** for the two `app/` imports of `e2e/liveblocksDevServer`. Every tool resolved it with a tsconfig and a Vitest entry.
+- **The owner, in a Claude Code session on 2026-12-16,** [recorded on #431](https://github.com/DetweilerRyan/split/pull/431#issuecomment-7757060156): "yes, drop the alias and you really need to justify why anything is allowed to import from e2e at all".
+- **Then, after the session researched it,** [recorded on #431](https://github.com/DetweilerRyan/split/pull/431#issuecomment-7757166402): "New root test-environment/". The design it chose:
+  - **`e2e/` belongs to the end-to-end suite alone.** Only `e2e/**` and `playwright.config.ts`, the suite's composition root, may import it.
+  - **Tests get the dev server's URL and secret key from their setup root as configuration,** not by importing them.
+  - **The dev server's facts move to `test-environment/liveblocksDevServer.ts`:** the services the test suites run against, owned by neither suite. Only `playwright.config.ts`, `*.global-setup.ts` and `scripts/` may import it.
+- **Why:** an import from `app/` into `e2e/` tied the service tests to the end-to-end suite's files, for a fact that belongs to neither. A suite's root handing its tests configuration is [composition roots](composition-roots.md)' rule, applied to tests.
+- **The sources the research cited,** listed with the decision on #431:
+  - **Liveblocks:** its [CI testing guide](https://development.liveblocks.io/docs/guides/how-to-set-up-continuous-integration-ci-testing), which the decision follows in giving tests the URL and key as configuration, and its [dev server](https://liveblocks.io/docs/tools/dev-server) page.
+  - **Playwright:** [global setup and teardown](https://playwright.dev/docs/test-global-setup-teardown).
+  - **Shared test code kept under the test tree:** [Rust](https://doc.rust-lang.org/rust-by-example/testing/integration_testing.html) and [Home Assistant](https://developers.home-assistant.io/docs/creating_integration_tests_file_structure).
+- **How each suite gets it, on 2026-12-16:**
+  - **The service tests:** the global setup provides `liveblocksDevSecretKey` beside `liveblocksDevServerUrl`, and the test reads both with `inject()`.
+  - **The end-to-end suite:** `e2e/screenplay/tasks.ts` and `e2e/thisMachine.ts` had each imported the dev server's URL. The cast gained a worker option, `liveblocksDevServerUrl`, which `playwright.config.ts` sets in `use`. Each actor carries it, and `thisMachine.ts`'s functions take it as a parameter.
+- **Not taken:** an `@e2e/*` alias, which the owner dropped; keeping the two imports relative, which leaves `app/` importing `e2e/`; and the dev server module under `scripts/`, which isn't tooling.
 
 ### Shared folders are checked
 

@@ -1,22 +1,28 @@
 // The Liveblocks dev server the service tests run against, which `npm run test:service` starts
 // before them and stops after. CI runs it as a service instead, and names it in
-// LIVEBLOCKS_DEV_SERVER_URL. Each test reads its URL with `inject('liveblocksDevServerUrl')`.
+// LIVEBLOCKS_DEV_SERVER_URL. Each test reads its URL with `inject('liveblocksDevServerUrl')`, and
+// the secret key it accepts with `inject('liveblocksDevSecretKey')`: this setup is the tests'
+// root, the one service-test module that imports test-environment/.
 
 import { execFileSync } from 'node:child_process';
 
+import type { TestProject } from 'vitest/node';
+
 import {
+  LIVEBLOCKS_DEV_SECRET_KEY,
   LIVEBLOCKS_DEV_SERVER_IMAGE,
   LIVEBLOCKS_DEV_SERVER_PORT,
   liveblocksDevServerExternalUrl,
-} from '@e2e/liveblocksDevServer';
-import type { TestProject } from 'vitest/node';
+} from '../test-environment/liveblocksDevServer';
 
-// oxlint-disable-next-line ambient/no-global-declarations -- Vitest types `inject()` by augmenting `vitest`'s ProvidedContext; this adds only a URL string.
+// oxlint-disable-next-line ambient/no-global-declarations -- Vitest types `inject()` by augmenting `vitest`'s ProvidedContext; this adds only two strings.
 declare module 'vitest' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- Vitest declares ProvidedContext as an interface, and only an interface can add to it.
   export interface ProvidedContext {
     /** Where the service tests' Liveblocks dev server listens. */
     readonly liveblocksDevServerUrl: string;
+    /** The secret key that dev server accepts. */
+    readonly liveblocksDevSecretKey: string;
   }
 }
 
@@ -29,6 +35,7 @@ const STARTUP_TIMEOUT_MS = 30_000;
 export default async function setup(
   project: Readonly<Pick<TestProject, 'provide'>>,
 ): Promise<(() => void) | undefined> {
+  project.provide('liveblocksDevSecretKey', LIVEBLOCKS_DEV_SECRET_KEY);
   if (liveblocksDevServerExternalUrl !== undefined) {
     project.provide('liveblocksDevServerUrl', liveblocksDevServerExternalUrl);
     return undefined;

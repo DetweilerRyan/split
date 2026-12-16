@@ -7,7 +7,7 @@ set -eu
 sh "$(dirname "$0")/prepare-dependencies.sh"
 
 image=$(node --input-type=module -e \
-  "console.log((await import('./e2e/liveblocksDevServer.ts')).LIVEBLOCKS_DEV_SERVER_IMAGE)")
+  "console.log((await import('./test-environment/liveblocksDevServer.ts')).LIVEBLOCKS_DEV_SERVER_IMAGE)")
 if docker image inspect "$image" > /dev/null 2>&1; then
   echo "Liveblocks' dev server image is already pulled."
 elif docker pull --quiet "$image" > /dev/null; then

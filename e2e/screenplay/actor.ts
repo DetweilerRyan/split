@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import type { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import type { ReadonlyURL } from '@/utils/types/readonlyURL';
 
-import { allowedHosts, serversFor } from '../thisMachine';
+import { allowedHosts } from '../thisMachine';
 import { connectToMcpServer, type McpSession, type ToolResult } from './mcp';
 
 /** Something an actor does, made of interactions with the abilities the actor has. */
@@ -38,6 +38,8 @@ const phone = { ...devices['Pixel 7'], locale: 'en-US' };
  */
 export type Actor = {
   readonly name: string;
+  /** Where the Liveblocks dev server the app syncs through is. */
+  readonly liveblocksDevServerUrl: string;
   readonly attemptsTo: (...tasks: readonly Task[]) => Promise<void>;
   readonly answer: <T>(question: Question<T>) => T;
   readonly browseTheWeb: () => Promise<Page>;
@@ -79,19 +81,39 @@ async function confirmPolyfilled(page: Page): Promise<void> {
     throw new Error(`The app ran with ${found}, so this run without Temporal tested nothing new.`);
 }
 
+/** The servers an actor's browser may reach, which playwright.config.ts names. */
+export type Servers = {
+  /** The app's address. */
+  readonly baseURL: string;
+  /** The Liveblocks dev server's address. */
+  readonly liveblocksDevServerUrl: string;
+};
+
 /**
- * A new actor called `name`, who browses `baseURL` in a context of their own on `browser`, with
- * `traits`.
+ * The servers from Playwright's `use` options, or an error naming the option playwright.config.ts
+ * left unset.
+ */
+export function serversFrom(baseURL: string | undefined, liveblocksDevServerUrl: string): Servers {
+  if (baseURL === undefined || baseURL === '')
+    throw new Error('playwright.config.ts must set use.baseURL.');
+  if (liveblocksDevServerUrl === '')
+    throw new Error('playwright.config.ts must set use.liveblocksDevServerUrl.');
+  return { baseURL, liveblocksDevServerUrl };
+}
+
+/**
+ * A new actor called `name`, who browses the app at `servers.baseURL` in a context of their own on
+ * `browser`, with `traits`.
  */
 export function createActor(
   name: string,
   browser: Browser,
-  baseURL: string,
+  { baseURL, liveblocksDevServerUrl }: Servers,
   traits: BrowserTraits,
 ): Actor {
   let page: Page | undefined;
   let mcp: McpSession | undefined;
-  const servers = allowedHosts(serversFor(baseURL));
+  const servers = allowedHosts([baseURL, liveblocksDevServerUrl]);
   function isElsewhere(url: ReadonlyURL): boolean {
     return !servers.has(url.host);
   }
@@ -154,6 +176,7 @@ export function createActor(
 
   const actor: Actor = {
     name,
+    liveblocksDevServerUrl,
     attemptsTo,
     answer,
     browseTheWeb,

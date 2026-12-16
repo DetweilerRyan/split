@@ -1,7 +1,6 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { LIVEBLOCKS_DEV_SECRET_KEY } from '@e2e/liveblocksDevServer';
 import { Liveblocks, LiveblocksError } from '@liveblocks/node';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import * as Y from 'yjs';
@@ -23,8 +22,9 @@ import {
 // The contracts createReceiptRoom's and issueRoomToken's fakes keep, checked against Liveblocks'
 // dev server.
 const baseUrl = inject('liveblocksDevServerUrl');
+const secretKey = inject('liveblocksDevSecretKey');
 const env: ServerEnv = {
-  liveblocksSecretKey: LIVEBLOCKS_DEV_SECRET_KEY,
+  liveblocksSecretKey: secretKey,
   liveblocksBaseUrl: baseUrl,
 };
 /** How long one call may take, as the routes set it. */
@@ -33,7 +33,7 @@ const CALL_TIMEOUT_MS = 8_000;
 const KEY_REFUSED = "Invalid secret key. You can only use 'sk_localdev' as a secret key";
 
 /** Reads what the module under test wrote, through Liveblocks' own client. */
-const liveblocks = new Liveblocks({ secret: LIVEBLOCKS_DEV_SECRET_KEY, baseUrl });
+const liveblocks = new Liveblocks({ secret: secretKey, baseUrl });
 
 /** A Yjs update that sets the `meta` map's `title`. */
 function titled(title: string): Uint8Array {

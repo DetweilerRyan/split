@@ -14,7 +14,7 @@ function fixture() {
   onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
   mkdirSync(join(cwd, 'bin'));
   mkdirSync(join(cwd, 'scripts'));
-  mkdirSync(join(cwd, 'e2e'));
+  mkdirSync(join(cwd, 'test-environment'));
   copyFileSync(script, join(cwd, 'scripts/prepare-sandbox.sh'));
   // Dependency setup: records each run, and fails while fail-dependencies exists.
   writeFileSync(
@@ -34,7 +34,7 @@ esac
     { mode: 0o755 },
   );
   writeFileSync(
-    join(cwd, 'e2e/liveblocksDevServer.ts'),
+    join(cwd, 'test-environment/liveblocksDevServer.ts'),
     "export const LIVEBLOCKS_DEV_SERVER_IMAGE: string = 'example/dev-server@sha256:abc';\n",
   );
   const env = { ...process.env, PATH: `${join(cwd, 'bin')}:${process.env.PATH}` };

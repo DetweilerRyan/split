@@ -120,6 +120,18 @@
           "files": ["**/*.test.{ts,tsx}", "**/*.stories.tsx"],
           "allowImporters": ["**/*.test.{ts,tsx}", "**/*.stories.tsx"],
         },
+        // e2e/ belongs to the end-to-end suite alone: only its own files and its root,
+        // playwright.config.ts, may import it. The owner's decision on #431.
+        {
+          "files": ["e2e/**/*"],
+          "allowImporters": ["e2e/**/*", "./playwright.config.ts"],
+        },
+        // test-environment/, the services the test suites run against: only a suite's root, which
+        // hands its tests what they need, and scripts/ may import it. The owner's decision on #431.
+        {
+          "files": ["test-environment/**/*"],
+          "allowImporters": ["./playwright.config.ts", "**/*.global-setup.ts", "scripts/**/*"],
+        },
       ],
       "unresolvedImportsDetection": { "enabled": true, "reportNonLiteralImports": true },
     },

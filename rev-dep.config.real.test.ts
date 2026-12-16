@@ -57,6 +57,9 @@ const ruled: Readonly<Record<string, string>> = {
   'src/keep.testing.ts': keep,
   'src/keep.test.ts': keep,
   'app/keep.stories.tsx': keep,
+  'e2e/keep.ts': keep,
+  'test-environment/keep.ts': keep,
+  'playwright.config.ts': keep,
 };
 
 /**
@@ -74,7 +77,6 @@ const layout: Readonly<Record<string, string>> = {
   'src/data/keep.ts': keep,
   'src/polyfills/keep.ts': keep,
   'app/keep.ts': keep,
-  'e2e/keep.ts': keep,
 };
 
 /** A throwaway project holding the real config, the app's `@/` alias, `base` and `files`. */
@@ -307,6 +309,97 @@ describe('.rev-dep.config.jsonc', () => {
         `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
       );
       expect(status).toBe(1);
+    });
+  });
+
+  // The end-to-end suite's own folder, and the services the test suites run against, from the
+  // owner's decision on #431. Each refuses every other importer, in each way in, from each folder,
+  // from a test, a setup file, a playwright.config.ts below the root and a look-alike folder. No
+  // alias maps to either folder.
+  describe('e2e/ and test-environment/ importers', () => {
+    /** Each way a file outside `path`'s folder could import it, keyed by the importer. */
+    function waysIn(path: string) {
+      return {
+        'app/r/parent.ts': `import { o } from '../../${path}.ts';\nexport const a = o;\n`,
+        'app/r/typeonly.ts': `import type { O } from '../../${path}.ts';\nexport type T = O;\n`,
+        'app/r/reexport.ts': `export { o } from '../../${path}.ts';\n`,
+        'app/r/dynamic.ts': `export function load() {\n  return import('../../${path}.ts');\n}\n`,
+        'app/r/a/b/deep.ts': `import { o } from '../b/../../../../${path}.ts';\nexport const d = o;\n`,
+        'app/x.service.test.ts': `import { o } from '../${path}.ts';\nexport const t = o;\n`,
+        'src/components/view.ts': `import { o } from '../../${path}.ts';\nexport const v = o;\n`,
+        'app/playwright.config.ts': `import { o } from '../${path}.ts';\nexport const p = o;\n`,
+        'vitest.config.ts': `import { o } from './${path}.ts';\nexport const c = o;\n`,
+      };
+    }
+
+    /** Asserts that `files` fail on each of `importers`, with each importer's import of `landing`. */
+    function expectRefused(
+      files: Readonly<Record<string, string>>,
+      importers: readonly string[],
+      landing: string,
+    ) {
+      const { status, output } = check(files);
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of importers) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${landing}`);
+      }
+      expect(output).toContain(`Restricted Direct Importers Issues (${importers.length})`);
+      expect(status).toBe(1);
+    }
+
+    it('fails each way a file outside e2e/ but its root could import it', () => {
+      const suite = 'e2e/screenplay/actor';
+      const importers = {
+        ...waysIn(suite),
+        'scripts/tool.ts': `import { o } from '../${suite}.ts';\nexport const s = o;\n`,
+        'app/x.global-setup.ts': `import { o } from '../${suite}.ts';\nexport const g = o;\n`,
+        'test-environment/server.ts': `import { o } from '../${suite}.ts';\nexport const e = o;\n`,
+        'e2ex/lookalike.ts': `import { o } from '../${suite}.ts';\nexport const l = o;\n`,
+      };
+
+      expectRefused({ ...target(suite), ...importers }, Object.keys(importers), `${suite}.ts`);
+    });
+
+    it('fails each way a file but a suite’s root or a script could import test-environment/', () => {
+      const service = 'test-environment/devServer';
+      const importers = {
+        ...waysIn(service),
+        'e2e/screenplay/tasks.ts': `import { o } from '../../${service}.ts';\nexport const e = o;\n`,
+        'e2e/x.test.ts': `import { o } from '../${service}.ts';\nexport const t = o;\n`,
+        'test-environmentx/lookalike.ts': `import { o } from '../${service}.ts';\nexport const l = o;\n`,
+      };
+
+      expectRefused({ ...target(service), ...importers }, Object.keys(importers), `${service}.ts`);
+    });
+
+    it('lets e2e/ import its own files, from any of its folders, and its root import it', () => {
+      const { status, output } = check({
+        ...target('e2e/screenplay/actor'),
+        'e2e/steps/x.steps.ts':
+          "import { o } from '../screenplay/actor.ts';\nexport const s = o;\n",
+        'e2e/screenplay/tasks.ts': "import { o } from './actor.ts';\nexport const t = o;\n",
+        'playwright.config.ts':
+          "import { o } from './e2e/screenplay/actor.ts';\nexport const p = o;\n",
+      });
+
+      expect(output).toContain('All checks passed!');
+      expect(status).toBe(0);
+    });
+
+    it('lets the root playwright.config.ts, a global setup and a script import test-environment/', () => {
+      const { status, output } = check({
+        ...target('test-environment/devServer'),
+        'playwright.config.ts':
+          "import { o } from './test-environment/devServer.ts';\nexport const p = o;\n",
+        'app/x.global-setup.ts':
+          "import { o } from '../test-environment/devServer.ts';\nexport const g = o;\n",
+        'scripts/a/prepare.ts':
+          "import { o } from '../../test-environment/devServer.ts';\nexport const s = o;\n",
+      });
+
+      expect(output).toContain('All checks passed!');
+      expect(status).toBe(0);
     });
   });
 
