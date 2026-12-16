@@ -59,7 +59,7 @@ type PersonPageProps = {
 export function PersonPage(props: PersonPageProps) {
   const { participants, id } = props;
   const person = id === null ? undefined : participants.find((each) => each.id === id);
-  const { lastSeen, waited } = useSeen(person, props.roomAnswered);
+  const { lastSeen, openedWaiting } = useSeen(person, props.roomAnswered);
   // Removed here: the caller leaves, so the page shows nothing in the meantime.
   const [removedHere, setRemovedHere] = useState(false);
   if (removedHere) return null;
@@ -74,15 +74,14 @@ export function PersonPage(props: PersonPageProps) {
         onBack={props.onBack}
         peopleHref={props.peopleHref}
         connection={props.connection}
-        // Someone removed while their page was open takes the form, and the focus in it, away.
-        focusOnShow={lastSeen !== undefined || !waited}
       />
     );
   }
   return (
     <PersonForm
       {...props}
-      focusOnShow={!waited}
+      // The form replacing "Finding them" doesn't take focus: the network moved, not the person.
+      focusOnShow={!openedWaiting}
       person={person}
       onRemove={(removed) => {
         setRemovedHere(true);
@@ -94,15 +93,13 @@ export function PersonPage(props: PersonPageProps) {
 
 /**
  * Who the page showed last, `lastSeen`, so it can say who was removed on another phone while it
- * was open; and whether it `waited` for the room, so what it shows once the room answers doesn't
- * take focus: the network moved, not the person.
+ * was open; and whether it opened waiting for the room, `openedWaiting`, saying "Finding them".
  */
 function useSeen(person: Participant | undefined, roomAnswered: boolean) {
   const [lastSeen, setLastSeen] = useState(person);
   if (person !== undefined && person !== lastSeen) setLastSeen(person);
-  const [waited, setWaited] = useState(false);
-  if (!waited && person === undefined && lastSeen === undefined && !roomAnswered) setWaited(true);
-  return { lastSeen, waited };
+  const [openedWaiting] = useState(person === undefined && !roomAnswered);
+  return { lastSeen, openedWaiting };
 }
 
 /** A name typed over the person's, and the name they had when typing began. */
@@ -277,18 +274,19 @@ type NotOnTheBillProps = {
   readonly onBack: () => void;
   readonly peopleHref: string;
   readonly connection: PageConnection;
-  readonly focusOnShow: boolean;
 };
 
-/** Says the person isn't on the bill, or can't be found yet, and leads to who is. */
-function NotOnTheBill({ why, onBack, peopleHref, connection, focusOnShow }: NotOnTheBillProps) {
+/**
+ * Says the person isn't on the bill, or can't be found yet, and leads to who is. Its heading takes
+ * focus as it opens, and keeps it when the room's answer changes what it says, as it's the same bar.
+ */
+function NotOnTheBill({ why, onBack, peopleHref, connection }: NotOnTheBillProps) {
   return (
     <div className="flex min-h-dvh flex-col bg-white">
       <PageBar
         start={<BackButton onBack={onBack} />}
         title={why.kind === 'notHeard' ? 'Finding them' : 'Not on this bill'}
         connection={connection}
-        focusOnShow={focusOnShow}
       />
       <div className="flex flex-col items-start gap-3 px-4 pt-4">
         <output className="block text-sm leading-5 break-words text-slate-800">

@@ -51,7 +51,8 @@ export function PageBar({ start, title, end, connection, focusOnShow = true }: P
         </h1>
         <div className="flex min-w-16 shrink-0 justify-end">{end}</div>
       </div>
-      <ConnectionStatus {...connection} />
+      {/* The room shows reconnecting through its faces and Share; these pages have neither. */}
+      <ConnectionStatus {...connection} showsReconnecting />
     </div>
   );
 }

@@ -764,6 +764,25 @@ describe('RoomView', () => {
     expect(history.behind()).toStrictEqual([ROOM]);
   });
 
+  it('replaces People with the room on Back while offline, as going back may need the network', async () => {
+    const { screen, store, link, button, history } = await renderRoom();
+    await link('People');
+    store.setWhoIsHere({ status: 'offline', wereHere: [] });
+    await expect.element(screen.getByText('People page while offline')).toBeVisible();
+    await button('People back');
+    await expect.element(screen.getByRole('banner')).toBeVisible();
+    expect(history.behind()).toStrictEqual([ROOM, ROOM]);
+  });
+
+  it('replaces a page on Back when the way it keeps doesn’t end at it', async () => {
+    const { screen, link, button, history } = await renderRoom();
+    await link('People');
+    history.navigation.replace(peoplePath(roomId), [ROOM, personPath(roomId, samId)]);
+    await button('People back');
+    await expect.element(screen.getByRole('banner')).toBeVisible();
+    expect(history.behind()).toStrictEqual([ROOM, ROOM]);
+  });
+
   it('starts another person’s page afresh, with nothing typed on the page before', async () => {
     const { screen, link, history } = await renderRoom();
     await link('People');

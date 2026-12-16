@@ -4,7 +4,7 @@ import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { addPersonPath, peoplePath, personPath, roomPath } from '@/domain/room/roomPath';
 
-import { pageAbove, stateWith, trailIn, wayBack } from './roomTrail';
+import { pageAbove, stateWith, trailIn, trailShown, wayOut } from './roomTrail';
 
 const roomId = roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000003');
 const bob = participantIdSchema.parse('urn:split:person:3f2b1c4d-1111-4222-8333-444455556666');
@@ -44,16 +44,43 @@ describe('the page a page is under', () => {
   });
 });
 
+describe('the trail of the entry shown', () => {
+  it('is the trail the entry keeps, when it ends at the page shown', () => {
+    expect(trailShown([room, people], people)).toStrictEqual([room, people]);
+  });
+
+  it.each([
+    ['keeps none', null],
+    ['keeps one ending elsewhere', [room, people, bobs]],
+  ])('is the page shown alone when the entry %s', (_case, kept) => {
+    expect(trailShown(kept, people)).toStrictEqual([people]);
+  });
+});
+
 describe('leaving a page', () => {
   it('goes back when the page it’s under is the one before it', () => {
-    expect(wayBack([room, people, bobs], people)).toBe('back');
+    expect(wayOut([room, people, bobs], people, 'online')).toStrictEqual({ kind: 'back' });
   });
+
+  it.each(['offline', 'reconnecting'] as const)(
+    'replaces the page rather than going back while %s, as the entry before may need loading',
+    (connection) => {
+      expect(wayOut([room, people, bobs], people, connection)).toStrictEqual({
+        kind: 'replace',
+        path: people,
+        trail: [room, people, people],
+      });
+    },
+  );
 
   it.each([
     ['opened first, from a link', [bobs]],
     ['reached from elsewhere', [room, addPersonPath(roomId), bobs]],
-    ['reached from a person’s page', [room, people, bobs, people]],
   ])('replaces a page %s with the one it’s under', (_case, trail) => {
-    expect(wayBack(trail, trail.at(-1) === people ? room : people)).toBe('replace');
+    expect(wayOut(trail, people, 'online')).toStrictEqual({
+      kind: 'replace',
+      path: people,
+      trail: [...trail.slice(0, -1), people],
+    });
   });
 });
