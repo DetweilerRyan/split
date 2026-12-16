@@ -36,7 +36,9 @@ Name two or three candidates, and always include the two baselines: writing it o
 
 ## After approval
 
-1. Add it with an exact version, `npm install --save-exact <package>@<version>` (with `--save-dev` for tooling), and commit the updated `package-lock.json` with it. Choose a release published at least two weeks before you add it.
+1. Add it with an exact version, `npm install --save-exact <package>@<version>` (with `--save-dev` for tooling), and commit the updated `package-lock.json` with it. Choose a release published at least two weeks before you add it, or update to it.
+   - **Choose a younger release when it fixes a high or critical advisory** that every release at least two weeks old has, in the package or one it brings in. Take the oldest release that fixes it. `npm audit` names the advisory and its severity.
+   - Wrong: keeping `convex` 1.51.1, whose `ws` has a high advisory, until 1.51.2, which fixes it, is two weeks old.
 2. Allow any hosts it needs in the kit's network policy.
 3. Where practical, keep it behind one module of ours, so replacing it later changes one file.
 
