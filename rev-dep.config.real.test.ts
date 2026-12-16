@@ -14,7 +14,7 @@ const revDep = fileURLToPath(new URL('./node_modules/.bin/rev-dep', import.meta.
 
 const keep = 'export const k = 1;\n';
 
-/** A Fontsource package's face, which only app/packagedFonts.ts may import (#422). */
+/** A Fontsource package's face, which only app/packagedFonts.ts may import (#434). */
 const face = '@fontsource/fraunces/600-italic.css';
 
 /**
@@ -55,9 +55,7 @@ const ruled: Readonly<Record<string, string>> = {
   'app/keep/layout.tsx': keep,
   'app/keep.root.tsx': keep,
   'app/keep.slots.tsx': keep,
-  // One of the importers app/packagedFonts.ts allows. It's a setup file too, so `layout` holds
-  // app/keep.setup.ts for the setup files' glob, and dropping this file fails on its own glob alone.
-  'app/browser-tests.setup.ts': keep,
+  'app/keep.setup.ts': keep,
   'app/keep.global-setup.ts': keep,
   'src/keep.testing.ts': keep,
   'src/keep.test.ts': keep,
@@ -67,7 +65,6 @@ const ruled: Readonly<Record<string, string>> = {
   'playwright.config.ts': keep,
   // rev-dep fails a denied module no file imports, so it imports the package `check` installs.
   'app/packagedFonts.ts': `import '${face}';\nexport const o = 1;\n`,
-  '.storybook/preview.ts': keep,
 };
 
 /**
@@ -77,7 +74,6 @@ const ruled: Readonly<Record<string, string>> = {
  */
 const layout: Readonly<Record<string, string>> = {
   ...ruled,
-  'app/keep.setup.ts': keep,
   'scripts/keep.ts': keep,
   'src/keep.ts': keep,
   'src/env.ts': keep,
@@ -237,19 +233,6 @@ describe('.rev-dep.config.jsonc', () => {
       expect(output).not.toContain('Config lint: no issues');
     },
   );
-
-  // `ruled` holds app/browser-tests.setup.ts for its own rule, and it's a setup file too, so no
-  // case above leaves the setup files' glob matching nothing. Dropping both setup files leaves three
-  // globs matching nothing: the setup files' in two rules, and app/browser-tests.setup.ts's.
-  it('fails when no file matches the setup files’ glob, so it can’t quietly stop applying', () => {
-    const rest = Object.fromEntries(
-      Object.entries(layout).filter(([key]) => !key.endsWith('.setup.ts')),
-    );
-    const { status, output } = check({ 'scripts/other.ts': keep }, rest);
-
-    expect(output).toContain('Config lint: 3 error(s)');
-    expect(status).toBe(1);
-  });
 
   it('leaves files outside the ruled folders free to import from anywhere', () => {
     const { status } = check({
@@ -813,33 +796,10 @@ describe('.rev-dep.config.jsonc', () => {
     });
   });
 
-  // The fonts browser tests and stories load from packages (#422), which the app must not: only the
-  // browser tests' setup, Storybook's preview and tests may import app/packagedFonts.ts, and no
-  // file but it may import a Fontsource package, directly or through another file.
-  describe('app/packagedFonts.ts and the Fontsource packages', () => {
-    const fonts = 'app/packagedFonts';
-
-    it('fails each file but the setup, the preview and tests importing app/packagedFonts.ts', () => {
-      const importers = {
-        'app/layout.tsx': `import '../${fonts}.ts';\nexport const l = 1;\n`,
-        'app/r/view.tsx': `import { o } from '../../${fonts}.ts';\nexport const v = o;\n`,
-        'app/r/view.stories.tsx': `import { o } from '../../${fonts}.ts';\nexport const s = o;\n`,
-        'app/other.setup.ts': `import { o } from '../${fonts}.ts';\nexport const u = o;\n`,
-        'src/components/view.ts': `import { o } from '../../${fonts}.ts';\nexport const c = o;\n`,
-        '.storybook/main.ts': `import { o } from '../${fonts}.ts';\nexport const m = o;\n`,
-      };
-      const { status, output } = check(importers);
-
-      expect(output).toContain('Config lint: no issues');
-      for (const importer of Object.keys(importers)) {
-        expect(output).toContain(`    ${importer}\n     ➞ ${fonts}.ts`);
-      }
-      expect(output).toContain(
-        `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
-      );
-      expect(status).toBe(1);
-    });
-
+  // The app's fonts stay behind one module of ours, as docs/engineering/dependencies.md asks (#434):
+  // no file but app/packagedFonts.ts may import a Fontsource package, directly or through another
+  // file, and any file may import app/packagedFonts.ts.
+  describe('the Fontsource packages', () => {
     it('fails each file but app/packagedFonts.ts importing a Fontsource package', () => {
       const importers = {
         'app/layout.tsx': `import '${face}';\nexport const l = 1;\n`,
@@ -858,10 +818,12 @@ describe('.rev-dep.config.jsonc', () => {
       expect(status).toBe(1);
     });
 
-    it('lets the setup, the preview and a test import app/packagedFonts.ts', () => {
+    it('lets the layout, a component, the setup, the preview and a test import app/packagedFonts.ts', () => {
       const { status, output } = check({
+        'app/layout.tsx': `import './packagedFonts.ts';\nexport const l = 1;\n`,
+        'app/r/view.tsx': `import { o } from '../packagedFonts.ts';\nexport const v = o;\n`,
         'app/browser-tests.setup.ts': `import { o } from './packagedFonts.ts';\nexport const s = o;\n`,
-        '.storybook/preview.ts': `import { o } from '../${fonts}.ts';\nexport const p = o;\n`,
+        '.storybook/preview.ts': `import { o } from '../app/packagedFonts.ts';\nexport const p = o;\n`,
         'app/fonts.test.ts': `import { o } from './packagedFonts.ts';\nexport const t = o;\n`,
       });
 
