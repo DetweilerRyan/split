@@ -5,26 +5,33 @@ import path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { createViteServer } from 'vitest/node';
 
-import { installedPackageFolders, serveInstalledPackages } from './serve-installed-packages';
+import { installedPackageFolder, serveInstalledPackages } from './serve-installed-packages';
 
 /**
- * A checkout with a package installed in its `node_modules`, a file outside it, and a worktree
- * inside it whose own `node_modules` holds only a cache, as a worktree's does before `npm ci`. The
- * folders go when the test ends.
+ * A checkout whose `node_modules` holds an installed package and npm's `.package-lock.json`, with
+ * a file outside it, a worktree inside it whose own `node_modules` holds only a cache, as a
+ * worktree's does before `npm ci`, and a `node_modules` above it, as another project's might be.
+ * The folders go when the test ends.
  */
 async function checkoutWithWorktree() {
-  const checkout = await realpath(await mkdtemp(path.join(tmpdir(), 'serve-installed-packages-')));
+  const base = await realpath(await mkdtemp(path.join(tmpdir(), 'serve-installed-packages-')));
   onTestFinished(async () => {
-    await rm(checkout, { recursive: true, force: true });
+    await rm(base, { recursive: true, force: true });
   });
+  const above = path.join(base, 'node_modules');
+  const checkout = path.join(base, 'checkout');
   const installed = path.join(checkout, 'node_modules');
   const worktree = path.join(checkout, '.claude', 'worktrees', 'branch');
+  await mkdir(path.join(above, 'other'), { recursive: true });
+  await writeFile(path.join(above, '.package-lock.json'), '{}\n');
+  await writeFile(path.join(above, 'other', 'index.js'), 'another project');
   await mkdir(path.join(installed, 'a-font', 'files'), { recursive: true });
+  await writeFile(path.join(installed, '.package-lock.json'), '{}\n');
   await writeFile(path.join(installed, 'a-font', 'files', 'face.woff2'), 'a face');
   await writeFile(path.join(checkout, 'outside.txt'), 'not a package');
   await mkdir(path.join(worktree, 'node_modules', '.vite'), { recursive: true });
   await writeFile(path.join(worktree, 'package.json'), '{ "name": "branch" }\n');
-  return { checkout, installed, worktree };
+  return { above, checkout, installed, worktree };
 }
 
 /** A real Vite dev server rooted at `root`, with the plugin or without, closed when the test ends. */
@@ -54,21 +61,24 @@ async function statusFor(base: string, file: string): Promise<number> {
   return response.status;
 }
 
-describe('installedPackageFolders', () => {
-  it("gives each node_modules folder above the root that exists, nearest first, the root's own included", async () => {
-    const { checkout, installed, worktree } = await checkoutWithWorktree();
-    const folders = installedPackageFolders(worktree).filter((folder) =>
-      folder.startsWith(checkout),
-    );
-    expect(folders).toEqual([path.join(worktree, 'node_modules'), installed]);
+describe('installedPackageFolder', () => {
+  it("gives the nearest node_modules with npm's lock, past a worktree's cache-only one", async () => {
+    const { installed, worktree } = await checkoutWithWorktree();
+    expect(installedPackageFolder(worktree)).toBe(installed);
   });
 });
 
 describe('serveInstalledPackages', () => {
-  it("serves a package from a node_modules folder outside the server's root", async () => {
+  it("serves a package from the installed node_modules outside the server's root", async () => {
     const { installed, worktree } = await checkoutWithWorktree();
     const base = await startServer(worktree, true);
     expect(await statusFor(base, path.join(installed, 'a-font', 'files', 'face.woff2'))).toBe(200);
+  });
+
+  it('still refuses a node_modules further up, though it has a lock of its own', async () => {
+    const { above, worktree } = await checkoutWithWorktree();
+    const base = await startServer(worktree, true);
+    expect(await statusFor(base, path.join(above, 'other', 'index.js'))).toBe(403);
   });
 
   it('still refuses a file outside the root that is in no node_modules folder', async () => {
