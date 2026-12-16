@@ -55,7 +55,8 @@ const ruled: Readonly<Record<string, string>> = {
   'app/keep/layout.tsx': keep,
   'app/keep.root.tsx': keep,
   'app/keep.slots.tsx': keep,
-  // The browser tests' setup: a setup file, and one of the importers app/packagedFonts.ts allows.
+  // One of the importers app/packagedFonts.ts allows. It's a setup file too, so `layout` holds
+  // app/keep.setup.ts for the setup files' glob, and dropping this file fails on its own glob alone.
   'app/browser-tests.setup.ts': keep,
   'app/keep.global-setup.ts': keep,
   'src/keep.testing.ts': keep,
@@ -76,6 +77,7 @@ const ruled: Readonly<Record<string, string>> = {
  */
 const layout: Readonly<Record<string, string>> = {
   ...ruled,
+  'app/keep.setup.ts': keep,
   'scripts/keep.ts': keep,
   'src/keep.ts': keep,
   'src/env.ts': keep,

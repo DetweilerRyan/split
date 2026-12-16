@@ -53,7 +53,7 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
 ## The app's fonts in the setup file
 
 - **Added for [#422](https://github.com/DetweilerRyan/split/issues/422) on 2026-12-16.** Tests rendered in the machine's fallback `sans-serif`, so a layout test could pass in one place and fail in another. In the owner's dev container on 2026-12-15, `InviteCard`'s 320px layout test failed: the sentence ended at 111px where the test allows 100. The sandbox fell back to WenQuanYi Zen Hei, which passed.
-- **The setup file loads every face and waits for each,** in `app/packagedFonts.ts`. A browser loads a face only when text first needs it, so `document.fonts.ready` alone resolves before a test renders anything.
+- **The setup file loads each face of the three families and waits for each,** in `app/packagedFonts.ts`. A browser loads a face only when text first needs it, so `document.fonts.ready` alone resolves before a test renders anything.
 - **Checked on 2026-12-16:** with the fonts left out of the setup file, `InviteCard`'s font test failed in Chromium and WebKit, and passed with them. Its layout tests passed at 320, 390 and 430px with the fonts, with no tolerance changed.
 - **The font test compares the title's stack with the same stack without its first family,** not with `sans-serif`. On #432's review, with Plus Jakarta Sans missing, Chromium drew the title in the rest of the stack, 206.45 px wide against `sans-serif`'s 225.55, so a comparison with `sans-serif` passed. `document.fonts.check()` returned true even for a family no face declares.
   - **Checked on 2026-12-16:** with Plus Jakarta Sans alone left out of `app/packagedFonts.ts`, and the faces checks before it removed, the width check failed in Chromium and WebKit.
