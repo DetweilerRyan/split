@@ -25,9 +25,9 @@ Keep the YAML to orchestration, and put logic in scripts.
 
 - **Set `permissions: contents: read` at the top of every workflow.** Grant a job more only when it needs it, in that job.
 - **Pin each action to a full commit SHA,** with its release tag in a comment: `uses: actions/checkout@<sha> # v7.0.1`.
-  - Choose a release published at least two weeks earlier, as [dependencies](dependencies.md#after-approval) says for packages.
+  - Choose its release by the age rule [dependencies](dependencies.md#after-approval) gives for packages, its exception for a security fix included.
   - Resolve the SHA with `gh api repos/<owner>/<action>/commits/<tag> -q .sha`.
-- **Pin each image by digest:** `<registry>/<owner>/<image>:<version>@sha256:<digest>`. Docker pulls by the digest; the version tag only labels it. The same two-week rule applies.
+- **Pin each image by digest:** `<registry>/<owner>/<image>:<version>@sha256:<digest>`. Docker pulls by the digest; the version tag only labels it. The same age rule applies.
   - Get a release's digest by pulling its tag, which prints it: `docker pull <registry>/<owner>/<image>:<version>`.
   - The exception is CI's Playwright image, pinned by a tag that equals the npm version, as [CI](ci.md#updating-what-ci-runs) says.
 - **Set `persist-credentials: false` on every checkout.** zizmor fails a checkout that leaves its Git credential on the runner.
