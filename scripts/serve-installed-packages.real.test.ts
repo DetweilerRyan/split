@@ -54,6 +54,32 @@ async function startServer(root: string, withPlugin: boolean): Promise<string> {
   return `http://127.0.0.1:${String(address.port)}`;
 }
 
+/**
+ * The warnings Vite's logger gives while a dev server rooted at `root`, with the plugin, starts.
+ * The server closes before this returns.
+ */
+async function warningsFor(root: string): Promise<readonly string[]> {
+  const warnings: string[] = [];
+  const server = await createViteServer({
+    root,
+    configFile: false,
+    plugins: [serveInstalledPackages()],
+    customLogger: {
+      info: () => undefined,
+      warn: (message) => {
+        warnings.push(message);
+      },
+      warnOnce: () => undefined,
+      error: () => undefined,
+      clearScreen: () => undefined,
+      hasErrorLogged: () => false,
+      hasWarned: false,
+    },
+  });
+  await server.close();
+  return warnings;
+}
+
 /** The status the server at `base` answers for the file at `file`, asked for by its path. */
 async function statusFor(base: string, file: string): Promise<number> {
   const response = await fetch(`${base}/@fs${file}`);
@@ -65,6 +91,15 @@ describe('installedPackageFolder', () => {
   it("gives the nearest node_modules with npm's lock, past a worktree's cache-only one", async () => {
     const { installed, worktree } = await checkoutWithWorktree();
     expect(installedPackageFolder(worktree)).toBe(installed);
+  });
+
+  it('gives nothing when no node_modules has a lock', async () => {
+    const root = await realpath(await mkdtemp(path.join(tmpdir(), 'serve-installed-packages-')));
+    onTestFinished(async () => {
+      await rm(root, { recursive: true, force: true });
+    });
+    await mkdir(path.join(root, 'node_modules', '.vite'), { recursive: true });
+    expect(installedPackageFolder(root)).toBeUndefined();
   });
 });
 
@@ -91,5 +126,18 @@ describe('serveInstalledPackages', () => {
     const { installed, worktree } = await checkoutWithWorktree();
     const base = await startServer(worktree, false);
     expect(await statusFor(base, path.join(installed, 'a-font', 'files', 'face.woff2'))).toBe(403);
+  });
+
+  it("warns once that the packages are outside the checkout, so its lockfile isn't used", async () => {
+    const { installed, worktree } = await checkoutWithWorktree();
+    expect(await warningsFor(worktree)).toEqual([
+      `Serving packages from ${installed}, outside this checkout; run npm ci here so they match this branch's lockfile.`,
+    ]);
+    expect(await warningsFor(worktree)).toEqual([]);
+  });
+
+  it("doesn't warn when the packages are the root's own", async () => {
+    const { checkout } = await checkoutWithWorktree();
+    expect(await warningsFor(checkout)).toEqual([]);
   });
 });
