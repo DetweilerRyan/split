@@ -65,6 +65,36 @@ describe('walk', () => {
     ).toEqual({ modules: 6, sources: ['app/layout.tsx'], loaderEntries: 0, refusals: [] });
   });
 
+  it("allows a package's stylesheet, and follows nothing a stylesheet loads", () => {
+    const layout = client('app/layout.tsx');
+    const css = client('app/index.css', 'css');
+    const packageCss = client('node_modules/@fontsource/x/400.css', 'css');
+    /** A file a stylesheet's url() loads, which Turbopack names with no layer. */
+    function asset(path: string): object {
+      return {
+        type: 'module',
+        ident: `[project]/${path} (static in css, tag client)`,
+        path: `[project]/${path}`,
+        dependencies: { sync: [], async: [], traced: [] },
+      };
+    }
+    const font = asset('node_modules/@fontsource/x/files/x-latin-400-normal.woff2');
+    const image = asset('app/background.png');
+
+    expect(
+      walked(
+        pageRoute('/', [layout, css, packageCss]),
+        moduleLine(layout),
+        moduleLine(css, [`[project]/app/background.png (static in css, tag client)`]),
+        moduleLine(packageCss, [
+          `[project]/node_modules/@fontsource/x/files/x-latin-400-normal.woff2 (static in css, tag client)`,
+        ]),
+        font,
+        image,
+      ),
+    ).toEqual({ modules: 4, sources: ['app/layout.tsx'], loaderEntries: 0, refusals: [] });
+  });
+
   it("walks through Next.js's own modules to the client instrumentation", () => {
     const require = inPackage('next/dist/lib/require-instrumentation-client.js');
     const instrumentation = client('instrumentation-client.ts');

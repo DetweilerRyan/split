@@ -64,10 +64,13 @@ export function isListed(path: string): boolean {
   return isRouteFile(path) || ROOT_FILES.includes(path) || ALLOWED.includes(path);
 }
 
-/** Whether the browser may load `source` before the polyfill. */
+/**
+ * Whether the browser may load `source` before the polyfill: Next.js, React, or a listed module.
+ * The walk allows a stylesheet itself, from the module's path.
+ */
 export function isAllowed(source: Source): boolean {
   if (source.kind === 'package') return PACKAGES.includes(source.name);
-  return source.path.endsWith('.css') || isListed(source.path);
+  return isListed(source.path);
 }
 
 /**
