@@ -124,7 +124,10 @@ type SheetParts = { readonly heading: Placed; readonly close: Placed };
 
 /**
  * Closes the sheet, and taps its opener in the page, at once, at the first scroll after which
- * `slid` holds as the sheet slides away. Gives the tops of its heading and close button once it
+ * `slid` holds as the sheet slides away. With no tap guard running, this checks the component's
+ * `open` returning to `true` mid-slide, not a tap a person can make: under the app's guard, that
+ * tap waits until the sheet has uncovered the opener for 500 ms (#441), and the keyboard brings it
+ * back instead. Gives the tops of its heading and close button once it
  * has come back, before it moves on.
  */
 async function riseBackMidSlide(

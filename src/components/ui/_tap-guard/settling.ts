@@ -2,48 +2,19 @@
 // control's box at every frame while anything may be moving, and once more at touch-down. Observers
 // and events only wake it; the boxes decide. ../tapGuard.meta.md says why.
 
-/** What the guard tells the time by: a monotonic clock, real or a test's fake. */
-export type Clock = { readonly now: () => number };
+import { CONTROL, COVER, HELD, NOTICE } from './controls';
+import { type Clock, followOwnScroll } from './ownScroll';
+
+export type { Clock } from './ownScroll';
+
+/** What the settling reads: every control, and each dialog, whose backdrop takes taps too. */
+const SAMPLED = `${CONTROL}, dialog`;
 
 /** The page's animation frames. */
 export type Frames = {
   readonly requestAnimationFrame: (run: () => void) => number;
   readonly cancelAnimationFrame: (frame: number) => void;
 };
-
-/** What counts as a control: what a tap activates. */
-const CONTROL = [
-  'button',
-  'a[href]',
-  'input',
-  'select',
-  'textarea',
-  'label',
-  'summary',
-  '[role="button"]',
-  '[role="link"]',
-  '[role="checkbox"]',
-  '[role="radio"]',
-  '[role="switch"]',
-  '[role="tab"]',
-  '[role="menuitem"]',
-  '[role="option"]',
-].join(', ');
-
-/** What the settling reads: every control, and each dialog, whose backdrop takes taps too. */
-const SAMPLED = `${CONTROL}, dialog`;
-
-/** The marker of a layer that hides what's under it, such as a sheet's panel. */
-const COVER = '[data-tap-layer="cover"]';
-
-/**
- * The control a tap on `target` would act on: its nearest control, or else its nearest dialog,
- * since a tap on a dialog's backdrop, or on what it holds that isn't a control, reaches the dialog.
- */
-export function controlOf(target: EventTarget | null): Element | null {
-  if (!(target instanceof Element)) return null;
-  return target.closest(CONTROL) ?? target.closest('dialog');
-}
 
 /** A box on screen. */
 type Box = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
@@ -65,8 +36,8 @@ type Seen = {
 /** What a read of one control needs to know of the page at that moment. */
 type PageNow = {
   readonly now: number;
-  /** Whether the person's own scroll is moving the page. */
-  readonly ownScroll: boolean;
+  /** What the person's own scroll is moving, or `null` while they aren't scrolling. */
+  readonly ownScroller: Element | null;
   /** The elements an animation now moves, fades or resizes, view transitions aside. */
   readonly animated: ReadonlySet<Element>;
   /** The modal dialog up, if any, which makes the rest of the page inert behind it. */
@@ -105,7 +76,7 @@ export function followSettling(
 
   function pageNow(): PageNow {
     const now = clock.now();
-    return readPage(page, now, ownScroll.goesOn(now));
+    return readPage(page, now, ownScroll.scrollerAt(now));
   }
 
   /**
@@ -120,7 +91,11 @@ export function followSettling(
     const next =
       before === undefined
         ? { anchor: box, last: box, moving: false, hidden, since: started ? at.now : -Infinity }
-        : nextSeen(before, { box, hidden, now: at.now, ownScroll: at.ownScroll }, rules.movePx);
+        : nextSeen(
+            before,
+            { box, hidden, now: at.now, ownScroll: ownScrollMoves(control, at) },
+            rules.movePx,
+          );
     seen.set(control, heldThroughTransition(next, transitionFrom, at.now));
     return before === undefined ? started : changedSince(before, next);
   }
@@ -158,7 +133,7 @@ export function followSettling(
       loop.wake();
       // While a view transition plays, the page under it is already where it ends, and in Chromium
       // its boxes may not show a move on the transition's first frame: hold every control.
-      if (viewTransitionPlays(page) || at.ownScroll) return Infinity;
+      if (viewTransitionPlays(page) || at.ownScroller !== null) return Infinity;
       return readyFrom(seen.get(control), rules.holdMs);
     },
     /** Resolves once nothing has changed for two frames. */
@@ -173,10 +148,10 @@ export function followSettling(
 
 /** What `page` shows at `now` that a read of a control goes by. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page it reads.
-function readPage(page: Document, now: number, ownScroll: boolean): PageNow {
+function readPage(page: Document, now: number, ownScroller: Element | null): PageNow {
   return {
     now,
-    ownScroll,
+    ownScroller,
     animated: animatedElements(page),
     modal: page.querySelector('dialog:modal'),
     covers: [...page.querySelectorAll(COVER)].flatMap((element) => {
@@ -239,7 +214,9 @@ function wakeOnChange(
   changed: () => void,
   wake: () => void,
 ) {
-  const mutations = new MutationObserver(changed);
+  const mutations = new MutationObserver((records) => {
+    if (!records.every(byTheGuard)) changed();
+  });
   mutations.observe(page.documentElement, {
     subtree: true,
     childList: true,
@@ -263,6 +240,21 @@ function wakeOnChange(
     resizes.disconnect();
     for (const type of wakers) page.removeEventListener(type, wake, listening);
   };
+}
+
+/**
+ * Whether `record` is the guard's own write: marking a held control, or letting taps through a
+ * notice. Nothing moves for it, so it needn't read every control again.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM mutation record.
+function byTheGuard(record: MutationRecord): boolean {
+  if (record.type !== 'attributes') return false;
+  if (record.attributeName === HELD) return true;
+  return (
+    record.attributeName === 'style' &&
+    record.target instanceof Element &&
+    record.target.matches(NOTICE)
+  );
 }
 
 /** Follows the view transition playing on `page`, if any. */
@@ -297,9 +289,15 @@ type Reading = {
   readonly box: Box | null;
   readonly hidden: boolean;
   readonly now: number;
-  /** Whether the person's own scroll is moving the page. */
+  /** Whether the person's own scroll moves the control. */
   readonly ownScroll: boolean;
 };
+
+/** Whether the person's own scroll moves `control`, as what it scrolls holds it. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+function ownScrollMoves(control: Element, at: PageNow): boolean {
+  return at.ownScroller?.contains(control) === true;
+}
 
 /** What the settling knows of a control after a read finds `reading`, given what it knew `before`. */
 function nextSeen(before: Seen, reading: Reading, movePx: number): Seen {
@@ -331,70 +329,6 @@ function readyFrom(entry: Seen | undefined, holdMs: number): number {
   if (entry.hidden || entry.moving) return Infinity;
   return entry.since + holdMs;
 }
-
-/**
- * Follows the person's own scroll on `page`: one they steered by wheel, touch or key within
- * `stopsMs` before, or one carrying on such a scroll, as a flick's momentum does. Calls `scrolled`
- * at every scroll.
- */
-function followOwnScroll(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page it watches, a DOM document.
-  page: Document,
-  clock: Clock,
-  stopsMs: number,
-  scrolled: () => void,
-) {
-  let steeredAt = -Infinity;
-  let ownScrollAt = -Infinity;
-
-  function goesOn(now: number) {
-    return now - ownScrollAt < stopsMs;
-  }
-
-  function steered() {
-    steeredAt = clock.now();
-  }
-
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
-  function steeredByKey(event: KeyboardEvent) {
-    if (SCROLL_KEYS.has(event.key)) steered();
-  }
-
-  function scroll() {
-    const now = clock.now();
-    if (now - steeredAt < stopsMs || goesOn(now)) ownScrollAt = now;
-    scrolled();
-  }
-
-  const listening = { capture: true, passive: true } as const;
-  page.addEventListener('scroll', scroll, listening);
-  page.addEventListener('wheel', steered, listening);
-  page.addEventListener('touchmove', steered, listening);
-  page.addEventListener('keydown', steeredByKey, listening);
-  return {
-    /** Whether the person's own scroll still goes on at `now`. */
-    goesOn,
-    stop() {
-      page.removeEventListener('scroll', scroll, listening);
-      page.removeEventListener('wheel', steered, listening);
-      page.removeEventListener('touchmove', steered, listening);
-      page.removeEventListener('keydown', steeredByKey, listening);
-    },
-  };
-}
-
-/** The keys that scroll what has focus, which the person steers. */
-const SCROLL_KEYS: ReadonlySet<string> = new Set([
-  'ArrowUp',
-  'ArrowDown',
-  'ArrowLeft',
-  'ArrowRight',
-  'PageUp',
-  'PageDown',
-  'Home',
-  'End',
-  ' ',
-]);
 
 /** Whether `control`, drawn at `box`, can't be seen: not drawn, moving or fading in, or covered. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
@@ -471,6 +405,8 @@ function animatedElements(page: Document): ReadonlySet<Element> {
     if (effect.target === null || effect.pseudoElement?.startsWith('::view-transition') === true) {
       continue;
     }
+    // One that never ends, such as a pulse, would hold its controls for good.
+    if (effect.getComputedTiming().endTime === Infinity) continue;
     if (moves(animation, effect)) animated.add(effect.target);
   }
   return animated;

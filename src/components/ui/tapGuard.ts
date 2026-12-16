@@ -1,8 +1,9 @@
 // The tap guard: a tap acts only on a control the person could have seen where it is. How to use
 // it, and what it hides, are in tapGuard.readme.md beside it.
 
+import { controlOf, HELD } from './_tap-guard/controls';
 import { followNotices } from './_tap-guard/notices';
-import { controlOf, followSettling } from './_tap-guard/settling';
+import { followSettling } from './_tap-guard/settling';
 
 /** What the guard uses of the page's window: its document, its events and its frames. */
 export type TapGuardWindow = {
@@ -44,9 +45,6 @@ const MOVE_PX = 10;
  */
 const SCROLL_STOPS_MS = 250;
 
-/** The attribute on a control a press is being ignored on, from touch-down until the press ends. */
-const HELD = 'data-tap-held';
-
 /**
  * Guards every tap on `win`'s page, timed by `clock`, until `stop`. The app installs one, at its
  * composition root.
@@ -60,20 +58,29 @@ export function installTapGuard(win: TapGuardWindow, clock: TapGuardClock): TapG
     scrollStopsMs: SCROLL_STOPS_MS,
   });
   const notices = followNotices(page, clock, HOLD_MS);
-  // The control the press now down is being ignored on, and whether its click is still to come.
+  // The control the press now down is being ignored on, the pointer pressing it, and whether its
+  // click is still to come.
   let held: Element | null = null;
+  let heldPointer: number | null = null;
   let ignoringClick = false;
 
   function release() {
     held?.removeAttribute(HELD);
     held = null;
+    heldPointer = null;
+  }
+
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
+  function lifted(event: PointerEvent) {
+    if (event.pointerId === heldPointer) release();
   }
 
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
   function pressed(event: PointerEvent) {
+    // A second finger is no tap, and leaves the press held as it is.
+    if (!tapLike(event)) return;
     release();
     ignoringClick = false;
-    if (!tapLike(event)) return;
     const control = controlOf(event.target);
     if (control === null || clock.now() >= settling.readyAt(control)) return;
     // No compatibility mouse events, focus or selection follow. The event itself still reaches
@@ -81,6 +88,7 @@ export function installTapGuard(win: TapGuardWindow, clock: TapGuardClock): TapG
     event.preventDefault();
     ignoringClick = true;
     held = control;
+    heldPointer = event.pointerId;
     control.setAttribute(HELD, '');
   }
 
@@ -95,8 +103,8 @@ export function installTapGuard(win: TapGuardWindow, clock: TapGuardClock): TapG
 
   const capture = { capture: true } as const;
   win.addEventListener('pointerdown', pressed, capture);
-  win.addEventListener('pointerup', release, capture);
-  win.addEventListener('pointercancel', release, capture);
+  win.addEventListener('pointerup', lifted, capture);
+  win.addEventListener('pointercancel', lifted, capture);
   win.addEventListener('click', clicked, capture);
   const repeats = ignoreRepeatsElsewhere(win);
 
@@ -104,8 +112,8 @@ export function installTapGuard(win: TapGuardWindow, clock: TapGuardClock): TapG
     settled: () => settling.settled(),
     stop() {
       win.removeEventListener('pointerdown', pressed, capture);
-      win.removeEventListener('pointerup', release, capture);
-      win.removeEventListener('pointercancel', release, capture);
+      win.removeEventListener('pointerup', lifted, capture);
+      win.removeEventListener('pointercancel', lifted, capture);
       win.removeEventListener('click', clicked, capture);
       repeats.stop();
       release();

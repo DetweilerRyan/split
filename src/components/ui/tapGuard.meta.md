@@ -26,13 +26,19 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 - **Controls on the page when it starts are ready at once.** It starts after the room first renders. Holding those would hold the whole screen as it loads, which [Layout and motion](../../../docs/user-experience/layout-and-motion.md#animation) treats apart. **(house choice)**
 - **A cover holds a control by box, not by the tapped point.** A row half under a sliding sheet waits. It errs towards waiting for the moment the slide lasts. **(house choice)**
 - **A notice doesn't cover.** A toast over part of a row would otherwise hold the whole row for as long as it shows. **(house choice)**
+- **An animation that never ends doesn't count,** from #451's review on 2026-12-16. A pulse would otherwise hold its controls for good, and keep the reads running every frame. **(house choice)**
+- **The guard's own writes don't wake the reads,** from the same review: marking a held control, and letting taps through a notice, move nothing, and would otherwise read every control's box at once. **(house choice)**
 - **Cost:** the spike measured 601 controls at about 1.1 ms a frame in Chromium and 0.7 ms in WebKit, headless on desktop. It reads nothing while nothing moves. **(evidence)**
 
 ## The person's own scroll
 
 - **The owner chose "Exempt your own scroll" on 2026-12-16** ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). **(house choice)**
 - **250 ms with no scroll counts as stopped.** It's the spike's guess, kept as `SCROLL_STOPS_MS`, to tune. **(opinion)**
-- **A scroll is the person's own when they steered it within 250 ms before, or it carries on one that was,** as a flick's momentum does. The spike counted only the first; a long flick's tail would then have waited. **(house choice)**
+- **A scroll is the person's own when it scrolls what they steered within 250 ms before, or what's inside it, or carries on such a scroll,** as a flick's momentum does. The spike counted only the first; a long flick's tail would then have waited. **(house choice)**
+- **What they steered is the nearest element that can scroll, around where the wheel or the touch was, or what has focus for a key.** At first, on 2026-12-16, any wheel, finger move or scroll key made the next scroll anywhere the person's own. #451's review found a finger's jitter as it tapped an opener made the sheet's rise "own": its controls took a tap about 250 ms after it rose instead of 500 ms. **(evidence)**, from a motion test that fails with the first rule.
+- **A touch counts once the browser takes it over to pan, with a `pointercancel`,** not at any `touchmove`, which a tap makes too. **(house choice)**
+- **Space on a control, and any key in a field, steers nothing,** as `usePeopleInPlace.ts` already had it: Space presses a button, and a field takes the keys. **(house choice)**
+- **Only what the person's scroll moves is exempt.** A control outside what they scroll still counts its moves. **(house choice)**
 - **It reads time from the scheduler passed in,** where the spike read `performance.now()`. A test on a fake clock then decides when the scroll stopped. **(house choice)**
 - **A tap while the scroll goes on stops it and does nothing.** A phone's browser stops a flick at a touch, so the guard only stops the click. A wheel's smooth scroll carries on. **(opinion)**
 
@@ -43,8 +49,7 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 
 ## What a closing sheet uncovers
 
-- **The owner chose (c) as a trial on 2026-12-16:** "tentativly go with C for a tiral period. we may change it for b later" ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). Everything it uncovers waits 500 ms. **(house choice)**
-- **The alternative to revisit is (b):** instant, unless another phone changed the room while the sheet was up. It would need the room's remote changes passed in, and one flag per sheet. **(house choice)**
+- **Everything a closing sheet uncovers waits, by the owner's trial of (c),** which [Layout and motion's sidecar](../../../docs/user-experience/layout-and-motion.meta.md#when-a-control-takes-a-tap) records with the alternative, (b). (b) would need the room's remote changes passed in, and one flag per sheet. **(house choice)**
 - **(c) falls out of the general rule with no code of its own.** Behind a modal dialog, a control can't be seen. Once the dialog closes, or its panel uncovers the control, it has appeared. **(house choice)**
 - **Nothing a leaving sheet still covers takes a tap ([#440](https://github.com/DetweilerRyan/split/issues/440)).** A leaving sheet is inert, so the browser's hit test passes through it to the page. **(evidence)**, from a motion test that fails without the guard.
 
@@ -52,9 +57,15 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 
 - **The owner chose "Turn the guard off in e2e" on 2026-12-16** ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). Playwright taps as soon as a control stops moving, so most of its taps on a sheet would be ignored. **(house choice)**
 - **A build-time setting, `NEXT_PUBLIC_TAP_GUARD`,** that only `playwright.config.ts` sets `off`. Not taken: reading `navigator.webdriver` at run time, which would turn it off for anyone's automation, silently. **(house choice)**
+- **A Vercel build refuses it `off`,** in `checkDeployedEnv`, from #451's review on 2026-12-16, so a deploy can't ship without the guard. **(house choice)**
+
+## A press
+
+- **A second finger leaves a held press held,** from #451's review on 2026-12-16. At first any `pointerdown` ended the hold, so a second finger let the first one's click through. The hold now ends only with its own pointer's lift. **(evidence)**, from a test.
 
 ## Known limits
 
-- **What counts as a control is a selector list.** A clickable element that isn't a button, a link, a field or one of the listed roles isn't guarded. **(house choice)**
-- **A sync change while the person scrolls counts as their own scroll.** **(house choice)**
+- **What counts as a control is a selector list.** A clickable element that isn't a button, a link, a field or one of the listed roles isn't guarded. [React](../../../docs/engineering/react.md#taps) asks for a control's element or role for that reason. **(house choice)**
+- **A sync change inside what the person scrolls, while they scroll, counts as their own scroll.** **(house choice)**
+- **A wheel that scrolls on past the end of what it's over, into what holds it, isn't the person's own scroll,** since that isn't what they steered. Such a scroll's controls wait as after a move. **(house choice)**
 - **A toast stays above an iPhone's keyboard unverified,** as [Sheet's sidecar](Sheet.meta.md#known-limits) says of the sheet. **(house choice)**

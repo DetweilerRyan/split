@@ -120,6 +120,10 @@ const deployedEnvSchema = z.object({
   VERCEL_PROJECT_PRODUCTION_URL: productionHostSchema.refine((host) => host !== '', {
     error: 'must be set: Vercel sets it on production and preview builds',
   }),
+  // Only the end-to-end tests' build turns the tap guard off; a deploy never does.
+  NEXT_PUBLIC_TAP_GUARD: tapGuardSchema.refine((setting) => setting === 'on', {
+    error: 'must not be off: only the end-to-end tests turn the tap guard off',
+  }),
 });
 
 /** The local server's origin, which `next start` and `next dev` serve from by default. */
@@ -210,7 +214,7 @@ export function throwawayDistDir(variables: EnvVariables): string | null {
  * On a Vercel production or preview build, which `variables`' `VERCEL_ENV` names, checks the
  * server's environment too, so a deploy that couldn't open rooms fails its build, as the owner
  * chose on #243. It checks production's host as well, so the home page can't show the local
- * server's address, as the owner chose on #283. CI and local builds have no `VERCEL_ENV`, no secret
+ * server's address, as the owner chose on #283, and that the tap guard is on. CI and local builds have no `VERCEL_ENV`, no secret
  * and no host, so they skip it. next.config.ts calls this; the browser never does.
  */
 export function checkDeployedEnv(variables: EnvVariables): void {
