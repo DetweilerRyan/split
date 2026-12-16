@@ -7,6 +7,7 @@
 // Each entry the room makes in the browser's history keeps its trail in its state, which the
 // browser keeps with the entry through Back, Forward and a reload, and Next keeps beside its own.
 
+import type { WhoIsHere } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { type RoomPage, peoplePath, roomPath } from '@/domain/room/roomPath';
 
@@ -40,9 +41,29 @@ export function pageAbove(roomId: RoomId, page: RoomPage): string {
 }
 
 /**
- * How to leave the page shown for `above`, the page it's under: back in the browser's history when
- * that's the page before it, or else replacing it.
+ * The trail of the entry shown at `path`: the one it keeps, `kept`, when that ends at `path`, or
+ * else the entry alone, as when it keeps none, or a trail carried over from another entry.
  */
-export function wayBack(trail: RoomTrail, above: string): 'back' | 'replace' {
-  return trail.at(-2) === above ? 'back' : 'replace';
+export function trailShown(kept: RoomTrail | null, path: string): RoomTrail {
+  return kept?.at(-1) === path ? kept : [path];
+}
+
+/**
+ * How to leave the page shown, at the end of `trail`, for `above`, the page it's under: back in the
+ * browser's history when that's the page before it, or else replacing it with `above`, under the
+ * trail that leads there. Out of touch with the room, as `connection` says, it always replaces:
+ * after a reload, the entry before belongs to the page as it was before, which the browser loads in
+ * full, and that needs the network.
+ */
+export function wayOut(
+  trail: RoomTrail,
+  above: string,
+  connection: WhoIsHere['status'],
+):
+  | { readonly kind: 'back' }
+  | { readonly kind: 'replace'; readonly path: string; readonly trail: RoomTrail } {
+  const online = connection !== 'offline' && connection !== 'reconnecting';
+  return online && trail.at(-2) === above
+    ? { kind: 'back' }
+    : { kind: 'replace', path: above, trail: [...trail.slice(0, -1), above] };
 }

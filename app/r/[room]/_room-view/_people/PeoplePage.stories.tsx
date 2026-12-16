@@ -82,12 +82,13 @@ export const Offline: Story = {
 };
 
 /**
- * Reconnecting, as the room's bar shows it: no strip, which shows only once the phone is offline,
- * and a screen reader hears that it's reconnecting.
+ * Reconnecting: the strip under the bar says so quietly, since these pages have no faces or Share to
+ * show it as the room does, and a screen reader hears it too.
  */
 export const Reconnecting: Story = {
   args: { connection: reconnecting },
   play: async ({ canvas }) => {
+    await expect(canvas.getByText('Reconnecting.')).toBeVisible();
     await expect(canvas.getByRole('status')).toHaveTextContent('Reconnecting. 2 people were here.');
   },
 };

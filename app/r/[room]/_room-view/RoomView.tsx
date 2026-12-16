@@ -4,6 +4,7 @@ import type {
   Participant,
   ParticipantId,
   RoomSnapshot,
+  WhoIsHere,
   WhoIsHereLetIn,
 } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
@@ -19,7 +20,7 @@ import type { JoiningRoom, Remembering } from './_joining-screen/JoiningScreen';
 import { joiningRoom } from './joiningRoom';
 import type { PagePlace, PagePlaces } from './pagePlace';
 import { RoomLinkContext } from './RoomLink';
-import { type RoomTrail, pageAbove, wayBack } from './roomTrail';
+import { type RoomTrail, pageAbove, trailShown, wayOut } from './roomTrail';
 import { ToastContext } from './Toast';
 import { useIdentity } from './useIdentity';
 import { useReceiptStore } from './useReceiptStore';
@@ -290,7 +291,12 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
   );
   const remembered = useRememberedName(deps.rememberedName);
   const sharing = useSharing(roomId, snapshot, deps.clipboard, toast.showToast, origin);
-  const { page, roomRef, returnedFrom, follow, leave } = useRoomPages(roomId, path, deps);
+  const { page, roomRef, returnedFrom, follow, leave } = useRoomPages(
+    roomId,
+    path,
+    snapshot.whoIsHere.status,
+    deps,
+  );
   // The room's sheets show only while the room does: once you're nobody, such as when someone
   // removes you, or while another of its pages shows, what you had open is gone, so neither
   // joining again nor coming back brings it back.
@@ -507,6 +513,7 @@ function otherPage(page: RoomPage, props: OtherPageProps): ReactNode {
 function useRoomPages(
   roomId: RoomId,
   path: string,
+  connection: WhoIsHere['status'],
   { navigation, pagePlace }: Pick<RoomViewDeps, 'navigation' | 'pagePlace'>,
 ) {
   // The layout shows the room only under its own paths, so any other is taken as the room.
@@ -516,14 +523,13 @@ function useRoomPages(
   const returnedFrom = useReturnedFrom(path);
   /** The paths up to the entry shown, as it keeps them, or the entry alone. */
   function trail(): RoomTrail {
-    return navigation.trail() ?? [path];
+    return trailShown(navigation.trail(), path);
   }
   /** Leaves the page shown for the one it's under. */
   function leave() {
-    const above = pageAbove(roomId, page);
-    const shown = trail();
-    if (wayBack(shown, above) === 'back') navigation.back();
-    else navigation.replace(above, [...shown.slice(0, -1), above]);
+    const way = wayOut(trail(), pageAbove(roomId, page), connection);
+    if (way.kind === 'back') navigation.back();
+    else navigation.replace(way.path, way.trail);
   }
   return {
     /** The page the path names. */

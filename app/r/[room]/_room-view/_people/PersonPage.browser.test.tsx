@@ -216,6 +216,13 @@ describe('PersonPage', () => {
       .toHaveTextContent('Robert was removed from the bill on another phone.');
   });
 
+  it('puts focus on “Finding them” when the page opens before the room has answered', async () => {
+    const { screen } = await renderPage({ participants: [alice], roomAnswered: false });
+    await expect
+      .element(screen.getByRole('heading', { level: 1, name: 'Finding them' }))
+      .toHaveFocus();
+  });
+
   it('leaves focus where it was when the room answers with the person, rather than taking it', async () => {
     const { screen, rerender } = await renderPage({ participants: [alice], roomAnswered: false });
     const back = screen.getByRole('button', { name: 'Back' });
