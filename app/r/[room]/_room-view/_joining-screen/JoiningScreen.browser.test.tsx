@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { type Locator, page, userEvent } from 'vitest/browser';
 
+import { sheetRises } from '@/components/ui/Sheet.testing';
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { participantNamed } from '@/sync/receiptStore.testing';
@@ -155,16 +156,14 @@ describe('JoiningScreen', () => {
 
   it('asks whether you are the person with the same name when Join is tapped, and joins as them on yes', async () => {
     const { screen, joinWith, onJoinAs, onJoinWithNewName } = await renderScreen();
+    const risen = sheetRises();
     await joinWith('Bob');
     const sheet = screen.getByRole('dialog', {
       name: "There's already a Bob on this receipt. Is that you?",
     });
-    await expect.element(sheet).toBeVisible();
     // WebKit's sheet rises slowly, so a tap mid-rise lands where the button was a moment ago: wait
-    // until its last control is wholly on screen.
-    await expect
-      .element(sheet.getByRole('button', { name: 'No, join as another Bob' }))
-      .toBeInViewport({ ratio: 1 });
+    // until it has risen.
+    await risen;
     await userEvent.click(sheet.getByRole('button', { name: "Yes, I'm that Bob" }));
     expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id, 'forget');
     expect(onJoinWithNewName).not.toHaveBeenCalled();
