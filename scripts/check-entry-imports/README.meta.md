@@ -72,6 +72,8 @@ This section describes the check as [#297](https://github.com/DetweilerRyan/spli
     - a route whose entries Next marks `unknown` in `coverage` was read as complete.
   - **Older than #297,** since the source check had them too, and closed by #298, below.
   - **Open false failures, which the app doesn't hit:** a package's stylesheet, an asset a stylesheet's `url()` loads, a server action a client component imports, and a `pages/` folder.
+    - **The first two were closed on [#434](https://github.com/DetweilerRyan/split/issues/434), on 2026-12-16,** when the app began loading its fonts from the Fontsource packages' stylesheets. The check failed with `Route / renders @fontsource/plus-jakarta-sans as a client component`. Turbopack's export listed each package stylesheet as a client reference of the route, and each font file as that stylesheet's import, marked `(static in css)`.
+    - **The fix:** the graph marks each module whose path ends in `.css` a stylesheet, and the walk allows it and follows none of its imports. Until then `isAllowed` had allowed an app module ending in `.css`; that test moved to the graph, so one place decides. A walk test of a package stylesheet with a font, and the app's stylesheet with an image, failed with either half of the fix taken out.
 
 ## A listed module's own code, since #298
 

@@ -60,9 +60,7 @@ describe('isAllowed', () => {
     },
   );
 
-  it('allows a stylesheet, and a listed module', () => {
-    expect(isAllowed(app('app/index.css'))).toBe(true);
-    expect(isAllowed(app('app/r/[room]/room.module.css'))).toBe(true);
+  it('allows a listed module', () => {
     expect(isAllowed(app('app/RoomApp.root.tsx'))).toBe(true);
     expect(isAllowed(app('src/polyfills/temporal.ts'))).toBe(true);
   });

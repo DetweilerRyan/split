@@ -16,6 +16,11 @@ export type GraphModule = {
   readonly source: Source;
   /** Whether Next marks it as a `next/dynamic` entry: the chunk a `next/dynamic` loader imports. */
   readonly dynamicEntry: boolean;
+  /**
+   * Whether its path ends in `.css`: a stylesheet, the app's or a package's. A stylesheet runs no
+   * script, and loads only stylesheets and files such as fonts, so none of them can read `Temporal`.
+   */
+  readonly stylesheet: boolean;
   readonly sync: readonly string[];
   readonly async: readonly string[];
 };
@@ -133,11 +138,13 @@ function moduleOf(line: Line, packageRoots: ReadonlySet<string>): readonly [stri
   if (unknown !== undefined) {
     throw formatError(`${where} has a \`dependencies\` key "${unknown}" it doesn't know`);
   }
+  const path = text(line, 'path', where);
   return [
     ident,
     {
-      source: sourceOf(text(line, 'path', where), packageRoots),
+      source: sourceOf(path, packageRoots),
       dynamicEntry: isDynamicEntry(ident),
+      stylesheet: path.endsWith('.css'),
       sync: texts(dependencies, 'sync', `${where}'s dependencies`),
       async: texts(dependencies, 'async', `${where}'s dependencies`),
     },

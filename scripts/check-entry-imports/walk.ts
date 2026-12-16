@@ -56,13 +56,19 @@ export function walk(graph: Graph): Walk {
     seen.add(ident);
     queue.push(ident);
   }
+  /** Whether the browser may load `module` before the polyfill: a stylesheet, or a module the rules allow. */
+  function allowed(module: GraphModule): boolean {
+    return module.stylesheet || isAllowed(module.source);
+  }
   for (const { route, ident } of graph.roots) {
-    const { source } = at(ident);
-    if (isAllowed(source)) visit(ident);
-    else refusals.push({ kind: 'root', route, module: nameOf(source) });
+    const root = at(ident);
+    if (allowed(root)) visit(ident);
+    else refusals.push({ kind: 'root', route, module: nameOf(root.source) });
   }
   for (let ident = queue.shift(); ident !== undefined; ident = queue.shift()) {
     const from = at(ident);
+    // A stylesheet's imports are stylesheets and the files its url()s load, none of which runs.
+    if (from.stylesheet) continue;
     const imports = [
       ...from.sync.map((to) => ({ to, kind: 'static' as const })),
       ...from.async.map((to) => ({ to, kind: 'lazy' as const })),
@@ -72,14 +78,14 @@ export function walk(graph: Graph): Walk {
       const rule =
         kind === 'lazy' ? lazyRule(from.source, target.source, target.dynamicEntry) : 'walked';
       if (rule === 'loader') loaderEntries.add(to);
-      else if (rule === 'walked' && isAllowed(target.source)) visit(to);
+      else if (rule === 'walked' && allowed(target)) visit(to);
       else if (rule !== 'polyfill')
         refusals.push({ kind, from: nameOf(from.source), module: nameOf(target.source) });
     }
   }
   const sources = [...seen].flatMap((ident) => {
-    const { source } = at(ident);
-    return source.kind === 'app' && !source.path.endsWith('.css') ? [source.path] : [];
+    const { source, stylesheet } = at(ident);
+    return source.kind === 'app' && !stylesheet ? [source.path] : [];
   });
   return {
     modules: seen.size,
