@@ -60,7 +60,7 @@ The kit requests runtime access to these hosts:
 - `storybook.js.org`, for Storybook's dev server: its update check and its What's new notice. Its telemetry, which would reach the same host, is off.
 - `marketplace.visualstudio.com`, with the `*.gallery.vsassets.io` and `*.gallerycdn.vsassets.io` publisher subdomains, for the dev container's VS Code extensions.
 
-Stories and browser tests load the app's fonts from npm packages, so they make no request for them.
+The app, its stories and its browser tests load their fonts from npm packages, so none of them requests a font host.
 
 Chromium's and WebKit's system libraries come from the image's own apt sources. Agent kits and host policies may add or restrict access. Check redirect destinations and request narrowly scoped host approvals when needed; do not broaden the policy just to suppress an error. Application features may require additional network access, for example the optional exchange-rate service.
 

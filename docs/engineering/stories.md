@@ -47,8 +47,6 @@ The owner views stories from the Docker Sandbox:
 2. **Publish its port on the host** with `sbx port publish splitsmart 6006:6006`. Naming the host port keeps it 6006, so links an agent gives, such as `/ui-review`'s, open on the host.
 3. **Open `http://localhost:6006`.** Stories open at a phone's width, 390px. The toolbar's viewport menu switches to a small phone, 320px, or a desktop.
 
-Stories draw the app's fonts from the Fontsource packages, not from Google Fonts as the app does, until [#434](https://github.com/DetweilerRyan/split/issues/434) moves the app to the packages too.
-
 The [sandbox kit](../../.sbx-kits/splitsmart/README.md#start-and-verify) says how publishing works.
 
 ## Agents and Storybook

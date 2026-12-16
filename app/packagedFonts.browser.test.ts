@@ -1,45 +1,66 @@
 import { describe, expect, it } from 'vitest';
 
-import { fontStylesheet } from './fonts';
 import { packagedFamilies, unquoted } from './packagedFonts';
 
-/**
- * Each family, weight and style a Google Fonts `css2` address asks for, as `family weight style`,
- * such as `Fraunces 600 italic`. A family's axes are `wght` or `ital,wght`, and each of its tuples
- * gives one value per axis.
- */
-function stylesAskedFor(address: string): readonly string[] {
-  return new URL(address).searchParams.getAll('family').flatMap((family) => {
-    const [name = '', spec = ''] = family.split(':');
-    const [axes = '', tuples = ''] = spec.split('@');
-    const names = axes.split(',');
-    return tuples.split(';').map((tuple) => {
-      const values = new Map(names.map((axis, index) => [axis, tuple.split(',')[index]]));
-      const style = values.get('ital') === '1' ? 'italic' : 'normal';
-      return `${name} ${values.get('wght') ?? '400'} ${style}`;
-    });
+/** The theme's font stacks, which app/index.css's @theme names, as Tailwind's utilities use them. */
+const themeStacks = ['--font-sans', '--font-mono', '--font-display'] as const;
+
+/** Every style rule in the page's stylesheets, inside layers and at-rules too. */
+function styleRules(rules: Iterable<CSSRule>): readonly CSSStyleRule[] {
+  return Array.from(rules).flatMap((rule) => {
+    if (rule instanceof CSSStyleRule) {
+      return [rule, ...styleRules(rule.cssRules)];
+    }
+    return rule instanceof CSSGroupingRule ? styleRules(rule.cssRules) : [];
   });
 }
 
+/**
+ * Each numeric weight the page's stylesheets set, through `font-weight` or a theme's
+ * `--font-weight-*`, with `var()` read from the theme. Tailwind writes only the theme variables a
+ * utility uses, so a weight class anywhere in the repository adds its weight here, even in a comment.
+ */
+function weightsSet(): ReadonlySet<number> {
+  const rules = Array.from(document.styleSheets).flatMap((sheet) => styleRules(sheet.cssRules));
+  const declared = rules.flatMap((rule) =>
+    Array.from(
+      rule.style,
+      (property) => [property, rule.style.getPropertyValue(property)] as const,
+    ),
+  );
+  const theme = new Map(declared.filter(([property]) => property.startsWith('--font-weight-')));
+  const resolved = declared
+    .filter(([property]) => property === 'font-weight' || theme.has(property))
+    .map(([, value]) =>
+      value.trim().replace(/^var\((--[\w-]+)\)$/u, (_, name: string) => theme.get(name) ?? ''),
+    )
+    .map(Number)
+    .filter(Number.isFinite);
+  return new Set(resolved);
+}
+
 describe('packagedFonts', () => {
-  it('reads the styles a Google Fonts address asks for', () => {
-    expect(
-      stylesAskedFor(
-        'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Lora:ital,wght@0,500;1,600',
-      ),
-    ).toStrictEqual(['Inter 400 normal', 'Inter 700 normal', 'Lora 500 normal', 'Lora 600 italic']);
-  });
-
   // The setup file has loaded them, so the page's font set holds every face they declare.
-  it('loads each family, weight and style the app asks Google Fonts for, and no other', () => {
-    const loaded = new Set(
-      Array.from(document.fonts, (face) => `${unquoted(face.family)} ${face.weight} ${face.style}`),
+  it('loads a face for each family the theme names first, and no other family', () => {
+    const root = getComputedStyle(document.documentElement);
+    const named = themeStacks.map((stack) =>
+      unquoted(root.getPropertyValue(stack).split(',')[0] ?? ''),
     );
-    expect([...loaded].toSorted()).toStrictEqual(stylesAskedFor(fontStylesheet).toSorted());
+    const loaded = new Set(Array.from(document.fonts, ({ family }) => unquoted(family)));
+    expect(new Set(named)).toStrictEqual(new Set(packagedFamilies));
+    expect(loaded).toStrictEqual(new Set(packagedFamilies));
   });
 
-  it('names the families the app asks Google Fonts for', () => {
-    const asked = new Set(stylesAskedFor(fontStylesheet).map((style) => style.split(/ \d/u)[0]));
-    expect(asked).toStrictEqual(new Set(packagedFamilies));
+  // With `font-synthesis: none`, a weight without a face draws in the nearest face it has, unseen.
+  it('loads a Plus Jakarta Sans face for the default weight and each weight the stylesheet sets', () => {
+    const faces = new Set(
+      Array.from(document.fonts)
+        .filter(
+          ({ family, style }) => unquoted(family) === 'Plus Jakarta Sans' && style === 'normal',
+        )
+        .map(({ weight }) => Number(weight)),
+    );
+    const used = new Set([400, ...weightsSet()]);
+    expect(used.difference(faces)).toStrictEqual(new Set());
   });
 });
