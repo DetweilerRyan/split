@@ -138,6 +138,7 @@ describe('Toast', () => {
     const seen = atScrollWhere(
       () => closeElement.getBoundingClientRect().top > openTop,
       () => ({ topmost: topmostAt(message, dialog), goneThen: onGone.mock.calls.length > 0 }),
+      { waitingFor: 'a scroll that carries the sheet down' },
     );
     await userEvent.click(close);
     const { topmost, goneThen } = await seen;

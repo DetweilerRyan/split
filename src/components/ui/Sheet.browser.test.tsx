@@ -152,6 +152,7 @@ async function riseBackMidSlide(
         );
       });
     },
+    { waitingFor: 'a scroll of the sheet sliding away to the point the test taps at' },
   );
   await userEvent.click(close);
   return tapped;
@@ -622,6 +623,7 @@ describe('Sheet', () => {
         // its round trip lets the slide end first under load (#428).
         drop.click();
       },
+      { waitingFor: 'a scroll past 20 px down, with focus on the field' },
     );
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
     await dropped;
@@ -702,10 +704,11 @@ describe('Sheet', () => {
   it('lets a tap reach a control inside it while it’s still rising', async () => {
     const onTap = vi.fn();
     const button = page.getByRole('button', { name: 'Yes, I’m Bob' });
-    // At the first scroll that shows 20 px of the button, what a tap at the middle of what shows
-    // would land on, read there, while the sheet still rises. A tap sent then, through `userEvent`
-    // or `cdp()`, is a round trip the rise can outlast under load (#428), and nothing can hold a
-    // scroll still. A tall button leaves most of the rise for that scroll to come in.
+    // At the first scroll that shows 20 px of the button, while the sheet still rises: what a tap
+    // at the middle of what shows would land on, and whether a click there reaches the button. A
+    // tap sent then, through `userEvent` or `cdp()`, is a round trip the rise can outlast under
+    // load (#428), and nothing can hold a scroll still. A tall button leaves most of the rise for
+    // that scroll to come in.
     const midRise = atScrollWhere(
       () => {
         const shown = button.query();
@@ -720,11 +723,13 @@ describe('Sheet', () => {
           box.left + box.width / 2,
           (box.top + Math.min(box.bottom, window.innerHeight)) / 2,
         );
-        return {
-          reaches: hit === shown,
-          rising: dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1,
-        };
+        const rising = dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1;
+        // Not `userEvent`, which can't tap at a given scroll: testing conventions ask for it, but
+        // its round trip lets the rise end first under load (#428).
+        if (hit instanceof HTMLElement) hit.click();
+        return { reaches: hit === shown, rising, taps: onTap.mock.calls.length };
       },
+      { waitingFor: 'a scroll that shows 20 px of the button' },
     );
     await render(
       <CallerOfSheet title={title} applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
@@ -733,9 +738,7 @@ describe('Sheet', () => {
         </button>
       </CallerOfSheet>,
     );
-    expect(await midRise).toStrictEqual({ reaches: true, rising: true });
-    await userEvent.click(button);
-    expect(onTap).toHaveBeenCalledOnce();
+    expect(await midRise).toStrictEqual({ reaches: true, rising: true, taps: 1 });
   });
 });
 

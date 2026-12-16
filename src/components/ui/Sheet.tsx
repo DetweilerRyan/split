@@ -369,8 +369,11 @@ function slideAway(dialog: SheetScroller, gone: () => void) {
 
 /**
  * Brings a sheet on its way out back up from where it is: modal again, which moves focus into it,
- * then rising. Opening scrolls its first control into view at once, so it starts again from where
- * it was before it rises. It doesn't snap until it's fully open, since a snap would jump it there.
+ * then rising. It doesn't snap until it's fully open, since a snap would jump it there.
+ *
+ * Scrolling back to where it was after opening guards against an engine that scrolls the focused
+ * control into view on `showModal`, which would jump the sheet part way open. Chromium and
+ * Playwright's WebKit don't (checked 2026-12-16, #428); a real iPhone is unverified (#394).
  *
  * WebKit picks what opening focuses by the sheet's styles as last worked out, which still have it
  * inert, so it would focus nothing (#414). Reading its height works them out again first.

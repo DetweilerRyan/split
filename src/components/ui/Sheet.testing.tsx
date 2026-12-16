@@ -49,6 +49,7 @@ export function sheetRises(withinMs = 3000): Promise<void> {
       resolve();
     }
     const timer = setTimeout(() => {
+      stop();
       document.removeEventListener('scrollend', risen, { capture: true });
       reject(new Error(`The sheet didn't finish rising within ${withinMs} ms.`));
     }, withinMs);
@@ -58,7 +59,9 @@ export function sheetRises(withinMs = 3000): Promise<void> {
 
 /**
  * Runs `act` at the first scroll, from now, after which `ready` holds, such as a sheet's heading
- * having slid past a point on its way out, and resolves with what `act` gives.
+ * having slid past a point on its way out, and resolves with what `act` gives. Rejects, naming
+ * `waitingFor`, when no such scroll comes within `withinMs`, and with what `act` throws if it
+ * throws. It stops listening either way.
  *
  * Use it to act at a point in a sheet's slide, not to wait for one: a `userEvent` action after a
  * wait is a round trip to Playwright, which the slide, about 250 ms in WebKit, can outlast under
@@ -68,13 +71,29 @@ export function sheetRises(withinMs = 3000): Promise<void> {
  * `ready` and `act` run inside the `scroll` listener, so they may lay the page out there. Testing
  * conventions allow that only in a test that doesn't rely on scroll anchoring afterwards (#416).
  */
-export function atScrollWhere<Result>(ready: () => boolean, act: () => Result): Promise<Result> {
-  return new Promise((resolve) => {
+export function atScrollWhere<Result>(
+  ready: () => boolean,
+  act: () => Result,
+  { waitingFor, withinMs = 3000 }: { readonly waitingFor: string; readonly withinMs?: number },
+): Promise<Result> {
+  return new Promise((resolve, reject) => {
+    function stop() {
+      clearTimeout(timer);
+      window.removeEventListener('scroll', scrolled, true);
+    }
     function scrolled() {
       if (!ready()) return;
-      window.removeEventListener('scroll', scrolled, true);
-      resolve(act());
+      stop();
+      try {
+        resolve(act());
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
     }
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error(`No scroll came within ${withinMs} ms: ${waitingFor}.`));
+    }, withinMs);
     window.addEventListener('scroll', scrolled, true);
   });
 }
