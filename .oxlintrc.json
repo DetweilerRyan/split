@@ -182,7 +182,7 @@
       },
       {
         "name": "find",
-        "message": "Nothing in scope is named find, so this is the global find (window.find in a browser). Write window.find if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+        "message": "Nothing in scope is named find, and no browser types declare window.find; declare or import the local you meant (docs/engineering/code-design-principles.md)."
       },
       {
         "name": "focus",
@@ -943,7 +943,7 @@
           },
           {
             "name": "find",
-            "message": "Nothing in scope is named find, so this is the global find (window.find in a browser). Write window.find if that's meant; otherwise declare or import the local you meant (docs/engineering/code-design-principles.md)."
+            "message": "Nothing in scope is named find, and no browser types declare window.find; declare or import the local you meant (docs/engineering/code-design-principles.md)."
           },
           {
             "name": "focus",
