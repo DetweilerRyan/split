@@ -43,6 +43,9 @@ const app = {
     NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksDevServerUrl,
     LIVEBLOCKS_SECRET_KEY: LIVEBLOCKS_DEV_SECRET_KEY,
     NEXT_TELEMETRY_DISABLED: '1',
+    // The tap guard off: Playwright taps as soon as a control stops moving, which the guard would
+    // ignore. Component and motion tests cover it (docs/engineering/testing/end-to-end-testing.md).
+    NEXT_PUBLIC_TAP_GUARD: 'off',
   },
   url: appUrl,
   timeout: 240_000,

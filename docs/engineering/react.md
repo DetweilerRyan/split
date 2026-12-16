@@ -58,6 +58,15 @@ How motion is written. [Layout and motion](../user-experience/layout-and-motion.
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **Let a contained move that Layout and motion allows ease its own `width`.**
 
+### Taps
+
+When a control takes a tap is the app's tap guard's to decide, as [Layout and motion](../user-experience/layout-and-motion.md#when-a-control-takes-a-tap) asks. [Its readme](../../src/components/ui/tapGuard.readme.md) says how to use it.
+
+- **Mark a layer with `data-tap-layer`** when it covers the page, such as a sheet's panel, or appears without the person's action, such as a toast.
+- **Never hold a control's taps with a timer, a flag or a `pointer-events` style of its own.** Add the case to the guard instead.
+  - Wrong: a toast that keeps a `takesTaps` state, sets it after 500 ms, and sets `pointer-events: none` until then.
+- **Style a press with `active:`,** which skips a control whose press the guard ignores.
+
 ### Containers
 
 A container is a component whose job is wiring: it renders components a caller passes in. A client container may also call hooks; a server one only places element slots. So [Collaboration testing conventions](testing/collaboration-testing-conventions.md) say when it earns a collaboration test and how to invert its dependencies. These rules are those conventions for React.

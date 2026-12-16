@@ -99,7 +99,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 - **One way to dismiss:**
   - Each way out goes through one path: a swipe down that leaves the sheet out of sight, a tap on the scrim, Escape, the ✕ or "Done", the content's `close`, and a close request such as Android's back gesture.
   - With a `discardWarning`, that path asks its question once. If the person says no, the sheet stays open, and after a swipe it rises back open.
-  - Once `open` is `false`, the sheet stops being modal at once. Focus returns, the page behind takes taps and Tab, and the sheet leaves the accessibility tree while it slides away. `onGone` follows when it's out of sight.
+  - Once `open` is `false`, the sheet stops being modal at once. Focus returns, the page behind takes Tab, and the sheet leaves the accessibility tree while it slides away. Where the app's [tap guard](tapGuard.readme.md) runs, a tap reaches only what the sheet no longer covers, once it has been uncovered for 500 ms. `onGone` follows when it's out of sight.
   - A close request the browser won't let the page cancel, such as Android's back gesture with no tap since the page loaded, closes it at once without asking, and calls `onClose` and then `onGone`.
   - A slow drag that settles back open asks nothing.
 - **Focus:**
@@ -108,11 +108,13 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
   - Arrow Up, Page Up and Home never scroll the sheet away.
 - **Motion:**
   - The sheet enters from the bottom edge and leaves the same way.
-  - A swipe follows the finger and carries on with the browser's own momentum. Nothing blocks a tap while it moves, rising or sliding away.
+  - A swipe follows the finger and carries on with the browser's own momentum, even while the sheet rises or slides away.
+  - Where the app's [tap guard](tapGuard.readme.md) runs, the sheet's controls and its scrim take a tap only once they've been still for 500 ms. Its panel is marked as a cover, so nothing it still covers takes a tap as it slides away.
   - Under reduced motion, opening and closing are instant, and the sheet fades in briefly. A swipe still follows the finger, since that's the browser's scrolling.
 - **Layout:**
   - The sheet is never taller than the screen less 2.5rem, so there's always scrim to tap.
   - Content taller than that scrolls inside the sheet, below its heading.
+  - Its content leaves room at the bottom, so what's last can scroll out from under a notice in front of it, such as a toast.
   - Where the page asks the browser to shrink it for the on-screen keyboard, the sheet ends above it.
 - **Targets:** its close is 44 by 44 CSS pixels.
 

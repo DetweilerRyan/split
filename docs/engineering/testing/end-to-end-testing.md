@@ -38,6 +38,8 @@ An end-to-end test checks a journey that a person or an assistant takes through 
   - fails to resolve its name or address, so WebTransport and other connections fail too;
   - sends WebRTC no UDP, so it reaches no STUN server, and no TCP to a TURN server or peer.
 - **These blocks cover actors' browsers only.** Nothing stops the app's server, the MCP client, Docker or the build reaching another server. Point each at this machine's servers through its settings, such as the dev server's URL.
+- **The app's tap guard is off in the end-to-end tests' build,** which `playwright.config.ts` sets with `NEXT_PUBLIC_TAP_GUARD=off`. Test when a control takes a tap in component and motion tests, not in a scenario.
+  - Wrong: a screenplay task that waits 500 ms after a sheet rises before each tap.
 - **Use receipts in USD,** so nothing fetches an exchange rate. A scenario that needs another outside service waits until a test can replace that service at its edge.
 - **Find elements as [testing conventions](testing-conventions.md#what-a-test-checks) says,** by role and accessible name first, and assert the text a user reads.
 

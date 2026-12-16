@@ -252,3 +252,8 @@ This section describes the field on 2026-12-01, when #183's third pull request, 
 - **A browser API that a test can't fake through what its root passes.**
 - **A second capability that meets the context rule's three conditions,** which would test the rule.
 - **A lint rule comes to guard the other rules,** as [#175](https://github.com/DetweilerRyan/split/issues/175) plans; this document would then point to it.
+
+## Taps
+
+- **One guard decides when a control takes a tap, and a component marks a layer at most.** The owner asked on [#441](https://github.com/DetweilerRyan/split/issues/441) on 2026-12-16: "make sure that what is being built is well abstracted and doesn't leak throughout the code. it should be a deep module" ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781696459)). So the rules here keep later code from timing taps itself. [The guard's sidecar](../../src/components/ui/tapGuard.meta.md) has the design.
+- **Wrong:** a toast that holds a `takesTaps` state and a timer, as the spike on [#442](https://github.com/DetweilerRyan/split/issues/442) did. The guard's `notice` marker does the same with no code in the toast.

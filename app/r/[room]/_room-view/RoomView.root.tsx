@@ -1,6 +1,7 @@
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
+import { installTapGuard } from '@/components/ui/tapGuard';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { createItemId, createParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
@@ -138,6 +139,7 @@ function browserServices() {
   // `process.env.NAME`, so each is named here rather than passing `process.env` (#299).
   const env = parsePublicEnv({
     NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+    NEXT_PUBLIC_TAP_GUARD: process.env.NEXT_PUBLIC_TAP_GUARD,
   });
   const scheduler = createScheduler(window);
   const roomDeps: Omit<RoomViewDeps, 'connection'> = {
@@ -188,6 +190,9 @@ function browserServices() {
   return {
     roomDeps,
     slotsDeps,
+    /** Guards the page's taps, as src/components/ui/tapGuard.readme.md says, until it's stopped. */
+    guardTaps:
+      env.tapGuard === 'on' ? () => installTapGuard(window, scheduler).stop : () => () => undefined,
     origin: window.location.origin,
     // Made by the first `RoomRoot` this page loads, and kept: Fast Refresh keeps it too, so an
     // edit to `roomsConfig`, or to the loader and the modules it calls, shows only after a reload.
@@ -223,11 +228,13 @@ export default function RoomViewRoot({ roomId }: { readonly roomId: RoomId }) {
 
 /**
  * The room at `roomId`, once its provider has loaded; it suspends until then. It's
- * `RoomView`'s composition root: it passes in the real slots, deps and config, and provides the
- * page's hiding, and the viewer's locale and time zone, to the components below.
+ * `RoomView`'s composition root: it passes in the real slots, deps and config, provides the
+ * page's hiding, and the viewer's locale and time zone, to the components below, and guards the
+ * page's taps while it's mounted.
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   const [services] = useState(browserServices);
+  useEffect(() => services.guardTaps(), [services]);
   const path = usePathname();
   const provider = useRetained(services.rooms, roomId);
   // Each `deps` object, and the slots bound to them, built once the provider has loaded, so each

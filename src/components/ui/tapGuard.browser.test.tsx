@@ -1,0 +1,378 @@
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-react';
+import { cdp, server, userEvent } from 'vitest/browser';
+
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
+import { atScrollWhere, CallerOfSheet } from './Sheet.testing';
+import { guardTaps } from './tapGuard.testing';
+
+/** How long a control must stay still before it takes a tap: #441's 500 ms. */
+const HOLD_MS = 500;
+
+/** How long the page goes without a scroll before the person's own scroll has stopped. */
+const SCROLL_STOPS_MS = 250;
+
+/** The guard on a fake clock, with time already well past the page's start. */
+function guarded() {
+  const clock = fakeScheduler();
+  const guard = guardTaps(clock);
+  return { clock, settled: guard.settled };
+}
+
+/** A button pushed down the page by `by` pixels. */
+function Pushed({ by, onTap }: { readonly by: number; readonly onTap: () => void }) {
+  return (
+    <button style={{ marginTop: by }} onClick={onTap}>
+      Claim the bread
+    </button>
+  );
+}
+
+/** A button that shows the one it reveals once tapped. */
+function Reveal({ onTap }: { readonly onTap: () => void }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <>
+      <button onClick={() => setShown(true)}>Show the bread</button>
+      {shown && <button onClick={onTap}>Claim the bread</button>}
+    </>
+  );
+}
+
+describe('the tap guard', () => {
+  it('lets a tap through at once to a control that was there before it started', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<Pushed by={0} onTap={onTap} />);
+    guarded();
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a tap on a control that appeared, until it has been there 500 ms', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<Reveal onTap={onTap} />);
+    const { clock, settled } = guarded();
+    await userEvent.click(screen.getByRole('button', { name: 'Show the bread' }));
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    await expect.element(bread).toBeVisible();
+    await settled();
+    await userEvent.click(bread);
+    clock.advance(HOLD_MS - 1);
+    await userEvent.click(bread);
+    expect(onTap).not.toHaveBeenCalled();
+    clock.advance(1);
+    await userEvent.click(bread);
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a tap on a control another change pushed 10 px, until it has been still 500 ms', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<Pushed by={0} onTap={onTap} />);
+    const { clock, settled } = guarded();
+    await screen.rerender(<Pushed by={10} onTap={onTap} />);
+    await settled();
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    await userEvent.click(bread);
+    expect(onTap).not.toHaveBeenCalled();
+    clock.advance(HOLD_MS);
+    await userEvent.click(bread);
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('lets a tap through at once to a control pushed less than 10 px', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<Pushed by={0} onTap={onTap} />);
+    const { settled } = guarded();
+    await screen.rerender(<Pushed by={9} onTap={onTap} />);
+    await settled();
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('lets a tap through at once to a control changed in place', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<button onClick={onTap}>Claim</button>);
+    const { settled } = guarded();
+    await screen.rerender(<button onClick={onTap}>Claimed</button>);
+    await settled();
+    await userEvent.click(screen.getByRole('button', { name: 'Claimed' }));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('leaves focus where it was when it ignores a tap', async () => {
+    const screen = await render(<Reveal onTap={vi.fn()} />);
+    const { settled } = guarded();
+    const show = screen.getByRole('button', { name: 'Show the bread' });
+    await userEvent.click(show);
+    await settled();
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
+    await expect.element(show).toHaveFocus();
+  });
+
+  it('acts at once on Enter, and on a screen reader’s or a script’s click, on a control it holds', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<Reveal onTap={onTap} />);
+    const { settled } = guarded();
+    await userEvent.click(screen.getByRole('button', { name: 'Show the bread' }));
+    await settled();
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    bread.element().focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onTap).toHaveBeenCalledOnce();
+    // A screen reader activates a control with a click whose `detail` is 0, as a script's is.
+    (bread.element() as HTMLElement).click();
+    expect(onTap).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a held Enter’s repeats from a control focus moved to while it was down', async () => {
+    const onTap = vi.fn();
+    function Moves() {
+      const [shown, setShown] = useState(false);
+      return shown ? (
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the case under test: focus moves to a control that wasn't there when the key went down.
+        <button key="remove" autoFocus onClick={onTap}>
+          Remove Sam
+        </button>
+      ) : (
+        <button key="show" onClick={() => setShown(true)}>
+          Show Sam
+        </button>
+      );
+    }
+    const screen = await render(<Moves />);
+    guarded();
+    screen.getByRole('button', { name: 'Show Sam' }).element().focus();
+    // Held down: the first press shows the button and moves focus to it, and the rest repeat.
+    await userEvent.keyboard('{Enter>4}{/Enter}');
+    await expect.element(screen.getByRole('button', { name: 'Remove Sam' })).toHaveFocus();
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
+  it('ignores a tap while the person’s own scroll goes on, and lets one through once it stops', async () => {
+    const onTap = vi.fn();
+    const screen = await render(
+      <div className="h-48 overflow-y-auto" data-testid="list">
+        <div className="h-96" />
+        <button onClick={onTap}>Claim the bread</button>
+        <div className="h-96" />
+      </div>,
+    );
+    const { clock, settled } = guarded();
+    const list = screen.getByTestId('list');
+    await userEvent.wheel(list, { delta: { y: 300 } });
+    await expect.poll(() => list.element().scrollTop).toBeGreaterThan(200);
+    await settled();
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    await userEvent.click(bread);
+    expect(onTap).not.toHaveBeenCalled();
+    // Stopped: the person steered the bread there, so it takes a tap without waiting 500 ms.
+    clock.advance(SCROLL_STOPS_MS);
+    await userEvent.click(bread);
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('counts a scroll the person didn’t steer as a move', async () => {
+    const onTap = vi.fn();
+    const screen = await render(
+      <div className="h-48 overflow-y-auto" data-testid="list">
+        <div className="h-96" />
+        <button onClick={onTap}>Claim the bread</button>
+        <div className="h-96" />
+      </div>,
+    );
+    const { clock, settled } = guarded();
+    clock.advance(SCROLL_STOPS_MS);
+    screen.getByTestId('list').element().scrollTo({ top: 300, behavior: 'instant' });
+    await settled();
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    await userEvent.click(bread);
+    expect(onTap).not.toHaveBeenCalled();
+    clock.advance(HOLD_MS);
+    await userEvent.click(bread);
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  // Only in Chromium: it holds the mouse down, which only `cdp()` can do.
+  it.skipIf(server.browser === 'webkit')('shows no press on a control it holds', async () => {
+    const screen = await render(<Reveal onTap={vi.fn()} />);
+    const { settled } = guarded();
+    await userEvent.click(screen.getByRole('button', { name: 'Show the bread' }));
+    await settled();
+    const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
+    bread.setAttribute('class', 'bg-white active:bg-indigo-100');
+    const before = getComputedStyle(bread).backgroundColor;
+    const box = bread.getBoundingClientRect();
+    const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    await cdp().send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
+    await cdp().send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      ...at,
+      button: 'left',
+      clickCount: 1,
+    });
+    try {
+      expect(getComputedStyle(bread).backgroundColor).toBe(before);
+    } finally {
+      await cdp().send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        ...at,
+        button: 'left',
+        clickCount: 1,
+      });
+    }
+  });
+});
+
+describe('the tap guard with a sheet', () => {
+  it('ignores a tap on the backdrop of a sheet that just opened, until it has been up 500 ms', async () => {
+    const onClose = vi.fn();
+    const { clock, settled } = guarded();
+    const screen = await render(
+      <CallerOfSheet title="Is that you?" applies="nothing" onClose={onClose} onGone={vi.fn()}>
+        <p>Bob joined 5 minutes ago.</p>
+      </CallerOfSheet>,
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Is that you?' });
+    await settled();
+    await userEvent.click(sheet, { position: { x: 8, y: 8 }, force: true });
+    expect(onClose).not.toHaveBeenCalled();
+    clock.advance(HOLD_MS);
+    await userEvent.click(sheet, { position: { x: 8, y: 8 }, force: true });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('lets the wheel scroll a sheet, and Escape close it, while its controls wait', async () => {
+    const onTap = vi.fn();
+    const onClose = vi.fn();
+    guarded();
+    const screen = await render(
+      <CallerOfSheet title="Is that you?" applies="nothing" onClose={onClose} onGone={vi.fn()}>
+        <button className="h-[150dvh] w-full" onClick={onTap}>
+          Yes, I’m Bob
+        </button>
+      </CallerOfSheet>,
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Is that you?' });
+    const yes = sheet.getByRole('button', { name: 'Yes, I’m Bob' });
+    const content = sheet.getByRole('region', { name: 'Is that you?' });
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport();
+    await userEvent.click(yes);
+    expect(onTap).not.toHaveBeenCalled();
+    await userEvent.wheel(content, { delta: { y: 200 } });
+    await expect.poll(() => content.element().scrollTop).toBeGreaterThan(0);
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps what a closing sheet still covers waiting until 500 ms after it’s uncovered', async () => {
+    const onTop = vi.fn();
+    const onBottom = vi.fn();
+    const { clock, settled } = guarded();
+    function Page() {
+      const [sheetUp, setSheetUp] = useState(true);
+      return (
+        <div className="flex h-dvh flex-col justify-between">
+          <button onClick={onTop}>Rename the receipt</button>
+          <button onClick={onBottom}>Claim the bread</button>
+          {sheetUp && (
+            <CallerOfSheet
+              title="Is that you?"
+              applies="nothing"
+              onClose={vi.fn()}
+              onGone={() => setSheetUp(false)}
+            >
+              <p>Bob joined 5 minutes ago.</p>
+            </CallerOfSheet>
+          )}
+        </div>
+      );
+    }
+    const screen = await render(<Page />);
+    const sheet = screen.getByRole('dialog', { name: 'Is that you?' });
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport();
+    await settled();
+    clock.advance(HOLD_MS);
+    const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
+    // Once the sheet starts to leave, and while its panel still covers the bread: a second later.
+    const later = atScrollWhere(
+      () => sheet.query()?.hasAttribute('data-leaving') === true && !uncovered(bread),
+      () => clock.advance(1000),
+      { waitingFor: 'a scroll of the leaving sheet that still covers the bread' },
+    );
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await later;
+    await expect.element(sheet).not.toBeInTheDocument();
+    await settled();
+    // What the sheet uncovered as it began to leave waited 500 ms from then, a second ago by now.
+    await userEvent.click(screen.getByRole('button', { name: 'Rename the receipt' }));
+    expect(onTop).toHaveBeenCalledOnce();
+    // The bread, uncovered only later, waits 500 ms from then.
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
+    expect(onBottom).not.toHaveBeenCalled();
+    clock.advance(HOLD_MS);
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
+    expect(onBottom).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the tap guard with a notice', () => {
+  /** A notice over a button, its message set by a button above. */
+  function Noticed({ onUnder, onNotice }: Readonly<Record<'onUnder' | 'onNotice', () => void>>) {
+    const [message, setMessage] = useState('');
+    return (
+      <>
+        <button onClick={() => setMessage((shown) => `${shown}!`)}>Say something</button>
+        <div className="relative">
+          <button className="h-16 w-64" onClick={onUnder}>
+            Claim the bread
+          </button>
+          {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a notice dismissed by a tap; the case under test. */}
+          <div data-tap-layer="notice" className="absolute inset-0" onClick={onNotice}>
+            {message}
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  it('lets taps through to what’s under it for 500 ms, then takes them itself', async () => {
+    const onUnder = vi.fn();
+    const onNotice = vi.fn();
+    const screen = await render(<Noticed onUnder={onUnder} onNotice={onNotice} />);
+    const { clock } = guarded();
+    clock.advance(HOLD_MS);
+    await userEvent.click(screen.getByRole('button', { name: 'Say something' }));
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    await userEvent.click(bread, { force: true });
+    expect(onUnder).toHaveBeenCalledOnce();
+    clock.advance(HOLD_MS);
+    await userEvent.click(bread, { force: true });
+    expect(onUnder).toHaveBeenCalledOnce();
+    expect(onNotice).toHaveBeenCalledOnce();
+  });
+
+  it('lets taps through for 500 ms again when its message changes', async () => {
+    const onUnder = vi.fn();
+    const onNotice = vi.fn();
+    const screen = await render(<Noticed onUnder={onUnder} onNotice={onNotice} />);
+    const { clock } = guarded();
+    const say = screen.getByRole('button', { name: 'Say something' });
+    await userEvent.click(say);
+    clock.advance(HOLD_MS);
+    await userEvent.click(say);
+    clock.advance(HOLD_MS - 1);
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }), { force: true });
+    expect(onUnder).toHaveBeenCalledOnce();
+    expect(onNotice).not.toHaveBeenCalled();
+  });
+});
+
+/** Whether nothing a leaving sheet shows still covers `element`'s top. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+function uncovered(element: Element) {
+  const box = element.getBoundingClientRect();
+  const panel = document.querySelector('[data-tap-layer="cover"]')?.getBoundingClientRect();
+  return panel === undefined || panel.top >= box.bottom || panel.bottom <= box.top;
+}

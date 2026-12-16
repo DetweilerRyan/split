@@ -6,6 +6,7 @@ How SplitSmart's environments differ, and what a build checks before it deploys.
 
 - **Local runs and CI** build and test with no secrets and no `VERCEL_ENV`. They use Liveblocks' dev server.
 - **Previews and production** are Vercel deploys. Vercel sets `VERCEL_ENV` to `preview` or `production`, and gives the build that environment's variables. It sets `VERCEL_ENV` only while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
+- **Leave `NEXT_PUBLIC_TAP_GUARD` unset everywhere but the end-to-end tests' build,** which turns the tap guard off, as [End-to-end testing](testing/end-to-end-testing.md#how-the-conventions-apply) says.
 - **Keep local and CI builds running without secrets.** Skip only the checks that need a secret there, and keep every other check.
 
 Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](../sandbox/secrets.md).

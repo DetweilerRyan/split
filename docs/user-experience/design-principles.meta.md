@@ -154,6 +154,16 @@ The three precedences came from the session's research and the owner settled the
 - **Accessibility bounds continuity,** from the owner's third decision on reduced motion. **(house choice)**
 - **Honest interface and one shared table can outweigh calm, in proportion,** from the owner's decision on [movement others cause](#movement-others-cause). **(house choice)**
 
+## When a control takes a tap
+
+The owner's decisions of 2026-12-16 on [#441](https://github.com/DetweilerRyan/split/issues/441), after three rounds of research in a Claude Code session that day. [Layout and motion's sidecar](layout-and-motion.meta.md#when-a-control-takes-a-tap) holds the sources.
+
+- **Why:** the owner's words, on #441: "it happens to me all the time with notifications on my phone. i go to tap an input on the top of the screen and a notification begins to appear under my finger as it is moving to tap the input and instead of the input i tap the notification which then opens the app that the notification triggered from. i had zero intent to click on the app notification". And: "if i tap on a button that opens a sheet, theres no way i as a human am able to read the contents of the sheet as it's animating upwards in less than 500 ms let alone decide to click on something inside it while it's moving." **(house choice)**
+- **_Calm_ gained the invariant "Never let a tap activate a control the person couldn't yet have seen where it is".** A tap on something that moved under the finger is the mis-tap _calm_ guards against. **(house choice)**
+- **_Continuity_'s invariant became "Never hold up a drag, a swipe, a scroll or Escape while something moves".** **(house choice)**
+  - **Superseded: "Never block a tap while something animates",** from 2026-12-10. The owner disagreed with it for content that appears or moves under a finger already on its way. Steering stays instant, so motion can still be redirected. **(house choice)**
+  - **Wrong, by the new invariants:** a tap on a sheet's button while the sheet still rises acts. So does a tap on a row another phone's change just pushed under the finger. **(house choice)**
+
 ## Limits of the research
 
 - **Most sources are guidelines and heuristics, not studies** of a bill split at a table. Applying them here is this document's reading. **(opinion)**
@@ -207,7 +217,7 @@ The owner's decisions of 2026-12-10, answering how many review findings came fro
 
 - **Why:** in the fifth to tenth reviews of #353, about half the important findings came from an absolute rule meeting a settled case. Examples are Share's faces, an Undo above the reader, and an insertion that can't wait. **(house choice)**
 - **The principles are strong defaults,** weighed against each other as "When two principles pull apart" says. **(house choice)**
-- **A short list of named invariants is absolute.** Each guards against harm no other principle outweighs: a lost cue, a mis-tap, a blocked tap, a person singled out, a nudged tip, or money that doesn't add up. **(house choice)**
+- **A short list of named invariants is absolute.** Each guards against harm no other principle outweighs: a lost cue, a mis-tap, a blocked tap, a person singled out, a nudged tip, or money that doesn't add up. **(house choice)** On 2026-12-16 "a blocked tap" became a blocked drag, swipe, scroll or Escape, and a tap on what the person couldn't see joined the list, as [When a control takes a tap](#when-a-control-takes-a-tap) says. **(house choice)**
 - **Each invariant is stated once, and applied by name where a topic rule needs it,** under the principle it belongs to. It first sat in a separate Invariants section. **(house choice)**
 - **_Calm_'s headline became "Mostly the person's own input moves the layout; others' changes move it only as much as they matter".** The old "moves only for the person's own input" was the owner's wording. **(house choice)**
 - **_Continuity_ became "Avoid things popping in or vanishing; show where they came from",** replacing "nothing pops in, vanishes or jumps". **(house choice)**

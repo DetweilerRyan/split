@@ -43,6 +43,7 @@ Apply it by:
 **Invariants:**
 
 - **Never move a control while it's being pressed, and act on release.** A press ends when its tap is cancelled.
+- **Never let a tap activate a control the person couldn't yet have seen where it is.** A control still moving, or just appeared or moved under a finger on its way, can't have been seen there.
 - **Never single anyone out in front of the table,** such as who hasn't paid. The split's own figures aren't singling out; calling out one person's lapse or choice is.
 - **Never suggest, preselect or rank tips.**
 
@@ -152,7 +153,7 @@ Apply it by:
 
 **Invariants:**
 
-- **Never block a tap while something animates.**
+- **Never hold up a drag, a swipe, a scroll or Escape while something moves.**
 
 ## When two principles pull apart
 

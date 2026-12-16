@@ -52,7 +52,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Keep the table's damping for every other movement the app animates.**
 - **Move a sheet taller than half the screen at the slow speed,** the whole screen's, when scrolling doesn't drive it.
 - **Check that the spring you choose settles within 1% in under about 400 ms.**
-- **Let a new tap redirect the motion from where it is.**
+- **Let a drag, a swipe, a scroll or Escape redirect the motion from where it is.**
 - **Keep movement off a control tapped many times,** such as a claim. Its colour still fades like any other.
 - **Show the press on such a control instead,** as [Feedback and states](feedback-and-states.md#pressing) says.
 - **Avoid animating anything in when the screen first loads.**
@@ -67,6 +67,29 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **With reduced motion, play fades and colour changes with the fast effects spring,** 150 ms at most.
 - **Write motion in code as [React](../engineering/react.md#motion) says.**
 - **Let the person pause, stop or hide anything that moves for longer than five seconds** and starts on its own.
+
+## When a control takes a tap
+
+Serves [_Calm_'s invariants](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout), [_Continuity_'s invariants](design-principles.md#9-continuity-every-change-shows-where-it-came-from) and [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
+
+- **Let a control take a tap only once it has stayed where it is for 500 ms** after it appeared or moved. This holds whatever caused it, the person's own tap included.
+  - Wrong: a shorter wait for a sheet the person opened themselves.
+- **Count a control as moved once it has moved 10 px or more.** A control changed in place takes a tap at once.
+- **Count a tap on a sheet's backdrop as a tap on a control,** so a second tap on an opener can't close the sheet it just opened.
+- **Let a control the person's own scroll moved take a tap as soon as the scroll stops.**
+  - Wrong: holding a row for 500 ms because the person scrolled it under their finger.
+- **Let a tap while the person's own scroll goes on stop the scroll, and act on nothing.**
+- **Hold every control while a view transition plays.** What it moved waits 500 ms from its end.
+  - Wrong: holding only the rows a view transition moves while it plays.
+- **Let nothing a closing sheet still covers take a tap.**
+- **Make everything a closing sheet uncovers wait 500 ms from when it's uncovered,** whether or not it changed while the sheet was up.
+  - Wrong: letting an item a closing sheet uncovers take a tap at once, because nothing changed under the sheet.
+- **Act at once on a drag, a swipe, a scroll and Escape,** even on something still moving, as [_Continuity_'s invariant](design-principles.md#9-continuity-every-change-shows-where-it-came-from) says.
+- **Act at once on the keyboard and a screen reader.**
+- **Ignore a held key's repeats on a control focus moved to while the key was down.**
+- **Show nothing while a control waits.** [Feedback and states](feedback-and-states.md#pressing) says what an ignored tap shows.
+- **Keep the 500 ms with reduced motion,** counted from when the control appears.
+- **Build it with the app's tap guard,** as [its readme](../../src/components/ui/tapGuard.readme.md) says, not with timing of a component's own.
 
 ## Gestures
 

@@ -359,7 +359,8 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
         })}
         {slots.background({
           whoIsHere,
-          className: 'min-h-screen pb-12',
+          // Room at the bottom for the toast to scroll anything out from under.
+          className: 'min-h-screen pb-notice-room',
           children: (
             <>
               {slots.heading({

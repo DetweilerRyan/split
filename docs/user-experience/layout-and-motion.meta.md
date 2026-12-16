@@ -67,6 +67,38 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **A scroll-snapped sheet opened or closed by a button or Escape scrolls smoothly,** so the browser's own timing moves it, as a drag does. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
 - **A removed thing with nowhere to go fades out, and what follows slides into its gap,** so the removal shows where it went. The coordinating session's call in the seventeenth review of #353, on 2026-12-10. **(house choice)**
 
+## When a control takes a tap
+
+The owner decided these on [#441](https://github.com/DetweilerRyan/split/issues/441), in a Claude Code session on 2026-12-16, after three rounds of research there. The owner's reasons are in [the principles' sidecar](design-principles.meta.md#when-a-control-takes-a-tap). How it's built, and why, is in [the tap guard's sidecar](../../src/components/ui/tapGuard.meta.md).
+
+- **500 ms for everything, whatever caused the appearance,** the person's own tap included. There's no shorter time for content the person brought up. **(house choice)** The sources below put a person's see-read-decide-move time around half a second. The owner allowed about 250 ms for the finger's movement alone.
+- **10 px counts as a move,** after Chrome's rule for iframes. **(house choice)**
+- **A tap on a sheet's backdrop waits too,** so a double tap on an opener can't close the sheet it just opened. **(house choice)**
+- **Steering stays instant:** a drag, a swipe, a scroll, and Escape. **(house choice)**
+- **Rule 5, what a closing sheet uncovers, is (c), "always wait", as a trial.** The owner's words: "tentativly go with C for a tiral period. we may change it for b later" ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). **(house choice)**
+  - **It loses [#393](https://github.com/DetweilerRyan/split/pull/393)'s quick "pick Sam, then tap an item" second tap,** which now waits 500 ms. **(house choice)**
+  - **The alternative to revisit is (b):** instant unless another phone changed the room while the sheet was up. The spike's table of options is [on #442](https://github.com/DetweilerRyan/split/issues/442#issuecomment-7780915704). **(house choice)**
+  - **Wrong, under (c):** the item a closing sheet uncovers takes a tap at once because nothing changed under it. **(house choice)**
+- **Nothing a leaving sheet still covers takes a tap,** from [#440](https://github.com/DetweilerRyan/split/issues/440). A second tap there reached the item beneath, which the person couldn't see. **(evidence)**, from a test.
+- **The person's own scroll is exempt.** The owner's words: "Exempt your own scroll". Scroll-then-tap is the commonest thing a person does in the item list, as the spike noted. "Stopped" rests on the spike's 250 ms guess, to tune. **(house choice)**
+- **Every control waits while a view transition plays.** The owner's words: "Yes, hold all". A sliding row can't be told reliably on a transition's first frame. **(house choice)**
+- **Keyboard and screen readers act at once.** A held key's repeats are ignored on a control focus moved to without the person's own navigation. **(house choice)**
+- **Reduced motion keeps the 500 ms.** The time to see and decide doesn't shrink with the animation. **(house choice)**
+- **No visible change while a control waits,** so the screen doesn't flicker under every new sheet. **(house choice)**
+- **"Let a new tap redirect the motion" became "a drag, a swipe, a scroll or Escape",** since a tap on what moves now waits. **(house choice)**
+- **Sources,** gathered in the session of 2026-12-16 and listed on #441. This sidecar's links were added from the session's notes; none was reread. **(evidence)**, unverified:
+  - Chromium's input protector for browser UI, which ignores input to a bubble shortly after it shows, and its [security guidance for browser UI](https://chromium.googlesource.com/chromium/src/+/main/docs/security/security-considerations-for-browser-ui.md);
+  - Chrome discarding input to a cross-origin iframe that moved 10 px or more within the last 500 ms;
+  - web.dev's [Cumulative Layout Shift](https://web.dev/articles/cls), and its 500 ms input window;
+  - UIKit, which refuses touches on an animating view unless it's [allowed](https://developer.apple.com/documentation/uikit/uiview/animationoptions/allowuserinteraction);
+  - Android's [tapjacking defences](https://developer.android.com/privacy-and-security/risks/tapjacking), and its [double-tap timeout](<https://developer.android.com/reference/android/view/ViewConfiguration#getDoubleTapTimeout()>);
+  - Firefox's dialog enable delay, `security.dialog_enable_delay`, which restarts when the dialog is focused again;
+  - Windows' foreground lock, in [`SetForegroundWindow`](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow);
+  - studies of reaction, correction and stopping times, and of reading speed;
+  - marking menus, where practised users act before the menu shows;
+  - change blindness, where a change during motion goes unseen;
+  - WCAG [2.4.11 Focus Not Obscured](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html), technique [C43](https://www.w3.org/WAI/WCAG22/Techniques/css/C43), and [2.2.1 Timing Adjustable](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html).
+
 ## Gestures
 
 - **Following the finger one to one, carrying its velocity into the spring, and interrupting from where the motion is** are from Apple's [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/). **(evidence)**, unverified: the talk wasn't rechecked.

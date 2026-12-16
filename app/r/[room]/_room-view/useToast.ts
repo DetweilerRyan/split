@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { Scheduler } from '@/utils/scheduler';
 
 /**
- * The room's toast message, `''` while there is none; the function that shows one; and the
- * functions that pause its clearing while it's hovered and resume it with the time left. The
+ * The room's toast message, `''` while there is none; the function that shows one; the functions
+ * that pause its clearing while it's hovered and resume it with the time left; and the function
+ * that clears it at once. The
  * clearing is timed by `scheduler`, and a toast stays up for `toastMs` milliseconds while nobody
  * holds it by hovering.
  */
@@ -63,5 +64,13 @@ export function useToast(scheduler: Scheduler, toastMs: number) {
     left.current = undefined;
   }
 
-  return { message, showToast, pause, resume } as const;
+  /** Clears the message at once, as a tap on the toast or focus beneath it does. */
+  function dismiss() {
+    cancel.current?.();
+    cancel.current = undefined;
+    left.current = undefined;
+    setMessage('');
+  }
+
+  return { message, showToast, pause, resume, dismiss } as const;
 }

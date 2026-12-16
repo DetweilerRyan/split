@@ -34,17 +34,31 @@ const liveblocksBaseUrlSchema = settingText
   )
   .transform((url) => (url === '' ? null : url));
 
+/**
+ * Whether the app guards taps on controls that just appeared or moved, as
+ * src/components/ui/tapGuard.readme.md says: `on`, unless a build sets it `off`, as only the
+ * end-to-end tests' build does (docs/engineering/testing/end-to-end-testing.md).
+ */
+const tapGuardSchema = settingText
+  .pipe(z.enum(['', 'on', 'off'], { error: 'must be on or off, or be left unset for on' }))
+  .transform((setting) => (setting === 'off' ? 'off' : 'on'));
+
 /** The public environment, keyed by each variable's name, so an error names the variable. */
 const publicEnvSchema = z
   .object({
     NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksBaseUrlSchema,
+    NEXT_PUBLIC_TAP_GUARD: tapGuardSchema,
   })
   .transform((variables) => ({
     liveblocksBaseUrl: variables.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+    tapGuard: variables.NEXT_PUBLIC_TAP_GUARD,
   }))
   .readonly();
 
-/** The public environment, checked: the Liveblocks server, or `null` for Liveblocks' own. */
+/**
+ * The public environment, checked: the Liveblocks server, or `null` for Liveblocks' own, and
+ * whether the tap guard is on.
+ */
 export type PublicEnv = z.output<typeof publicEnvSchema>;
 
 /**

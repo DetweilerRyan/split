@@ -15,6 +15,14 @@ Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-t
 - **Avoid replacing an undo snackbar before that next action.**
 - **Make Undo reachable by keyboard and screen reader** as [Accessibility](accessibility.md#focus) says.
 - **You may let a status toast, such as "Table plan copied.", time out.**
+- **Let taps pass through a toast with nothing to tap for its first 500 ms,** to what's underneath.
+- **Do the same for any other layer that appears without the person's action,** such as a late undo snackbar.
+- **Start those 500 ms again when its message changes.**
+- **After that, let a tap on a toast with nothing to tap dismiss it, and do nothing else.**
+  - Wrong: a toast that takes a tap from its first frame, or lets a tap through to the control beneath once it takes taps.
+- **Dismiss a toast when focus lands on a control it covers.**
+- **Keep a toast or snackbar above the on-screen keyboard.**
+- **Leave room at the bottom of the page and of each sheet** to scroll anything out from under a toast or snackbar.
 - **Announce a snackbar or toast as a status message,** as [Accessibility](accessibility.md#names) says.
 - **Ask to confirm rarely.** The common cases are a change that:
   - ends the room;
@@ -50,6 +58,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 
 - **Start showing every press on touch-down,** as a tint that fades in with [the fast effects spring](layout-and-motion.md#animation).
 - **Draw the tint over the control, without changing the layout.**
+- **Show no press on a control that isn't taking taps yet,** as [Layout and motion](layout-and-motion.md#when-a-control-takes-a-tap) says.
 - **Act on release, never on touch-down,** [an invariant](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 - **Cancel the tap when the finger moves off the control, or starts a scroll.**
 

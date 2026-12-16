@@ -1,10 +1,20 @@
 @import 'tailwindcss';
 
+/* A press shows on a control only while the tap guard takes it: the guard marks a control whose
+   press it ignores, and Chromium still matches `:active` there (src/components/ui/tapGuard.readme.md).
+   Every `active:` style skips it, so no press style needs to know. */
+@custom-variant active (&:active:not([data-tap-held]));
+
 @theme {
   --font-sans: 'Plus Jakarta Sans', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
   /* The room heading's meal line, in italic at weight 600, the one style app/packagedFonts.ts loads. */
   --font-display: 'Fraunces', serif;
+
+  /* The room a page or a sheet leaves at its bottom, so what's last can scroll out from under a
+     notice there, such as the room's toast: its 1rem gap and up to two lines of message
+     (docs/user-experience/feedback-and-states.md). As `pb-notice-room` and `scroll-pb-notice-room`. */
+  --spacing-notice-room: 5rem;
 
   /* A face in Share joining or leaving the stack, and the +N bubble's number changing. */
   --animate-face-in: face-in 250ms ease-out;
@@ -144,6 +154,11 @@ body {
   @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100;
 }
 
+/* Focus moved by the keyboard scrolls what it reaches out from under a notice at the bottom. */
+html {
+  scroll-padding-bottom: var(--spacing-notice-room);
+}
+
 @utility field-label {
   @apply block space-y-1 text-xs font-semibold text-slate-600;
 }
@@ -163,8 +178,10 @@ body {
   }
 
   /* On its way out, after Sheet closes the dialog: still shown, fixed in front of the page, while
-     Sheet keeps it inert, so taps reach the page behind as it slides away. No snapping, so nothing
-     stops it. The page's toast sits above it, at z-[60]. */
+     Sheet keeps it inert, so taps reach the page behind as it slides away. Inert, it lets a tap on
+     its own panel through to the page beneath, which the person can't see; the app's tap guard
+     ignores that tap, since the panel is marked as a cover (src/components/ui/tapGuard.readme.md,
+     #440). No snapping, so nothing stops it. The page's toast sits above it, at z-[60]. */
   &[data-leaving] {
     @apply fixed z-50 block snap-none;
   }
