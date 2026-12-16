@@ -3,6 +3,7 @@
   // What `npm run oxcrap` scores in the app, and against what; scripts/oxcrap/.oxcraprc.json
   // scores oxCrap itself. The options are in
   // scripts/oxcrap/README.md; how to respond to a finding is in docs/engineering/testing/crap-testing-practices.md.
+  // vitest.config.ts's `coverage.include` must match `files`, so the report covers what's scored.
   "files": ["src/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
   // The default list, plus stories, which vitest.config.ts leaves out of the coverage report.
   "ignorePatterns": ["node_modules/", ".*/", "*.test.*", "*.spec.*", "*.stories.*"],
