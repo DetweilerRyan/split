@@ -36,6 +36,9 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
   - **Only a test may import a `*.global-setup.ts`.** Nothing else did on 2026-12-16, and Vitest loads one by path. It left the root rule's entry for an entry of its own, so a global setup still may import no root.
   - **`scripts/` left `test-environment/`'s importers,** narrowing the rule approved earlier. `scripts/prepare-sandbox.sh` reads the folder in a `node -e` string, which rev-dep doesn't see.
   - **`*.setup.ts` stayed in the root rule,** the session's call. It may import neither `test-environment/` nor `e2e/`, so it isn't the same door.
+- **A third door, closed under "Close both":** a review of `b390a483` found any file could import the root `playwright.config.ts`. Its default export held the dev server's key, in `webServer`'s `env`, and its URL, in `use`. A probe route importing it passed lint. Nothing imports the config, and Playwright loads it by path, so the rule refuses every importer.
+  - **`./` anchors it,** as for `e2e/`'s importers above, so `scripts/oxcrap/features/playwright.config.ts` isn't covered.
+  - **The global setup and config rules sit beside `test-environment/`'s,** not in the list that stops passing on our own layers, since what they keep in is `test-environment/`.
 - **Files in `test-environment/` may import each other,** the owner's "Allow it" the same day, as `e2e/`, `scripts/oxcrap/` and `app/api/` may.
 - **Its tests, on 2026-12-16,** refused an importer of each folder from each of these:
   - a parent path, a path back up through a folder, and a look-alike folder;
@@ -49,6 +52,7 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
   - **Probe files in `app/` and `src/` of the real repository,** each importing both folders, were refused four times, then removed.
   - **The side doors' case, the narrowed refusing case and the allowed case failed** against `3d9c7f12`'s config, before "Close both" and "Allow it".
   - **The review's four probe files,** recreated in the real repository, were refused twice, at the route and at the script, then removed.
+  - **The config's refusing case failed** without its rule. A probe route importing the root config was refused in the real repository, and one in `scripts/oxcrap/features/` importing its own `playwright.config.ts` passed. Both were removed.
 
 ### The `src/` layers
 

@@ -374,6 +374,37 @@ describe('.rev-dep.config.jsonc', () => {
       expectRefused({ ...target(service), ...importers }, Object.keys(importers), `${service}.ts`);
     });
 
+    // The suite's root holds the dev server's key and URL in its config, so nothing may import it,
+    // from the owner's "Close both" on #431. Playwright loads it by path.
+    it('fails every importer of the root playwright.config.ts', () => {
+      const importers = {
+        'app/api/rooms/route.ts':
+          "import config from '../../../playwright.config.ts';\nexport const r = config;\n",
+        'e2e/screenplay/actor.ts':
+          "import type config from '../../playwright.config.ts';\nexport type C = typeof config;\n",
+        'scripts/tool.ts': "export { default } from '../playwright.config.ts';\n",
+        'app/x.global-setup.ts':
+          "export function load() {\n  return import('../playwright.config.ts');\n}\n",
+      };
+
+      expectRefused(
+        { 'playwright.config.ts': 'export default { use: {} };\n', ...importers },
+        Object.keys(importers),
+        'playwright.config.ts',
+      );
+    });
+
+    it('lets a playwright.config.ts below the root be imported', () => {
+      const { status, output } = check({
+        'scripts/oxcrap/features/playwright.config.ts': 'export default { use: {} };\n',
+        'scripts/oxcrap/features/steps.ts':
+          "import config from './playwright.config.ts';\nexport const s = config;\n",
+      });
+
+      expect(output).toContain('All checks passed!');
+      expect(status).toBe(0);
+    });
+
     it('lets e2e/ import its own files, from any of its folders, and its root import it', () => {
       const { status, output } = check({
         ...target('e2e/screenplay/actor'),
@@ -411,17 +442,16 @@ describe('.rev-dep.config.jsonc', () => {
       const service = 'test-environment/devServer';
       const { status, output } = check({
         ...target(service),
-        'app/probe/evil.global-setup.ts': `export { o } from '../../${service}.ts';\n`,
-        'app/api/probe/route.ts':
-          "import { o } from '../../probe/evil.global-setup.ts';\nexport const r = o;\n",
-        'scripts/probe-leak.ts': `export { o } from '../${service}.ts';\n`,
-        'app/probe/p7.ts':
-          "import { o } from '../../scripts/probe-leak.ts';\nexport const p = o;\n",
+        'app/x.global-setup.ts': `export { o } from '../${service}.ts';\n`,
+        'app/api/rooms/route.ts':
+          "import { o } from '../../x.global-setup.ts';\nexport const r = o;\n",
+        'scripts/relay.ts': `export { o } from '../${service}.ts';\n`,
+        'app/r/view.ts': "import { o } from '../../scripts/relay.ts';\nexport const v = o;\n",
       });
 
       expect(output).toContain('Config lint: no issues');
-      expect(output).toContain('    app/api/probe/route.ts\n     ➞ app/probe/evil.global-setup.ts');
-      expect(output).toContain(`    scripts/probe-leak.ts\n     ➞ ${service}.ts`);
+      expect(output).toContain('    app/api/rooms/route.ts\n     ➞ app/x.global-setup.ts');
+      expect(output).toContain(`    scripts/relay.ts\n     ➞ ${service}.ts`);
       expect(output).toContain('Restricted Direct Importers Issues (2)');
       expect(status).toBe(1);
     });
