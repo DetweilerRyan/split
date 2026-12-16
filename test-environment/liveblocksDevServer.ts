@@ -1,8 +1,8 @@
 // The Liveblocks dev server the end-to-end and service tests use, so a run never reaches
 // Liveblocks itself. playwright.config.ts and app/service-tests.global-setup.ts each start one in
-// Docker, unless CI already runs it as a service and names it in LIVEBLOCKS_DEV_SERVER_URL. Only
-// they and scripts/ import this, and they hand the tests its URL and key, as
-// docs/engineering/code-layout.md#imports says.
+// Docker, unless CI already runs it as a service and names it in LIVEBLOCKS_DEV_SERVER_URL.
+// They hand the tests its URL and key, as docs/engineering/code-layout.md#imports says.
+// docs/engineering/dependency-direction.md names who may import this.
 
 /**
  * The dev server's image, pinned by digest. CI's service in .github/workflows/ci.yml and the

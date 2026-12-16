@@ -361,10 +361,11 @@ describe('.rev-dep.config.jsonc', () => {
       expectRefused({ ...target(suite), ...importers }, Object.keys(importers), `${suite}.ts`);
     });
 
-    it('fails each way a file but a suite’s root or a script could import test-environment/', () => {
+    it('fails each way a file but a suite’s root could import test-environment/', () => {
       const service = 'test-environment/devServer';
       const importers = {
         ...waysIn(service),
+        'scripts/a/prepare.ts': `import { o } from '../../${service}.ts';\nexport const s = o;\n`,
         'e2e/screenplay/tasks.ts': `import { o } from '../../${service}.ts';\nexport const e = o;\n`,
         'e2e/x.test.ts': `import { o } from '../${service}.ts';\nexport const t = o;\n`,
         'test-environmentx/lookalike.ts': `import { o } from '../${service}.ts';\nexport const l = o;\n`,
@@ -387,19 +388,42 @@ describe('.rev-dep.config.jsonc', () => {
       expect(status).toBe(0);
     });
 
-    it('lets the root playwright.config.ts, a global setup and a script import test-environment/', () => {
+    it('lets the root playwright.config.ts, a global setup and its own files import test-environment/', () => {
       const { status, output } = check({
         ...target('test-environment/devServer'),
         'playwright.config.ts':
           "import { o } from './test-environment/devServer.ts';\nexport const p = o;\n",
         'app/x.global-setup.ts':
           "import { o } from '../test-environment/devServer.ts';\nexport const g = o;\n",
-        'scripts/a/prepare.ts':
-          "import { o } from '../../test-environment/devServer.ts';\nexport const s = o;\n",
+        'test-environment/a/other.ts':
+          "import { o } from '../devServer.ts';\nexport const t = o;\n",
+        'app/x.service.test.ts': "import { g } from './x.global-setup.ts';\nexport const s = g;\n",
       });
 
       expect(output).toContain('All checks passed!');
       expect(status).toBe(0);
+    });
+
+    // The two side doors a review found on #431, closed by the owner's "Close both": production
+    // code reaching test-environment/ through a global setup, or through scripts/. Each door is
+    // refused where production code steps through it.
+    it('fails production code reaching test-environment/ through a global setup or a script', () => {
+      const service = 'test-environment/devServer';
+      const { status, output } = check({
+        ...target(service),
+        'app/probe/evil.global-setup.ts': `export { o } from '../../${service}.ts';\n`,
+        'app/api/probe/route.ts':
+          "import { o } from '../../probe/evil.global-setup.ts';\nexport const r = o;\n",
+        'scripts/probe-leak.ts': `export { o } from '../${service}.ts';\n`,
+        'app/probe/p7.ts':
+          "import { o } from '../../scripts/probe-leak.ts';\nexport const p = o;\n",
+      });
+
+      expect(output).toContain('Config lint: no issues');
+      expect(output).toContain('    app/api/probe/route.ts\n     ➞ app/probe/evil.global-setup.ts');
+      expect(output).toContain(`    scripts/probe-leak.ts\n     ➞ ${service}.ts`);
+      expect(output).toContain('Restricted Direct Importers Issues (2)');
+      expect(status).toBe(1);
     });
   });
 
