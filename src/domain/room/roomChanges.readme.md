@@ -15,7 +15,7 @@
 ```ts
 const phone = record(emptyCopy(), 'tab-3f9a', { kind: 'join', person: ana, name: 'Ana' });
 const server = receive(emptyCopy(), messageFor(phone, emptyCopy().room.version));
-readRoom(server.room).people; // [{ id: ana, name: 'Ana', colourIdx: 0 }]
+readRoom(server.room).people; // Ana, in the colour her phone gave her
 ```
 
 `makeChange`, `applyChange`, `applyChanges` and `mergeRooms` are what those functions are built from. Use them directly only in tests, or to merge two rooms without their logs.
@@ -29,7 +29,7 @@ readRoom(server.room).people; // [{ id: ana, name: 'Ana', colourIdx: 0 }]
 | The receipt's currency, and the exchange | The latest-stamped write; the exchange shows only while it's from the currency |
 | A person's removal, an item's deletion   | Never clears                                                                   |
 | Where a person or an item is listed      | After the last one the adding phone listed; ties in stamp order                |
-| A person's colour                        | The one their phone gave them on joining, the least used it listed             |
+| A person's colour                        | The one their phone gave them on joining: the least used, ties by their id     |
 | Which of a phone's changes a copy has    | Its first ones, in order; a later one waits for the earlier ones               |
 
 A later stamp has the higher tick, or the same tick and the later phone id.
@@ -44,7 +44,7 @@ A later stamp has the higher tick, or the same tick and the later phone id.
 
 ## What it can't do
 
-- **Keep places when people join at once offline.** Two people who join on separate offline phones may both land after someone, and may share a colour.
+- **Keep places when people join at once offline.** Two people who join on separate offline phones may both land after someone. They share a colour about once in as many colours as were least used.
 - **Refuse a stamp far in the future.** A phone with a broken or hostile clock wins every later conflict on the rows it writes.
 - **Merge text two people type together.** It merges whole values, such as a name.
 
