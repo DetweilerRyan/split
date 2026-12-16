@@ -1,24 +1,10 @@
 import type { CurrencyCode } from '@/domain/money/currency';
 import type { ItemId, ParticipantId } from '@/domain/receipt/roomSnapshot';
 
-// Spike for replacing the room's Yjs document with merge rules of our own. No copy of a room is in
-// charge: each phone's copy and the server's merge in the same way, so a phone can sync with the
-// server or straight with another phone. The server only stores and relays.
-//
-// A room is a set of fields that each merge on their own, whatever order changes arrive in, and
-// however often:
-//
-// - a name, a claim, the receipt's currency and the exchange keep the write with the latest stamp;
-// - a removal or a deletion stays, whatever arrives before or after it;
-// - a person or an item is listed after the last one the phone that added them could see, as Yjs
-//   lists them, and keeps the colour it was given when it joined.
-//
-// Copies sync as Yjs does: each says which changes it has, as a version, and the other sends only
-// what it lacks. A copy that has dropped old changes to save space sends its whole room instead,
-// which merges the same way.
-//
-// Each change carries its phone's sequence number. A phone must never reuse one: give each tab its
-// own phone id.
+/**
+ * A room as copies that merge as equals, on each phone and the server, synced by what each lacks.
+ * roomChanges.readme.md says how to use it, how each field merges, and the rules for callers.
+ */
 
 /**
  * When a phone made a change: one more than the highest tick it had made or read, and the phone,
