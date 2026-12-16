@@ -98,9 +98,16 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
 - **The throwaway project of [`rev-dep.config.real.test.ts`](../../rev-dep.config.real.test.ts) installs a stand-in `@fontsource/fraunces`,** and its `app/packagedFonts.ts` imports it. rev-dep fails a denied module no file imports. `app/browser-tests.setup.ts` joined the files each rule needs, and `app/keep.setup.ts` stayed in the layout, so the setup files' glob keeps a file of its own. Dropping `app/browser-tests.setup.ts` then fails on the new rule's glob alone.
 - **Checked on 2026-12-16:** the tests refusing an importer of either kind failed against the config without the two rules.
 - **CSS and string paths got past both rules,** as #432's second review found on 2026-12-16. rev-dep reads no CSS, so these passed: `@import '@fontsource/fraunces/600-italic.css';` in `app/index.css`, Fontsource's and Tailwind v4's documented way to add a font; a `url()` to a package's file; and a JSX `<link>` to `node_modules/@fontsource/`.
-  - **The session's call was to close it, not document it,** with [`scripts/check-packaged-fonts.ts`](../../scripts/check-packaged-fonts.ts) in `npm run lint`. It fails any CSS, JavaScript or TypeScript file under `app/` and `src/`, but `app/packagedFonts.ts`, whose text names `@fontsource`. A plain text match, comments included, keeps it simple and fast, with no new dependency.
+  - **The session's call was to close it, not document it,** with `scripts/check-packaged-fonts.ts` in `npm run lint`, on 2026-12-16. It fails any CSS, JavaScript or TypeScript file under `app/` and `src/`, but `app/packagedFonts.ts`, whose text names `@fontsource`. A plain text match, comments included, keeps it simple and fast, with no new dependency.
   - **A script, not a real test over the repository's files,** since [Real testing](testing/real-testing.md#test-data) bans the repository's own code as test data. Its unit and real tests run it on files they write, as `check-shared-folders.ts`'s do.
   - **Checked on 2026-12-16:** the review's three probes in `app/index.css` and `app/layout.tsx` failed the script, while rev-dep passed them. A version matching only `import '@fontsource` failed its unit and real tests.
+- **The script was dropped later on 2026-12-16, as the owner decided.** The owner's review comment on it read "there must be a package that does this — or at least shouldn't we do this in oxlint". The session's research ([recorded](https://github.com/DetweilerRyan/split/pull/432#issuecomment-7775439807)) found none:
+  - oxlint lints only JavaScript and TypeScript, not CSS;
+  - Stylelint has no rule that matches an `@import`'s path: `at-rule-disallowed-list` can only ban `@import` outright, and `import-notation` sets only its form;
+  - rev-dep already refuses JavaScript and TypeScript imports of `@fontsource/*`;
+  - [#434](https://github.com/DetweilerRyan/split/issues/434) moves the app onto these packages, which ends the restriction.
+
+  The owner chose "Drop the script". [Dependency direction](dependency-direction.md#what-it-doesnt-check) lists CSS and string paths as a gap instead.
 
 ### Nothing below a composition root imports our own layers (#370)
 
