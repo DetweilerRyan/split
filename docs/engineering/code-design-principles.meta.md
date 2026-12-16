@@ -775,12 +775,13 @@ The third pull request migrated the last two files on 2026-12-09, and deleted th
   - **Left out: `opera`, `defaultStatus` and `defaultstatus`.** They're obsolete: TypeScript's `lib.dom.d.ts` declares none of them, and the HTML standard defines none of them.
   - **Kept: `find`,** though `lib.dom.d.ts` doesn't declare it, after review round 1. `tsconfig.json` includes only `.ts` and `.tsx` files, and `allowJs` without `checkJs` reports no type errors in JavaScript, while oxlint lints `.js`, `.mjs`, `.cjs` and `.jsx`. So only lint would catch a bare `find()` there.
   - **Added: `origin`,** which `lib.dom.d.ts` declares and the ESLint list leaves out. `origin` is a likely name for a local holding a URL's origin, as the room's root names a field.
-- **Every list sets them, the exemptions' included.** An override's options replace the earlier ones, so a list without them would free its files. `oxlintrc.real.test.ts` fails when any list leaves a name out, under any key ending in `no-restricted-globals`, `eslint/no-restricted-globals` included.
-  - **In the lists for `app/` and `src/` and for `src/domain/`, six were there already:** `self`, `location`, `history`, `confirm`, `addEventListener` and `removeEventListener`. They keep that list's message.
-  - **The messages there say to take the global from the root,** not to write `window.<name>`, since `window` is refused there too, as review round 1 found. The other two lists' messages say to write `window.<name>` if that's meant.
-  - **Each message calls it "the global stop (window.stop in a browser)",** since `scripts/` and parts of `e2e/` run in Node, where there is no `window`.
+- **On 2026-12-16, every list set them, the exemptions' included.** An override's options replace the earlier ones, so a list without them would have freed its files. `oxlintrc.real.test.ts` failed when any list left a name out, under any key ending in `no-restricted-globals`, `eslint/no-restricted-globals` included.
+  - **In the lists for `app/` and `src/` and for `src/domain/`, six were there already:** `self`, `location`, `history`, `confirm`, `addEventListener` and `removeEventListener`. They kept that list's message.
+  - **The messages there said to take the global from the root,** not to write `window.<name>`, since `window` is refused there too, as review round 1 found. The other two lists' messages said to write `window.<name>` if that's meant.
+  - **`find`'s message in those two lists said no browser types declare `window.find`,** so it didn't advise writing what `npm run typecheck` refuses, as review round 2 found.
+  - **Each message called it "the global stop (window.stop in a browser)",** since `scripts/` and parts of `e2e/` run in Node, where there is no `window`.
 - **Hits when it was turned on,** on 2026-12-16 at `main`'s 556c521c: one. `RoomView.root.tsx` read `location.origin` bare, and became `window.location.origin`. The `stop();` from #435 was gone already.
-- **The composition-root tests' fixtures read the six through `window`,** such as `window.location`, so they still show a root may name each global. The every-file-kind test covers the bare names.
+- **On 2026-12-16, the composition-root tests' fixtures read the six through `window`,** such as `window.location`, so they still showed a root may name each global. The every-file-kind test covered the bare names.
 
 ### What would reopen it
 

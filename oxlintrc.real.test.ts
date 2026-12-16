@@ -1059,6 +1059,15 @@ describe('.oxlintrc.json’s mistakable browser globals (#437)', () => {
     );
   });
 
+  it('says nothing declares window.find, rather than to write it, where a global may be named', () => {
+    const { status, output } = runOxlint({ 'scripts/tool.mjs': 'find();\n' });
+
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "scripts/tool.mjs:1:1: Unexpected use of 'find'. Nothing in scope is named find, and no browser types declare window.find; declare or import the local you meant (docs/engineering/code-design-principles.md).",
+    );
+  });
+
   it('says below a root, where window is refused too, to take the global from the root', () => {
     const { status, output } = runOxlint({
       'src/components/ui/Sheet.tsx': 'export function rises(): void {\n  stop();\n}\n',
