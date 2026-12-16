@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { packagedFamilies, unquoted } from './packagedFonts';
+import { packagedFaces, packagedFamilies, unquoted } from './packagedFonts';
 
 /** The theme's font stacks, which app/index.css's @theme names, as Tailwind's utilities use them. */
 const themeStacks = ['--font-sans', '--font-mono', '--font-display'] as const;
@@ -49,6 +49,14 @@ describe('packagedFonts', () => {
     const loaded = new Set(Array.from(document.fonts, ({ family }) => unquoted(family)));
     expect(new Set(named)).toStrictEqual(new Set(packagedFamilies));
     expect(loaded).toStrictEqual(new Set(packagedFamilies));
+  });
+
+  // Each subset is a face of its own in the page's font set, so the set holds each style once.
+  it('loads each face the module lists, and no other', () => {
+    const loaded = new Set(
+      Array.from(document.fonts, (face) => `${unquoted(face.family)} ${face.weight} ${face.style}`),
+    );
+    expect(loaded).toStrictEqual(new Set(packagedFaces));
   });
 
   // With `font-synthesis: none`, a weight without a face draws in the nearest face it has, unseen.

@@ -24,7 +24,7 @@ export default function HomePage() {
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-slate-700">
           <li>
             Connect your AI assistant to the SplitSmart MCP server at{' '}
-            <code className="font-mono text-sm break-all">{mcpServer}</code>.
+            <code className="font-mono text-sm font-medium break-all">{mcpServer}</code>.
           </li>
           <li>Send it a photo of the receipt.</li>
           <li>Share the room link it gives you with the table.</li>

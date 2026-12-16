@@ -13,6 +13,22 @@ import '@fontsource/jetbrains-mono/600.css';
 import '@fontsource/jetbrains-mono/700.css';
 import '@fontsource/fraunces/600-italic.css';
 
+/**
+ * Each face the imports above declare, as `family weight style`. Change it with them: a browser test
+ * checks that the page's fonts hold these faces and no others.
+ */
+export const packagedFaces = [
+  'Plus Jakarta Sans 400 normal',
+  'Plus Jakarta Sans 500 normal',
+  'Plus Jakarta Sans 600 normal',
+  'Plus Jakarta Sans 700 normal',
+  'Plus Jakarta Sans 800 normal',
+  'JetBrains Mono 500 normal',
+  'JetBrains Mono 600 normal',
+  'JetBrains Mono 700 normal',
+  'Fraunces 600 italic',
+] as const;
+
 /** The families the imports above declare, as app/index.css names them. */
 export const packagedFamilies = ['Plus Jakarta Sans', 'JetBrains Mono', 'Fraunces'] as const;
 

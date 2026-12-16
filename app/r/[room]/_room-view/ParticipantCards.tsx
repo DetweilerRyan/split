@@ -108,7 +108,7 @@ function PersonCard({ name, number, totals, snapshot, math }: PersonCardProps) {
             ))}
           </p>
         </div>
-        <div className="text-right font-mono">
+        <div className="text-right font-mono font-medium">
           {totals.converted !== null && math.displayCurrency !== null ? (
             <>
               <p className="font-extrabold text-indigo-700">
