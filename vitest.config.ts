@@ -7,6 +7,7 @@ import { type TestProjectInlineConfiguration, configDefaults, defineConfig } fro
 
 import { depsCachePerRun } from './scripts/deps-cache-per-run';
 import { logFailedRequests } from './scripts/log-failed-requests';
+import { serveInstalledPackages } from './scripts/serve-installed-packages';
 
 // The app's tests, which `npm test` runs, in four projects chosen by file name, and a fifth,
 // `polyfill`, that reruns the domain's, sync's and services' unit tests on temporal-polyfill;
@@ -124,7 +125,12 @@ export default defineConfig({
   // Compile components and hooks with the React Compiler, as next.config.ts does for the app
   // (`reactCompiler: true`), so tests see the same memoization users get. The compiler has to
   // run first; plugins listed here run before plugin-react's own transforms.
-  plugins: [react({ babel: { plugins: ['babel-plugin-react-compiler'] } })],
+  // `serveInstalledPackages` lets the browser projects' server serve packages from a `node_modules`
+  // outside this checkout, as a worktree without its own uses (#445).
+  plugins: [
+    react({ babel: { plugins: ['babel-plugin-react-compiler'] } }),
+    serveInstalledPackages(),
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
