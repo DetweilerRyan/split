@@ -10,7 +10,7 @@ Earlier in that session the owner set the direction: "i'd like our appraoch to b
 
 ## Where a bespoke merge beats a general-purpose one
 
-General-purpose CRDTs such as Yjs merge any shape the same way, so they can't know what a change meant. The problems their users report, and how a merge with captured intent avoids them:
+The reasons for [Use what you know of the business](merge-design.md#use-what-you-know-of-the-business). General-purpose CRDTs such as Yjs merge any shape the same way, so they can't know what a change meant. The problems their users report, and how that section's rules avoid each:
 
 - **History that can't be cut.** Yjs keeps every insert's position, and "There can always be offline clients, so you can't safely wipe the history" ([forum](https://discuss.yjs.dev/t/clear-document-history-and-reject-old-updates/945)). A field whose rule is the latest write keeps one value, so state grows with rows. Compaction drops only the log, and a whole-state merge stands in for it.
 - **Maps that grow with every write.** A Yjs map written about once a second grew about 30 MB a day ([forum](https://discuss.yjs.dev/t/document-growing-unbounded/3729)). The same field here is one stamped value.
@@ -19,6 +19,12 @@ General-purpose CRDTs such as Yjs merge any shape the same way, so they can't kn
 - **Repair after the merge.** The room's Yjs document repairs the merged state when it's read ([Sync](sync.md)). A rule chosen per field makes the repair the merge itself: a removal hides its claims, rather than a reader deleting them.
 - **Conflicts that need not exist.** A claim kept per item and person never conflicts with another person's claim. A shared list of claimants would.
 - **What the person saw.** A general-purpose list can't know which colours a phone showed. A join that stores the colour it picked keeps it, as the owner chose.
+
+The owner asked in the same session why this section lived only in the sidecar:
+
+> why is "Where a bespoke merge beats a general-purpose one" only documented in the meta sidecar and not in the readme?
+
+Its techniques were instructions, which belong in the document, so they moved there. The evidence stayed here.
 
 ## The contracts, and the tests that prove them
 

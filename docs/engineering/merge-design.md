@@ -5,8 +5,6 @@ How to design data that phones change offline and merge later, such as a room's 
 ## Model the change, not the edit
 
 - **Make each change say what the person meant,** such as "Ana claims the fries", not "set key 7 to true". A change that names its intent means the same against any copy, however late it arrives.
-- **Record what the person saw when it matters to the result.** For example, a join stores the colour its phone picked, and the person it was listed after.
-- **Give each value the smallest row that keeps its meaning.** Two changes to different rows never conflict: claims kept per item and person let two people claim at once.
 - **Give every row an id made where it's created,** random enough never to repeat. Never key a row by its position or its name.
 
 ## Pick a merge rule for each field
@@ -16,10 +14,21 @@ How to design data that phones change offline and merge later, such as a room's 
   - a flag that never clears, for a removal or a deletion;
   - a set that only grows, for who joined;
   - a list ordered by what each phone saw, for people and items.
-- **Hide what a removal or deletion affects; don't delete it.** A claim made offline after a removal then stays hidden, and nothing comes back.
 - **Make the whole merge a join:** it gives the same result in any order, in any grouping, and when repeated. Each field's rule must hold this on its own.
 - **Decide what a person sees when two changes tie, and say so where people will see it.** For example, two people who join at once may share a colour.
 - **Keep business checks that need the whole room out of the merge.** Show the result instead, such as a warning that claims add up to more than the total.
+
+## Use what you know of the business
+
+A general-purpose CRDT, such as Yjs, merges every shape the same way, so it can't know what a change meant. Use that knowledge where general-purpose CRDTs fall short:
+
+- **Give each value the smallest row that keeps its meaning,** so changes that needn't conflict don't. Claims kept per item and person let two people claim at once.
+- **Record what the person saw when it matters to the result.** For example, a join stores the colour its phone picked, and the person it was listed after.
+- **Make the business rule the merge, not a repair after it.** For example, a removal hides that person's claims, rather than code that reads the room deleting them.
+- **Hide what a removal or deletion affects; don't delete it.** A claim made offline after a removal then stays hidden, and nothing comes back.
+- **Keep one stamped value for a field whose rule is the latest write,** never a history of its writes. The state then grows with rows, and only the log needs compacting.
+- **Check each change against what its kind allows,** such as a name that isn't blank, as [Check each change on its own](#meet-each-production-contract) says.
+- **Migrate by meaning:** when a kind of change is replaced, translate the old kind into the new one as it's applied. Never rewrite changes already stored or sent.
 
 ## Meet each production contract
 
