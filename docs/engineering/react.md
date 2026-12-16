@@ -65,7 +65,11 @@ When a control takes a tap is the app's tap guard's to decide, as [Layout and mo
 - **Mark a layer with `data-tap-layer`** when it covers the page, such as a sheet's panel, or appears without the person's action, such as a toast.
 - **Never hold a control's taps with a timer, a flag or a `pointer-events` style of its own.** Add the case to the guard instead.
   - Wrong: a toast that keeps a `takesTaps` state, sets it after 500 ms, and sets `pointer-events: none` until then.
-- **Style a press with `active:`,** which skips a control whose press the guard ignores.
+- **Act on `click`, never on press or lift events,** such as `pointerdown`, `pointerup`, `mousedown`, `touchstart` or `touchend`. The guard stops only a held press's click.
+  - Wrong: `onPointerUp={claim}` on a row, which a tap the guard ignores still reaches.
+- **Give anything tappable a control's element or role,** such as a `<button>`, a link, or `role="button"`. The guard holds only what it counts as a control.
+  - Wrong: `<div onClick={claim}>` with no role.
+- **Style a press with `active:` on the control itself,** which skips a control whose press the guard ignores. `group-active:`, `peer-active:`, `[&:active]:` and an ancestor's `active:` don't skip it.
 
 ### Containers
 

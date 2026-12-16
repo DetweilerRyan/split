@@ -67,7 +67,8 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
   const [sheet, setSheet] = useState<SheetState>('gone');
   return (
     <>
-      {/* Tapped while the sheet is leaving, it brings it back up from where it is. */}
+      {/* Pressed from the keyboard while the sheet is leaving, it brings it back up from where it
+          is. A tap then waits, under the app's tap guard, until the sheet has uncovered it. */}
       <button onClick={() => setSheet('open')}>Change nickname</button>
       {sheet !== 'gone' && (
         <NicknameSheet
@@ -120,7 +121,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 
 ## Rules for callers
 
-- **Render it only while it's open or leaving,** as [React](../../../docs/engineering/react.md#layout)'s dialog rule says: set `open` to `false` in `onClose`, and stop rendering it in `onGone`. Never mount it with `open={false}`. A tap on its opener while it's leaving sets `open` back to `true`. What happens otherwise:
+- **Render it only while it's open or leaving,** as [React](../../../docs/engineering/react.md#layout)'s dialog rule says: set `open` to `false` in `onClose`, and stop rendering it in `onGone`. Never mount it with `open={false}`. An opener pressed from the keyboard while it's leaving sets `open` back to `true`; under the app's [tap guard](tapGuard.readme.md), a tap on it waits until 500 ms after the sheet uncovers it, as [Layout and motion](../../../docs/user-experience/layout-and-motion.md#when-a-control-takes-a-tap) asks. What happens otherwise:
   - **`onClose` ignored,** with `open` left `true`: the sheet stays up and modal, and it doesn't call `onClose` again. After a swipe it stays out of sight, still modal, so the page can't be reached.
   - **`onGone` ignored:** the sheet stays mounted out of sight, closed and inert, so it doesn't block the page. Its content stays in the page, and setting `open` to `true` brings it back.
   - **Mounted with `open={false}`:** it opens and closes at once, moving focus in and back, and calls `onGone`.
@@ -154,7 +155,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
   - the swipe, a slow drag that settles back, and content that scrolls;
   - the discard question on each way out, the swipe included;
   - the keyboard shortening the screen and a tap mid-rise;
-  - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when its opener is tapped.
+  - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when `open` returns to `true`, as its opener does, with no tap guard running.
 - **[`Sheet.escape.browser.test.tsx`](Sheet.escape.browser.test.tsx)** checks Escape on a fresh page, pressed twice, with and without a question.
 - **[`Sheet.motion.browser.test.tsx`](Sheet.motion.browser.test.tsx)** checks it opens and closes at once under reduced motion.
 - **[`Sheet.stories.tsx`](Sheet.stories.tsx)** shows it open, with "Done", and with long content, at 390px and 320px, and axe checks each story.

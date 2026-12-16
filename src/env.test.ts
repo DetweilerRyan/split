@@ -244,6 +244,19 @@ describe('checkDeployedEnv', () => {
     }).toThrow(`- ${BASE_URL} must be an http:// or https:// URL`);
   });
 
+  it('refuses a Vercel build that turns the tap guard off', () => {
+    expect(() => {
+      checkDeployedEnv({
+        VERCEL_ENV: 'preview',
+        [SECRET]: 'sk_prod_abc123',
+        [PRODUCTION_HOST]: 'split.detweiler.me',
+        NEXT_PUBLIC_TAP_GUARD: 'off',
+      });
+    }).toThrow(
+      '- NEXT_PUBLIC_TAP_GUARD must not be off: only the end-to-end tests turn the tap guard off',
+    );
+  });
+
   it('passes a Vercel build with a secret key and a production host', () => {
     expect(() => {
       checkDeployedEnv({

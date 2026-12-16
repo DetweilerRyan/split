@@ -5,10 +5,57 @@ import { commands, userEvent } from 'vitest/browser';
 
 import { createScheduler } from '@/utils/scheduler';
 
-import { atScrollWhere, CallerOfSheet } from './Sheet.testing';
+import { atScrollWhere, CallerOfSheet, sheetRises } from './Sheet.testing';
 import { guardTaps } from './tapGuard.testing';
 
 // The guard on real time, as a person meets it: real slides, real view transitions, a real clock.
+
+/** How long a control must stay still before it takes a tap: #441's 500 ms. */
+const HOLD_MS = 500;
+
+/**
+ * Resolves after `ms` of real time: the guard's hold, which these tests check a person meets, as
+ * the owner asked on #441.
+ */
+function wait(ms: number) {
+  // oxlint-disable-next-line motion/no-wait -- The time itself is under test: the tap guard's 500 ms on a real clock, with real waits, as the owner asked on #441.
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** A page with a button that opens a sheet asking "Is that you?", and `onYes` for its answer. */
+function Opener({ onYes }: { readonly onYes: () => void }) {
+  const [up, setUp] = useState(false);
+  return (
+    <>
+      <button onClick={() => setUp(true)}>Change who you are</button>
+      {up && (
+        <CallerOfSheet title="Is that you?" applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
+          <button onClick={onYes}>Yes, I’m Bob</button>
+        </CallerOfSheet>
+      )}
+    </>
+  );
+}
+
+/** The middle of `element` on screen. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+function middleOf(element: Element) {
+  const box = element.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+/**
+ * Presses and lifts at `point`, on what the browser finds there, as a mouse does, and returns what
+ * it found. Not `userEvent`, which waits for what it taps to stop moving.
+ */
+function tapAt(point: { readonly x: number; readonly y: number }) {
+  const hit = document.elementFromPoint(point.x, point.y);
+  const press = { bubbles: true, cancelable: true, isPrimary: true, pointerType: 'mouse' };
+  hit?.dispatchEvent(new PointerEvent('pointerdown', { ...press, ...pointAt(point) }));
+  hit?.dispatchEvent(new PointerEvent('pointerup', { ...press, ...pointAt(point) }));
+  hit?.dispatchEvent(new MouseEvent('click', { ...press, detail: 1, ...pointAt(point) }));
+  return hit;
+}
 
 /** The guard on the page's own clock and timers. */
 function guarded() {
@@ -58,21 +105,13 @@ describe('the tap guard as a sheet slides away', () => {
     const close = sheet.getByRole('button', { name: 'Close' });
     await expect.element(close).toBeInViewport({ ratio: 1 });
     const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
-    const box = bread.getBoundingClientRect();
-    const point = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    const point = middleOf(bread);
     // At the first scroll of the leaving sheet that still covers the bread: where the browser sends
     // a tap there, and a press and its click sent to it, as a mouse's are. Not `userEvent`, whose
     // round trip lets the slide end first (#428), as Sheet's tests say.
     const midSlide = atScrollWhere(
       () => sheetCovers(point.x, point.y),
-      () => {
-        const hit = document.elementFromPoint(point.x, point.y);
-        const press = { bubbles: true, cancelable: true, isPrimary: true, pointerType: 'mouse' };
-        hit?.dispatchEvent(new PointerEvent('pointerdown', { ...press, ...pointAt(point) }));
-        hit?.dispatchEvent(new PointerEvent('pointerup', { ...press, ...pointAt(point) }));
-        hit?.dispatchEvent(new MouseEvent('click', { ...press, detail: 1, ...pointAt(point) }));
-        return hit === bread;
-      },
+      () => tapAt(point) === bread,
       { waitingFor: 'a scroll of the leaving sheet that still covers the bread' },
     );
     // Escape closes it at once, though its close button is still too new to take a tap.
@@ -81,6 +120,58 @@ describe('the tap guard as a sheet slides away', () => {
     expect(await midSlide).toBe(true);
     await expect.element(sheet).not.toBeInTheDocument();
     expect(onBread).not.toHaveBeenCalled();
+  });
+});
+
+describe('the tap guard as a sheet rises', () => {
+  it('ignores a tap on a control in a sheet still rising, and takes one 500 ms after it stops', async () => {
+    const onYes = vi.fn();
+    const screen = await render(<Opener onYes={onYes} />);
+    guarded();
+    const risen = sheetRises();
+    function yes() {
+      return [...document.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Yes, I’m Bob',
+      );
+    }
+    // At the first scroll of the rise with the answer wholly on screen, a tap where it is.
+    const midRise = atScrollWhere(
+      () => {
+        const box = yes()?.getBoundingClientRect();
+        return box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight;
+      },
+      () => {
+        const answer = yes();
+        return answer !== undefined && tapAt(middleOf(answer)) === answer;
+      },
+      { waitingFor: 'a scroll of the rising sheet with its answer on screen' },
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Change who you are' }));
+    expect(await midRise).toBe(true);
+    expect(onYes).not.toHaveBeenCalled();
+    await risen;
+    await wait(HOLD_MS + 100);
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, I’m Bob' }));
+    expect(onYes).toHaveBeenCalledOnce();
+  });
+
+  // A finger moves a little as it taps. That pans nothing, so the rise is no scroll of the
+  // person's own, which would take its answer once it stopped instead of 500 ms later.
+  it('counts the rise as a move though a finger moved just before', async () => {
+    const onYes = vi.fn();
+    const screen = await render(<Opener onYes={onYes} />);
+    guarded();
+    const risen = sheetRises();
+    document.body.dispatchEvent(new Event('touchmove', { bubbles: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'Change who you are' }));
+    await risen;
+    await wait(300);
+    const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
+    await userEvent.click(yes);
+    expect(onYes).not.toHaveBeenCalled();
+    await wait(HOLD_MS);
+    await userEvent.click(yes);
+    expect(onYes).toHaveBeenCalledOnce();
   });
 });
 
@@ -121,6 +212,21 @@ describe('the tap guard during a view transition', () => {
     expect(onTap).not.toHaveBeenCalled();
     await document.activeViewTransition?.finished;
   });
+
+  it('keeps what it moved waiting 500 ms after it ends', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<Rows onTap={onTap} />);
+    guarded();
+    await userEvent.click(screen.getByRole('button', { name: 'Put Cy first' }));
+    await expect.poll(() => document.activeViewTransition ?? null).not.toBeNull();
+    await document.activeViewTransition?.finished;
+    const cy = screen.getByRole('button', { name: 'Cy' });
+    await userEvent.click(cy);
+    expect(onTap).not.toHaveBeenCalled();
+    await wait(HOLD_MS);
+    await userEvent.click(cy);
+    expect(onTap).toHaveBeenCalledExactlyOnceWith('Cy');
+  });
 });
 
 describe('the tap guard with reduced motion', () => {
@@ -135,7 +241,49 @@ describe('the tap guard with reduced motion', () => {
       </CallerOfSheet>,
     );
     await settled();
-    await userEvent.click(screen.getByRole('button', { name: 'Yes, I’m Bob' }));
+    const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
+    await userEvent.click(yes);
     expect(onTap).not.toHaveBeenCalled();
+    await wait(HOLD_MS);
+    await userEvent.click(yes);
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('keeps what a closed sheet uncovered waiting 500 ms', async () => {
+    await commands.emulateReducedMotion(true);
+    onTestFinished(() => commands.emulateReducedMotion(false));
+    const onBread = vi.fn();
+    function Page() {
+      const [sheetUp, setSheetUp] = useState(true);
+      return (
+        <div className="flex h-dvh flex-col justify-end">
+          <button className="h-16 w-full" onClick={onBread}>
+            Claim the bread
+          </button>
+          {sheetUp && (
+            <CallerOfSheet
+              title="Who are you on this bill?"
+              applies="nothing"
+              onClose={vi.fn()}
+              onGone={() => setSheetUp(false)}
+            >
+              <p className="h-[80dvh]">Pick yourself.</p>
+            </CallerOfSheet>
+          )}
+        </div>
+      );
+    }
+    const { settled } = guarded();
+    const screen = await render(<Page />);
+    const sheet = screen.getByRole('dialog', { name: 'Who are you on this bill?' });
+    await settled();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(sheet).not.toBeInTheDocument();
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    await userEvent.click(bread);
+    expect(onBread).not.toHaveBeenCalled();
+    await wait(HOLD_MS);
+    await userEvent.click(bread);
+    expect(onBread).toHaveBeenCalledOnce();
   });
 });

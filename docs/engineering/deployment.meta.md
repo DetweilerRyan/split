@@ -10,7 +10,7 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 
 - **Why local and CI builds have no secrets:** the [sandbox secrets](../sandbox/secrets.md) rules keep the Liveblocks secret key out of sandboxes, and on 2026-12-08 CI built without it. Both must still build and test.
 
-- **`NEXT_PUBLIC_TAP_GUARD` is set only by the end-to-end tests' build,** which turns the tap guard off, from the owner's decision on [#441](https://github.com/DetweilerRyan/split/issues/441) on 2026-12-16 ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). It's a build-time setting, so the tests' build differs from a deploy in that one way. No build check refuses it on a deploy. **(house choice)**
+- **`NEXT_PUBLIC_TAP_GUARD` is set only by the end-to-end tests' build,** which turns the tap guard off, from the owner's decision on [#441](https://github.com/DetweilerRyan/split/issues/441) on 2026-12-16 ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). It's a build-time setting, so the tests' build differs from a deploy in that one way. `checkDeployedEnv` refuses it `off` on a Vercel build, from #451's review on 2026-12-16. **(house choice)**
 
 ## Which branches deploy
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { cdp, server, userEvent } from 'vitest/browser';
 
@@ -27,6 +27,25 @@ function Pushed({ by, onTap }: { readonly by: number; readonly onTap: () => void
     <button style={{ marginTop: by }} onClick={onTap}>
       Claim the bread
     </button>
+  );
+}
+
+/** A list that scrolls, named `name`, with a button `bread` far enough down to scroll to. */
+function List({
+  name,
+  bread,
+  onTap,
+}: {
+  readonly name: string;
+  readonly bread: string;
+  readonly onTap: () => void;
+}) {
+  return (
+    <div className="h-48 overflow-y-auto" data-testid={name}>
+      <div className="h-96" />
+      <button onClick={onTap}>{bread}</button>
+      <div className="h-96" />
+    </div>
   );
 }
 
@@ -193,6 +212,139 @@ describe('the tap guard', () => {
     await userEvent.click(bread);
     expect(onTap).toHaveBeenCalledOnce();
   });
+
+  it('counts a scroll of something other than what the person steered as a move', async () => {
+    const onTap = vi.fn();
+    const screen = await render(
+      <>
+        <List name="kitchen" bread="Claim the soup" onTap={vi.fn()} />
+        <List name="bakery" bread="Claim the bread" onTap={onTap} />
+      </>,
+    );
+    const { clock, settled } = guarded();
+    await userEvent.wheel(screen.getByTestId('kitchen'), { delta: { y: 300 } });
+    screen.getByTestId('bakery').element().scrollTo({ top: 300, behavior: 'instant' });
+    await settled();
+    clock.advance(SCROLL_STOPS_MS);
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    await userEvent.click(bread);
+    expect(onTap).not.toHaveBeenCalled();
+    clock.advance(HOLD_MS - SCROLL_STOPS_MS);
+    await userEvent.click(bread);
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['a finger’s move that pans nothing', () => new Event('touchmove', { bubbles: true })],
+    [
+      'Space on a button',
+      () => new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+    ],
+  ])('doesn’t count a scroll just after %s as the person’s own', async (_, input) => {
+    const onTap = vi.fn();
+    const screen = await render(
+      <>
+        <button>Copy the total</button>
+        <List name="bakery" bread="Claim the bread" onTap={onTap} />
+      </>,
+    );
+    const { clock, settled } = guarded();
+    screen.getByRole('button', { name: 'Copy the total' }).element().dispatchEvent(input());
+    screen.getByTestId('bakery').element().scrollTo({ top: 300, behavior: 'instant' });
+    await settled();
+    clock.advance(SCROLL_STOPS_MS);
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    await userEvent.click(bread);
+    expect(onTap).not.toHaveBeenCalled();
+    clock.advance(HOLD_MS - SCROLL_STOPS_MS);
+    await userEvent.click(bread);
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('counts a touch the browser takes over to pan as the person’s own scroll', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<List name="bakery" bread="Claim the bread" onTap={onTap} />);
+    const { clock, settled } = guarded();
+    const list = screen.getByTestId('bakery').element();
+    list.firstElementChild?.dispatchEvent(
+      new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch' }),
+    );
+    list.scrollTo({ top: 300, behavior: 'instant' });
+    await settled();
+    clock.advance(SCROLL_STOPS_MS);
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('keeps ignoring a press when a second finger comes down and lifts', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<Reveal onTap={onTap} />);
+    const { settled } = guarded();
+    await userEvent.click(screen.getByRole('button', { name: 'Show the bread' }));
+    await settled();
+    const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
+    const finger = { bubbles: true, cancelable: true, pointerType: 'touch' };
+    const first = { ...finger, pointerId: 1, isPrimary: true };
+    const second = { ...finger, pointerId: 2, isPrimary: false };
+    bread.dispatchEvent(new PointerEvent('pointerdown', first));
+    bread.dispatchEvent(new PointerEvent('pointerdown', second));
+    bread.dispatchEvent(new PointerEvent('pointerup', second));
+    expect(bread).toHaveAttribute('data-tap-held');
+    bread.dispatchEvent(new PointerEvent('pointerup', first));
+    bread.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
+  it('lets a control under an animation that never ends take a tap 500 ms after it appeared', async () => {
+    const onTap = vi.fn();
+    const { clock, settled } = guarded();
+    const screen = await render(
+      <>
+        <style>{'@keyframes pulse-test { 50% { opacity: 0.5; } }'}</style>
+        <button style={{ animation: 'pulse-test 1s infinite' }} onClick={onTap}>
+          Claim the bread
+        </button>
+      </>,
+    );
+    await settled();
+    clock.advance(HOLD_MS);
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  // Only in Chromium: a touch drag needs `cdp()`.
+  it.skipIf(server.browser === 'webkit')(
+    'lets a drag that starts on a control it holds scroll',
+    async () => {
+      const onTap = vi.fn();
+      const { settled } = guarded();
+      const screen = await render(
+        <div className="h-48 overflow-y-auto" data-testid="bakery">
+          <button className="h-40 w-full" onClick={onTap}>
+            Claim the bread
+          </button>
+          <div className="h-96" />
+        </div>,
+      );
+      await settled();
+      const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
+      const box = bread.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      onTestFinished(() => cdp().send('Emulation.setTouchEmulationEnabled', { enabled: false }));
+      await cdp().send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let step = 1; step <= 8; step += 1) {
+        await cdp().send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: y - step * 15 }],
+        });
+      }
+      await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect.poll(() => screen.getByTestId('bakery').element().scrollTop).toBeGreaterThan(0);
+      expect(onTap).not.toHaveBeenCalled();
+    },
+  );
 
   // Only in Chromium: it holds the mouse down, which only `cdp()` can do.
   it.skipIf(server.browser === 'webkit')('shows no press on a control it holds', async () => {
