@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createViteServer } from 'vitest/node';
 
 import { installedPackageFolder, serveInstalledPackages } from './serve-installed-packages';
@@ -59,6 +59,11 @@ async function startServer(root: string, withPlugin: boolean): Promise<string> {
  * The server closes before this returns.
  */
 async function warningsFor(root: string): Promise<readonly string[]> {
+  // The plugin records the folder it warned about here; this puts it back when the test ends.
+  vi.stubEnv('SPLITSMART_WARNED_PACKAGES_FOLDER', process.env.SPLITSMART_WARNED_PACKAGES_FOLDER);
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
   const warnings: string[] = [];
   const server = await createViteServer({
     root,

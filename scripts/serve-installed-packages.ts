@@ -35,8 +35,13 @@ export function installedPackageFolder(root: string): string | undefined {
   );
 }
 
-/** The folders a warning has been given for in this process, so each is warned about once. */
-const warned = new Set<string>();
+/**
+ * The environment variable naming the folder this process has warned about, so the warning comes
+ * once a run. A module-level flag wouldn't do: Vitest loads its config, and this module with it,
+ * more than once a run, and such a flag warned once for each project. Processes this one starts
+ * inherit it, so they don't warn again.
+ */
+const WARNED = 'SPLITSMART_WARNED_PACKAGES_FOLDER';
 
 /** Whether `folder` is outside `root`. */
 function isOutside(folder: string, root: string): boolean {
@@ -60,8 +65,8 @@ export function serveInstalledPackages(): Plugin {
       // Vite's own entries use forward slashes, which a Windows path has to match.
       const entry = folder.split(path.sep).join('/');
       if (!allow.includes(entry)) allow.push(entry);
-      if (isOutside(folder, config.root) && !warned.has(folder)) {
-        warned.add(folder);
+      if (isOutside(folder, config.root) && process.env[WARNED] !== folder) {
+        process.env[WARNED] = folder;
         config.logger.warn(
           `Serving packages from ${folder}, outside this checkout; run npm ci here so they match this branch's lockfile.`,
         );
