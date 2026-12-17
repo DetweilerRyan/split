@@ -13,13 +13,15 @@ import {
   type RoomChange,
   type RoomCopy,
   type RoomIntent,
+  type SentChange,
   type ShownRoom,
   type SyncMessage,
   type Version,
   compact,
   emptyCopy,
   isLater,
-  isWellFormed,
+  loadCopy,
+  makeChange,
   mergeRooms,
   messageFor,
   readRoom,
@@ -30,7 +32,8 @@ import {
 // Copies of one room that merge as equals: three phones, and a server that only stores and
 // relays. Each phone makes changes offline, then copies sync in pairs, phone to phone as well as
 // through the server, over a network that may deliver twice, cut a delivery short, or shuffle it.
-// Any copy may drop its log, and then sends its whole room.
+// Any copy may drop its log, and then sends its whole room. A phone may reload from a copy it
+// stored some steps ago, its later saves having failed, and then writes under a new id.
 
 const PHONES = 3;
 /** Copy 0 is the server; the rest are phones. */
@@ -75,7 +78,9 @@ type Happening =
       readonly seed: number;
     }
   /** The copy drops its log, to save space. */
-  | { readonly kind: 'compact'; readonly copy: number };
+  | { readonly kind: 'compact'; readonly copy: number }
+  /** The phone reloads, its last `lost` saves having failed. */
+  | { readonly kind: 'reload'; readonly phone: number; readonly lost: number };
 
 const phone = fc.nat({ max: PHONES - 1 });
 // Few names, so two phones often join with the same one; blank ones make an ill-formed change.
@@ -128,6 +133,7 @@ const sync = fc
     seed,
   }));
 const compaction = fc.record({ kind: fc.constant('compact' as const), copy: copyIndex });
+const reload = fc.record({ kind: fc.constant('reload' as const), phone, lost: fc.nat({ max: 4 }) });
 
 /**
  * A round at the table: each phone makes a few changes without hearing the others, then copies
@@ -143,18 +149,25 @@ const round: fc.Arbitrary<readonly Happening[]> = fc
     }),
     syncs: fc.array(sync, { maxLength: 6 }),
     compacted: fc.option(compaction, { freq: 3 }),
+    reloaded: fc.option(reload, { freq: 2 }),
   })
-  .map(({ bursts, syncs, compacted }) => [
+  .map(({ bursts, syncs, compacted, reloaded }) => [
     ...bursts.flatMap((burst, index) => burst.map((what) => ({ ...what, phone: index }))),
     ...syncs,
     ...(compacted === null ? [] : [compacted]),
+    ...(reloaded === null ? [] : [reloaded]),
   ]);
 /** Rounds mostly, and sometimes a free walk of changes and syncs, for what rounds miss. */
 const happenings: fc.Arbitrary<readonly Happening[]> = fc.oneof(
   { arbitrary: fc.array(round, { maxLength: 6 }).map((rounds) => rounds.flat()), weight: 3 },
   {
     arbitrary: fc.array(
-      fc.oneof(...changing, { arbitrary: sync, weight: 3 }, { arbitrary: compaction, weight: 1 }),
+      fc.oneof(
+        ...changing,
+        { arbitrary: sync, weight: 3 },
+        { arbitrary: compaction, weight: 1 },
+        { arbitrary: reload, weight: 1 },
+      ),
       { maxLength: 40 },
     ),
     weight: 1,
@@ -166,6 +179,10 @@ type Made = { readonly change: RoomChange; readonly before: ShownRoom; readonly 
 
 type World = {
   readonly copies: readonly RoomCopy[];
+  /** Each copy as it was after each step that changed it, the latest last. */
+  readonly saves: readonly (readonly RoomCopy[])[];
+  /** The id each copy writes under, new each time it loads. */
+  readonly writers: readonly string[];
   readonly made: readonly Made[];
   /** The network's faults and the sync patterns a run reached, for measuring the generator. */
   readonly events: readonly string[];
@@ -202,21 +219,51 @@ function copyAt(world: World, index: number): RoomCopy {
   return copy;
 }
 
-function withCopy(world: World, index: number, copy: RoomCopy): readonly RoomCopy[] {
-  return world.copies.map((each, at) => (at === index ? stored(copy) : each));
+function withCopy(world: World, index: number, copy: RoomCopy): World {
+  const saved = stored(copy);
+  return {
+    ...world,
+    copies: world.copies.map((each, at) => (at === index ? saved : each)),
+    saves: world.saves.map((each, at) => (at === index ? [...each, saved] : each)),
+  };
+}
+
+function writerAt(world: World, index: number): string {
+  const writer = world.writers[index];
+  if (writer === undefined) throw new Error(`There is no copy ${String(index)}.`);
+  return writer;
+}
+
+/**
+ * `copy` once `writer` makes the change it means. One that `record` refuses, such as a blank name,
+ * goes in as an app that allows it would send it, so the copies meet changes they can't read.
+ */
+function written(copy: RoomCopy, writer: string, intent: RoomIntent): RoomCopy {
+  const recorded = record(copy, writer, intent);
+  if (recorded !== null) return recorded;
+  return receive(copy, { kind: 'changes', changes: [makeChange(copy.room, writer, intent)] });
 }
 
 /** `world` once copy `index` makes the change it means, if it means one. */
 function make(world: World, index: number, intent: RoomIntent | null): World {
   if (intent === null) return world;
   const copy = copyAt(world, index);
-  const next = record(copy, NAMES[index] ?? 'nobody', intent);
-  const change = next.log.at(-1);
-  if (change === undefined) throw new Error('record() logged no change.');
+  const writer = writerAt(world, index);
+  const change = makeChange(copy.room, writer, intent);
   return {
-    ...world,
-    copies: withCopy(world, index, next),
+    ...withCopy(world, index, written(copy, writer, intent)),
     made: [...world.made, { change, before: readRoom(copy.room), knew: copy.room.version }],
+  };
+}
+
+/** Copies that have heard nothing. */
+function nothingHeard(): World {
+  return {
+    copies: NAMES.map(() => emptyCopy()),
+    saves: NAMES.map(() => [emptyCopy()]),
+    writers: NAMES,
+    made: [],
+    events: [],
   };
 }
 
@@ -234,13 +281,10 @@ function opening(): World {
     { kind: 'join', person: personId(902), name: 'Bob' },
     { kind: 'join', person: personId(903), name: 'Cleo' },
   ] as const satisfies readonly RoomIntent[];
-  const server = opened.reduce<World>((world, intent) => make(world, 0, intent), {
-    copies: NAMES.map(() => emptyCopy()),
-    made: [],
-    events: [],
-  });
+  const server = opened.reduce<World>((world, intent) => make(world, 0, intent), nothingHeard());
   const heard = receive(emptyCopy(), messageFor(copyAt(server, 0), {}));
-  return { ...server, copies: server.copies.map((each, at) => (at === 0 ? each : stored(heard))) };
+  const copies = server.copies.map((each, at) => (at === 0 ? each : stored(heard)));
+  return { ...server, copies, saves: copies.map((copy) => [copy]) };
 }
 
 /** The change a phone that shows `shown` means by `what`, numbered `made`. */
@@ -289,12 +333,13 @@ function intentOf(what: Happening, shown: ShownRoom, made: number): RoomIntent |
       };
     case 'sync':
     case 'compact':
+    case 'reload':
       return null;
   }
 }
 
 /** `changes` in an order `seed` picks, one phone's changes no longer in the order it made them. */
-function shuffled(changes: readonly RoomChange[], seed: number): readonly RoomChange[] {
+function shuffled(changes: readonly SentChange[], seed: number): readonly SentChange[] {
   function key(index: number) {
     return (Math.imul(index + 1, 2_654_435_761) ^ seed) >>> 0;
   }
@@ -333,7 +378,8 @@ function syncEvents(what: Sync, message: SyncMessage): readonly string[] {
     ...(what.fault === 'cut' && changes.length > 1 ? ['a delivery cut short'] : []),
     ...(reordered ? ['a delivery out of order'] : []),
     ...(what.to !== 0 && what.from !== 0 ? ['two phones syncing with each other'] : []),
-    ...(what.from !== 0 && changes.some(({ at }) => at.phone !== NAMES[what.from])
+    ...(what.from !== 0 &&
+    changes.some(({ at }) => !at.phone.startsWith(NAMES[what.from] ?? 'nobody'))
       ? ['a phone passing on another phone’s change']
       : []),
   ];
@@ -346,9 +392,35 @@ function syncStep(world: World, what: Sync): World {
     copyAt(world, what.to),
   );
   return {
-    ...world,
-    copies: withCopy(world, what.to, received),
+    ...withCopy(world, what.to, received),
     events: [...world.events, ...syncEvents(what, message)],
+  };
+}
+
+/** Whether a copy, such as one that synced before `copy` lost its saves, holds more than it. */
+function isBehind(copy: RoomCopy, lost: RoomCopy): boolean {
+  return Object.keys(lost.room.version).some(
+    (writer) => (copy.room.version[writer] ?? 0) < (lost.room.version[writer] ?? 0),
+  );
+}
+
+function reloadStep(world: World, index: number, lost: number): World {
+  const saves = world.saves[index] ?? [];
+  const kept = saves.slice(0, Math.max(1, saves.length - lost));
+  const copy = loadCopy(kept.at(-1));
+  if (copy === null) throw new Error('The phone could not load its copy.');
+  const before = copyAt(world, index);
+  const reloads = world.saves[index]?.length ?? 0;
+  return {
+    ...world,
+    copies: world.copies.map((each, at) => (at === index ? copy : each)),
+    saves: world.saves.map((each, at) => (at === index ? kept : each)),
+    writers: world.writers.map((writer, at) =>
+      at === index
+        ? `${NAMES[index] ?? 'nobody'}-${String(world.made.length)}-${String(reloads)}-${String(world.events.length)}`
+        : writer,
+    ),
+    events: [...world.events, 'a reload', ...(isBehind(copy, before) ? ['a save lost'] : [])],
   };
 }
 
@@ -357,7 +429,9 @@ function step(world: World, what: Happening): World {
     case 'sync':
       return syncStep(world, what);
     case 'compact':
-      return { ...world, copies: withCopy(world, what.copy, compact(copyAt(world, what.copy))) };
+      return withCopy(world, what.copy, compact(copyAt(world, what.copy)));
+    case 'reload':
+      return reloadStep(world, what.phone + 1, what.lost);
     case 'join':
     case 'remove':
     case 'rename':
@@ -377,26 +451,53 @@ function step(world: World, what: Happening): World {
 function run(
   world: World,
   what: readonly Happening[],
-  each: (before: World, after: World) => void = () => undefined,
+  each: (before: World, after: World, happening: Happening) => void = () => undefined,
 ): World {
   return what.reduce((before, happening) => {
     const after = step(before, happening);
-    each(before, after);
+    each(before, after, happening);
     return after;
   }, world);
 }
 
-/** `world` once every copy has sent the server what it lacks, and heard back. */
+const plainSync = { kind: 'sync', fault: 'none', seed: 0 } as const;
+
+/**
+ * `world` once every copy has sent the server what it lacks, and heard back. A change lost with a
+ * phone's saves before any copy heard it is no longer one that was made.
+ */
 function settle(world: World): World {
   const phoneCopies = NAMES.map((_, index) => index).slice(1);
-  const plain = { kind: 'sync' as const, fault: 'none' as const, seed: 0 };
-  return run(world, [
-    ...phoneCopies.map((from) => ({ ...plain, to: 0, from })),
-    ...phoneCopies.map((to) => ({ ...plain, to, from: 0 })),
+  const settled = run(world, [
+    ...phoneCopies.map((from) => ({ ...plainSync, to: 0, from })),
+    ...phoneCopies.map((to) => ({ ...plainSync, to, from: 0 })),
   ]);
+  const { version } = copyAt(settled, 0).room;
+  return {
+    ...settled,
+    made: settled.made.filter(({ change: { at } }) => (version[at.phone] ?? 0) >= at.seq),
+  };
+}
+
+/** `world` once the phones have synced with each other until each has heard all, server aside. */
+function settleAmongPhones(world: World): World {
+  const ring = [1, 2, 3, 1, 2, 3];
+  return run(
+    world,
+    ring.slice(1).map((to, index) => ({ ...plainSync, to, from: ring[index] ?? 0 })),
+  );
 }
 
 type ChangeOf<K extends RoomChange['kind']> = Extract<RoomChange, { readonly kind: K }>;
+
+/** Whether the copies can read `change`, rather than hold it unread. */
+function isWellFormed(change: RoomChange): boolean {
+  const { unread } = receive(emptyCopy(), {
+    kind: 'changes',
+    changes: [{ ...change, at: { ...change.at, seq: 1 } }],
+  }).room;
+  return Object.keys(unread).length === 0;
+}
 
 /** The well-formed changes of one kind the copies made. */
 function madeOf<K extends RoomChange['kind']>(world: World, kind: K): readonly ChangeOf<K>[] {
@@ -431,8 +532,28 @@ describe('copies of a room that merge as equals', () => {
     fc.assert(
       fc.property(happenings, (what) => {
         const [first, ...rest] = settle(run(opening(), what)).copies.map(({ room }) => room);
+        if (first === undefined) throw new Error('No room.');
 
-        rest.forEach((room) => expect(room).toEqual(first));
+        rest.forEach((room) => {
+          expect(room).toEqual(first);
+          expect(readRoom(room)).toStrictEqual(readRoom(first));
+        });
+      }),
+    );
+  });
+
+  it('reads the same on every phone once they have synced with each other, with no server', () => {
+    fc.assert(
+      fc.property(happenings, (what) => {
+        const [, first, ...rest] = settleAmongPhones(run(opening(), what)).copies.map(
+          ({ room }) => room,
+        );
+        if (first === undefined) throw new Error('No room.');
+
+        rest.forEach((room) => {
+          expect(room).toEqual(first);
+          expect(readRoom(room)).toStrictEqual(readRoom(first));
+        });
       }),
     );
   });
@@ -445,6 +566,7 @@ describe('copies of a room that merge as equals', () => {
         if (a === undefined || b === undefined || c === undefined) throw new Error('No room.');
 
         expect(mergeRooms(a, b)).toEqual(mergeRooms(b, a));
+        expect(readRoom(mergeRooms(a, b))).toStrictEqual(readRoom(mergeRooms(b, a)));
         expect(mergeRooms(mergeRooms(a, b), c)).toEqual(mergeRooms(a, mergeRooms(b, c)));
         expect(mergeRooms(a, a)).toEqual(a);
       }),
@@ -470,7 +592,9 @@ describe('copies of a room that merge as equals', () => {
   it('never changes the order of two people, or two items, a copy already lists', () => {
     fc.assert(
       fc.property(happenings, (what) => {
-        run(opening(), what, (before, after) => {
+        run(opening(), what, (before, after, happening) => {
+          // A phone that lost its saves shows an older room, which nothing can prevent.
+          if (happening.kind === 'reload') return;
           before.copies.forEach((copy, index) => {
             const then = readRoom(copy.room);
             const now = readRoom(copyAt(after, index).room);
@@ -490,8 +614,9 @@ describe('copies of a room that merge as equals', () => {
 
   it('lists each person after everyone their phone listed when they joined', () => {
     fc.assert(
-      fc.property(happenings, (what) => {
-        const settled = settle(run(opening(), what));
+      // From nothing heard too, so several people join first, each on a phone that lists nobody.
+      fc.property(happenings, fc.boolean(), (what, opened) => {
+        const settled = settle(run(opened ? opening() : nothingHeard(), what));
         const listed = settledView(settled).people.map(({ id }) => id);
         settled.made.forEach(({ change, before }) => {
           if (change.kind !== 'join' || !listed.includes(change.person)) return;
@@ -592,7 +717,7 @@ describe('what keeps copies of a room working for as long as the room lasts', ()
           after.copies.forEach(({ room, log, compacted }) => {
             Object.entries(room.version).forEach(([writer, held]) => {
               const from = compacted[writer] ?? 0;
-              const logged = log.filter(({ at }) => at.phone === writer).map(({ seq }) => seq);
+              const logged = log.filter(({ at }) => at.phone === writer).map(({ at }) => at.seq);
 
               expect(logged).toStrictEqual(
                 Array.from({ length: held - from }, (_, index) => from + index + 1),
@@ -613,12 +738,17 @@ describe('what keeps copies of a room working for as long as the room lasts', ()
           copies.forEach((from) => {
             const message = messageFor(from, to.room.version);
             if (message.kind === 'whole') return;
-            const lacking = Object.entries(from.room.version).reduce(
-              (sum, [writer, held]) => sum + Math.max(0, held - (to.room.version[writer] ?? 0)),
-              0,
-            );
+            const lacking = Object.entries(from.room.version).flatMap(([writer, held]) => {
+              const had = to.room.version[writer] ?? 0;
+              return Array.from({ length: Math.max(0, held - had) }, (_, n) => [
+                writer,
+                had + n + 1,
+              ]);
+            });
+            const sent = message.changes.map(({ at }) => [at.phone, at.seq]);
 
-            expect(message.changes).toHaveLength(lacking);
+            expect(sent).toHaveLength(lacking.length);
+            expect(sent).toStrictEqual(expect.arrayContaining(lacking));
           }),
         );
       }),
@@ -634,11 +764,17 @@ describe('what keeps copies of a room working for as long as the room lasts', ()
         if (ana === undefined || item === undefined) return;
         function rewrite(copy: RoomCopy, n: number): RoomCopy {
           if (ana === undefined || item === undefined) return copy;
-          return record(
-            record(copy, 'phone-a', { kind: 'rename', person: ana.id, name: `Ana ${String(n)}` }),
-            'phone-a',
-            { kind: 'claim', item: item.id, person: ana.id, claimed: n % 2 === 0 },
-          );
+          const renamed = written(copy, 'phone-a', {
+            kind: 'rename',
+            person: ana.id,
+            name: `Ana ${String(n)}`,
+          });
+          return written(renamed, 'phone-a', {
+            kind: 'claim',
+            item: item.id,
+            person: ana.id,
+            claimed: n % 2 === 0,
+          });
         }
         function size(times: number) {
           return JSON.stringify(
@@ -646,9 +782,153 @@ describe('what keeps copies of a room working for as long as the room lasts', ()
           ).length;
         }
 
-        // Only the digits of the latest tick, sequence number and name grow.
-        expect(size(rewrites) - size(1)).toBeLessThanOrEqual(12);
+        // Only digits grow, by two at most in each of seven numbers: the name's, and those of the
+        // ticks, sequence numbers and version. `false` is one longer than `true`.
+        expect(size(rewrites) - size(1)).toBeLessThanOrEqual(15);
       }),
+    );
+  });
+});
+
+/** `made` as an app that doesn't know the kinds in `unknown` meets them: under other names. */
+function renamed(made: readonly Made[], unknown: readonly string[]): readonly SentChange[] {
+  return made.map(({ change }) =>
+    unknown.includes(change.kind) ? { ...change, kind: `future-${change.kind}` } : change,
+  );
+}
+
+/** What an older app stored, once a newer one that knows the kinds it didn't loads it. */
+function updated(copy: RoomCopy): RoomCopy {
+  const loaded = loadCopy(JSON.parse(JSON.stringify(copy).replaceAll('"future-', '"')));
+  if (loaded === null) throw new Error('The newer app could not load the copy.');
+  return loaded;
+}
+
+const changeKinds = [
+  'join',
+  'remove',
+  'rename',
+  'claim',
+  'exchange',
+  'currency',
+  'addItem',
+  'deleteItem',
+] as const satisfies readonly RoomChange['kind'][];
+
+describe('copies on an older app', () => {
+  it('end where the rest did once updated, whichever kinds of change they couldn’t read', () => {
+    fc.assert(
+      fc.property(
+        happenings,
+        fc.subarray([...changeKinds]),
+        fc.boolean(),
+        (what, unknown, whole) => {
+          const { made } = settle(run(opening(), what));
+          const newer = receive(emptyCopy(), {
+            kind: 'changes',
+            changes: made.map(({ change }) => change),
+          });
+          const older = receive(emptyCopy(), { kind: 'changes', changes: renamed(made, unknown) });
+          // Passed on as a whole room too, by an older copy that dropped its log.
+          const held = whole ? receive(emptyCopy(), messageFor(compact(older), {})) : older;
+
+          expect(held.room.version).toStrictEqual(newer.room.version);
+          expect(updated(held).room).toEqual(newer.room);
+          expect(readRoom(updated(held).room)).toStrictEqual(readRoom(newer.room));
+        },
+      ),
+    );
+  });
+});
+
+describe('copies that meet what no honest app sends', () => {
+  it('list every item, the same everywhere, when phones add one receipt’s items in any order', () => {
+    const receipt = ['a', 'b', 'c', 'd', 'e'].map((id) => itemIdSchema.parse(id));
+    fc.assert(
+      fc.property(
+        fc.array(fc.shuffledSubarray(receipt, { minLength: 1 }), { minLength: 2, maxLength: 4 }),
+        (orders) => {
+          const copies = orders.map((order, index) =>
+            order.reduce(
+              (copy, id) =>
+                written(copy, `phone-${String(index)}`, {
+                  kind: 'addItem',
+                  item: id,
+                  name: id,
+                }),
+              emptyCopy(),
+            ),
+          );
+          function gathered(from: readonly RoomCopy[]) {
+            return from.reduce((all, copy) => receive(all, messageFor(copy, all.room.version)));
+          }
+          const listed = readRoom(gathered(copies).room).items;
+
+          expect(new Set(listed.map(({ id }) => id))).toStrictEqual(new Set(orders.flat()));
+          expect(readRoom(gathered(copies.toReversed()).room).items).toStrictEqual(listed);
+        },
+      ),
+    );
+  });
+
+  /** `values` as they arrive, sent as JSON, which holds no `-0`. */
+  function arrived(values: readonly unknown[]): readonly unknown[] {
+    return values.map((value): unknown => JSON.parse(JSON.stringify(value)));
+  }
+
+  // A change with any one of its fields, or its stamp's, replaced by any JSON value.
+  const broken = fc
+    .record({
+      field: fc.constantFrom('kind', 'person', 'name', 'after', 'colour', 'tick', 'phone', 'seq'),
+      value: fc.oneof(fc.jsonValue(), fc.constantFrom(2 ** 53, 2 ** 53 - 1, 1e308, -1)),
+    })
+    .map(({ field, value }) => {
+      const join = {
+        kind: 'join',
+        person: personId(77),
+        name: 'Mal',
+        after: personId(901),
+        colour: 1,
+      };
+      const at = { tick: 9, phone: 'mallory', seq: 1 };
+      return field in at
+        ? { ...join, at: { ...at, [field]: value } }
+        : { ...join, [field]: value, at };
+    });
+
+  it('take every honest change whatever else the message holds, and never throw', () => {
+    fc.assert(
+      fc.property(
+        happenings,
+        fc.array(fc.oneof(broken, fc.jsonValue()), { maxLength: 5 }),
+        fc.jsonValue(),
+        (what, junk, message) => {
+          const copy = copyAt(run(opening(), what), 1);
+          const honest = makeChange(copy.room, 'zoe', {
+            kind: 'join',
+            person: personId(78),
+            name: 'Zoë',
+          });
+          const after = receive(receive(copy, message), {
+            kind: 'changes',
+            changes: [...arrived(junk), honest],
+          });
+          const claim = {
+            kind: 'claim',
+            item: itemIdSchema.parse('fries'),
+            person: personId(78),
+          } as const;
+          const claimed = written(after, 'zoe', { ...claim, claimed: true });
+          const unclaimed = written(claimed, 'zoe', { ...claim, claimed: false });
+
+          expect(stored(after)).toEqual(after);
+          expect(readRoom(after.room).people.map(({ id }) => id)).toContain(personId(78));
+          expect(loadCopy(stored(unclaimed))).toEqual(unclaimed);
+          expect(
+            readRoom(unclaimed.room).items.flatMap(({ claimedBy }) => claimedBy),
+          ).not.toContain(personId(78));
+        },
+      ),
     );
   });
 });
@@ -674,8 +954,8 @@ function rowOf(change: RoomChange): string {
 /** Whether neither phone had applied the other's change when it made its own. */
 function concurrent(a: Made, b: Made): boolean {
   return (
-    (a.knew[b.change.at.phone] ?? 0) < b.change.seq &&
-    (b.knew[a.change.at.phone] ?? 0) < a.change.seq
+    (a.knew[b.change.at.phone] ?? 0) < b.change.at.seq &&
+    (b.knew[a.change.at.phone] ?? 0) < a.change.at.seq
   );
 }
 
@@ -728,6 +1008,8 @@ describe('the rooms the copies are generated into', () => {
     'a delivery out of order',
     'two phones syncing with each other',
     'a phone passing on another phone’s change',
+    'a reload',
+    'a save lost',
   ])('reaches %s in at least 5% of runs', (race) => {
     // oxlint-disable-next-line property/no-random -- measures how often the generator reaches a race, over many runs, which no single replayable input can.
     const runs = fc.sample(happenings, 1000).map(reached);
