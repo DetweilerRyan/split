@@ -58,6 +58,7 @@ Two kinds of test sit outside these projects:
 
 - **An example test checks chosen inputs against expected outputs.** Every test file this section names is one, except a property test.
 - **Name a [property test](property-testing.md) `<module>.property.test.ts`.** It runs in the project its module's other tests run in: `unit` for the app, `tooling-unit` for tooling.
+- **Name a [merge test](merge-testing.md) `<module>.merge.property.test.ts`.** It's a property test that plays phones editing at once.
 - **Name a property test that runs a real program `<module>.real.property.test.ts`.** It runs in `real` for the app, and `tooling-real` for tooling. Keep its example tests in `<module>.real.test.ts`.
 - **Make each test file a sidecar.** Put it beside the one module it covers, and name it after that module, with the suffix the table gives:
   - `<module>.ts` → `<module>.test.ts`;

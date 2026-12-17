@@ -24,6 +24,13 @@ A preview serves the app's [Storybook](stories.md) beside the app, at `/storyboo
 - **Give its address with `index.html`.** `/storybook/` redirects to `/storybook`, which isn't found.
 - **Don't let `next.config.ts` or a `proxy.ts` rewrite, redirect or block `/storybook/` and what's under it, or set a header there that stops framing.** Storybook's page shows each story in an iframe from the same host. An app-wide Content Security Policy, or `X-Frame-Options: DENY`, would leave that iframe blank. A rewrite or redirect would break the paths to its own files, which are relative to its page.
 
+## Convex on previews
+
+A preview also deploys [`convex/`](../../convex/README.md), to a Convex deployment named after its branch, through `npm run deploy:convex-preview`. No screen uses it yet.
+
+- **Give Vercel's Preview environment a Convex preview deploy key,** as `CONVEX_DEPLOY_KEY`. A preview without one skips the step.
+- **Don't deploy `convex/` to production** until the owner decides who may change a room. Anyone with a room's id can call its functions.
+
 ## The environment's variables
 
 These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How the app reads and checks each variable is in [Types and schemas](types-and-schemas.md#the-environment).

@@ -1,20 +1,18 @@
+import type { RoomId } from '@/domain/room/roomId';
+import { type RoomEdit, type ShownRoom, editRoom, showRoom } from '@/domain/room/sharedRoom';
+import { parseJson } from '@/utils/parseJson';
 import {
-  type RoomCopy,
-  type RoomIntent,
-  type ShownRoom,
+  type SharedCopy,
   type Version,
   emptyCopy,
   isReadable,
   loadCopy,
   messageFor,
   missing,
-  readRoom,
   readVersion,
   receive,
-  record,
-} from '@/domain/room/roomChanges';
-import type { RoomId } from '@/domain/room/roomId';
-import { parseJson } from '@/utils/parseJson';
+  versionOf,
+} from '@/utils/sharedDocument';
 
 // A phone's copy of a room, kept on the device and synced with a server. roomCopyStore.readme.md
 // says how it syncs, and what a caller must do.
@@ -39,7 +37,10 @@ export type RoomCopyStorage = {
    * Replaces what's stored for the room with what `change` makes of it, or leaves it when that's
    * null. Nothing else, another tab included, reads or writes it in between.
    */
-  readonly update: (roomId: RoomId, change: (stored: unknown) => RoomCopy | null) => Promise<void>;
+  readonly update: (
+    roomId: RoomId,
+    change: (stored: unknown) => SharedCopy | null,
+  ) => Promise<void>;
 };
 
 export type RoomCopyDeps = {
@@ -63,8 +64,8 @@ export type RoomCopyState = {
 export type RoomCopyStore = {
   readonly state: () => RoomCopyState;
   readonly subscribe: (listener: () => void) => () => void;
-  /** Makes the change the person means. False when the room can't hold it, such as a blank name. */
-  readonly change: (intent: RoomIntent) => boolean;
+  /** Makes `edit`. False when it isn't allowed, such as a blank name, and nothing changed. */
+  readonly edit: (edit: RoomEdit) => boolean;
   /** Stops following the server. Settles once each change is saved; unsent ones are still sent. */
   readonly close: () => Promise<void>;
 };
@@ -95,14 +96,14 @@ function oneAtATime(job: () => Promise<void>, onError: (error: unknown) => void)
 }
 
 /** `copy` merged with what's stored, which another tab may have changed; null if it's unreadable. */
-function mergedWith(stored: unknown, copy: RoomCopy): RoomCopy | null {
+function mergedWith(stored: unknown, copy: SharedCopy): SharedCopy | null {
   const other = stored === undefined ? emptyCopy() : loadCopy(stored);
-  return other === null ? null : receive(copy, messageFor(other, copy.room.version));
+  return other === null ? null : receive(copy, messageFor(other, versionOf(copy)));
 }
 
 /** Whether a server at version `held` is known to hold every change `copy` does. */
-function isHeldBy(held: Version | null, copy: RoomCopy): boolean {
-  return held !== null && missing(copy.room.version, held).length === 0;
+function isHeldBy(held: Version | null, copy: SharedCopy): boolean {
+  return held !== null && missing(versionOf(copy), held).length === 0;
 }
 
 /** Opens this device's copy of a room. Fails when the device's storage can't be read. */
@@ -119,7 +120,7 @@ export async function openRoomCopy(
 
   function shown(): RoomCopyState {
     const synced = isHeldBy(serverVersion, copy);
-    return { room: readRoom(copy.room), synced, needsUpdate };
+    return { room: showRoom(copy), synced, needsUpdate };
   }
 
   function show() {
@@ -143,8 +144,8 @@ export async function openRoomCopy(
   }
 
   async function pull(held: Version) {
-    if (missing(held, copy.room.version).length === 0) return;
-    const message = parseJson(await server.messageFor(roomId, JSON.stringify(copy.room.version)));
+    if (missing(held, versionOf(copy)).length === 0) return;
+    const message = parseJson(await server.messageFor(roomId, JSON.stringify(versionOf(copy))));
     updateIf(!isReadable(message));
     copy = receive(copy, message);
     show();
@@ -181,8 +182,8 @@ export async function openRoomCopy(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    change(intent) {
-      const next = record(copy, phone, intent);
+    edit(edit) {
+      const next = editRoom(copy, phone, edit);
       if (next === null) return false;
       copy = next;
       show();
