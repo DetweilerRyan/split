@@ -25,15 +25,23 @@ export type RoomPassDeps = {
 export function roomPassKeeper({ askForPass, scheduler, onError }: RoomPassDeps) {
   let asking: Promise<string | null> | null = null;
   let stopped = false;
+  let waitMs = FIRST_WAIT_MS;
+  let endWait: () => void = () => undefined;
 
   function wait(ms: number) {
     return new Promise<void>((resolve) => {
-      scheduler.after(ms, resolve);
+      waitMs = Math.min(ms * 2, LONGEST_WAIT_MS);
+      const cancel = scheduler.after(ms, resolve);
+      endWait = () => {
+        cancel();
+        resolve();
+      };
     });
   }
 
   async function ask(): Promise<string | null> {
-    for (let ms = FIRST_WAIT_MS; !stopped; ms = Math.min(ms * 2, LONGEST_WAIT_MS)) {
+    waitMs = FIRST_WAIT_MS;
+    while (!stopped) {
       try {
         const answer = await askForPass();
         if (answer.status === 'issued') return answer.token;
@@ -42,7 +50,7 @@ export function roomPassKeeper({ askForPass, scheduler, onError }: RoomPassDeps)
       } catch (error) {
         onError(error);
       }
-      await wait(ms);
+      await wait(waitMs);
     }
     return null;
   }
@@ -54,6 +62,11 @@ export function roomPassKeeper({ askForPass, scheduler, onError }: RoomPassDeps)
         asking = null;
       });
       return asking;
+    },
+    /** Asks again now if it's waiting to, and soon after if that fails, such as once back online. */
+    hurry() {
+      waitMs = FIRST_WAIT_MS;
+      endWait();
     },
     stop() {
       stopped = true;
