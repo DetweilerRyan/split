@@ -211,16 +211,21 @@ describe('what phones have already stored', () => {
 
 describe('a room a newer app changed', () => {
   it('keeps what this app doesn’t know, and shows the rest', () => {
-    const tip = { kind: 'setValues', values: { tipPercent: 20 } } as const;
-    const note = { kind: 'setRow', table: 'items', id: fries, values: { note: 'shared' } } as const;
-    const seat = { kind: 'addRow', table: 'seats', id: 's1', given: {}, values: {} } as const;
-    const copy = record(room, 'newer', [tip, note, seat])!;
+    const value = { kind: 'setValues', values: { fromNewerApp: 20 } } as const;
+    const field = {
+      kind: 'setRow',
+      table: 'items',
+      id: fries,
+      values: { fromNewerApp: 'shared' },
+    } as const;
+    const row = { kind: 'addRow', table: 'fromNewerApp', id: 's1', given: {}, values: {} } as const;
+    const copy = record(room, 'newer', [value, field, row])!;
 
     expect(showRoom(copy)).toStrictEqual(showRoom(room));
     const passedOn = readCopy(receive(emptyCopy(), messageFor(compact(copy), {})));
-    expect(passedOn.values.tipPercent).toBe(20);
-    expect(passedOn.rows('items')[0]?.values.note).toBe('shared');
-    expect(passedOn.rows('seats')).toHaveLength(1);
+    expect(passedOn.values.fromNewerApp).toBe(20);
+    expect(passedOn.rows('items')[0]?.values.fromNewerApp).toBe('shared');
+    expect(passedOn.rows('fromNewerApp')).toHaveLength(1);
   });
 });
 

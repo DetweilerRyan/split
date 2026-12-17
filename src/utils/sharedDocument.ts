@@ -119,25 +119,50 @@ export function readCopy({ state }: SharedCopy): SharedView {
 
 // Writing
 
-/** Where a table's next row goes, and which of its rows can be written, as writes are placed. */
-type Place = { readonly last: string | null; readonly live: ReadonlySet<string> };
-
-function placeIn(state: State, table: string): Place {
-  const rows = listed(state, table);
+/** The rows of a document as writes add and remove them, starting from `state`'s. */
+function rowsFrom(state: State) {
+  /** A table's last row listed, removed or not, and those a write can be about. */
+  function open(table: string) {
+    const rows = listed(state, table);
+    const live = new Set(rows.flatMap(({ id, removed }) => (removed ? [] : [id])));
+    return { last: rows.at(-1)?.id ?? null, live };
+  }
+  const tables = new Map<string, ReturnType<typeof open>>();
+  function tableOf(table: string) {
+    const found = tables.get(table) ?? open(table);
+    tables.set(table, found);
+    return found;
+  }
   return {
-    last: rows.at(-1)?.id ?? null,
-    live: new Set(rows.flatMap(({ id, removed }) => (removed ? [] : [id]))),
+    isLive: ({ table, id }: RowRef) => tableOf(table).live.has(id),
+    /** Adds a row, and returns the one it goes after. */
+    add({ table, id }: RowRef) {
+      const { last, live } = tableOf(table);
+      tables.set(table, { last: id, live: live.add(id) });
+      return last;
+    },
+    /** Removes a row. The next one added still goes after it. */
+    remove({ table, id }: RowRef) {
+      tableOf(table).live.delete(id);
+    },
   };
 }
 
-/** `place` once a row with the id `id` has been added to it. */
-function withRow({ live }: Place, id: string): Place {
-  return { last: id, live: new Set([...live, id]) };
-}
-
-/** `place` once the row with the id `id` has been removed. The next row still goes after it. */
-function withoutRow({ last, live }: Place, id: string): Place {
-  return { last, live: new Set([...live].filter((each) => each !== id)) };
+/** Whether `write` can be made to a document of `state` in which `isLive` says which rows are there. */
+function canMake(state: State, isLive: (row: RowRef) => boolean, write: Write): boolean {
+  switch (write.kind) {
+    case 'setValues':
+      return true;
+    case 'addRow': {
+      const held = entryAt(entryAt(state.tables, write.table), rowKey(write.id));
+      return held === undefined && !isLive(write);
+    }
+    case 'setRow':
+    case 'removeRow':
+      return isLive(write);
+    case 'setLink':
+      return isLive(write.from) && isLive(write.to);
+  }
 }
 
 /**
@@ -145,37 +170,12 @@ function withoutRow({ last, live }: Place, id: string): Place {
  * one that adds an id the table has held, or writes to a row it doesn't list.
  */
 function placed(state: State, writes: readonly Write[]): readonly PlacedWrite[] | null {
-  const places = new Map<string, Place>();
-  function place(table: string) {
-    const known = places.get(table) ?? placeIn(state, table);
-    places.set(table, known);
-    return known;
-  }
-  function isLive({ table, id }: RowRef) {
-    return place(table).live.has(id);
-  }
-  function isHeld({ table, id }: RowRef) {
-    return isLive({ table, id }) || entryAt(entryAt(state.tables, table), rowKey(id)) !== undefined;
-  }
-  function canMake(write: Write): boolean {
-    if (write.kind === 'setValues') return true;
-    if (write.kind === 'setLink') return isLive(write.from) && isLive(write.to);
-    return write.kind === 'addRow' ? !isHeld(write) : isLive(write);
-  }
-  function put(write: Write): PlacedWrite {
-    if (write.kind !== 'addRow' && write.kind !== 'removeRow') return write;
-    const before = place(write.table);
-    if (write.kind === 'removeRow') {
-      places.set(write.table, withoutRow(before, write.id));
-      return write;
-    }
-    places.set(write.table, withRow(before, write.id));
-    return { ...write, after: before.last };
-  }
+  const rows = rowsFrom(state);
   const made: PlacedWrite[] = [];
   for (const write of writes) {
-    if (!canMake(write)) return null;
-    made.push(put(write));
+    if (!canMake(state, rows.isLive, write)) return null;
+    if (write.kind === 'removeRow') rows.remove(write);
+    made.push(write.kind === 'addRow' ? { ...write, after: rows.add(write) } : write);
   }
   return made;
 }
