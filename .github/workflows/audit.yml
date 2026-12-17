@@ -5,7 +5,7 @@ name: Audit
 
 on:
   schedule:
-    # Daily, at 06:17 UTC, off the hour when GitHub's scheduled runs queue up.
+    # Daily at 06:17 UTC; docs/engineering/dependencies.meta.md says why then.
     - cron: '17 6 * * *'
   push:
     branches: [main]
@@ -31,5 +31,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+      # The script exits 2 when npm audit gave no report, which no advisory causes. The annotation
+      # says which it was, in the run's summary.
       - name: Dependency advisories
-        run: npm run audit
+        run: |
+          status=0
+          npm run audit || status=$?
+          if [ "$status" -eq 2 ]; then
+            echo "::error title=No advisory was checked::npm audit gave no report, twice. npm or the registry failed; run it again later."
+          elif [ "$status" -ne 0 ]; then
+            echo "::error title=Advisory or allow list::npm run audit found a high or critical advisory, or a problem in allowed-advisories.json. Its log says which."
+          fi
+          exit "$status"

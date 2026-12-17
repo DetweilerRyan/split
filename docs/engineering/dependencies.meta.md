@@ -91,7 +91,7 @@ On [#434](https://github.com/DetweilerRyan/split/issues/434), on 2026-12-16, the
 - **Not taken:**
   - **Dependabot alerts or security updates.** They are a repository setting outside review, a dismissal lives in GitHub, not the repository, and has no expiry, and a security update's pull request bypasses this procedure's changelog reading and checks. Turning alerts on as well is still the owner's to choose.
   - **A thirteenth definition-of-done check.** A new advisory would fail every unrelated pull request, and push a session to allow it just to pass.
-  - **`audit-ci` or `better-npm-audit`,** which have allow lists: each would be a new dependency, for about a hundred lines of our own.
+  - **`audit-ci` or `better-npm-audit`,** which have allow lists: each would be a new dependency, for a script of our own.
   - **Opening an issue from the workflow.** It would need `issues: write` and a way not to open one each day. A failed scheduled run already emails a notification.
 - **Dev dependencies count, not only what ships.** Vite's advisory was in the dev server, so `--omit=dev` alone would have missed it. Run on the lockfile from before #449's fix, on 2026-12-16, the script reported it as "critical advisory GHSA-p4f5-76q4-ffq7 in vite, a dev dependency".
 - **What ships is only marked,** from a second audit with `--omit=dev`. That audit counts a production package's peers too: on 2026-12-16 it counted `ws` as shipping, a peer of `@vercel/functions`, although the app imported only `ipAddress`, whose module never loads `ws`.
@@ -99,5 +99,18 @@ On [#434](https://github.com/DetweilerRyan/split/issues/434), on 2026-12-16, the
 - **Keyed by GHSA id and package,** so allowing an advisory in one package doesn't allow it in another.
 - **At most 90 days per entry,** and failing from its `expires` day, so an allowed advisory comes back for a fresh decision each quarter. An entry for an advisory no longer reported fails too, so the list holds only what's needed.
 - **High and critical only,** the severities [Exact versions, at least two weeks old](#exact-versions-at-least-two-weeks-old) lets skip the wait.
-- **The workflow skips `npm ci`.** `npm audit` reads `package-lock.json` and the registry, and the script imports no package. On 2026-12-16, in a folder holding only `package.json`, `package-lock.json`, the allow list and the script, it gave the same result as in the worktree.
+- **The workflow skips `npm ci`.** `npm audit` reads `package-lock.json` and the registry. On 2026-12-16, the script imported no package, and in a folder holding only `package.json`, `package-lock.json`, the allow list and the script, it gave the same result as in the worktree.
 - **Scheduled at 06:17 UTC,** off the hour, when GitHub's [scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) are most often delayed. That page also says GitHub turns a public repository's schedules off after 60 days with no activity. GitHub's [notifications for workflow runs](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs) go, for a scheduled run, to the user who last changed the `cron` line.
+
+### After #459's independent review, on 2026-12-17
+
+The review of [#459](https://github.com/DetweilerRyan/split/pull/459) found these; each was fixed in the same pull request.
+
+- **`--include=dev --include=optional --include=peer` on the full audit.** Under `NODE_ENV=production`, an `npm_config_omit=dev` variable or an `.npmrc` with `omit=dev`, `npm audit` left dev dependencies out, and on the lockfile from before #449 Vite's advisory vanished. With the flags, npm 11.20.0 reported it under each of the three, checked on 2026-12-17.
+- **An entry added after today fails.** Without it, `added: 2999-01-01` with `expires: 2999-03-01` would never expire.
+- **npm through `npm_execpath`, run by Node.** On Windows, `npm` is `npm.cmd`, which `spawnSync` can't start without a shell, and the error was lost. Under `npm run`, `npm_execpath` names npm's own CLI script, so Node runs it on every platform. Without it, the script runs `npm` from the PATH, through a shell on Windows, and reports why it couldn't start.
+- **Exit 2 when there's no report, after asking twice.** An outage and an advisory both failed with 1, so a failure email couldn't say which. The second try is immediate, with no wait, since a blip often clears at once and a wait would slow the tests. The workflow adds an annotation naming which it was.
+- **A report needs `vulnerabilities` and `metadata`.** npm writes both even when it finds nothing, so a report without them came from something else.
+- **A warning, not a failure, for another registry.** npm builds its report from what the registry answers, so a registry that answers `{}` passes. A mirror may serve them, so the warning doesn't fail the check.
+- **No allowing an advisory without a GHSA id.** Accepting its URL as the id was the alternative. On 2026-12-17, every advisory `npm audit` reported had a GitHub advisory URL, so an id the format can't hold would be new, and worth the owner's look.
+- **Expiry by the UTC date,** so the check gives the same answer in CI and on every machine.

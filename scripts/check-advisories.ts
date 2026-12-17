@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Fails when `npm audit` reports a high or critical advisory in the dependencies, dev ones
-// included, that allowed-advisories.json doesn't allow. It also fails on an entry of that file that
-// is malformed, has expired, or allows an advisory npm audit no longer reports as high or
-// critical. It says which advisories reach what ships, from a second audit with `--omit=dev`.
+// included, that allowed-advisories.json doesn't allow, or on that file's entries, by the rules
+// docs/engineering/dependencies.md gives. It says which advisories reach what ships, from a second
+// audit with `--omit=dev`. It exits 1 for those, and 2 when npm audit gives no report twice, as in
+// an outage, so no advisory was checked.
 // `npm run audit` runs it from the repository root, and so does the Audit workflow, daily.
 // docs/engineering/dependencies.md says when to run it, what to do when it fails, and the allow
 // list's format. Why it works this way is in docs/engineering/dependencies.meta.md, under
@@ -14,7 +15,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 /** The allow list, from the repository root. */
 export const ALLOW_LIST = 'allowed-advisories.json';
@@ -163,9 +164,10 @@ function key(item: { readonly id: string; readonly package: string }): string {
 export type Findings = { readonly errors: readonly string[]; readonly allowed: readonly string[] };
 
 /**
- * Checks the advisories against the allow list on `today`, a YYYY-MM-DD date. `shipping` holds
- * the advisories that also reach what ships, from the audit with `--omit=dev`. An entry expires at
- * the start of its `expires` day.
+ * Checks the advisories against the allow list on `today`, a YYYY-MM-DD date in UTC. `shipping`
+ * holds the advisories that also reach what ships, from the audit with `--omit=dev`. An entry
+ * expires at the start of its `expires` day, and fails when its `added` day is after today, which
+ * would let it run past the limit.
  */
 export function check(
   advisories: readonly Advisory[],
@@ -190,6 +192,13 @@ export function check(
         `${ALLOW_LIST}'s entry for ${entry.id} in ${entry.package} expired on ${entry.expires}. ` +
         'Update the package past the advisory, or give the entry a new reason, date and expiry.',
     );
+  const future = entries
+    .filter((entry) => entry.added > today)
+    .map(
+      (entry) =>
+        `${ALLOW_LIST}'s entry for ${entry.id} in ${entry.package} was added on ${entry.added}, ` +
+        `after today, ${today}, in UTC. Give it the day it was really added.`,
+    );
   const stale = entries
     .filter((entry) => !reported.has(key(entry)))
     .map(
@@ -205,9 +214,9 @@ export function check(
         ]
       : [];
   return {
-    errors: [...unallowed, ...advice, ...expired, ...stale],
+    errors: [...unallowed, ...advice, ...future, ...expired, ...stale],
     allowed: entries
-      .filter((entry) => entry.expires > today && reported.has(key(entry)))
+      .filter((entry) => entry.added <= today && entry.expires > today && reported.has(key(entry)))
       .map(
         (entry) =>
           `Allowed until ${entry.expires}: ${entry.id} in ${entry.package}. ${entry.reason}`,
@@ -215,22 +224,95 @@ export function check(
   };
 }
 
-/** `npm audit --json`'s report, with `args` added, or its error when it gave none. */
+/** The registry npm audit asks unless told otherwise, the one that serves npm's advisories. */
+export const NPM_REGISTRY = 'https://registry.npmjs.org/';
+
+/**
+ * The full audit's flags: every kind of dependency, even when `NODE_ENV=production`, an
+ * `npm_config_omit` variable or an `.npmrc` would leave dev ones out.
+ */
+export const FULL_AUDIT: readonly string[] = [
+  '--include=dev',
+  '--include=optional',
+  '--include=peer',
+];
+
+/** The audit of what ships. */
+export const SHIPPED_AUDIT: readonly string[] = ['--omit=dev'];
+
+/** What `run` exits with when npm audit gave no report, which no advisory causes. */
+export const NO_REPORT = 2;
+
+/**
+ * What a run of npm gave. Node leaves `stdout` and `stderr` out when the program couldn't start,
+ * such as `npm` on Windows without a shell, and says why in `error`.
+ */
+type Ran = {
+  readonly stdout?: string;
+  readonly stderr?: string;
+  readonly status: number | null;
+  readonly signal: string | null;
+  readonly error?: { readonly message: string };
+};
+
+/**
+ * Runs npm with `args`: the npm that runs this script, under `npm run`, through Node, so it works
+ * on Windows, whose `npm` is `npm.cmd`; otherwise `npm` from the PATH, through a shell on Windows.
+ */
+function npm(args: readonly string[]): Ran {
+  const options = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 } as const;
+  const cli = process.env.npm_execpath;
+  if (cli !== undefined && basename(cli).startsWith('npm')) {
+    return spawnSync(process.execPath, [cli, ...args], options);
+  }
+  return spawnSync('npm', args, { ...options, shell: process.platform === 'win32' });
+}
+
+/** What npm printed, or why it couldn't run, for a message. */
+function printed(result: Ran): string {
+  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
+  const failure = result.error === undefined ? '' : `${result.error.message}\n`;
+  const shown = output === '' ? `It exited with ${result.status ?? result.signal}.` : output;
+  return `${failure}${shown}`;
+}
+
+/**
+ * `npm audit --json`'s report, with `args` added, or why there is none. A report holds both
+ * `vulnerabilities` and `metadata`; npm audit exits 1 when it finds any advisory, so its status
+ * says nothing on its own.
+ */
 function audit(args: readonly string[]): { readonly report: unknown } | { readonly error: string } {
-  const result = spawnSync('npm', ['audit', '--json', ...args], {
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  // npm audit exits 1 when it finds any advisory, so only a report without its list is an error.
+  const result = npm(['audit', '--json', ...args]);
   try {
-    const report: unknown = JSON.parse(result.stdout);
-    if (isRecord(report) && isRecord(report.vulnerabilities)) return { report };
+    const report: unknown = JSON.parse(result.stdout ?? '');
+    if (isRecord(report) && isRecord(report.vulnerabilities) && isRecord(report.metadata)) {
+      return { report };
+    }
   } catch {
     // Not JSON: reported below with what npm printed.
   }
-  const output = `${result.stdout}${result.stderr}`.trim();
-  const shown = output === '' ? `It exited with ${result.status ?? result.signal}.` : output;
-  return { error: `${['npm audit --json', ...args].join(' ')} gave no report:\n${shown}` };
+  return {
+    error: `${['npm audit --json', ...args].join(' ')} gave no report:\n${printed(result)}`,
+  };
+}
+
+/** The audit's report, asking again once when the first try gave none, such as in an outage. */
+function auditTwice(
+  args: readonly string[],
+): { readonly report: unknown } | { readonly error: string } {
+  const first = audit(args);
+  return 'error' in first ? audit(args) : first;
+}
+
+/** A warning when npm asks a registry other than npm's, which may not serve its advisories. */
+function registryWarning(): readonly string[] {
+  const registry = npm(['config', 'get', 'registry']).stdout?.trim() ?? '';
+  return registry === NPM_REGISTRY
+    ? []
+    : [
+        `Warning: npm's registry is ${registry === '' ? 'unknown' : registry}, not ${NPM_REGISTRY}. ` +
+          "A registry that doesn't serve npm's advisories answers as if there were none.",
+      ];
 }
 
 function run(): number {
@@ -244,20 +326,22 @@ function run(): number {
     for (const error of allowList.errors) console.error(error);
     return 1;
   }
-  const all = audit([]);
-  if ('error' in all) {
-    console.error(all.error);
-    return 1;
-  }
-  const shipped = audit(['--omit=dev']);
-  if ('error' in shipped) {
-    console.error(shipped.error);
-    return 1;
+  for (const warning of registryWarning()) console.error(warning);
+  const all = auditTwice(FULL_AUDIT);
+  const shipped = 'error' in all ? all : auditTwice(SHIPPED_AUDIT);
+  if ('error' in all || 'error' in shipped) {
+    console.error(
+      'No advisory was checked: npm audit gave no report, twice. This is npm or the registry ' +
+        'failing, not an advisory. Run it again later.',
+    );
+    console.error('error' in all ? all.error : 'error' in shipped ? shipped.error : '');
+    return NO_REPORT;
   }
   const { errors, allowed } = check(
     advisoriesIn(all.report),
     advisoriesIn(shipped.report),
     allowList.entries,
+    // Expiry is by the UTC date, the same on every machine and in CI.
     Temporal.Now.plainDateISO('UTC').toString(),
   );
   for (const line of allowed) console.log(line);

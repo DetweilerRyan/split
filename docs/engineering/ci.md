@@ -17,7 +17,8 @@
 - **It runs daily at 06:17 UTC, on every push to `main`, and when run by hand,** from the Actions tab or with `gh workflow run audit.yml --ref <branch>`. A schedule runs on `main` only.
 - **It needs no secrets,** and reads only the repository.
 - **A failed run is the owner's notice of a new advisory.** GitHub emails it to whoever last changed the workflow's `cron` line, and turns the schedule off after 60 days with no activity in the repository. Run it by hand to turn it back on.
-- **When a run fails,** reproduce it with `npm run audit`, then follow [Checking for known advisories](dependencies.md#checking-for-known-advisories) in a pull request. Don't re-run it hoping it passes.
+- **A failed run's annotation says which kind of failure it was.** "No advisory was checked" means `npm audit` gave no report, twice; run the workflow again later. "Advisory or allow list" means the check found something.
+- **When it found something,** reproduce it with `npm run audit`, then follow [Checking for known advisories](dependencies.md#checking-for-known-advisories) in a pull request. Don't re-run it hoping it passes.
 
 ## The Firewall workflow
 
