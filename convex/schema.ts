@@ -9,9 +9,9 @@ import { v } from 'convex/values';
 export default defineSchema({
   rooms: defineTable({
     roomId: v.string(),
-    /** The room, as `src/domain/room/roomChanges.ts` holds one. */
-    room: v.string(),
-    /** Which changes have no row in `changes`, as they arrived within a whole room. */
+    /** What the room says, as `SharedCopy` holds it in `src/utils/sharedDocument.ts`. */
+    state: v.string(),
+    /** Which changes have no row in `changes`, as they arrived within a whole state. */
     compacted: v.string(),
   }).index('by_room', ['roomId']),
   /** Each change the server can still send on by itself. */

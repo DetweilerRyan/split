@@ -2,7 +2,7 @@
 
 ## What mutation testing is
 
-Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for oxCrap (`scripts/oxcrap/`) only, apart from `npm run test:mutation:property-only`, in [Without the property tests](#without-the-property-tests). Stryker runs only locally: it's in neither CI nor the Stop hook.
+Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for oxCrap (`scripts/oxcrap/`) and [the shared document](#the-shared-document) only, apart from `npm run test:mutation:property-only`, in [Without the property tests](#without-the-property-tests). Stryker runs only locally: it's in neither CI nor the Stop hook.
 
 ## What it runs
 
@@ -33,7 +33,14 @@ Mutation testing makes small changes to code, such as flipping `<` to `<=` or de
   - **Lower it only with the owner's approval.**
 - **The report** is in `reports/mutation/mutation.html`, and Stryker's working copy is in `.stryker-tmp/`. Both are gitignored. Leave `.stryker-tmp/` out of any Vitest config.
 
-### Without the property tests
+### The shared document
+
+Run `npm run test:mutation:merge` after changing [`sharedDocument.ts`](../../../src/utils/sharedDocument.readme.md), its private parts or its test kit. It mutates the module and its parts, and runs only their own tests, as [`stryker.merge.config.json`](../../../stryker.merge.config.json) sets. It takes about 5 minutes, and exits non-zero below that file's `thresholds.break`.
+
+- **List the survivors** from its output, which shows each one's change.
+- **Add a test for each survivor that changes what the module does.** Leave the others.
+
+## Without the property tests
 
 To find the mutants [property testing's rule on property-only mutants](property-testing.md#writing-one) asks about:
 

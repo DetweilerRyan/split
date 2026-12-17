@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { zeroAmount } from '@/domain/money/amount';
 import { createParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
+import { createRoomId } from '@/domain/room/roomId';
+import { editRoom, showRoom } from '@/domain/room/sharedRoom';
 import {
-  type RoomCopy,
+  type SharedCopy,
   compact,
   emptyCopy,
   loadCopy,
   messageFor,
-  readRoom,
   receive,
-  record,
-} from '@/domain/room/roomChanges';
-import { createRoomId } from '@/domain/room/roomId';
+  versionOf,
+} from '@/utils/sharedDocument';
 
 import { type RoomCopyStorage, type RoomServer, openRoomCopy } from './roomCopyStore';
 
@@ -36,7 +37,7 @@ function fakeServer() {
   const server: RoomServer = {
     watchVersion(_roomId, onVersion) {
       function watcher() {
-        onVersion(JSON.stringify(copy.room.version));
+        onVersion(JSON.stringify(versionOf(copy)));
       }
       watchers.add(watcher);
       if (online) watcher();
@@ -54,8 +55,8 @@ function fakeServer() {
   };
   return {
     server,
-    names: () => readRoom(copy.room).people.map(({ name }) => name),
-    replace: (next: RoomCopy) => {
+    names: () => showRoom(copy).participants.map(({ name }) => name),
+    replace: (next: SharedCopy) => {
       copy = next;
       tell();
     },
@@ -94,8 +95,8 @@ async function open(server: RoomServer, storage = fakeStorage().storage) {
   return {
     ...store,
     onError,
-    names: () => store.state().room.people.map(({ name }) => name),
-    join: (name: string) => store.change({ kind: 'join', person: newPerson(), name }),
+    names: () => store.state().room.participants.map(({ name }) => name),
+    join: (name: string) => store.edit({ kind: 'addPerson', person: newPerson(), name }),
   };
 }
 
@@ -116,12 +117,16 @@ describe('openRoomCopy', () => {
     disconnect();
     ana.join('Ana');
     bob.join('Bob');
-    bob.change({ kind: 'addItem', item: fries, name: 'Fries' });
+    bob.edit({
+      kind: 'addItem',
+      item: fries,
+      fields: { name: 'Frites', en: 'Fries', eur: zeroAmount },
+    });
     expect([ana.names(), bob.names()]).toEqual([['Ana'], ['Bob']]);
     reconnect();
-    await vi.waitFor(() => expect(ana.state().room.people).toHaveLength(2));
+    await vi.waitFor(() => expect(ana.state().room.participants).toHaveLength(2));
     await vi.waitFor(() => expect(bob.state().room).toEqual(ana.state().room));
-    expect(ana.state().room.items.map(({ name }) => name)).toEqual(['Fries']);
+    expect(ana.state().room.items.map(({ name }) => name)).toEqual(['Frites']);
   });
 
   it('refuses a change the room cannot hold, and shows nothing of it', async () => {
@@ -158,13 +163,13 @@ describe('openRoomCopy', () => {
   it('catches up from a server that dropped its log', async () => {
     const { server, replace } = fakeServer();
     const person = newPerson();
-    replace(compact(record(emptyCopy(), 'other', { kind: 'join', person, name: 'Ana' })!));
+    replace(compact(editRoom(emptyCopy(), 'other', { kind: 'addPerson', person, name: 'Ana' })!));
     const phone = await open(server);
     await vi.waitFor(() => expect(phone.names()).toEqual(['Ana']));
   });
 
   it('leaves a copy a newer app stored as it is, and says to update', async () => {
-    const newer = { ...emptyCopy(), room: { ...emptyCopy().room, format: 999 } };
+    const newer = { ...emptyCopy(), state: { ...emptyCopy().state, format: 999 } };
     expect(loadCopy(newer)).toBeNull();
     const { storage, stored } = fakeStorage(newer);
     const phone = await open(fakeServer().server, storage);
@@ -175,12 +180,12 @@ describe('openRoomCopy', () => {
   });
 
   it.each([
-    ['message', { messageFor: () => Promise.resolve('{"kind":"whole","room":{"format":999}}') }],
+    ['message', { messageFor: () => Promise.resolve('{"kind":"whole","state":{"format":999}}') }],
     ['version', { watchVersion: watchOnce('[]') }],
   ])('says to update when it cannot read the %s a server sends', async (_what, broken) => {
     const { server, replace } = fakeServer();
     const person = newPerson();
-    replace(record(emptyCopy(), 'other', { kind: 'join', person, name: 'Ana' })!);
+    replace(editRoom(emptyCopy(), 'other', { kind: 'addPerson', person, name: 'Ana' })!);
     const phone = await open({ ...server, ...broken });
     await vi.waitFor(() => expect(phone.state().needsUpdate).toBe(true));
     expect(phone.names()).toEqual([]);
@@ -226,8 +231,8 @@ describe('openRoomCopy', () => {
     const phone = await open(fakeServer().server, slow);
     phone.join('Ana');
     await phone.close();
-    const saved = readRoom(loadCopy(stored())!.room);
-    expect(saved.people.map(({ name }) => name)).toEqual(['Ana']);
+    const saved = showRoom(loadCopy(stored())!);
+    expect(saved.participants.map(({ name }) => name)).toEqual(['Ana']);
   });
 
   it('still sends a change made just before it closed, while another was being sent', async () => {

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createParticipantId } from '@/domain/receipt/roomSnapshot';
-import { type RoomCopy, emptyCopy, record } from '@/domain/room/roomChanges';
 import { createRoomId } from '@/domain/room/roomId';
+import { editRoom } from '@/domain/room/sharedRoom';
+import { type SharedCopy, emptyCopy } from '@/utils/sharedDocument';
 
 import { createRoomCopyStorage } from './roomCopyStorage';
 import type { RoomCopyStorage } from './roomCopyStore';
@@ -15,9 +16,9 @@ function newStorage() {
   return createRoomCopyStorage(indexedDB, `copies-${crypto.randomUUID()}`);
 }
 
-function copyWith(name: string): RoomCopy {
+function copyWith(name: string): SharedCopy {
   const person = createParticipantId(() => crypto.randomUUID());
-  return record(emptyCopy(), 'phone-a', { kind: 'join', person, name })!;
+  return editRoom(emptyCopy(), 'phone-a', { kind: 'addPerson', person, name })!;
 }
 
 /** What's stored for the room, read without changing it. */
