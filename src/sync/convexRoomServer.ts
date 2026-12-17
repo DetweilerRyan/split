@@ -51,7 +51,7 @@ export type ConvexRoom = RoomServer & {
    * asks now for a pass it's waiting for, and doubts a silent connection soon.
    */
   readonly hurry: () => void;
-  /** Drops the connection, which has gone silent, so the client opens another. */
+  /** Drops the connection, which has gone silent, and has the client open another at once. */
   readonly drop: () => void;
   readonly close: () => Promise<void>;
 };
@@ -59,6 +59,8 @@ export type ConvexRoom = RoomServer & {
 /** How the connection is made, and dropped when it has gone silent. The root builds it. */
 export type DroppableSocket = {
   readonly SocketClass: NonNullable<ConvexClientOptions['webSocketConstructor']>;
+  /** Calls `listener` each time the client has begun to open a connection, before it's up. */
+  readonly onDial: (listener: () => void) => void;
   readonly drop: () => void;
 };
 
@@ -85,7 +87,15 @@ export function connectToConvex(
     initialAuthTokenReuse: true,
     webSocketConstructor: deps.socket.SocketClass,
   });
-  client.setAuth(() => pass.next());
+  function authenticate(): void {
+    client.setAuth(() => pass.next());
+  }
+  authenticate();
+  // The server hangs up on an expired pass, and the client then waits up to 24 s to try again. So a
+  // phone that slept past its pass holds the new connection, as `setAuth` does, until it has another.
+  deps.socket.onDial(() => {
+    if (pass.hasExpired()) authenticate();
+  });
   return {
     watchVersion: (onVersion, onError) => {
       const watch = client.onUpdate(versionOf, { roomId }, onVersion, onError);

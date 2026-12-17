@@ -67,8 +67,11 @@ type Open = {
  */
 function droppableSocket(): DroppableSocket {
   const opened: { latest: WebSocket | null } = { latest: null };
+  let dialled: () => void = () => {};
   function keep(socket: WebSocket) {
     opened.latest = socket;
+    // Once the client has the socket this is making, and before it can open.
+    queueMicrotask(() => dialled());
   }
   return {
     SocketClass: class extends WebSocket {
@@ -77,13 +80,20 @@ function droppableSocket(): DroppableSocket {
         keep(this);
       }
     },
+    onDial(listener) {
+      dialled = listener;
+    },
     drop() {
       const { latest } = opened;
-      if (latest === null) return;
-      opened.latest = null;
-      latest.onclose?.(new CloseEvent('close', { code: 4000 }));
-      latest.onopen = latest.onmessage = latest.onerror = latest.onclose = null;
-      latest.close();
+      // One that's closed is already being replaced, and telling the client again restarts its wait.
+      if (latest !== null && latest.readyState <= WebSocket.OPEN) {
+        opened.latest = null;
+        latest.onclose?.(new CloseEvent('close', { code: 4000 }));
+        latest.onopen = latest.onmessage = latest.onerror = latest.onclose = null;
+        latest.close();
+      }
+      // Convex's client waits up to 24 s before it tries again, unless it hears this.
+      window.dispatchEvent(new Event('online'));
     },
   };
 }
@@ -119,7 +129,9 @@ export function Trial() {
       // The network may be a new one, on which the old connection is dead. This listens before
       // Convex's client does, so the client finds no connection and opens one at once.
       const parts: { server?: ConvexRoom; keeper?: { now: () => void } } = {};
-      const online = () => {
+      const online = (event: Event) => {
+        // `drop` sends one of its own, for Convex's client.
+        if (!event.isTrusted) return;
         say('back online');
         parts.server?.hurry();
         parts.server?.drop();
@@ -141,6 +153,7 @@ export function Trial() {
             return answer;
           },
           scheduler,
+          clock: () => Date.now(),
           socket: droppableSocket(),
           onSilence: () => say('no answer: reconnecting'),
           onError: onError('pass'),
@@ -184,6 +197,7 @@ export function Trial() {
         say(document.hidden ? 'screen hidden' : 'screen shown');
         if (document.hidden) return;
         server.hurry();
+        if (!server.isConnected()) server.drop();
         keeper.now();
       };
       document.addEventListener('visibilitychange', seen);
@@ -293,17 +307,6 @@ export function Trial() {
           New room
         </button>
       </div>
-      <section>
-        <h2 className="font-bold">Here now ({here.length})</h2>
-        <ul data-testid="here">
-          {here.map((each) => (
-            <li key={each.phone}>
-              {people.find(({ id }) => id === each.person)?.name ?? 'Someone'}
-              {each.phone === phone ? ' (this phone)' : ''}
-            </li>
-          ))}
-        </ul>
-      </section>
       {me === null || !people.some(({ id }) => id === me) ? (
         <form
           className="flex gap-2"
@@ -321,6 +324,17 @@ export function Trial() {
           <button className={button}>Join</button>
         </form>
       ) : null}
+      <section>
+        <h2 className="font-bold">Here now ({here.length})</h2>
+        <ul data-testid="here">
+          {here.map((each) => (
+            <li key={each.phone}>
+              {people.find(({ id }) => id === each.person)?.name ?? 'Someone'}
+              {each.phone === phone ? ' (this phone)' : ''}
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="flex flex-col gap-2">
         {items.length === 0 ? (
           <>

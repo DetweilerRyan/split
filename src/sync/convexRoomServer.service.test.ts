@@ -49,7 +49,7 @@ const scheduler = {
 };
 
 /** The browser's drops a silent connection, which nothing here does. */
-const socket = { SocketClass: WebSocket, drop: () => undefined };
+const socket = { SocketClass: WebSocket, onDial: () => undefined, drop: () => undefined };
 
 /** A connection to the room, which asks `askForPass` for its passes. */
 function connect(
@@ -61,7 +61,7 @@ function connect(
 ) {
   const server = connectToConvex(
     { url: inject('convexUrl'), roomId },
-    { askForPass, scheduler, onSilence: vi.fn(), socket, onError: vi.fn() },
+    { askForPass, scheduler, clock: now, onSilence: vi.fn(), socket, onError: vi.fn() },
   );
   onTestFinished(() => server.close());
   return server;

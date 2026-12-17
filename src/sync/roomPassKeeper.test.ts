@@ -15,7 +15,8 @@ function keeper(askForPass: RoomPassDeps['askForPass']) {
       return () => undefined;
     },
   };
-  return { waits, onError, pass: roomPassKeeper({ askForPass, scheduler, onError }) };
+  const clock = vi.fn<() => number>().mockReturnValue(0);
+  return { waits, onError, clock, pass: roomPassKeeper({ askForPass, scheduler, clock, onError }) };
 }
 
 describe('roomPassKeeper', () => {
@@ -54,6 +55,32 @@ describe('roomPassKeeper', () => {
     expect(await Promise.all([pass.next(), pass.next()])).toEqual(['the pass', 'the pass']);
     expect(ask).toHaveBeenCalledTimes(1);
   });
+
+  it('says its pass has expired 3 s before its lifetime ends, whatever the clock says now', async () => {
+    const claims = btoa(JSON.stringify({ iat: 1_000, exp: 1_060 })).replace(/=+$/, '');
+    const token = `head.${claims}.signature`;
+    const { pass, clock } = keeper(() => Promise.resolve({ status: 'issued', token }));
+    clock.mockReturnValue(5);
+    expect(pass.hasExpired()).toBe(false);
+    await pass.next();
+
+    clock.mockReturnValue(57_004);
+    expect(pass.hasExpired()).toBe(false);
+    clock.mockReturnValue(57_005);
+    expect(pass.hasExpired()).toBe(true);
+    await pass.next();
+    expect(pass.hasExpired()).toBe(false);
+  });
+
+  it.each(['the pass', 'head.abcde.signature', `head.${btoa('{}')}.signature`, 'a.bm8.c'])(
+    'never calls a pass expired that doesn’t say how long it lasts: %s',
+    async (token) => {
+      const { pass, clock } = keeper(() => Promise.resolve({ status: 'issued', token }));
+      expect(await pass.next()).toBe(token);
+      clock.mockReturnValue(Number.MAX_SAFE_INTEGER);
+      expect(pass.hasExpired()).toBe(false);
+    },
+  );
 
   it('asks no more once stopped', async () => {
     const ask = vi.fn<RoomPassDeps['askForPass']>().mockRejectedValue(new Error('offline'));
