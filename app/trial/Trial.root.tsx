@@ -6,7 +6,12 @@ import { useEffect, useState } from 'react';
 import { zeroAmount } from '@/domain/money/amount';
 import { createRoomId, roomIdFromUuid, roomUuid } from '@/domain/room/roomId';
 import { sharedRoomIds } from '@/domain/room/sharedRoomIds';
-import { type ConvexRoom, type Here, connectToConvex } from '@/sync/convexRoomServer';
+import {
+  type ConvexRoom,
+  type DroppableSocket,
+  type Here,
+  connectToConvex,
+} from '@/sync/convexRoomServer';
 import { hereKeeper } from '@/sync/hereKeeper';
 import { sessionUserId } from '@/sync/liveblocksAuth';
 import { createRoomCopyStorage } from '@/sync/roomCopyStorage';
@@ -25,6 +30,34 @@ type Open = {
   keeper: ReturnType<typeof hereKeeper<string | null>>;
   phone: string;
 };
+
+/**
+ * A `WebSocket` class for Convex's client, and a way to drop the connection it last opened. A phone
+ * that moves between networks can hold a connection that's dead without knowing. The client waits
+ * 60 s before it doubts one, and a dead one doesn't say it has closed, so `drop` says so for it.
+ */
+function droppableSocket(): DroppableSocket {
+  const opened: { latest: WebSocket | null } = { latest: null };
+  function keep(socket: WebSocket) {
+    opened.latest = socket;
+  }
+  return {
+    SocketClass: class extends WebSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        keep(this);
+      }
+    },
+    drop() {
+      const { latest } = opened;
+      if (latest === null) return;
+      opened.latest = null;
+      latest.onclose?.(new CloseEvent('close', { code: 4000 }));
+      latest.onopen = latest.onmessage = latest.onerror = latest.onclose = null;
+      latest.close();
+    },
+  };
+}
 
 export function Trial() {
   const [log, setLog] = useState<readonly string[]>([]);
@@ -77,6 +110,7 @@ export function Trial() {
             return answer;
           },
           scheduler,
+          socket: droppableSocket(),
           onError: onError('pass'),
         },
       );

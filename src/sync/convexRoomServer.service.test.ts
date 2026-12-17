@@ -46,6 +46,9 @@ function neverWaits(): never {
   throw new Error('A pass was asked for again.');
 }
 
+/** The browser's drops a silent connection, which nothing here does. */
+const socket = { SocketClass: WebSocket, drop: () => undefined };
+
 /** A connection to the room, which asks `askForPass` for its passes. */
 function connect(
   roomId: RoomId,
@@ -56,7 +59,7 @@ function connect(
 ) {
   const server = connectToConvex(
     { url: inject('convexUrl'), roomId },
-    { askForPass, scheduler: { after: neverWaits }, onError: vi.fn() },
+    { askForPass, scheduler: { after: neverWaits }, socket, onError: vi.fn() },
   );
   onTestFinished(() => server.close());
   return server;

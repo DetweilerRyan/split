@@ -1,4 +1,4 @@
-import { ConvexClient } from 'convex/browser';
+import { ConvexClient, type ConvexClientOptions } from 'convex/browser';
 import { makeFunctionReference } from 'convex/server';
 
 import type { RoomId } from '@/domain/room/roomId';
@@ -52,30 +52,11 @@ export type ConvexRoom = RoomServer & {
   readonly close: () => Promise<void>;
 };
 
-/**
- * A `WebSocket` class for Convex's client, and a way to drop the connection it last opened. A phone
- * that moves between networks can hold a connection that's dead without knowing. The client waits
- * 60 s before it doubts one, and a dead one doesn't say it has closed, so `drop` says so for it.
- */
-function droppableSocket() {
-  let latest: WebSocket | null = null;
-  return {
-    socketClass: new Proxy(WebSocket, {
-      construct(target, args: ConstructorParameters<typeof WebSocket>) {
-        latest = new target(...args);
-        return latest;
-      },
-    }),
-    drop(): void {
-      const dead = latest;
-      const tellClient = dead?.onclose;
-      if (dead === null || tellClient === null || tellClient === undefined) return;
-      dead.onopen = dead.onmessage = dead.onerror = dead.onclose = null;
-      dead.close();
-      tellClient.call(dead, new CloseEvent('close', { code: 4000 }));
-    },
-  };
-}
+/** How the connection is made, and dropped when it has gone silent. The root builds it. */
+export type DroppableSocket = {
+  readonly SocketClass: NonNullable<ConvexClientOptions['webSocketConstructor']>;
+  readonly drop: () => void;
+};
 
 /**
  * The server's copy of `roomId`, on the Convex deployment at `url`. The connection is the room's
@@ -84,14 +65,14 @@ function droppableSocket() {
  */
 export function connectToConvex(
   { url, roomId }: { readonly url: string; readonly roomId: RoomId },
-  deps: RoomPassDeps,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `SocketClass` is the type Convex's client takes, whose sockets have handlers to set.
+  deps: RoomPassDeps & { readonly socket: DroppableSocket },
 ): ConvexRoom {
   const pass = roomPassKeeper(deps);
-  const { socketClass, drop } = droppableSocket();
   // Without `initialAuthTokenReuse` the client asks for two passes each time it opens a room.
   const client = new ConvexClient(url, {
     initialAuthTokenReuse: true,
-    webSocketConstructor: socketClass,
+    webSocketConstructor: deps.socket.SocketClass,
   });
   client.setAuth(() => pass.next());
   return {
@@ -112,7 +93,7 @@ export function connectToConvex(
     },
     isConnected: () => client.client.connectionState().isWebSocketConnected,
     hurry: () => pass.hurry(),
-    drop,
+    drop: () => deps.socket.drop(),
     close: () => {
       pass.stop();
       return client.close();

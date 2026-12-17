@@ -26,7 +26,7 @@ export function roomPassKeeper({ askForPass, scheduler, onError }: RoomPassDeps)
   let asking: Promise<string | null> | null = null;
   let stopped = false;
   let waitMs = FIRST_WAIT_MS;
-  let endWait: () => void = () => undefined;
+  let endWait: (() => void) | null = null;
 
   function wait(ms: number) {
     return new Promise<void>((resolve) => {
@@ -66,7 +66,7 @@ export function roomPassKeeper({ askForPass, scheduler, onError }: RoomPassDeps)
     /** Asks again now if it's waiting to, and soon after if that fails, such as once back online. */
     hurry() {
       waitMs = FIRST_WAIT_MS;
-      endWait();
+      endWait?.();
     },
     stop() {
       stopped = true;
