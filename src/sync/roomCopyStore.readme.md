@@ -1,0 +1,42 @@
+# Room copy store
+
+[`roomCopyStore.ts`](roomCopyStore.ts) keeps a phone's copy of a room on the device, and syncs it with a server. The copy merges by [`roomChanges.ts`](../domain/room/roomChanges.readme.md)'s rules. It's a spike, and no screen uses it yet.
+
+## How to use it
+
+```ts
+const store = await openRoomCopy(roomId, {
+  server: connectToConvex(convexUrl),
+  storage: createRoomCopyStorage(window.indexedDB, 'splitsmart-rooms'),
+  newPhoneId: () => crypto.randomUUID(),
+  onError: reportError,
+});
+store.change({ kind: 'join', person, name: 'Ana' });
+store.state().room.people; // Ana, at once, whether or not the phone is online
+```
+
+- **Handle `openRoomCopy` failing.** It does when the device's storage can't be read.
+- **Handle `change` returning false.** The room can't hold the change, such as a blank name, and nothing was recorded.
+- **Ask the person to update the app when `needsUpdate` is true.** A newer app wrote something this one can't read. Changes still show, but may not be saved on the device.
+- **Show that changes aren't sent yet while `synced` is false.**
+- **Make `newPhoneId` random on every call.** Never store what it returns, for the reason `roomChanges.ts`'s README gives.
+- **Share one `connectToConvex` between rooms,** and close it after the stores that use it.
+
+## How it syncs
+
+1. A change shows at once. It's then saved and sent, each in the background.
+2. The store watches the server's version. When either side lacks something, it asks for what it lacks, then sends what the server lacks.
+3. One sync runs at a time. Changes made during one go together in the next.
+4. Each save merges with what's stored, in one transaction, so two tabs of one device keep each other's changes.
+5. A failed save or send goes to `onError`, and is tried again at the next change. A failed send is also tried again when the server's version changes.
+
+## What it can't do
+
+- **Show another tab's change while offline,** until this tab next saves.
+- **Say who's here,** or sync phone to phone. `RoomServer` is the only way in.
+
+## How it's tested
+
+- [`roomCopyStore.test.ts`](roomCopyStore.test.ts) runs it over a fake server and fake storage.
+- [`convexRoomServer.service.test.ts`](convexRoomServer.service.test.ts) runs it against a real Convex backend.
+- [`roomCopyStorage.browser.test.ts`](roomCopyStorage.browser.test.ts) runs its storage on real IndexedDB.

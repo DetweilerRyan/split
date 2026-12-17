@@ -10,6 +10,7 @@ Which folder a module belongs in, mostly under `src/`, and how a module imports 
 | `src/domain/<subject>/`         | Business rules, the receipt's shape and the room document's layout, one folder per subject                                                                       |
 | `src/services/`                 | Code that talks to an outside service                                                                                                                            |
 | `src/sync/`                     | Subscribing to the room's document, the sync providers, and persistence                                                                                          |
+| `convex/`                       | The functions and tables deployed to Convex, as [its README](../../convex/README.md) says                                                                        |
 | `app/`                          | Routes, and each route's own UI in a private folder beside it                                                                                                    |
 | `src/components/`, `src/hooks/` | UI that more than one route uses, `src/components/` indexed in [its README](../../src/components/README.md). A `.gitkeep` keeps a folder with nothing shared yet |
 | `src/components/ui/`            | Generic UI primitives, which may have one user, indexed in [its README](../../src/components/ui/README.md)                                                       |

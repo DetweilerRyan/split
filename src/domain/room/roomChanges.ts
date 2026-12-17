@@ -707,12 +707,30 @@ export type SyncMessage =
   | { readonly kind: 'changes'; readonly changes: readonly SentChange[] }
   | { readonly kind: 'whole'; readonly room: Room };
 
+/** The version in `value`, such as one another copy sent, or null when this app can't read it. */
+export function readVersion(value: unknown): Version | null {
+  return versionSchema.safeParse(value).data ?? null;
+}
+
+/** A run of one phone's changes: those numbered past `after`, up to and including `upTo`. */
+export type ChangeRun = { readonly phone: string; readonly after: number; readonly upTo: number };
+
+/**
+ * The changes a copy at `version` holds that one at `theirs` lacks, as a run for each phone; none
+ * when it lacks nothing. A version it can't read counts as holding none.
+ */
+export function missing(version: Version, theirs: unknown): readonly ChangeRun[] {
+  const held = readVersion(theirs) ?? {};
+  return Object.entries(version).flatMap(([phone, upTo]) => {
+    const after = heldFrom(held, phone);
+    return after < upTo ? [{ phone, after, upTo }] : [];
+  });
+}
+
 /** What `copy` sends a copy whose version is `theirs`; one it can't read counts as holding none. */
 export function messageFor(copy: RoomCopy, theirs: unknown): SyncMessage {
-  const version = versionSchema.safeParse(theirs).data ?? {};
-  const dropped = Object.entries(copy.compacted).some(
-    ([phone, held]) => heldFrom(version, phone) < held,
-  );
+  const version = readVersion(theirs) ?? {};
+  const dropped = missing(copy.compacted, version).length > 0;
   if (dropped) return { kind: 'whole', room: copy.room };
   return {
     kind: 'changes',

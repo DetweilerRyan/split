@@ -37,6 +37,14 @@ esac
     join(cwd, 'test-environment/liveblocksDevServer.ts'),
     "export const LIVEBLOCKS_DEV_SERVER_IMAGE: string = 'example/dev-server@sha256:abc';\n",
   );
+  // The Convex backend's download: records each run, and fails while fail-convex exists.
+  writeFileSync(
+    join(cwd, 'test-environment/prepareConvexBackend.ts'),
+    `import { appendFileSync, existsSync } from 'node:fs';
+appendFileSync('calls', 'convex\\n');
+if (existsSync('fail-convex')) process.exit(1);
+`,
+  );
   const env = { ...process.env, PATH: `${join(cwd, 'bin')}:${process.env.PATH}` };
   function run() {
     return spawnSync('sh', ['scripts/prepare-sandbox.sh'], { cwd, env, encoding: 'utf8' });
@@ -48,7 +56,7 @@ esac
 }
 
 describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
-  it('sets up the dependencies, then pulls the dev server image the end-to-end tests name, once', () => {
+  it("sets up the dependencies, pulls the dev server image the tests name once, then gets Convex's backend", () => {
     const { run, calls } = fixture();
     expect(run()).toMatchObject({
       status: 0,
@@ -61,7 +69,7 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
       stderr: '',
     });
     expect(calls()).toBe(
-      'dependencies\npull --quiet example/dev-server@sha256:abc\ndependencies\n',
+      'dependencies\npull --quiet example/dev-server@sha256:abc\nconvex\ndependencies\nconvex\n',
     );
   });
 
@@ -86,5 +94,11 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
       stdout: "Liveblocks' dev server image pulled.\n",
       stderr: '',
     });
+  });
+
+  it("fails when Convex's backend cannot be downloaded", () => {
+    const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'fail-convex'), '');
+    expect(run()).toMatchObject({ status: 1, stderr: '' });
   });
 });

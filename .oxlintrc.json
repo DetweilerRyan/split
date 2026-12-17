@@ -456,6 +456,12 @@
           // Yjs's shared types, which change in place by design: Y.Doc, and Y.Map and Y.Array,
           // declared YMap and YArray.
           { "from": "package", "package": "yjs", "name": ["Doc", "YMap", "YArray"] },
+          // Convex's database, whose methods Convex declares as mutable properties.
+          {
+            "from": "package",
+            "package": "convex",
+            "name": ["GenericDatabaseReader"]
+          },
           // Where the Liveblocks client is kept, which openRoom sets in place on first use. The
           // composition root passes globalThis, so it survives Fast Refresh (#299).
           { "from": "file", "name": ["RoomCache"], "path": "src/sync/yjsProvider.ts" },

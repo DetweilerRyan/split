@@ -1,0 +1,198 @@
+import {
+  type RoomCopy,
+  type RoomIntent,
+  type ShownRoom,
+  type Version,
+  emptyCopy,
+  isReadable,
+  loadCopy,
+  messageFor,
+  missing,
+  readRoom,
+  readVersion,
+  receive,
+  record,
+} from '@/domain/room/roomChanges';
+import type { RoomId } from '@/domain/room/roomId';
+import { parseJson } from '@/utils/parseJson';
+
+// A phone's copy of a room, kept on the device and synced with a server. roomCopyStore.readme.md
+// says how it syncs, and what a caller must do.
+
+/** A server that holds a copy of each room. Versions and sync messages cross to it as JSON. */
+export type RoomServer = {
+  /** Calls `onVersion` with the room's version now, and each time it changes. Returns a stop. */
+  readonly watchVersion: (
+    roomId: RoomId,
+    onVersion: (version: string) => void,
+    onError: (error: unknown) => void,
+  ) => () => void;
+  /** The server's sync message for a copy at version `theirs`. */
+  readonly messageFor: (roomId: RoomId, theirs: string) => Promise<string>;
+  /** Gives the server a sync message. Waits while offline, and settles once the server has it. */
+  readonly take: (roomId: RoomId, message: string) => Promise<void>;
+};
+
+/** Where the device keeps its copies. */
+export type RoomCopyStorage = {
+  /**
+   * Replaces what's stored for the room with what `change` makes of it, or leaves it when that's
+   * null. Nothing else, another tab included, reads or writes it in between.
+   */
+  readonly update: (roomId: RoomId, change: (stored: unknown) => RoomCopy | null) => Promise<void>;
+};
+
+export type RoomCopyDeps = {
+  readonly server: RoomServer;
+  readonly storage: RoomCopyStorage;
+  /** A new random id, as each load of a copy needs one of its own. */
+  readonly newPhoneId: () => string;
+  /** Told of each failure to save or sync. The store carries on, and tries again at the next change. */
+  readonly onError: (error: unknown) => void;
+};
+
+/** What the phone shows of the room, and of how it's syncing. */
+export type RoomCopyState = {
+  readonly room: ShownRoom;
+  /** Whether the server is known to hold every change this copy does. */
+  readonly synced: boolean;
+  /** Whether a newer app wrote something here that this one can't read, so it must update. */
+  readonly needsUpdate: boolean;
+};
+
+export type RoomCopyStore = {
+  readonly state: () => RoomCopyState;
+  readonly subscribe: (listener: () => void) => () => void;
+  /** Makes the change the person means. False when the room can't hold it, such as a blank name. */
+  readonly change: (intent: RoomIntent) => boolean;
+  /** Stops following the server. Settles once each change is saved; unsent ones are still sent. */
+  readonly close: () => Promise<void>;
+};
+
+/**
+ * A function that runs `job`, one run at a time. A call during a run makes one more run after it,
+ * however many calls there were. Each call's promise settles when no run is left, and never fails.
+ */
+function oneAtATime(job: () => Promise<void>, onError: (error: unknown) => void) {
+  let wanted = false;
+  let running: Promise<void> | null = null;
+  async function run() {
+    while (wanted) {
+      wanted = false;
+      try {
+        await job();
+      } catch (error) {
+        onError(error);
+      }
+    }
+    running = null;
+  }
+  return () => {
+    wanted = true;
+    running ??= run();
+    return running;
+  };
+}
+
+/** `copy` merged with what's stored, which another tab may have changed; null if it's unreadable. */
+function mergedWith(stored: unknown, copy: RoomCopy): RoomCopy | null {
+  const other = stored === undefined ? emptyCopy() : loadCopy(stored);
+  return other === null ? null : receive(copy, messageFor(other, copy.room.version));
+}
+
+/** Whether a server at version `held` is known to hold every change `copy` does. */
+function isHeldBy(held: Version | null, copy: RoomCopy): boolean {
+  return held !== null && missing(copy.room.version, held).length === 0;
+}
+
+/** Opens this device's copy of a room. Fails when the device's storage can't be read. */
+export async function openRoomCopy(
+  roomId: RoomId,
+  { server, storage, newPhoneId, onError }: RoomCopyDeps,
+): Promise<RoomCopyStore> {
+  const phone = newPhoneId();
+  const listeners = new Set<() => void>();
+  let copy = emptyCopy();
+  let serverVersion: Version | null = null;
+  let needsUpdate = false;
+  let state = shown();
+
+  function shown(): RoomCopyState {
+    const synced = isHeldBy(serverVersion, copy);
+    return { room: readRoom(copy.room), synced, needsUpdate };
+  }
+
+  function show() {
+    state = shown();
+    for (const listener of listeners) listener();
+  }
+
+  /** Asks for an update from now on when `unreadable`: an update is the only cure. */
+  function updateIf(unreadable: boolean) {
+    needsUpdate ||= unreadable;
+  }
+
+  async function mergeWithStored() {
+    await storage.update(roomId, (stored) => {
+      const merged = mergedWith(stored, copy);
+      updateIf(merged === null);
+      copy = merged ?? copy;
+      return merged;
+    });
+    show();
+  }
+
+  async function pull(held: Version) {
+    if (missing(held, copy.room.version).length === 0) return;
+    const message = parseJson(await server.messageFor(roomId, JSON.stringify(copy.room.version)));
+    updateIf(!isReadable(message));
+    copy = receive(copy, message);
+    show();
+    void save();
+  }
+
+  async function push(held: Version) {
+    if (isHeldBy(held, copy)) return;
+    await server.take(roomId, JSON.stringify(messageFor(copy, held)));
+  }
+
+  const save = oneAtATime(mergeWithStored, onError);
+  const sync = oneAtATime(async () => {
+    if (serverVersion === null) return;
+    await pull(serverVersion);
+    await push(serverVersion);
+  }, onError);
+
+  await mergeWithStored();
+  const stopWatching = server.watchVersion(
+    roomId,
+    (version) => {
+      serverVersion = readVersion(parseJson(version));
+      updateIf(serverVersion === null);
+      show();
+      void sync();
+    },
+    onError,
+  );
+
+  return {
+    state: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    change(intent) {
+      const next = record(copy, phone, intent);
+      if (next === null) return false;
+      copy = next;
+      show();
+      void save();
+      void sync();
+      return true;
+    },
+    async close() {
+      stopWatching();
+      await save();
+    },
+  };
+}
