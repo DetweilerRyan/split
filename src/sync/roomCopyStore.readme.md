@@ -15,7 +15,7 @@ const store = await openRoomCopy(roomId, {
     },
   ),
   storage: createRoomCopyStorage(window.indexedDB, 'splitsmart-rooms'),
-  newPhoneId: () => crypto.randomUUID(),
+  newPhoneId: sharedRoomIds(randomBytes).phone,
   onError: reportError,
 });
 store.edit({ kind: 'addPerson', person, name: 'Ana' });
