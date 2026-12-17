@@ -1,0 +1,72 @@
+# Shared document
+
+[`sharedDocument.ts`](sharedDocument.ts) holds data that many phones change offline, as copies that merge as equals. Any copy can sync with any other, phone to phone or through a server. It solves the hard parts once: order, races, deletions, syncing and compacting. It knows nothing of what the data means.
+
+Build on it as [`sharedRoom.ts`](../domain/room/sharedRoom.readme.md) does: a module that turns what a person does into writes, and a copy into what a screen shows.
+
+## What a document holds
+
+Choose one of these for each thing the data needs:
+
+| Piece           | Merge rule                                                     | Example                         |
+| :-------------- | :------------------------------------------------------------- | :------------------------------ |
+| **A value**     | The latest write wins                                          | The receipt's title             |
+| **A row**       | Removed for good. New rows list after those their phone listed | A person, an item               |
+| **A row value** | The latest write wins, for each value on its own               | An item's price                 |
+| **A row given** | The earliest add wins, and it never changes                    | A person's colour               |
+| **A link**      | The latest write wins, for each pair of rows                   | Whether a person claims an item |
+
+- **Store values that only make sense together as one value.** For example, a currency and its rate are one object, so a merge never mixes two phones' halves.
+- **Store values that people change separately as separate values.** For example, an item's name and price.
+- **Use a link, not a list of ids,** so two people can claim one item at once.
+
+## How to use it
+
+```ts
+const phone = record(emptyCopy(), phoneId, [
+  { kind: 'addRow', table: 'books', id: 'emma', given: {}, values: { title: 'Emma' } },
+]);
+if (phone !== null) {
+  const server = receive(emptyCopy(), messageFor(phone, {}));
+  readCopy(server).rows('books'); // Emma, as the phone lists her
+}
+```
+
+- **Change a copy with `record`.** Its writes happen together, or not at all. It gives `null` when one can't be made, such as a write to a removed row.
+- **Make a new random phone id each time a copy is loaded, and never store it.** Two changes with one id and number leave copies different for good.
+- **Make each row's id once, at random, where the row is added.**
+- **Sync two copies** by giving `receive` what `messageFor(other, versionOf(mine))` returns. It never throws, whatever arrives.
+- **Ask the person to update when `isReadable(message)` is false.** A newer app sent it. Nothing is lost: the updated app asks for it again.
+- **Parse every value `readCopy` gives, with a fallback.** Any phone may have written anything there.
+- **Store the whole copy.** `loadCopy` gives `null` for one this app can't read, so leave it stored.
+- **Test what you build with `describeMerging`,** as [Merge testing](../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without it.
+
+## What it can't do
+
+- **Keep a rule about the whole document,** such as a cap on a total. Phones that can't hear each other can't keep it. Show the problem instead.
+- **Merge text two people type together.** It keeps one of the two texts.
+- **Say who made a change.** Any phone can write under any id.
+- **Say which write was last by the clock.** The latest write is the one whose phone had heard the most.
+
+## Changing this module
+
+Most needs don't change it. A new value, table, field or link is only a new name.
+
+- **Its parts are in `_shared-document/`:** `stamp.ts` says which write wins, `state.ts` merges, `listOrder.ts` orders rows, `version.ts` finds what's missing, and `write.ts` says what can be written.
+- **Run `npm run test:mutation:merge` after any change.** It plants about 480 bugs here, takes about 5 minutes, and fails when the tests miss too many.
+
+### Add a kind of write
+
+1. Add it to `write.ts`, and say in `stateOfWrite` in `state.ts` what it means as a state.
+2. Merge any new part of the state in `mergeStates` by the latest write, the earliest add, or a flag that never clears.
+3. Add it to `plainDocument.testing.ts`, `races.testing.ts` and [`sharedDocument.merge.property.test.ts`](sharedDocument.merge.property.test.ts).
+4. Follow [Change how a document is stored](#change-how-a-document-is-stored), since the state gained a part.
+
+### Change how a document is stored
+
+1. Raise `FORMAT` in `state.ts`.
+2. Convert the older format in `loadCopy` and `receive`, or let old documents go [while the project is in alpha](../../AGENTS.md#project-stage).
+3. Check that converting two copies then merging them gives what merging then converting gives. Keep each stamp, and never use the clock or a random number.
+4. Keep the test of the older stored copy, and add one for the new format.
+
+The reasons for this design are in [sharedDocument.meta.md](sharedDocument.meta.md). Read it only when changing or questioning the module.

@@ -2,7 +2,7 @@
 
 ## What mutation testing is
 
-Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for the scopes [below](#what-it-runs) only, apart from `npm run test:mutation:property-only`, in [Without the property tests](#without-the-property-tests). Stryker runs only locally, and only when someone [chooses to run it](testing-conventions.md#runs-to-make-only-by-hand).
+Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for the scopes [below](#what-it-runs) and [the shared document](#the-shared-document) only, apart from `npm run test:mutation:property-only`, in [Without the property tests](#without-the-property-tests). Stryker runs only locally, and only when someone [chooses to run it](testing-conventions.md#runs-to-make-only-by-hand).
 
 ## What it runs
 
@@ -42,7 +42,14 @@ Each **scope** has its own Stryker config, threshold, report and results:
 - **Run a mutant of the Stop hook, even one made by hand, only through the commands in this document.** The hook deletes old folders from the system's temporary folder, and runs git, so a mutant could delete anything there, or change the checkout's index. These commands run its tests with a setup file that keeps both in a temporary folder of each test file's own.
 - **The reports** and Stryker's working copy, `.stryker-tmp/`, are gitignored. Leave `.stryker-tmp/` out of any Vitest config.
 
-### Without the property tests
+### The shared document
+
+Run `npm run test:mutation:merge` after changing [`sharedDocument.ts`](../../../src/utils/sharedDocument.readme.md), its private parts or its test kit. It mutates the module and its parts, and runs only their own tests, as [`stryker.merge.config.json`](../../../stryker.merge.config.json) sets. It takes about 5 minutes, and exits non-zero below that file's `thresholds.break`.
+
+- **List the survivors** from its output, which shows each one's change.
+- **Add a test for each survivor that changes what the module does.** Leave the others.
+
+## Without the property tests
 
 To find the mutants [property testing's rule on property-only mutants](property-testing.md#writing-one) asks about:
 

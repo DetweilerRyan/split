@@ -39,6 +39,12 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 - **No test of `build:vercel`:** its only decision is one string comparison of `VERCEL_ENV`. A check after its first production deploy, that `/storybook/index.html` answers 404 there, guards it instead.
 - **What would reopen it:** a preview build that outgrows Vercel's build time or output limits, or a production need for Storybook.
 
+## Convex on previews
+
+- **The account:** on [#448](https://github.com/DetweilerRyan/split/pull/448), on 2026-12-17, the owner said of the Convex account: "i've created one and added to the split project".
+- **Previews only,** this session's choice, until the owner decides who may change a room. Convex's CLI also refuses a production key in a Vercel preview build.
+- **`--typecheck disable` and `--codegen disable`:** the definition of done already checks the types, and the code imports nothing generated.
+
 ## The environment's variables
 
 - **Why the Vercel check,** on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7496331908): the owner said "there's no reason for the app to succesffuly deploy if it can't function."

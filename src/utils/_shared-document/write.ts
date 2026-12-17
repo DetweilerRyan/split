@@ -1,0 +1,85 @@
+import { z } from 'zod';
+
+import { changeStampSchema } from './stamp';
+
+// What a phone writes, and what travels between copies. Every copy, on any version of the app,
+// must read these the same way, so a limit here never changes: sharedDocument.readme.md says how to
+// add a kind of write.
+
+const LONGEST_VALUE = 10_000;
+const LONGEST_ID = 200;
+const MOST_WRITES = 5_000;
+
+/** The name of a value, table, field or link. `__proto__` isn't one, as a record can't hold it. */
+export const nameSchema = z.string().regex(/^[a-z][A-Za-z0-9]{0,39}$/);
+/** A row's id, made once, where the row is added. Any text, so `constructor` is one. */
+export const idSchema = z.string().min(1).max(LONGEST_ID);
+
+export const valueSchema = z
+  .unknown()
+  .refine((value) => value !== undefined && JSON.stringify(value).length <= LONGEST_VALUE);
+export const valuesSchema = z.record(nameSchema, valueSchema).readonly();
+
+const rowRefSchema = z.strictObject({ table: nameSchema, id: idSchema }).readonly();
+/** A row, by its table and its id there. */
+export type RowRef = z.infer<typeof rowRefSchema>;
+
+const addRowShape = {
+  kind: z.literal('addRow'),
+  ...rowRefSchema.unwrap().shape,
+  /** What the row keeps as it was first added, such as a person's colour. */
+  given: valuesSchema,
+  /** The row's values, which `setRow` changes. */
+  values: valuesSchema,
+};
+const plainWrites = [
+  z.strictObject({ kind: z.literal('setValues'), values: valuesSchema }).readonly(),
+  z
+    .strictObject({
+      kind: z.literal('setRow'),
+      ...rowRefSchema.unwrap().shape,
+      values: valuesSchema,
+    })
+    .readonly(),
+  z.strictObject({ kind: z.literal('removeRow'), ...rowRefSchema.unwrap().shape }).readonly(),
+  z
+    .strictObject({
+      kind: z.literal('setLink'),
+      link: nameSchema,
+      from: rowRefSchema,
+      to: rowRefSchema,
+      value: valueSchema,
+    })
+    .readonly(),
+] as const;
+
+const writeSchema = z.discriminatedUnion('kind', [
+  z.strictObject(addRowShape).readonly(),
+  ...plainWrites,
+]);
+/**
+ * One thing a phone does to the document:
+ *
+ * - **`setValues`** sets some of the document's own values.
+ * - **`addRow`** adds a row at the end of its table's list.
+ * - **`setRow`** sets some of a row's values.
+ * - **`removeRow`** removes a row for good, with every link to it.
+ * - **`setLink`** sets the value of a link between two rows, such as whether a person claims an item.
+ */
+export type Write = z.infer<typeof writeSchema>;
+
+const placedWriteSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ ...addRowShape, after: idSchema.nullable() }).readonly(),
+  ...plainWrites,
+]);
+/** A write with the place of the row it adds: after the last row its phone listed. */
+export type PlacedWrite = z.infer<typeof placedWriteSchema>;
+
+export const changeSchema = z
+  .strictObject({
+    at: changeStampSchema,
+    writes: z.array(placedWriteSchema).min(1).max(MOST_WRITES).readonly(),
+  })
+  .readonly();
+/** Writes one phone made together. Every copy takes all of them or none. */
+export type Change = z.infer<typeof changeSchema>;
