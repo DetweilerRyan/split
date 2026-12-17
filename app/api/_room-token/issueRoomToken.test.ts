@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomId } from '@/domain/room/roomId';
 import type { SessionUserId } from '@/domain/user/sessionUserId';
 
-import { ServerNotSetUpError } from '../../_liveblocks/liveblocks';
+import { ServerNotSetUpError } from '../_liveblocks/liveblocks';
 import { type RoomTokenGranter, issueRoomToken } from './issueRoomToken';
 
 const roomId = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
@@ -139,7 +139,7 @@ describe('issuing a room token', () => {
     const response = await issueRoomToken(tokenIssuer, body({ room: roomId, userId }), route);
 
     expect(response.status).toBe(503);
-    expect(await response.text()).toBe("Liveblocks couldn't issue a token. Try again.");
+    expect(await response.text()).toBe("The server couldn't issue a token. Try again.");
     expect(loggedLine(error.mock.calls)).toMatchObject({
       name: 'Error',
       message: 'fetch failed',

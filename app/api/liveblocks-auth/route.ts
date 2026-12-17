@@ -7,12 +7,12 @@ import {
 } from '../_liveblocks/liveblocks';
 import { isRateLimited } from '../_request-limits/rateLimit';
 import { readCapped } from '../_request-limits/readCapped';
-import { type RoomTokenGranter, issueRoomToken } from './_liveblocks-auth-route/issueRoomToken';
+import { type RoomTokenGranter, issueRoomToken } from '../_room-token/issueRoomToken';
 import {
-  type GuardLiveblocksAuthConfig,
-  type GuardLiveblocksAuthDeps,
-  guardLiveblocksAuth,
-} from './_liveblocks-auth-route/liveblocksAuthGuard';
+  type GuardTokenRequestConfig,
+  type GuardTokenRequestDeps,
+  guardTokenRequest,
+} from '../_room-token/roomTokenGuard';
 
 // Issues the Liveblocks token a browser opens a room with, so the browser needs no Liveblocks key
 // of its own. The owner chose tokens over the public key on #237.
@@ -27,7 +27,12 @@ const LIVEBLOCKS_CALL_TIMEOUT_MS = 8_000;
  * The guard's cap on a body, and its limit of 30 token requests a minute for each client. A token
  * request names a room and a user, so a few hundred bytes are plenty.
  */
-const guardConfig: GuardLiveblocksAuthConfig = { maxBodyBytes: 1024, limit: 30, windowMs: 60_000 };
+const guardConfig: GuardTokenRequestConfig = {
+  route: 'liveblocks-auth',
+  maxBodyBytes: 1024,
+  limit: 30,
+  windowMs: 60_000,
+};
 
 // The route is the composition root, so it reads the environment and the clock (#299). It reads
 // the environment on the first request, since `next build` runs without the secret. It names each
@@ -46,14 +51,14 @@ const tokenIssuer: RoomTokenGranter = {
   isNotSetUp: isServerNotSetUp,
 };
 
-const guardDeps: GuardLiveblocksAuthDeps = {
+const guardDeps: GuardTokenRequestDeps = {
   clock: performance,
   readCapped,
   isRateLimited,
 };
 
 export async function POST(request: Request): Promise<Response> {
-  const guarded = await guardLiveblocksAuth(request, guardDeps, guardConfig);
+  const guarded = await guardTokenRequest(request, guardDeps, guardConfig);
   if (guarded.status === 'refused') return guarded.response;
   // The route as Next names it to onRequestError, so this route's own error lines read alike.
   return issueRoomToken(tokenIssuer, guarded.body, {
