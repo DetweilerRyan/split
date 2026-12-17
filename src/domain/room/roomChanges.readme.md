@@ -2,7 +2,7 @@
 
 [`roomChanges.ts`](roomChanges.ts) holds a room as copies that merge as equals: one on each phone, and one on the server. Any copy can sync with any other, phone to phone or through the server. The server's copy only stores and relays. It's a spike for replacing the room's Yjs document, and nothing in the app imports it yet.
 
-[Merge design](https://github.com/DetweilerRyan/split/blob/main/docs/engineering/merge-design.md) holds the rules this module follows.
+[Merge design](../../../docs/engineering/merge-design.md) holds the rules this module follows.
 
 ## How to use it
 
@@ -61,14 +61,14 @@ A later stamp has the higher tick, then the later phone id, then the higher sequ
 
 ## How to change what a room holds
 
-Follow [Change the shape later](https://github.com/DetweilerRyan/split/blob/main/docs/engineering/merge-design.md#change-the-shape-later). In this module:
+Follow [Change the shape later](../../../docs/engineering/merge-design.md#change-the-shape-later). In this module:
 
 - **The format number is `ROOM_FORMAT`.** Raise it when a whole room can hold something new, or hold it differently.
 - **Run converters in `loadCopy`, and on what `receive` takes in,** before their schemas check it. There are none yet.
 
 ## How it's tested
 
-- **[`roomChanges.property.test.ts`](roomChanges.property.test.ts)** generates phones that make changes offline, sync in pairs over a faulty network, and reload having lost their last saves. Its properties check each [production contract](https://github.com/DetweilerRyan/split/blob/main/docs/engineering/merge-design.md#meet-each-production-contract), and a test fails if the generator stops reaching a race.
+- **[`roomChanges.property.test.ts`](roomChanges.property.test.ts)** generates phones that make changes offline, sync in pairs over a faulty network, and reload having lost their last saves. Its properties check each [production contract](../../../docs/engineering/merge-design.md#meet-each-production-contract), and a test fails if the generator stops reaching a race.
 - **[`roomChanges.test.ts`](roomChanges.test.ts)** has examples of each rule, and checks every pair of changes two phones make at once, in every order.
 
 ## Changing this module
