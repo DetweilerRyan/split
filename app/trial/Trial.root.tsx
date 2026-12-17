@@ -142,6 +142,7 @@ export function Trial() {
           },
           scheduler,
           socket: droppableSocket(),
+          onSilence: () => say('no answer: reconnecting'),
           onError: onError('pass'),
         },
       );
@@ -156,10 +157,6 @@ export function Trial() {
       const keeper = hereKeeper<string | null>(mine, {
         say: (person) => server.sayHere(phone, person),
         scheduler,
-        onSilence: () => {
-          say('no answer: reconnecting');
-          server.drop();
-        },
         onError: onError('here'),
       });
       parts.server = server;

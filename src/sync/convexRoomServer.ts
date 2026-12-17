@@ -5,6 +5,7 @@ import type { RoomId } from '@/domain/room/roomId';
 
 import type { RoomServer } from './roomCopyStore';
 import { type RoomPassDeps, roomPassKeeper } from './roomPassKeeper';
+import { silenceWatch } from './silenceWatch';
 
 // The functions convex/rooms.ts exports, by name. Convex can generate these from the deployed
 // functions, but only through its CLI, so a fresh checkout would fail its type check until it ran.
@@ -66,9 +67,16 @@ export type DroppableSocket = {
 export function connectToConvex(
   { url, roomId }: { readonly url: string; readonly roomId: RoomId },
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `SocketClass` is the type Convex's client takes, whose sockets have handlers to set.
-  deps: RoomPassDeps & { readonly socket: DroppableSocket },
+  deps: RoomPassDeps & { readonly socket: DroppableSocket; readonly onSilence: () => void },
 ): ConvexRoom {
   const pass = roomPassKeeper(deps);
+  const silence = silenceWatch({
+    scheduler: deps.scheduler,
+    onSilence: () => {
+      deps.onSilence();
+      deps.socket.drop();
+    },
+  });
   // Without `initialAuthTokenReuse` the client asks for two passes each time it opens a room.
   const client = new ConvexClient(url, {
     initialAuthTokenReuse: true,
@@ -80,22 +88,23 @@ export function connectToConvex(
       const watch = client.onUpdate(versionOf, { roomId }, onVersion, onError);
       return () => watch.unsubscribe();
     },
-    messageFor: (theirs) => client.query(messageFrom, { roomId, theirs }),
+    messageFor: (theirs) => silence.during(client.query(messageFrom, { roomId, theirs })),
     take: async (message) => {
-      await client.mutation(takeMessage, { roomId, message });
+      await silence.during(client.mutation(takeMessage, { roomId, message }));
     },
     watchHere: (onHere, onError) => {
       const watch = client.onUpdate(listHere, { roomId }, onHere, onError);
       return () => watch.unsubscribe();
     },
     sayHere: async (phone, person) => {
-      await client.mutation(sayHere, { roomId, phone, person });
+      await silence.during(client.mutation(sayHere, { roomId, phone, person }));
     },
     isConnected: () => client.client.connectionState().isWebSocketConnected,
     hurry: () => pass.hurry(),
     drop: () => deps.socket.drop(),
     close: () => {
       pass.stop();
+      silence.stop();
       return client.close();
     },
   };

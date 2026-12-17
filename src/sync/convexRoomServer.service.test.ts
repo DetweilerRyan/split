@@ -41,10 +41,12 @@ async function passFor(roomId: RoomId, changes: Readonly<Record<string, string |
   return signJwt({ ...roomPassClaims(roomId, userId, now()), ...changes }, key, crypto.subtle);
 }
 
-/** The server's passes never fail here, so nothing waits to ask again. */
-function neverWaits(): never {
-  throw new Error('A pass was asked for again.');
-}
+const scheduler = {
+  after(ms: number, done: () => void) {
+    const id = setTimeout(done, ms);
+    return () => clearTimeout(id);
+  },
+};
 
 /** The browser's drops a silent connection, which nothing here does. */
 const socket = { SocketClass: WebSocket, drop: () => undefined };
@@ -59,7 +61,7 @@ function connect(
 ) {
   const server = connectToConvex(
     { url: inject('convexUrl'), roomId },
-    { askForPass, scheduler: { after: neverWaits }, socket, onError: vi.fn() },
+    { askForPass, scheduler, onSilence: vi.fn(), socket, onError: vi.fn() },
   );
   onTestFinished(() => server.close());
   return server;

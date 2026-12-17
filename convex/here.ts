@@ -20,7 +20,7 @@ type DataModel = DataModelFromSchemaDefinition<typeof schema>;
 const query: QueryBuilder<DataModel, 'public'> = queryGeneric;
 const mutation: MutationBuilder<DataModel, 'public'> = mutationGeneric;
 
-/** How long after a phone last spoke it counts as gone: two of the 8 s it waits, and some to spare. */
+/** How long after a phone last spoke it counts as gone: three of the 5 s it waits, and some to spare. */
 const GONE_AFTER_MS = 18_000;
 /** The most phones a room lists, and takes off at once. */
 const MOST_PHONES = 100;
