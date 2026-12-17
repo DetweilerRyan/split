@@ -13,14 +13,15 @@ Every such test also follows [Testing conventions](testing-conventions.md). A pr
 ## Simulating the phones
 
 - **Simulate the network, not the library.** Generate phones that make changes, send them and hear back, each as its own step.
-- **Start every run from a room every phone has heard,** with people and items in it. A run that starts empty spends its changes setting the table, and rarely races two phones on one row.
+- **Start most runs from a room every phone has heard,** with people and items in it. A run that starts empty spends its changes setting the table, and rarely races two phones on one row. Start some from nothing, so two people can each join first.
 - **Generate rounds of offline changes.** In each round, each phone makes a few changes without hearing the others, then some phones send and some hear back.
   - **Make sending and hearing optional in each round,** so a phone can stay offline across rounds.
   - **Keep a free walk of single steps beside the rounds,** for orders rounds don't make. For example, a phone hears in the middle of another's burst.
 - **Deliver what the real network can deliver:** in any order, more than once, late, cut short, and passed on by another phone.
 - **Sync copies in pairs, phone to phone as well as through the server,** when the design lets phones sync directly.
 - **Let any copy drop its log at any step,** when the design compacts.
-- **Generate the faults the design assumes away,** such as two tabs on one phone, or a reload between sending and hearing back. Then either handle each one, or keep a test that shows the code relies on its assumption.
+- **Reload phones from a copy they stored some steps ago,** as when their last saves failed, then let them write again.
+- **Generate the faults the design assumes away,** such as an id added twice, or two tabs sharing a writer id. Then either handle each one, or keep a test that shows the code relies on its assumption.
 - **Make phones pick the same row often.** Choose among few people and items, and give the table's most common changes more weight.
 - **Generate a written value as given, not as a toggle of what the phone sees.** Two phones that see the same room toggle the same way, so they never write opposite values.
 - **Store the state between steps the way it's stored for real.** For example, pass a database document through JSON, or Yjs's state through an encoded update.
@@ -30,9 +31,10 @@ For example, in each round every phone makes up to four changes. A shuffled subs
 ## What each run checks
 
 - **Check the merge laws.** Each catches a different bug:
-  - every phone reads the same room once each has heard the others;
+  - every phone reads the same room once each has heard the others, through the server and without it;
   - a change that arrives twice changes nothing;
   - changes made at once read the same whichever order they arrive in.
+- **Compare what a person sees, as well as the state.** Two equal states can list rows in a different order.
 - **Check each business rule against an answer the generator knows,** such as the latest-stamped write to each row in the log. A merge that applies the wrong rule the same way everywhere still passes the merge laws.
 - **Check the state's own invariants after every step,** on the server and on every phone, not only once the run ends. For example: every claim points at a person and an item the room still lists.
 - **Check that a rebuild from the full log equals the state kept as changes arrive,** wherever the code keeps both.
@@ -46,11 +48,19 @@ For example, in each round every phone makes up to four changes. A shuffled subs
   - **Compact safely:** check that a copy receiving sent changes reads the same as a whole-state merge of the two copies.
   - **Grow with the rows:** rewrite one value hundreds of times, and check the stored size grows by digits only.
   - **Stay fast:** build a room far larger than a real one, such as 1,000 people, within the default test timeout.
-  - **Check each change on its own:** generate ill-formed values, and check that the phone's later changes still apply.
-  - **Skip what it doesn't know:** apply a change of a kind the code doesn't name, read from JSON.
-  - **Never reuse a writer id:** merge two writes that share a stamp, in both orders.
+  - **Check each change on its own:** replace each field in turn with any JSON value. Check that nothing throws, and that honest changes beside it still apply.
+  - **Hold what it can't read:** rename some kinds as an older app would meet them, and store the copy. Restore the names, load it, and check it ends where an updated copy did.
+  - **Never reuse a writer id:** reload a phone that lost its saves, and check its later changes and its lost ones both survive.
+  - **Say when a change is refused:** try one value past each limit.
   - **Store exactly:** pass every copy through its storage format between steps.
-- **Plant one bug for each contract,** and check its test fails. List the bugs, and which tests caught each, in the pull request.
+- **Plant at least one bug for each contract, and one for each limit and guard,** and check a test fails. List the bugs, and which tests caught each, in the pull request.
+  - **Name each contract with no planted bug** there too.
+  - **Don't call a surviving bug harmless until a search for an input that shows it has failed.**
+
+## Testing a change of shape
+
+- **Check that each upgrade agrees with the merge,** over generated pairs of copies: merging two upgraded rooms equals upgrading the two merged.
+- **Keep a stored room and a change of every released kind as a fixture,** written by the app that released it. Check that each still loads.
 
 ## Every pair, not a sample
 
