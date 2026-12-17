@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { changeStampSchema } from './stamp';
+import { versionSchema } from './version';
 
 // What a phone writes, and what travels between copies. Every copy, on any version of the app,
 // must read these the same way, so a limit here never changes: sharedDocument.readme.md says how to
@@ -9,6 +10,8 @@ import { changeStampSchema } from './stamp';
 const LONGEST_VALUE = 10_000;
 const LONGEST_ID = 200;
 const MOST_WRITES = 5_000;
+/** The most other phones whose writes one change says it replaces. */
+export const MOST_SEEN = 64;
 
 /** The name of a value, table, field or link. `__proto__` isn't one, as a record can't hold it. */
 export const nameSchema = z.string().regex(/^[a-z][A-Za-z0-9]{0,39}$/);
@@ -78,6 +81,11 @@ export type PlacedWrite = z.infer<typeof placedWriteSchema>;
 export const changeSchema = z
   .strictObject({
     at: changeStampSchema,
+    /**
+     * What these writes replace: for each other phone whose writes they're made over, how many of
+     * that phone's changes the writer had heard. A copy takes the change once it has heard them too.
+     */
+    saw: versionSchema.refine((saw) => Object.keys(saw).length <= MOST_SEEN),
     writes: z.array(placedWriteSchema).min(1).max(MOST_WRITES).readonly(),
   })
   .readonly();

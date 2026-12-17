@@ -1,6 +1,9 @@
 import { type SharedCopy, readCopy } from '@/utils/sharedDocument';
 
-import type { PlacedWrite } from './write';
+import { type Cell, shownIn } from './cell';
+import type { Stamp } from './stamp';
+import type { Version } from './version';
+import type { Change, PlacedWrite } from './write';
 
 // What a document should say, worked out a second way that's too plain to get wrong, for a merge
 // test to compare a copy with.
@@ -80,10 +83,85 @@ export function saidBy(copy: SharedCopy): ReturnType<typeof plainDocument> {
     ),
     links: new Map(
       Object.entries(copy.state.links).flatMap(([link, ends]) =>
-        Object.entries(ends).map(([joined, { value }]) => {
-          return [joined.replace('[', `[${JSON.stringify(link)},`), value] as const;
+        Object.entries(ends).map(([joined, cell]) => {
+          return [joined.replace('[', `[${JSON.stringify(link)},`), shownIn(cell)] as const;
         }),
       ),
     ),
   };
+}
+
+/** A write of one value, and the change it came in. */
+type OneWrite = { readonly place: string; readonly at: Stamp; readonly knew: Version };
+
+/** The value of one link, one row or the document itself that each write is of. */
+function placesOf(write: PlacedWrite): readonly string[] {
+  switch (write.kind) {
+    case 'setValues':
+      return Object.keys(write.values).map((name) => JSON.stringify([name]));
+    case 'addRow':
+    case 'setRow':
+      return Object.keys(write.values).map((name) => JSON.stringify([write.table, write.id, name]));
+    case 'setLink': {
+      const { link, from, to } = write;
+      return [JSON.stringify([link, from.table, from.id, to.table, to.id])];
+    }
+    case 'removeRow':
+      return [];
+  }
+}
+
+/** Whether the phone that wrote `b` had heard `a`, or made it. */
+function knewOf(b: OneWrite, a: OneWrite): boolean {
+  if (a.at.phone === b.at.phone && a.at.seq === b.at.seq) return b.at.write > a.at.write;
+  return (b.knew[a.at.phone] ?? 0) >= a.at.seq;
+}
+
+function label({ phone, seq, write }: Stamp): string {
+  return [phone, seq, write].join(' ');
+}
+
+/**
+ * The writes of each value that none has replaced, worked out from what each phone knew when it
+ * wrote: those no later write of the value knew of.
+ */
+export function plainCompeting(
+  heard: readonly { readonly change: Change; readonly knew: Version }[],
+): ReadonlyMap<string, readonly string[]> {
+  const all = heard.flatMap(({ change, knew }) =>
+    change.writes.flatMap((write, index) =>
+      placesOf(write).map((place) => ({ place, at: { ...change.at, write: index }, knew })),
+    ),
+  );
+  const places = Map.groupBy(all, ({ place }) => place);
+  return new Map(
+    [...places].map(([place, writes]) => [
+      place,
+      writes
+        .filter((write) => !writes.some((other) => other !== write && knewOf(other, write)))
+        .map(({ at }) => label(at))
+        .toSorted(),
+    ]),
+  );
+}
+
+/** The writes `copy` holds of each value, in the form `plainCompeting` gives. */
+export function competingIn(copy: SharedCopy): ReadonlyMap<string, readonly string[]> {
+  const { values, tables, links } = copy.state;
+  const cells: readonly (readonly [string, Cell])[] = [
+    ...Object.entries(values).map(([name, cell]) => [JSON.stringify([name]), cell] as const),
+    ...Object.entries(tables).flatMap(([table, rows]) =>
+      Object.entries(rows).flatMap(([key, row]) =>
+        Object.entries(row.values).map(
+          ([name, cell]) => [JSON.stringify([table, key.slice('id:'.length), name]), cell] as const,
+        ),
+      ),
+    ),
+    ...Object.entries(links).flatMap(([link, ends]) =>
+      Object.entries(ends).map(
+        ([joined, cell]) => [joined.replace('[', `[${JSON.stringify(link)},`), cell] as const,
+      ),
+    ),
+  ];
+  return new Map(cells.map(([place, cell]) => [place, cell.map(({ at }) => label(at)).toSorted()]));
 }

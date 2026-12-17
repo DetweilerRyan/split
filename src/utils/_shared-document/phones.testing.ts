@@ -104,7 +104,7 @@ function drawFrom(numbers: readonly number[]) {
   };
 }
 
-function shuffled<T>(list: readonly T[], seed: number): readonly T[] {
+export function shuffled<T>(list: readonly T[], seed: number): readonly T[] {
   return list
     .map((item, index) => ({ item, key: (Math.imul(index + 1, 2_654_435_761) ^ seed) >>> 0 }))
     .toSorted((a, b) => a.key - b.key)
