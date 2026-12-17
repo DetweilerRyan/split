@@ -1,13 +1,13 @@
 // How the browser gets the Liveblocks token it opens a room with: it asks the app's own token
 // route, naming the room and its session user id, so it needs no Liveblocks key of its own.
 
-import { z } from 'zod';
-
 import {
   type SessionUserId,
   createSessionUserId,
   parseSessionUserId,
 } from '@/domain/user/sessionUserId';
+
+import { type RoomTokenFetch, requestRoomToken } from './roomToken';
 
 /** The app's route that issues Liveblocks tokens. */
 export const LIVEBLOCKS_AUTH_PATH = '/api/liveblocks-auth';
@@ -49,49 +49,28 @@ export function sessionUserId(deps: SessionUserIdDeps): SessionUserId {
   return made;
 }
 
-/** What the token route answers with a token. */
-const issuedToken = z.object({ token: z.string() });
-
 /** What Liveblocks' client takes from an auth callback when the request is refused for good. */
 type Forbidden = { readonly error: 'forbidden'; readonly reason: string };
 
 /** What the auth callback reaches outside itself for. The composition root passes the real ones. */
 export type LiveblocksAuthEndpointDeps = SessionUserIdDeps & {
   /** Sends the request for a token, as the browser's `fetch` does. */
-  readonly fetch: (
-    url: string,
-    init: {
-      readonly method: 'POST';
-      readonly headers: Readonly<Record<string, string>>;
-      readonly body: string;
-    },
-  ) => Promise<Pick<Response, 'ok' | 'status' | 'text' | 'json'>>;
+  readonly fetch: RoomTokenFetch;
 };
 
 /**
  * Liveblocks' auth callback: it asks the token route for a token for `room`, through `deps`.
- * A 4xx answer other than 429 is refused for good, and Liveblocks' client stops trying. Any other
- * failure rejects, and the client tries again later.
+ * When the route refuses for good, Liveblocks' client stops trying. Any other failure rejects, and
+ * the client tries again later.
  */
 export function liveblocksAuthEndpoint(deps: LiveblocksAuthEndpointDeps) {
   return async (room?: string): Promise<{ readonly token: string } | Forbidden> => {
-    const response = await deps.fetch(LIVEBLOCKS_AUTH_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        room,
-        userId: sessionUserId(deps),
-      }),
+    const answer = await requestRoomToken(deps.fetch, LIVEBLOCKS_AUTH_PATH, {
+      room,
+      userId: sessionUserId(deps),
     });
-    // Asking again won't change a 4xx answer, except a 429, which says to wait.
-    if (response.status >= 400 && response.status < 500 && response.status !== 429) {
-      return { error: 'forbidden', reason: await response.text() };
-    }
-    if (!response.ok) {
-      throw new Error(
-        `The token route answered "${String(response.status)}" with ${JSON.stringify(await response.text())}.`,
-      );
-    }
-    return issuedToken.parse(await response.json());
+    return answer.status === 'issued'
+      ? { token: answer.token }
+      : { error: 'forbidden', reason: answer.reason };
   };
 }

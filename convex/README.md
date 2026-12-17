@@ -14,8 +14,20 @@ A phone calls these through [`connectToConvex`](../src/sync/convexRoomServer.ts)
 | `rooms:message` | Gives a phone what it lacks: single changes, or the whole state when it's over 500 changes behind or the server lacks them one by one  |
 | `rooms:take`    | Merges what a phone sends, in one transaction. It skips what it already has or can't read; only a room id that isn't one makes it fail |
 
+Each fails for a phone without a pass that opens the room.
+
+## Who may open a room
+
+Anyone with a room's link, as before. A phone asks our own server, at `/api/room-pass`, for a pass to that one room. The server signs it, and limits how often each IP address asks. Convex checks it on every call.
+
+- **A pass lasts an hour.** [`connectToConvex`](../src/sync/convexRoomServer.ts) gets the next one, and keeps asking while the phone is offline.
+- **What it says is in [`roomPass.ts`](../src/domain/room/roomPass.ts),** which the server and Convex share.
+- **[`auth.config.ts`](auth.config.ts) checks the signature, the issuer, the audience and the expiry.** `checkPass` in [`rooms.ts`](rooms.ts) checks the room.
+- **[Deployment](../docs/engineering/deployment.md#setting-up-the-keys) says how to set up its keys.**
+
 ## Rules
 
+- **Call `checkPass` first in every function a phone can call,** with the room's id it gave. Convex runs a function without a pass too. Then add the function to the service tests' `calls`, which call each with bad passes.
 - **Deploy the functions before the app,** so the server can read what new phones send. An older server ignores what it can't read, and phones send it again once it's updated. That happens only with a new kind of write or a new stored format.
 - **Store states and changes as JSON text.** Convex refuses some field names, and an item's id may be any text.
 - **Import nothing from Convex's generated code.** `convex/_generated/` isn't committed, so a fresh checkout must type-check without it.
@@ -24,7 +36,7 @@ A phone calls these through [`connectToConvex`](../src/sync/convexRoomServer.ts)
 
 ## What it can't do yet
 
-- **Tell who sends a change.** Anyone with a room's id can read it, and write under any phone's id.
+- **Tell who sends a change.** A pass shows that a phone has the room's link, not who holds the phone. So anyone with the link can read the room, and write under any phone's id.
 - **Hold a room over 1 MiB.** Convex refuses a larger document, so `take` fails, and phones keep the change unsent. Twenty people who each claim all of 200 items come close.
 - **Delete old rooms.** Every room stays until deleted by hand.
 
