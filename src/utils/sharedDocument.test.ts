@@ -126,6 +126,16 @@ describe('record', () => {
   });
 });
 
+describe('what a change leaves alone', () => {
+  it('stays the same object, so a screen can tell what changed', () => {
+    const before = shelf.state.tables.books!;
+    const after = written(shelf, 'b', [setTitle('dune', 'Dune')]).state.tables.books!;
+
+    expect(after['id:emma']).toBe(before['id:emma']);
+    expect(after['id:dune']).not.toBe(before['id:dune']);
+  });
+});
+
 describe('what a removal leaves', () => {
   it('is nothing the row held, nor any link to it', () => {
     const read: Write = {
@@ -143,18 +153,26 @@ describe('what a removal leaves', () => {
 
 describe('receive', () => {
   const at = { tick: 5, phone: 'b', seq: 1 };
-  const good = { at, writes: [setTitle('emma', 'Emma!')] };
+  const good = { at, saw: {}, writes: [setTitle('emma', 'Emma!')] };
 
   it.each([
     ['nothing', null],
     ['text', 'a change'],
     ['no stamp', { writes: good.writes }],
+    ['no word of what it replaces', { at, writes: good.writes }],
     ['a tick past the highest', { ...good, at: { ...at, tick: 2 ** 53 } }],
     ['a phone that isn’t one', { ...good, at: { ...at, phone: '__proto__' } }],
-    ['a kind of write it doesn’t know', { at, writes: [{ kind: 'moveRow', id: 'emma' }] }],
-    ['a field it doesn’t know', { at, writes: [{ ...setTitle('emma', 'x'), locale: 'fr' }] }],
+    ['a kind of write it doesn’t know', { at, saw: {}, writes: [{ kind: 'moveRow', id: 'emma' }] }],
+    [
+      'a field it doesn’t know',
+      { at, saw: {}, writes: [{ ...setTitle('emma', 'x'), locale: 'fr' }] },
+    ],
   ])('takes the rest of a message that has %s in place of a change', (_what, bad) => {
-    const next = { at: { tick: 6, phone: 'c', seq: 1 }, writes: [setTitle('dune', 'Dune')] };
+    const next = {
+      at: { tick: 6, phone: 'c', seq: 1 },
+      saw: {},
+      writes: [setTitle('dune', 'Dune')],
+    };
     const copy = receive(shelf, { kind: 'changes', changes: [bad, next] });
 
     expect(versionOf(copy)).toStrictEqual({ a: 2, c: 1 });
@@ -171,7 +189,7 @@ describe('receive', () => {
 
   it('keeps a write that comes before the row it’s about, and shows it once the row does', () => {
     const [add, , title] = written(shelf, 'a', [setTitle('emma', 'Emma!')]).log;
-    const early = { at: { tick: 9, phone: 'b', seq: 1 }, writes: title!.writes };
+    const early = { at: { tick: 9, phone: 'b', seq: 1 }, saw: {}, writes: title!.writes };
     const copy = receive(emptyCopy(), { kind: 'changes', changes: [early] });
 
     expect(books(copy)).toStrictEqual([]);
@@ -183,7 +201,7 @@ describe('receive', () => {
   it('keeps a row as it was first added, whichever add comes first', () => {
     function adding(phone: string, tick: number) {
       const row = { ...addBook('kim'), given: { by: phone }, after: null };
-      return { at: { tick, phone, seq: 1 }, writes: [row] };
+      return { at: { tick, phone, seq: 1 }, saw: {}, writes: [row] };
     }
     const adds = [adding('early', 1), adding('late', 2)];
 
@@ -196,12 +214,12 @@ describe('receive', () => {
   it('changes nothing when a whole state isn’t one this app can read', () => {
     const { state } = shelf;
     const messages = [
-      { kind: 'whole', state: { ...state, format: 2 } },
+      { kind: 'whole', state: { ...state, format: 3 } },
       { kind: 'whole', state: { ...state, more: {} } },
       { kind: 'whole', state: { ...state, version: { a: 2 ** 53 } } },
       ...['not a link', '[ "books","emma","books","dune"]', '["books","emma"]'].map((key) => ({
         kind: 'whole',
-        state: { ...state, links: { read: { [key]: { value: 1, at: { ...at, write: 0 } } } } },
+        state: { ...state, links: { read: { [key]: [{ value: 1, at: { ...at, write: 0 } }] } } },
       })),
       { kind: 'delta', state },
       undefined,
@@ -228,7 +246,7 @@ describe('receive', () => {
   });
 
   it('lists a row a hostile phone puts after itself', () => {
-    const self = { at, writes: [{ ...addBook('kim'), after: 'kim' }] };
+    const self = { at, saw: {}, writes: [{ ...addBook('kim'), after: 'kim' }] };
 
     expect(books(receive(shelf, { kind: 'changes', changes: [self] }))).toContain('kim');
   });
@@ -236,6 +254,7 @@ describe('receive', () => {
   it('lists every row when a hostile phone puts the first after the last', () => {
     const ring = {
       at: { tick: 1, phone: '0', seq: 1 },
+      saw: {},
       writes: [{ ...addBook('emma'), after: 'dune' }],
     };
 
@@ -247,7 +266,7 @@ describe('receive', () => {
 
   describe('when two phones wrongly use one id, so two writes share a stamp', () => {
     function receiving(...writes: readonly object[]): SharedCopy {
-      return receive(emptyCopy(), { kind: 'changes', changes: [{ at, writes }] });
+      return receive(emptyCopy(), { kind: 'changes', changes: [{ at, saw: {}, writes }] });
     }
     function bothWays(a: SharedCopy, b: SharedCopy): readonly SharedCopy[] {
       return [receive(a, messageFor(compact(b), {})), receive(b, messageFor(compact(a), {}))];
@@ -265,6 +284,16 @@ describe('receive', () => {
       );
 
       expect(new Set(kept.flat().map((room) => (room as { readonly x: number }).x)).size).toBe(1);
+    });
+
+    it('drops what each wrote that the other didn’t, and every copy still loads, the same', () => {
+      const [one, two] = bothWays(
+        receiving({ kind: 'setValues', values: { room: 'Hall' } }),
+        receiving({ kind: 'setValues', values: { shelf: 'Top' } }),
+      );
+
+      expect(one!.state).toStrictEqual(two!.state);
+      expect(loadCopy(one)).toStrictEqual(one);
     });
 
     it('keeps the same first add of a row on every copy', () => {
@@ -288,13 +317,104 @@ describe('receive', () => {
   });
 });
 
+describe('writes of one value made at once', () => {
+  function titled(copy: SharedCopy) {
+    return readCopy(copy).rows('books')[0]?.values.title;
+  }
+  /** How many writes of Emma's title `copy` holds. */
+  function competing(copy: SharedCopy): number {
+    return copy.state.tables.books?.['id:emma']?.values.title?.length ?? 0;
+  }
+  function phoneName(n: number): string {
+    return `p${String(n).padStart(3, '0')}`;
+  }
+  /** A shelf on which `count` phones have each named Emma without hearing the others. */
+  function flooded(count: number): SharedCopy {
+    const changes = Array.from({ length: count }, (_, n) =>
+      written(shelf, phoneName(n), [setTitle('emma', n)]).log.at(-1)!,
+    );
+    return receive(shelf, { kind: 'changes', changes });
+  }
+
+  it('all stay, though one shows, until a phone that has heard them writes', () => {
+    const both = flooded(2);
+    const after = written(both, 'c', [setTitle('emma', 'Settled')]);
+
+    expect([competing(both), titled(both)]).toStrictEqual([2, 1]);
+    expect([competing(after), titled(after)]).toStrictEqual([1, 'Settled']);
+  });
+
+  it('don’t come back from a copy that hasn’t heard they were replaced', () => {
+    const both = flooded(2);
+    const after = written(both, 'c', [setTitle('emma', 'Settled')]);
+
+    for (const message of [messageFor(compact(both), {}), messageFor(both, {})]) {
+      expect(receive(after, message).state).toStrictEqual(after.state);
+    }
+    expect(receive(both, messageFor(compact(after), {})).state).toStrictEqual(after.state);
+  });
+
+  it('never stop the next write, however many there are, and go 64 phones at a time', () => {
+    const crowd = flooded(150);
+    const once = written(crowd, 'zoe', [setTitle('emma', 'Once')]);
+    const twice = written(once, 'zoe', [setTitle('emma', 'Twice')]);
+    const thrice = written(twice, 'zoe', [setTitle('emma', 'Thrice')]);
+
+    // Zoe's own write is always the only one of hers.
+    expect([crowd, once, twice, thrice].map(competing)).toStrictEqual([150, 87, 23, 1]);
+    expect([once, twice, thrice].map(titled)).toStrictEqual(['Once', 'Twice', 'Thrice']);
+    // The latest go first, so what's left beside a new write is the oldest.
+    const left = twice.state.tables.books?.['id:emma']?.values.title?.map(({ at }) => at.phone);
+    expect(left).toContain('p000');
+    expect(left).not.toContain('p149');
+  });
+
+  const at = { tick: 9, phone: 'b', seq: 1 };
+  const writes = [setTitle('emma', 'Emma!')];
+
+  it('are replaced only by a change this copy can follow, and hold up no other phone', () => {
+    const early = { at, saw: { c: 1 }, writes };
+    const other = { at: { ...at, phone: 'd' }, saw: {}, writes: [setTitle('dune', 'Dune')] };
+    const copy = receive(shelf, { kind: 'changes', changes: [early, other] });
+
+    expect(versionOf(copy)).toStrictEqual({ a: 2, d: 1 });
+    expect(isReadable({ kind: 'changes', changes: [early] })).toBe(true);
+  });
+
+  it('are named by no more than 64 phones in one change', () => {
+    function seeing(count: number) {
+      const saw = Object.fromEntries(Array.from({ length: count }, (_, n) => [phoneName(n), 1]));
+      return isReadable({ kind: 'changes', changes: [{ at, saw, writes }] });
+    }
+
+    expect([seeing(64), seeing(65)]).toStrictEqual([true, false]);
+  });
+
+  it('leave a write that has heard one at the highest tick to replace it at once', () => {
+    const highest = { at: { ...at, tick: Number.MAX_SAFE_INTEGER, phone: 'z' }, saw: {}, writes };
+    const copy = receive(shelf, { kind: 'changes', changes: [highest] });
+
+    expect(titled(written(copy, 'a', [setTitle('emma', 'Mine')]))).toBe('Mine');
+  });
+
+  it('are taken however the changes that replace them are stamped', () => {
+    const tick = Number.MAX_SAFE_INTEGER;
+    const first = { at: { tick, phone: 'z', seq: 1 }, saw: {}, writes };
+    const second = { at: { tick, phone: 'b', seq: 1 }, saw: { a: 2, z: 1 }, writes };
+    const copy = receive(shelf, { kind: 'changes', changes: [second, first] });
+
+    expect(versionOf(copy)).toStrictEqual({ a: 2, b: 1, z: 1 });
+    expect(competing(copy)).toBe(1);
+  });
+});
+
 describe('isReadable', () => {
   const at = { tick: 5, phone: 'b', seq: 1 };
 
   it('says no to a change a newer app made, and takes it once this app knows it', () => {
     const message = {
       kind: 'changes',
-      changes: [...shelf.log, { at, writes: [{ kind: 'moveRow' }] }],
+      changes: [...shelf.log, { at, saw: {}, writes: [{ kind: 'moveRow' }] }],
     };
 
     expect(isReadable(message)).toBe(false);
@@ -359,6 +479,15 @@ describe('a document that lasts', () => {
     // Only the tick, sequence number and version grow, by two digits each where they're written.
     expect(sizeAfter(200) - sizeAfter(1)).toBeLessThanOrEqual(12);
   });
+
+  it('stays the same size however many phones rewrite a value in turn', () => {
+    const copy = Array.from({ length: 40 }, (_, n) => `p${String(n % 4)}`).reduce(
+      (before, phone, n) => written(before, phone, [setTitle('emma', n)]),
+      shelf,
+    );
+
+    expect(copy.state.tables.books?.['id:emma']?.values.title).toHaveLength(1);
+  });
 });
 
 describe('what phones have already stored', () => {
@@ -394,12 +523,53 @@ describe('what phones have already stored', () => {
     compacted: { a: 2 },
   };
 
+  it('reads no copy from format 1, which only test deployments ever stored', () => {
+    expect(loadCopy(storedByFormat1)).toBeNull();
+  });
+
+  const otherAt = { tick: 2, phone: 'b', seq: 1, write: 0 };
+  const storedByFormat2 = {
+    state: {
+      format: 2,
+      version: { a: 2, b: 2 },
+      tick: 3,
+      // Two phones named the room at once.
+      values: {
+        room: [
+          { value: 'Hall', at },
+          { value: 'Study', at: otherAt },
+        ],
+      },
+      tables: {
+        books: {
+          'id:emma': {
+            added: { after: null, given: { by: 'Austen' }, at: { ...at, write: 1 } },
+            values: { title: [{ value: 'Emma', at: { ...at, write: 1 } }] },
+            removed: false,
+          },
+          'id:dune': { added: { after: 'emma', given: {}, at }, values: {}, removed: true },
+        },
+      },
+      links: {
+        read: { '["books","emma","readers","ana"]': [{ value: true, at: { ...at, tick: 2 } }] },
+      },
+    },
+    log: [
+      {
+        at: { tick: 3, phone: 'b', seq: 2 },
+        saw: { a: 1 },
+        writes: [{ kind: 'setRow', table: 'books', id: 'emma', values: {} }],
+      },
+    ],
+    compacted: { a: 2, b: 1 },
+  };
+
   it('still loads, and says the same', () => {
-    const copy = loadCopy(storedByFormat1)!;
+    const copy = loadCopy(storedByFormat2)!;
     const view = readCopy(copy);
 
-    expect(copy).toStrictEqual(storedByFormat1);
-    expect(view.values).toStrictEqual({ room: 'Hall' });
+    expect(copy).toStrictEqual(storedByFormat2);
+    expect(view.values).toStrictEqual({ room: 'Study' });
     expect(view.rows('books')).toStrictEqual([
       { id: 'emma', given: { by: 'Austen' }, values: { title: 'Emma' } },
     ]);
@@ -411,7 +581,7 @@ describe('what phones have already stored', () => {
     );
   });
 
-  it.each([null, undefined, 'a copy', {}, { ...storedByFormat1, more: 1 }])(
+  it.each([null, undefined, 'a copy', {}, { ...storedByFormat2, more: 1 }])(
     'reads no copy from %j',
     (value) => {
       expect(loadCopy(value)).toBeNull();

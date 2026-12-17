@@ -2,28 +2,34 @@ import { z } from 'zod';
 
 import { parseJson } from '@/utils/parseJson';
 
-import { type Stamp, type Stamped, earlier, later, stampSchema } from './stamp';
-import { mergeVersions, versionSchema } from './version';
+import {
+  type Cell,
+  cellSchema,
+  changeKey,
+  joinCells,
+  notReplacedBy,
+  replacedIn,
+  sawIn,
+} from './cell';
+import { type Stamp, type Stamped, earlier, stampSchema } from './stamp';
+import { type Version, mergeVersions, versionSchema } from './version';
 import {
   type Change,
   type PlacedWrite,
   type RowRef,
+  type Write,
   idSchema,
   nameSchema,
-  valueSchema,
   valuesSchema,
 } from './write';
 
 // What a copy knows, and how two copies' knowledge merges. Each part merges by one of three rules:
-// the latest write wins, the earliest add wins, or a removal never clears. Each rule gives one
-// answer in any order and grouping, and so does all of it.
+// a write stays until one that had heard it replaces it, the earliest add wins, or a removal never
+// clears. Each rule gives one answer in any order and grouping, and so does all of it.
 
 /** The layout of a stored document. Raise it when an older app would misread a new one. */
-const FORMAT = 1;
+const FORMAT = 2;
 
-const cellSchema = z.strictObject({ value: valueSchema, at: stampSchema }).readonly();
-/** A value, and when it was written. The latest write wins. */
-export type Cell = z.infer<typeof cellSchema>;
 const cellsSchema = z.record(nameSchema, cellSchema).readonly();
 
 const rowSchema = z
@@ -140,7 +146,7 @@ function either<T extends Stamped>(a: T | null, b: T | null, pick: (a: T, b: T) 
 function mergeRows(a: Row, b: Row): Row {
   return {
     added: either(a.added, b.added, earlier),
-    values: mergeTables([a.values, b.values], later),
+    values: mergeTables([a.values, b.values], joinCells),
     removed: a.removed || b.removed,
   };
 }
@@ -169,11 +175,46 @@ function isLinkLive(tables: State['tables'], key: string): boolean {
   );
 }
 
+type Cells = Row['values'];
+
+/** Each cell in `cells` as `change` leaves it, less those it empties; `cells` itself when none changed. */
+function mapCells(cells: Cells, change: (cell: Cell, name: string) => Cell): Cells {
+  const changed = Object.entries(cells).map(([name, cell]) => [name, change(cell, name)] as const);
+  if (changed.every(([name, cell]) => cell === cells[name])) return cells;
+  return Object.fromEntries(changed.filter(([, cell]) => cell.length > 0));
+}
+
+/** `state` with each cell as `change` leaves it, given the cell in the same place in `other`. */
+function mapState(state: State, other: State, change: (cell: Cell, theirs: Cell) => Cell): State {
+  function mapBeside(cells: Cells, theirs: Cells | undefined): Cells {
+    return mapCells(cells, (cell, name) => change(cell, entryAt(theirs, name) ?? []));
+  }
+  function mapRows([table, rows]: readonly [string, Table<Row>]) {
+    const theirs = entryAt(other.tables, table);
+    const mapped = Object.entries(rows).map(([key, row]) => {
+      const values = mapBeside(row.values, entryAt(theirs, key)?.values);
+      return [key, values === row.values ? row : { ...row, values }] as const;
+    });
+    return [table, Object.fromEntries(mapped)] as const;
+  }
+  return {
+    ...state,
+    values: mapBeside(state.values, other.values),
+    tables: Object.fromEntries(Object.entries(state.tables).map(mapRows)),
+    links: Object.fromEntries(
+      Object.entries(state.links).map(([name, links]) => [
+        name,
+        mapBeside(links, entryAt(other.links, name)),
+      ]),
+    ),
+  };
+}
+
 /**
- * `states` merged into one. It drops what a removal hides: a removal never clears, so a copy that
- * drops it early and one that drops it late end the same.
+ * Everything any of `states` holds, as one. It drops what a removal hides: a removal never clears,
+ * so a copy that drops it early and one that drops it late end the same.
  */
-export function mergeStates(states: readonly State[]): State {
+function join(states: readonly State[]): State {
   const tables = mergeGroups(
     states.map((state) => state.tables),
     mergeRows,
@@ -181,7 +222,7 @@ export function mergeStates(states: readonly State[]): State {
   const shown = mapTable(tables, (rows) => mapTable(rows, withoutHidden));
   const links = mergeGroups(
     states.map((state) => state.links),
-    later,
+    joinCells,
   );
   return {
     format: FORMAT,
@@ -189,7 +230,7 @@ export function mergeStates(states: readonly State[]): State {
     tick: states.reduce((tick, state) => Math.max(tick, state.tick), 0),
     values: mergeTables(
       states.map((state) => state.values),
-      later,
+      joinCells,
     ),
     tables: shown,
     links: mapTable(links, (named) =>
@@ -198,8 +239,55 @@ export function mergeStates(states: readonly State[]): State {
   };
 }
 
+/** What two copies know, as one. Each drops the writes the other has heard and since replaced. */
+export function mergeStates(a: State, b: State): State {
+  function less(mine: State, other: State): State {
+    return mapState(mine, other, (cell, theirs) => notReplacedBy(cell, other.version, theirs));
+  }
+  return join([less(a, b), less(b, a)]);
+}
+
+/** `state` once `changes` have been made to it. It must have heard all that each says it saw. */
+export function applyChanges(state: State, changes: readonly Change[]): State {
+  const byKey = new Map(changes.map((change) => [changeKey(change.at), change]));
+  const joined = join([state, ...changes.flatMap(statesOf)]);
+  return mapState(joined, EMPTY_STATE, (cell) => replacedIn(cell, byKey));
+}
+
+/** The cells of `state` that `write` writes over. */
+function cellsUnder(state: State, write: Write): readonly Cell[] {
+  function named(cells: Cells | undefined, names: readonly string[]): readonly Cell[] {
+    return names.flatMap((name) => {
+      const cell = entryAt(cells, name);
+      return cell === undefined ? [] : [cell];
+    });
+  }
+  switch (write.kind) {
+    case 'setValues':
+      return named(state.values, Object.keys(write.values));
+    case 'setRow':
+      return named(
+        entryAt(entryAt(state.tables, write.table), rowKey(write.id))?.values,
+        Object.keys(write.values),
+      );
+    case 'setLink':
+      return named(entryAt(state.links, write.link), [linkKey(write.from, write.to)]);
+    case 'addRow':
+    case 'removeRow':
+      return [];
+  }
+}
+
+/** What `writes` replace when `phone` makes them to `state`. */
+export function sawBy(state: State, phone: string, writes: readonly Write[]): Version {
+  return sawIn(
+    writes.flatMap((write) => cellsUnder(state, write)),
+    phone,
+  );
+}
+
 function cellsOf(values: Readonly<Record<string, unknown>>, at: Stamp): Row['values'] {
-  return Object.fromEntries(Object.entries(values).map(([name, value]) => [name, { value, at }]));
+  return Object.fromEntries(Object.entries(values).map(([name, value]) => [name, [{ value, at }]]));
 }
 
 const UNKNOWN_ROW: Row = { added: null, values: {}, removed: false };
@@ -224,13 +312,13 @@ function stateOfWrite(write: PlacedWrite, at: Stamp): Partial<State> {
       return stateOfRow(write, { removed: true });
     case 'setLink':
       return {
-        links: { [write.link]: { [linkKey(write.from, write.to)]: { value: write.value, at } } },
+        links: { [write.link]: { [linkKey(write.from, write.to)]: [{ value: write.value, at }] } },
       };
   }
 }
 
-/** A state for each write of `change`, so applying a change is a merge like any other. */
-export function statesOf({ at, writes }: Change): readonly State[] {
+/** A state for each write of `change`, which says only what it wrote. */
+function statesOf({ at, writes }: Change): readonly State[] {
   return writes.map((write, index) => ({
     ...EMPTY_STATE,
     version: { [at.phone]: at.seq },

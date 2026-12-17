@@ -20,6 +20,10 @@ Choose one of these for each thing the data needs:
 - **Store values that people change separately as separate values.** For example, an item's name and price.
 - **Use a link, not a list of ids,** so two people can claim one item at once.
 
+### When two phones write one value at once
+
+The document shows the latest write, and keeps the other until a phone that has heard both writes again. So a copy never loses a write that nobody has seen and replaced. For now nothing outside this module can see the other: `readCopy` gives one value.
+
 ## How to use it
 
 ```ts
@@ -52,15 +56,23 @@ if (phone !== null) {
 
 Most needs don't change it. A new value, table, field or link is only a new name.
 
-- **Its parts are in `_shared-document/`:** `stamp.ts` says which write wins, `state.ts` merges, `listOrder.ts` orders rows, `version.ts` finds what's missing, and `write.ts` says what can be written.
-- **Run `npm run test:mutation:merge` after any change.** It plants about 460 bugs here, takes about 5 minutes, and fails when the tests miss too many.
+- **Its parts are in `_shared-document/`:** `stamp.ts` orders writes, `cell.ts` says which writes of a value are kept and which one shows, `state.ts` merges, `listOrder.ts` orders rows, `version.ts` finds what's missing, and `write.ts` says what can be written.
+- **Run `npm run test:mutation:merge` after any change.** It plants about 610 bugs here, takes about 7 minutes, and fails when the tests miss too many.
 
 ### Add a kind of write
 
 1. Add it to `write.ts`, and say in `stateOfWrite` in `state.ts` what it means as a state.
-2. Merge any new part of the state in `mergeStates` by the latest write, the earliest add, or a flag that never clears.
+2. Merge any new part of the state in `join` in `state.ts`, as a cell, the earliest add, or a flag that never clears. If it writes over cells, name them in `cellsUnder`.
 3. Add it to `plainDocument.testing.ts`, `races.testing.ts` and [`sharedDocument.merge.property.test.ts`](sharedDocument.merge.property.test.ts).
 4. Follow [Change how a document is stored](#change-how-a-document-is-stored), since the state gained a part.
+
+### Change which writes a value keeps
+
+Every rule in `cell.ts` must give the same cells on every copy, whatever order changes arrive in.
+
+- **Never cap how many writes a cell keeps.** Two copies that cut theirs at different moments would end different, as [the sidecar](sharedDocument.meta.md#keeping-writes-made-at-once) shows.
+- **Never let a change claim to replace a write its phone hadn't heard.** Claiming too little is safe.
+- **Keep `plainCompeting` in `plainDocument.testing.ts` separate from the code it checks.**
 
 ### Change how a document is stored
 
