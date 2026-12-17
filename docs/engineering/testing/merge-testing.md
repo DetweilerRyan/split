@@ -4,7 +4,7 @@
 
 A merge test, `<module>.merge.property.test.ts`, checks that what people do on phones that can't hear each other still merges. It calls `describeMerging`, from [`sharedDocument.testing.ts`](../../../src/utils/sharedDocument.testing.ts), once. You say how to make each edit. The kit does the rest:
 
-- **It plays the edits on three phones and a server.** Phones go offline, reload, lose saves and drop their logs. Messages arrive twice, cut short or out of order.
+- **It plays the edits on three phones and a server.** Phones go offline, reload, lose saves and drop their logs. Messages arrive twice, cut short, out of order or with some lost.
 - **It checks every promise of the [shared document](../../../src/utils/sharedDocument.readme.md),** and your rules.
 - **It fails when the edits race too rarely to test anything.**
 

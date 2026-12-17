@@ -1,18 +1,20 @@
 import { z } from 'zod';
 
+import { shownIn } from './_shared-document/cell';
 import { inListOrder } from './_shared-document/listOrder';
 import { type ChangeStamp, changeStampSchema } from './_shared-document/stamp';
 import {
   type Row,
   type State,
   EMPTY_STATE,
+  applyChanges,
   entryAt,
   linkKey,
   mergeStates,
   rowId,
   rowKey,
+  sawBy,
   stateSchema,
-  statesOf,
 } from './_shared-document/state';
 import {
   type Version,
@@ -93,7 +95,7 @@ export type SharedView = {
 };
 
 function valuesOf(cells: Row['values']): Readonly<Record<string, unknown>> {
-  return Object.fromEntries(Object.entries(cells).map(([name, { value }]) => [name, value]));
+  return Object.fromEntries(Object.entries(cells).map(([name, cell]) => [name, shownIn(cell)]));
 }
 
 /** Every row of a table that was added, removed or not, in list order. */
@@ -113,7 +115,10 @@ export function readCopy({ state }: SharedCopy): SharedView {
       listed(state, table)
         .filter(({ removed }) => !removed)
         .map(({ id, given, values }) => ({ id, given, values: valuesOf(values) })),
-    link: (link, from, to) => entryAt(entryAt(state.links, link), linkKey(from, to))?.value,
+    link(link, from, to) {
+      const cell = entryAt(entryAt(state.links, link), linkKey(from, to));
+      return cell === undefined ? undefined : shownIn(cell);
+    },
   };
 }
 
@@ -199,7 +204,9 @@ export function record(
     phone,
     seq: heldFrom(state.version, phone) + 1,
   };
-  const change = changeSchema.safeParse(asStored({ at, writes: placed(state, writes) })).data;
+  const change = changeSchema.safeParse(
+    asStored({ at, saw: sawBy(state, phone, writes), writes: placed(state, writes) }),
+  ).data;
   return change === undefined ? null : receiveChanges(copy, [change]);
 }
 
@@ -250,19 +257,31 @@ export function isReadable(message: unknown): boolean {
 }
 
 /**
- * Those of `changes` a copy at `version` takes: each the next of its phone's. It leaves out one it
- * holds, one whose earlier changes haven't arrived, and anything it can't read.
+ * Those of `changes` a copy at `version` takes, in an order it can take them. Each is the next of
+ * its phone's, and the copy has heard all it says it saw. It leaves out one it holds, one whose
+ * earlier changes haven't arrived, and anything it can't read.
  */
 function nextChanges(version: Version, changes: readonly unknown[]): readonly Change[] {
   const held = new Map(Object.entries(version));
-  return changes.flatMap((value) => {
-    const change = changeSchema.safeParse(value).data;
-    if (change === undefined) return [];
-    const { phone, seq } = change.at;
-    if (seq !== (held.get(phone) ?? 0) + 1) return [];
-    held.set(phone, seq);
-    return [change];
-  });
+  function isNext({ at: { phone, seq }, saw }: Change): boolean {
+    const isItsTurn = seq === (held.get(phone) ?? 0) + 1;
+    return (
+      isItsTurn && Object.entries(saw).every(([other, upTo]) => (held.get(other) ?? 0) >= upTo)
+    );
+  }
+  const taken: Change[] = [];
+  let waiting = changes.flatMap((value) => changeSchema.safeParse(value).data ?? []);
+  let before = -1;
+  while (before < taken.length) {
+    before = taken.length;
+    waiting = waiting.filter((change) => {
+      if (!isNext(change)) return true;
+      held.set(change.at.phone, change.at.seq);
+      taken.push(change);
+      return false;
+    });
+  }
+  return taken;
 }
 
 function receiveChanges(copy: SharedCopy, changes: readonly unknown[]): SharedCopy {
@@ -270,7 +289,7 @@ function receiveChanges(copy: SharedCopy, changes: readonly unknown[]): SharedCo
   if (taken.length === 0) return copy;
   return {
     ...copy,
-    state: mergeStates([copy.state, ...taken.flatMap(statesOf)]),
+    state: applyChanges(copy.state, taken),
     log: [...copy.log, ...taken],
   };
 }
@@ -280,7 +299,7 @@ function receiveChanges(copy: SharedCopy, changes: readonly unknown[]): SharedCo
  * lacked, its log can no longer send that phone's changes one by one, so it drops them.
  */
 function receiveWhole(copy: SharedCopy, whole: State): SharedCopy {
-  const state = mergeStates([copy.state, whole]);
+  const state = mergeStates(copy.state, whole);
   const lacked = missing(state.version, copy.state.version);
   const compacted = {
     ...copy.compacted,
