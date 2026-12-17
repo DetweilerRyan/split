@@ -1,3 +1,6 @@
+import { z } from 'zod';
+
+import { parseJson } from '@/utils/parseJson';
 import type { Scheduler } from '@/utils/scheduler';
 
 import type { RoomTokenAnswer } from './roomToken';
@@ -8,11 +11,31 @@ export const ROOM_PASS_PATH = '/api/room-pass';
 /** How long to wait before asking again after a failure. The wait doubles each time, up to a limit. */
 const FIRST_WAIT_MS = 1_000;
 const LONGEST_WAIT_MS = 30_000;
+/** How long before its end a pass counts as expired, so it doesn't end on its way to the server. */
+const SPARE_MS = 3_000;
+
+const claimsSchema = z.object({ iat: z.number(), exp: z.number() });
+
+/** How long `pass` lasts from when it's issued, or null when it doesn't say. */
+function lifetimeOf(pass: string): number | null {
+  const encoded = /^[\w-]+\.([\w-]+)\./.exec(pass)?.[1];
+  // No base64 text has a length one past a multiple of 4, and `atob` throws on one.
+  if (encoded === undefined || encoded.length % 4 === 1) return null;
+  const claims = claimsSchema.safeParse(
+    parseJson(atob(encoded.replaceAll('-', '+').replaceAll('_', '/'))),
+  ).data;
+  return claims === undefined ? null : (claims.exp - claims.iat) * 1000;
+}
 
 export type RoomPassDeps = {
   /** Asks for a pass once, such as with `requestRoomToken` at `ROOM_PASS_PATH`. */
   readonly askForPass: () => Promise<RoomTokenAnswer>;
   readonly scheduler: Pick<Scheduler, 'after'>;
+  /**
+   * The phone's clock, in milliseconds. It must count while the phone sleeps, as `performance.now`
+   * may not. It needn't be right: only how far it moves is read.
+   */
+  readonly clock: () => number;
   /** Told each time asking fails. */
   readonly onError: (error: unknown) => void;
 };
@@ -22,27 +45,42 @@ export type RoomPassDeps = {
  * gives up for good on null, and hangs if `next` fails, while a phone may be offline for hours.
  * `next` gives null only when the route refuses for good. `stop` ends the asking.
  */
-export function roomPassKeeper({ askForPass, scheduler, onError }: RoomPassDeps) {
+export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPassDeps) {
   let asking: Promise<string | null> | null = null;
   let stopped = false;
+  let waitMs = FIRST_WAIT_MS;
+  let endWait: (() => void) | null = null;
+  let expiresAt = Infinity;
+  let latest: string | null = null;
 
   function wait(ms: number) {
     return new Promise<void>((resolve) => {
-      scheduler.after(ms, resolve);
+      waitMs = Math.min(ms * 2, LONGEST_WAIT_MS);
+      const cancel = scheduler.after(ms, resolve);
+      endWait = () => {
+        cancel();
+        resolve();
+      };
     });
   }
 
   async function ask(): Promise<string | null> {
-    for (let ms = FIRST_WAIT_MS; !stopped; ms = Math.min(ms * 2, LONGEST_WAIT_MS)) {
+    waitMs = FIRST_WAIT_MS;
+    while (!stopped) {
       try {
+        const askedAt = clock();
         const answer = await askForPass();
-        if (answer.status === 'issued') return answer.token;
+        if (answer.status === 'issued') {
+          expiresAt = askedAt + (lifetimeOf(answer.token) ?? Infinity) - SPARE_MS;
+          latest = answer.token;
+          return answer.token;
+        }
         onError(new Error(`The room's pass was refused: ${JSON.stringify(answer.reason)}.`));
         return null;
       } catch (error) {
         onError(error);
       }
-      await wait(ms);
+      await wait(waitMs);
     }
     return null;
   }
@@ -54,6 +92,15 @@ export function roomPassKeeper({ askForPass, scheduler, onError }: RoomPassDeps)
         asking = null;
       });
       return asking;
+    },
+    /** The last pass it got, or null before the first. */
+    latest: () => latest,
+    /** Whether the last pass has run out, such as while the phone slept. */
+    hasExpired: () => clock() >= expiresAt,
+    /** Asks again now if it's waiting to, and soon after if that fails, such as once back online. */
+    hurry() {
+      waitMs = FIRST_WAIT_MS;
+      endWait?.();
     },
     stop() {
       stopped = true;

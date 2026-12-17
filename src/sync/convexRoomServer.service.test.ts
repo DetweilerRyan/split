@@ -20,7 +20,8 @@ import {
 } from '@/utils/sharedDocument';
 import { es256PrivateKeySchema, signJwt } from '@/utils/signJwt';
 
-import { connectToConvex } from './convexRoomServer';
+import { type Here, connectToConvex } from './convexRoomServer';
+import { type SocketPlatform, createDroppableSocket } from './droppableSocket';
 import { type RoomCopyStorage, openRoomCopy } from './roomCopyStore';
 import type { RoomPassDeps } from './roomPassKeeper';
 
@@ -41,22 +42,43 @@ async function passFor(roomId: RoomId, changes: Readonly<Record<string, string |
   return signJwt({ ...roomPassClaims(roomId, userId, now()), ...changes }, key, crypto.subtle);
 }
 
-/** The server's passes never fail here, so nothing waits to ask again. */
-function neverWaits(): never {
-  throw new Error('A pass was asked for again.');
-}
+const scheduler = {
+  after(ms: number, done: () => void) {
+    const id = setTimeout(done, ms);
+    return () => clearTimeout(id);
+  },
+};
 
-/** A connection to the room, which asks `askForPass` for its passes. */
+/** A connection to the room. It asks `askForPass` for its passes, and calls `onDial` as it connects. */
 function connect(
   roomId: RoomId,
   askForPass: RoomPassDeps['askForPass'] = async () => ({
     status: 'issued',
     token: await passFor(roomId),
   }),
+  onDial = vi.fn<() => void>(),
 ) {
+  const platform: SocketPlatform = { WebSocket, CloseEvent, Event, dispatchEvent: () => true };
+  const socket = createDroppableSocket(platform);
   const server = connectToConvex(
     { url: inject('convexUrl'), roomId },
-    { askForPass, scheduler: { after: neverWaits }, onError: vi.fn() },
+    {
+      askForPass,
+      scheduler,
+      clock: now,
+      onSilence: vi.fn(),
+      socket: {
+        ...socket,
+        onDial(listener) {
+          socket.onDial(() => {
+            onDial();
+            listener();
+          });
+        },
+      },
+      post: fetch,
+      onError: vi.fn(),
+    },
   );
   onTestFinished(() => server.close());
   return server;
@@ -201,8 +223,6 @@ describe('connectToConvex', () => {
     await expect(connect(notARoom).take('{}')).rejects.toThrow(/"lunch" isn't a room's id\./);
   });
 
-  // A phone that slept past its pass's end can't be tested here: Node's WebSocket loses the message
-  // that says so, which browsers get. convex/README.meta.md says how that was checked.
   it('gets a new pass before its own ends, and carries on', async () => {
     const roomId = newRoomId();
     const iat = Math.floor(now() / 1000);
@@ -222,19 +242,124 @@ describe('connectToConvex', () => {
   });
 });
 
+describe('a phone that slept past its pass', () => {
+  it('waits for a new pass before it connects again, then carries on', async () => {
+    const roomId = newRoomId();
+    const iat = Math.floor(now() / 1000);
+    const endsSoon = await passFor(roomId, { iat, exp: iat + 4 });
+    const { promise: awake, resolve: wake } = Promise.withResolvers<null>();
+    const askForPass = vi
+      .fn<RoomPassDeps['askForPass']>()
+      .mockImplementation(async () => {
+        await awake;
+        return { status: 'issued', token: await passFor(roomId) };
+      })
+      .mockResolvedValueOnce({ status: 'issued', token: endsSoon });
+    const onDial = vi.fn<() => void>();
+    const server = connect(roomId, askForPass, onDial);
+    const copy = copyWith('a', ['Ana']);
+    await server.take(JSON.stringify(messageFor(copy, {})));
+
+    await vi.waitFor(() => expect(now() / 1000).toBeGreaterThan(iat + 6), { timeout: 8_000 });
+    server.drop();
+    const answer = sent(server);
+    // Long enough for the server to hang up on the old pass, were it sent, and the client to retry.
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    wake(null);
+    expect(await answer).toEqual(messageFor(copy, {}));
+    expect(onDial).toHaveBeenCalledTimes(2);
+  }, 20_000);
+});
+
+describe("who's in a room", () => {
+  /** The room's list as a phone with a connection of its own sees it, each time it changes. */
+  function watch(roomId: RoomId) {
+    const lists: (readonly Here[])[] = [];
+    onTestFinished(connect(roomId).watchHere((here) => lists.push(here), vi.fn()));
+    return lists;
+  }
+
+  it('lists each phone once, as who it last said, until it leaves', async () => {
+    const roomId = newRoomId();
+    const [server, ana] = [connect(roomId), ids.person()];
+    const lists = watch(roomId);
+    await server.sayHere('a', null);
+    await server.sayHere('b', null);
+    await server.sayHere('a', ana);
+    const both = [
+      { phone: 'a', person: ana },
+      { phone: 'b', person: null },
+    ];
+    await vi.waitFor(() => expect(lists.at(-1)).toEqual(both));
+
+    // Nothing is sent to the others when a phone only says so again.
+    const before = lists.length;
+    await server.sayHere('a', ana);
+    await server.leave('a');
+    await vi.waitFor(() => expect(lists.at(-1)).toEqual([both[1]]));
+    expect(lists).toHaveLength(before + 1);
+  });
+
+  it('keeps each room’s list apart, and takes a phone off only its own', async () => {
+    const [roomId, otherId] = [newRoomId(), newRoomId()];
+    const [server, other] = [connect(roomId), connect(otherId)];
+    const lists = watch(roomId);
+    await server.sayHere('a', null);
+    await other.sayHere('b', null);
+    await other.leave('a');
+    await server.sayHere('c', null);
+    await vi.waitFor(() => expect(lists.at(-1)?.map(({ phone }) => phone)).toEqual(['a', 'c']));
+  });
+
+  it('says nothing for a phone that leaves before it has a pass', async () => {
+    const server = connect(newRoomId(), () => new Promise(() => undefined));
+    await expect(server.leave('a')).resolves.toBeUndefined();
+  });
+
+  it('refuses an id too long to be one', async () => {
+    const server = connect(newRoomId());
+    await server.sayHere('p'.repeat(64), 'q'.repeat(64));
+    await expect(server.sayHere('p'.repeat(65), null)).rejects.toThrow(/at most 64 characters/);
+    await expect(server.sayHere('p', 'q'.repeat(65))).rejects.toThrow(/at most 64 characters/);
+  });
+
+  it('takes a phone off once it has been quiet for 18 s, when another speaks', async () => {
+    const roomId = newRoomId();
+    const server = connect(roomId);
+    const lists = watch(roomId);
+    await server.sayHere('quiet', null);
+    const quietSince = now();
+    await vi.waitFor(() => expect(now() - quietSince).toBeGreaterThan(9_000), { timeout: 12_000 });
+    await server.sayHere('here', null);
+    await vi.waitFor(() => expect(lists.at(-1)).toHaveLength(2));
+    await vi.waitFor(() => expect(now() - quietSince).toBeGreaterThan(18_500), { timeout: 12_000 });
+    await server.sayHere('here', null);
+    await vi.waitFor(() => expect(lists.at(-1)).toEqual([{ phone: 'here', person: null }]));
+  }, 30_000);
+});
+
 describe("a room's functions on Convex", () => {
   const roomId = newRoomId();
-  const calls = { 'rooms:version': {}, 'rooms:message': { theirs: '{}' } };
+  const queries = { 'rooms:version': {}, 'rooms:message': { theirs: '{}' }, 'here:list': {} };
+  const mutations = {
+    'rooms:take': { message: '{}' },
+    'here:say': { phone: 'a', person: null },
+    'here:leave': { phone: 'a' },
+  };
+  const every = Object.keys({ ...queries, ...mutations });
 
   /** Calls each of the room's functions as any program can, with `pass` or none. */
   function callEach(pass: string | null) {
     const client = new ConvexHttpClient(inject('convexUrl'));
     if (pass !== null) client.setAuth(pass);
-    const queries = Object.entries(calls).map(([name, args]) =>
-      client.query(makeFunctionReference<'query'>(name), { roomId, ...args }),
-    );
-    const take = makeFunctionReference<'mutation'>('rooms:take');
-    return Promise.allSettled([...queries, client.mutation(take, { roomId, message: '{}' })]);
+    return Promise.allSettled([
+      ...Object.entries(queries).map(([name, args]) =>
+        client.query(makeFunctionReference<'query'>(name), { roomId, ...args }),
+      ),
+      ...Object.entries(mutations).map(([name, args]) =>
+        client.mutation(makeFunctionReference<'mutation'>(name), { roomId, ...args }),
+      ),
+    ]);
   }
 
   /** A pass for the room that another key signed, under the real key's name. */
@@ -251,7 +376,7 @@ describe("a room's functions on Convex", () => {
 
   it('answer a phone with a pass for the room', async () => {
     const answers = await callEach(await passFor(roomId));
-    expect(answers.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+    expect(answers.map(({ status }) => status)).toEqual(every.map(() => 'fulfilled'));
   });
 
   const anHourAgo = Math.floor(now() / 1000) - 3600;
@@ -264,6 +389,6 @@ describe("a room's functions on Convex", () => {
     ['a pass from another issuer', async () => passFor(roomId, { iss: 'https://other.invalid' })],
   ])('each refuse a phone with %s', async (_what, makePass) => {
     const answers = await callEach(await makePass());
-    expect(answers.map(({ status }) => status)).toEqual(['rejected', 'rejected', 'rejected']);
+    expect(answers.map(({ status }) => status)).toEqual(every.map(() => 'rejected'));
   });
 });

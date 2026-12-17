@@ -8,7 +8,9 @@
 - **Signed by our own 40 lines over Web Crypto,** not a library such as `jose`, the session's choice: we only sign, with one algorithm, and Convex does the checking.
 - **The keeper asks until it gets a pass,** because `convex` 1.51.2's client stops for good when given null, and hangs when asking fails. Read in its `authentication_manager.ts` on 2026-12-17.
 - **One connection for each room,** since Convex's client holds one pass at a time.
-- **A phone that wakes with an expired pass recovers,** checked once on 2026-12-17 in Chromium and WebKit, against the local backend. The service tests can't: Node 26's own WebSocket dropped Convex's "Token expired" message in 6 of 6 tries, so the client never asked again. Browsers got it in 12 of 12.
+- **A new connection waits while the pass is expired,** since 2026-12-17. The server hangs up on an expired pass, and `convex` 1.51.2's client then waits up to 24 s to try again. On the trial page of [#462](https://github.com/DetweilerRyan/split/pull/462), a phone that woke past its pass took up to 26 s in Chromium. It now takes 0.1 to 0.3 s.
+- **Who's here is kept in two tables.** `here` changes only when someone comes, goes or joins, so a phone that says it's still here sends the others nothing.
+- **A phone that speaks takes quiet ones off,** rather than a scheduled job. While nobody speaks, nobody's looking.
 - **Existing Yjs rooms are left behind,** by the owner's answer that day: "2: yes, leave em". Nothing converts them.
 - **A phone watches the version, not the room.** Watching the room would send all of it to every phone at each change. The version is small, and the phone then asks for only what it lacks.
 - **Each change also has a row of its own,** so the server reads only those a phone lacks. The room's row alone would be enough to send whole rooms.

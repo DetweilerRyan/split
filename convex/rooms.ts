@@ -1,5 +1,4 @@
 import {
-  type Auth,
   type DataModelFromSchemaDefinition,
   type GenericDatabaseReader,
   type MutationBuilder,
@@ -11,7 +10,6 @@ import { v } from 'convex/values';
 import 'temporal-polyfill/global';
 
 import { parseRoomId } from '@/domain/room/roomId';
-import { opensRoom } from '@/domain/room/roomPass';
 import { parseJson } from '@/utils/parseJson';
 import {
   type SharedCopy,
@@ -24,6 +22,7 @@ import {
   versionOf,
 } from '@/utils/sharedDocument';
 
+import { checkPass } from './pass';
 import type schema from './schema';
 
 // The server's copy of a room, which merges as any phone's does. convex/README.md says how a phone
@@ -36,16 +35,6 @@ const mutation: MutationBuilder<DataModel, 'public'> = mutationGeneric;
 
 /** The most changes to send one by one. A phone further behind gets the whole room instead. */
 const MOST_CHANGES = 500;
-
-/**
- * Fails unless the phone calling has a pass that opens the room. Each function calls it first, with
- * the room's id as the phone gave it.
- */
-async function checkPass(auth: Auth, roomId: string): Promise<void> {
-  if (!opensRoom(await auth.getUserIdentity(), roomId)) {
-    throw new Error(`This phone has no pass for the room "${roomId}".`);
-  }
-}
 
 function rowOf(db: GenericDatabaseReader<DataModel>, roomId: string) {
   return db

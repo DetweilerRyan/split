@@ -21,4 +21,17 @@ export default defineSchema({
     seq: v.number(),
     change: v.string(),
   }).index('by_change', ['roomId', 'phone', 'seq']),
+  /** Each phone in a room now, and who it is, or null before it says. */
+  here: defineTable({
+    roomId: v.string(),
+    phone: v.string(),
+    person: v.union(v.string(), v.null()),
+  }).index('by_phone', ['roomId', 'phone']),
+  /**
+   * When each phone last said it's here, in milliseconds since 1970 by the server's clock. Apart
+   * from `here`, so a phone that only says so again sends nothing to the others.
+   */
+  heard: defineTable({ roomId: v.string(), phone: v.string(), at: v.number() })
+    .index('by_phone', ['roomId', 'phone'])
+    .index('by_time', ['roomId', 'at']),
 });
