@@ -62,7 +62,7 @@ A later stamp has the higher tick, then the later phone id, then the higher sequ
 ## How to change what a room holds
 
 - **Never change or remove a kind of change already released,** nor tighten what one allows. Phones may still hold one unsent.
-- **Add a kind of change freely.** Older apps hold it unread and pass it on.
+- **Add a kind of change freely.** Older apps hold it unread and pass it on. They don't show it until they update.
 - **Raise `ROOM_FORMAT` when a whole room can hold something new,** such as a field or a wider limit. Older apps then leave newer whole rooms alone, rather than dropping what they don't know.
 
 ## How it's tested

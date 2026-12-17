@@ -995,24 +995,29 @@ function reached(what: readonly Happening[]): ReadonlySet<string> {
   return new Set([...races, ...illFormed, ...world.events]);
 }
 
+const REACHES = [
+  ...Object.keys(RACES),
+  'an ill-formed change',
+  'a whole room sent',
+  'a change delivered twice',
+  'a delivery cut short',
+  'a delivery out of order',
+  'two phones syncing with each other',
+  'a phone passing on another phone’s change',
+  'a reload',
+  'a save lost',
+];
+
 describe('the rooms the copies are generated into', () => {
   // A race the generator stops reaching is a race no property tests, and every property still
   // passes. 5% of 1,000 runs leaves room for chance and still fails a generator that stops
-  // reaching one.
-  it.each([
-    ...Object.keys(RACES),
-    'an ill-formed change',
-    'a whole room sent',
-    'a change delivered twice',
-    'a delivery cut short',
-    'a delivery out of order',
-    'two phones syncing with each other',
-    'a phone passing on another phone’s change',
-    'a reload',
-    'a save lost',
-  ])('reaches %s in at least 5% of runs', (race) => {
+  // reaching one. One test samples for every race, since the sample takes about 2 s, and its
+  // timeout leaves room for a busy machine.
+  it('reach each race and fault in at least 5% of runs', { timeout: 30_000 }, () => {
     // oxlint-disable-next-line property/no-random -- measures how often the generator reaches a race, over many runs, which no single replayable input can.
     const runs = fc.sample(happenings, 1000).map(reached);
-    expect(runs.filter((races) => races.has(race)).length).toBeGreaterThanOrEqual(50);
+    const rare = REACHES.filter((race) => runs.filter((races) => races.has(race)).length < 50);
+
+    expect(rare).toStrictEqual([]);
   });
 });
