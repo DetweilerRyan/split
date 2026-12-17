@@ -44,6 +44,11 @@ export type ConvexRoom = RoomServer & {
   ) => () => void;
   /** Says `phone` is in the room, as `person`. */
   readonly sayHere: (phone: string, person: string | null) => Promise<void>;
+  /**
+   * Takes `phone` off the list at once, as its page closes. One that can't say so goes once it's been
+   * quiet. It's a request of its own, since a closing page's connection sends nothing more.
+   */
+  readonly leave: (phone: string) => Promise<void>;
   /** Whether the connection is up. */
   readonly isConnected: () => boolean;
   /**
@@ -64,6 +69,22 @@ export type DroppableSocket = {
   readonly drop: () => void;
 };
 
+export type ConnectDeps = RoomPassDeps & {
+  readonly socket: DroppableSocket;
+  /** Told each time the connection is dropped for going silent. */
+  readonly onSilence: () => void;
+  /** Sends a request, such as with `fetch`. */
+  readonly post: (
+    url: string,
+    init: {
+      readonly method: 'POST';
+      readonly keepalive: boolean;
+      readonly headers: Readonly<Record<string, string>>;
+      readonly body: string;
+    },
+  ) => Promise<unknown>;
+};
+
 /**
  * The server's copy of `roomId`, on the Convex deployment at `url`. The connection is the room's
  * own, since a pass opens one room. It reconnects by itself, with a new pass when it needs one.
@@ -72,7 +93,7 @@ export type DroppableSocket = {
 export function connectToConvex(
   { url, roomId }: { readonly url: string; readonly roomId: RoomId },
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `SocketClass` is the type Convex's client takes, whose sockets have handlers to set.
-  deps: RoomPassDeps & { readonly socket: DroppableSocket; readonly onSilence: () => void },
+  deps: ConnectDeps,
 ): ConvexRoom {
   const pass = roomPassKeeper(deps);
   const silence = silenceWatch({
@@ -111,6 +132,16 @@ export function connectToConvex(
     },
     sayHere: async (phone, person) => {
       await silence.during(client.mutation(sayHere, { roomId, phone, person }));
+    },
+    leave: async (phone) => {
+      const token = pass.latest();
+      if (token === null) return;
+      await deps.post(`${url}/api/mutation`, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ path: 'here:leave', args: { roomId, phone }, format: 'json' }),
+      });
     },
     isConnected: () => client.client.connectionState().isWebSocketConnected,
     hurry: () => {

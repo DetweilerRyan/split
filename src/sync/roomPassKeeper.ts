@@ -51,6 +51,7 @@ export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPa
   let waitMs = FIRST_WAIT_MS;
   let endWait: (() => void) | null = null;
   let expiresAt = Infinity;
+  let latest: string | null = null;
 
   function wait(ms: number) {
     return new Promise<void>((resolve) => {
@@ -71,6 +72,7 @@ export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPa
         const answer = await askForPass();
         if (answer.status === 'issued') {
           expiresAt = askedAt + (lifetimeOf(answer.token) ?? Infinity) - SPARE_MS;
+          latest = answer.token;
           return answer.token;
         }
         onError(new Error(`The room's pass was refused: ${JSON.stringify(answer.reason)}.`));
@@ -91,6 +93,8 @@ export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPa
       });
       return asking;
     },
+    /** The last pass it got, or null before the first. */
+    latest: () => latest,
     /** Whether the last pass has run out, such as while the phone slept. */
     hasExpired: () => clock() >= expiresAt,
     /** Asks again now if it's waiting to, and soon after if that fails, such as once back online. */
