@@ -4,6 +4,7 @@ import { makeFunctionReference } from 'convex/server';
 import type { RoomId } from '@/domain/room/roomId';
 
 import type { RoomServer } from './roomCopyStore';
+import { type RoomPassDeps, roomPassKeeper } from './roomPassKeeper';
 
 // The functions convex/rooms.ts exports, by name. Convex can generate these from the deployed
 // functions, but only through its CLI, so a fresh checkout would fail its type check until it ran.
@@ -22,20 +23,30 @@ const takeMessage = makeFunctionReference<
 >('rooms:take');
 
 /**
- * The rooms on the Convex deployment at `url`, over one connection, which reconnects by itself.
- * `close` ends the connection for good.
+ * The server's copy of `roomId`, on the Convex deployment at `url`. The connection is the room's
+ * own, since a pass opens one room. It reconnects by itself, with a new pass when it needs one.
+ * `close` ends it for good.
  */
-export function connectToConvex(url: string): RoomServer & { readonly close: () => Promise<void> } {
-  const client = new ConvexClient(url);
+export function connectToConvex(
+  { url, roomId }: { readonly url: string; readonly roomId: RoomId },
+  deps: RoomPassDeps,
+): RoomServer & { readonly close: () => Promise<void> } {
+  const pass = roomPassKeeper(deps);
+  // Without `initialAuthTokenReuse` the client asks for two passes each time it opens a room.
+  const client = new ConvexClient(url, { initialAuthTokenReuse: true });
+  client.setAuth(() => pass.next());
   return {
-    watchVersion: (roomId, onVersion, onError) => {
+    watchVersion: (onVersion, onError) => {
       const watch = client.onUpdate(versionOf, { roomId }, onVersion, onError);
       return () => watch.unsubscribe();
     },
-    messageFor: (roomId, theirs) => client.query(messageFrom, { roomId, theirs }),
-    take: async (roomId, message) => {
+    messageFor: (theirs) => client.query(messageFrom, { roomId, theirs }),
+    take: async (message) => {
       await client.mutation(takeMessage, { roomId, message });
     },
-    close: () => client.close(),
+    close: () => {
+      pass.stop();
+      return client.close();
+    },
   };
 }

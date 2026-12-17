@@ -45,7 +45,7 @@ export async function issueRoomToken(
       // The browser shows only that it can't connect, so the line above says why.
       return refusal(500, "SplitSmart's server isn't set up to open rooms.");
     }
-    return refusal(503, "Liveblocks couldn't issue a token. Try again.");
+    return refusal(503, "The server couldn't issue a token. Try again.");
   }
 }
 

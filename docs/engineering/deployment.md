@@ -30,7 +30,19 @@ A preview serves the app's [Storybook](stories.md) beside the app, at `/storyboo
 A preview also deploys [`convex/`](../../convex/README.md), to a Convex deployment named after its branch, through `npm run deploy:convex-preview`. No screen uses it yet.
 
 - **Give Vercel's Preview environment a Convex preview deploy key,** as `CONVEX_DEPLOY_KEY`. A preview without one skips the step.
-- **Don't deploy `convex/` to production** until the owner decides who may change a room. Anyone with a room's id can call its functions.
+- **Set up the keys for [room passes](../../convex/README.md#who-may-open-a-room) too,** or the preview skips the step. A deployment without the public key refuses to deploy.
+- **Don't deploy `convex/` to production** until a screen uses it. Production then needs its own keys, made the same way.
+
+### Setting up the keys
+
+Do this on your own machine, not in a sandbox. Make a pair for previews, and later another for production.
+
+1. Run `node scripts/room-pass-keys.ts`, which prints two values.
+2. In Convex, open Project Settings and add `ROOM_PASS_PUBLIC_KEYS` as a default variable for preview deployments. Apply it to existing previews too.
+3. In Vercel, add `ROOM_PASS_PRIVATE_KEY` to the Preview environment, marked sensitive.
+4. Redeploy the preview.
+
+To replace a key, make a new pair and set both values. Phones holding an old pass get a new one by themselves.
 
 ## The environment's variables
 

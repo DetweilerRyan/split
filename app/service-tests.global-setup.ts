@@ -12,6 +12,7 @@ import { join } from 'node:path';
 
 import type { TestProject } from 'vitest/node';
 
+import { newRoomPassKeys } from '../scripts/room-pass-keys';
 import { convexBackendProgram } from '../test-environment/convexBackend';
 import {
   LIVEBLOCKS_DEV_SECRET_KEY,
@@ -20,7 +21,7 @@ import {
   liveblocksDevServerExternalUrl,
 } from '../test-environment/liveblocksDevServer';
 
-// oxlint-disable-next-line ambient/no-global-declarations -- Vitest types `inject()` by augmenting `vitest`'s ProvidedContext; this adds only three strings.
+// oxlint-disable-next-line ambient/no-global-declarations -- Vitest types `inject()` by augmenting `vitest`'s ProvidedContext; this adds only strings.
 declare module 'vitest' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- Vitest declares ProvidedContext as an interface, and only an interface can add to it.
   export interface ProvidedContext {
@@ -30,6 +31,8 @@ declare module 'vitest' {
     readonly liveblocksDevSecretKey: string;
     /** Where the Convex backend listens, with the functions in convex/ deployed to it. */
     readonly convexUrl: string;
+    /** The private key that signs the room passes that backend takes, as the server's variable. */
+    readonly roomPassPrivateKey: string;
   }
 }
 
@@ -94,20 +97,16 @@ async function startConvex(project: Provider): Promise<Stop> {
     await answering(url, "Convex's backend");
     const keygen = ['keygen', 'admin-key', ...instance, ...secret];
     const key = execFileSync(convexBackendProgram, keygen, { encoding: 'utf8', env }).trim();
-    execFileSync(
-      process.execPath,
-      [
-        'node_modules/convex/bin/main.js',
-        'deploy',
-        // `npm run typecheck` checks the functions, and nothing uses the generated code.
-        '--typecheck=disable',
-        '--codegen=disable',
-      ],
-      {
-        env: { ...env, CONVEX_SELF_HOSTED_URL: url, CONVEX_SELF_HOSTED_ADMIN_KEY: key },
-        stdio: 'pipe',
-      },
-    );
+    const convexEnv = { ...env, CONVEX_SELF_HOSTED_URL: url, CONVEX_SELF_HOSTED_ADMIN_KEY: key };
+    function convex(...args: readonly string[]) {
+      const program = 'node_modules/convex/bin/main.js';
+      execFileSync(process.execPath, [program, ...args], { env: convexEnv, stdio: 'pipe' });
+    }
+    const passKeys = newRoomPassKeys();
+    convex('env', 'set', 'ROOM_PASS_PUBLIC_KEYS', passKeys.publicKeys);
+    project.provide('roomPassPrivateKey', passKeys.privateKey);
+    // `npm run typecheck` checks the functions, and nothing uses the generated code.
+    convex('deploy', '--typecheck=disable', '--codegen=disable');
   } catch (error) {
     stop();
     throw error;
