@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 
 import { zeroAmount } from '@/domain/money/amount';
+import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { createRoomId, roomIdFromUuid, roomUuid } from '@/domain/room/roomId';
 import { sharedRoomIds } from '@/domain/room/sharedRoomIds';
 import {
@@ -22,6 +23,34 @@ import { createScheduler } from '@/utils/scheduler';
 
 const ids = sharedRoomIds((count) => crypto.getRandomValues(new Uint8Array(count)));
 const url = process.env.NEXT_PUBLIC_CONVEX_URL ?? '';
+const SAMPLE = {
+  title: 'Trattoria da Enzo',
+  address: 'Via dei Vascellari 29, Roma',
+  purchasedAt: '2026-12-12T20:15',
+  mealType: 'Dinner',
+  currency: 'EUR',
+  displayCurrency: 'USD',
+  rate: 1.1,
+  rateDate: '2026-12-12',
+  total: 96,
+  cardTipEur: 0,
+  cashTipEur: 0,
+  bankUsd: 0,
+  roster: [],
+  items: [
+    ['Carciofo alla giudia', 'Fried artichoke', 8],
+    ['Supplì (1/2)', 'Rice ball', 3],
+    ['Supplì (2/2)', 'Rice ball', 3],
+    ['Cacio e pepe', 'Cheese and pepper pasta', 13],
+    ['Carbonara', 'Carbonara', 14],
+    ['Amatriciana', 'Tomato and pork pasta', 13],
+    ['Polpette al sugo', 'Meatballs in sauce', 15],
+    ['Vino della casa', 'House wine', 12],
+    ['Tiramisù (1/2)', 'Tiramisu', 6],
+    ['Tiramisù (2/2)', 'Tiramisu', 6],
+    ['Acqua', 'Water', 3],
+  ].map(([name, en, eur], index) => ({ id: `item-${index}`, name, en, eur })),
+};
 const DISHES = ['Fries', 'Pizza', 'Salad', 'Wine', 'Soup', 'Bread', 'Cake', 'Coffee'];
 
 type Open = {
@@ -67,6 +96,8 @@ export function Trial() {
   const [connected, setConnected] = useState(false);
   const [me, setMe] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [pasted, setPasted] = useState('');
+  const [refused, setRefused] = useState('');
 
   useEffect(() => {
     const say = (text: string) =>
@@ -191,6 +222,26 @@ export function Trial() {
     setMe(person);
     keeper.as(person);
   };
+  const fill = (receipt: unknown) => {
+    const seed = receiptSeedSchema.safeDecode(receipt as never);
+    if (!seed.success)
+      return setRefused(
+        seed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+      );
+    const added = store.edit({
+      kind: 'seed',
+      seed: seed.data,
+      people: seed.data.roster.map(() => ids.person()),
+    });
+    setRefused(added ? '' : 'This room already has a receipt. Tap New room first.');
+  };
+  const priceOf = (item: (typeof items)[number]) =>
+    item.eur.kind === 'valid' ? Number(item.eur.value) : 0;
+  const owes = (id: string) =>
+    items.reduce((sum, item) => {
+      const claimers = people.filter((p) => item.claims[p.id]);
+      return claimers.some((p) => p.id === id) ? sum + priceOf(item) / claimers.length : sum;
+    }, 0);
   const button = 'rounded bg-indigo-600 px-3 py-2 text-white disabled:opacity-40';
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 p-4">
@@ -249,7 +300,48 @@ export function Trial() {
         </form>
       ) : null}
       <section className="flex flex-col gap-2">
-        <h2 className="font-bold">Items (tap to claim)</h2>
+        {items.length === 0 ? (
+          <>
+            <button className={button} onClick={() => fill(SAMPLE)}>
+              Fill with a sample dinner
+            </button>
+            <details>
+              <summary>Or paste a receipt from a chat bot</summary>
+              <textarea
+                aria-label="Receipt JSON"
+                className="h-32 w-full rounded border p-2 text-xs"
+                value={pasted}
+                onChange={(event) => setPasted(event.target.value)}
+              />
+              <button
+                className={button}
+                onClick={() => {
+                  try {
+                    fill(JSON.parse(pasted.replace(/^[^{]*/, '').replace(/[^}]*$/, '')));
+                  } catch {
+                    setRefused('That is not JSON.');
+                  }
+                }}
+              >
+                Use this receipt
+              </button>
+            </details>
+          </>
+        ) : null}
+        {refused === '' ? null : (
+          <p role="alert" className="text-red-700">
+            {refused}
+          </p>
+        )}
+        <h2 className="font-bold">{String(state.room.title)}: items (tap to claim)</h2>
+        <ul data-testid="owes">
+          {people.map((p) => (
+            <li key={p.id}>
+              {p.name}
+              {p.number === null ? '' : ` ${p.number}`}: {owes(p.id).toFixed(2)}
+            </li>
+          ))}
+        </ul>
         <button
           className={button}
           onClick={() => {
@@ -278,7 +370,7 @@ export function Trial() {
                   })
                 }
               >
-                {item.name}:{' '}
+                {item.name} {priceOf(item).toFixed(2)}:{' '}
                 {people
                   .filter(({ id }) => item.claims[id])
                   .map((p) => p.name)
