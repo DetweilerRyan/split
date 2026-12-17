@@ -30,13 +30,16 @@ type Standing = 'unallowed' | 'allowed' | 'expired';
  */
 const today = '2026-12-16';
 
-/** An allow-list entry for `id` in `name`, added 30 days before it expires. */
+/**
+ * An allow-list entry for `id` in `name`, added the most days before it expires that's allowed,
+ * so an entry that expires within that many days of today was added on or before today.
+ */
 function entryFor(id: string, name: string, expires: string): Allowed {
   return {
     id,
     package: name,
     reason: 'Generated.',
-    added: Temporal.PlainDate.from(expires).subtract({ days: 30 }).toString(),
+    added: Temporal.PlainDate.from(expires).subtract({ days: MAX_DAYS }).toString(),
     expires,
   };
 }

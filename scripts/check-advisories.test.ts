@@ -218,6 +218,26 @@ describe('check', () => {
     ]);
   });
 
+  it('marks as shipping only the advisory the shipped audit has, when one package has two', () => {
+    const second: Advisory = { ...ws, id: 'GHSA-aaaa-bbbb-cccc', title: 'ws: another', url: 'u' };
+    expect(check([ws, second], [second], [], today).errors).toEqual([
+      'high advisory GHSA-37g9-w4hg-h9qr in ws, a dev dependency: ws: memory exhaustion https://github.com/advisories/GHSA-37g9-w4hg-h9qr',
+      'high advisory GHSA-aaaa-bbbb-cccc in ws, which ships: ws: another u',
+      advice,
+    ]);
+  });
+
+  it('fails on an entry added after today, and lists it as allowed only from its added day', () => {
+    const later = { ...allowWs, added: '2026-12-17', expires: '2027-01-16' };
+    expect(check([ws], [], [later], today)).toEqual({
+      errors: [
+        "allowed-advisories.json's entry for GHSA-37g9-w4hg-h9qr in ws was added on 2026-12-17, after today, 2026-12-16, in UTC. Give it the day it was really added.",
+      ],
+      allowed: [],
+    });
+    expect(check([ws], [], [later], '2026-12-17').errors).toEqual([]);
+  });
+
   it('fails on an entry for an advisory npm audit no longer reports', () => {
     expect(check([], [], [allowWs], today)).toEqual({
       errors: [

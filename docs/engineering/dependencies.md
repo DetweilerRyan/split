@@ -46,37 +46,44 @@ Removing a dependency undoes the same steps in one change.
 
 ## Checking for known advisories
 
-`npm run audit` fails on a high or critical advisory that `npm audit` reports in any dependency, dev ones included, unless [`allowed-advisories.json`](../../allowed-advisories.json) allows it. It says which ones reach what ships.
+`npm run audit` fails on a high or critical advisory that `npm audit` reports, unless [`allowed-advisories.json`](../../allowed-advisories.json) allows it. It says which ones reach what ships.
 
+- **Check every dependency, dev ones included.** A dev dependency runs on the machine that develops the app, as Vite's dev server did in [#449](https://github.com/DetweilerRyan/split/issues/449).
+  - Wrong: auditing with `--omit=dev` only, or under `NODE_ENV=production`, which leaves dev dependencies out.
 - **Run it whenever a change touches `package.json` or `package-lock.json`,** with the [definition-of-done checks](../../AGENTS.md#definition-of-done), and say in the pull request that it passed. It isn't one of them, since a new advisory can fail it with no change to the repository.
   - Wrong: adding `npm run audit` to `AGENTS.md`'s definition of done, or to `ci.yml`'s `Definition of done` job.
 - **The Audit workflow runs it daily,** and on each push to `main`, as [CI](ci.md#the-audit-workflow) says.
-- **When it fails, update the package past the advisory,** as [After approval](#after-approval) says, its exception for a security fix included. The fix may be only the lockfile, when the release that fixes it is in its parent's range.
-- **Allow an advisory only when the owner agrees,** under "For the owner to confirm": when no release fixes it, or when it can't reach this repository, such as a Windows-only one. Never allow one to make the check pass.
+- **When it exits 1, update the package past the advisory,** as [After approval](#after-approval) says, its exception for a security fix included. The fix may be only the lockfile, when the release that fixes it is in its parent's range.
+- **When it exits 2, no advisory was checked.** `npm audit` gave no report, twice, as in an outage. Run it again later.
+- **It warns when npm's registry isn't `https://registry.npmjs.org/`.** A registry that doesn't serve npm's advisories answers as if there were none, and the check then passes.
+- **Allow an advisory only when the owner agrees,** under "For the owner to confirm": when no release fixes it, or when it can't reach this repository, such as one in code the repository never runs. Never allow one to make the check pass.
   - Wrong: allowing `ws`'s high advisory to get a pull request through, when a release that fixes it is in its parents' ranges.
-- **An entry in `allowed-advisories.json`** is an object in its array, `[]` when nothing is allowed, with these fields, each a non-empty string:
+- **Allow it only in `allowed-advisories.json`, with an expiry,** so the decision is reviewed in the repository and comes back for a fresh one.
+  - Wrong: dismissing the advisory in Dependabot, or writing an entry with no expiry.
+- **An entry in `allowed-advisories.json`** is an object in its array, `[]` when nothing is allowed, with these fields, each a non-empty string. Dates are UTC days: an entry added late in the evening west of Greenwich may need the next day's date.
 
-  | Field     | Holds                                                                    |
-  | :-------- | :----------------------------------------------------------------------- |
-  | `id`      | The advisory's GHSA id, as `npm audit` names it: `GHSA-xxxx-xxxx-xxxx`   |
-  | `package` | The package the advisory is in, as `npm audit` names it                  |
-  | `reason`  | Why it's allowed, and the issue tracking the fix when there is one       |
-  | `added`   | The day it was added, `YYYY-MM-DD`                                       |
-  | `expires` | The day the check starts failing on it again, 1 to 90 days after `added` |
+  | Field     | Holds                                                                             |
+  | :-------- | :-------------------------------------------------------------------------------- |
+  | `id`      | The advisory's GHSA id, as `npm audit`'s advisory URL ends: `GHSA-xxxx-xxxx-xxxx` |
+  | `package` | The package the advisory is in, as `npm audit` names it                           |
+  | `reason`  | Why it's allowed, and the issue tracking the fix when there is one                |
+  | `added`   | The day it was added, `YYYY-MM-DD`, in UTC, no later than today                   |
+  | `expires` | The UTC day the check starts failing on it again, 1 to 90 days after `added`      |
 
   ```json
   [
     {
-      "id": "GHSA-ghv9-86vm-4v8m",
-      "package": "cross-spawn",
-      "reason": "Windows-only, and the repository runs only on Linux and macOS. Fix tracked in #<n>.",
+      "id": "GHSA-xxxx-xxxx-xxxx",
+      "package": "<package>",
+      "reason": "No release of <package> fixes it yet, and it reaches only the dev server. Fix tracked in #<n>.",
       "added": "2026-12-16",
       "expires": "2027-03-16"
     }
   ]
   ```
 
-- **The check also fails on a malformed entry, an expired one, or one for an advisory `npm audit` no longer reports as high or critical.** Renew an expired entry only with a new reason, and the owner's agreement again. Remove one that no longer applies.
+- **An advisory without a GHSA id can't be allowed.** Every advisory `npm audit` reported came from GitHub's database, with one. If one ever has none, ask the owner.
+- **The check also fails on a malformed entry, one added after today, an expired one, or one for an advisory `npm audit` no longer reports as high or critical.** Renew an expired entry only with a new reason, and the owner's agreement again. Remove one that no longer applies.
 
 ## Changing this document
 
