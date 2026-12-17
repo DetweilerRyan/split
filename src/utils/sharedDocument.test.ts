@@ -62,6 +62,12 @@ describe('record', () => {
     expect(readCopy(copy).rows('books').at(-1)?.values).toStrictEqual({ title: 'It' });
   });
 
+  it('lets a change write to one row twice, and keeps the last', () => {
+    const copy = record(shelf, 'a', [setTitle('dune', 'One'), setTitle('dune', 'Two')])!;
+
+    expect(readCopy(copy).rows('books')[1]?.values).toStrictEqual({ title: 'Two' });
+  });
+
   it('lets a change write to rows it leaves in place after removing one', () => {
     const copy = record(shelf, 'a', [removeBook('emma'), setTitle('dune', 'Dune')])!;
 

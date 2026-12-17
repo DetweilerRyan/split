@@ -135,8 +135,63 @@ function faultsIn(
   ];
 }
 
-/** Phones that make `subject`'s edits, and sync. */
-export function simulatePhones<Edit extends { readonly kind: string }, Shown>(
+/** `room` once the copy at `index` has become `copy`, and been saved. */
+function withCopy<Edit, Shown>(
+  room: World<Edit, Shown>,
+  index: number,
+  copy: SharedCopy,
+): World<Edit, Shown> {
+  const saved = stored(copy);
+  return {
+    ...room,
+    copies: replaced(room.copies, index, saved),
+    saves: replaced(room.saves, index, [...at(room.saves, index), saved]),
+  };
+}
+
+/** `room` once copy `to` has asked copy `from` for what it lacks. */
+function sync<Edit, Shown>(
+  room: World<Edit, Shown>,
+  step: Extract<Step, { readonly kind: 'sync' }>,
+): World<Edit, Shown> {
+  const to = at(room.copies, step.to);
+  const message = messageFor(at(room.copies, step.from), versionOf(to));
+  const after = deliveries(message, step.fault, step.seed).reduce(receive, to);
+  return {
+    ...withCopy(room, step.to, after),
+    reached: [...room.reached, ...faultsIn(message, step)],
+  };
+}
+
+function reload<Edit, Shown>(
+  room: World<Edit, Shown>,
+  { phone, lost }: Extract<Step, { readonly kind: 'reload' }>,
+): World<Edit, Shown> {
+  const saves = at(room.saves, phone);
+  const kept = saves.slice(0, Math.max(1, saves.length - lost));
+  const writer = `${at(NAMES, phone)}-${String(room.reached.length)}-${String(saves.length)}`;
+  return {
+    ...room,
+    copies: replaced(room.copies, phone, at(kept, kept.length - 1)),
+    saves: replaced(room.saves, phone, kept),
+    writers: replaced(room.writers, phone, writer),
+    reached: [...room.reached, kept.length < saves.length ? 'a save lost' : 'a reload'],
+  };
+}
+
+/** The edits a copy has heard, in stamp order. One lost with a phone's saves never happened. */
+export function heardBy<Edit, Shown>(
+  copy: SharedCopy,
+  room: World<Edit, Shown>,
+): readonly Recorded<Edit, Shown>[] {
+  const version = versionOf(copy);
+  return room.made
+    .filter(({ change }) => (version[change.at.phone] ?? 0) >= change.at.seq)
+    .toSorted((a, b) => compareStamps({ ...a.change.at, write: 0 }, { ...b.change.at, write: 0 }));
+}
+
+/** How phones draw and make `subject`'s edits. */
+function editorOf<Edit extends { readonly kind: string }, Shown>(
   subject: MergeSubject<Edit, Shown>,
 ) {
   type Room = World<Edit, Shown>;
@@ -150,15 +205,6 @@ export function simulatePhones<Edit extends { readonly kind: string }, Shown>(
     const shown = subject.show(copy);
     shownBy.set(copy, shown);
     return shown;
-  }
-
-  function withCopy(room: Room, index: number, copy: SharedCopy): Room {
-    const saved = stored(copy);
-    return {
-      ...room,
-      copies: replaced(room.copies, index, saved),
-      saves: replaced(room.saves, index, [...at(room.saves, index), saved]),
-    };
   }
 
   function make(room: Room, index: number, edit: Edit): Room {
@@ -196,28 +242,15 @@ export function simulatePhones<Edit extends { readonly kind: string }, Shown>(
     }
   }
 
-  function sync(room: Room, step: Extract<Step, { readonly kind: 'sync' }>): Room {
-    const to = at(room.copies, step.to);
-    const message = messageFor(at(room.copies, step.from), versionOf(to));
-    const after = deliveries(message, step.fault, step.seed).reduce(receive, to);
-    return {
-      ...withCopy(room, step.to, after),
-      reached: [...room.reached, ...faultsIn(message, step)],
-    };
-  }
+  return { show, make, drawn };
+}
 
-  function reload(room: Room, { phone, lost }: Extract<Step, { readonly kind: 'reload' }>): Room {
-    const saves = at(room.saves, phone);
-    const kept = saves.slice(0, Math.max(1, saves.length - lost));
-    const writer = `${at(NAMES, phone)}-${String(room.reached.length)}-${String(saves.length)}`;
-    return {
-      ...room,
-      copies: replaced(room.copies, phone, at(kept, kept.length - 1)),
-      saves: replaced(room.saves, phone, kept),
-      writers: replaced(room.writers, phone, writer),
-      reached: [...room.reached, kept.length < saves.length ? 'a save lost' : 'a reload'],
-    };
-  }
+/** Phones that make `subject`'s edits, and sync. */
+export function simulatePhones<Edit extends { readonly kind: string }, Shown>(
+  subject: MergeSubject<Edit, Shown>,
+) {
+  type Room = World<Edit, Shown>;
+  const { show, make, drawn } = editorOf(subject);
 
   function step(room: Room, next: Step): Room {
     switch (next.kind) {
@@ -297,15 +330,5 @@ export function simulatePhones<Edit extends { readonly kind: string }, Shown>(
     ]);
   }
 
-  /** The edits a copy has heard, in stamp order. One lost with a phone's saves never happened. */
-  function heardBy(copy: SharedCopy, room: Room): readonly Recorded<Edit, Shown>[] {
-    const version = versionOf(copy);
-    return room.made
-      .filter(({ change }) => (version[change.at.phone] ?? 0) >= change.at.seq)
-      .toSorted((a, b) =>
-        compareStamps({ ...a.change.at, write: 0 }, { ...b.change.at, write: 0 }),
-      );
-  }
-
-  return { run, settle, settleAmongPhones, heardBy, show };
+  return { run, settle, settleAmongPhones, show };
 }

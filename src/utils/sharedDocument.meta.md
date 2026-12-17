@@ -39,7 +39,7 @@ Earlier in that session the owner set how copies sync: "i'd like to also encorpo
 
 Taken on [#448](https://github.com/DetweilerRyan/split/pull/448) on 2026-12-17.
 
-- **`npm run test:mutation:merge`:** 460 of 477 planted bugs caught, 96.4%, in 4 min 19 s. Read one by one, the 17 left don't change what the module does. It fails under 95%.
+- **`npm run test:mutation:merge`:** 442 of 459 planted bugs caught, 96.3%, in about 5 minutes. Read one by one, the 17 left don't change what the module does. It fails under 95%.
   - **It found gaps its author had missed.** No test made several writes in one change, no two phones added one id, and every run started from a full document.
 - **A room where 20 people each claim all of 200 items** takes 993 KiB, one of 8 people and 30 items 71 KiB. With 50 people and 200 items it takes 2.3 MiB, over Convex's limit of 1 MiB for one document.
 - **In the largest of those,** recording an edit took 20 ms, and merging a whole state 64 ms, on the sandbox.
