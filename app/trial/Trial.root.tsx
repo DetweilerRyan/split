@@ -155,6 +155,7 @@ export function Trial() {
           scheduler,
           clock: () => Date.now(),
           socket: droppableSocket(),
+          post: (u, i) => fetch(u, i),
           onSilence: () => say('no answer: reconnecting'),
           onError: onError('pass'),
         },
@@ -201,6 +202,13 @@ export function Trial() {
         keeper.now();
       };
       document.addEventListener('visibilitychange', seen);
+      const left = () => void server.leave(phone).catch(() => undefined);
+      // A page the browser kept whole, shown again with the back button.
+      const back = (event: PageTransitionEvent) => {
+        if (event.persisted) keeper.now();
+      };
+      window.addEventListener('pagehide', left);
+      window.addEventListener('pageshow', back);
       // Chrome on Android says when the network changes; Safari has no `navigator.connection`.
       const network = (navigator as { connection?: EventTarget & { type?: string } }).connection;
       let type = network?.type;
@@ -224,6 +232,8 @@ export function Trial() {
       window.addEventListener('pointerdown', touched);
       window.addEventListener('offline', offline);
       end = () => {
+        window.removeEventListener('pagehide', left);
+        window.removeEventListener('pageshow', back);
         network?.removeEventListener('change', changed);
         window.removeEventListener('pointerdown', touched);
         window.removeEventListener('offline', offline);
@@ -251,6 +261,17 @@ export function Trial() {
   if (open === null || state === null) return <p className="p-4">Opening… {log[0]}</p>;
   const { store, keeper, phone } = open;
   const { participants: people, items } = state.room;
+  // Each person once, however many phones they have, then each phone nobody has joined on.
+  const hereNow = [
+    ...people.flatMap(({ id, name }) => {
+      const phones = here.filter((each) => each.person === id);
+      const mine = phones.some((each) => each.phone === phone);
+      return phones.length === 0 ? [] : [{ key: id as string, label: name, mine }];
+    }),
+    ...here
+      .filter((each) => !people.some(({ id }) => id === each.person))
+      .map((each) => ({ key: each.phone, label: 'Someone', mine: each.phone === phone })),
+  ];
   const join = () => {
     const person = ids.person();
     if (!store.edit({ kind: 'addPerson', person, name })) return;
@@ -325,12 +346,12 @@ export function Trial() {
         </form>
       ) : null}
       <section>
-        <h2 className="font-bold">Here now ({here.length})</h2>
+        <h2 className="font-bold">Here now ({hereNow.length})</h2>
         <ul data-testid="here">
-          {here.map((each) => (
-            <li key={each.phone}>
-              {people.find(({ id }) => id === each.person)?.name ?? 'Someone'}
-              {each.phone === phone ? ' (this phone)' : ''}
+          {hereNow.map(({ key, label, mine }) => (
+            <li key={key}>
+              {label}
+              {mine ? ' (this phone)' : ''}
             </li>
           ))}
         </ul>

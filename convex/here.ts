@@ -85,3 +85,20 @@ export const say = mutation({
     return null;
   },
 });
+
+/** Takes `phone` off the room's list at once, as when its page closes. */
+export const leave = mutation({
+  args: { roomId: v.string(), phone: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { roomId, phone }) => {
+    await checkPass(ctx.auth, roomId);
+    for (const table of ['here', 'heard'] as const) {
+      const row = await ctx.db
+        .query(table)
+        .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('phone', phone))
+        .unique();
+      if (row !== null) await ctx.db.delete(row._id);
+    }
+    return null;
+  },
+});

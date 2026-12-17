@@ -61,7 +61,15 @@ function connect(
 ) {
   const server = connectToConvex(
     { url: inject('convexUrl'), roomId },
-    { askForPass, scheduler, clock: now, onSilence: vi.fn(), socket, onError: vi.fn() },
+    {
+      askForPass,
+      scheduler,
+      clock: now,
+      onSilence: vi.fn(),
+      socket,
+      post: fetch,
+      onError: vi.fn(),
+    },
   );
   onTestFinished(() => server.close());
   return server;
