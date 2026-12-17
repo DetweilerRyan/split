@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-import { type Stamp, type Stamped, compareStamps, later, stampSchema } from './stamp';
+import {
+  type ChangeStamp,
+  type Stamped,
+  changeOf,
+  compareStamps,
+  later,
+  stampSchema,
+} from './stamp';
 import { type Version, heldFrom } from './version';
 import { MOST_SEEN, valueSchema } from './write';
 
@@ -24,7 +31,8 @@ export function shownIn(cell: Cell): unknown {
 
 /** Whether a copy at `version` has heard the change `at` came in. */
 export function hasHeard(version: Version, { at }: Stamped): boolean {
-  return heldFrom(version, at.phone) >= at.seq;
+  const { phone, seq } = changeOf(at);
+  return heldFrom(version, phone) >= seq;
 }
 
 function isSame(a: Stamped, b: Stamped): boolean {
@@ -61,7 +69,7 @@ export function notReplacedBy(mine: Cell, theirs: Version, other: Cell): Cell {
 }
 
 /** A change's stamp, and what it says it replaces, as `write.ts` describes. */
-export type Replacing = { readonly at: Omit<Stamp, 'write'>; readonly saw: Version };
+export type Replacing = { readonly at: ChangeStamp; readonly saw: Version };
 
 /**
  * `cell` once each change in `changes` has replaced what it saw. `cell` holds what they wrote here
@@ -72,14 +80,17 @@ export function replacedIn(cell: Cell, changes: ReadonlyMap<string, Replacing>):
     cell,
     (written) =>
       !cell.some((other) => {
-        if (other.at.phone === written.at.phone) return compareStamps(other.at, written.at) > 0;
-        const change = changes.get(changeKey(other.at));
+        const made = changeOf(other.at);
+        if (made.phone === changeOf(written.at).phone) {
+          return compareStamps(other.at, written.at) > 0;
+        }
+        const change = changes.get(changeKey(made));
         return change !== undefined && hasHeard(change.saw, written);
       }),
   );
 }
 
-export function changeKey({ phone, seq }: Pick<Stamp, 'phone' | 'seq'>): string {
+export function changeKey({ phone, seq }: Pick<ChangeStamp, 'phone' | 'seq'>): string {
   return `${phone} ${String(seq)}`;
 }
 
@@ -93,8 +104,9 @@ export function sawIn(cells: readonly Cell[], phone: string): Version {
   const saw = new Map<string, number>();
   const latestFirst = cells.flat().toSorted((a, b) => compareStamps(b.at, a.at));
   for (const { at } of latestFirst) {
-    if (at.phone === phone || (!saw.has(at.phone) && saw.size === MOST_SEEN)) continue;
-    saw.set(at.phone, Math.max(at.seq, saw.get(at.phone) ?? 0));
+    const made = changeOf(at);
+    if (made.phone === phone || (!saw.has(made.phone) && saw.size === MOST_SEEN)) continue;
+    saw.set(made.phone, Math.max(made.seq, saw.get(made.phone) ?? 0));
   }
   return Object.fromEntries(saw);
 }

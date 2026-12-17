@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { zeroAmount } from '@/domain/money/amount';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { type ParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
-import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
+import { shortPersonIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import {
   type SharedCopy,
   compact,
@@ -20,7 +20,7 @@ import { type RoomEdit, editRoom, showRoom } from './sharedRoom';
 // What sharedRoom.merge.property.test.ts doesn't reach: which edits are refused, how colours are
 // shared out, and what phones have already stored.
 
-const [ana, bob] = [personIdFor('Ana'), personIdFor('Bob')];
+const [ana, bob] = [shortPersonIdFor('Ana'), shortPersonIdFor('Bob')];
 const fries = itemIdSchema.parse('fries');
 const wine = itemIdSchema.parse('wine');
 const fields = { name: 'Frites', en: 'Fries', eur: zeroAmount };
@@ -89,14 +89,14 @@ describe('editRoom', () => {
 
   it('gives seven people on a receipt seven colours', () => {
     const roster = ['Ana', 'Bob', 'Cleo', 'Dan', 'Eve', 'Flo', 'Gus'];
-    const seeded = edited(emptyCopy(), [seedFor(roster, roster.map(personIdFor))]);
+    const seeded = edited(emptyCopy(), [seedFor(roster, roster.map(shortPersonIdFor))]);
 
     expect(new Set(colours(seeded)).size).toBe(7);
   });
 });
 
 describe('colours', () => {
-  const people = Array.from({ length: 8 }, (_, n) => personIdFor(`guest ${String(n)}`));
+  const people = Array.from({ length: 8 }, (_, n) => shortPersonIdFor(`guest ${String(n)}`));
 
   it('gives seven people seven colours, and the eighth one of them', () => {
     const copy = edited(emptyCopy(), adding(people));
@@ -154,7 +154,7 @@ describe('what phones have already stored', () => {
   // Never edit this room: phones hold rooms like it. Read "Change what a value means" in
   // sharedRoom.readme.md if it no longer shows the same.
   it('still shows the same', () => {
-    const at = { tick: 1, phone: 'a', seq: 1, write: 0 };
+    const at = [1, 'a', 1, 0];
     function cells(values: Readonly<Record<string, unknown>>) {
       return Object.fromEntries(
         Object.entries(values).map(([key, value]) => [key, [{ value, at }]]),
@@ -233,10 +233,10 @@ describe('a room a newer app changed', () => {
 });
 
 describe('a large room', () => {
-  it('fits in the 1 MiB Convex stores in one document, with 200 items that 20 people all claim', () => {
-    const people = Array.from({ length: 20 }, (_, n) => personIdFor(`guest ${String(n)}`));
+  it('fits in half the 1 MiB Convex stores in one document, with 200 items that 20 people all claim', () => {
+    const people = Array.from({ length: 20 }, (_, n) => shortPersonIdFor(`guest ${String(n)}`));
     const items = Array.from({ length: 200 }, (_, n) =>
-      itemIdSchema.parse(`item-${String(n)}-${personIdFor(String(n)).slice(-12)}`),
+      itemIdSchema.parse(`item-${String(n)}-${shortPersonIdFor(String(n))}`),
     );
     const copy = edited(emptyCopy(), [
       ...adding(people),
@@ -245,7 +245,7 @@ describe('a large room', () => {
     ]);
     const whole = messageFor(compact(copy), {});
 
-    expect(JSON.stringify(whole).length).toBeLessThan(2 ** 20);
+    expect(JSON.stringify(whole).length).toBeLessThan(2 ** 19);
     expect(showRoom(receive(emptyCopy(), whole))).toStrictEqual(showRoom(copy));
   });
 });

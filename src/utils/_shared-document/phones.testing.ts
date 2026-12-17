@@ -11,7 +11,7 @@ import {
 } from '@/utils/sharedDocument';
 
 import { type Fault, type Plan, type Step, NAMES, PHONES, at } from './plans.testing';
-import { compareStamps } from './stamp';
+import { compareStamps, stampOf } from './stamp';
 import type { Change } from './write';
 
 // Phones that edit one document offline, reload, and sync over a faulty network, as a plan says.
@@ -187,7 +187,7 @@ export function heardBy<Edit, Shown>(
   const version = versionOf(copy);
   return room.made
     .filter(({ change }) => (version[change.at.phone] ?? 0) >= change.at.seq)
-    .toSorted((a, b) => compareStamps({ ...a.change.at, write: 0 }, { ...b.change.at, write: 0 }));
+    .toSorted((a, b) => compareStamps(stampOf(a.change.at, 0), stampOf(b.change.at, 0)));
 }
 
 /** How phones draw and make `subject`'s edits. */

@@ -37,7 +37,7 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 ## What it can't do yet
 
 - **Tell who sends a change.** A pass shows that a phone has the room's link, not who holds the phone. So anyone with the link can read the room, and write under any phone's id.
-- **Hold a room over 1 MiB.** Convex refuses a larger document, so `take` fails, and phones keep the change unsent. Twenty people who each claim all of 200 items come close.
+- **Hold a room over 1 MiB.** Convex refuses a larger document, so `take` fails, and phones keep the change unsent. Forty people who each claim all of 200 items come close.
 - **Delete old rooms.** Every room stays until deleted by hand.
 
 ## Changing this folder

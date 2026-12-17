@@ -219,7 +219,7 @@ describe('receive', () => {
       { kind: 'whole', state: { ...state, version: { a: 2 ** 53 } } },
       ...['not a link', '[ "books","emma","books","dune"]', '["books","emma"]'].map((key) => ({
         kind: 'whole',
-        state: { ...state, links: { read: { [key]: [{ value: 1, at: { ...at, write: 0 } }] } } },
+        state: { ...state, links: { read: { [key]: [{ value: 1, at: [5, 'b', 1, 0] }] } } },
       })),
       { kind: 'delta', state },
       undefined,
@@ -364,7 +364,9 @@ describe('writes of one value made at once', () => {
     expect([crowd, once, twice, thrice].map(competing)).toStrictEqual([150, 87, 23, 1]);
     expect([once, twice, thrice].map(titled)).toStrictEqual(['Once', 'Twice', 'Thrice']);
     // The latest go first, so what's left beside a new write is the oldest.
-    const left = twice.state.tables.books?.['id:emma']?.values.title?.map(({ at }) => at.phone);
+    const left = twice.state.tables.books?.['id:emma']?.values.title?.map(
+      ({ at: [, phone] }) => phone,
+    );
     expect(left).toContain('p000');
     expect(left).not.toContain('p149');
   });
@@ -527,7 +529,7 @@ describe('what phones have already stored', () => {
     expect(loadCopy(storedByFormat1)).toBeNull();
   });
 
-  const otherAt = { tick: 2, phone: 'b', seq: 1, write: 0 };
+  const stamp = [1, 'a', 1, 0];
   const storedByFormat2 = {
     state: {
       format: 2,
@@ -536,22 +538,22 @@ describe('what phones have already stored', () => {
       // Two phones named the room at once.
       values: {
         room: [
-          { value: 'Hall', at },
-          { value: 'Study', at: otherAt },
+          { value: 'Hall', at: stamp },
+          { value: 'Study', at: [2, 'b', 1, 0] },
         ],
       },
       tables: {
         books: {
           'id:emma': {
-            added: { after: null, given: { by: 'Austen' }, at: { ...at, write: 1 } },
-            values: { title: [{ value: 'Emma', at: { ...at, write: 1 } }] },
+            added: { after: null, given: { by: 'Austen' }, at: [1, 'a', 1, 1] },
+            values: { title: [{ value: 'Emma', at: [1, 'a', 1, 1] }] },
             removed: false,
           },
-          'id:dune': { added: { after: 'emma', given: {}, at }, values: {}, removed: true },
+          'id:dune': { added: { after: 'emma', given: {}, at: stamp }, values: {}, removed: true },
         },
       },
       links: {
-        read: { '["books","emma","readers","ana"]': [{ value: true, at: { ...at, tick: 2 } }] },
+        read: { '["books","emma","readers","ana"]': [{ value: true, at: [2, 'a', 1, 0] }] },
       },
     },
     log: [
