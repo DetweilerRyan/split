@@ -92,6 +92,8 @@ type Project = {
    * PATH; or with no npm at all.
    */
   readonly npm?: 'execpath' | 'path' | 'none';
+  /** The script's arguments. */
+  readonly args?: readonly string[];
 };
 
 /**
@@ -126,7 +128,11 @@ function run(project: Project) {
     PATH: how === 'path' ? `${bin}${delimiter}${path ?? ''}` : how === 'none' ? cwd : (path ?? ''),
     ...(how === 'execpath' ? { npm_execpath: cli } : {}),
   };
-  const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8', env });
+  const result = spawnSync(process.execPath, [script, ...(project.args ?? [])], {
+    cwd,
+    encoding: 'utf8',
+    env,
+  });
   const log = join(cwd, 'calls.log');
   const calls = existsSync(log)
     ? readFileSync(log, 'utf8')
@@ -270,6 +276,36 @@ describe('check-advisories', () => {
       stderr:
         "Warning: npm's registry is https://mirror.example.com/, not https://registry.npmjs.org/. " +
         "A registry that doesn't serve npm's advisories answers as if there were none.\n",
+    });
+  });
+
+  it("doesn't warn about npm's own registry written without its trailing slash", () => {
+    expect(run({ allowList: '[]', registry: 'https://registry.npmjs.org' })).toMatchObject({
+      status: 0,
+      stdout: passed,
+      stderr: '',
+    });
+  });
+
+  it('waits the seconds --retry-after gives before asking again', () => {
+    const started = performance.now();
+    expect(run({ allowList: '[]', failAll: 1, args: ['--retry-after', '1'] })).toEqual({
+      status: 0,
+      stdout: passed,
+      stderr: '',
+      calls: [registry, fullAudit, fullAudit, shippedAudit],
+    });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(1000);
+  });
+
+  it("refuses arguments it doesn't know, before running npm", () => {
+    expect(run({ allowList: '[]', args: ['--retry-after', 'soon'] })).toEqual({
+      status: 1,
+      stdout: '',
+      stderr:
+        'Unexpected arguments: --retry-after soon. ' +
+        'Usage: node scripts/check-advisories.ts [--retry-after <seconds, 0 to 300>]\n',
+      calls: [],
     });
   });
 

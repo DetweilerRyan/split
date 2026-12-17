@@ -36,7 +36,8 @@ jobs:
       - name: Dependency advisories
         run: |
           status=0
-          npm run audit || status=$?
+          # Waits 15 s before asking npm audit again when it gave no report.
+          npm run audit -- --retry-after 15 || status=$?
           if [ "$status" -eq 2 ]; then
             echo "::error title=No advisory was checked::npm audit gave no report, twice. npm or the registry failed; run it again later."
           elif [ "$status" -ne 0 ]; then
