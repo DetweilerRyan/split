@@ -60,7 +60,7 @@ Removing a dependency undoes the same steps in one change.
   - Wrong: allowing `ws`'s high advisory to get a pull request through, when a release that fixes it is in its parents' ranges.
 - **Allow it only in `allowed-advisories.json`, with an expiry,** so the decision is reviewed in the repository and comes back for a fresh one.
   - Wrong: dismissing the advisory in Dependabot, or writing an entry with no expiry.
-- **An entry in `allowed-advisories.json`** is an object in its array, `[]` when nothing is allowed, with these fields, each a non-empty string. Dates are UTC days: an entry added late in the evening west of Greenwich may need the next day's date.
+- **An entry in `allowed-advisories.json`** is an object in its array, `[]` when nothing is allowed, with these fields, each a non-empty string. Dates are UTC days: use today's UTC date (`date -u +%F`).
 
   | Field     | Holds                                                                             |
   | :-------- | :-------------------------------------------------------------------------------- |

@@ -9,7 +9,9 @@
 // list's format. Why it works this way is in docs/engineering/dependencies.meta.md, under
 // "Checking for known advisories"; read that only when changing or questioning the script.
 //
-// Usage: node scripts/check-advisories.ts
+// Usage: node scripts/check-advisories.ts [--retry-after <seconds>]
+//   --retry-after: how long to wait before asking npm audit again when it gave no report; 0, no
+//   wait, by default. The Audit workflow waits 15 seconds.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 
@@ -62,6 +64,15 @@ function text(value: unknown): string {
 }
 
 /**
+ * A string from npm's report, with each control character, newlines included, made a space, so it
+ * prints on one line and can't start a line of its own, such as a GitHub Actions `::error::`
+ * command.
+ */
+export function oneLine(value: unknown): string {
+  return text(value).replaceAll(/\p{Cc}/gu, ' ');
+}
+
+/**
  * The high and critical advisories in `npm audit --json`'s report, one per id and package, sorted.
  * Each package's `via` holds an object for each advisory in the package itself, and a name for
  * each dependency that brings one in; the names are left out, since that package reports its own.
@@ -74,12 +85,12 @@ export function advisoriesIn(report: unknown): readonly Advisory[] {
     const via = isRecord(entry) ? entry.via : undefined;
     for (const item of Array.isArray(via) ? via : []) {
       if (!isRecord(item)) continue;
-      const url = text(item.url);
+      const url = oneLine(item.url);
       const advisory: Advisory = {
         id: ghsaOf(url) === '' ? url : ghsaOf(url),
-        package: text(item.name),
-        severity: text(item.severity),
-        title: text(item.title),
+        package: oneLine(item.name),
+        severity: oneLine(item.severity),
+        title: oneLine(item.title),
         url,
       };
       if (FAILING.includes(advisory.severity)) {
@@ -296,18 +307,51 @@ function audit(args: readonly string[]): { readonly report: unknown } | { readon
   };
 }
 
-/** The audit's report, asking again once when the first try gave none, such as in an outage. */
+/** Blocks for `seconds`, which the script can afford: it does nothing else meanwhile. */
+function wait(seconds: number): void {
+  if (seconds > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+}
+
+/**
+ * The audit's report, asking again once, after `retryAfter` seconds, when the first try gave none,
+ * such as in an outage.
+ */
 function auditTwice(
   args: readonly string[],
+  retryAfter: number,
 ): { readonly report: unknown } | { readonly error: string } {
   const first = audit(args);
-  return 'error' in first ? audit(args) : first;
+  if (!('error' in first)) return first;
+  wait(retryAfter);
+  return audit(args);
+}
+
+/** The seconds to wait before a retry, from the script's arguments, or what is wrong with them. */
+export function parseArgs(
+  args: readonly string[],
+): { readonly retryAfter: number } | { readonly error: string } {
+  if (args.length === 0) return { retryAfter: 0 };
+  const [flag, value = ''] = args;
+  const seconds = Number(value);
+  if (flag !== '--retry-after' || args.length !== 2 || !/^\d+$/.test(value) || seconds > 300) {
+    return {
+      error:
+        `Unexpected arguments: ${args.join(' ')}. ` +
+        'Usage: node scripts/check-advisories.ts [--retry-after <seconds, 0 to 300>]',
+    };
+  }
+  return { retryAfter: seconds };
+}
+
+/** A registry's address without its trailing slashes, which npm accepts either way. */
+function withoutSlash(registry: string): string {
+  return registry.replace(/\/+$/, '');
 }
 
 /** A warning when npm asks a registry other than npm's, which may not serve its advisories. */
 function registryWarning(): readonly string[] {
   const registry = npm(['config', 'get', 'registry']).stdout?.trim() ?? '';
-  return registry === NPM_REGISTRY
+  return withoutSlash(registry) === withoutSlash(NPM_REGISTRY)
     ? []
     : [
         `Warning: npm's registry is ${registry === '' ? 'unknown' : registry}, not ${NPM_REGISTRY}. ` +
@@ -315,7 +359,12 @@ function registryWarning(): readonly string[] {
       ];
 }
 
-function run(): number {
+function run(args: readonly string[]): number {
+  const parsed = parseArgs(args);
+  if ('error' in parsed) {
+    console.error(parsed.error);
+    return 1;
+  }
   const path = join(process.cwd(), ALLOW_LIST);
   if (!existsSync(path)) {
     console.error(`${ALLOW_LIST} is missing. It holds an array, [] when nothing is allowed.`);
@@ -327,8 +376,8 @@ function run(): number {
     return 1;
   }
   for (const warning of registryWarning()) console.error(warning);
-  const all = auditTwice(FULL_AUDIT);
-  const shipped = 'error' in all ? all : auditTwice(SHIPPED_AUDIT);
+  const all = auditTwice(FULL_AUDIT, parsed.retryAfter);
+  const shipped = 'error' in all ? all : auditTwice(SHIPPED_AUDIT, parsed.retryAfter);
   if ('error' in all || 'error' in shipped) {
     console.error(
       'No advisory was checked: npm audit gave no report, twice. This is npm or the registry ' +
@@ -351,4 +400,4 @@ function run(): number {
   return 0;
 }
 
-if (import.meta.main) process.exitCode = run();
+if (import.meta.main) process.exitCode = run(process.argv.slice(2));

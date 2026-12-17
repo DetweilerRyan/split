@@ -5,7 +5,9 @@ import {
   type Allowed,
   advisoriesIn,
   check,
+  oneLine,
   parseAllowList,
+  parseArgs,
 } from './check-advisories.ts';
 
 const wsAdvisory = {
@@ -103,6 +105,13 @@ describe('advisoriesIn', () => {
     const url = 'https://example.com/advisory/1';
     expect(advisoriesIn(report({ ws: { via: [{ ...wsAdvisory, url }] } }))).toEqual([
       { ...ws, id: url, url },
+    ]);
+  });
+
+  it('puts a title holding a newline on one line, so it starts no workflow command', () => {
+    const title = 'ws: memory exhaustion\n::error::not from us\r\tend';
+    expect(advisoriesIn(report({ ws: { via: [{ ...wsAdvisory, title }] } }))).toEqual([
+      { ...ws, title: 'ws: memory exhaustion ::error::not from us  end' },
     ]);
   });
 
@@ -244,6 +253,36 @@ describe('check', () => {
         'allowed-advisories.json allows GHSA-37g9-w4hg-h9qr in ws, which npm audit no longer reports as high or critical. Remove the entry.',
       ],
       allowed: [],
+    });
+  });
+});
+
+describe('oneLine', () => {
+  it('makes each control character a space, and keeps other text', () => {
+    expect(oneLine('a\nb\u0000c\u007fd\u0085e é – 🙂')).toBe('a b c d e é – 🙂');
+    expect(oneLine(42)).toBe('');
+  });
+});
+
+describe('parseArgs', () => {
+  it('waits no time before a retry by default, or the seconds --retry-after gives', () => {
+    expect(parseArgs([])).toEqual({ retryAfter: 0 });
+    expect(parseArgs(['--retry-after', '15'])).toEqual({ retryAfter: 15 });
+    expect(parseArgs(['--retry-after', '300'])).toEqual({ retryAfter: 300 });
+  });
+
+  it.each([
+    [['--retry-after']],
+    [['--retry-after', '-1']],
+    [['--retry-after', '1.5']],
+    [['--retry-after', '301']],
+    [['--retry-after', '15', 'x']],
+    [['--wait', '15']],
+  ])('refuses %j', (args) => {
+    expect(parseArgs(args)).toEqual({
+      error:
+        `Unexpected arguments: ${args.join(' ')}. ` +
+        'Usage: node scripts/check-advisories.ts [--retry-after <seconds, 0 to 300>]',
     });
   });
 });
