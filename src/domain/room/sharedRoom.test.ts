@@ -123,6 +123,7 @@ describe('colours', () => {
     (colour) => {
       const add = {
         at: { tick: 1, phone: 'b', seq: 1 },
+        saw: {},
         writes: [
           {
             kind: 'addRow',
@@ -155,12 +156,14 @@ describe('what phones have already stored', () => {
   it('still shows the same', () => {
     const at = { tick: 1, phone: 'a', seq: 1, write: 0 };
     function cells(values: Readonly<Record<string, unknown>>) {
-      return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value, at }]));
+      return Object.fromEntries(
+        Object.entries(values).map(([key, value]) => [key, [{ value, at }]]),
+      );
     }
     const exchange = { base: 'EUR', currency: 'GBP', rate: 0.85, date: '2026-12-01' };
     const storedRoom = {
       state: {
-        format: 1,
+        format: 2,
         version: { a: 1 },
         tick: 1,
         values: cells({ title: 'Trattoria', currency: 'EUR', total: 12.5, tax: 1, exchange }),

@@ -7,10 +7,16 @@ import {
   type World,
   changedBy,
   heardBy,
+  shuffled,
   simulatePhones,
   stored,
 } from './_shared-document/phones.testing';
-import { plainDocument, saidBy } from './_shared-document/plainDocument.testing';
+import {
+  competingIn,
+  plainCompeting,
+  plainDocument,
+  saidBy,
+} from './_shared-document/plainDocument.testing';
 import { type Plan, type Step, at, junks, plans, spoiled } from './_shared-document/plans.testing';
 import { racesIn, racesPossible } from './_shared-document/races.testing';
 import {
@@ -110,17 +116,38 @@ const FAULTS = [
   'a save lost',
 ];
 
+const WAITING = 'a change waiting for one it replaces';
+
+/**
+ * What an empty copy takes of every change `room` made when some are lost and the rest arrive in
+ * any order, as `seed` says; and whether one it could otherwise take waits for one it replaces.
+ */
+function takeSome(room: World<unknown, unknown>, seed: number) {
+  const changes = shuffled(room.made, seed).map(({ change }) => change);
+  const lost = changes.slice(0, seed % 3);
+  const copy = receive(emptyCopy(), { kind: 'changes', changes: changes.slice(lost.length) });
+  const version = versionOf(copy);
+  const waits = changes
+    .slice(lost.length)
+    .some(({ at: { phone, seq } }) => seq === (version[phone] ?? 0) + 1);
+  return { copy, waits, changes };
+}
+
 /** Each kind of edit, race and fault that fewer than 5% of `rooms` reached. */
 function rareIn(
   rooms: readonly World<{ readonly kind: string }, unknown>[],
   kinds: readonly string[],
 ): readonly string[] {
-  const reached = rooms.map((room) => new Set([...room.reached, ...racesIn(room)]));
+  const reached = rooms.map((room, seed) => {
+    const waits = takeSome(room, seed).waits ? [WAITING] : [];
+    return new Set([...room.reached, ...racesIn(room), ...waits]);
+  });
   const writes = rooms.flatMap(({ made }) => made.flatMap(({ change }) => change.writes));
   const wanted = new Set([
     ...kinds.map((kind) => `an edit of kind ${kind}`),
     ...racesPossible(writes),
     ...FAULTS,
+    WAITING,
   ]);
   return [...wanted].filter(
     (what) => reached.filter((each) => each.has(what)).length < rooms.length / 20,
@@ -161,8 +188,32 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
     });
   }
 
+  function checkCompeting(before: Room, after: Room): void {
+    changedBy(before, after).forEach((copy) => {
+      const expected = plainCompeting(heardBy(copy, after));
+      const held = competingIn(copy);
+      held.forEach((writes, place) => expect(writes, place).toStrictEqual(expected.get(place)));
+      // Only a removal hides a value, and `says what doing every edit` checks which it hides.
+      const { tables } = copy.state;
+      const anyRemoved = Object.values(tables).some((rows) =>
+        Object.values(rows).some(({ removed }) => removed),
+      );
+      if (!anyRemoved) expect(held.size).toBe(expected.size);
+    });
+  }
+
   function checkAllSends({ copies }: Room): void {
     copies.forEach((from) => copies.forEach((to) => checkSends(from, to)));
+  }
+
+  function checkSome(room: Room, seed: number): void {
+    const { copy, changes } = takeSome(room, seed);
+    const nothing = { ...room, copies: [] };
+    checkPlain(nothing, { ...room, copies: [copy] });
+    checkCompeting(nothing, { ...room, copies: [copy] });
+    const rest = receive(copy, { kind: 'changes', changes });
+    expect(rest.state).toEqual(receive(emptyCopy(), { kind: 'changes', changes }).state);
+    expect(heardBy(rest, room)).toHaveLength(room.made.length);
   }
 
   function checkAllOrdersKept(before: Room, after: Room, { kind }: Step): void {
@@ -188,8 +239,9 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
     expect(show(stored(copy))).toStrictEqual(show(copy));
   }
 
-  // Each test replays 100 runs or more, which takes seconds on a busy machine.
-  describe(`merging ${name}`, { timeout: 60_000 }, () => {
+  // Each test replays 100 runs or more, which takes seconds on a busy machine. A soak takes two
+  // minutes, as docs/engineering/testing/property-testing.md says.
+  describe(`merging ${name}`, { timeout: 180_000 }, () => {
     it('shows the same on every copy once each has synced through the server', () => {
       checkEnd((room) => expectSame(settle(room).copies));
     });
@@ -202,12 +254,20 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
       checkSteps(checkPlain);
     });
 
+    it('holds exactly the writes no phone had heard and replaced', () => {
+      checkSteps(checkCompeting);
+    });
+
     it('merges whole copies to the same in any order and grouping, and twice changes nothing', () => {
       checkEnd(({ copies }) => checkMergeLaws(at(copies, 1), at(copies, 2), at(copies, 3)));
     });
 
     it('sends another copy exactly the changes it lacks, which give what a whole merge gives', () => {
       checkEnd(checkAllSends);
+    });
+
+    it('takes what it can of changes that arrive in any order with some lost, and the rest later', () => {
+      fc.assert(fc.property(plans, fc.nat(), (plan, seed) => checkSome(run(plan), seed)));
     });
 
     it('never changes the order of two rows a copy already lists', () => {

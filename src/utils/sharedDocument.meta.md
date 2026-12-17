@@ -14,11 +14,11 @@ Earlier in that session the owner set how copies sync: "i'd like to also encorpo
 
 - **Five pieces, and no more.** They're what a receipt needs. Not taken, so as not to go "too far down the generalized crdt path": counters, text, nested documents, moving a row, and a merge rule chosen for each field.
 - **A document isn't declared.** Writes name their table and value, and the module on top checks what it reads. An older app then keeps and passes on a value it doesn't know, so adding one needs no new format.
-- **Every part merges on its own,** by the latest write, the earliest add or a flag that never clears. The whole merge is then commutative, associative and idempotent, so a copy can merge with any other, in any pattern.
-- **A change is merged as a state holding only that change,** so applying changes and merging whole states are one function.
+- **Every part merges on its own,** as a cell, the earliest add or a flag that never clears. The whole merge is then commutative, associative and idempotent, so a copy can merge with any other, in any pattern.
+- **Changes and whole states merge through one function, `join`,** then drop what was replaced. A change names what it replaces; a whole state shows it, by its version.
 - **A change's writes happen together.** A copy that can't read one write takes none, so it never shows half an edit.
 - **Changes carry their phone's sequence number, and each copy a version.** One counter for each phone gives both dedupe and the diff. Its size grows with loads that write, not with changes.
-- **A change waits for its phone's earlier ones,** so a version always means a phone's first changes.
+- **A change waits for its phone's earlier ones, and for any write it replaces.** A version then always means a phone's first changes, and a replaced write never comes back late. It doesn't wait for everything its phone had heard, so a change this app can't read holds up only what's written over it.
 - **A change this app can't read isn't claimed.** `roomChanges.ts` held it, and said its version had it. Not claiming it is simpler, and loses nothing: an updated app asks for it again. The phone that made it can't reach others through an older server until that updates, so the server deploys first.
 - **A copy that dropped its log sends its whole state.** After merging one, a copy keeps the rest of its own log, so it can still send its own unsent changes one by one.
 - **A removal drops what it hides,** as part of every merge. Removals never clear, so dropping early or late ends the same.
@@ -27,6 +27,19 @@ Earlier in that session the owner set how copies sync: "i'd like to also encorpo
 - **A new phone id each load, not a save before each send.** A change sent but never saved comes back from the copy that got it.
 - **Different writes that share a stamp pick the larger as JSON with sorted keys,** so storage that reorders keys changes nothing.
 - **Row keys carry a prefix,** since a row's id may be `__proto__`, which zod drops from a record.
+
+## Keeping writes made at once
+
+Added on 2026-12-17, as the first step of letting a part choose how it resolves. The owner said: "i lean towards keeping simultaneous changes is worth the harder engine; however, i'm concerned that doing so may result in a leaky abstraction that can break the best practeces that enables production grade crdts". Asked whether to build the engine first, on its own, with only the latest write shown, they answered: "yes, that settles it, build the engine change first".
+
+- **Why keep them:** a rule that picks what to show then can't affect what copies store, so a wrong one can't leave them different.
+- **A whole state needs no record of what was replaced.** A copy that has heard a write and doesn't hold it has replaced it. This is how [delta-state CRDTs](https://arxiv.org/abs/1603.01529) keep such sets.
+- **A change names what it replaces as a version,** one count for each other phone with a write there. Its phone had heard that many of their changes, so it never claims too much.
+- **At most 64 phones in one change.** A hostile phone could leave thousands of writes of one value, each under a new id. Without the cap, the next write would be too large to record, and nobody could change that value again. With it, each write clears up to 64.
+- **No cap on how many writes a cell keeps.** Say it's two, and one copy holds writes 5, 6 and 7, so it drops 5. Then write 8 replaces 6 and 7, and that copy holds only 8. A copy that heard 8 before 5 holds both.
+- **A hostile phone can still grow a document without end,** as it already could by adding rows.
+- **Two changes under one phone id and number now lose both writes,** where each copy used to keep them. Phone ids are random and never reused, so this needs a bug or a hostile phone. Copies still end the same.
+- **Older apps can't read format 2, nor newer ones format 1.** Only test deployments ever stored format 1.
 
 ## Options not taken
 
@@ -39,7 +52,10 @@ Earlier in that session the owner set how copies sync: "i'd like to also encorpo
 
 Taken on [#448](https://github.com/DetweilerRyan/split/pull/448) on 2026-12-17.
 
-- **`npm run test:mutation:merge`:** 442 of 459 planted bugs caught, 96.3%, in about 5 minutes. Read one by one, the 17 left don't change what the module does. It fails under 95%.
+- **`npm run test:mutation:merge`:** 593 of 613 planted bugs caught, 96.7%, in about 7 minutes, once the document kept writes made at once. Read one by one, the 20 left don't change what the module does. It fails under 95%.
   - **It found gaps its author had missed.** No test made several writes in one change, no two phones added one id, and every run started from a full document.
 - **A room where 20 people each claim all of 200 items** takes 993 KiB, one of 8 people and 30 items 71 KiB. With 50 people and 200 items it takes 2.3 MiB, over Convex's limit of 1 MiB for one document.
 - **In the largest of those,** recording an edit took 20 ms, and merging a whole state 64 ms, on the sandbox.
+- **Keeping writes made at once** costs about 1% in an ordinary room: 37 to 38 KiB with 8 people and 30 items, and 1,014 to 1,023 KiB with 20 people who each claim all of 200. The second leaves almost no room under 1 MiB.
+  - **The worst case measured:** 8 people who each rename all 30 items at once take 60 KiB, until someone writes those names again.
+  - **In the largest room,** an edit went from 8.4 to 9.1 ms, and a whole merge from 40 to 48 ms.
