@@ -20,6 +20,11 @@ So the rules of the document this replaced became code:
 
 **A fixed seed for the 5% test,** so it fails only when the edits or the kit change. With random seeds, a race in 6% of runs failed it now and then. Each race now shows in at least 8% of runs.
 
+**Tried on a smaller model,** on 2026-12-17: Claude Haiku added an item's note and a person's "paid" mark to the shared room, with only the README to go by.
+
+- **Both passed every merge test,** each with a rule of its own in `settled`. It took about 10 minutes.
+- **It found gaps,** now fixed: no steps for something about a person, no mention of the comparison with the Yjs room, and tests that timed out at 5 s on a busy machine.
+
 **The kit's cost,** on 2026-12-17: about 20 s for the room's test, beside the other unit tests.
 
 ## The measurements behind them

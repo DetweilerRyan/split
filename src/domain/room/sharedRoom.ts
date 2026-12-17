@@ -211,6 +211,7 @@ function seedWrites(
 }
 
 /** What `edit` writes to the room `copy` shows, or null when it isn't allowed. */
+// @crap-allow CRAP 13, complexity 13. A flat switch with one short case for each kind of edit, which reads best in one place. Split it if a case needs logic of its own.
 function writesOf(copy: SharedCopy, edit: RoomEdit): readonly Write[] | null {
   switch (edit.kind) {
     case 'addPerson':
