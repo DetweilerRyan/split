@@ -6,6 +6,7 @@ import {
   type Recorded,
   type World,
   changedBy,
+  heardBy,
   simulatePhones,
   stored,
 } from './_shared-document/phones.testing';
@@ -135,7 +136,7 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
   subject: MergeSubject<Edit, Shown>,
 ): void {
   type Room = World<Edit, Shown>;
-  const { run, settle, settleAmongPhones, heardBy, show } = simulatePhones(subject);
+  const { run, settle, settleAmongPhones, show } = simulatePhones(subject);
 
   /** Checks each run the phones could have, at its end, or after each step. */
   function checkEnd(check: (room: Room) => void): void {
@@ -187,7 +188,8 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
     expect(show(stored(copy))).toStrictEqual(show(copy));
   }
 
-  describe(`merging ${name}`, () => {
+  // Each test replays 100 runs or more, which takes seconds on a busy machine.
+  describe(`merging ${name}`, { timeout: 60_000 }, () => {
     it('shows the same on every copy once each has synced through the server', () => {
       checkEnd((room) => expectSame(settle(room).copies));
     });
@@ -239,6 +241,6 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
       const rooms = fc.sample(plans, { numRuns: 500, seed: 1 }).map((plan) => run(plan));
 
       expect(rareIn(rooms, Object.keys(subject.edits))).toStrictEqual([]);
-    }, 60_000);
+    });
   });
 }

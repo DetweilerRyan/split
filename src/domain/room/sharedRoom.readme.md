@@ -21,13 +21,23 @@ Types and tests catch a missed step in each of these.
 2. Add how it's stored to `storedRoom.ts`. The type check fails until you do.
 3. Add it to `setDetails` or `changeItem` in [`sharedRoom.merge.property.test.ts`](sharedRoom.merge.property.test.ts), so the tests race it.
 
+4. Give it a value in each test and story the type check names. A new field of an item has dozens.
+
 Phones on an older app keep it and pass it on, though they don't show it.
+
+### Add something about a person
+
+1. Store it as a value on the person's row, and read it in `shownPeople` with a fallback for when it's missing.
+2. Give it to `ShownRoom`'s people as a type of their own, such as `Participant & { paid: boolean }`. `Participant` is used across the app, so adding to it changes about 100 tests.
+3. Follow [Add something a person can do](#add-something-a-person-can-do) for the edit that sets it.
 
 ### Add something a person can do
 
 1. Add it to `RoomEdit`, and say in `writesOf` what it writes.
 2. Say how to make one in the merge test's `edits`. The type check fails until you do.
 3. Add each business rule it must keep to the merge test's `always` or `settled`.
+4. Make `makeToday` throw for it in [`sharedRoom.property.test.ts`](sharedRoom.property.test.ts), which compares this room with the Yjs one, unless the Yjs room can do it too.
+5. Update the numbers in `writesOf`'s `@crap-allow` comment when `npm run oxcrap` asks.
 
 ### Change what a value means
 

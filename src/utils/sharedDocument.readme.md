@@ -53,7 +53,7 @@ if (phone !== null) {
 Most needs don't change it. A new value, table, field or link is only a new name.
 
 - **Its parts are in `_shared-document/`:** `stamp.ts` says which write wins, `state.ts` merges, `listOrder.ts` orders rows, `version.ts` finds what's missing, and `write.ts` says what can be written.
-- **Run `npm run test:mutation:merge` after any change.** It plants about 480 bugs here, takes about 5 minutes, and fails when the tests miss too many.
+- **Run `npm run test:mutation:merge` after any change.** It plants about 460 bugs here, takes about 5 minutes, and fails when the tests miss too many.
 
 ### Add a kind of write
 
