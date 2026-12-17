@@ -24,11 +24,11 @@ On every start the script also provisions headless Chromium and WebKit, the brow
 - Every apt step runs with a configuration that forbids removing a package, so a step that would remove one fails instead, and that keeps config files the machine has changed.
 - It checks that each browser launches and renders a page (`scripts/check-browser.ts`).
 
-Then it pulls the image [`test-environment/liveblocksDevServer.ts`](../../test-environment/liveblocksDevServer.ts) names, unless it's already pulled, so a test run never downloads it.
+Then it pulls the image [`test-environment/liveblocksDevServer.ts`](../../test-environment/liveblocksDevServer.ts) names, unless it's already pulled, so a test run never downloads it. Last, it downloads the Convex backend that [`test-environment/convexBackend.ts`](../../test-environment/convexBackend.ts) names, about 65 MB, into `~/.cache/splitsmart/`, unless it's already there.
 
 The kit also sets `TZ=Etc/UTC` for the agent's shells, by adding it once to `/etc/sandbox-persistent.sh`. When that file isn't writable, the log says so, and the shells keep their own zone. The dev container sets the same zone. Node 26's `Temporal` throws when it formats a date under a POSIX zone such as `EST5`.
 
-Later starts skip the download and apt, and the log says so (`Headless Chromium and WebKit are already installed.`). `SplitSmart setup complete` appears only once the launch check passes and the image is pulled. If the launch check fails, the log names any library still missing, for each browser. If the pull fails, check that the sandbox may reach `ghcr.io`.
+Later starts skip the download and apt, and the log says so (`Headless Chromium and WebKit are already installed.`). `SplitSmart setup complete` appears only once the launch check passes, the image is pulled and the Convex backend is downloaded. If the launch check fails, the log names any library still missing, for each browser. If the pull fails, check that the sandbox may reach `ghcr.io`. If the Convex download fails, check `release-assets.githubusercontent.com`.
 
 ```sh
 cat ~/.cache/splitsmart-kit.log

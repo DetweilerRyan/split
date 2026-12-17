@@ -10,6 +10,8 @@ next-env.d.ts
 coverage/
 # The tooling's coverage report, which scripts/oxcrap/.oxcraprc.json scores
 coverage-tooling/
+# What Convex's CLI generates from the functions, which nothing here uses (convex/README.md)
+convex/_generated/
 # Branch worktrees (docs/delivery/starting-work.md)
 .claude/worktrees/
 # Storybook's static build, which `npm run build-storybook` writes (docs/engineering/stories.md)
