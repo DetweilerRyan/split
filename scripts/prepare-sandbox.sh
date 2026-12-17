@@ -1,7 +1,7 @@
 #!/bin/sh
 # Prepares a Docker Sandbox: the dependencies and headless Chromium, then Liveblocks' dev server
-# image, which the end-to-end and service tests and `npm run liveblocks` run, so a run never
-# downloads it.
+# image, which the end-to-end and service tests and `npm run liveblocks` run, then the Convex
+# backend the service tests run, so a run never downloads either.
 set -eu
 
 sh "$(dirname "$0")/prepare-dependencies.sh"
@@ -16,3 +16,5 @@ else
   echo "ERROR: could not pull Liveblocks' dev server image." >&2
   exit 1
 fi
+
+node test-environment/prepareConvexBackend.ts

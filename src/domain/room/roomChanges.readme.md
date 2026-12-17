@@ -1,6 +1,6 @@
 # Room changes
 
-[`roomChanges.ts`](roomChanges.ts) holds a room as copies that merge as equals: one on each phone, and one on the server. Any copy can sync with any other, phone to phone or through the server. The server's copy only stores and relays. It's a spike for replacing the room's Yjs document, and nothing in the app imports it yet.
+[`roomChanges.ts`](roomChanges.ts) holds a room as copies that merge as equals: one on each phone, and one on the server. Any copy can sync with any other, phone to phone or through the server. The server's copy only stores and relays. It's a spike for replacing the room's Yjs document. [`roomCopyStore.ts`](../../sync/roomCopyStore.readme.md) keeps and syncs a phone's copy, and [`convex/`](../../../convex/README.md) the server's. No screen uses them yet.
 
 [Merge design](../../../docs/engineering/merge-design.md) holds the rules this module follows.
 

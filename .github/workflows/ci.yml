@@ -77,9 +77,12 @@ jobs:
           # The service above, by its name on the job's network, so Playwright starts no server.
           LIVEBLOCKS_DEV_SERVER_URL: http://liveblocks:1153
         run: npm run test:e2e
+      - name: Convex's backend
+        # The service tests run it as a program; test-environment/convexBackend.ts says why.
+        run: node test-environment/prepareConvexBackend.ts
       - name: Service tests
         env:
-          # The service above, so the tests start no dev server of their own.
+          # The service above, so the tests start no Liveblocks dev server of their own.
           LIVEBLOCKS_DEV_SERVER_URL: http://liveblocks:1153
         run: npm run test:service
 
