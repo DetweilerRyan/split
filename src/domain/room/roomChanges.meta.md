@@ -1,6 +1,6 @@
 # Room changes: reasons
 
-The reasons for [the room changes module](roomChanges.readme.md). Each description of its code below is as [#448](https://github.com/DetweilerRyan/split/pull/448) left it on 2026-12-17. The rules it follows, and their sources, are in [merge design's sidecar](https://github.com/DetweilerRyan/split/blob/main/docs/engineering/merge-design.meta.md).
+The reasons for [the room changes module](roomChanges.readme.md). Each description of its code below is as [#448](https://github.com/DetweilerRyan/split/pull/448) left it on 2026-12-17. The rules it follows, and their sources, are in [merge design's sidecar](../../../docs/engineering/merge-design.meta.md).
 
 ## Asked for
 
