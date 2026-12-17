@@ -2,10 +2,11 @@
 
 ## What this kind of test is
 
-A test of a module that calls a third-party service from the app's server, run against a local copy of that service. Its file is `<module>.service.test.ts`, beside the module it covers. It runs in Vitest's `service` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) says.
+A test of a module that calls a third-party service from the app's server, or that syncs with one, run against a local copy of that service. Its file is `<module>.service.test.ts`, beside the module it covers. It runs in Vitest's `service` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) says.
 
-- **`npm test` and the Stop hook run none.** The copy runs in Docker, which the dev container lacks. [Running them](#running-them) says which command to use.
-- **[`app/service-tests.global-setup.ts`](../../../app/service-tests.global-setup.ts) starts each service's local copy** before the tests and stops it after. Liveblocks' copy, for example, is its [dev server](https://liveblocks.io/docs/tools/dev-server). CI runs the copy as a service instead, and names it in an environment variable.
+- **`npm test` and the Stop hook run none.** Some copies run in Docker, which the dev container lacks. [Running them](#running-them) says which command to use.
+- **[`app/service-tests.global-setup.ts`](../../../app/service-tests.global-setup.ts) starts each service's local copy** before the tests and stops it after. Liveblocks' copy, for example, is its [dev server](https://liveblocks.io/docs/tools/dev-server). CI runs Liveblocks' copy as a service instead, and names it in an environment variable.
+- **Convex's copy is its own backend program,** which the global setup starts with an empty database, and deploys [`convex/`](../../../convex/README.md)'s functions to. CI runs it the same way.
 
 ## How the conventions apply
 
@@ -29,7 +30,7 @@ A test of a module that calls a third-party service from the app's server, run a
 
 ### When to write one
 
-Write one for each module that calls a third-party service from the app's server. Test each behaviour that the code using the module relies on, refusals and timeouts included. Test the code that uses the module over a fake, in its own unit test.
+Write one for each module that calls a third-party service from the app's server, or that syncs with one. Test each behaviour that the code using the module relies on, refusals and timeouts included. Test the code that uses the module over a fake, in its own unit test.
 
 ### Writing one
 
@@ -58,7 +59,7 @@ Each [CI](../ci.md) run runs every one.
 
 [Fixing a bug](testing-conventions.md#fixing-a-bug) in testing conventions applies as written. If it fails after the copy's image was updated, check the real service's documentation before changing the module.
 
-If the dev server won't start with "No such image", run `sh scripts/prepare-sandbox.sh` to pull it.
+If the dev server won't start with "No such image", run `sh scripts/prepare-sandbox.sh` to pull it. If Convex's backend isn't downloaded, run `node test-environment/prepareConvexBackend.ts`.
 
 An interrupted run leaves its dev server's container running. It doesn't block the next run, but remove it:
 

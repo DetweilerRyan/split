@@ -58,6 +58,14 @@ echo "apt-get $* with $(cat "$APT_CONFIG")" >> calls
     join(cwd, 'test-environment/liveblocksDevServer.ts'),
     "export const LIVEBLOCKS_DEV_SERVER_IMAGE: string = 'example/dev-server@sha256:abc';\n",
   );
+  // The Convex backend's download: records each run, and fails while fail-convex exists.
+  writeFileSync(
+    join(cwd, 'test-environment/prepareConvexBackend.ts'),
+    `import { appendFileSync, existsSync } from 'node:fs';
+appendFileSync('calls', 'convex\\n');
+if (existsSync('fail-convex')) process.exit(1);
+`,
+  );
   // The script's other programs, by link, so a stress-ng this machine has isn't found.
   for (const program of ['cat', 'dirname', 'env', 'ln', 'node', 'sh', 'touch']) {
     const found = spawnSync('sh', ['-c', `command -v ${program}`], { encoding: 'utf8' });
@@ -79,7 +87,7 @@ apt-get install -y --no-install-recommends ${quick} stress-ng with the apt confi
 `;
 
 describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
-  it('sets up the dependencies and stress-ng, then pulls the dev server image the end-to-end tests name, once', () => {
+  it("sets up the dependencies and stress-ng, pulls the dev server image the tests name once, then gets Convex's backend", () => {
     const { run, calls } = fixture();
     expect(run()).toMatchObject({
       status: 0,
@@ -92,7 +100,7 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
       stderr: '',
     });
     expect(calls()).toBe(
-      `dependencies\n${aptCalls}pull --quiet example/dev-server@sha256:abc\ndependencies\n`,
+      `dependencies\n${aptCalls}pull --quiet example/dev-server@sha256:abc\nconvex\ndependencies\nconvex\n`,
     );
   });
 
@@ -133,5 +141,11 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
       stdout: "stress-ng installed.\nLiveblocks' dev server image is already pulled.\n",
       stderr: '',
     });
+  });
+
+  it("fails when Convex's backend cannot be downloaded", () => {
+    const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'fail-convex'), '');
+    expect(run()).toMatchObject({ status: 1, stderr: '' });
   });
 });

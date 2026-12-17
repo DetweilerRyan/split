@@ -11,6 +11,7 @@ Generic helpers with no business rules: each knows nothing about receipts, money
 | [`requestErrorLine.ts`](requestErrorLine.ts) | Logging an error a request threw on the server, as one line          |
 | [`scheduler.ts`](scheduler.ts)               | Timers and a monotonic clock a test can replace with a fake          |
 | [`retainedCache.ts`](retainedCache.ts)       | Keeping a loaded value while something retains it, and a while after |
+| [`parseJson.ts`](parseJson.ts)               | Reading JSON text that may be broken, for a schema to check          |
 | [`types/`](types/README.md)                  | Generic type helpers, indexed in their own README                    |
 | [`schemas/`](schemas/README.md)              | Generic zod schemas, indexed in their own README                     |
 
