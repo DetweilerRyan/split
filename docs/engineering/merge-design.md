@@ -63,20 +63,35 @@ Each contract below needs its own test. A merge that converges can still fail ev
 
 ## Change the shape later
 
-Phones keep old rooms for as long as they like, and an old app runs until its tab reloads. Plan for both:
+Any field may be renamed, retyped or removed. A phone may hold an old room for months, and an old app runs until its tab reloads, so choose how each change reaches them.
 
-- **Keep reading every kind of change, and every stored format, ever released.** Never change what one means, nor tighten what it allows. Add a new kind instead.
-- **Add a new kind, or a field to one, freely.** An older app holds that change unread until it updates. It doesn't show it until then, so ask the person to update.
-- **Number the format of a whole room,** and raise it when a room can hold something new.
-  - **Leave a whole room of a newer format alone,** whether sent or stored, and ask the person to update. Their own changes still send.
-  - **Upgrade a room of an older format as it's read,** one format at a time, with a pure function.
-- **Make each upgrade agree with the merge:** upgrading two rooms then merging them gives what merging then upgrading gives. Copies that upgrade at different times otherwise differ for good while their versions match.
-  - **Upgrade row by row, keeping each row's stamp.** For example, turn a claim into a share of 1, and an unclaim into a share of 0.
-  - **Don't split a value that merged as one.** For example, a room that kept only the latest of two exchange rates can't give back the other. Add a new field beside the old one, and read the old where the new is empty.
-- **Never record an upgrade as a change.** It would get a new stamp on each phone, and could win over a change a person made.
-- **Give a new field a fixed default,** never one made from the clock, a random number or the phone.
-- **Release the app that reads a new format before the one that writes it,** where a deploy may be rolled back.
-- **Move rooms from another system once, on the server,** not on each phone. Two phones importing different copies would write different rooms under the same ids.
+### Pick the lightest way that fits
+
+- **Break it, while [the project is in alpha](../../AGENTS.md#project-stage).** Raise the format number, write no converter, and let old rooms go.
+- **Add** a field, a kind of change, or a wider limit. An older app holds a change it can't read until it reloads, so it needs no converter. Raise the format number if a stored room can now hold something new.
+- **Convert** to rename, retype or remove something. Raise the format number, and write a converter from the old form. Only the converter knows the old shape.
+  - **Convert old changes too,** since a phone may still hold one unsent.
+  - **Give a change a new kind name when its fields stay but its meaning changes.** Nothing else tells the two apart.
+- **Reset** the room when no converter can pass [the second rule below](#two-rules-that-always-hold), such as when one value becomes several. The server converts the room once, and each phone sends its unsent changes, then replaces its copy. Design and test this before its first use: nothing has built it yet.
+
+### Two rules that always hold
+
+Breaking either can leave copies different while their versions match, so no sync repairs them.
+
+- **Raise the format number whenever a stored room's shape or meaning changes.** It's one whole number, not a semantic version. An app does one of three things with a room:
+  - the same number: read it;
+  - a lower one: run each converter in turn;
+  - a higher one: leave it alone, and ask the person to reload.
+- **Make each converter agree with the merge:** converting two rooms then merging them gives what merging then converting gives. To meet it:
+  - convert row by row, and keep each row's stamp. For example, a claim becomes a share of 1, and an unclaim a share of 0;
+  - fill a new field with a fixed default, never one from the clock, a random number or the phone;
+  - convert as a room is read, never by recording a change, which would get a new stamp on each phone.
+
+### Let old formats expire
+
+- **Keep a converter for 90 days after its format was last written,** once people other than the owner use the app. Then delete it.
+- **Before deleting one, convert every room the server still stores in that format.**
+- **When a phone's copy is too old to read, replace it with the server's.** The phone loses only changes it never sent.
 
 ## Changing this document
 

@@ -55,17 +55,22 @@ The owner asked in the same session: "i wan't you to very thoroughly review 448 
 
 The owner asked in the same session: "then investigate a migration strategy given that clients may hold old versions of rooms". Findings of 2026-12-17:
 
+- **The first version was too strict.** It kept every released kind and format readable for good, and never changed one. The owner answered: "the migration strategy seems a bit extreme. can you propose one that has some flexibility in how it's followed. i mean, never updating or changing existing fields is pretty crazy and is going to limit development." Those rules suit a library whose users can't be updated. The owner approved the present ones: "yes, update 456 with the flexible rules".
+- **90 days** is the session's suggestion, which the owner approved with those rules. Nothing was measured.
+- **One whole number, not semver.** The owner asked "should we use semver?" An app asks only whether it can read a room. A minor version would say an older app still can, but it would drop the fields it doesn't know while claiming the version that held them.
+- **A reset is a proposal, not built or tried.** It needs the server to decide, and phones can't sync with each other across one. It may need a second number on each room, counting its resets.
 - **Old rooms last far longer than old apps here.** The app has no service worker, so an old app lives only until its tab reloads. A room in a phone's storage has no such end.
-- **An upgrade must agree with the merge.** A phone may upgrade before or after it syncs, and its version says the same either way. Tried on #448's generated copies:
+- **A converter must agree with the merge.** A phone may convert before or after it syncs, and its version says the same either way. Tried on #448's generated copies:
   - turning claims into shares, row by row, agreed over 500 runs;
   - splitting the exchange into one rate per currency failed on the 14th. The copy that merged first had already lost one of the rates, so the two would have differed for good.
 - **What others do:**
   - Upgrade on read, not on write: [Cambria](https://www.inkandswitch.com/cambria/), and [Jazz](https://jazz.tools/docs/schemas/migrations), where "nothing on disk is rewritten when you ship a new schema".
   - Only add, never rename, remove or retype: Evolu.
   - Keep old and new records apart by version, and don't backfill, since offline phones bring old data back: [Ditto](https://docs.ditto.live/best-practices/schema-versioning).
-  - Write each migration as one fixed change, the same on every device: [Automerge](https://automerge.org/docs/cookbook/modeling-data/). An upgrade on read needs no change at all.
+  - Write each migration as one fixed change, the same on every device: [Automerge](https://automerge.org/docs/cookbook/modeling-data/). Converting on read needs no change at all.
   - Ask the person to refresh: [tldraw](https://tldraw.dev/docs/sync).
 - **Not taken:**
+  - **Only adding, for good,** as Evolu does: the owner wants to change fields.
   - **Letting an old app read a newer shape,** as Cambria's and Jazz's two-way translations do. Each needs a translation back, which can drop values, and a reload already updates the app.
   - **Migrating as a recorded change,** as Automerge does. Phones that migrate at different times would stamp it differently.
 - **The room's current Yjs document isn't covered.** [Sync](sync.md#changing-the-documents-shape) lets its shape change without a migration in alpha.
