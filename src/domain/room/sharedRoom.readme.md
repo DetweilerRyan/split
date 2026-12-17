@@ -9,7 +9,7 @@
 | Items              | Rows in `items`: the name, translation and price are a value each |
 | Who claims an item | A `claims` link from the item to the person                       |
 
-[`storedRoom.ts`](storedRoom.ts) says how each is written down. `roomMetaSchema` and `receiptItemFieldsSchema` read them back.
+Make every id with [`sharedRoomIds`](sharedRoomIds.ts). [`storedRoom.ts`](storedRoom.ts) says how each is written down. `roomMetaSchema` and `receiptItemFieldsSchema` read them back.
 
 ## How to change it
 

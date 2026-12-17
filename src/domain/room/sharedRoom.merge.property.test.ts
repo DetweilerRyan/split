@@ -5,7 +5,7 @@ import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { type ItemId, type ParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
-import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
+import { shortPersonIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { type Draw, type Settled, describeMerging } from '@/utils/sharedDocument.testing';
 
 import { type RoomEdit, type ShownRoom, editRoom, showRoom } from './sharedRoom';
@@ -21,8 +21,8 @@ const tips = [0, 5, 8.25].map((tip) => amountSchema(eur).decode(tip));
 const names = ['Bob', 'bob', 'Ana', 'Zoë', '李', ' Cleo '];
 const words = ['Wine', 'Pâtes', 'Bread', ''];
 
-const ana = personIdFor('Ana');
-const bob = personIdFor('Bob');
+const ana = shortPersonIdFor('Ana');
+const bob = shortPersonIdFor('Bob');
 const fries = itemIdSchema.parse('fries');
 const wine = itemIdSchema.parse('wine');
 
@@ -57,7 +57,7 @@ describeMerging<RoomEdit, ShownRoom>('a room', {
   edits: {
     addPerson: ({ pick, fresh }) => ({
       kind: 'addPerson',
-      person: personIdFor(`person ${String(fresh)}`),
+      person: shortPersonIdFor(`person ${String(fresh)}`),
       name: pick(names),
     }),
     renamePerson: (draw) => ({
@@ -118,7 +118,7 @@ describeMerging<RoomEdit, ShownRoom>('a room', {
         bankUsd: 0,
         roster: ['Dan', 'dan'],
       }),
-      people: [personIdFor(`seeded ${String(fresh)}`)],
+      people: [shortPersonIdFor(`seeded ${String(fresh)}`)],
     }),
   },
   always: {

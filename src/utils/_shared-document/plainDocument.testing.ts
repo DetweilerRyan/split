@@ -1,7 +1,7 @@
 import { type SharedCopy, readCopy } from '@/utils/sharedDocument';
 
 import { type Cell, shownIn } from './cell';
-import type { Stamp } from './stamp';
+import { type Stamp, stampOf } from './stamp';
 import type { Version } from './version';
 import type { Change, PlacedWrite } from './write';
 
@@ -113,12 +113,14 @@ function placesOf(write: PlacedWrite): readonly string[] {
 
 /** Whether the phone that wrote `b` had heard `a`, or made it. */
 function knewOf(b: OneWrite, a: OneWrite): boolean {
-  if (a.at.phone === b.at.phone && a.at.seq === b.at.seq) return b.at.write > a.at.write;
-  return (b.knew[a.at.phone] ?? 0) >= a.at.seq;
+  const [, phoneA, seqA, writeA] = a.at;
+  const [, phoneB, seqB, writeB] = b.at;
+  if (phoneA === phoneB && seqA === seqB) return writeB > writeA;
+  return (b.knew[phoneA] ?? 0) >= seqA;
 }
 
-function label({ phone, seq, write }: Stamp): string {
-  return [phone, seq, write].join(' ');
+function label([, ...rest]: Stamp): string {
+  return rest.join(' ');
 }
 
 /**
@@ -130,7 +132,7 @@ export function plainCompeting(
 ): ReadonlyMap<string, readonly string[]> {
   const all = heard.flatMap(({ change, knew }) =>
     change.writes.flatMap((write, index) =>
-      placesOf(write).map((place) => ({ place, at: { ...change.at, write: index }, knew })),
+      placesOf(write).map((place) => ({ place, at: stampOf(change.at, index), knew })),
     ),
   );
   const places = Map.groupBy(all, ({ place }) => place);

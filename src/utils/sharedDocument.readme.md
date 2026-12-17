@@ -39,6 +39,7 @@ if (phone !== null) {
 - **Change a copy with `record`.** Its writes happen together, or not at all. It gives `null` when one can't be made, such as a write to a removed row.
 - **Make a new random phone id each time a copy is loaded, and never store it.** Two changes with one id and number leave copies different for good.
 - **Make each row's id once, at random, where the row is added.**
+- **Make both with [`createShortId`](shortId.ts).** A document repeats its ids in every link and every value, so long ones double its size.
 - **Sync two copies** by giving `receive` what `messageFor(other, versionOf(mine))` returns. It never throws, whatever arrives.
 - **Ask the person to update when `isReadable(message)` is false.** A newer app sent it. Nothing is lost: the updated app asks for it again.
 - **Parse every value `readCopy` gives, with a fallback.** Any phone may have written anything there.

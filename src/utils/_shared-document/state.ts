@@ -11,7 +11,7 @@ import {
   replacedIn,
   sawIn,
 } from './cell';
-import { type Stamp, type Stamped, earlier, stampSchema } from './stamp';
+import { type Stamp, type Stamped, earlier, stampOf, stampSchema } from './stamp';
 import { type Version, mergeVersions, versionSchema } from './version';
 import {
   type Change,
@@ -323,6 +323,6 @@ function statesOf({ at, writes }: Change): readonly State[] {
     ...EMPTY_STATE,
     version: { [at.phone]: at.seq },
     tick: at.tick,
-    ...stateOfWrite(write, { ...at, write: index }),
+    ...stateOfWrite(write, stampOf(at, index)),
   }));
 }

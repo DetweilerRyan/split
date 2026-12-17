@@ -41,6 +41,18 @@ Added on 2026-12-17, as the first step of letting a part choose how it resolves.
 - **Two changes under one phone id and number now lose both writes,** where each copy used to keep them. Phone ids are random and never reused, so this needs a bug or a hostile phone. Copies still end the same.
 - **Older apps can't read format 2, nor newer ones format 1.** Only test deployments ever stored format 1.
 
+## Short ids and stamps
+
+Added on 2026-12-17. The owner said: "i feel like our ids are too long. the urn prefix is unessesary and we can possibly reduce the size in other ways", then "yes, add the shorter ids and records to 461".
+
+- **Ids of 12 letters and digits,** about 71 bits. They need only be unique within one room. Yjs names a device by 32 random bits, and [Loro](https://loro.dev/docs/concepts/peerid_management) by 64.
+- **A room's id stays a UUID,** since whoever has it can open the room.
+- **Always keep the room's id beside one of these** wherever rooms meet, such as in a table across rooms.
+- **A stamp is a list,** `[tick, phone, seq, write]`, since one is stored with every value. A change's own stamp stays an object, as there's one for each change.
+- **Not taken:**
+  - **Numbering phones and rows,** as Automerge does, which would save about a third more. Each copy would number them its own way, so equal copies would no longer look equal.
+  - **Compressing the room.** It saves about 90%, but Convex's runtime has no `CompressionStream`, so it needs a library. It can be added later, where a room is stored.
+
 ## Options not taken
 
 - **Yjs stored in Convex,** whose rows are opaque bytes: no query across rooms, and no rules of our own.
@@ -52,10 +64,18 @@ Added on 2026-12-17, as the first step of letting a part choose how it resolves.
 
 Taken on [#448](https://github.com/DetweilerRyan/split/pull/448) on 2026-12-17.
 
-- **`npm run test:mutation:merge`:** 593 of 613 planted bugs caught, 96.7%, in about 7 minutes, once the document kept writes made at once. Read one by one, the 20 left don't change what the module does. It fails under 95%.
+- **`npm run test:mutation:merge`:** 598 of 617 planted bugs caught, 96.9%, in about 7 minutes, once the document kept writes made at once. Read one by one, the 19 left don't change what the module does. It fails under 95%.
   - **It found gaps its author had missed.** No test made several writes in one change, no two phones added one id, and every run started from a full document.
-- **A room where 20 people each claim all of 200 items** takes 993 KiB, one of 8 people and 30 items 71 KiB. With 50 people and 200 items it takes 2.3 MiB, over Convex's limit of 1 MiB for one document.
-- **In the largest of those,** recording an edit took 20 ms, and merging a whole state 64 ms, on the sandbox.
-- **Keeping writes made at once** costs about 1% in an ordinary room: 37 to 38 KiB with 8 people and 30 items, and 1,014 to 1,023 KiB with 20 people who each claim all of 200. The second leaves almost no room under 1 MiB.
-  - **The worst case measured:** 8 people who each rename all 30 items at once take 60 KiB, until someone writes those names again.
-  - **In the largest room,** an edit went from 8.4 to 9.1 ms, and a whole merge from 40 to 48 ms.
+- **Room sizes,** as Convex stores them, with ids of 12 characters and stamps as lists:
+
+  | Room                                      |       Before |     Now |
+  | :---------------------------------------- | -----------: | ------: |
+  | 8 people, 30 items                        |       38 KiB |  18 KiB |
+  | 20 people who each claim all of 200 items |    1,023 KiB | 486 KiB |
+  | 40 people who each claim all of 200 items | not measured | 914 KiB |
+
+  Convex's limit for one document is 1,024 KiB. In the last, recording an edit took 20 ms, and merging a whole state 84 ms, on the sandbox.
+
+- **Keeping writes made at once** costs about 1%, measured before ids and stamps were shortened.
+  - **The worst case measured:** 8 people who each rename all 30 items at once take 30 KiB, from 18, until someone writes those names again.
+  - **With 20 people and 200 items,** an edit went from 8.4 to 9.1 ms, and a whole merge from 40 to 48 ms.
