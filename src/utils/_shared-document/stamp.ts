@@ -15,19 +15,33 @@ export const changeStampSchema = z
   .readonly();
 export type ChangeStamp = z.infer<typeof changeStampSchema>;
 
-/** A change's stamp, and the write's place in it, so no two writes share a stamp. */
-export const stampSchema = z
-  .strictObject({ ...changeStampSchema.unwrap().shape, write: z.int().min(0) })
-  .readonly();
+const { tick, phone, seq } = changeStampSchema.unwrap().shape;
+/**
+ * A change's tick, phone and sequence number, then the write's place in the change, so no two
+ * writes share a stamp. It's a list, not an object, since a document stores one with every value.
+ */
+export const stampSchema = z.tuple([tick, phone, seq, z.int().min(0)]).readonly();
 export type Stamp = z.infer<typeof stampSchema>;
+
+/** The stamp of the write at `index` in the change stamped `at`. */
+export function stampOf(at: ChangeStamp, index: number): Stamp {
+  return [at.tick, at.phone, at.seq, index];
+}
+
+/** The change a write came in, by its phone and which of the phone's changes it is. */
+export function changeOf([, phone, seq]: Stamp): Pick<ChangeStamp, 'phone' | 'seq'> {
+  return { phone, seq };
+}
 
 export type Stamped = { readonly at: Stamp };
 
 /** Above 0 when `a` was made after `b`, below 0 when before, and 0 for one write. */
 export function compareStamps(a: Stamp, b: Stamp): number {
-  if (a.tick !== b.tick) return a.tick - b.tick;
-  if (a.phone !== b.phone) return a.phone > b.phone ? 1 : -1;
-  return a.seq === b.seq ? a.write - b.write : a.seq - b.seq;
+  const [tickA, phoneA, seqA, writeA] = a;
+  const [tickB, phoneB, seqB, writeB] = b;
+  if (tickA !== tickB) return tickA - tickB;
+  if (phoneA !== phoneB) return phoneA > phoneB ? 1 : -1;
+  return seqA === seqB ? writeA - writeB : seqA - seqB;
 }
 
 /** `value` as JSON with each object's keys sorted, so storage that reorders keys changes nothing. */

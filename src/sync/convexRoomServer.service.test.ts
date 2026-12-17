@@ -3,10 +3,11 @@ import { makeFunctionReference } from 'convex/server';
 import { describe, expect, inject, it, onTestFinished, vi } from 'vitest';
 
 import { zeroAmount } from '@/domain/money/amount';
-import { createParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
+import { itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
 import { roomPassClaims } from '@/domain/room/roomPass';
 import { type RoomEdit, editRoom, showRoom } from '@/domain/room/sharedRoom';
+import { sharedRoomIds } from '@/domain/room/sharedRoomIds';
 import { createSessionUserId } from '@/domain/user/sessionUserId';
 import {
   type SharedCopy,
@@ -62,12 +63,14 @@ function connect(
 }
 type Server = ReturnType<typeof connect>;
 
+const ids = sharedRoomIds((count) => crypto.getRandomValues(new Uint8Array(count)));
+
 function newRoomId() {
   return createRoomId(() => crypto.randomUUID());
 }
 
 function join(name: string): RoomEdit {
-  return { kind: 'addPerson', person: createParticipantId(() => crypto.randomUUID()), name };
+  return { kind: 'addPerson', person: ids.person(), name };
 }
 
 function copyWith(phone: string, names: readonly string[], start = emptyCopy()): SharedCopy {
@@ -93,7 +96,7 @@ async function openPhone(roomId: RoomId) {
   const store = await openRoomCopy(roomId, {
     server: connect(roomId),
     storage,
-    newPhoneId: () => crypto.randomUUID(),
+    newPhoneId: ids.phone,
     onError,
   });
   onTestFinished(async () => {
@@ -167,7 +170,7 @@ describe('connectToConvex', () => {
 
   it('sends a copy more than 500 changes behind the whole room', async () => {
     const server = connect(newRoomId());
-    const person = createParticipantId(() => crypto.randomUUID());
+    const person = ids.person();
     let copy = editRoom(emptyCopy(), 'a', { kind: 'addPerson', person, name: 'Ana' })!;
     for (let made = 1; made < 501; made++) {
       copy = editRoom(copy, 'a', { kind: 'renamePerson', person, name: `Ana ${String(made)}` })!;

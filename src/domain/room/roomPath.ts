@@ -3,6 +3,7 @@ import {
   PARTICIPANT_ID_PREFIX,
   parseParticipantId,
 } from '@/domain/receipt/roomSnapshot';
+import { shortIdPattern } from '@/utils/shortId';
 
 import { type RoomId, roomIdFromUuid, roomUuid } from './roomId';
 
@@ -92,21 +93,22 @@ export function parseRoomPath(pathname: string): RoomId | null {
 // `/r/<segment>/people/<person>`, and adding someone at `/r/<segment>/people/new`. A person's
 // segment is their id's UUID's 16 bytes, base64url-encoded without padding: 22 characters, with no
 // check character, since a mistyped one names nobody on the bill rather than someone else. The
-// owner approved them on #410.
+// owner approved them on #410. A shared room's id, 12 letters and digits, is its own segment.
 
 /** A person's segment's form: 22 base64url characters, the last carrying 2 bits and 4 zero bits. */
 const personSegmentPattern = /^[\w-]{21}[AQgw]$/;
 
-/** The person's URL segment: their id's UUID's bytes, base64url-encoded. */
+/** The person's URL segment: their id's UUID's bytes, base64url-encoded, or a short id itself. */
 export function encodePersonId(id: ParticipantId): string {
-  return uuidSegment(id.slice(PARTICIPANT_ID_PREFIX.length));
+  return shortIdPattern.test(id) ? id : uuidSegment(id.slice(PARTICIPANT_ID_PREFIX.length));
 }
 
 /**
- * The person id a URL segment carries, in lower case, as the app makes ids, or `null` when it
+ * The person id a URL segment carries, a UUID in lower case, as the app makes them, or `null` when it
  * carries none: any segment `encodePersonId` doesn't make.
  */
 export function decodePersonSegment(segment: string): ParticipantId | null {
+  if (shortIdPattern.test(segment)) return parseParticipantId(segment);
   if (!personSegmentPattern.test(segment)) return null;
   return parseParticipantId(`${PARTICIPANT_ID_PREFIX}${uuidOf(segment)}`);
 }
