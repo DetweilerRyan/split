@@ -46,7 +46,10 @@ export type ConvexRoom = RoomServer & {
   readonly sayHere: (phone: string, person: string | null) => Promise<void>;
   /** Whether the connection is up. */
   readonly isConnected: () => boolean;
-  /** Asks again now for a pass it's waiting to ask for, such as once the phone wakes. */
+  /**
+   * Stops waiting longer after each failure, such as once the phone wakes or changes networks: it
+   * asks now for a pass it's waiting for, and doubts a silent connection soon.
+   */
   readonly hurry: () => void;
   /** Drops the connection, which has gone silent, so the client opens another. */
   readonly drop: () => void;
@@ -100,7 +103,10 @@ export function connectToConvex(
       await silence.during(client.mutation(sayHere, { roomId, phone, person }));
     },
     isConnected: () => client.client.connectionState().isWebSocketConnected,
-    hurry: () => pass.hurry(),
+    hurry: () => {
+      pass.hurry();
+      silence.hurry();
+    },
     drop: () => deps.socket.drop(),
     close: () => {
       pass.stop();

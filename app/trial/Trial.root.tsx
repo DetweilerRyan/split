@@ -175,7 +175,7 @@ export function Trial() {
       }, onError('here list'));
       let was = false;
       const poll = setInterval(() => {
-        const is = server.isConnected();
+        const is = navigator.onLine && server.isConnected();
         if (is !== was) say(is ? 'connected' : 'DISCONNECTED');
         was = is;
         setConnected(is);
@@ -187,7 +187,32 @@ export function Trial() {
         keeper.now();
       };
       document.addEventListener('visibilitychange', seen);
+      // Chrome on Android says when the network changes; Safari has no `navigator.connection`.
+      const network = (navigator as { connection?: EventTarget & { type?: string } }).connection;
+      let type = network?.type;
+      let checked = 0;
+      const check = (why: string) => {
+        if (Date.now() - checked < 2_000) return;
+        checked = Date.now();
+        say(`checking: ${why}`);
+        keeper.now();
+      };
+      const changed = () => {
+        if (network?.type === type) return check('network signal changed');
+        say(`network: ${type} to ${network?.type}`);
+        type = network?.type;
+        server.hurry();
+        keeper.now();
+      };
+      const touched = () => check('touched');
+      const offline = () => say('browser says offline');
+      network?.addEventListener('change', changed);
+      window.addEventListener('pointerdown', touched);
+      window.addEventListener('offline', offline);
       end = () => {
+        network?.removeEventListener('change', changed);
+        window.removeEventListener('pointerdown', touched);
+        window.removeEventListener('offline', offline);
         window.removeEventListener('online', online);
         document.removeEventListener('visibilitychange', seen);
         clearInterval(poll);

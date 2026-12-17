@@ -42,6 +42,16 @@ export function silenceWatch({ scheduler, onSilence }: SilenceDeps) {
       if (cancel === null) start();
       return request.finally(heard);
     },
+    /**
+     * Waits only briefly again, such as once the phone has changed networks. Never call it for
+     * something a person can repeat, such as a tap: each call starts the wait over.
+     */
+    hurry(): void {
+      waitMs = FIRST_WAIT_MS;
+      if (cancel === null) return;
+      cancel();
+      start();
+    },
     stop(): void {
       cancel?.();
     },
