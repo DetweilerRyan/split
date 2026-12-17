@@ -9,17 +9,18 @@ import {
 import { v } from 'convex/values';
 import 'temporal-polyfill/global';
 
+import { parseRoomId } from '@/domain/room/roomId';
+import { parseJson } from '@/utils/parseJson';
 import {
-  type RoomCopy,
+  type SharedCopy,
   compact,
   emptyCopy,
   loadCopy,
   messageFor,
   missing,
   receive,
-} from '@/domain/room/roomChanges';
-import { parseRoomId } from '@/domain/room/roomId';
-import { parseJson } from '@/utils/parseJson';
+  versionOf,
+} from '@/utils/sharedDocument';
 
 import type schema from './schema';
 
@@ -41,13 +42,13 @@ function rowOf(db: GenericDatabaseReader<DataModel>, roomId: string) {
     .unique();
 }
 
-type StoredRoom = { readonly roomId: string; readonly room: string; readonly compacted: string };
+type StoredRoom = { readonly roomId: string; readonly state: string; readonly compacted: string };
 
 /** The server's copy of a room, without its log, which `messageFor` reads only what it needs of. */
-function copyIn(row: StoredRoom | null): RoomCopy {
+function copyIn(row: StoredRoom | null): SharedCopy {
   if (row === null) return emptyCopy();
   const copy = loadCopy({
-    room: parseJson(row.room),
+    state: parseJson(row.state),
     log: [],
     compacted: parseJson(row.compacted),
   });
@@ -60,7 +61,7 @@ export const version = query({
   args: { roomId: v.string() },
   returns: v.string(),
   handler: async (ctx, { roomId }) =>
-    JSON.stringify(copyIn(await rowOf(ctx.db, roomId)).room.version),
+    JSON.stringify(versionOf(copyIn(await rowOf(ctx.db, roomId)))),
 });
 
 /** What a phone at version `theirs` lacks: a sync message in JSON, for the phone to receive. */
@@ -70,7 +71,7 @@ export const message = query({
   handler: async (ctx, { roomId, theirs }) => {
     const copy = copyIn(await rowOf(ctx.db, roomId));
     const version = parseJson(theirs);
-    const runs = missing(copy.room.version, version);
+    const runs = missing(versionOf(copy), version);
     const many = runs.reduce((sum, { after, upTo }) => sum + upTo - after, 0) > MOST_CHANGES;
     const sent = messageFor(many ? compact(copy) : copy, version);
     if (sent.kind === 'whole') return JSON.stringify(sent);
@@ -99,10 +100,10 @@ export const take = mutation({
     const row = await rowOf(ctx.db, roomId);
     const before = copyIn(row);
     const after = receive(before, parseJson(text));
-    if (missing(after.room.version, before.room.version).length === 0) return null;
+    if (missing(versionOf(after), versionOf(before)).length === 0) return null;
     const stored = {
       roomId,
-      room: JSON.stringify(after.room),
+      state: JSON.stringify(after.state),
       compacted: JSON.stringify(after.compacted),
     };
     await Promise.all(

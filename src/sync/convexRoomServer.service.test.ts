@@ -1,18 +1,18 @@
 import { describe, expect, inject, it, onTestFinished, vi } from 'vitest';
 
+import { zeroAmount } from '@/domain/money/amount';
 import { createParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
+import { type RoomId, createRoomId } from '@/domain/room/roomId';
+import { type RoomEdit, editRoom, showRoom } from '@/domain/room/sharedRoom';
 import {
-  type RoomCopy,
-  type RoomIntent,
+  type SharedCopy,
   type Version,
   compact,
   emptyCopy,
   messageFor,
-  readRoom,
   receive,
-  record,
-} from '@/domain/room/roomChanges';
-import { type RoomId, createRoomId } from '@/domain/room/roomId';
+  versionOf,
+} from '@/utils/sharedDocument';
 
 import { connectToConvex } from './convexRoomServer';
 import { type RoomCopyStorage, openRoomCopy } from './roomCopyStore';
@@ -28,12 +28,12 @@ function newRoomId() {
   return createRoomId(() => crypto.randomUUID());
 }
 
-function join(name: string): RoomIntent {
-  return { kind: 'join', person: createParticipantId(() => crypto.randomUUID()), name };
+function join(name: string): RoomEdit {
+  return { kind: 'addPerson', person: createParticipantId(() => crypto.randomUUID()), name };
 }
 
-function copyWith(phone: string, names: readonly string[], start = emptyCopy()): RoomCopy {
-  return names.reduce((copy, name) => record(copy, phone, join(name))!, start);
+function copyWith(phone: string, names: readonly string[], start = emptyCopy()): SharedCopy {
+  return names.reduce((copy, name) => editRoom(copy, phone, join(name))!, start);
 }
 
 /** Everything the server sends a copy at version `theirs`. */
@@ -73,13 +73,19 @@ describe('connectToConvex', () => {
     // wouldn't take as a field's name.
     const names = ['Ana', 'Zoë "Z" \\ 🍟', 'Cleo'];
     const item = itemIdSchema.parse('$frites — 2×\u0000');
-    phones.forEach((phone, index) => phone.change(join(names[index]!)));
-    phones[0]!.change({ kind: 'addItem', item, name: 'Frites' });
+    phones.forEach((phone, index) => phone.edit(join(names[index]!)));
+    phones[0]!.edit({
+      kind: 'addItem',
+      item,
+      fields: { name: 'Frites', en: 'Fries', eur: zeroAmount },
+    });
     await vi.waitFor(
       () => {
         const states = phones.map((phone) => phone.state());
         expect(states.map(({ synced }) => synced)).toEqual([true, true, true]);
-        expect(states[0]!.room.people.map(({ name }) => name).toSorted()).toEqual(names.toSorted());
+        expect(states[0]!.room.participants.map(({ name }) => name).toSorted()).toEqual(
+          names.toSorted(),
+        );
         expect(states[0]!.room.items.map(({ id }) => id)).toEqual([item]);
         expect(states[1]).toEqual(states[0]);
         expect(states[2]).toEqual(states[0]);
@@ -116,9 +122,9 @@ describe('connectToConvex', () => {
     const whole = compact(copyWith('a', ['Bob'], first));
     await server.take(roomId, JSON.stringify(messageFor(whole, {})));
     const later = copyWith('b', ['Cleo'], whole);
-    await server.take(roomId, JSON.stringify(messageFor(later, whole.room.version)));
-    expect(await sent(server, roomId)).toEqual({ kind: 'whole', room: later.room });
-    expect(await sent(server, roomId, whole.room.version)).toEqual({
+    await server.take(roomId, JSON.stringify(messageFor(later, versionOf(whole))));
+    expect(await sent(server, roomId)).toEqual({ kind: 'whole', state: later.state });
+    expect(await sent(server, roomId, versionOf(whole))).toEqual({
       kind: 'changes',
       changes: later.log,
     });
@@ -128,12 +134,12 @@ describe('connectToConvex', () => {
     const server = connect();
     const roomId = newRoomId();
     const person = createParticipantId(() => crypto.randomUUID());
-    let copy = record(emptyCopy(), 'a', { kind: 'join', person, name: 'Ana' })!;
+    let copy = editRoom(emptyCopy(), 'a', { kind: 'addPerson', person, name: 'Ana' })!;
     for (let made = 1; made < 501; made++) {
-      copy = record(copy, 'a', { kind: 'rename', person, name: `Ana ${String(made)}` })!;
+      copy = editRoom(copy, 'a', { kind: 'renamePerson', person, name: `Ana ${String(made)}` })!;
     }
     await server.take(roomId, JSON.stringify(messageFor(copy, {})));
-    expect(await sent(server, roomId)).toEqual({ kind: 'whole', room: copy.room });
+    expect(await sent(server, roomId)).toEqual({ kind: 'whole', state: copy.state });
     expect(await sent(server, roomId, { a: 1 })).toEqual({
       kind: 'changes',
       changes: copy.log.slice(1),
@@ -145,11 +151,11 @@ describe('connectToConvex', () => {
     const roomId = newRoomId();
     const copy = copyWith('a', ['Ana']);
     await server.take(roomId, JSON.stringify(messageFor(copy, {})));
-    for (const broken of ['', '{"kind":', 'null', '{"kind":"whole","room":{"format":999}}']) {
+    for (const broken of ['', '{"kind":', 'null', '{"kind":"whole","state":{"format":999}}']) {
       await server.take(roomId, broken);
     }
     const held = receive(emptyCopy(), await sent(server, roomId));
-    expect(readRoom(held.room)).toEqual(readRoom(copy.room));
+    expect(showRoom(held)).toEqual(showRoom(copy));
   });
 
   it("refuses a room id that isn't one", async () => {

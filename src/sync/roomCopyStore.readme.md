@@ -1,6 +1,6 @@
 # Room copy store
 
-[`roomCopyStore.ts`](roomCopyStore.ts) keeps a phone's copy of a room on the device, and syncs it with a server. The copy merges by [`roomChanges.ts`](../domain/room/roomChanges.readme.md)'s rules. It's a spike, and no screen uses it yet.
+[`roomCopyStore.ts`](roomCopyStore.ts) keeps a phone's copy of a room on the device, and syncs it with a server. The copy is a [shared room](../domain/room/sharedRoom.readme.md), and merges by its rules. It's a spike, and no screen uses it yet.
 
 ## How to use it
 
@@ -11,15 +11,15 @@ const store = await openRoomCopy(roomId, {
   newPhoneId: () => crypto.randomUUID(),
   onError: reportError,
 });
-store.change({ kind: 'join', person, name: 'Ana' });
-store.state().room.people; // Ana, at once, whether or not the phone is online
+store.edit({ kind: 'addPerson', person, name: 'Ana' });
+store.state().room.participants; // Ana, at once, whether or not the phone is online
 ```
 
 - **Handle `openRoomCopy` failing.** It does when the device's storage can't be read.
-- **Handle `change` returning false.** The room can't hold the change, such as a blank name, and nothing was recorded.
+- **Handle `edit` returning false.** The edit isn't allowed, such as a blank name, and nothing was recorded.
 - **Ask the person to update the app when `needsUpdate` is true.** A newer app wrote something this one can't read. Changes still show, but may not be saved on the device.
 - **Show that changes aren't sent yet while `synced` is false.**
-- **Make `newPhoneId` random on every call.** Never store what it returns, for the reason `roomChanges.ts`'s README gives.
+- **Make `newPhoneId` random on every call.** Never store what it returns, for the reason [the shared document's README](../utils/sharedDocument.readme.md#how-to-use-it) gives.
 - **Share one `connectToConvex` between rooms,** and close it after the stores that use it.
 
 ## How it syncs
