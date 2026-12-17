@@ -59,8 +59,8 @@ For example, in each round every phone makes up to four changes. A shuffled subs
 
 ## Testing a change of shape
 
-- **Check that each upgrade agrees with the merge,** over generated pairs of copies: merging two upgraded rooms equals upgrading the two merged.
-- **Keep a stored room and a change of every released kind as a fixture,** written by the app that released it. Check that each still loads.
+- **Check that each converter agrees with the merge,** over generated pairs of copies: merging two converted rooms equals converting the two merged. Share one test among all converters.
+- **Keep a stored room, and a change of each kind converted, as fixtures** for each format the app still reads. Take them from the app that wrote them, and check that each loads. Delete them with the converter.
 
 ## Every pair, not a sample
 
