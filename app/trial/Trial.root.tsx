@@ -193,8 +193,11 @@ export function Trial() {
         was = is;
         setConnected(is);
       }, 250);
+      let hiddenAt = Date.now();
       const seen = () => {
-        say(document.hidden ? 'screen hidden' : 'screen shown');
+        if (document.hidden) hiddenAt = Date.now();
+        const away = Math.round((Date.now() - hiddenAt) / 1000);
+        say(document.hidden ? 'screen hidden' : `screen shown after ${away} s`);
         if (document.hidden) return;
         server.hurry();
         if (!server.isConnected()) server.drop();

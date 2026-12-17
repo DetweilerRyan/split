@@ -12,8 +12,11 @@ export const ROOM_PASS_ISSUER = 'https://splitsmart.invalid/room-pass';
 /** What room passes are for, as a pass's `aud` and convex/auth.config.ts name it. */
 export const ROOM_PASS_AUDIENCE = 'splitsmart-rooms';
 
-/** How long a pass lasts. A phone asks for another before it ends. */
-const LIFETIME_SECONDS = 60 * 60;
+/**
+ * How long a pass lasts. A phone asks for another before it ends. TRIAL ONLY: a minute, not an hour,
+ * so a phone can sleep past it quickly. Never merge this.
+ */
+const LIFETIME_SECONDS = 60;
 
 /** What a pass for `userId` to open `roomId` says, made at `now`, in milliseconds since 1970. */
 export function roomPassClaims(roomId: RoomId, userId: SessionUserId, now: number) {
