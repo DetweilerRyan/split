@@ -1,4 +1,5 @@
 import {
+  type Auth,
   type DataModelFromSchemaDefinition,
   type GenericDatabaseReader,
   type MutationBuilder,
@@ -10,6 +11,7 @@ import { v } from 'convex/values';
 import 'temporal-polyfill/global';
 
 import { parseRoomId } from '@/domain/room/roomId';
+import { opensRoom } from '@/domain/room/roomPass';
 import { parseJson } from '@/utils/parseJson';
 import {
   type SharedCopy,
@@ -34,6 +36,16 @@ const mutation: MutationBuilder<DataModel, 'public'> = mutationGeneric;
 
 /** The most changes to send one by one. A phone further behind gets the whole room instead. */
 const MOST_CHANGES = 500;
+
+/**
+ * Fails unless the phone calling has a pass that opens the room. Each function calls it first, with
+ * the room's id as the phone gave it.
+ */
+async function checkPass(auth: Auth, roomId: string): Promise<void> {
+  if (!opensRoom(await auth.getUserIdentity(), roomId)) {
+    throw new Error(`This phone has no pass for the room "${roomId}".`);
+  }
+}
 
 function rowOf(db: GenericDatabaseReader<DataModel>, roomId: string) {
   return db
@@ -60,8 +72,10 @@ function copyIn(row: StoredRoom | null): SharedCopy {
 export const version = query({
   args: { roomId: v.string() },
   returns: v.string(),
-  handler: async (ctx, { roomId }) =>
-    JSON.stringify(versionOf(copyIn(await rowOf(ctx.db, roomId)))),
+  handler: async (ctx, { roomId }) => {
+    await checkPass(ctx.auth, roomId);
+    return JSON.stringify(versionOf(copyIn(await rowOf(ctx.db, roomId))));
+  },
 });
 
 /** What a phone at version `theirs` lacks: a sync message in JSON, for the phone to receive. */
@@ -69,6 +83,7 @@ export const message = query({
   args: { roomId: v.string(), theirs: v.string() },
   returns: v.string(),
   handler: async (ctx, { roomId, theirs }) => {
+    await checkPass(ctx.auth, roomId);
     const copy = copyIn(await rowOf(ctx.db, roomId));
     const version = parseJson(theirs);
     const runs = missing(versionOf(copy), version);
@@ -96,6 +111,7 @@ export const take = mutation({
   args: { roomId: v.string(), message: v.string() },
   returns: v.null(),
   handler: async (ctx, { roomId, message: text }) => {
+    await checkPass(ctx.auth, roomId);
     if (parseRoomId(roomId) === null) throw new Error(`"${roomId}" isn't a room's id.`);
     const row = await rowOf(ctx.db, roomId);
     const before = copyIn(row);

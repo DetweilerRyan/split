@@ -35,7 +35,7 @@ function fakeServer() {
     if (online) for (const watcher of watchers) watcher();
   }
   const server: RoomServer = {
-    watchVersion(_roomId, onVersion) {
+    watchVersion(onVersion) {
       function watcher() {
         onVersion(JSON.stringify(versionOf(copy)));
       }
@@ -43,11 +43,11 @@ function fakeServer() {
       if (online) watcher();
       return () => watchers.delete(watcher);
     },
-    async messageFor(_roomId, theirs) {
+    async messageFor(theirs) {
       await connected();
       return JSON.stringify(messageFor(copy, JSON.parse(theirs)));
     },
-    async take(_roomId, message) {
+    async take(message) {
       await connected();
       copy = receive(copy, JSON.parse(message));
       tell();
@@ -257,7 +257,7 @@ describe('openRoomCopy', () => {
 
 /** A `watchVersion` that gives one version, whatever the room. */
 function watchOnce(version: string): RoomServer['watchVersion'] {
-  return (_roomId, onVersion) => {
+  return (onVersion) => {
     onVersion(version);
     return () => {};
   };

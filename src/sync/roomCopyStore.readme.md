@@ -6,7 +6,14 @@
 
 ```ts
 const store = await openRoomCopy(roomId, {
-  server: connectToConvex(convexUrl),
+  server: connectToConvex(
+    { url: convexUrl, roomId },
+    {
+      askForPass: () => requestRoomToken(fetch, ROOM_PASS_PATH, { room: roomId, userId }),
+      scheduler,
+      onError: reportError,
+    },
+  ),
   storage: createRoomCopyStorage(window.indexedDB, 'splitsmart-rooms'),
   newPhoneId: () => crypto.randomUUID(),
   onError: reportError,
@@ -20,7 +27,7 @@ store.state().room.participants; // Ana, at once, whether or not the phone is on
 - **Ask the person to update the app when `needsUpdate` is true.** A newer app wrote something this one can't read. Changes still show, but may not be saved on the device.
 - **Show that changes aren't sent yet while `synced` is false.**
 - **Make `newPhoneId` random on every call.** Never store what it returns, for the reason [the shared document's README](../utils/sharedDocument.readme.md#how-to-use-it) gives.
-- **Share one `connectToConvex` between rooms,** and close it after the stores that use it.
+- **Give each room a `connectToConvex` of its own,** since a [pass](../../convex/README.md#who-may-open-a-room) opens one room. Close it after its store.
 
 ## How it syncs
 

@@ -17,18 +17,17 @@ import {
 // A phone's copy of a room, kept on the device and synced with a server. roomCopyStore.readme.md
 // says how it syncs, and what a caller must do.
 
-/** A server that holds a copy of each room. Versions and sync messages cross to it as JSON. */
+/** A server that holds a copy of the room. Versions and sync messages cross to it as JSON. */
 export type RoomServer = {
   /** Calls `onVersion` with the room's version now, and each time it changes. Returns a stop. */
   readonly watchVersion: (
-    roomId: RoomId,
     onVersion: (version: string) => void,
     onError: (error: unknown) => void,
   ) => () => void;
   /** The server's sync message for a copy at version `theirs`. */
-  readonly messageFor: (roomId: RoomId, theirs: string) => Promise<string>;
+  readonly messageFor: (theirs: string) => Promise<string>;
   /** Gives the server a sync message. Waits while offline, and settles once the server has it. */
-  readonly take: (roomId: RoomId, message: string) => Promise<void>;
+  readonly take: (message: string) => Promise<void>;
 };
 
 /** Where the device keeps its copies. */
@@ -44,6 +43,7 @@ export type RoomCopyStorage = {
 };
 
 export type RoomCopyDeps = {
+  /** The room's server, connected for this room. */
   readonly server: RoomServer;
   readonly storage: RoomCopyStorage;
   /** A new random id, as each load of a copy needs one of its own. */
@@ -145,7 +145,7 @@ export async function openRoomCopy(
 
   async function pull(held: Version) {
     if (missing(held, versionOf(copy)).length === 0) return;
-    const message = parseJson(await server.messageFor(roomId, JSON.stringify(versionOf(copy))));
+    const message = parseJson(await server.messageFor(JSON.stringify(versionOf(copy))));
     updateIf(!isReadable(message));
     copy = receive(copy, message);
     show();
@@ -154,7 +154,7 @@ export async function openRoomCopy(
 
   async function push(held: Version) {
     if (isHeldBy(held, copy)) return;
-    await server.take(roomId, JSON.stringify(messageFor(copy, held)));
+    await server.take(JSON.stringify(messageFor(copy, held)));
   }
 
   const save = oneAtATime(mergeWithStored, onError);
@@ -165,16 +165,12 @@ export async function openRoomCopy(
   }, onError);
 
   await mergeWithStored();
-  const stopWatching = server.watchVersion(
-    roomId,
-    (version) => {
-      serverVersion = readVersion(parseJson(version));
-      updateIf(serverVersion === null);
-      show();
-      void sync();
-    },
-    onError,
-  );
+  const stopWatching = server.watchVersion((version) => {
+    serverVersion = readVersion(parseJson(version));
+    updateIf(serverVersion === null);
+    show();
+    void sync();
+  }, onError);
 
   return {
     state: () => state,
