@@ -11,6 +11,10 @@ const store = await openRoomCopy(roomId, {
     {
       askForPass: () => requestRoomToken(fetch, ROOM_PASS_PATH, { room: roomId, userId }),
       scheduler,
+      clock: () => Date.now(),
+      socket: createDroppableSocket(window),
+      post: fetch,
+      onSilence: () => undefined,
       onError: reportError,
     },
   ),
@@ -28,6 +32,7 @@ store.state().room.participants; // Ana, at once, whether or not the phone is on
 - **Show that changes aren't sent yet while `synced` is false.**
 - **Make `newPhoneId` random on every call.** The store calls it again when another phone has used its id. Never store what it returns, for the reason [the shared document's README](../utils/sharedDocument.readme.md#how-to-use-it) gives.
 - **Give each room a `connectToConvex` of its own,** since a [pass](../../convex/README.md#who-may-open-a-room) opens one room. Close it after its store.
+- **Show who's here with [room presence](roomPresence.readme.md).** It also keeps the connection alive.
 
 ## How it syncs
 
@@ -41,7 +46,7 @@ store.state().room.participants; // Ana, at once, whether or not the phone is on
 ## What it can't do
 
 - **Show another tab's change while offline,** until this tab next saves.
-- **Say who's here,** or sync phone to phone. `RoomServer` is the only way in.
+- **Sync phone to phone.** `RoomServer` is the only way in.
 
 ## How it's tested
 

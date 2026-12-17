@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
+import { hereKeeper } from './hereKeeper';
+
+/** A keeper whose server answers only when the test says so. */
+function keeping() {
+  const scheduler = fakeScheduler();
+  const onError = vi.fn<(error: unknown) => void>();
+  const answers: { readonly ok: () => void; readonly fail: (error: Error) => void }[] = [];
+  const said: string[] = [];
+  const keeper = hereKeeper('nobody', {
+    say: (person) => {
+      said.push(person);
+      return new Promise((resolve, reject) => answers.push({ ok: resolve, fail: reject }));
+    },
+    scheduler,
+    onError,
+  });
+  /** Answers the last thing said, and lets the keeper act on it. */
+  async function answer(error?: Error) {
+    if (error === undefined) answers.at(-1)!.ok();
+    else answers.at(-1)!.fail(error);
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  return { keeper, scheduler, onError, said, answer };
+}
+
+describe('hereKeeper', () => {
+  it('says so at once, and again 5 s after each answer', async () => {
+    const { scheduler, said, answer } = keeping();
+    expect(said).toEqual(['nobody']);
+    scheduler.advance(60_000);
+    expect(said).toHaveLength(1);
+    await answer();
+    scheduler.advance(4_999);
+    expect(said).toHaveLength(1);
+    scheduler.advance(1);
+    expect(said).toHaveLength(2);
+  });
+
+  it('says who it is at once, and then every time', async () => {
+    const { keeper, scheduler, said, answer } = keeping();
+    await answer();
+    keeper.as('Ana');
+    await answer();
+    scheduler.advance(5_000);
+    expect(said).toEqual(['nobody', 'Ana', 'Ana']);
+  });
+
+  it('holds what it has to say until the last answer, then says only the latest, once', async () => {
+    const { keeper, said, answer } = keeping();
+    keeper.as('Ana');
+    keeper.now();
+    keeper.as('Bob');
+    expect(said).toEqual(['nobody']);
+    await answer();
+    expect(said).toEqual(['nobody', 'Bob']);
+    await answer();
+    expect(said).toHaveLength(2);
+  });
+
+  it('waits a whole 5 s after being asked to say so now', async () => {
+    const { keeper, scheduler, said, answer } = keeping();
+    await answer();
+    scheduler.advance(4_000);
+    keeper.now();
+    await answer();
+    scheduler.advance(4_999);
+    expect(said).toHaveLength(2);
+    expect(scheduler.pending()).toBe(1);
+  });
+
+  it('reports a failure, and tries again after 5 s', async () => {
+    const { scheduler, onError, said, answer } = keeping();
+    await answer(new Error('refused'));
+    expect(onError).toHaveBeenCalledExactlyOnceWith(new Error('refused'));
+    scheduler.advance(5_000);
+    expect(said).toHaveLength(2);
+  });
+
+  it('says nothing more once stopped, whether it was waiting or being answered', async () => {
+    const waiting = keeping();
+    await waiting.answer();
+    waiting.keeper.stop();
+    waiting.scheduler.advance(60_000);
+    expect(waiting.said).toHaveLength(1);
+
+    const answered = keeping();
+    answered.keeper.as('Ana');
+    answered.keeper.stop();
+    await answered.answer();
+    answered.scheduler.advance(60_000);
+    expect(answered.said).toEqual(['nobody']);
+  });
+});

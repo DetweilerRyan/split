@@ -1,0 +1,89 @@
+import type { ParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { Scheduler } from '@/utils/scheduler';
+
+import type { ConvexRoom, Here } from './convexRoomServer';
+import { hereKeeper } from './hereKeeper';
+import { type PhonePage, followPhone } from './phoneSignals';
+
+/** How long after a check a touch asks for none, in milliseconds, so tapping doesn't flood the server. */
+const CHECKED_FOR_MS = 2_000;
+
+export type RoomPresenceDeps = {
+  readonly server: Pick<ConvexRoom, 'sayHere' | 'leave' | 'isConnected' | 'hurry' | 'drop'>;
+  readonly page: PhonePage;
+  readonly scheduler: Scheduler;
+  /** Told each time the server can't be told. The phone tries again by itself. */
+  readonly onError: (error: unknown) => void;
+};
+
+/**
+ * Keeps `phone` on the room's list as `person`, or as nobody yet with null, until stopped. It also
+ * keeps the connection alive: each thing the phone says about itself checks it, or replaces it.
+ * roomPresence.readme.md says how the parts fit.
+ */
+export function joinRoomPresence(
+  { phone, person }: { readonly phone: string; readonly person: ParticipantId | null },
+  { server, page, scheduler, onError }: RoomPresenceDeps,
+) {
+  let checkedAt = -Infinity;
+  const keeper = hereKeeper(person, {
+    say: (now: ParticipantId | null) => server.sayHere(phone, now),
+    scheduler,
+    onError,
+  });
+
+  function check() {
+    checkedAt = scheduler.now();
+    keeper.now();
+  }
+  function leave() {
+    server.leave(phone).catch(onError);
+  }
+
+  const stopFollowing = followPhone(page, {
+    onOnline() {
+      server.hurry();
+      server.drop();
+      check();
+    },
+    // The old connection may still work, so only a check that goes unanswered drops it.
+    onNetworkChange() {
+      server.hurry();
+      check();
+    },
+    onWake() {
+      server.hurry();
+      if (!server.isConnected()) server.drop();
+      check();
+    },
+    onStir() {
+      if (scheduler.now() - checkedAt >= CHECKED_FOR_MS) check();
+    },
+    onLeave: leave,
+  });
+
+  return {
+    /** Says who the phone's person is, such as once they've joined. */
+    as: (next: ParticipantId | null) => keeper.as(next),
+    /** Takes the phone off the list, and stops. */
+    stop() {
+      stopFollowing();
+      keeper.stop();
+      leave();
+    },
+  };
+}
+
+/**
+ * Who's on the room's list as `phone` sees it: each person once, however many phones they have, and
+ * how many phones nobody has joined on. Null until the list holds `phone` itself. Until then it may
+ * hold phones that left long ago: the first thing a phone says also takes those off.
+ */
+export function peopleOn(
+  here: readonly Here[],
+  phone: string,
+): { readonly people: readonly string[]; readonly unnamed: number } | null {
+  if (!here.some((each) => each.phone === phone)) return null;
+  const named = here.flatMap(({ person }) => (person === null ? [] : [person]));
+  return { people: [...new Set(named)], unnamed: here.length - named.length };
+}
