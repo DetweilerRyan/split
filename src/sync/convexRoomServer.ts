@@ -38,7 +38,12 @@ const sayHere = makeFunctionReference<
 >('here:say');
 
 /** A phone in the room now, and the id of the person on it, or null before it says. */
-export type Here = { readonly phone: string; readonly person: string | null };
+/** A phone on a room's list. `mine` is true for the asking phone's own row. */
+export type Here = {
+  readonly phone: string;
+  readonly person: string | null;
+  readonly mine: boolean;
+};
 
 /** The room's server, and who it says is in the room. */
 export type ConvexRoom = RoomServer & {
@@ -95,6 +100,30 @@ export type ConnectDeps = RoomPassDeps & {
 const ranSchema = z.object({ status: z.literal('success') });
 
 /**
+ * Takes a phone off its room's list with a request of its own, which a closing page still sends,
+ * where its connection wouldn't. It does nothing with no pass. It fails when the server refuses.
+ */
+async function leaveOverHttp(
+  post: ConnectDeps['post'],
+  url: string,
+  token: string | null,
+  args: { readonly roomId: RoomId; readonly phone: string },
+): Promise<void> {
+  if (token === null) return;
+  const answer = await post(`${url}/api/mutation`, {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ path: 'here:leave', args, format: 'json' }),
+  });
+  // A refusal is an answer too, and a function that fails may still answer 200.
+  const body = await answer.json().catch(() => null);
+  if (!answer.ok || !ranSchema.safeParse(body).success) {
+    throw new Error(`The server didn't take the phone off the list: ${JSON.stringify(body)}.`);
+  }
+}
+
+/**
  * The server's copy of `roomId`, on the Convex deployment at `url`. The connection is the room's
  * own, since a pass opens one room. It reconnects by itself, with a new pass when it needs one.
  * `close` ends it for good.
@@ -108,13 +137,16 @@ export function connectToConvex(
   const silence = silenceWatch({
     scheduler: deps.scheduler,
     random: deps.random,
-    // The client holds its connection while it has no pass, and so answers nothing.
-    isHeld: () => pass.isAsking(),
+    // The client holds its connection while it has no pass, and so answers nothing. While it only
+    // renews one it still has, the connection carries on, and so does the watch.
+    isHeld: () => pass.isWaiting(),
+    isOpening: () => deps.socket.isConnecting(),
     onSilence: () => {
       deps.onSilence();
       deps.socket.drop();
     },
   });
+  deps.socket.onOpen(() => silence.opened());
   deps.socket.onMessage(() => silence.heard());
   // Without `initialAuthTokenReuse` the client asks for two passes each time it opens a room.
   const client = new ConvexClient(url, {
@@ -124,14 +156,22 @@ export function connectToConvex(
     unsavedChangesWarning: false,
     webSocketConstructor: deps.socket.SocketClass,
   });
+  async function nextPass(): Promise<string | null> {
+    const hadNone = pass.hasExpired();
+    const next = await pass.next();
+    // What waited for the pass is sent only now, so its answer's time counts from now.
+    if (hadNone) silence.startedOver();
+    return next;
+  }
   function authenticate(): void {
-    client.setAuth(() => pass.next());
+    client.setAuth(nextPass);
   }
   authenticate();
   // The server hangs up on an expired pass, and refuses everything asked with none. The client then
   // waits up to 24 s to try again. So a phone with no pass, or one that ran out as it slept, holds
   // each new connection, as `setAuth` does, until it has one.
   deps.socket.onDial(() => {
+    silence.startedOver();
     if (pass.hasExpired()) authenticate();
   });
   return {
@@ -150,21 +190,7 @@ export function connectToConvex(
     sayHere: async (phone, person) => {
       await silence.during(client.mutation(sayHere, { roomId, phone, person }));
     },
-    leave: async (phone) => {
-      const token = pass.latest();
-      if (token === null) return;
-      const answer = await deps.post(`${url}/api/mutation`, {
-        method: 'POST',
-        keepalive: true,
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-        body: JSON.stringify({ path: 'here:leave', args: { roomId, phone }, format: 'json' }),
-      });
-      // A refusal is an answer too, and a function that fails may still answer 200.
-      const body = await answer.json().catch(() => null);
-      if (!answer.ok || !ranSchema.safeParse(body).success) {
-        throw new Error(`The server didn't take the phone off the list: ${JSON.stringify(body)}.`);
-      }
-    },
+    leave: (phone) => leaveOverHttp(deps.post, url, pass.latest(), { roomId, phone }),
     isConnected: () => client.client.connectionState().isWebSocketConnected,
     isConnecting: () => deps.socket.isConnecting(),
     hurry: () => {

@@ -4,19 +4,37 @@ import { type RoomPassDeps, roomPassKeeper } from './roomPassKeeper';
 
 const issued = { status: 'issued', token: 'the pass' } as const;
 
-/** A keeper whose waits end at once, and what it waited. */
-function keeper(askForPass: RoomPassDeps['askForPass']) {
-  const waits: number[] = [];
-  const onError = vi.fn<(error: unknown) => void>();
-  const scheduler = {
+/** Each wait is exactly what it's set to. */
+function random() {
+  return 0;
+}
+
+/** A scheduler whose waits to ask again end at once, each told to `note`. A time limit never ends. */
+function retrying(note: (ms: number) => void) {
+  return {
     after: (ms: number, done: () => void) => {
-      waits.push(ms);
+      if (ms === 10_000) return () => undefined;
+      note(ms);
       queueMicrotask(done);
       return () => undefined;
     },
   };
+}
+
+/** A keeper whose waits end at once, and what it waited. */
+function keeper(askForPass: RoomPassDeps['askForPass']) {
+  const waits: number[] = [];
+  const onError = vi.fn<(error: unknown) => void>();
   const clock = vi.fn<() => number>().mockReturnValue(0);
-  return { waits, onError, clock, pass: roomPassKeeper({ askForPass, scheduler, clock, onError }) };
+  // The first wait of each try is the 10 s an answer may take: it's left to run out unanswered.
+  const pass = roomPassKeeper({
+    askForPass,
+    scheduler: retrying((ms) => waits.push(ms)),
+    clock,
+    random,
+    onError,
+  });
+  return { waits, onError, clock, pass };
 }
 
 describe('roomPassKeeper', () => {
@@ -64,11 +82,11 @@ describe('roomPassKeeper', () => {
     const { pass, clock } = keeper(() => Promise.resolve({ status: 'issued', token }));
     clock.mockReturnValue(5);
     // Before the first pass there's none to connect with.
-    expect([pass.hasExpired(), pass.isAsking()]).toEqual([true, false]);
+    expect([pass.hasExpired(), pass.isWaiting()]).toEqual([true, false]);
     const first = pass.next();
-    expect(pass.isAsking()).toBe(true);
+    expect(pass.isWaiting()).toBe(true);
     await first;
-    expect([pass.hasExpired(), pass.isAsking()]).toEqual([false, false]);
+    expect([pass.hasExpired(), pass.isWaiting()]).toEqual([false, false]);
 
     clock.mockReturnValue(57_004);
     expect(pass.hasExpired()).toBe(false);
@@ -76,6 +94,61 @@ describe('roomPassKeeper', () => {
     expect(pass.hasExpired()).toBe(true);
     await pass.next();
     expect(pass.hasExpired()).toBe(false);
+  });
+
+  it('isn’t waiting while it only renews a pass it still has', async () => {
+    const { promise: answer, resolve } = Promise.withResolvers<typeof issued>();
+    const ask = vi.fn<RoomPassDeps['askForPass']>().mockResolvedValueOnce(issued);
+    const { pass } = keeper(ask);
+    await pass.next();
+    ask.mockReturnValueOnce(answer);
+    const renewed = pass.next();
+    expect(pass.isWaiting()).toBe(false);
+    resolve(issued);
+    expect(await renewed).toBe('the pass');
+  });
+
+  it('gives up on a request unanswered for 10 s, says so, and asks again', async () => {
+    const limits: (() => void)[] = [];
+    const cancelled = vi.fn<() => void>();
+    const scheduler = {
+      after: (ms: number, done: () => void) => {
+        if (ms === 10_000) limits.push(done);
+        else queueMicrotask(done);
+        return cancelled;
+      },
+    };
+    const onError = vi.fn<(error: unknown) => void>();
+    const ask = vi
+      .fn<RoomPassDeps['askForPass']>()
+      .mockResolvedValue(issued)
+      .mockReturnValueOnce(new Promise(() => undefined));
+    const pass = roomPassKeeper({ askForPass: ask, scheduler, clock: () => 0, random, onError });
+    const next = pass.next();
+    await vi.waitFor(() => expect(limits).toHaveLength(1));
+    limits[0]!();
+
+    expect(await next).toBe('the pass');
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      new Error("The room's pass wasn't given within 10 s."),
+    );
+    // Each request's limit is cancelled once it's answered or given up on.
+    expect(cancelled).toHaveBeenCalledTimes(2);
+  });
+
+  it('spreads each wait to ask again by up to a fifth, so phones don’t all ask at once', async () => {
+    const waits: number[] = [];
+    const ask = vi.fn<RoomPassDeps['askForPass']>().mockResolvedValue(issued);
+    ask.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    const pass = roomPassKeeper({
+      askForPass: ask,
+      scheduler: retrying((ms) => waits.push(ms)),
+      clock: () => 0,
+      random: () => 0.5,
+      onError: vi.fn(),
+    });
+    await pass.next();
+    expect(waits).toEqual([1_100, 2_200]);
   });
 
   it.each(['the pass', 'head.abcde.signature', `head.${btoa('{}')}.signature`, 'a.bm8.c'])(
@@ -92,12 +165,18 @@ describe('roomPassKeeper', () => {
     const waits: { readonly ms: number; readonly end: () => void }[] = [];
     const scheduler = {
       after: (ms: number, end: () => void) => {
-        waits.push({ ms, end });
+        if (ms !== 10_000) waits.push({ ms, end });
         return () => undefined;
       },
     };
     const ask = vi.fn<RoomPassDeps['askForPass']>().mockRejectedValue(new Error('offline'));
-    const pass = roomPassKeeper({ askForPass: ask, scheduler, clock: () => 0, onError: vi.fn() });
+    const pass = roomPassKeeper({
+      askForPass: ask,
+      scheduler,
+      clock: () => 0,
+      random,
+      onError: vi.fn(),
+    });
     const next = pass.next();
     for (const ms of [1_000, 2_000, 4_000]) {
       await vi.waitFor(() => expect(waits.at(-1)?.ms).toBe(ms));
@@ -121,19 +200,28 @@ describe('roomPassKeeper', () => {
     });
     expect(await pass.next()).toBeNull();
     expect(ask).toHaveBeenCalledTimes(1);
-    expect(waits).toEqual([1_000]);
+    // Nor does it begin a wait that nothing would end.
+    expect(waits).toEqual([]);
   });
 
   it('stops waiting to ask again as soon as it is stopped', async () => {
     const cancelled = vi.fn<() => void>();
-    const scheduler = { after: () => cancelled };
+    const after = vi.fn<() => () => void>().mockReturnValue(cancelled);
     const ask = vi.fn<RoomPassDeps['askForPass']>().mockRejectedValue(new Error('offline'));
-    const pass = roomPassKeeper({ askForPass: ask, scheduler, clock: () => 0, onError: vi.fn() });
+    const pass = roomPassKeeper({
+      askForPass: ask,
+      scheduler: { after },
+      clock: () => 0,
+      random,
+      onError: vi.fn(),
+    });
     const next = pass.next();
-    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
-    await Promise.resolve();
+    // The request's time limit, then the wait to ask again.
+    await vi.waitFor(() => expect(after).toHaveBeenCalledTimes(2));
+    expect(cancelled).toHaveBeenCalledTimes(1);
     pass.stop();
     expect(await next).toBeNull();
-    expect(cancelled).toHaveBeenCalledTimes(1);
+    expect(cancelled).toHaveBeenCalledTimes(2);
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 });
