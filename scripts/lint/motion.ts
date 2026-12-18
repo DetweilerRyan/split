@@ -60,11 +60,31 @@ const ANIMATION_EVENTS: ReadonlySet<string> = new Set([
   'transitioncancel',
 ]);
 
-/** What reads or waits for the animations the page plays, and what turns motion back on. */
-const MOTION_MEMBERS: ReadonlySet<string> = new Set([
+/**
+ * What gives the animations the page plays, or plays one: a wait on real motion once awaited, or
+ * once its `finished` is read. Read and checked at once, as `getAnimations()` in an assertion, it
+ * waits for nothing.
+ */
+const ANIMATION_MEMBERS: ReadonlySet<string> = new Set([
   'getAnimations',
   'activeViewTransition',
-  'emulateReducedMotion',
+  'animate',
+]);
+
+/** The kinds of node a loop is, whose body runs again and again. */
+const LOOPS: ReadonlySet<string> = new Set([
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+  'WhileStatement',
+  'DoWhileStatement',
+]);
+
+/** The kinds of node a function is, which runs when it's called, not where it's written. */
+const FUNCTIONS: ReadonlySet<string> = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
 ]);
 
 /** The names the page's global object goes by, through which a timer can be reached. */
@@ -155,18 +175,76 @@ export const noWait: Rule = {
   },
 };
 
+/** A node and the nodes it stands in, as far as a rule walks up from it. */
+type Walked = {
+  readonly type: string;
+  readonly parent?: Walked | null;
+  readonly computed?: boolean;
+  readonly property?: { readonly type: string; readonly name?: unknown };
+};
+
+/** `node` with whatever wraps it in a type or in brackets taken off, as `window` in `(window as Window)`. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
+function unwrapped(node: Member['object']): Member['object'] {
+  let at: Member['object'] = node;
+  while (
+    at.type === 'TSAsExpression' ||
+    at.type === 'TSSatisfiesExpression' ||
+    at.type === 'TSNonNullExpression' ||
+    at.type === 'ParenthesizedExpression' ||
+    at.type === 'ChainExpression'
+  ) {
+    at = at.expression;
+  }
+  return at;
+}
+
+/**
+ * Whether `node` runs again and again: in a loop's body, or in a function a `new` expression in
+ * one is given, as the executor of `new Promise((resolve) => requestAnimationFrame(resolve))`.
+ */
+function inLoop(node: Walked): boolean {
+  for (let at = node.parent; at !== undefined && at !== null; at = at.parent) {
+    if (LOOPS.has(at.type)) return true;
+    if (FUNCTIONS.has(at.type) && at.parent?.type !== 'NewExpression') return false;
+  }
+  return false;
+}
+
+/**
+ * Whether what `node` reads is waited on: its `finished` read, as `el.animate(…).finished`, or
+ * awaited in the same function, as `await Promise.all(document.getAnimations().map(…))`.
+ */
+function waitedOn(node: Walked): boolean {
+  for (let at = node.parent; at !== undefined && at !== null; at = at.parent) {
+    if (at.type === 'AwaitExpression') return true;
+    if (FUNCTIONS.has(at.type)) return false;
+    if (
+      at.type === 'MemberExpression' &&
+      at.computed !== true &&
+      at.property?.name === 'finished'
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const REAL_TIME_WHY =
   'a browser test runs under reduced motion on simulated time, and only a motion test on real ones (docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in)';
 
-/** Whether `node` is `expect.poll(…)` or `vi.waitFor(…)`, Vitest's retrying assertions. */
+/**
+ * Whether `node` is `expect.poll(…)`, `expect.element(…)`, `vi.waitFor(…)` or `vi.waitUntil(…)`:
+ * Vitest's retries, which take an `interval`.
+ */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
 function isRetry(node: NodeOf<'CallExpression'>) {
   const { callee } = node;
   if (callee.type !== 'MemberExpression' || callee.object.type !== 'Identifier') return false;
   const name = memberName(callee);
   return (
-    (callee.object.name === 'expect' && name === 'poll') ||
-    (callee.object.name === 'vi' && name === 'waitFor')
+    (callee.object.name === 'expect' && (name === 'poll' || name === 'element')) ||
+    (callee.object.name === 'vi' && (name === 'waitFor' || name === 'waitUntil'))
   );
 }
 
@@ -176,28 +254,40 @@ export const noRealTime: Rule = {
     docs: { description: 'Disallow a wait on real time or real motion outside a motion test' },
     messages: {
       timer: `Move a fake scheduler on by hand, not with \`{{name}}\`: ${REAL_TIME_WHY}.`,
+      frames: `Don't wait frame after frame with \`requestAnimationFrame\` in a loop, which waits for time to pass: ${REAL_TIME_WHY}.`,
       helper: `\`{{name}}\` waits on real motion or a real clock, so the test belongs in its module's motion file: ${REAL_TIME_WHY}.`,
       module: `\`{{name}}\` holds motion tests' helpers, which wait on real motion, so the test belongs in its module's motion file: ${REAL_TIME_WHY}.`,
       event: `Don't wait for \`{{name}}\`: ${REAL_TIME_WHY}.`,
-      motion: `\`{{name}}\` reads or turns on motion, which a motion test does: ${REAL_TIME_WHY}.`,
+      motion: `\`{{name}}\` turns motion back on, which a motion test does: ${REAL_TIME_WHY}.`,
+      animation: `Don't wait for \`{{name}}\`'s animations to finish, which is a motion test's wait: ${REAL_TIME_WHY}.`,
       interval: `Don't set a retry's \`interval\`, which waits for time to pass: ${REAL_TIME_WHY}.`,
     },
     schema: [],
   },
   create(context) {
     return {
-      // A timer reached through the global object, and a member that reads or turns on motion.
+      // A timer or a frame reached through the global object, an animation waited on, motion
+      // turned back on, and a handler for an animation's event, as `row.onanimationend = done`.
       MemberExpression(node) {
         const name = memberName(node);
         if (name === undefined) return;
-        if (
-          CLOCK_TIMERS.has(name) &&
-          node.object.type === 'Identifier' &&
-          GLOBAL_OBJECTS.has(node.object.name)
-        ) {
+        const object = unwrapped(node.object);
+        const ofWindow = object.type === 'Identifier' && GLOBAL_OBJECTS.has(object.name);
+        if (ofWindow && CLOCK_TIMERS.has(name)) {
           context.report({ node, messageId: 'timer', data: { name } });
         }
-        if (MOTION_MEMBERS.has(name)) context.report({ node, messageId: 'motion', data: { name } });
+        if (ofWindow && name === 'requestAnimationFrame' && inLoop(node)) {
+          context.report({ node, messageId: 'frames' });
+        }
+        if (ANIMATION_MEMBERS.has(name) && waitedOn(node)) {
+          context.report({ node, messageId: 'animation', data: { name } });
+        }
+        if (name === 'emulateReducedMotion') {
+          context.report({ node, messageId: 'motion', data: { name } });
+        }
+        if (name.startsWith('on') && ANIMATION_EVENTS.has(name.slice(2))) {
+          context.report({ node, messageId: 'event', data: { name: name.slice(2) } });
+        }
       },
       // A module of motion tests' helpers.
       ImportDeclaration(node) {
@@ -245,6 +335,12 @@ export const noRealTime: Rule = {
         for (const name of CLOCK_TIMERS) {
           for (const reference of globalReferences(context, node, name)) {
             context.report({ node: reference.identifier, messageId: 'timer', data: { name } });
+          }
+        }
+        // A frame by its own name, in a loop: one frame after another, until time has passed.
+        for (const reference of globalReferences(context, node, 'requestAnimationFrame')) {
+          if (inLoop(reference.identifier)) {
+            context.report({ node: reference.identifier, messageId: 'frames' });
           }
         }
       },

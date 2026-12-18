@@ -115,7 +115,16 @@ describe('motion/no-wait', () => {
 });
 
 /** What `motion/no-real-time` must report on a line, in the order it stands there. */
-type RealTimeVerdict = readonly ('timer' | 'helper' | 'module' | 'event' | 'motion' | 'interval')[];
+type RealTimeVerdict = readonly (
+  | 'timer'
+  | 'frames'
+  | 'helper'
+  | 'module'
+  | 'event'
+  | 'motion'
+  | 'animation'
+  | 'interval'
+)[];
 
 /** A line of a browser test, written for its place in the file, and its verdict. */
 type RealTimeLine = {
@@ -157,12 +166,13 @@ const real = fc.oneof(
     .constantFrom('animationend', 'transitionend', 'animationstart', 'transitionrun')
     .map((name) => realTimeLine(`row.addEventListener('${name}', done);`, ['event'])),
   fc
-    .constantFrom(
-      'document.getAnimations()',
-      'document.activeViewTransition',
-      'commands.emulateReducedMotion(false)',
-    )
-    .map((name) => realTimeLine(`await ${name};`, ['motion'])),
+    .constantFrom('document.getAnimations()', 'document.activeViewTransition')
+    .map((name) => realTimeLine(`await ${name};`, ['animation'])),
+  fc.constant(realTimeLine('row.animate(keyframes, 300).finished;', ['animation'])),
+  fc.constant(realTimeLine('await commands.emulateReducedMotion(false);', ['motion'])),
+  fc.constant(
+    realTimeLine('for (const f$i of frames) await new Promise(requestAnimationFrame);', ['frames']),
+  ),
   fc.constant(
     realTimeLine('await expect.poll(() => still(), { interval: 200 }).toBe(true);', ['interval']),
   ),
@@ -178,6 +188,8 @@ const realLookalike = fc.oneof(
     ),
   ),
   fc.constant(realTimeLine("const text$i = 'animationend';")),
+  fc.constant(realTimeLine('expect(document.getAnimations()).toStrictEqual([]);')),
+  fc.constant(realTimeLine('for (const row$i of rows) draw(row$i);')),
   fc.constant(realTimeLine('const every$i = { interval: 200 };')),
   fc.constant(realTimeLine("import { framesOf as f$i } from './animationFrames.testing';")),
 );

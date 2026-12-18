@@ -655,11 +655,6 @@ function AskedSheet({ asking, people, typed, onYes, onJoinAsAnother, ...sheet }:
       person={person}
       another={another}
       open={asking.open && now !== undefined}
-      // A sheet closed this way can be gone before the browser's own close moves focus on.
-      onGone={() => {
-        if (now === undefined) sheet.focusOnClose.current?.focus();
-        sheet.onGone();
-      }}
       onYes={() => onYes(person.id)}
       onJoinAsAnother={() => onJoinAsAnother(another.name)}
     />

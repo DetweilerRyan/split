@@ -6,6 +6,7 @@ import { commands, userEvent } from 'vitest/browser';
 import { createScheduler } from '@/utils/scheduler';
 
 import { atScrollWhere, CallerOfSheet, sheetRises } from './Sheet.testing';
+import { whenTakesTaps } from './tapGuard';
 import { guardTaps } from './tapGuard.testing';
 
 // The guard on real time, as a person meets it: real slides, real view transitions, a real clock.
@@ -271,6 +272,32 @@ describe('the tap guard during a view transition', () => {
   });
 });
 
+describe('the tap guard with a sheet', () => {
+  // The browser's own wheel scroll animates, even under reduced motion, so this is a motion test.
+  it('lets the wheel scroll a sheet, and Escape close it, while its controls wait', async () => {
+    const onTap = vi.fn();
+    const onClose = vi.fn();
+    guarded();
+    const screen = await render(
+      <CallerOfSheet title="Is that you?" applies="nothing" onClose={onClose} onGone={vi.fn()}>
+        <button className="h-[150dvh] w-full" onClick={onTap}>
+          Yes, I’m Bob
+        </button>
+      </CallerOfSheet>,
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Is that you?' });
+    const yes = sheet.getByRole('button', { name: 'Yes, I’m Bob' });
+    const content = sheet.getByRole('region', { name: 'Is that you?' });
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport();
+    await userEvent.click(yes);
+    expect(onTap).not.toHaveBeenCalled();
+    await userEvent.wheel(content, { delta: { y: 200 } });
+    await expect.poll(() => content.element().scrollTop).toBeGreaterThan(0);
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
 describe('the tap guard as a sheet slides away, on its clock', () => {
   it('keeps what a closing sheet still covers waiting until 500 ms after it’s uncovered', async () => {
     const onBread = vi.fn();
@@ -302,26 +329,35 @@ describe('the tap guard as a sheet slides away, on its clock', () => {
     await settled();
     const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
     const point = middleOf(bread);
-    // When the leaving sheet first no longer covers any of the bread, on the page's clock.
-    const uncoveredAt = atScrollWhere(
-      () => document.querySelector('[data-leaving]') !== null && !sheetCoversAnyOf(bread),
+    // The last scroll of the leaving sheet at which it still covers the bread, on the page's clock.
+    // The guard can't see the bread uncovered before then, so its 500 ms start no sooner. It reads
+    // in the same scroll that uncovers the bread, at times a moment before this test would.
+    let covered = 0;
+    const uncovered = atScrollWhere(
+      () => {
+        if (document.querySelector('[data-leaving]') === null) return false;
+        if (!sheetCoversAnyOf(bread)) return true;
+        covered = performance.now();
+        return false;
+      },
       () => performance.now(),
       { waitingFor: 'a scroll of the leaving sheet that uncovers the bread' },
     );
     await userEvent.keyboard('{Escape}');
-    const at = await uncoveredAt;
+    const at = await uncovered;
     await expect.element(sheet).not.toBeInTheDocument();
 
     // About 300 ms after it was uncovered: too soon. Tapped at once, where the bread is, so the
     // tap lands when the test says; `userEvent`'s round trip would land it later.
     await wait(Math.max(0, Math.round(at + 300 - performance.now())));
     // A machine too slow to tap within the hold fails here, rather than at the tap.
-    expect(performance.now() - at).toBeLessThan(HOLD_MS);
+    expect(performance.now() - covered).toBeLessThan(HOLD_MS);
     expect(tapAt(point)).toBe(bread);
     expect(onBread).not.toHaveBeenCalled();
 
-    // About 600 ms after: it has been uncovered for 500 ms, so the tap is taken.
-    await wait(Math.max(0, Math.round(at + 600 - performance.now())));
+    // Once the guard says the bread takes taps: no sooner than 500 ms after it was uncovered.
+    await whenTakesTaps(bread);
+    expect(performance.now() - covered).toBeGreaterThanOrEqual(HOLD_MS);
     expect(tapAt(point)).toBe(bread);
     expect(onBread).toHaveBeenCalledOnce();
   });

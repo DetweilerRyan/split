@@ -28,7 +28,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **Put a test here when it needs real motion or time, though it records nothing.** The `browser` project runs under reduced motion, on simulated time, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. A test belongs here when that would change what it checks:
   - **it acts or reads mid-movement,** such as a tap on the page while a sheet slides away;
   - **it relies on the browser's own animated scrolling,** after a key, the wheel or a finger, with the snapping that follows, which reduced motion doesn't stop;
-  - **it times a real clock,** such as `atScrollWhere`'s own wait.
+  - **it times a real clock,** such as a helper's own timeout.
 - **Keep a test that checks only the outcome in the module's other browser test.** Do so even when motion produces the outcome, such as a gap held until the person scrolls, as long as the outcome shows under reduced motion.
 - **Checking only the outcome doesn't make a test a motion test.** Under reduced motion, the browser project's test has no animation to wait for: the outcome has shown once it's there.
 
