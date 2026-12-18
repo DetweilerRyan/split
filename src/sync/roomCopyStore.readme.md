@@ -34,8 +34,9 @@ store.state().room.participants; // Ana, at once, whether or not the phone is on
 1. A change shows at once. It's then saved and sent, each in the background.
 2. The store watches the server's version. When either side lacks something, it asks for what it lacks, then sends what the server lacks.
 3. One sync runs at a time. Changes made during one go together in the next.
-4. Each save merges with what's stored, in one transaction, so two tabs of one device keep each other's changes.
+4. Each save joins with what's stored, in one transaction, so two tabs of one device keep each other's changes, and can each send what the other left unsent.
 5. A failed save or send goes to `onError`, and is tried again at the next change. A failed send is also tried again when the server's version changes.
+6. If the server has lost changes this phone holds only as a whole state, `onError` is told once, and the phone never shows as synced. The server takes no whole state from a phone.
 
 ## What it can't do
 

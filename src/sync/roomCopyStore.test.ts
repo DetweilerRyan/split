@@ -10,6 +10,7 @@ import {
   emptyCopy,
   loadCopy,
   messageFor,
+  missing,
   receive,
   versionOf,
 } from '@/utils/sharedDocument';
@@ -22,8 +23,12 @@ function newPerson() {
 }
 const fries = itemIdSchema.parse('fries');
 
-/** A server that holds one room, as convex/rooms.ts does, and can be cut off from every phone. */
-function fakeServer() {
+/**
+ * A server that holds one room, as convex/rooms.ts does, and can be cut off from every phone. Like
+ * it, this takes single changes only, and sends a copy over `wholePast` changes behind the whole
+ * state.
+ */
+function fakeServer({ wholePast = 500 } = {}) {
   let copy = emptyCopy();
   let online = true;
   let back: (() => void)[] = [];
@@ -45,11 +50,18 @@ function fakeServer() {
     },
     async messageFor(theirs) {
       await connected();
-      return JSON.stringify(messageFor(copy, JSON.parse(theirs)));
+      const version: unknown = JSON.parse(theirs);
+      const behind = missing(versionOf(copy), version).reduce(
+        (sum, { after, upTo }) => sum + upTo - after,
+        0,
+      );
+      return JSON.stringify(messageFor(behind > wholePast ? compact(copy) : copy, version));
     },
     async take(message) {
       await connected();
-      copy = receive(copy, JSON.parse(message));
+      const sent = JSON.parse(message) as { readonly kind: string };
+      if (sent.kind !== 'changes') return;
+      copy = receive(copy, sent);
       tell();
     },
   };
@@ -64,6 +76,10 @@ function fakeServer() {
     watchers,
     disconnect: () => {
       online = false;
+    },
+    /** Forgets what waits to be sent, as when the pages that asked are gone. */
+    pagesGone: () => {
+      back = [];
     },
     reconnect: () => {
       online = true;
@@ -158,6 +174,78 @@ describe('openRoomCopy', () => {
     await Promise.all([left.close(), right.close()]);
     const reopened = await open(server, storage);
     expect(reopened.names().toSorted()).toEqual(['Ana', 'Bob']);
+  });
+
+  it('still sends a change saved before a reload, though it first took the room as a whole state', async () => {
+    const { server, replace, disconnect, reconnect, pagesGone, names } = fakeServer({
+      wholePast: 2,
+    });
+    const { storage } = fakeStorage();
+    // A room further ahead than the server sends change by change.
+    const host = ['Ana', 'Bob', 'Cy'].reduce(
+      (copy, name) => editRoom(copy, 'host', { kind: 'addPerson', person: newPerson(), name })!,
+      emptyCopy(),
+    );
+    replace(host);
+    const before = await open(server, storage);
+    await vi.waitFor(() => expect(before.names()).toHaveLength(3));
+    disconnect();
+    before.join('Dee');
+    await before.close();
+    pagesGone();
+
+    const after = await open(server, storage);
+    expect(after.names()).toContain('Dee');
+    reconnect();
+    await vi.waitFor(() => expect(names()).toContain('Dee'));
+    await vi.waitFor(() => expect(after.state().synced).toBe(true));
+    expect(after.onError).not.toHaveBeenCalled();
+  });
+
+  it('sends what another tab left unsent, though both took the room as a whole state', async () => {
+    const { server, replace, disconnect, reconnect, pagesGone, names } = fakeServer({
+      wholePast: 2,
+    });
+    const { storage } = fakeStorage();
+    const host = ['Ana', 'Bob', 'Cy'].reduce(
+      (copy, name) => editRoom(copy, 'host', { kind: 'addPerson', person: newPerson(), name })!,
+      emptyCopy(),
+    );
+    replace(host);
+    const [left, right] = [await open(server, storage), await open(server, storage)];
+    await vi.waitFor(() => expect([left.names().length, right.names().length]).toEqual([3, 3]));
+    disconnect();
+    left.join('Dee');
+    await left.close();
+    right.join('Eve');
+    await right.close();
+    pagesGone();
+    reconnect();
+
+    const reopened = await open(server, storage);
+    await vi.waitFor(() => expect(names()).toEqual(expect.arrayContaining(['Dee', 'Eve'])));
+    await vi.waitFor(() => expect(reopened.state().synced).toBe(true));
+  });
+
+  it('says so, once, when the server lacks changes it holds only as a whole state', async () => {
+    const { server, replace } = fakeServer({ wholePast: 2 });
+    const host = ['Ana', 'Bob', 'Cy'].reduce(
+      (copy, name) => editRoom(copy, 'host', { kind: 'addPerson', person: newPerson(), name })!,
+      emptyCopy(),
+    );
+    replace(host);
+    const phone = await open(server);
+    await vi.waitFor(() => expect(phone.names()).toHaveLength(3));
+    // The server loses the room, as nothing honest does.
+    replace(emptyCopy());
+    phone.join('Dee');
+    phone.join('Eve');
+
+    await vi.waitFor(() => expect(phone.onError).toHaveBeenCalledOnce());
+    expect(phone.onError).toHaveBeenCalledWith(
+      new Error('The server lacks changes this phone can’t send one by one.'),
+    );
+    expect(phone.state().synced).toBe(false);
   });
 
   it('catches up from a server that dropped its log', async () => {
