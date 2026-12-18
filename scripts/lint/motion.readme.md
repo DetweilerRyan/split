@@ -69,14 +69,16 @@ A browser test, `<module>.browser.test.ts(x)` but not a motion test, runs under 
 
 ### Using it
 
-- **Where it's on:** `.oxlintrc.json` turns it on for `**/*.browser.test.ts`, `**/*.browser.test.tsx` and `**/*.testing.*`. Overrides after those turn it off for motion tests and for motion helpers, `**/*.motion.testing.*`.
+- **Where it's on:** `.oxlintrc.json` turns it on for `**/*.browser.test.ts`, `**/*.browser.test.tsx` and `**/*.testing.*`. Overrides after those turn it off for motion tests and for motion helpers, `**/*.motion.testing.{ts,tsx}`. A browser test of a motion helper, `*.motion.testing.browser.test.tsx`, stays checked.
+- **Its option:** `{ "helpers": true }`, which `.oxlintrc.json` gives it for `**/*.testing.*`, also refuses the browser's own scrolling, as [What it reports](#what-it-reports-1) says. A browser test may still wait for that scrolling, so it's off there.
 - **Requirements:** those of `motion/no-wait`.
 
 ### What it reports
 
 - **A timer that waits for time to pass:** the globals `setTimeout`, `setInterval` and `requestIdleCallback`, wherever they're named, and the same names read from `window`, `globalThis` or `self`, cast or not, as `(window as Window).setTimeout`.
-- **A frame after a frame:** `requestAnimationFrame` in a loop's body, or in the function a `new` expression in one is given, as `while (moving()) await new Promise(requestAnimationFrame)`.
-- **The real scheduler,** `createScheduler`, imported by name. A helper takes its scheduler from the test.
+- **A frame after a frame:** `requestAnimationFrame` in a loop's body, or in the function a `new` expression in one is given, as `while (moving()) await new Promise(requestAnimationFrame)`; or given the function it's called in, as `function look() { requestAnimationFrame(look); }`, by its declared name or the name of the variable that holds it.
+- **The real scheduler,** `createScheduler`, imported by name or read from a namespace the file imports, as `clock.createScheduler` after `import * as clock from '@/utils/scheduler'`. A helper takes its scheduler from the test.
+- **With `helpers`, the browser's own scrolling:** a listener added for `scrollend`, or `onscrollend` set, and `userEvent.wheel`, which the browser scrolls for smoothly on real time.
 - **A wait for an animation or a transition:** a listener added for `animationstart`, `animationend`, `animationcancel`, `animationiteration`, `transitionrun`, `transitionstart`, `transitionend` or `transitioncancel`, and a handler set as the same name after `on`, as `row.onanimationend = done`.
 - **An animation waited on:** `getAnimations`, `activeViewTransition` or `animate`, as any object's member, when its `finished` is read, when it's awaited itself, or when a `Promise.all`, `allSettled`, `any` or `race` over it is awaited, as `row.animate(keyframes, 300).finished` or `await Promise.all(document.getAnimations().map(…))`.
 - **Motion turned back on:** `emulateReducedMotion`, as any object's member.
@@ -107,10 +109,12 @@ To fix one in a browser test, check the outcome alone, which shows at once under
 ### What it doesn't report
 
 - **A wait inside a helper the file imports,** as for `motion/no-wait`. The rule checks the helper's own file when it's a `.testing` one.
-- **A timer or helper reached another way:** destructured from `window`, read from an alias of it, as `const page = window; page.setTimeout(…)`, imported under a namespace, as `import * as sheet from './Sheet.testing'`, or through a module that re-exports it.
-- **A frame after a frame without a loop,** as a frame's callback that asks for the next one, or a loop around a helper that waits for a frame.
+- **A timer reached another way:** destructured from `window`, or read from an alias of it, as `const page = window; page.setTimeout(…)`; or `createScheduler` through a module that re-exports it.
+- **A frame after a frame without a loop, asked for some other way,** as a frame's callback passed on to another function that asks for the next one, or a loop around a helper that waits for a frame.
+- **Reading the real clock,** as `performance.now()`. A helper may read it to say when something happened, as when a scroll starts; the rule can't tell that from timing a window of real time.
 - **An animation's end reached another way:** an `animate()` whose result is kept and its `finished` read later, a JSX handler such as `onAnimationEnd`, or a listener whose event name isn't written out, as `addEventListener(name, done)`.
-- **The browser's own animated scrolling,** after a key, the wheel or a finger, which reduced motion doesn't stop and a test reaches through `userEvent` or `cdp()`, and a wait for its `scrollend`, which the rule can't tell from an instant scroll's. [Motion testing](../../docs/engineering/testing/motion-testing.md#when-to-write-one) says when a test needs it.
+- **The browser's own animated scrolling in a browser test,** after a key, the wheel or a finger, which reduced motion doesn't stop and a test reaches through `userEvent` or `cdp()`, and a wait for its `scrollend`, which the rule can't tell from an instant scroll's. [Motion testing](../../docs/engineering/testing/motion-testing.md#when-to-write-one) says when a test needs it.
+- **The same scrolling in a helper, reached another way:** a key or a finger, through `userEvent.keyboard`, `cdp()` or a touch, which the rule can't tell from a key or a touch that scrolls nothing; the wheel through anything but `userEvent.wheel`; and `scrollend` named in a variable. A helper that must wait for a `scrollend` an instant scroll sends, which comes on simulated time too, says so in a line-level disable.
 
 ### What it reports that doesn't wait on real time
 

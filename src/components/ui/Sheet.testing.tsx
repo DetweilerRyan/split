@@ -62,6 +62,7 @@ export function sheetRises({
       document.removeEventListener('scrollend', risen, { capture: true });
       reject(new Error(`The sheet didn't finish rising within ${withinMs} ms.`));
     });
+    // oxlint-disable-next-line motion/no-real-time -- the end of the scroll that brings a sheet up, which comes at once under reduced motion as at the end of a real rise; Sheet.testing.browser.test.tsx checks it under reduced motion.
     document.addEventListener('scrollend', risen, { capture: true, once: true });
   });
 }

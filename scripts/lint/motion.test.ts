@@ -141,6 +141,13 @@ tester.run('no-real-time', noRealTime, {
     "import { fades, settled } from '../usePeopleInPlace.testing';\nimport type { Played } from './animations.testing';",
     // A name like the real scheduler's, which isn't.
     "import { fakeScheduler } from '@/utils/scheduler.testing';\nimport { framesOf } from './animationFrames.testing';",
+    // The browser's own scrolling, which a browser test may still wait for: only a helper may not.
+    "list.addEventListener('scrollend', done, { once: true });\nawait userEvent.wheel(list, { delta: { y: 40 } });",
+    // A frame for another function, or one that asks for the next frame of something else.
+    'function draw() { paint(); }\nrequestAnimationFrame(draw);\nfunction look() { requestAnimationFrame(() => done()); }',
+    'function look() { requestAnimationFrame(draw); }\nconst step = () => window.requestAnimationFrame(look);',
+    // A namespace's other members, and another namespace's `createScheduler`.
+    "import * as clock from '@/utils/scheduler';\nclock.timerDelay(5);\nconst fake = { createScheduler: 1 };\nfake.createScheduler;",
     // Another option of a retry, and an interval elsewhere.
     'const every = { interval: 200 };\nawait expect.poll(() => top(), { timeout: 5000 }).toBe(0);',
   ],
@@ -201,6 +208,23 @@ tester.run('no-real-time', noRealTime, {
         { messageId: 'animation', line: 5 },
       ],
     },
+    // A frame after a frame with no loop: the function asks for a frame for itself.
+    {
+      code: 'function look() {\n  if (moving()) requestAnimationFrame(look);\n}\nconst step = () => {\n  window.requestAnimationFrame(step);\n};\nconst tick = function () {\n  requestAnimationFrame(tick);\n};',
+      errors: [
+        { messageId: 'frames', line: 2 },
+        { messageId: 'frames', line: 5 },
+        { messageId: 'frames', line: 8 },
+      ],
+    },
+    // The real scheduler through a namespace the file imports.
+    {
+      code: "import * as clock from '@/utils/scheduler';\nconst real = clock.createScheduler(window);\nclock['createScheduler'];",
+      errors: [
+        { messageId: 'helper', line: 2 },
+        { messageId: 'helper', line: 3 },
+      ],
+    },
     // Motion turned back on, which a motion test does.
     {
       code: 'await commands.emulateReducedMotion(false);',
@@ -215,6 +239,43 @@ tester.run('no-real-time', noRealTime, {
         { messageId: 'interval', line: 3 },
         { messageId: 'interval', line: 4 },
       ],
+    },
+  ],
+});
+
+// In a test helper, `.oxlintrc.json` passes `helpers`, which also refuses the browser's own
+// scrolling: a helper a browser test imports may not wait for it.
+const inHelpers = [{ helpers: true }];
+
+tester.run('no-real-time, in a helper', noRealTime, {
+  valid: [
+    // A scroll that starts, and what a browser test may do as well.
+    { code: "document.addEventListener('scroll', started, { once: true });", options: inHelpers },
+    { code: "await userEvent.click(row);\nconst name = 'scrollend';", options: inHelpers },
+    { code: "expect('onscrollend' in document).toBe(false);", options: inHelpers },
+    { code: "list.addEventListener('scroll', done);\nfake.wheel(40);", options: inHelpers },
+  ],
+  invalid: [
+    // A wait for the end of a scroll, which the browser may animate.
+    {
+      code: "document.addEventListener('scrollend', done, { capture: true, once: true });\nlist.onscrollend = done;",
+      options: inHelpers,
+      errors: [
+        { messageId: 'scroll', line: 1 },
+        { messageId: 'scroll', line: 2 },
+      ],
+    },
+    // The wheel, which the browser scrolls for smoothly.
+    {
+      code: 'await userEvent.wheel(document.body, { delta: { y: 40 } });',
+      options: inHelpers,
+      errors: [{ messageId: 'scroll', line: 1 }],
+    },
+    // What it refuses in a browser test, it refuses here too.
+    {
+      code: 'await new Promise((resolve) => setTimeout(resolve, 0));',
+      options: inHelpers,
+      errors: [{ messageId: 'timer', line: 1 }],
     },
   ],
 });

@@ -1465,12 +1465,32 @@ describe('motion/no-real-time, from scripts/lint/motion.ts', () => {
         'app/r/[room]/Card.testing.tsx': sleeps,
         'src/components/ui/Card.page.testing.tsx': sleeps,
         'src/components/ui/Card.testing.browser.test.tsx': sleeps,
+        // A browser test of a motion helper, which runs on simulated time.
+        'src/components/ui/Card.motion.testing.browser.test.tsx': sleeps,
       }),
     ).toEqual([
       'app/Card.testing.ts:2 [motion(no-real-time)]',
       'app/r/[room]/Card.testing.tsx:2 [motion(no-real-time)]',
+      'src/components/ui/Card.motion.testing.browser.test.tsx:2 [motion(no-real-time)]',
       'src/components/ui/Card.page.testing.tsx:2 [motion(no-real-time)]',
       'src/components/ui/Card.testing.browser.test.tsx:2 [motion(no-real-time)]',
+    ]);
+  });
+
+  it('refuses a wait on the browser’s own scrolling in a test helper, but not in a browser test', () => {
+    /** A wait for a scroll's end, on its second line. */
+    const scrollEnds =
+      "export function ended() {\n  return new Promise((resolve) => document.addEventListener('scrollend', resolve));\n}\n";
+    expect(
+      realTimeProblems({
+        'app/Card.testing.ts': scrollEnds,
+        'app/r/[room]/Card.testing.tsx': scrollEnds,
+        'app/Card.browser.test.tsx': scrollEnds,
+        'app/Card.motion.testing.ts': scrollEnds,
+      }),
+    ).toEqual([
+      'app/Card.testing.ts:2 [motion(no-real-time)]',
+      'app/r/[room]/Card.testing.tsx:2 [motion(no-real-time)]',
     ]);
   });
 
