@@ -247,5 +247,6 @@ describe('a large room', () => {
 
     expect(JSON.stringify(whole).length).toBeLessThan(2 ** 19);
     expect(showRoom(receive(emptyCopy(), whole))).toStrictEqual(showRoom(copy));
-  });
+    // 4,220 edits of a growing room take seconds with coverage on, and a loaded machine.
+  }, 60_000);
 });

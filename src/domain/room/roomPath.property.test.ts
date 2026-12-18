@@ -165,8 +165,22 @@ const personId = fc
   .uuid({ version: 4 })
   .map((uuid) => participantIdSchema.parse(`urn:split:person:${uuid}`));
 
+/** A person id as a shared room makes it: 12 letters and digits. */
+const shortPersonId = fc
+  .string({ unit: fc.constantFrom(...'ABCXYZabcxyz0189'), minLength: 12, maxLength: 12 })
+  .map((id) => participantIdSchema.parse(id));
+
 describe('person URL segments', () => {
-  it('decodes every person id this app makes back from its segment, in 22 characters', () => {
+  it('decodes every short person id back from its segment, which is the id itself', () => {
+    fc.assert(
+      fc.property(shortPersonId, (id) => {
+        expect(encodePersonId(id)).toBe(id);
+        expect(decodePersonSegment(id)).toBe(id);
+      }),
+    );
+  });
+
+  it('decodes every person id of a Yjs room back from its segment, in 22 characters', () => {
     fc.assert(
       fc.property(personId, (id) => {
         const segment = encodePersonId(id);
