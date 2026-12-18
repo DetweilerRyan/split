@@ -32,8 +32,17 @@ function lifetimeOf(pass: string): number | null {
 }
 
 export type RoomPassDeps = {
-  /** Asks for a pass once, such as with `requestRoomToken` at `ROOM_PASS_PATH`. */
-  readonly askForPass: () => Promise<RoomTokenAnswer>;
+  /**
+   * Asks for a pass once, such as with `requestRoomToken` at `ROOM_PASS_PATH`. Send `last`, the
+   * phone's last pass, in the header `LAST_PASS_HEADER` of roomPass.ts, so a browser that keeps no
+   * cookies keeps its id. Give the request `signal`, which ends one that isn't answered in time.
+   */
+  readonly askForPass: (ask: {
+    readonly last: string | null;
+    readonly signal: Readonly<AbortSignal>;
+  }) => Promise<RoomTokenAnswer>;
+  /** What ends a request, such as `new AbortController()`. */
+  readonly newAbort: () => Pick<AbortController, 'signal' | 'abort'>;
   readonly scheduler: Pick<Scheduler, 'after'>;
   /**
    * The phone's clock, in milliseconds. It must count while the phone sleeps, as `performance.now`
@@ -46,12 +55,46 @@ export type RoomPassDeps = {
   readonly onError: (error: unknown) => void;
 };
 
+function nothing(): void {
+  // No request is being made, so there's none to end.
+}
+
+/**
+ * One request for a pass, which is ended, and fails, if it isn't answered in time, or when `end` is
+ * called. A request left to hang would hold a connection the browser has few of.
+ */
+function oneRequest(
+  { askForPass, newAbort, scheduler }: Pick<RoomPassDeps, 'askForPass' | 'newAbort' | 'scheduler'>,
+  last: string | null,
+) {
+  const { promise: ended, reject } = Promise.withResolvers<never>();
+  const abort = newAbort();
+  function end(why: string) {
+    abort.abort();
+    reject(new Error(why));
+  }
+  const cancel = scheduler.after(ASK_FOR_MS, () => {
+    end(`The room's pass wasn't given within ${String(ASK_FOR_MS / 1000)} s.`);
+  });
+  return {
+    end,
+    answer: Promise.race([askForPass({ last, signal: abort.signal }), ended]).finally(cancel),
+  };
+}
+
 /**
  * Gets the pass Convex's client asks for, with `next`. It asks until it gets one, since the client
  * gives up for good on null, and hangs if `next` fails, while a phone may be offline for hours.
  * `next` gives null only when the route refuses for good. `stop` ends the asking.
  */
-export function roomPassKeeper({ askForPass, scheduler, clock, random, onError }: RoomPassDeps) {
+export function roomPassKeeper({
+  askForPass,
+  newAbort,
+  scheduler,
+  clock,
+  random,
+  onError,
+}: RoomPassDeps) {
   let asking: Promise<string | null> | null = null;
   let stopped = false;
   let waitMs = FIRST_WAIT_MS;
@@ -59,6 +102,8 @@ export function roomPassKeeper({ askForPass, scheduler, clock, random, onError }
   // Before the first pass there's none to connect with, as after one has run out.
   let expiresAt = -Infinity;
   let latest: string | null = null;
+  /** Ends the request being made, if one is. */
+  let endAsk: () => void = nothing;
 
   function wait(ms: number) {
     return new Promise<void>((resolve) => {
@@ -76,13 +121,12 @@ export function roomPassKeeper({ askForPass, scheduler, clock, random, onError }
     return stopped;
   }
 
-  /** One request for a pass, which fails if it isn't answered in time. */
   function askOnce(): Promise<RoomTokenAnswer> {
-    const { promise: late, reject } = Promise.withResolvers<never>();
-    const cancel = scheduler.after(ASK_FOR_MS, () => {
-      reject(new Error(`The room's pass wasn't given within ${String(ASK_FOR_MS / 1000)} s.`));
+    const request = oneRequest({ askForPass, newAbort, scheduler }, latest);
+    endAsk = () => request.end('The room was closed while it asked for a pass.');
+    return request.answer.finally(() => {
+      endAsk = nothing;
     });
-    return Promise.race([askForPass(), late]).finally(cancel);
   }
 
   async function ask(): Promise<string | null> {
@@ -129,6 +173,7 @@ export function roomPassKeeper({ askForPass, scheduler, clock, random, onError }
     stop() {
       stopped = true;
       endWait?.();
+      endAsk();
     },
   };
 }

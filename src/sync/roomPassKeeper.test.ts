@@ -29,6 +29,7 @@ function keeper(askForPass: RoomPassDeps['askForPass']) {
   // The first wait of each try is the 10 s an answer may take: it's left to run out unanswered.
   const pass = roomPassKeeper({
     askForPass,
+    newAbort: () => new AbortController(),
     scheduler: retrying((ms) => waits.push(ms)),
     clock,
     random,
@@ -108,6 +109,68 @@ describe('roomPassKeeper', () => {
     expect(await renewed).toBe('the pass');
   });
 
+  it('sends its last pass with each request after the first, so a browser with no cookie keeps its id', async () => {
+    const ask = vi
+      .fn<RoomPassDeps['askForPass']>()
+      .mockResolvedValue({ status: 'issued', token: 'the next pass' })
+      .mockResolvedValueOnce(issued);
+    const { pass } = keeper(ask);
+    await pass.next();
+    await pass.next();
+    await pass.next();
+
+    expect(ask.mock.calls.map(([{ last }]) => last)).toStrictEqual([
+      null,
+      'the pass',
+      'the next pass',
+    ]);
+  });
+
+  it('ends a request unanswered for 10 s, and one still unanswered when stopped', async () => {
+    const limits: (() => void)[] = [];
+    const scheduler = {
+      after: (ms: number, done: () => void) => {
+        if (ms === 10_000) limits.push(done);
+        return () => undefined;
+      },
+    };
+    const signals: AbortSignal[] = [];
+    const pass = roomPassKeeper({
+      askForPass: async ({ signal }) => {
+        signals.push(signal);
+        return new Promise(() => undefined);
+      },
+      newAbort: () => new AbortController(),
+      scheduler,
+      clock: () => 0,
+      random,
+      onError: () => undefined,
+    });
+    void pass.next();
+    await vi.waitFor(() => expect(limits).toHaveLength(1));
+    expect(signals[0]?.aborted).toBe(false);
+    limits[0]?.();
+    expect(signals[0]?.aborted).toBe(true);
+
+    // The wait before it asks again never ends here, so ask afresh.
+    const other = roomPassKeeper({
+      askForPass: async ({ signal }) => {
+        signals.push(signal);
+        return new Promise(() => undefined);
+      },
+      newAbort: () => new AbortController(),
+      scheduler,
+      clock: () => 0,
+      random,
+      onError: () => undefined,
+    });
+    const asked = other.next();
+    await vi.waitFor(() => expect(signals).toHaveLength(2));
+    other.stop();
+    expect(signals[1]?.aborted).toBe(true);
+    expect(await asked).toBeNull();
+  });
+
   it('gives up on a request unanswered for 10 s, says so, and asks again', async () => {
     const limits: (() => void)[] = [];
     const cancelled = vi.fn<() => void>();
@@ -123,7 +186,14 @@ describe('roomPassKeeper', () => {
       .fn<RoomPassDeps['askForPass']>()
       .mockResolvedValue(issued)
       .mockReturnValueOnce(new Promise(() => undefined));
-    const pass = roomPassKeeper({ askForPass: ask, scheduler, clock: () => 0, random, onError });
+    const pass = roomPassKeeper({
+      askForPass: ask,
+      newAbort: () => new AbortController(),
+      scheduler,
+      clock: () => 0,
+      random,
+      onError,
+    });
     const next = pass.next();
     await vi.waitFor(() => expect(limits).toHaveLength(1));
     limits[0]!();
@@ -142,6 +212,7 @@ describe('roomPassKeeper', () => {
     ask.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
     const pass = roomPassKeeper({
       askForPass: ask,
+      newAbort: () => new AbortController(),
       scheduler: retrying((ms) => waits.push(ms)),
       clock: () => 0,
       random: () => 0.5,
@@ -172,6 +243,7 @@ describe('roomPassKeeper', () => {
     const ask = vi.fn<RoomPassDeps['askForPass']>().mockRejectedValue(new Error('offline'));
     const pass = roomPassKeeper({
       askForPass: ask,
+      newAbort: () => new AbortController(),
       scheduler,
       clock: () => 0,
       random,
@@ -210,6 +282,7 @@ describe('roomPassKeeper', () => {
     const ask = vi.fn<RoomPassDeps['askForPass']>().mockRejectedValue(new Error('offline'));
     const pass = roomPassKeeper({
       askForPass: ask,
+      newAbort: () => new AbortController(),
       scheduler: { after },
       clock: () => 0,
       random,

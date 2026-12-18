@@ -267,7 +267,7 @@ describe('silenceWatch', () => {
     const { scheduler, onSilence, held, watch, request } = watching();
     held.opening = true;
     void request();
-    watch.startedOver();
+    watch.dialled();
     scheduler.advance(3_400);
     held.opening = false;
     watch.opened();
@@ -278,13 +278,31 @@ describe('silenceWatch', () => {
     expect(onSilence).toHaveBeenCalledTimes(1);
 
     // One that opened fast leaves a longer wait as it was.
-    watch.startedOver();
+    watch.dialled();
     scheduler.advance(100);
     watch.opened();
     scheduler.advance(13_599);
     expect(onSilence).toHaveBeenCalledTimes(1);
     scheduler.advance(1);
     expect(onSilence).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts how long a connection took to open from when it was dialled, though a pass came since', () => {
+    const { scheduler, onSilence, held, watch, request } = watching();
+    held.opening = true;
+    void request();
+    watch.dialled();
+    scheduler.advance(4_000);
+    // The pass it waited for came, a second before the connection opened.
+    watch.startedOver();
+    scheduler.advance(1_000);
+    held.opening = false;
+    watch.opened();
+    // It took 5 s to open, so the wait is 10 s, not the 3 s that 1 s would leave.
+    scheduler.advance(9_999);
+    expect(onSilence).not.toHaveBeenCalled();
+    scheduler.advance(1);
+    expect(onSilence).toHaveBeenCalledTimes(1);
   });
 
   it('starts no wait when the connection starts over with nothing asked', () => {

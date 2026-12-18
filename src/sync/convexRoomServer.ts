@@ -36,13 +36,21 @@ const sayHere = makeFunctionReference<
   { readonly roomId: RoomId; readonly phone: string; readonly person: string | null },
   null
 >('here:say');
+const sayAway = makeFunctionReference<
+  'mutation',
+  { readonly roomId: RoomId; readonly phone: string },
+  null
+>('here:away');
 
-/** A phone in the room now, and the id of the person on it, or null before it says. */
-/** A phone on a room's list. `mine` is true for the asking phone's own row. */
+/**
+ * A phone on a room's list, and the id of the person on it, or null before it says. `mine` is true
+ * for the asking phone's own row. `away` is true while its page is hidden.
+ */
 export type Here = {
   readonly phone: string;
   readonly person: string | null;
   readonly mine: boolean;
+  readonly away: boolean;
 };
 
 /** The room's server, and who it says is in the room. */
@@ -58,6 +66,8 @@ export type ConvexRoom = RoomServer & {
   ) => () => void;
   /** Says `phone` is in the room, as `person`. */
   readonly sayHere: (phone: string, person: string | null) => Promise<void>;
+  /** Says `phone`'s page is hidden. The server lists it as away for 2 minutes, then takes it off. */
+  readonly sayAway: (phone: string) => Promise<void>;
   /**
    * Takes `phone` off the list at once, as its page closes. One that can't say so goes once it's been
    * quiet. It's a request of its own, since a closing page's connection sends nothing more.
@@ -151,7 +161,7 @@ export function connectToConvex(
   // Without `initialAuthTokenReuse` the client asks for two passes each time it opens a room.
   const client = new ConvexClient(url, {
     initialAuthTokenReuse: true,
-    // The client would ask "Leave site?" whenever a request is unanswered, and one is every 5 s.
+    // The client would ask "Leave site?" whenever a request is unanswered, and one is every 10 s.
     // A room's changes are saved on the phone, so nothing is lost by leaving.
     unsavedChangesWarning: false,
     webSocketConstructor: deps.socket.SocketClass,
@@ -171,7 +181,7 @@ export function connectToConvex(
   // waits up to 24 s to try again. So a phone with no pass, or one that ran out as it slept, holds
   // each new connection, as `setAuth` does, until it has one.
   deps.socket.onDial(() => {
-    silence.startedOver();
+    silence.dialled();
     if (pass.hasExpired()) authenticate();
   });
   return {
@@ -189,6 +199,10 @@ export function connectToConvex(
     },
     sayHere: async (phone, person) => {
       await silence.during(client.mutation(sayHere, { roomId, phone, person }));
+    },
+    // Unwatched: a hidden page may be stopped before the answer comes, and has no use for it.
+    sayAway: async (phone) => {
+      await client.mutation(sayAway, { roomId, phone });
     },
     leave: (phone) => leaveOverHttp(deps.post, url, pass.latest(), { roomId, phone }),
     isConnected: () => client.client.connectionState().isWebSocketConnected,

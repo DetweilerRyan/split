@@ -8,6 +8,7 @@ import {
 } from 'convex/server';
 import { v } from 'convex/values';
 import 'temporal-polyfill/global';
+import { z } from 'zod';
 
 import { parseRoomId } from '@/domain/room/roomId';
 import { parseJson } from '@/utils/parseJson';
@@ -102,22 +103,65 @@ function changesIn(message: unknown): unknown {
   return isChanges ? message : null;
 }
 
+const sentSchema = z.object({ changes: z.array(z.unknown()) });
+const stampedSchema = z.object({ at: z.object({ phone: z.string() }) });
+
+/** The phone a change says it's by, or null when it doesn't say. */
+function phoneOf(change: unknown): string | null {
+  return stampedSchema.safeParse(change).data?.at.phone ?? null;
+}
+
+/**
+ * `message` without each change under a phone id that another holder's pass first sent a change
+ * under. A browser makes its phone ids, and sends its own changes, so one that sends a change as
+ * another's phone is forging it. Tabs of one browser share a holder, and may send each other's.
+ */
+async function ownChangesIn(
+  db: GenericDatabaseReader<DataModel>,
+  roomId: string,
+  owner: string,
+  message: unknown,
+): Promise<unknown> {
+  const sent = sentSchema.safeParse(message).data;
+  if (sent === undefined) return message;
+  const phones = [...new Set(sent.changes.flatMap((change) => phoneOf(change) ?? []))];
+  const first = await Promise.all(
+    phones.map((phone) =>
+      db
+        .query('changes')
+        .withIndex('by_change', (q) => q.eq('roomId', roomId).eq('phone', phone))
+        .first(),
+    ),
+  );
+  // A change stored before owners were kept has none, and binds nobody.
+  const others = new Set(
+    first.flatMap((row) => (row?.owner !== undefined && row.owner !== owner ? [row.phone] : [])),
+  );
+  return {
+    ...sent,
+    kind: 'changes',
+    changes: sent.changes.filter((change) => !others.has(phoneOf(change) ?? '')),
+  };
+}
+
 /**
  * Merges the changes a phone sends, in JSON, into the server's copy. It takes what it can and
  * never refuses: the version it then holds tells the phone what it took.
  *
  * It takes nothing from a whole state. No copy can check one against the changes it counts, so
- * only the server sends them, and every phone's whole state is then one the server made.
+ * only the server sends them, and every phone's whole state is then one the server made. Nor does
+ * it take a change under a phone id that belongs to another pass holder.
  */
 export const take = mutation({
   args: { roomId: v.string(), message: v.string() },
   returns: v.null(),
   handler: async (ctx, { roomId, message: text }) => {
-    await checkPass(ctx.auth, roomId);
+    const owner = await checkPass(ctx.auth, roomId);
     if (parseRoomId(roomId) === null) throw new Error(`"${roomId}" isn't a room's id.`);
     const row = await rowOf(ctx.db, roomId);
     const before = copyIn(row);
-    const after = receive(before, changesIn(parseJson(text)));
+    const sent = await ownChangesIn(ctx.db, roomId, owner, changesIn(parseJson(text)));
+    const after = receive(before, sent);
     if (missing(versionOf(after), versionOf(before)).length === 0) return null;
     const stored = {
       roomId,
@@ -131,6 +175,7 @@ export const take = mutation({
           phone: change.at.phone,
           seq: change.at.seq,
           change: JSON.stringify(change),
+          owner,
         }),
       ),
     );

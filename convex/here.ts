@@ -1,27 +1,42 @@
 import {
   type DataModelFromSchemaDefinition,
+  type GenericDatabaseWriter,
   type MutationBuilder,
   type QueryBuilder,
+  internalMutationGeneric,
+  makeFunctionReference,
   mutationGeneric,
   queryGeneric,
 } from 'convex/server';
-import { v } from 'convex/values';
+import { type GenericId, v } from 'convex/values';
 import 'temporal-polyfill/global';
 
 import { checkPass } from './pass';
 import type schema from './schema';
 
-// Who's in a room right now. Each open phone says so every few seconds, and one that stops is taken
-// off by whichever phone speaks next. None of it is part of the receipt, so none of it is merged.
+// Who's in a room right now. Each open phone says so every 10 s, and one that stops is taken off by
+// whichever phone speaks next, or within the hour when none does. None of it is part of the
+// receipt, so none of it is merged.
 
 type DataModel = DataModelFromSchemaDefinition<typeof schema>;
 const query: QueryBuilder<DataModel, 'public'> = queryGeneric;
 const mutation: MutationBuilder<DataModel, 'public'> = mutationGeneric;
+const internalMutation: MutationBuilder<DataModel, 'internal'> = internalMutationGeneric;
 
-/** How long after a phone last spoke it counts as gone: three of the 5 s it waits, and some to spare. */
-const GONE_AFTER_MS = 18_000;
+/**
+ * How long after a phone last spoke it counts as gone: two of the 10 s it waits, and 5 s to spare.
+ * Convex's own presence component uses the same two times.
+ */
+const GONE_AFTER_MS = 25_000;
+/**
+ * How long a phone that said it's away stays listed. A phone's browser stops a hidden page within
+ * seconds, so it can't keep saying it's here: it says so once, and the server waits.
+ */
+const AWAY_FOR_MS = 2 * 60_000;
 /** The most phones a room lists, and takes off at once. */
 const MOST_PHONES = 100;
+/** The most phones a room holds. Past it a new one isn't put on the list. */
+const MOST_IN_ROOM = 200;
 /** The most phones one pass holder keeps on a room's list: its tabs, and reloads not yet gone. */
 const MOST_FOR_ONE_PASS = 8;
 /** The longest id a phone or a person may have. Nothing here reads one. */
@@ -36,7 +51,41 @@ const hereFields = v.object({
   person: v.union(v.string(), v.null()),
   /** Whether this is the asking phone's own row. Another holder may list the same phone id. */
   mine: v.boolean(),
+  /** Whether its page is hidden. It's taken off when that has lasted 2 minutes. */
+  away: v.boolean(),
 });
+
+type HereRow = {
+  readonly phone: string;
+  readonly person: string | null;
+  readonly away?: boolean;
+};
+
+function listed(row: HereRow, mine: boolean) {
+  return { phone: row.phone, person: row.person, mine, away: row.away === true };
+}
+
+/** Takes off the phone that `heard` is of. */
+async function takeOff(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's database, which this writes to.
+  db: GenericDatabaseWriter<DataModel>,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's id is a branded string, which the rule doesn't take as readonly.
+  heard: {
+    readonly _id: GenericId<'heard'>;
+    readonly roomId: string;
+    readonly owner: string;
+    readonly phone: string;
+  },
+): Promise<void> {
+  await db.delete(heard._id);
+  const row = await db
+    .query('here')
+    .withIndex('by_phone', (q) =>
+      q.eq('roomId', heard.roomId).eq('owner', heard.owner).eq('phone', heard.phone),
+    )
+    .unique();
+  if (row !== null) await db.delete(row._id);
+}
 
 /**
  * The phones in the room, and who each is, or null before it says: the asking phone's own row
@@ -59,8 +108,8 @@ export const list = query({
       .take(MOST_PHONES);
     const others = all.filter((each) => each._id !== mine?._id);
     return [
-      ...(mine === null ? [] : [{ phone, person: mine.person, mine: true }]),
-      ...others.map((each) => ({ phone: each.phone, person: each.person, mine: false })),
+      ...(mine === null ? [] : [listed(mine, true)]),
+      ...others.map((each) => listed(each, false)),
     ];
   },
 });
@@ -92,14 +141,7 @@ export const say = mutation({
       // The phone speaking stays, however long it was quiet: taking it off and putting it back
       // would tell every phone the list had changed.
       if (gone.owner === owner && gone.phone === phone) continue;
-      await ctx.db.delete(gone._id);
-      const row = await ctx.db
-        .query('here')
-        .withIndex('by_phone', (q) =>
-          q.eq('roomId', roomId).eq('owner', gone.owner).eq('phone', gone.phone),
-        )
-        .unique();
-      if (row !== null) await ctx.db.delete(row._id);
+      await takeOff(ctx.db, gone);
     }
 
     const here = await ctx.db
@@ -114,8 +156,19 @@ export const say = mutation({
       if (mine.length === MOST_FOR_ONE_PASS) {
         throw new Error(`One browser has at most ${String(MOST_FOR_ONE_PASS)} phones in a room.`);
       }
-      await ctx.db.insert('here', { roomId, phone, person, owner });
-    } else if (here.person !== person) await ctx.db.patch(here._id, { person });
+      // Someone with the room's link can fill a room, and keep others off its list. Without the
+      // limit they could grow it without end.
+      const room = await ctx.db
+        .query('here')
+        .withIndex('by_phone', (q) => q.eq('roomId', roomId))
+        .take(MOST_IN_ROOM);
+      if (room.length === MOST_IN_ROOM) {
+        throw new Error(`A room lists at most ${String(MOST_IN_ROOM)} phones.`);
+      }
+      await ctx.db.insert('here', { roomId, phone, person, owner, away: false });
+    } else if (here.person !== person || here.away === true) {
+      await ctx.db.patch(here._id, { person, away: false });
+    }
 
     const heard = await ctx.db
       .query('heard')
@@ -123,6 +176,58 @@ export const say = mutation({
       .unique();
     if (heard === null) await ctx.db.insert('heard', { roomId, owner, phone, at: now() });
     else await ctx.db.patch(heard._id, { at: now() });
+    return null;
+  },
+});
+
+/**
+ * Marks the asking holder's `phone` as away, as when its page is hidden, and keeps it on the list
+ * for 2 minutes more without another word. It does nothing when that holder has no such phone
+ * there. The phone is back as soon as it says it's here.
+ */
+export const away = mutation({
+  args: { roomId: v.string(), phone: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { roomId, phone }) => {
+    const owner = await checkPass(ctx.auth, roomId);
+    const [here, heard] = await Promise.all([
+      ctx.db
+        .query('here')
+        .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
+        .unique(),
+      ctx.db
+        .query('heard')
+        .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
+        .unique(),
+    ]);
+    if (here === null || heard === null) return null;
+    if (here.away !== true) await ctx.db.patch(here._id, { away: true });
+    // A phone counts as gone `GONE_AFTER_MS` past this time, so this one goes when its 2 minutes end.
+    await ctx.db.patch(heard._id, { at: now() + AWAY_FOR_MS - GONE_AFTER_MS });
+    return null;
+  },
+});
+
+const sweepAgain = makeFunctionReference<'mutation', Readonly<Record<string, never>>, null>(
+  'here:sweep',
+);
+
+/**
+ * Takes off each phone that has gone, in any room. A phone is otherwise taken off only when
+ * another in its room speaks, so the last to leave a room would stay for good. convex/crons.ts runs
+ * it each hour.
+ */
+export const sweep = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const gone = await ctx.db
+      .query('heard')
+      .withIndex('by_age', (q) => q.lt('at', now() - GONE_AFTER_MS))
+      .take(MOST_IN_ROOM);
+    for (const each of gone) await takeOff(ctx.db, each);
+    // There may be more than one transaction should take off.
+    if (gone.length === MOST_IN_ROOM) await ctx.scheduler.runAfter(0, sweepAgain, {});
     return null;
   },
 });

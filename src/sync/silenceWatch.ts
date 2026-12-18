@@ -39,6 +39,8 @@ export function silenceWatch({ scheduler, random, isHeld, isOpening, onSilence }
   let answerTimes: readonly number[] = [];
   /** When the connection last started over, as far as this can tell. */
   let startedOverAt = -Infinity;
+  /** When the connection that's open, or opening, was dialled. */
+  let dialledAt = -Infinity;
   let cancel: (() => void) | null = null;
   let stopped = false;
   /** Whether the phone said its network changed, so a connection still opening is suspect too. */
@@ -93,12 +95,21 @@ export function silenceWatch({ scheduler, random, isHeld, isOpening, onSilence }
      */
     opened(): void {
       hurried = false;
-      waitMs = clamp(Math.max(waitMs, 2 * (scheduler.now() - startedOverAt)));
+      waitMs = clamp(Math.max(waitMs, 2 * (scheduler.now() - dialledAt)));
       start();
     },
     /**
-     * The connection started over: a new one was dialled, or a pass it waited for came. What's
-     * unanswered is sent again, so its time counts from now.
+     * A new connection was dialled. How long it takes to open counts from now, whatever starts
+     * over meanwhile, and so does the time of what's unanswered, which is sent again.
+     */
+    dialled(): void {
+      dialledAt = scheduler.now();
+      startedOverAt = dialledAt;
+      start();
+    },
+    /**
+     * A pass the connection waited for came. What's unanswered is sent only now, so its time
+     * counts from now.
      */
     startedOver(): void {
       startedOverAt = scheduler.now();

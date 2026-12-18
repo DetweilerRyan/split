@@ -12,6 +12,7 @@ export type RoomTokenFetch = (
     readonly method: 'POST';
     readonly headers: Readonly<Record<string, string>>;
     readonly body: string;
+    readonly signal?: Readonly<AbortSignal>;
   },
 ) => Promise<Pick<Response, 'ok' | 'status' | 'text' | 'json'>>;
 
@@ -25,17 +26,23 @@ const issuedToken = z.object({ token: z.string() });
 
 /**
  * The answer of the token route at `path` to `request`. A 4xx answer other than 429 is a refusal
- * for good. Any other failure rejects, and asking again later may work.
+ * for good. Any other failure rejects, and asking again later may work. `more` adds headers, and a
+ * signal that gives the request up.
  */
 export async function requestRoomToken(
   fetch: RoomTokenFetch,
   path: string,
   request: { readonly room: string | undefined; readonly userId: SessionUserId },
+  more: {
+    readonly headers?: Readonly<Record<string, string>>;
+    readonly signal?: Readonly<AbortSignal>;
+  } = {},
 ): Promise<RoomTokenAnswer> {
   const response = await fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...more.headers },
     body: JSON.stringify(request),
+    ...(more.signal === undefined ? {} : { signal: more.signal }),
   });
   // Asking again won't change a 4xx answer, except a 429, which says to wait.
   if (response.status >= 400 && response.status < 500 && response.status !== 429) {
