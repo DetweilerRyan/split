@@ -6,6 +6,7 @@ import { cdp, server, userEvent } from 'vitest/browser';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { atScrollWhere, CallerOfSheet } from './Sheet.testing';
+import { whenTakesTaps } from './tapGuard';
 import { guardTaps } from './tapGuard.testing';
 
 /** How long a control must stay still before it takes a tap: #441's 500 ms. */
@@ -379,6 +380,40 @@ describe('the tap guard', () => {
   });
 });
 
+describe('whenTakesTaps', () => {
+  it('resolves once a control that appeared takes a tap, 500 ms on', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<Reveal onTap={onTap} />);
+    const { clock, settled } = guarded();
+    await userEvent.click(screen.getByRole('button', { name: 'Show the bread' }));
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    let taken = false;
+    const takes = whenTakesTaps(bread.element()).then(() => {
+      taken = true;
+    });
+    await settled();
+    clock.advance(HOLD_MS - 1);
+    await settled();
+    expect(taken).toBe(false);
+    clock.advance(1);
+    await takes;
+    await userEvent.click(bread);
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('resolves at once for a control there before the guard started', async () => {
+    const screen = await render(<Pushed by={0} onTap={vi.fn()} />);
+    guarded();
+    await whenTakesTaps(screen.getByRole('button', { name: 'Claim the bread' }).element());
+  });
+
+  it('resolves at once with no guard running', async () => {
+    const screen = await render(<Reveal onTap={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show the bread' }));
+    await whenTakesTaps(screen.getByRole('button', { name: 'Claim the bread' }).element());
+  });
+});
+
 describe('the tap guard with a sheet', () => {
   it('ignores a tap on the backdrop of a sheet that just opened, until it has been up 500 ms', async () => {
     const onClose = vi.fn();
@@ -505,6 +540,29 @@ describe('the tap guard with a notice', () => {
     await userEvent.click(bread, { force: true });
     expect(onUnder).toHaveBeenCalledOnce();
     expect(onNotice).toHaveBeenCalledOnce();
+  });
+
+  it('says when it takes taps again, 500 ms after its message changes', async () => {
+    const screen = await render(<Noticed onUnder={vi.fn()} onNotice={vi.fn()} />);
+    const { clock, settled } = guarded();
+    const say = screen.getByRole('button', { name: 'Say something' });
+    await userEvent.click(say);
+    const notice = screen.getByText('!').element();
+    const first = whenTakesTaps(notice);
+    await settled();
+    clock.advance(HOLD_MS);
+    await first;
+    await userEvent.click(say);
+    let taken = false;
+    const takes = whenTakesTaps(notice).then(() => {
+      taken = true;
+    });
+    await settled();
+    clock.advance(HOLD_MS - 1);
+    await settled();
+    expect(taken).toBe(false);
+    clock.advance(1);
+    await takes;
   });
 
   it('lets taps through for 500 ms again when its message changes', async () => {

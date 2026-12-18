@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
 
-import { onceItTakes } from '@/components/ui/tapGuard.play.testing';
+import { whenTakesTaps } from '@/components/ui/tapGuard';
 
 import { Toast, ToastContext, type ToastState } from './Toast';
 
@@ -27,16 +27,12 @@ export const Message: Story = {
       <Toast over="thePage" />
     </ToastContext>
   ),
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    // Taps and the mouse pass through it at first, as through any notice. The mouse comes in from
-    // the page each time, so each try enters it afresh.
-    await onceItTakes(
-      async () => {
-        await userEvent.hover(canvasElement);
-        await userEvent.hover(canvas.getByText('Room link copied.'));
-      },
-      () => expect(copied.pause).toHaveBeenCalled(),
-    );
+  play: async ({ canvas, userEvent }) => {
+    // Taps and the mouse pass through it at first, as through any notice.
+    const message = canvas.getByText('Room link copied.');
+    await whenTakesTaps(message);
+    await userEvent.hover(message);
+    await expect(copied.pause).toHaveBeenCalled();
   },
 };
 

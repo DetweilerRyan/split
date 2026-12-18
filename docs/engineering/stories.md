@@ -29,8 +29,8 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
   - **Leave out a story that needs the network.** Say which in the pull request.
   - **Don't add a network mock such as MSW,** or any other package, without the owner's approval, as [dependencies](dependencies.md) says.
 - **Expect every story to run with the app's [tap guard](../../src/components/ui/tapGuard.readme.md),** which [`.storybook/preview.ts`](../../.storybook/main.ts) installs as the room's root does. A control that has just appeared or moved takes a tap only after a while.
-  - **In a `play`, tap or hover such a control through `onceItTakes`,** from [`tapGuard.play.testing.ts`](../../src/components/ui/tapGuard.play.testing.ts), which tries again until the guard takes it.
-  - Wrong: turning the guard off for a story, or tapping a menu's item right after opening the menu.
+  - **In a `play`, await `whenTakesTaps(element)` from [`tapGuard.ts`](../../src/components/ui/tapGuard.readme.md#in-a-test) before tapping or hovering such a control, then tap once.**
+  - Wrong: turning the guard off for a story, tapping a menu's item right after opening the menu, or tapping again and again until something happens.
 - **Give a story a `play` function only when it proves something the render doesn't,** such as an interaction, or a callback being called. Find elements and assert as [Testing conventions](testing/testing-conventions.md#what-a-test-checks) says.
 
 ## Running them

@@ -107,10 +107,19 @@ export function installTapGuard(win: TapGuardWindow, clock: TapGuardClock): TapG
   win.addEventListener('pointercancel', lifted, capture);
   win.addEventListener('click', clicked, capture);
   const repeats = ignoreRepeatsElsewhere(win);
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+  function takesTaps(element: Element) {
+    const control = controlOf(element) ?? element;
+    return untilTakesTaps(settling, clock, () =>
+      Math.max(settling.readyAt(control), notices.passesUntil(element)),
+    );
+  }
+  running.set(page, takesTaps);
 
   return {
     settled: () => settling.settled(),
     stop() {
+      if (running.get(page) === takesTaps) running.delete(page);
       win.removeEventListener('pointerdown', pressed, capture);
       win.removeEventListener('pointerup', lifted, capture);
       win.removeEventListener('pointercancel', lifted, capture);
@@ -121,6 +130,45 @@ export function installTapGuard(win: TapGuardWindow, clock: TapGuardClock): TapG
       notices.stop();
     },
   };
+}
+
+/** Waits until the guard running on a page would take a tap on an element. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+type TakesTaps = (element: Element) => Promise<void>;
+
+/** The guard running on each page, by what it answers `whenTakesTaps` with. */
+const running = new WeakMap<Document, TakesTaps>();
+
+/**
+ * Resolves once the tap guard running on `element`'s page would take a tap on it, or at once if
+ * none runs there. A story's `play` awaits it before tapping a control that has just appeared or
+ * moved, as a person waits to see it, then taps once.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+export function whenTakesTaps(element: Element): Promise<void> {
+  return running.get(element.ownerDocument)?.(element) ?? Promise.resolve();
+}
+
+/**
+ * Resolves once `readyAt` has passed on `clock`: once nothing moves, then once its wait is over,
+ * and again if the wait grew meanwhile, as when a control moves again.
+ */
+async function untilTakesTaps(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the guard's own follower, which it asks.
+  settling: ReturnType<typeof followSettling>,
+  clock: TapGuardClock,
+  readyAt: () => number,
+): Promise<void> {
+  for (;;) {
+    // oxlint-disable-next-line no-await-in-loop -- Each check waits for the page to settle first.
+    await settling.settled();
+    const wait = readyAt() - clock.now();
+    if (wait <= 0) return;
+    // While it can't take a tap at all, such as while it moves, settling again says when to look.
+    // A timer takes whole milliseconds, so it waits until just after.
+    // oxlint-disable-next-line no-await-in-loop -- Each check waits for the page to settle first.
+    if (wait !== Infinity) await new Promise<void>((done) => clock.after(Math.ceil(wait), done));
+  }
 }
 
 /** Whether `event` starts what could be a tap: a primary touch or pen, or a mouse's main button. */
