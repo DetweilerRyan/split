@@ -620,6 +620,12 @@ describe('the tap guard as a sheet slides away, control by control', () => {
     );
     await userEvent.keyboard('{Escape}');
     await uncovered;
+    // A first frame too late to see the sheet still covering a control leaves nothing to time from.
+    function slidPast(control: string) {
+      return `The leaving sheet had slid past ${control} by its first scroll: the machine was too slow to draw the slide`;
+    }
+    expect(covered.rename, slidPast('the receipt’s name')).not.toBeNaN();
+    expect(covered.bread, slidPast('the bread')).not.toBeNaN();
 
     // Once the guard says the receipt's name takes taps: 500 ms after it was uncovered, and not
     // much later, as the closing-sheet test allows. At that moment the bread, uncovered later,
@@ -631,10 +637,16 @@ describe('the tap guard as a sheet slides away, control by control', () => {
     expect(tapAt(middleOf(bread))).toBe(bread);
     const breadHeldAtTap = performance.now() - covered.bread;
     expect(renameHeld).toBeGreaterThanOrEqual(HOLD_MS);
-    expect(renameHeld).toBeLessThan(HOLD_MS + SLACK_MS);
-    // The bread, uncovered later, was still within its 500 ms when tapped. A machine too slow to
-    // tap it in time fails here, rather than at the tap.
-    expect(breadHeldAtTap).toBeLessThan(HOLD_MS);
+    expect(
+      renameHeld,
+      'The guard took taps on the receipt’s name 800 ms or more after the last scroll that covered it: too late, or the machine was too slow',
+    ).toBeLessThan(HOLD_MS + SLACK_MS);
+    // The bread, uncovered later, was still within its 500 ms when tapped. A guard that holds both
+    // alike, or a machine too slow to tap in time, fails here, rather than at the tap.
+    expect(
+      breadHeldAtTap,
+      'The receipt’s name took taps only 500 ms or more after the last scroll that covered the bread: the guard held it as long as the bread, or the machine was too slow to tell them apart',
+    ).toBeLessThan(HOLD_MS);
     expect(onRename).toHaveBeenCalledOnce();
     expect(onBread).not.toHaveBeenCalled();
 
@@ -642,7 +654,10 @@ describe('the tap guard as a sheet slides away, control by control', () => {
     await whenTakesTaps(bread);
     const breadHeld = performance.now() - covered.bread;
     expect(breadHeld).toBeGreaterThanOrEqual(HOLD_MS);
-    expect(breadHeld).toBeLessThan(HOLD_MS + SLACK_MS);
+    expect(
+      breadHeld,
+      'The guard took taps on the bread 800 ms or more after the last scroll that covered it: too late, or the machine was too slow',
+    ).toBeLessThan(HOLD_MS + SLACK_MS);
     expect(tapAt(middleOf(bread))).toBe(bread);
     expect(onBread).toHaveBeenCalledOnce();
   });
