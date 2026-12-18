@@ -83,14 +83,19 @@ describe('hereKeeper', () => {
   it('says nothing more once stopped, whether it was waiting or being answered', async () => {
     const waiting = keeping();
     await waiting.answer();
-    waiting.keeper.stop();
+    await waiting.keeper.stop();
     waiting.scheduler.advance(60_000);
     expect(waiting.said).toHaveLength(1);
 
     const answered = keeping();
     answered.keeper.as('Ana');
-    answered.keeper.stop();
+    const stopped = vi.fn<() => void>();
+    void answered.keeper.stop().then(stopped);
+    await new Promise((resolve) => setTimeout(resolve));
+    // It settles only once the server has answered what was already said.
+    expect(stopped).not.toHaveBeenCalled();
     await answered.answer();
+    expect(stopped).toHaveBeenCalledTimes(1);
     answered.scheduler.advance(60_000);
     expect(answered.said).toEqual(['nobody']);
   });

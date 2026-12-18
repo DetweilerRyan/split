@@ -5,6 +5,7 @@ import { createDroppableSocket } from './droppableSocket';
 /** A socket that never connects, and records how it was closed. */
 // oxlint-disable-next-line functional/no-classes -- Stands in for the browser's `WebSocket`, which is one.
 class FakeSocket extends EventTarget {
+  static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   readyState = 0;
   onopen: (() => void) | null = () => undefined;
@@ -73,6 +74,24 @@ describe('createDroppableSocket', () => {
     const { socket, events } = dropping();
     socket.drop();
     expect(events).toHaveLength(1);
+  });
+
+  it('says when any connection opens or is sent anything, and whether the last is still opening', () => {
+    const { socket, dial } = dropping();
+    expect(socket.isConnecting()).toBe(false);
+    const heard = vi.fn<() => void>();
+    socket.onMessage(heard);
+    const [first, second] = [dial().made, dial().made];
+    expect(socket.isConnecting()).toBe(true);
+    second.readyState = 1;
+    expect(socket.isConnecting()).toBe(false);
+    first.dispatchEvent(new Event('message'));
+    second.dispatchEvent(new Event('message'));
+    expect(heard).toHaveBeenCalledTimes(2);
+    second.dispatchEvent(new Event('open'));
+    expect(heard).toHaveBeenCalledTimes(3);
+    second.dispatchEvent(new Event('close'));
+    expect(heard).toHaveBeenCalledTimes(3);
   });
 
   it('calls the listener once the client has the new socket', async () => {

@@ -9,7 +9,10 @@ import { type PhonePage, followPhone } from './phoneSignals';
 const CHECKED_FOR_MS = 2_000;
 
 export type RoomPresenceDeps = {
-  readonly server: Pick<ConvexRoom, 'sayHere' | 'leave' | 'isConnected' | 'hurry' | 'drop'>;
+  readonly server: Pick<
+    ConvexRoom,
+    'sayHere' | 'leave' | 'isConnected' | 'isConnecting' | 'hurry' | 'drop'
+  >;
   readonly page: PhonePage;
   readonly scheduler: Scheduler;
   /** Told each time the server can't be told. The phone tries again by itself. */
@@ -53,7 +56,8 @@ export function joinRoomPresence(
     },
     onWake() {
       server.hurry();
-      if (!server.isConnected()) server.drop();
+      // One that's still opening is left to: a page shown again may wake twice.
+      if (!server.isConnected() && !server.isConnecting()) server.drop();
       check();
     },
     onStir() {
@@ -65,11 +69,13 @@ export function joinRoomPresence(
   return {
     /** Says who the phone's person is, such as once they've joined. */
     as: (next: ParticipantId | null) => keeper.as(next),
-    /** Takes the phone off the list, and stops. */
+    /**
+     * Takes the phone off the list, and stops. It leaves only once the server has answered what the
+     * phone last said, which would otherwise put it back.
+     */
     stop() {
       stopFollowing();
-      keeper.stop();
-      leave();
+      void keeper.stop().then(leave);
     },
   };
 }

@@ -1,3 +1,5 @@
+import { type Socket, connect as dial, createServer } from 'node:net';
+
 import { ConvexHttpClient } from 'convex/browser';
 import { makeFunctionReference } from 'convex/server';
 import { describe, expect, inject, it, onTestFinished, vi } from 'vitest';
@@ -42,11 +44,91 @@ async function passFor(roomId: RoomId, changes: Readonly<Record<string, string |
   return signJwt({ ...roomPassClaims(roomId, userId, now()), ...changes }, key, crypto.subtle);
 }
 
+/** What asks for passes as another browser would, with an id of its own. */
+function anotherBrowser(roomId: RoomId): RoomPassDeps['askForPass'] {
+  const sub = createSessionUserId(() => crypto.randomUUID());
+  return async function askForPass() {
+    return { status: 'issued', token: await passFor(roomId, { sub }) };
+  };
+}
+
 const scheduler = {
+  now: () => performance.now(),
   after(ms: number, done: () => void) {
     const id = setTimeout(done, ms);
     return () => clearTimeout(id);
   },
+};
+
+/**
+ * A way to the backend whose connections can die without saying so, as a phone's do when it changes
+ * networks: nothing more passes either way, and neither end is told.
+ */
+async function killableLink() {
+  const backend = new URL(inject('convexUrl'));
+  const state = { deadUpTo: 0, allDead: false, opened: 0, delayMs: 0 };
+  const sockets: Socket[] = [];
+  const server = createServer((near) => {
+    const mine = (state.opened += 1);
+    const far = dial(Number(backend.port), backend.hostname);
+    sockets.push(near, far);
+    function isAlive() {
+      return !state.allDead && mine > state.deadUpTo;
+    }
+    /** Sends on what `from` sends, after the link's delay, in the order it came. */
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a socket is written to.
+    function carry(from: Socket, to: Socket) {
+      from.on('data', (data) => {
+        if (state.delayMs === 0) return isAlive() && to.write(data);
+        return setTimeout(() => isAlive() && !to.destroyed && to.write(data), state.delayMs);
+      });
+    }
+    carry(near, far);
+    carry(far, near);
+    for (const [one, other] of [
+      [near, far],
+      [far, near],
+    ] as const) {
+      one.on('error', () => other.destroy());
+      one.on('close', () => other.destroy());
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  onTestFinished(() => {
+    for (const socket of sockets) socket.destroy();
+    server.close();
+  });
+  const { port } = server.address() as { readonly port: number };
+  return {
+    url: `http://127.0.0.1:${String(port)}`,
+    /** Kills each connection open now. One opened after works. */
+    killOpen() {
+      state.deadUpTo = state.opened;
+    },
+    /** Kills each connection open now, and each opened from now on. */
+    killAll() {
+      state.allDead = true;
+    },
+    /** Makes everything sent from now on take `ms` longer to arrive, each way. */
+    slowBy(ms: number) {
+      state.delayMs = ms;
+    },
+    /** Lets connections opened from now on work. */
+    mend() {
+      state.allDead = false;
+      state.deadUpTo = state.opened;
+    },
+  };
+}
+
+type ConnectOptions = {
+  readonly askForPass?: RoomPassDeps['askForPass'];
+  readonly onDial?: () => void;
+  readonly onSilence?: () => void;
+  /** Where the backend is, when not reached directly. */
+  readonly url?: string;
+  /** What the page's `online` event is sent to, when Convex's client is to hear it. */
+  readonly page?: EventTarget;
 };
 
 /** A connection to the room. It asks `askForPass` for its passes, and calls `onDial` as it connects. */
@@ -57,16 +139,24 @@ function connect(
     token: await passFor(roomId),
   }),
   onDial = vi.fn<() => void>(),
+  { onSilence = vi.fn<() => void>(), url = inject('convexUrl'), page }: ConnectOptions = {},
 ) {
-  const platform: SocketPlatform = { WebSocket, CloseEvent, Event, dispatchEvent: () => true };
+  const platform: SocketPlatform = {
+    WebSocket,
+    CloseEvent,
+    Event,
+    dispatchEvent: (event) => page?.dispatchEvent(event) ?? true,
+  };
   const socket = createDroppableSocket(platform);
   const server = connectToConvex(
-    { url: inject('convexUrl'), roomId },
+    { url, roomId },
     {
       askForPass,
       scheduler,
       clock: now,
-      onSilence: vi.fn(),
+      // Each wait is exactly what it's set to.
+      random: () => 0.5,
+      onSilence,
       socket: {
         ...socket,
         onDial(listener) {
@@ -80,12 +170,16 @@ function connect(
       onError: vi.fn(),
     },
   );
-  onTestFinished(() => server.close());
+  // Not waited for: over a dead connection the client's close never ends.
+  onTestFinished(() => {
+    void server.close();
+  });
   return server;
 }
 type Server = ReturnType<typeof connect>;
 
 const ids = sharedRoomIds((count) => crypto.getRandomValues(new Uint8Array(count)));
+const ana = ids.person();
 
 function newRoomId() {
   return createRoomId(() => crypto.randomUUID());
@@ -271,17 +365,156 @@ describe('a phone that slept past its pass', () => {
   }, 20_000);
 });
 
+describe('a phone whose first pass is slow to come', () => {
+  it('waits for it, without taking the wait for a dead connection', async () => {
+    const roomId = newRoomId();
+    const [onDial, onSilence] = [vi.fn<() => void>(), vi.fn<() => void>()];
+    async function askForPass(): ReturnType<RoomPassDeps['askForPass']> {
+      // Longer than the 3 s a connection may be silent.
+      await new Promise((resolve) => setTimeout(resolve, 4_000));
+      return { status: 'issued', token: await passFor(roomId) };
+    }
+    const server = connect(roomId, askForPass, onDial, { onSilence });
+
+    expect(await sent(server)).toEqual(messageFor(emptyCopy(), {}));
+    await server.sayHere('a', null);
+    expect(onSilence).not.toHaveBeenCalled();
+    expect(onDial).toHaveBeenCalledTimes(1);
+  }, 20_000);
+
+  it('connects again with no pass only once it has one', async () => {
+    const roomId = newRoomId();
+    const { promise: issued, resolve: issue } = Promise.withResolvers<null>();
+    async function askForPass(): ReturnType<RoomPassDeps['askForPass']> {
+      await issued;
+      return { status: 'issued', token: await passFor(roomId) };
+    }
+    const page = new EventTarget();
+    // oxlint-disable-next-line no-restricted-properties -- Convex's client reads the global `window`, and takes no fake.
+    vi.stubGlobal('window', page);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const onDial = vi.fn<() => void>();
+    const server = connect(roomId, askForPass, onDial, { page });
+    const answer = sent(server);
+    // As a phone does that wakes, or changes networks, before its first pass has come.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    server.drop();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    issue(null);
+
+    expect(await answer).toEqual(messageFor(emptyCopy(), {}));
+    await server.sayHere('a', null);
+  }, 20_000);
+});
+
+describe('a connection that dies without saying so', () => {
+  it('is replaced after 3 s without an answer, and what was asked is answered', async () => {
+    const [roomId, link] = [newRoomId(), await killableLink()];
+    const [onDial, onSilence] = [vi.fn<() => void>(), vi.fn<() => void>()];
+    const server = connect(roomId, undefined, onDial, { onSilence, url: link.url });
+    await server.sayHere('a', null);
+    link.killOpen();
+
+    const asked = now();
+    await server.sayHere('a', ana);
+    expect(now() - asked).toBeGreaterThan(2_900);
+    expect(now() - asked).toBeLessThan(5_000);
+    expect(onSilence).toHaveBeenCalledTimes(1);
+    expect(onDial).toHaveBeenCalledTimes(2);
+    // An answer that came in time: the next silence is counted from 3 s again.
+    expect(await sent(server)).toEqual(messageFor(emptyCopy(), {}));
+    expect(onSilence).toHaveBeenCalledTimes(1);
+  }, 20_000);
+
+  it('is given twice as long each time, and 3 s again once the phone says its network changed', async () => {
+    const [roomId, link] = [newRoomId(), await killableLink()];
+    const onSilence = vi.fn<() => void>();
+    const server = connect(roomId, undefined, undefined, { onSilence, url: link.url });
+    await server.sayHere('a', null);
+    link.killAll();
+    const asked = now();
+    const said = server.sayHere('a', ana);
+
+    // Silent at 3 s, then 6 s after that.
+    await vi.waitFor(() => expect(onSilence).toHaveBeenCalledTimes(2), { timeout: 12_000 });
+    expect(now() - asked).toBeGreaterThan(8_900);
+    // It would next wait 12 s.
+    server.hurry();
+    const hurried = now();
+    await vi.waitFor(() => expect(onSilence).toHaveBeenCalledTimes(3), { timeout: 5_000 });
+    expect(now() - hurried).toBeGreaterThan(2_900);
+
+    link.mend();
+    await said;
+  }, 40_000);
+
+  it('is not one that is only slow: it’s replaced once, then given the time its answers take', async () => {
+    const [roomId, link] = [newRoomId(), await killableLink()];
+    const [onDial, onSilence] = [vi.fn<() => void>(), vi.fn<() => void>()];
+    const server = connect(roomId, undefined, onDial, { onSilence, url: link.url });
+    await server.sayHere('a', null);
+    // Each answer now takes 3.6 s, longer than the 3 s a connection may be silent.
+    link.slowBy(1_800);
+
+    for (const person of [ana, null, ana]) await server.sayHere('a', person);
+    expect(onSilence).toHaveBeenCalledTimes(1);
+    expect(onDial).toHaveBeenCalledTimes(2);
+  }, 40_000);
+
+  it('is replaced at once when dropped, however often, as Convex’s client hears the page is online', async () => {
+    const [roomId, link, page] = [newRoomId(), await killableLink(), new EventTarget()];
+    // oxlint-disable-next-line no-restricted-properties -- Convex's client reads the global `window`, and takes no fake.
+    vi.stubGlobal('window', page);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const onDial = vi.fn<() => void>();
+    const server = connect(roomId, undefined, onDial, { url: link.url, page });
+    await server.sayHere('a', null);
+    link.killAll();
+    void server.sayHere('a', ana).catch(() => undefined);
+
+    const began = now();
+    for (let dropped = 1; dropped <= 6; dropped++) {
+      server.drop();
+      await vi.waitFor(() => expect(onDial).toHaveBeenCalledTimes(dropped + 1), { interval: 5 });
+    }
+    // Left to itself the client waits about 0.1 s, then 0.2 s, and so on: over 3 s in all.
+    expect(now() - began).toBeLessThan(1_000);
+  }, 20_000);
+
+  it('never asks a person leaving the page whether to, though a request waits', async () => {
+    const [roomId, link, page] = [newRoomId(), await killableLink(), new EventTarget()];
+    // oxlint-disable-next-line no-restricted-properties -- Convex's client reads the global `window`, and takes no fake.
+    vi.stubGlobal('window', page);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const server = connect(roomId, undefined, undefined, { url: link.url, page });
+    await server.sayHere('a', null);
+    link.killAll();
+    void server.sayHere('a', ana).catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const leaving = new Event('beforeunload', { cancelable: true });
+    page.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(false);
+  });
+});
+
 describe("who's in a room", () => {
-  /** The room's list as a phone with a connection of its own sees it, each time it changes. */
-  function watch(roomId: RoomId) {
+  /** The room's list as `phone` sees it on a connection of its own, each time it changes. */
+  function watch(roomId: RoomId, phone = 'watching') {
     const lists: (readonly Here[])[] = [];
-    onTestFinished(connect(roomId).watchHere((here) => lists.push(here), vi.fn()));
+    onTestFinished(connect(roomId).watchHere(phone, (here) => lists.push(here), vi.fn()));
     return lists;
   }
 
   it('lists each phone once, as who it last said, until it leaves', async () => {
     const roomId = newRoomId();
-    const [server, ana] = [connect(roomId), ids.person()];
+    const server = connect(roomId);
     const lists = watch(roomId);
     await server.sayHere('a', null);
     await server.sayHere('b', null);
@@ -309,6 +542,66 @@ describe("who's in a room", () => {
     await other.leave('a');
     await server.sayHere('c', null);
     await vi.waitFor(() => expect(lists.at(-1)?.map(({ phone }) => phone)).toEqual(['a', 'c']));
+  });
+
+  it('lets only the browser that put a phone on the list speak for it, or take it off', async () => {
+    const roomId = newRoomId();
+    const [mine, theirs] = [connect(roomId), connect(roomId, anotherBrowser(roomId))];
+    const lists = watch(roomId);
+    await mine.sayHere('a', null);
+    await theirs.messageFor('{}');
+
+    await expect(theirs.sayHere('a', ana)).rejects.toThrow(/Another browser is here under that/);
+    await expect(theirs.leave('a')).rejects.toThrow(/didn't take the phone off the list.*Another/);
+    await theirs.sayHere('b', null);
+    await vi.waitFor(() =>
+      expect(lists.at(-1)).toEqual([
+        { phone: 'a', person: null },
+        { phone: 'b', person: null },
+      ]),
+    );
+    // A phone nobody put there is nobody's to refuse.
+    await expect(theirs.leave('never-here')).resolves.toBeUndefined();
+  });
+
+  it('lists at most 8 phones for one browser, so one can’t fill a room’s list', async () => {
+    const roomId = newRoomId();
+    const server = connect(roomId);
+    for (let phone = 0; phone < 8; phone++) await server.sayHere(`p${String(phone)}`, null);
+
+    await expect(server.sayHere('p8', null)).rejects.toThrow(/at most 8 phones in a room/);
+    await server.sayHere('p7', ana);
+    await server.leave('p0');
+    await server.sayHere('p8', null);
+  });
+
+  it('always lists a phone to itself, however many others are in the room', async () => {
+    const roomId = newRoomId();
+    // 104 phones, from 13 browsers, each of whose ids sorts before "zz".
+    await Promise.all(
+      Array.from({ length: 13 }, async (_, browser) => {
+        const server = connect(roomId, anotherBrowser(roomId));
+        for (let phone = 0; phone < 8; phone++) {
+          await server.sayHere(`b${String(browser).padStart(2, '0')}-${String(phone)}`, null);
+        }
+      }),
+    );
+    const lists = watch(roomId, 'zz');
+    await connect(roomId).sayHere('zz', ana);
+
+    await vi.waitFor(() => expect(lists.at(-1)?.[0]).toEqual({ phone: 'zz', person: ana }));
+    expect(lists.at(-1)).toHaveLength(101);
+    expect(new Set(lists.at(-1)?.map(({ phone }) => phone)).size).toBe(101);
+  }, 30_000);
+
+  it('says so when the server refuses to take a phone off', async () => {
+    const roomId = newRoomId();
+    const server = connect(roomId, async () => ({
+      status: 'issued',
+      // A pass that ended a minute ago.
+      token: await passFor(roomId, { exp: Math.floor(now() / 1000) - 60 }),
+    }));
+    await vi.waitFor(() => expect(server.leave('a')).rejects.toThrow(/didn't take the phone off/));
   });
 
   it('says nothing for a phone that leaves before it has a pass', async () => {
@@ -340,7 +633,11 @@ describe("who's in a room", () => {
 
 describe("a room's functions on Convex", () => {
   const roomId = newRoomId();
-  const queries = { 'rooms:version': {}, 'rooms:message': { theirs: '{}' }, 'here:list': {} };
+  const queries = {
+    'rooms:version': {},
+    'rooms:message': { theirs: '{}' },
+    'here:list': { phone: 'a' },
+  };
   const mutations = {
     'rooms:take': { message: '{}' },
     'here:say': { phone: 'a', person: null },

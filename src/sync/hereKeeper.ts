@@ -20,12 +20,13 @@ export function hereKeeper<Person>(first: Person, { say, scheduler, onError }: H
   let wanted = false;
   let stopped = false;
   let cancel: (() => void) | null = null;
+  let run: Promise<void> = Promise.resolve();
 
   /** Says so now, or once the last answer comes. */
   function speak(): void {
     cancel?.();
     wanted = true;
-    if (!saying) void sayAll();
+    if (!saying) run = sayAll();
   }
 
   async function sayAll(): Promise<void> {
@@ -53,9 +54,11 @@ export function hereKeeper<Person>(first: Person, { say, scheduler, onError }: H
     now() {
       speak();
     },
-    stop() {
+    /** Says nothing more. Settles once the server has answered what was already said. */
+    stop(): Promise<void> {
       stopped = true;
       cancel?.();
+      return run;
     },
   };
 }

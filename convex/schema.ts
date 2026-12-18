@@ -26,7 +26,11 @@ export default defineSchema({
     roomId: v.string(),
     phone: v.string(),
     person: v.union(v.string(), v.null()),
-  }).index('by_phone', ['roomId', 'phone']),
+    /** Who the pass that put the phone here was issued to. Only that browser may change the row. */
+    owner: v.string(),
+  })
+    .index('by_phone', ['roomId', 'phone'])
+    .index('by_owner', ['roomId', 'owner']),
   /**
    * When each phone last said it's here, in milliseconds since 1970 by the server's clock. Apart
    * from `here`, so a phone that only says so again sends nothing to the others.
