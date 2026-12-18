@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+
+import { argumentsOf, RUNS, shown, testsIn } from './vitest.ts';
+
+describe('argumentsOf', () => {
+  it('runs with coverage off, as the advice shows it, without coverage', () => {
+    expect(argumentsOf(RUNS.unit, ['src/a.ts'])).toStrictEqual([
+      'related',
+      '--run',
+      '--project',
+      'unit',
+      '--coverage.enabled=false',
+      '--passWithNoTests',
+      'src/a.ts',
+    ]);
+    expect(shown(RUNS.unit, ['src/a.ts'])).toStrictEqual(argumentsOf(RUNS.unit, ['src/a.ts']));
+  });
+
+  it('turns coverage on, into the folder it names, with arguments the advice doesn’t show', () => {
+    expect(
+      argumentsOf(RUNS.unit, ['src/a.ts'], { report: '/work/unit', extra: ['--reporter=json'] }),
+    ).toStrictEqual([
+      'related',
+      '--run',
+      '--project',
+      'unit',
+      '--passWithNoTests',
+      '--coverage.reportsDirectory=/work/unit',
+      '--reporter=json',
+      'src/a.ts',
+    ]);
+    expect(
+      argumentsOf(RUNS.toolingUnit, ['scripts/a.ts'], { report: '/work/tooling' }),
+    ).toStrictEqual([
+      'related',
+      '--run',
+      '-c',
+      'vitest.tooling.config.ts',
+      '--passWithNoTests',
+      '--coverage.reportsDirectory=/work/tooling',
+      'scripts/a.ts',
+    ]);
+  });
+
+  it('shows every app run, and the tooling unit run, with coverage off', () => {
+    for (const run of [RUNS.unit, RUNS.real, RUNS.beside, RUNS.stories, RUNS.toolingUnit]) {
+      expect(run.args).toContain('--coverage.enabled=false');
+    }
+  });
+});
+
+describe('testsIn', () => {
+  it('gives the test files a JSON report says ran, from the root', () => {
+    expect(
+      testsIn('/repo', {
+        testResults: [
+          { name: '/repo/src/a.test.ts' },
+          { name: '/repo/app/b.test.ts' },
+          { name: 3 },
+          null,
+        ],
+      }),
+    ).toStrictEqual(['src/a.test.ts', 'app/b.test.ts']);
+  });
+
+  it.each([undefined, null, 'report', {}, { testResults: 'none' }])(
+    'gives none for %j',
+    (report) => {
+      expect(testsIn('/repo', report)).toStrictEqual([]);
+    },
+  );
+});

@@ -99,7 +99,7 @@ jobs:
       - name: Check for tooling changes
         id: changes
         env:
-          # The stop hook's TOOLING list (scripts/stop-hook.ts), with the other files the job's tests
+          # The stop hook's TOOLING list (scripts/stop-hook/select.ts), with the other files the job's tests
           # read: the lockfile, the app's Vitest config, and this workflow.
           PATHS: >-
             scripts vitest.tooling.config.ts vitest.tooling-real.config.ts .oxlintrc.json

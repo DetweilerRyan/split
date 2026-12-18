@@ -1,8 +1,8 @@
 # Stop hook
 
-[`stop-hook.ts`](stop-hook.ts) is this repository's Claude Code Stop hook, set in [`.claude/settings.json`](../.claude/settings.json). It runs each time a Claude Code session in this repository finishes a turn. It checks what the session changed since its last stop, scores the changed code with oxCrap, and gives Claude what fails as advice. Claude can then fix it before you see the turn's result. The same settings run it as the SessionStart hook, where it only records the working copy.
+[`stop-hook.ts`](stop-hook.ts) is this repository's Claude Code Stop hook, set in [`.claude/settings.json`](../../.claude/settings.json). It runs each time a Claude Code session in this repository finishes a turn. It checks what the session changed since its last stop, scores the changed code with oxCrap, and gives Claude what fails as advice. Claude can then fix it before you see the turn's result. The same settings run it as the SessionStart hook, where it only records the working copy.
 
-It never blocks a session and always exits 0. The [definition of done](../AGENTS.md#definition-of-done) runs every check in full and fails on them, so the hook only gets findings to Claude sooner.
+It never blocks a session and always exits 0. The [definition of done](../../AGENTS.md#definition-of-done) runs every check in full and fails on them, so the hook only gets findings to Claude sooner.
 
 ## What it does
 
@@ -33,15 +33,15 @@ The app is `src/`, `app/`, `instrumentation-client.ts`, `next.config.ts`, `tscon
    | Anywhere else, such as `package.json`           | `vitest run` on the tests beside it by name, in `unit`, `browser (chromium)` and `motion (chromium)`, and with `vitest.tooling-real.config.ts` |
    - **A test or story is beside a file when it's in the same folder and named for the same module.** A module's name is the file's name up to its first dot. `Voucher.browser.test.tsx`, `Voucher.motion.browser.test.tsx` and `Voucher.stories.tsx` are beside `Voucher.tsx` and `Voucher.testing.ts`.
    - **`vitest related` runs each test it's given, and each test that imports a module it's given,** in the Node projects only.
-   - **A browser, motion or story test that imports a changed module from another folder doesn't run,** nor one beside it under another name: only those beside it by name do. Wrong: running every browser test at every stop, 60 s.
-   - **A changed test helper (`*.testing.*`) runs the tests, stories and helpers that import it,** and those importing such a helper in turn, in whichever runs they belong to. It finds them with `git grep` and reads their imports.
+   - **A browser, motion or story test that imports a changed module from another folder doesn't run,** nor one beside it under another name: only those beside it by name do. The owner decided on #464 not to run them for now, and to revisit after [#467](https://github.com/DetweilerRyan/split/issues/467). Wrong: running every browser test at every stop, 60 s.
+   - **A changed test helper (`*.testing.*`) runs the tests, stories and helpers that import it,** and those importing such a helper in turn, in whichever runs they belong to. It finds them with `rev-dep imported-by`, which reads new files too, and follows `tsconfig.json`'s `@/` alias.
    - **A deleted or renamed module's importers' tests don't run:** nothing is left to name to `vitest related`. Lint and the type check, in the definition of done, find what still imports it.
    - **Coverage comes from the projects `npm test` takes it from:** `unit`, and `browser` and `motion` in Chromium, or the tooling unit tests. Never from `real` tests or stories. Each run with coverage writes its report in the hook's own folder, never in `coverage/`, and the hook deletes it after oxCrap has read it.
    - **When the unit tests and a browser or motion test both ran for a changed file that oxCrap scores, the browser run runs those unit tests again,** so one report holds both. Two reports don't merge into what one run writes.
    - **It never runs WebKit, oxCrap's features, `npm test` or `npm run test:tooling`.** Wrong: running `npm test` at a stop, to give CRAP findings their full coverage.
    - **A file that can affect every test runs only the tests beside it,** such as `package.json`, a Vitest config or a file in `.storybook/`. Wrong: running the whole suite at a stop because `package.json` changed.
 
-8. **Runs oxCrap on the changed files it scores,** with the coverage of the tests it ran for them. It names only what oxCrap's config scores: `.ts` and `.tsx` files in `src/` and `app/`, but not tests, stories or test helpers (`*.testing.*`), with [`.oxcraprc.json`](../.oxcraprc.json); and oxCrap's own code in `scripts/oxcrap/`, but not its tests or `features/`, with [`scripts/oxcrap/.oxcraprc.json`](oxcrap/.oxcraprc.json).
+8. **Runs oxCrap on the changed files it scores,** with the coverage of the tests it ran for them. It names only what oxCrap's configs score, reading their `files` and `ignorePatterns`: the app's code with [`.oxcraprc.json`](../../.oxcraprc.json), and oxCrap's own with [`scripts/oxcrap/.oxcraprc.json`](../oxcrap/.oxcraprc.json).
    - **It runs `node scripts/oxcrap/oxcrap.ts [-c scripts/oxcrap/.oxcraprc.json] --coverage <report> <changed files>`,** after every test run, so the report is newer than the files it scores, which oxCrap requires.
    - **Only the hook narrows oxCrap, by naming the changed files on its command line.** oxCrap knows nothing of what changed, and `npm run oxcrap` still scores everything. Wrong: making changed files oxCrap's default, through its config, its code or an npm script.
    - **It skips oxCrap when no file it scores changed,** and when a test run with coverage failed, since a failing run writes no report. It says so then.
@@ -81,20 +81,33 @@ The advice shows each Vitest run with coverage off, so running it again never re
 Pass it the JSON a Stop hook receives. Without a `session_id`, it compares with the merge base every time, and keeps no record:
 
 ```sh
-echo "{\"cwd\": \"$PWD\", \"stop_hook_active\": false}" | node scripts/stop-hook.ts
+echo "{\"cwd\": \"$PWD\", \"stop_hook_active\": false}" | node scripts/stop-hook/stop-hook.ts
 ```
 
 It prints the JSON it would send Claude, or nothing.
 
 ## Changing it
 
-- **Which paths count as changes:** `APP` and `TOOLING` at the top of `stop-hook.ts`.
-- **What it runs:** the `npm run lint` and `npm run check:entry-imports` calls in `advice`, and the Vitest and oxCrap runs in `testsAndCrap`. Keep a stop to what the changed files need: the definition of done runs the rest.
-- **Which files oxCrap scores:** `scoredInApp` and `scoredInOxCrap`. Keep them to what the two `.oxcraprc.json` files score: oxCrap scores every file it's named.
-- **Its tests:** [`stop-hook.real.test.ts`](stop-hook.real.test.ts) runs it on throwaway git repositories, with fake npm scripts, a fake Vitest and a fake oxCrap. Add a case there for any change.
+[`stop-hook.ts`](stop-hook.ts) only reads its input, runs [`run.ts`](run.ts) with the real git, Vitest, oxCrap and file system that [`tools.ts`](tools.ts) gathers, and prints. The modules beside it do the work, each with its own tests:
+
+| Module                     | Holds                                                                                                           | Tested by                                                                     |
+| :------------------------- | :-------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| [`run.ts`](run.ts)         | A stop's steps put together, and a start's; git, Vitest, oxCrap and the file system are passed in               | [`run.test.ts`](run.test.ts), with fakes                                      |
+| [`input.ts`](input.ts)     | The hook's JSON input                                                                                           | [`input.test.ts`](input.test.ts)                                              |
+| [`changes.ts`](changes.ts) | The working copy's tree, the baseline, the records and their pruning, the changed files, and a file's importers | [`changes.real.test.ts`](changes.real.test.ts), on throwaway git repositories |
+| [`select.ts`](select.ts)   | Which paths count as changes (`APP` and `TOOLING`), and the plan of what runs for them; it runs nothing         | [`select.test.ts`](select.test.ts)                                            |
+| [`vitest.ts`](vitest.ts)   | Each Vitest run's arguments, with coverage or without, and reading its JSON report                              | [`vitest.test.ts`](vitest.test.ts)                                            |
+| [`crap.ts`](crap.ts)       | Which changed files each `.oxcraprc.json` scores, which a test loaded, and oxCrap's run                         | [`crap.test.ts`](crap.test.ts)                                                |
+| [`advice.ts`](advice.ts)   | The text of each section of the advice, and their order                                                         | [`advice.test.ts`](advice.test.ts)                                            |
+| [`command.ts`](command.ts) | Starting a program, quoting an argument, and the hook's own temporary folder                                    | The real tests                                                                |
+| [`tools.ts`](tools.ts)     | The real tools `run.ts` is given                                                                                | The real tests                                                                |
+
+- **Which paths count as changes, and what runs for each:** [`select.ts`](select.ts). Keep a stop to what the changed files need: the definition of done runs the rest.
+- **Which files oxCrap scores:** the two `.oxcraprc.json` files themselves. The hook reads them; don't copy their rules into it.
+- **Its end-to-end tests:** [`stop-hook.real.test.ts`](stop-hook.real.test.ts) runs the hook on throwaway git repositories, with fake npm scripts, a fake Vitest and a fake oxCrap, and the real rev-dep. Add a case to a module's own tests for a change to its rules, and one here only for a change to how they're put together.
 - **Turning it off:** remove its entries from `.claude/settings.json`.
 - **Making a session's next stop compare with the merge base:** delete its file from the `claude-stop-hook` folder that `git rev-parse --git-path claude-stop-hook` names. Records older than 7 days are deleted on their own. The hook keeps nothing else there: its temporary index and coverage reports go in folders of its own in the system's temporary folder, deleted when it's done.
 
 ## Changing this document
 
-The reasons for the hook's design, its measurements, and the options not taken are in [`stop-hook.meta.md`](stop-hook.meta.md). Read it only when changing or questioning the hook.
+The reasons for the hook's design, its measurements, and the options not taken are in [`README.meta.md`](README.meta.md). Read it only when changing or questioning the hook.
