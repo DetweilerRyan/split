@@ -28,7 +28,8 @@ const hookOutput = z.object({
 });
 
 // Fakes of the npm scripts. `lint` and `typecheck`, which the hook runs, fail when LINT_FAILS and
-// TYPECHECK_FAILS are set. Lint adds what src/grade.ts holds then to npm-runs, if it exists, so a
+// TYPECHECK_FAILS are set, and `typecheck` kills the hook's process group, as a time limit would
+// kill the hook, when KILL_HOOK is. Lint adds what src/grade.ts holds then to npm-runs, if it exists, so a
 // test sees whether formatting came first. Each adds its name to npm-runs, and so do `format`,
 // `check:entry-imports`, `test`, `test:tooling`, `oxcrap:app` and `oxcrap:tooling`, which the hook
 // must not run: it formats, and runs Vitest and oxCrap, on the changed files itself, and leaves the
@@ -43,7 +44,7 @@ const scripts = {
   ),
   typecheck: named(
     'typecheck',
-    "if (process.env.TYPECHECK_FAILS) { console.log('src/grade.ts(1,14): error TS2322'); process.exit(1) }",
+    "if (process.env.KILL_HOOK) process.kill(0, 'SIGKILL'); if (process.env.TYPECHECK_FAILS) { console.log('src/grade.ts(1,14): error TS2322'); process.exit(1) }",
   ),
   format: named('format'),
   'check:entry-imports': named('check:entry-imports'),
@@ -191,6 +192,21 @@ function hook(cwd: string, input: object, env: Readonly<Record<string, string>> 
     output,
     context: output?.additionalContext,
   };
+}
+
+/**
+ * Runs the hook in a process group of its own, which the fake `typecheck` kills with KILL_HOOK,
+ * and gives the signal that ended it.
+ */
+async function killedHook(cwd: string, input: object): Promise<NodeJS.Signals | null> {
+  const child = spawn(process.execPath, [script], {
+    cwd,
+    detached: true,
+    env: { ...process.env, KILL_HOOK: '1' },
+    stdio: ['pipe', 'ignore', 'ignore'],
+  });
+  child.stdin.end(JSON.stringify({ cwd, ...input }));
+  return new Promise((resolve) => child.on('exit', (_, signal) => resolve(signal)));
 }
 
 /** Each line the fakes added to `file` since it was last read, which this empties. */
@@ -583,6 +599,41 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     ]);
   });
 
+  // A process group, and killing one, are POSIX's.
+  it.skipIf(process.platform === 'win32')(
+    'treats a stop killed during its checks as a crash: the next stop says so once, and checks only what changed since it',
+    async () => {
+      const cwd = repository();
+      hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+      write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+      expect(await killedHook(cwd, { stop_hook_active: false, session_id: 'session-1' })).toBe(
+        'SIGKILL',
+      );
+      expect(runs(cwd, 'npm-runs')).toStrictEqual([
+        'lint',
+        'lint saw export const grade = 1;',
+        'typecheck',
+      ]);
+
+      write(cwd, { 'src/rate.ts': 'export const rate = 1;\n', 'vitest-fails': '--project unit' });
+      const { context } = hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+
+      expect(context).toMatch(
+        /^The hook's last stop didn't finish, so it may have reached its 180 s time limit\. This stop checks only what changed since then; the definition of done checks the rest\.\n\nThe unit tests the changes affect fail\./,
+      );
+      expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+        `${UNIT} src/rate.ts`,
+        `${REAL} src/rate.ts`,
+      ]);
+
+      write(cwd, { 'src/total.ts': 'export const total = 1;\n' });
+      expect(hook(cwd, { stop_hook_active: false, session_id: 'session-1' }).context).not.toMatch(
+        /didn't finish/,
+      );
+    },
+  );
+
   it.each([
     ['LINT_FAILS', '`npm run lint` fails. Fix it first:\nlint: 1 problem'],
     [
@@ -639,7 +690,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     },
   );
 
-  it('gives a follow-up stop that fails the gate again no further round, and says they run at the next stop', () => {
+  it('gives a follow-up stop that fails the gate again no further round, and says they run at a later turn’s stop', () => {
     const cwd = repository();
     hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
@@ -652,7 +703,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     const quiet = hook(cwd, { stop_hook_active: true, session_id: 'session-1' }, failing);
 
     expect(again.context).toContain(
-      "The tests and oxCrap didn't run, since lint or the type check still fails. They run at the next stop.",
+      "The tests and oxCrap didn't run, since lint or the type check still fails. They run at your next stop after this turn that changes a file.",
     );
     expect(quiet.stdout).toBe('');
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);

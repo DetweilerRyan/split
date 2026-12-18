@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { atStop, formatted, gated, importersOf, passed, wasGated } from './changes.ts';
+import { atStop, finished, formatted, gated, importersOf, passed, wasGated } from './changes.ts';
 import { command, ownFolder } from './command.ts';
 import { oxcrap, scoredIn } from './crap.ts';
 import { format } from './format.ts';
@@ -14,7 +14,7 @@ import type { Tools } from './run.ts';
 import { vitest } from './vitest.ts';
 
 export const tools: Tools = {
-  changes: { atStop, formatted, passed, gated, wasGated },
+  changes: { atStop, formatted, passed, gated, finished, wasGated },
   format,
   lookup: (root) => ({
     exists: (file) => existsSync(join(root, file)),

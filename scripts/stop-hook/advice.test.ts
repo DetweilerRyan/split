@@ -39,11 +39,12 @@ describe('advice', () => {
           lint: ['lint'],
           format: ['format'],
           reformatted: ['reformatted'],
+          interrupted: ['interrupted'],
         },
         'the branch left main',
       ),
     ).toBe(
-      `reformatted\n\nformat\n\nlint\n\ntypecheck\n\ngated\n\nunit\n\nbrowser\n\nunscored\n\ncrap\n\n${ending('the branch left main')}`,
+      `interrupted\n\nreformatted\n\nformat\n\nlint\n\ntypecheck\n\ngated\n\nunit\n\nbrowser\n\nunscored\n\ncrap\n\n${ending('the branch left main')}`,
     );
   });
 
@@ -76,7 +77,7 @@ describe('the sections', () => {
       "The tests and oxCrap didn't run, since lint or the type check fails. Once you've fixed it, the hook runs them all when you stop.",
     );
     expect(GATED_AGAIN).toBe(
-      "The tests and oxCrap didn't run, since lint or the type check still fails. They run at the next stop.",
+      "The tests and oxCrap didn't run, since lint or the type check still fails. They run at your next stop after this turn that changes a file.",
     );
   });
 

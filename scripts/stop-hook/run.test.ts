@@ -41,6 +41,7 @@ function fakes(changes: Stop | undefined, options: Options = {}) {
       formatted: (_, session, formatted) => calls.push(`formatted ${formatted.join(' ')}`.trim()),
       passed: (_, session) => calls.push(`passed ${String(session)}`),
       gated: (_, session) => calls.push(`gated ${String(session)}`),
+      finished: (_, session) => calls.push(`finished ${String(session)}`),
       wasGated: (cwd, session) => {
         calls.push(`wasGated ${cwd} ${String(session)}`);
         return options.gated === true;
@@ -80,7 +81,13 @@ function fakes(changes: Stop | undefined, options: Options = {}) {
 
 /** A stop at which `files` changed since the session's last one, in /repo. */
 function changed(...files: readonly string[]): Extract<Stop, { readonly since: string }> {
-  return { root: '/repo', since: "this session's last stop, or its start", files, recent: files };
+  return {
+    root: '/repo',
+    since: "this session's last stop, or its start",
+    files,
+    recent: files,
+    interrupted: false,
+  };
 }
 
 /** A coverage report in which each of `files`, in /repo, ran a line. */
@@ -113,12 +120,16 @@ describe('run, as a session stops', () => {
     });
 
     expect(run({ ...stop, stop_hook_active: true }, '/repo', gatedAgain.tools)).toStrictEqual({
-      advice: `\`npm run typecheck\` fails. Fix it first:\ntypecheck fails\n\nThe tests and oxCrap didn't run, since lint or the type check still fails. They run at the next stop.\n\n${ENDING}`,
+      advice: `\`npm run typecheck\` fails. Fix it first:\ntypecheck fails\n\nThe tests and oxCrap didn't run, since lint or the type check still fails. They run at your next stop after this turn that changes a file.\n\n${ENDING}`,
     });
     expect(gatedAgain.calls.filter((call) => call.startsWith('gated'))).toStrictEqual([]);
     expect(run({ ...stop, stop_hook_active: true }, '/repo', passing.tools)).toStrictEqual({});
     expect(passing.calls).toContain(`${UNIT} src/grade.ts`);
-    expect(passing.calls.slice(-2)).toStrictEqual(['remove /work', 'passed session-1']);
+    expect(passing.calls.slice(-3)).toStrictEqual([
+      'remove /work',
+      'passed session-1',
+      'finished session-1',
+    ]);
   });
 
   it('says nothing outside a repository, and when nothing in the app or tooling changed', () => {
@@ -132,7 +143,27 @@ describe('run, as a session stops', () => {
       'format README.md docs/guide.test.ts',
       'formatted',
       'passed session-1',
+      'finished session-1',
     ]);
+  });
+
+  it('says once that the last stop didn’t finish, beside other advice or alone', () => {
+    const reports = { '/work/unit/coverage-final.json': coverageOf('src/grade.ts') };
+    const alone = fakes({ ...changed(), interrupted: true });
+    const beside = fakes({ ...changed('src/grade.ts'), interrupted: true }, { reports });
+    const failing = fakes(
+      { ...changed('src/grade.ts'), interrupted: true },
+      { npmFails: ['lint'] },
+    );
+    const note =
+      "The hook's last stop didn't finish, so it may have reached its 180 s time limit. This stop checks only what changed since then; the definition of done checks the rest.";
+
+    expect(run(stop, '/repo', alone.tools).advice).toBe(`${note}\n\n${ENDING}`);
+    expect(alone.calls).toStrictEqual(['changes /repo session-1']);
+    expect(run(stop, '/repo', beside.tools).advice).toBe(`${note}\n\n${ENDING}`);
+    expect(run(stop, '/repo', failing.tools).advice).toMatch(
+      /^The hook's last stop didn't finish[^]*\n\n`npm run lint` fails\./,
+    );
   });
 
   it('says nothing, and formats nothing, when nothing changed since the last stop, and leaves what it left to check waiting', () => {
@@ -178,6 +209,7 @@ describe('run, as a session stops', () => {
       'oxcrap scripts/oxcrap/oxcrap.ts --coverage /work/unit/coverage-final.json src/grade.ts',
       'remove /work',
       'passed session-1',
+      'finished session-1',
     ]);
   });
 
@@ -252,6 +284,7 @@ describe('run, as a session stops', () => {
         'npm lint',
         'npm typecheck',
         'gated session-1',
+        'finished session-1',
       ]);
     },
   );
@@ -374,6 +407,7 @@ describe('run, as a session stops', () => {
       'oxcrap scripts/oxcrap/oxcrap.ts -c scripts/oxcrap/.oxcraprc.json --coverage /work/tooling/coverage-final.json scripts/oxcrap/check.ts',
       'remove /work',
       'passed session-1',
+      'finished session-1',
     ]);
   });
 
@@ -413,6 +447,10 @@ describe('run, as a session stops', () => {
     expect(run(stop, '/repo', throwing)).toStrictEqual({
       advice: "The Stop hook couldn't run: Couldn't run npm: ENOENT",
     });
-    expect(calls.slice(-2)).toStrictEqual(['remove /work', 'passed session-1']);
+    expect(calls.slice(-3)).toStrictEqual([
+      'remove /work',
+      'passed session-1',
+      'finished session-1',
+    ]);
   });
 });
